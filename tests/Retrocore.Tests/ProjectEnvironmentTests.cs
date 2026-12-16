@@ -4,6 +4,7 @@
 
 using Retrocore.Debug.Language;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple1;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;

@@ -22,6 +22,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
     private CocoDiskController? _devicesController;
+    private CocoRs232Pak? _devicesPak;
     private IDevice[]? _devices;
 
     /// <summary>
@@ -46,6 +47,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         Configuration = configuration;
         Bus = new(configuration, roms) { DiskController = diskController };
         Processor = new(Bus);
+        Bus.Pia0.CycleCount = Bus.Pia1.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
         Cassette = new(Bus);
     }
@@ -76,17 +78,24 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     public CocoCassetteDrive Cassette { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorder and the current disk controller's drives.
+    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output and
+    ///  the RS-232 Pak's.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
         get
         {
             CocoDiskController? controller = Bus.DiskController;
-            if (_devices is null || controller != _devicesController)
+            CocoRs232Pak? pak = Bus.Rs232Pak;
+            if (_devices is null || controller != _devicesController || pak != _devicesPak)
             {
-                _devices = controller is null ? [Cassette] : [Cassette, .. controller.Drives];
+                List<IDevice> devices = [Cassette];
+                if (controller is not null) { devices.AddRange(controller.Drives); }
+                devices.Add(Bus.SerialPort.Device);
+                if (pak is not null) { devices.Add(pak.Device); }
+                _devices = [.. devices];
                 _devicesController = controller;
+                _devicesPak = pak;
             }
 
             return _devices;
@@ -132,15 +141,20 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     }
 
     /// <summary>
-    ///  Runs until the current or next instruction completes.
+    ///  Runs until the current or next instruction, or interrupt's or reset's sequence, reaches a boundary.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>
-    /// <returns>The status and cycles run.</returns>
+    /// <returns>
+    ///  What reached the boundary, <see cref="StepStop.Waiting"/> once the 6809 waits in <c>SYNC</c> or <c>CWAI</c>,
+    ///  or <see cref="StepStop.BudgetExhausted"/>, which a wait that nothing ends runs to; and the cycles run.
+    /// </returns>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
         bool started = !Processor.IsInstructionBoundary;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
+        bool reset = Processor.IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
@@ -149,13 +163,18 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             {
                 return new()
                 {
-                    Status = Processor.IsWaiting ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.InstructionComplete,
+                    Stop = Processor.IsWaiting
+                        ? StepStop.Waiting
+                        : ProcessorExecutionResult.SequenceStop(tookInterrupt, reset),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
+            reset |= Processor.IsResetting;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     // The bus drives IRQ, FIRQ, NMI and HALT; RESET is the processor's own. The lines are written only when they
@@ -171,11 +190,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         M6809Signals signals = current & ~Driven;
         if (Bus.InterruptRequested) { signals |= M6809Signals.InterruptRequest; }
         if (Bus.FastInterruptRequested) { signals |= M6809Signals.FastInterruptRequest; }
-        if (Bus.DiskController is { } disk)
-        {
-            if (disk.NonMaskableInterrupt) { signals |= M6809Signals.NonMaskableInterrupt; }
-            if (disk.Halt) { signals |= M6809Signals.Halt; }
-        }
+        if (Bus.NonMaskableInterruptRequested) { signals |= M6809Signals.NonMaskableInterrupt; }
+        if (Bus.HaltRequested) { signals |= M6809Signals.Halt; }
 
         if (signals != current) { Processor.Signals = signals; }
     }
@@ -188,9 +204,9 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((CocoMemoryArea)area);
@@ -246,13 +262,13 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is CocoMemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -261,13 +277,13 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == CocoMemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) == CocoMemoryArea.Ram;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write(address, value);
+        Bus.Write((ushort)address, value);
     }
 
     // The slow rate of the CPU, for budgets and typing.

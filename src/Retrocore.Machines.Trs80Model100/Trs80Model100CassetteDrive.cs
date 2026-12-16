@@ -16,6 +16,9 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
     private Trs80Model100Tape? _tape;
     private string _label = "";
 
+    // The format of the file the tape that plays came from.
+    private string _format = Trs80Model100TapeCodec.Name;
+
     /// <summary>
     ///  Creates the drive.
     /// </summary>
@@ -28,8 +31,9 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
             Name = "Cassette",
             Description = "Cassette recorder",
             Controller = "SOD and SID, with the motor on port $E0 bit 3",
-            Formats = ["wav"],
-            SaveFormats = ["wav"],
+            Formats = ["wav", "ba", "do", "co"],
+            SaveFormats = ["wav", "ba", "do", "co"],
+            RecordFormats = ["wav"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }
@@ -56,7 +60,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
         {
             if (Tape is not { } tape) { return null; }
             bool recording = _cassette.Mode == TapeMode.Recording;
-            return new(_label, "WAV", WriteProtected: !recording, Changed: tape.IsDirty);
+            return new(_label, _format, WriteProtected: !recording, Changed: tape.IsDirty);
         }
     }
 
@@ -76,11 +80,15 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="label">What the host calls it, such as its file's path.</param>
-    public void Play(Trs80Model100Tape tape, string label)
+    /// <param name="format">
+    ///  The format of the file it came from: <c>WAV</c>, or <c>BA</c>, <c>DO</c> or <c>CO</c> for a file's tape.
+    /// </param>
+    public void Play(Trs80Model100Tape tape, string label, string format = Trs80Model100TapeCodec.Name)
     {
         _cassette.Play(tape);
         _tape = tape;
         _label = label;
+        _format = format.ToUpperInvariant();
         MountGeneration = MountGenerations.Next();
     }
 
@@ -94,6 +102,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
         _cassette.Record(tape);
         _tape = tape;
         _label = label;
+        _format = Trs80Model100TapeCodec.Name;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -122,6 +131,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
     {
         if (Tape is not { } tape) { throw new InvalidOperationException("There is no tape in the recorder."); }
         _label = label;
+        _format = format.ToUpperInvariant();
         if (whole) { tape.MarkSaved(); } else { tape.MarkChanged(); }
     }
 
@@ -133,7 +143,7 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
     ///  </para>
     /// </remarks>
     public void Mount(IMedium medium, string label, string format) =>
-        Play(medium as Trs80Model100Tape ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)), label);
+        Play(medium as Trs80Model100Tape ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)), label, format);
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();

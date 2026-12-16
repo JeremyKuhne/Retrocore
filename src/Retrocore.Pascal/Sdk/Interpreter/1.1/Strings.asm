@@ -14,7 +14,7 @@
     inc InstructionPointer
     bne ReadLength
     inc InstructionPointer+1
-ReadLength:
+    ReadLength:
     lda (InstructionPointer),y
     tax
 
@@ -22,7 +22,7 @@ ReadLength:
     inc InstructionPointer
     bne PushAddress
     inc InstructionPointer+1
-PushAddress:
+    PushAddress:
     lda InstructionPointer+1
     pha
     lda InstructionPointer
@@ -40,7 +40,7 @@ PushAddress:
     inc InstructionPointer
     bne PushAddress
     inc InstructionPointer+1
-PushAddress:
+    PushAddress:
     lda InstructionPointer+1
     pha
     lda InstructionPointer
@@ -53,16 +53,16 @@ PushAddress:
     bne SkipCharacters
     inc InstructionPointer+1
 
-;; Steps <InstructionPointer> past X characters and runs the next p-code.
-;; In: X = how many
-SkipCharacters:
+    ;; Steps <InstructionPointer> past X characters and runs the next p-code.
+    ;; In: X = how many
+    SkipCharacters:
     clc
     txa
     adc InstructionPointer
     sta InstructionPointer
     bcc Next
     inc InstructionPointer+1
-Next:
+    Next:
     jmp Fetch::Next
 .endproc
 
@@ -99,7 +99,7 @@ Next:
     jmp Fetch::Skip2
 
     ; A string: it must fit. Copy it, the length byte first, then its characters from the last.
-String:
+    String:
     ldy #0
     cmp (Source),y
     bcc Overflow
@@ -107,17 +107,17 @@ String:
     sta (Target),y
     tay
     jmp CountDown
-CopyByte:
+    CopyByte:
     lda (Source),y
     sta (Target),y
     dey
-CountDown:
+    CountDown:
     bne CopyByte
     jmp Fetch::Skip2
 
-;; Reports a string overflow: the source is longer than the destination's size.
-;; Also: JERR13 (WK11)
-Overflow:
+    ;; Reports a string overflow: the source is longer than the destination's size.
+    ;; Also: JERR13 (WK11)
+    Overflow:
     jmp ExecutionError::StringOverflow
 .endproc
 
@@ -126,8 +126,8 @@ Overflow:
 ;; Also: IXS (A2POSRM, UCSD20, WK11)
 .proc IndexString
 
-;; The string.
-StringAddress = Pointer
+    ;; The string.
+    StringAddress = Pointer
 
     ; The index's high byte must be 0, and its low byte not 0.
     tsx
@@ -146,10 +146,10 @@ StringAddress = Pointer
     bcc InRange
     beq InRange
 
-OutOfRange:
+    OutOfRange:
     jmp ExecutionError::ValueRange
 
-InRange:
+    InRange:
     jmp Fetch::Skip1
 .endproc
 .endscope

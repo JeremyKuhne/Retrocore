@@ -147,7 +147,7 @@ GSINIT_HANDLER:
     clc
 GSINIT_HANDLER_QUOTED:
     ror GSREAD_FLAGS                ; bit 7 = quoted, bit 6 = the caller's carry
-    cmp #$0D
+    cmp #Ascii::CR
     rts
 
 ;; GSREAD: reads the next character of a string that <GSINIT_HANDLER> started.
@@ -174,7 +174,7 @@ GSREAD_HANDLER:
 GSREAD_HANDLER_NEXT:
     sta GSREAD_TOP_BIT
     lda (TEXT_POINTER),y
-    cmp #$0D
+    cmp #Ascii::CR
     bne GSREAD_HANDLER_NOT_CR
     bit GSREAD_FLAGS
     bmi BAD_STRING                  ; the closing quotation mark is missing
@@ -294,7 +294,7 @@ CTRL_CHARACTER_DONE:
 
 ; "/!BOOT" and a carriage return: the command a SHIFT+BREAK runs from the ROM filing system when no paged ROM takes
 ; the auto-boot service call. Reset.asm names it BOOT_COMMAND, as the seven bytes before CALL_BREAK_INTERCEPT.
-    .byte "/!BOOT", $0D
+    .byte "/!BOOT", Ascii::CR
 
 ;; Calls the BREAK intercept, if <BREAK_INTERCEPT> holds a JMP: reset calls this twice, with carry clear before the
 ;; start-up message and set after it (OSBYTE &F7-&F9).
@@ -1511,7 +1511,7 @@ HELP_COMMAND:
     ldx #SERVICE_HELP
     jsr ISSUE_SERVICE_CALL
     jsr PRINT_INLINE
-    .byte $0D, "OS 1.20", $0D, 0
+    .byte Ascii::CR, "OS 1.20", Ascii::CR, 0
     rts
 
 ;; Scans the keyboard for a newly pressed key, for <KEYBOARD_TIMER> and <KEY_PRESSED_INTERRUPT>.

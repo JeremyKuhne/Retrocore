@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Buffers.Binary;
-
 namespace Retrocore.Media.Atari;
 
 /// <summary>
@@ -28,25 +26,13 @@ public static class AtariTapeWave
     /// <param name="tape">The tape.</param>
     /// <param name="sampleRate">Samples a second.</param>
     /// <returns>The file.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is not positive or too high.</exception>
     public static byte[] Write(AtariTape tape, int sampleRate = 44_100)
     {
         ArgumentNullException.ThrowIfNull(tape);
         double duration = tape.Duration + 0.5;
         int samples = (int)(duration * sampleRate);
-        byte[] file = new byte[44 + (samples * 2)];
-        Span<byte> span = file;
-        "RIFF"u8.CopyTo(span);
-        BinaryPrimitives.WriteInt32LittleEndian(span[4..], file.Length - 8);
-        "WAVEfmt "u8.CopyTo(span[8..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
-        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);
-        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);
-        BinaryPrimitives.WriteInt32LittleEndian(span[24..], sampleRate);
-        BinaryPrimitives.WriteInt32LittleEndian(span[28..], sampleRate * 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);
-        "data"u8.CopyTo(span[36..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[40..], samples * 2);
+        byte[] file = WaveFile.Create(samples, sampleRate);
 
         // The tone's phase runs on across level changes, as the 410's oscillator's does.
         int block = 0;
@@ -65,7 +51,7 @@ public static class AtariTapeWave
             phase += (mark ? MarkHertz : SpaceHertz) / sampleRate;
             phase -= Math.Floor(phase);
             short value = (short)(Math.Sin(phase * 2 * Math.PI) * 16_000);
-            BinaryPrimitives.WriteInt16LittleEndian(span[(44 + (sample * 2))..], value);
+            WaveFile.Put(file, sample, value);
         }
 
         return file;

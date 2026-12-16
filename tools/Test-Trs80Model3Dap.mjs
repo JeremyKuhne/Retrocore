@@ -4,9 +4,9 @@
 
 // Model III, 4, 4P and II DAP integration: launches each from stand-in ROM dumps under MAME's names, which show READY
 // on the screen, and checks the display, the thread, the hardware rows, the reset stop and the error a launch with a
-// dump missing gives. The stand-ins are a few hand-assembled instructions, so the script needs no real ROMs. Without a
-// ROM directory, the Model III and Model II boot the SDK's builds of their real ROMs, with source and, on the Model
-// III, the BASIC thread, for Level II's BASIC and Level I's.
+// dump missing gives. The stand-ins are a few hand-assembled instructions, so the script needs no real ROMs. With
+// roms sdk, whatever dumps there are, the Model III and Model II boot the SDK's builds of their real ROMs, with source
+// and, on the Model III, the BASIC thread, for Level II's BASIC and Level I's.
 
 import { resolve, join } from "node:path";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -16,8 +16,6 @@ import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
-// The launches without romDirectory must not find the user's dumps.
-delete process.env.RETROCORE_TRS80_ROMS;
 const { request, event, events, fail, close, failure } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("Model III and II DAP integration timed out.")), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 120000));
 
@@ -73,10 +71,13 @@ function drop(name) {
     }
 }
 
+// Launches on the stand-in dumps in a directory, or with none on the SDK's builds, whatever dumps the host finds.
 async function launch(args, filters, directory = roms) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { ...(directory ? { romDirectory: directory } : {}), stopOnEntry: false, speed: "max", ...args });
+    await request("launch", {
+        ...(directory ? { romDirectory: directory } : { roms: "sdk" }), stopOnEntry: false, speed: "max", ...args
+    });
     await request("configurationDone");
 }
 
@@ -126,8 +127,6 @@ try {
         assert.ok(!filters().includes("basicStart"), `the ${test.model}'s stand-in ROM has no BASIC to stop in`);
     }
 
-    // Without dumps, the SDK's builds boot: the Model III to its first prompt, stepping in Model3.asm's source, and
-    // the Model II to its boot ROM's request for a disk.
     // A Z80 held by the disk controller's wait for longer than an instruction can take runs on, and pauses where it
     // is held, inside its instruction.
     if (process.env.RETROCORE_DAP_VERBOSE === "1") console.log("held by the wait");
@@ -154,6 +153,8 @@ try {
     assert.equal((await request("stackTrace", { threadId: 1 })).stackFrames[0].instructionPointerReference, "0x000F",
         "budget expiry parks at the first instruction boundary after the disk wait");
 
+    // The SDK's builds boot: the Model III to its first prompt, stepping in Model3.asm's source, and the Model II to
+    // its boot ROM's request for a disk.
     if (process.env.RETROCORE_DAP_VERBOSE === "1") console.log("SDK ROMs");
     await launch({ machine: "trs80-model3" }, [], null);
     assert.deepEqual(filters(), ["machineReset", "contracts", "basicStart", "basicErrors", "basicHandledErrors", "basicStop"],
@@ -184,6 +185,14 @@ try {
     await request("continue", { threadId: 2 });
     await launch({ machine: "trs80-model2" }, [], null);
     await screen("INSERT DISKETTE");
+
+    // The Model II's keys are held on its keyboard's matrix, by name, until they are let go, as REPEAT needs.
+    assert.deepEqual(await request("trs80m2/key", { key: "REPEAT", pressed: true }), { key: "REPEAT", pressed: true });
+    assert.deepEqual(await request("trs80m2/key", { key: "a", pressed: true }), { key: "a", pressed: true });
+    assert.deepEqual(await request("trs80m2/key", { key: "a", pressed: false }), { key: "a", pressed: false });
+    await assert.rejects(request("trs80m2/key", { key: "`", pressed: true }), /has no key `/);
+    await assert.rejects(request("trs80m2/key", { key: "A" }), /pressed is required/);
+    assert.deepEqual(await request("trs80m2/key", { releaseAll: true }), { releaseAll: true });
 
     // The Model III with Level I BASIC, from Level1.asm's Model III build, has a BASIC thread too: RUN stops on it at
     // its first statement, and a pause at INPUT shows the INPUT's line.
@@ -243,7 +252,7 @@ try {
     assert.equal(top.instructionPointerReference, "0x0000");
 
     await request("disconnect");
-    console.log("Model III, 4, 4P, II and 16 DAP passed: missing dumps, each machine's boot from stand-in dumps and the SDK's ROMs, BASIC's thread, threads, hardware and the Model II's reset stop.");
+    console.log("Model III, 4, 4P, II and 16 DAP passed: missing dumps, each machine's boot from stand-in dumps and the SDK's ROMs, BASIC's thread, threads, hardware, the Model II's held keys and its reset stop.");
 } finally {
     clearTimeout(timeout);
     close();

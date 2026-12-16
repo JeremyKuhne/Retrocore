@@ -53,11 +53,11 @@
 .proc CompareName
     ldy #$FF
 
-;; Compares, with Y already $FF.
-;; Also: CMPVARNAMEY (UNKN)
-Begin:
+    ;; Compares, with Y already $FF.
+    ;; Also: CMPVARNAMEY (UNKN)
+    Begin:
     sty SavedX
-NextNameCharacter:
+    NextNameCharacter:
     iny
     lda (TokenPointer),y
     bmi CompareCharacter
@@ -66,17 +66,17 @@ NextNameCharacter:
     cmp #TOKEN_DOLLAR
     bne Find::NameEnded
     sta SavedX
-CompareCharacter:
+    CompareCharacter:
     cmp (SearchPointer),y
     beq NextNameCharacter
 
     ; The names differ: skips the rest of the variable's name, up to its display flag (0 or 1), and moves to the
     ; next variable through the address after the flag.
-SkipName:
+    SkipName:
     lda (SearchPointer),y
 
-;; Skips the variable's name from the byte in A, which is at Y - 1 once Y is stepped.
-SkipNameByte:
+    ;; Skips the variable's name from the byte in A, which is at Y - 1 once Y is stepped.
+    SkipNameByte:
     iny
     lsr a
     bne SkipName
@@ -106,7 +106,7 @@ SkipNameByte:
 
     ; Counts the new name's characters, its $ included.
     ldy #0
-CountName:
+    CountName:
     iny
     lda (TokenPointer),y
     bmi CountName
@@ -150,7 +150,7 @@ CountName:
 
     ; Copies the name in from the program, from its end (a name's characters are never 0), then compares again,
     ; from this variable.
-CopyName:
+    CopyName:
     sta (SearchPointer),y
     dey
     bmi CompareName::Begin
@@ -178,8 +178,8 @@ CopyName:
     ldy LowMemory+1
     bne Next                        ; always: LowMemory is above page 0
 
-;; The name at <TokenPointer> has ended at Y: the variable at <SearchPointer> matches if its name ends here too.
-NameEnded:
+    ;; The name at <TokenPointer> has ended at Y: the variable at <SearchPointer> matches if its name ends here too.
+    NameEnded:
     lda (SearchPointer),y
     cmp #TOKEN_DOLLAR
     bcs CompareName::SkipNameByte   ; the variable's name goes on: not this one
@@ -195,7 +195,7 @@ NameEnded:
     jsr PushNoun::LowOnly
 
     ; Steps TokenPointer over the name, then adds the carry kept from the low byte to the high byte.
-StepOverName:
+    StepOverName:
     jsr Interpreter::ReadNextByte
     dey
     bne StepOverName
@@ -213,7 +213,7 @@ StepOverName:
     lda #0
     jsr PushNoun::LowOnly
     sta NounStackHigh,x
-CountString:
+    CountString:
     lda (SearchPointer),y
     bpl Interpreter::RunLine::NextItem
     inc NounStackHigh,x
@@ -263,17 +263,17 @@ HOLD_PRIORITY = $FF
     ldx #NOUN_STACK_EMPTY
 
     ; The token in A waits.
-PushToken:
+    PushToken:
     pha
 
-;; Takes the next item at <TokenPointer>: a constant, a name or a token.
-NextItem:
+    ;; Takes the next item at <TokenPointer>: a constant, a name or a token.
+    NextItem:
     ldy #0
 
-;; Takes the next item, with Y already 0.
-ReadItem:
+    ;; Takes the next item, with Y already 0.
+    ReadItem:
     lda (TokenPointer),y
-TakeItem:
+    TakeItem:
     bpl Token
 
     ; Bits 7 and 6 set: a name.
@@ -287,19 +287,19 @@ TakeItem:
     sta NounStackNumberHigh,x
 
     ; After a constant or a string: while a statement is skipped, X steps down a second time.
-AfterOperand:
+    AfterOperand:
     bit SkippingStatement
     bpl StepItem
     dex
 
     ; Steps to the next item; the branch is always taken, as carry is set.
-StepItem:
+    StepItem:
     jsr ReadNextByte
     bcs TakeItem
 
     ; A token: a string constant is pushed. Its address is TokenPointer, the quote itself, and its range runs from
     ; 1 to the index of the closing quote; while a statement is skipped, it gets no range.
-Token:
+    Token:
     cmp #TOKEN_OPEN_QUOTE
     bne CheckSkipping
     lda TokenPointer
@@ -312,30 +312,30 @@ Token:
     jsr PushNoun::LowOnly
     lda #0
     sta NounStackHigh,x
-CountCharacter:
+    CountCharacter:
     inc NounStackHigh,x
-NextStringByte:
+    NextStringByte:
     jsr ReadNextByte
     bmi CountCharacter
     bcs AfterOperand                ; always: the compare with the quote set carry
 
     ; While a false IF's statement is skipped, passes over every token but the end of the line and a colon, which
     ; end the skipping.
-CheckSkipping:
+    CheckSkipping:
     bit SkippingStatement
     bpl Arrive
     cmp #TOKEN_COLON + 1
     bcs StepItem
     lsr SkippingStatement
 
-;; A token arrives: lets the waiting tokens that come first run, then makes it wait.
-;;
-;; Each <Verbs::Priorities> byte holds two priorities with their bits interleaved: the even bits (<ARRIVING_PRIORITY>)
-;; are the priority on arrival, the odd bits (<WAITING_PRIORITY>) the priority while waiting. Shifting the arriving
-;; priority left puts it in the odd bits, so the two compare as plain bytes.
-;; In: A = the token
-;; Also: DOTOKEN (UNKN)
-Arrive:
+    ;; A token arrives: lets the waiting tokens that come first run, then makes it wait.
+    ;;
+    ;; Each <Verbs::Priorities> byte holds two priorities with their bits interleaved: the even bits
+    ;; (<ARRIVING_PRIORITY>) are the priority on arrival, the odd bits (<WAITING_PRIORITY>) the priority while waiting.
+    ;; Shifting the arriving priority left puts it in the odd bits, so the two compare as plain bytes.
+    ;; In: A = the token
+    ;; Also: DOTOKEN (UNKN)
+    Arrive:
     tay
     sta CurrentVerb
     lda Verbs::Priorities,y
@@ -345,7 +345,7 @@ Arrive:
 
     ; Takes the next waiting token and runs it if its waiting priority is at least the arriving one; otherwise puts
     ; it back.
-NextWaiting:
+    NextWaiting:
     pla
     tay
     lda Verbs::Priorities,y
@@ -355,19 +355,19 @@ NextWaiting:
     tya
     pha
 
-;; The arriving token is to wait: steps <TokenPointer> past it to the next item, then makes it wait.
-;;
-;; When the token is a colon, every token of the statement before it has run, so the next statement starts at the
-;; item after it; the debugger's BASIC thread takes each statement after the first in a line from here.
-;; See: <Lines::RunLoop>, <Statements::Colon>
-;; Also: WAITTOKEN (UNKN)
-Wait:
+    ;; The arriving token is to wait: steps <TokenPointer> past it to the next item, then makes it wait.
+    ;;
+    ;; When the token is a colon, every token of the statement before it has run, so the next statement starts at the
+    ;; item after it; the debugger's BASIC thread takes each statement after the first in a line from here.
+    ;; See: <Lines::RunLoop>, <Statements::Colon>
+    ;; Also: WAITTOKEN (UNKN)
+    Wait:
     jsr Interpreter::ReadNextLineByte
     lda CurrentVerb
     bcc PushToken                   ; always: the compare cleared carry
 
     ; Runs a waiting token through the verb tables, then looks at the next one.
-RunWaiting:
+    RunWaiting:
     lda Verbs::RoutinesLow,y
     sta Accumulator
     lda Verbs::RoutinesHigh,y

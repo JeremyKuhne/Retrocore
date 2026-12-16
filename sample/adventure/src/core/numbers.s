@@ -47,11 +47,11 @@ Random:
     lda #0
     ldx #8
     lsr Product
-NextBit:
+    NextBit:
     bcc Shift
     clc
     adc Multiplicand
-Shift:
+    Shift:
     ror a
     ror Product
     dex
@@ -65,17 +65,17 @@ Shift:
 .proc Divide
     lda #0
     ldx #16
-NextBit:
+    NextBit:
     asl Dividend
     rol Dividend + 1
     rol a
     bcs Subtract
     cmp Divisor
     bcc Next
-Subtract:
+    Subtract:
     sbc Divisor
     inc Dividend
-Next:
+    Next:
     dex
     bne NextBit
     rts
@@ -94,7 +94,7 @@ Next:
 ;; Out: A = the byte
 .proc NextRandom
     ldx #8
-NextBit:
+    NextBit:
     lsr Random + 1
     ror Random
     bcc Shifted
@@ -104,7 +104,7 @@ NextBit:
     lda Random
     eor #<RANDOM_TAPS
     sta Random
-Shifted:
+    Shifted:
     dex
     bne NextBit
     lda Random

@@ -38,15 +38,23 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Coco\Retrocore.Machines.Coco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Trs80\Retrocore.Machines.Trs80.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Coleco\Retrocore.Machines.Coleco.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Osi\Retrocore.Machines.Osi.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.I8080\Retrocore.Cpu.I8080.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6809\Retrocore.Cpu.M6809.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.Cop400\Retrocore.Cpu.Cop400.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Debug\Retrocore.Debug.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Desktop\Retrocore.Desktop.csproj" />
     <ProjectReference Include="..\..\tools\DosDisk\DosDisk.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Generators\Retrocore.Generators.csproj" Aliases="Generator" />
     <Compile Include="..\Retrocore.Perf\RamBus.cs" Link="RamBus.cs" />
     <Compile Include="..\Retrocore.Perf\CpuWorkload.cs" Link="CpuWorkload.cs" />
     <Compile Include="..\Retrocore.Perf\SystemRomWorkload.cs" Link="SystemRomWorkload.cs" />
+    <None Update="SidTraces\*.trace" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="C64TestProgramKnownFailures.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Cpu.M6502\OpcodeTables.txt" Link="Inputs\OpcodeTables.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Pascal\Pcode.asm" Link="Inputs\Pcode.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\*.rom.asm" Link="Inputs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -75,6 +83,7 @@
     <None Include="..\..\src\Retrocore.Machines.Trs80\Roms\*.asm" Link="Inputs\Trs80\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Kaypro\Roms\*.asm" Link="Inputs\Kaypro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Altair\Roms\*.asm" Link="Inputs\Altair\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Osi\Roms\*.asm" Link="Inputs\Osi\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Kaypro\Roms\Mbasic\*.asm" Link="Inputs\Kaypro\Mbasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Trs80Model100\Roms\*.asm" Link="Inputs\Trs80Model100\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple3\Roms\*.asm" Link="Inputs\Apple3\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -82,6 +91,7 @@
     <None Include="..\..\src\Retrocore.Machines.Apple3\Roms\BusinessBasic\*.asm" Link="Inputs\Apple3\BusinessBasic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple3\Roms\Sos\Kernel\*.asm" Link="Inputs\Apple3\Sos\Kernel\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple3\Roms\Sos\Drivers\**\*.asm" Link="Inputs\Apple3\Sos\Drivers\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Lisa\Roms\*.asm" Link="Inputs\Lisa\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple1\Roms\*.asm" Link="Inputs\Apple1\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple1\Roms\Basic\*.asm" Link="Inputs\Apple1\Basic\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Coco\Roms\*.asm" Link="Inputs\Coco\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

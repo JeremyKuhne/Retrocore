@@ -43,7 +43,7 @@ namespace Retrocore.Machines.Apple3;
 ///   6502 does. Slot interrupts are not wired yet.
 ///  </para>
 /// </remarks>
-public sealed class Apple3Bus : IOpcodeFetchBus
+public sealed class Apple3Bus : IOpcodeFetchBus<ushort, byte>
 {
     /// <summary>
     ///  Environment register bit 7: the CPU runs at 1 MHz rather than 2.
@@ -1011,6 +1011,11 @@ public sealed class Apple3Bus : IOpcodeFetchBus
                 return 0xFF;
             case >= 0x70 and < 0x80:
                 return Clock.Read(ZeroPage);
+            case >= 0xF0 and < 0xF4:
+                // The ACIA's reads have side effects: reading the status clears its interrupt bit (which drives no IRQ
+                // here), and reading the data clears RDRF.
+                Switch(offset);
+                return Acia.Read(offset);
             default:
                 Switch(offset);
                 return PeekIo(offset);
@@ -1116,7 +1121,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus
         >= 0x90 and < 0xD0 => _slots[(offset >> 4) - 8] is { } card ? card.PeekIo(offset & 0x0F) : (byte)0xFF,
         >= 0xD0 and < 0xD8 => 0x00,
         >= 0xE0 and < 0xF0 => Disk.Peek((byte)(offset & 0x0F), floatingBus: 0),
-        >= 0xF0 and < 0xF4 => Acia.Read(offset),
+        >= 0xF0 and < 0xF4 => Acia.Peek(offset),
         _ => 0xFF
     };
 

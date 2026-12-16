@@ -31,7 +31,7 @@ namespace Retrocore.Machines.Trs80;
 ///   (<c>$84</c>), the 6845 (<c>$88</c>-<c>$89</c>) and the speaker (<c>$90</c>).
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
+public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private const byte PrinterIdle = 0x30;
     private const byte ClockInterrupt = 0x04;
@@ -469,7 +469,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
 
     private Trs80Model3MemoryArea RamArea(ushort address) => Physical(address) < _ram.Length
         ? Trs80Model3MemoryArea.Ram
-        : Trs80Model3MemoryArea.Unmapped;
+        : Trs80Model3MemoryArea.None;
 
     // Where RAM writes go: maps 1-3 write RAM wherever ROM would read, and a 4P writes the RAM under its boot ROM
     // in map 1. Map 0 writes RAM only where it reads RAM.

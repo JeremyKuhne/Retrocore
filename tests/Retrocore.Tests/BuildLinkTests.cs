@@ -3,9 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 ///  In each build of a source that builds several variants with <c>.if</c>, every link in a comment the build
 ///  assembles reaches a definition the build assembles. The resolver resolves a link only to what its set's build
 ///  assembles and the lint reports the rest, so each build's lint finds the links only another build can follow;
-///  this lints AppleSoft's, PET BASIC's and the VIC-20's BASIC and kernal builds, and <see cref="RomBuildLinkTests"/>
-///  the Apple II's ROM and DOS builds.
+///  this lints AppleSoft's, PET BASIC's, the VIC-20's BASIC and kernal builds and the 64's BASIC and kernal builds, and
+///  <see cref="RomBuildLinkTests"/> the Apple II's ROM and DOS builds.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -76,6 +76,36 @@ public sealed class BuildLinkTests
     }
 
     /// <summary>
+    ///  Each build of the 64's BASIC, for each kernal chip, links only what it assembles.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void C64BasicLinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        string inputs = BasicNames.Inputs;
+        AssemblyResult result = C64SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "C64"), revision);
+        AssertLinksAssembled(result, "C64Basic", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  Each build of the 64's kernal links only what it assembles.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void C64KernalLinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        string inputs = BasicNames.Inputs;
+        AssemblyResult result = C64SdkModules.AssembleKernal(Path.Join(inputs, "Pet", "C64"), revision);
+        AssertLinksAssembled(result, "C64Kernal", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
     ///  The VIC-20's kernal's links reach what the standard's build assembles: 901486-06's for NTSC, -07's for PAL.
     /// </summary>
     /// <param name="standard">The video standard.</param>
@@ -106,6 +136,45 @@ public sealed class BuildLinkTests
         string inputs = BasicNames.Inputs;
         AssemblyResult result = Cbm1541SdkModules.Assemble(Path.Join(inputs, "Pet", "Serial"), revision);
         AssertLinksAssembled(result, "Dos1541", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  Each build of the 4040's DOS links only what that build assembles: revision 2's changes are under
+    ///  <c>.if</c> blocks.
+    /// </summary>
+    /// <param name="revision">The build's <c>REVISION</c>: DOS 2.0's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Dos4040LinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"), revision);
+        AssertLinksAssembled(result, "Dos4040", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  Each build of the drives' controller ROM links only what that build assembles: the 2040's 901466-01 and the
+    ///  4040's 901466-04 differ under <c>.if MODEL</c> blocks.
+    /// </summary>
+    /// <param name="model">The build's <c>MODEL</c>: the drive.</param>
+    [TestMethod]
+    [DataRow(2040)]
+    [DataRow(4040)]
+    public void ControllerLinksOnlyWhatItsBuildAssembles(int model)
+    {
+        string sources = Path.Join(BasicNames.Inputs, "Pet", "Ieee488");
+        AssemblyResult result = Cbm4040SdkModules.AssembleController(sources, model);
+        AssertLinksAssembled(result, "Controller", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  The 2040's DOS 1.2 links only what it assembles, the controller's names among them.
+    /// </summary>
+    [TestMethod]
+    public void Dos2040LinksOnlyWhatItAssembles()
+    {
+        AssemblyResult result = Cbm4040SdkModules.AssembleDos12(Path.Join(BasicNames.Inputs, "Pet", "Ieee488"));
+        AssertLinksAssembled(result, "Dos2040", sdkBuild: false, others: false);
     }
 
     /// <summary>

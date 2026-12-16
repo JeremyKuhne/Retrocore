@@ -47,6 +47,20 @@ change only the directives, numbers and labels around them:
 | **Intel** (ASM80, and CP/M's ASM and MAC) | The reference, and the syntax period 8080 and CP/M sources are in: `1234H`, `17Q`, `$` for the current address, `EQU`/`SET`, `DB`/`DW`/`DS`, `ORG`, `END`, labels without colons; MAC adds macros. |
 | **zmac** in `.8080` mode | The same cross assembler as the Z80's, already planned above. |
 
+## 68000 dialects
+
+With the 68000 ([backlog](M68000-Lisa.md)) the native dialect writes memory operands in brackets, as it does the
+Z80's: `[A0]`, `[A0]+`, `-[A0]`, `[8,A0,D1.W]`, `[Label,PC]`. Existing sources and books use Motorola's
+parentheses (`(A0)+`, `8(A0,D1.W)`), so each front end below, to be chosen with a `; retrocore: dialect=` line
+such as `dialect=devpac` once it exists, tells an operand from a grouped expression by the instruction's forms,
+as the Zilog front end will.
+
+| Dialect | Why |
+| --- | --- |
+| **Motorola** syntax, as in the M68000 programmer's reference manual | The reference every other 68000 dialect starts from. |
+| **Devpac** | The assembler most 68000 hobby sources (Atari ST, Amiga, QL) are written for. |
+| **The Lisa Workshop's assembler** | The Lisa's own sources, which the Computer History Museum released, are in its syntax. |
+
 ## What the native dialect keeps
 
 The native dialect stays the one dialect that reads alike on every CPU. On the 6809 it keeps Motorola's operand

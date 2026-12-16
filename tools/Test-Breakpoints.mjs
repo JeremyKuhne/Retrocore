@@ -196,6 +196,15 @@ try {
     assert.equal(await pc(), "0x7004");
     await request("setInstructionBreakpoints", { breakpoints: [] });
 
+    // An address past the Z80's 64K is refused, not wrapped onto one inside it.
+    set = await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x17003" }] });
+    assert.equal(set.breakpoints[0].verified, false);
+    assert.match(set.breakpoints[0].message, /outside the CPU's addresses, \$0-\$FFFF/);
+    set = await request("setFunctionBreakpoints", { breakpoints: [{ name: "$17003" }] });
+    assert.equal(set.breakpoints[0].verified, false);
+    await request("setInstructionBreakpoints", { breakpoints: [] });
+    await request("setFunctionBreakpoints", { breakpoints: [] });
+
     // Data breakpoints: what each kind of name watches.
     at = `Data breakpoints: what each kind of name watches`;
     let info = await request("dataBreakpointInfo", { name: "MESSAGE" });
@@ -204,6 +213,7 @@ try {
     assert.deepEqual(info.accessTypes, ["write", "read", "readWrite"]);
     assert.equal((await request("dataBreakpointInfo", { name: "A" })).dataId, null);
     assert.equal((await request("dataBreakpointInfo", { name: "[$3C00].w" })).dataId, "mem:3C00:2");
+    assert.equal((await request("dataBreakpointInfo", { name: "[$3C00].l" })).dataId, "mem:3C00:4");
     assert.equal((await request("dataBreakpointInfo", { name: "port $FF" })).dataId, "port:00FF:1");
     const screen = await request("dataBreakpointInfo", { name: "$3C00", bytes: 1024, asAddress: true });
     assert.equal(screen.dataId, "mem:3C00:1024");

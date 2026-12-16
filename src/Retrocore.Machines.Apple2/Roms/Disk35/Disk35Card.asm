@@ -169,7 +169,7 @@ CardVectors:
 ;; (<SelfTest::StartUp>), which comes back to <CardStartup>.
 ;; In: EjectDrive = a drive whose eject a reset cut short, or bit 7 set
 .proc CardReset
-.assert * = $D11D, "The self-test names the card's reset as $D11D."
+    .assert * = $D11D, "The self-test names the card's reset as $D11D."
     cld
     sei
     ldx #$FF
@@ -184,13 +184,13 @@ CardVectors:
 ;; reads each drive's disk again). Then finishes an eject a reset cut short, and falls into <MainLoop>.
 ;; In: EjectDrive = a drive whose eject a reset cut short, or bit 7 set
 .proc CardStartup
-.assert * = $D129, "The self-test names the card's start-up as $D129."
+    .assert * = $D129, "The self-test names the card's start-up as $D129."
     lda EjectDrive
     jsr CopyHostCode
 
     ; Page zero is warm if it still holds the signature's four bytes.
     ldx #$04
-CheckSignature:
+    CheckSignature:
     dex
     bmi WarmStart
     lda ZeroPageImage + WarmSignature,x
@@ -200,7 +200,7 @@ CheckSignature:
     bra FinishEject
 
     ; A warm start keeps the units, but empties the cache and sets the SWIM and the bus up again.
-WarmStart:
+    WarmStart:
     jsr ClearCache
     ldx #$FF
     stx Drive
@@ -214,12 +214,12 @@ WarmStart:
     jsr Swim::SetIwmMode
 
     ; Find each 3.5 drive's disk again; with the bus devices at unit 1 there are none.
-ReadDisks:
+    ReadDisks:
     lda FirstBusUnit
     cmp #FIRST_UNIT
     beq FinishEject
     ldx UnitCount
-NextUnit:
+    NextUnit:
     dex
     bmi DisksRead
     bit DeviceKinds,x
@@ -237,11 +237,11 @@ NextUnit:
     jsr Drives::Release
     plx
     bra NextUnit
-DisksRead:
+    DisksRead:
     jsr Swim::SelectDrivePort
 
     ; An eject that a reset cut short is finished now.
-FinishEject:
+    FinishEject:
     bit EjectDrive
     bmi MainLoop
     ldx #$FF
@@ -265,7 +265,7 @@ FinishEject:
 
     ; Wait for a command, polling the drives now and then.
     ldx #POLL_PASSES
-Wait:
+    Wait:
     dec WorkPointer
     bne CheckState
     dec WorkPointer + 1
@@ -274,7 +274,7 @@ Wait:
     bne CheckState
     jsr Drives::Poll
     ldx #POLL_PASSES
-CheckState:
+    CheckState:
     lda CardState
     bmi Wait
 
@@ -291,12 +291,12 @@ CheckState:
 
     ; Run it. A handler that returns with carry set has left the card waiting for the host, so the state stays;
     ; a state with bit 7 clear after it is a command to run.
-Run:
+    Run:
     jsr CommandVector
     bcs Ran
     lda #$FF
     sta CardState
-Ran:
+    Ran:
     stz WorkPointer + 1
     stz SavedDrive
     jsr Swim::UseGcr
@@ -319,7 +319,7 @@ Ran:
 ;;   PassToBus = passes the command to the bus device in <CardUnit>; <BootRead> comes here
 ;;   Done = returns with carry clear; <FormatHook> points here until something changes it
 .proc RunCommand
-.assert * = $D1E7, "The self-test names the card's command routine as $D1E7."
+    .assert * = $D1E7, "The self-test names the card's command routine as $D1E7."
     stz ErrorCode
     stz Retries
     stz TagCall
@@ -338,19 +338,19 @@ Ran:
     eor #COMMAND_NOT_IIGS
     beq SetHostType
     lda #HOST_IIGS
-SetHostType:
+    SetHostType:
     sta SharedExpansion + HOST_TYPE_OFFSET
     clc
     rts
-StartDiagnostics:
+    StartDiagnostics:
     cmp #COMMAND_DIAGNOSTICS
     bne BadCommand
     jmp SelfTest::CardDiagnostics
 
     ; The unit: one there is, or an extended STATUS of code 0 with bit 7 set on one there is.
-CheckUnit:
+    CheckUnit:
     stz UnitWithHighBit
-CompareUnit:
+    CompareUnit:
     lda UnitCount
     cmp CardUnit
     bcs UnitFound
@@ -365,12 +365,12 @@ CompareUnit:
     and #$7F
     sta CardUnit
     bne CompareUnit
-BadUnit:
+    BadUnit:
     lda #ERROR_BAD_UNIT
     bra SetError
 
     ; Unit 0 and the 3.5 drives have handlers here; a bus device takes the commands below READAHEAD.
-UnitFound:
+    UnitFound:
     ldx CardUnit
     dex
     stx Drive
@@ -380,10 +380,10 @@ UnitFound:
     lda CardState
     cmp #COMMAND_READ_AHEAD
     bcc PassToBus
-BadCommand:
+    BadCommand:
     bra FailBadCommand
 
-CallHandler:
+    CallHandler:
     lda #IWM_MODE
     jsr Swim::SetIwmMode
     jsr Swim::SelectDrivePort
@@ -393,7 +393,7 @@ CallHandler:
     jmp (CommandHandlers,x)
 
     ; The bus device's call, with Drive = its unit; then the 3.5 drives' port again, unless every unit is on the bus.
-PassToBus:
+    PassToBus:
     ldx #$FF
     stx Drive
     jsr Swim::SelectBusPort
@@ -407,7 +407,7 @@ PassToBus:
     lda #$FF
     sta Drive
     jsr Swim::SelectDrivePort
-Done:
+    Done:
     clc
     rts
 .endproc
@@ -453,7 +453,7 @@ CommandHandlers:
 ;; <RunCommand::Done>, which returns with carry clear.
 ;; Out: UnitCount = the units, FirstBusUnit = the first bus unit or 0, DeviceKinds = each unit's kind, Drive = 0
 .proc ColdStart
-.assert * = $D2A1, "The self-test names the card's cold start as $D2A1."
+    .assert * = $D2A1, "The self-test names the card's cold start as $D2A1."
     jsr CopyZeroPage
     lda #>RunCommand::Done
     sta FormatHook + 1
@@ -488,7 +488,7 @@ CommandHandlers:
     clc
     adc UnitCount
     sta UnitCount
-NoBus:
+    NoBus:
     stz Drive
     jsr CopySignature
     ; Falls into ClearCache.
@@ -501,14 +501,14 @@ NoBus:
 .proc ClearCache
     ldx #CACHE_TABLE_SIZE - 1
     lda #CACHE_KEPT
-Loop:
+    Loop:
     stz CacheCylinders,x
     stz CacheSectors,x
     sta CacheOwners,x
     cpx #CACHE_SLOTS
     bne Next
     lda #CACHE_EMPTY
-Next:
+    Next:
     dex
     bpl Loop
     rts
@@ -519,7 +519,7 @@ Next:
 ;; Keeps: Y
 .proc CopyZeroPage
     ldx #<WarmSignature - 1
-Loop:
+    Loop:
     lda ZeroPageImage,x
     sta CardState,x
     dex
@@ -532,7 +532,7 @@ Loop:
 ;; Keeps: Y
 .proc CopySignature
     ldx #<WarmSignature + 3
-Loop:
+    Loop:
     lda ZeroPageImage,x
     sta CardState,x
     dex
@@ -547,12 +547,12 @@ Loop:
 ;; Out: Y = 0
 .proc CopyHostCode
     ldy #$00
-CopySlotPage:
+    CopySlotPage:
     lda SlotPageImage,y
     sta SharedSlotPage,y
     iny
     bne CopySlotPage
-CopyCode:
+    CopyCode:
     lda SlotPageImage + $100,y
     sta HostCode,y
     lda SlotPageImage + $200,y
@@ -592,16 +592,16 @@ CopyCode:
 ;; The IRQ and BRK handler, at $F931: blinks the LED forever, on and off in turn.
 .proc Fatal
     ldx #$FF
-Toggle:
+    Toggle:
     inx
     bit LedOn,x
     ldy #$00
-Outer:
+    Outer:
     lda #$00
-Inner:
+    Inner:
     dec a
     bne Pause
-Pause:
+    Pause:
     bne Inner
     dey
     bne Outer

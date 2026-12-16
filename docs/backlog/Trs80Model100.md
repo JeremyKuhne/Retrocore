@@ -1,10 +1,11 @@
 # Backlog: the TRS-80 Model 100
 
-Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byte tapes, and **phase 5's first part
-(2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
-started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
-(2026-11-28), and the modules' naming has begun with BASIC's core (2026-11-29); the rest of the modules come
-next, and phase 4, the serial port, the printer and the TPDD, follows.
+Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes, and `.BA`, `.DO` and `.CO` files as tapes
+(2026-12-11), and **phase 5's first part (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and
+mapped by the debugger, its names started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part,
+BASIC's debugging, is built too (2026-11-28), and every module is named and documented (2026-12-08). Phase 4's first
+part, the RS-232 port and the printer, is built (2026-12-10), and the TPDD and TPDD-2 on the RS-232 port, for TS-DOS
+(2026-12-11). With `roms` `sdk`, or `auto` (the default) with no `rom`, no named folder and no dump in the cache that loads, the machine boots the ROM built from the source (2026-12-13).
 
 ## Why the Model 100
 
@@ -87,9 +88,9 @@ Address decoding is partial: each device answers all 16 ports of its block (SM0)
   `$B8` (SER). The IM6402 takes 16x the baud rate.
 - **`$C0`** UART data, both ways.
 - **`$D0`** (write) the UART's word format: stop bits, parity, parity inhibit, length. (read) bit 0 modem carrier,
-  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 ring, 7 low power (active low).
-- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (low), bit 2 the clock's STB, bit 3 cassette motor;
-  (read) the keyboard rows for the columns strobed low.
+  1 overrun, 2 framing, 3 parity error, 4 transmit buffer empty, 5 RP (ring), 6 +5V, 7 low power (active low).
+- **`$E0`** (write) bit 0 ROM select, bit 1 printer STROBE (set to strobe; the connector's line is active low), bit
+  2 the clock's STB, bit 3 cassette motor; (read) the keyboard rows for the columns strobed low.
 - **`$F0`-`$FF`** the LCD drivers selected by ports A and B: a command or status at `$FE`, data at `$FF`.
 
 ### Where the sources disagree
@@ -256,7 +257,7 @@ Covington's names kept as historical names. Covington's map is a second set of n
   RAM (8-32 KB), the model (`100`, `102`), an option ROM, the clock's starting time (the host's by default), and a RAM
   image.
 - **The LCD** as the machine's screen, 240x64 at a chosen scale, with the gray-green panel; **the keyboard** mapped
-  from the host's, with F1-F8, PASTE, LABEL, PRINT, PAUSE and BREAK (GRPH, CODE and NUM are still to come).
+  from the host's, with F1-F8, PASTE, LABEL, PRINT, PAUSE and BREAK, and GRPH, CODE and NUM held with the next key.
 - **Assembling `source`** and loading `program` binaries, as `.CO` files placed in RAM's directory, so they appear
   on the menu; loading `.BA` and `.DO` files the same way.
 - **The call tracker** for `CALL`, `RST`, TRAP and RST 5.5-7.5; the register view with the 8085's flags and the
@@ -268,8 +269,8 @@ Covington's names kept as historical names. Covington's map is a second set of n
 ## Phases
 
 1. **The machine.** `Retrocore.Machines.Trs80Model100`: the 80C85 at
-   2.4576 MHz, ROM and option ROM switching, RAM, and shared chips in `Retrocore.Core` for the 81C55, the HD44102
-   and the uPD1990AC; the keyboard matrix, RST 7.5 from TP, power off. Tests boot the user's ROM to the menu and
+   2.4576 MHz, ROM and option ROM switching, RAM, and shared chips in `Retrocore.Machines.Chips` for the 81C55, the
+   HD44102 and the uPD1990AC; the keyboard matrix, RST 7.5 from TP, power off. Tests boot the user's ROM to the menu and
    read its screen from the drivers' RAM.
 2. **The debug target.** The launch, LCD display, keyboard, call tracker, `source` and `program` launches, RAM
    images, the extension and Desktop catalog entries, the DAP script, the guide and README rows.
@@ -301,8 +302,8 @@ by the user first, and stays out of the repository.
 - **What is built.** `Retrocore.Machines.Trs80Model100`: the 80C85 at 2.4576 MHz, the main ROM and the option ROM's
   switch, 8-32 KB of RAM, ports as MAME's `kyocera.cpp` decodes them, the keyboard matrix with typed keys, the LCD
   as `IVideoSource`, the clock's TP on RST 7.5, and the power-off bit with a `PowerOn` switch. Three chips joined
-  `Retrocore.Core`'s shared ones: `Pio8155` (the 8155 and 81C55), `Lcd44102` (the HD44102, from Hitachi's 1983 data
-  book) and `Rtc1990` (the uPD1990AC).
+  `Retrocore.Machines.Chips`' shared ones: `Pio8155` (the 8155 and 81C55), `Lcd44102` (the HD44102, from Hitachi's
+  1983 data book) and `Rtc1990` (the uPD1990AC).
 - **Checked against MAME 0.264.** Both ROMs cold-start to the menu with the bytes free MAME shows at each RAM size
   (5062, 13254, 21446, 29638), checked at all four on the Model 100 and at 24 and 32 KB on the 102, the sizes MAME's
   `tandy102` offers; BASIC's banner (29382 free at 32 KB) and output; and the menu's LCD dots, which match MAME's
@@ -348,7 +349,7 @@ by the user first, and stays out of the repository.
 - **The extension and Desktop** list the Model 100 and Tandy 102, with their RAM choices, keys, buttons and hints;
   the project catalog has `trs80-model100` and `tandy102`.
 - **Tests.** `Trs80Model100DebugTargetTests` and `tools/Test-Trs80Model100Dap.mjs`, which CI runs; without the ROM
-  the script checks the missing-ROM messages and reports the rest skipped.
+  the script checks the missing-ROM messages and the SDK's build booting to the menu, and reports the rest skipped.
 - **Found on the way.** The ROM ignores the keyboard for its first second or so after a cold start (its scan
   counter at `$FF90` starts near 116 scans), though the menu is up by 0.8 s, so a key typed at once is lost, in MAME
   too. A cold start sets the clock to January 1 whatever the launch's `time`.
@@ -413,8 +414,35 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   Record and Eject), saved through a file beside the recording when it came out or the session ended, until recordings
   became changed tapes, saved like a disk ([MediaPersistence.md](MediaPersistence.md#phases), phase 4); the Machine
   view's Cassette and Sound rows; the display panel's sound.
-- **Not yet.** A byte-level tape format (no common one for the Model 100 was found). The cassette's tape is kept in the
-  recovery journal, as its half cycles, since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
+- **Not yet.** A byte-level tape format (no common one for the Model 100 was found); the Model 100's own `.BA`, `.DO`
+  and `.CO` files stand in for one (part 3). The cassette's tape is kept in the recovery journal, as its half cycles,
+  since phase 4 of [MediaPersistence.md](MediaPersistence.md#phases).
+
+## Phase 3, part 3: files as tapes (built 2026-12-11)
+
+- **No byte format.** MAME's `trsm100` takes WAV and FLAC for its cassette (`-listmedia`), unlike the Model I's
+  `.cas`, and none was found for the Model 100 elsewhere, so the user chose its own files as its byte tapes.
+- **The blocks**, from a `CSAVE` recording and the ROM's source (`Files.asm`, `Devices.asm`): the motor's wait, 512
+  leader bytes of `$55` and a `$7F` with no start bits, then bytes of a start bit of 0 and eight, most significant
+  first, each byte's first half cycle stretched by the ROM's work; a checksum (the negated sum, leaving out the kind or
+  the `$8D` mark) and 20 zeros end each block. A `.BA` file's length leaves out its zero link; a `.CO` file's header
+  holds its load address, length and entry; a `.DO` file is 256-byte blocks padded with `$1A`.
+- **Built.** [`Trs80Model100TapeFiles`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100TapeFiles.cs) makes a
+  tape of files and reads them back from any tape, a WAV's or a recording's; the cassette takes `.ba`, `.do` and `.co`
+  files, and **Save As** writes a tape's file of that kind, asking before leaving out its others. The ROM's `CLOAD`,
+  `CLOADM` and `OPEN "CAS:"` read the tapes; a `.ba` file's tape has a recording's blocks byte for byte. Save As
+  keeps a tape's last file of the kind, asking first when the tape is more than that file; Record takes only WAV.
+- **Not the ROM's.** A text of a whole number of blocks gets a block of `$1A`, which the ROM's `CLOSE` leaves out, so
+  a reader finds its end (a review's probe through the ROM, unkept, saw the ROM reading its own such text, saved before
+  a `CSAVE`, give `?IO Error`); reading one the ROM saved, the text ends where no data block follows within half as long
+  again as a block's gap, timed in cycles, so noise in a recording's gap counts for its time and not for the bits it
+  makes. The tape stops while the ROM turns the motor off between blocks, so the program's time between them is not on
+  it; a recording made with the recorder running regardless may hold a later block the reader does not take. A text
+  block that fails its checksum or is cut short leaves the file out. The header's bytes the ROM takes from memory and
+  does not use (past a `.CO` file's six) are zeros. A data block's sync in a recording's noise, followed by `$8D` and a
+  failing checksum, by chance, leaves its file out; and an empty text, which the ROM saves as a header alone, is not
+  read. The bound applies to a `.BA` or `.CO` file's data block as to a text's. Record offers only WAV
+  (`DeviceInfo.RecordFormats`).
 
 ## Phase 5, part 1 (built 2026-11-28)
 
@@ -426,10 +454,14 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   entry points and 4 of the 5 variables the Technical Reference documents; the statement and function handlers by
   their keywords; 283 of MBASIC's names for its routines and labels, where the interpreter's and the string package's
   code lines up with MBASIC's, 8 for its tables, and 36 of its variables; and the tables, restarts and the ROM's
-  programs by what they are. The rest keep the disassembler's `L_` and `D_` names for now.
+  programs by what they are. The rest kept the disassembler's `L_` and `D_` names until the later rounds
+  (M100-20 to M100-27).
 - **The debugger.** The source ships in the SDK, and a session running either ROM steps through it by name: a
   breakpoint in `Output.asm`'s `LCD` stops there, with the program that called it below on the call stack. Another
   dump of the ROM gets no source.
+- **Booting from it (2026-12-13).** `roms` `sdk`, or `auto` when neither `rom` nor a named folder gives a dump and
+  the cache's folder has none that loads, builds the model's ROM from the source, as for the other machines, so the
+  machine runs with no ROM supplied; `rom`, a named folder and `dumps` still take the user's dump.
 - **Not yet.** BASIC's debugging (part 2): stepping by BASIC's lines, BASIC's BCD variables, the `basic` launch and
   BASIC's errors and call stack. Then the modules' naming and documentation (part 3 on), and the style conversion.
 
@@ -481,19 +513,106 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The third round**: Commands.asm's statements, from TIME$ to LCOPY, and the 4 ms interrupt, with SDK names
   (M100-18).
 - **The fourth round**: Commands.asm's RAM files' part, documenting Tandy's KILASC, with SDK names (M100-19).
-- **Next.** The devices, the math package and the ROM's programs.
+- **The fifth round**: the BCD math package, Math1.asm and Math2.asm, with Microsoft's names where a routine does
+  the job of an MBASIC or Level II one, and SDK names for the BCD helpers (M100-20).
+- **The sixth round**: the screen, keyboard and output drivers, Lcd.asm, LcdDriver.asm, Keyboard.asm and Output.asm,
+  with Level II's video driver's names for the control codes and SDK names for the hardware (M100-21).
+- **The seventh round**: the devices' drivers, the serial port, the cassette and the cold start, Devices.asm, Io.asm,
+  Cassette.asm and Startup.asm, with the Technical Reference's names and SDK names for the rest (M100-22).
+- **The eighth round**: the files, the cassette's files and the directory's helpers, Disk.asm, Files.asm and
+  Directory.asm, with MBASIC's names for its file routines' jobs and SDK names for the rest (M100-23).
+- **The ninth round**: the main menu, ADDRSS and SCHEDL, Menu.asm, with the Technical Reference's names and SDK
+  names for the rest (M100-24).
+- **The tenth round**: TELCOM, Telcom.asm, with the Technical Reference's names and SDK names for the rest
+  (M100-25).
+- **The eleventh round**: TEXT and BASIC's EDIT, Text.asm, with SDK names throughout, as the Technical Reference
+  names none of TEXT (M100-26).
+- **The twelfth round**: the leftover L_ routines and D_ equates, named across the modules (M100-27).
+- **Next.** Phase 4: the serial port, the printer and the TPDD.
+
+## Phase 4, part 1 (built 2026-12-10)
+
+- **The UART.** [`Uart6402`](../../src/Retrocore.Machines.Chips/Uart6402.cs), the IM6402 as the Model 100 wires it
+  (the Technical Reference's Table 3-5, and MAME's `kyocera.cpp`): its control register's format, a character's 16x
+  clocks, the transmit buffer and shift register, DR, which drives RST 6.5, and OE, set by a character that
+  overwrites one not read; reading the data clears DR alone, as the board pulses DRR. Its clock is the 81C55's timer
+  output, so the baud rate is the ROM's own (`BAUDTB`).
+- **The RS-232 port and the modem.** [`Trs80Model100Serial`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100Serial.cs):
+  port B bit 3 puts the UART on the modem, which has no line, or on the RS-232 connector, the `serial` device,
+  whose output goes to a file and which takes what the host sends at the line's rate, a character's time after the
+  ROM asserts RTS, so the first arrives after `INZCOM` has set the format. The status port reads RP, +5V
+  and power good high and no carrier, as MAME's does.
+- **The printer**, the `printer` device: the byte on port A as STROBE goes active; never busy.
+- **Checked.** `PRINT #` to `COM:` sends what MAME's `trsm100` sends to its null modem (`HELLO, LINE` and CR LF at
+  9600 8N1). MAME's printer never reads ready, so `LPRINT`'s output (the line and a carriage return, `LPTOUT`
+  dropping the line feed) was checked against the ROM's code; receiving, against the ROM's queue and `LINE INPUT #`,
+  which reads the character after a carriage return.
+- **Flow control.** The host's characters wait for RTS (port B bit 7) and stop at the machine's XOFF until its XON,
+  as a terminal with XON/XOFF on does, so the ROM's 64-character queue does not overflow with XON/XOFF on; closing
+  the port, power off and reset forget an XOFF. CTS and DSR read not asserted.
+- **Not yet.** DTR, CTS and DSR as lines the host sees or drives, and the carrier; the modem's line; parity and
+  framing errors, which whole characters cannot have; the TPDD.
+- **Next.** The TPDD and TPDD-2 on the RS-232 port, in file-access mode on `.pdd1` and `.pdd2` images, for TS-DOS.
+
+## Phase 4, part 2: the TPDD's drive (built 2026-12-11)
+
+- **The disks.** [`TpddDisk`](../../src/Retrocore.Media/Tpdd/TpddDisk.cs): a `.pdd1` (TPDD, 80 sectors) or `.pdd2`
+  (TPDD-2, 160) image as its sectors' ID sections, the byte each keeps besides (the TPDD's logical sector size code,
+  or the byte after the ID in the TPDD-2's buffer) and data; it saves as the image it came from, and a new one is
+  formatted as the drives' operation mode formats theirs (pdd.sh's dumps).
+- **The files.** [`TpddDirectory`](../../src/Retrocore.Media/Tpdd/TpddDirectory.cs), from Tandy's *Portable Disk Drive
+  Software Manual* (26-3808S): 40 file control blocks and the space management table in a directory's sector (the
+  TPDD's sector 0; the TPDD-2's sectors 0 and 1, one a bank, sharing the table), and each file's sectors chained
+  through their ID sections (the TPDD's first byte, the TPDD-2's second; `$FF` ends it). New files take the first free
+  block and the lowest free sectors; a TPDD-2 sector a file takes has its ID's bit 7 set, as on the shipped disks' files written
+  through the operation mode.
+  [`TpddFolder`](../../src/Retrocore.Media/Tpdd/TpddFolder.cs) serves a host folder as a TPDD's disk instead, writing
+  as the machine does, refusing names Windows would take as devices, and not holding the machine to a disk's space.
+- **The drive.** [`TpddDrive`](../../src/Retrocore.Machines.Chips/Tpdd/TpddDrive.cs): the operation mode's requests
+  (`ZZ`, format, length, data, checksum) for both drives, the TPDD-2's banks, condition, rename, version and system
+  information, the TPDD's FDC-emulation mode, and the TPDD-2's sector buffer and memory.
+- **Checked.** The shipped disks (Tandy's utility disks, TS-DOS's and Disk Power's) list their files and read them by
+  their chains: their BASIC programs' line links hold across every sector to the directory's size, on both kinds of
+  disk; their chains run in order, so a hand-built chain that jumps back and forth is read too. Their tables count the
+  sectors files use as written here. Creating a file that exists is `$11`, the Base Protocol's "file exists".
+- **Open.** What a real drive does where the sources are silent: the order of a directory listing (the blocks' order
+  here); the disk-change condition (never set here); and the utility disks' system files, written by sector with no
+  chain, which read here on from the chain's last sector through the sectors after it toward the block's last,
+  stopping at one not in use or on another file's chain, where a real drive may stop at
+  the chain's end.
+- **Also open.** A data disk, such as Sardine's dictionary, has no directory, and is listed here as whatever its
+  sector 0 holds; a real drive presumably does the same.
+- **Next.** The drive on the Model 100's RS-232 port (part 3).
+
+## Phase 4, part 3: the drive on the Model 100 (built 2026-12-11)
+
+- **The drive on the line.** [`Trs80Model100DiskDrive`](../../src/Retrocore.Machines.Trs80Model100/Trs80Model100DiskDrive.cs),
+  the `tpdd` device, holds a `.pdd1` or `.pdd2` disk (the host's medium, saved, journalled and undone as a disk is) or
+  a host folder, and is on the RS-232 connector while it holds one. Its cable asserts CTS and DSR (port C bits 4 and
+  5), which TS-DOS checks before it sends; what the UART sends goes to the drive, XON and XOFF as data; and its answers
+  come at the line's rate whether or not they are read, so the answers to TS-DOS's probe it does not read are overrun,
+  as a real drive's are. The bus's state keeps the drive's.
+- **The TPDD's firmware.** TS-DOS left the first file out of a TPDD's listing until the drive listed as the TPDD's own
+  firmware (the Brother FB-100 ROM, `$FB93`) does: the files with the attribute asked for, then the rest from the top,
+  each "next" by its request's attribute, with the directory kept sorted and packed. TS-DOS asks for the first with
+  `F` and the rest with `$F6`, and drops the first answer when it takes the drive for a TPDD (by its answer to the
+  carriage returns after `$08`), so it lists every file. The TPDD-2 lists in directory order here; its firmware's
+  order has not been traced.
+- **The debugger and the editors.** **Insert** takes an image, **Insert Folder** (VS Code and the Desktop app; the new
+  `folder` media operation) a folder, and the launch's `tpdd` either; write protection and eject as for a disk.
+- **Checked.** TS-DOS 4.10, installed by its loader down the line, lists a `.pdd1` disk and a `.pdd2` disk, saves to a
+  blank disk (a 6.2 name, padded) and to a folder, and loads from a folder (`Trs80Model100TpddTests`).
+- **Open.** The TPDD-2's own listing beyond what TS-DOS needs; Floppy (the utility disk's) and the drives' boot
+  (initialization) mode, which loads it, are not tried.
 
 ## Still open
 
-- **The RAM image and the recovery journal.** The image is saved when the session ends cleanly; a host that crashes
-  loses the session's changes since the last image, as the journal keeps disks but not this. Saving it from Retro
-  Devices on demand, and journalling it, are still to do.
+- **The RAM image and the recovery journal.** The image is saved when the session ends and at the journal's
+  checkpoints when the RAM has changed (built 2026-12-11), so a crash loses at most a checkpoint's changes. Saving
+  it from Retro Devices on demand is not built.
 - **Speed against MAME.** A BASIC loop printing numbers runs within a line in three seconds of MAME's, a little
   slower; MAME's 8085 counts TRAP and the RST 5.5-7.5 entries as 11 states and this core as 12, and the 8155's
   count-by-twos and the LCD's busy times are not modelled. A longer timed comparison would settle it.
-- **The UART's clock.** The 81C55's timer drives the buzzer; the UART's baud clock comes with the serial port.
-- **GRPH, CODE and NUM** have no key codes yet, so their characters cannot be typed from the debugger; the
-  machine's keyboard has the keys.
 
 ## Decisions (agreed 2026-11-26)
 

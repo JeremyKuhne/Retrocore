@@ -25,7 +25,7 @@ VDU_STATUS_DISABLED = %10000000     ;; VDU_STATUS bit 7: the VDU driver is disab
 VDU_CODE_ENABLE = 6                 ;; VDU 6, which enables the VDU driver
 VDU_CODE_DISABLE = 21               ;; VDU 21, which disables it
 VDU_CODE_PAGED_OFF = 15             ;; VDU 15, which turns paged mode off
-VDU_CODE_RETURN = $0D               ;; VDU 13, carriage return, which also ends cursor editing
+VDU_CODE_RETURN = Ascii::CR         ;; VDU 13, carriage return, which also ends cursor editing
 VDU_CODE_DELETE = $7F               ;; VDU 127, delete, decoded in the slot after VDU 31
 
 ; The 6845 registers the VDU driver writes.
@@ -83,7 +83,7 @@ INITIALIZE_VDU:
 ;; with a zero; the last one's zero is the first byte of <FOUR_COLOUR_EXPANSION>.
 ;; See: <STARTUP_BANNER_16K>, <STARTUP_BANNER_32K>, <STARTUP_BANNER_END>
 STARTUP_BANNER:
-    .byte $0D, "BBC Computer ", 0
+    .byte Ascii::CR, "BBC Computer ", 0
 STARTUP_BANNER_16K:
     .byte "16K", 7, 0
 STARTUP_BANNER_32K:

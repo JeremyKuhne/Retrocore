@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -43,27 +44,27 @@ internal sealed class DisassemblyHints
     /// <summary>
     ///  Gets the places code starts, besides the program's first byte.
     /// </summary>
-    internal List<ushort> Entries { get; } = [];
+    internal List<uint> Entries { get; } = [];
 
     /// <summary>
     ///  Gets the ranges that are data: each one's first address and length.
     /// </summary>
-    internal List<(ushort Start, int Length)> Data { get; } = [];
+    internal List<(uint Start, int Length)> Data { get; } = [];
 
     /// <summary>
     ///  Gets the names: labels inside the program, equates outside it.
     /// </summary>
-    internal Dictionary<ushort, string> Names { get; } = [];
+    internal Dictionary<uint, string> Names { get; } = [];
 
     /// <summary>
     ///  Gets the comments, each above its address.
     /// </summary>
-    internal Dictionary<ushort, string> Comments { get; } = [];
+    internal Dictionary<uint, string> Comments { get; } = [];
 
     /// <summary>
     ///  Gets the subroutines that do not return, or take bytes after their JSR.
     /// </summary>
-    internal Dictionary<ushort, AnalysisCall> Calls { get; } = [];
+    internal Dictionary<uint, AnalysisCall> Calls { get; } = [];
 
     /// <summary>
     ///  Gets whether the CPU's own vectors are entry points, such as the 6502's reset vector or the Z80's restarts;
@@ -91,8 +92,8 @@ internal sealed class DisassemblyHints
         foreach (JsonObject range in (root["data"] as JsonArray ?? []).OfType<JsonObject>())
         {
             if (Banked(range["start"])) { continue; }
-            ushort start = Address(range["start"]);
-            int length = range["length"] is { } count ? count.GetValue<int>() : Address(range["end"]) - start + 1;
+            uint start = Address(range["start"]);
+            int length = range["length"] is { } count ? count.GetValue<int>() : (int)(Address(range["end"]) - start + 1);
             if (length <= 0) { throw new InvalidDataException($"The data range at ${start:X4} is empty."); }
             hints.Data.Add((start, length));
         }
@@ -130,11 +131,16 @@ internal sealed class DisassemblyHints
     private static string Text(JsonNode? node) =>
         node?.GetValue<string>() ?? throw new InvalidDataException("A name or comment is empty.");
 
-    private static ushort Address(JsonNode? node)
+    // An address, of up to 24 bits; the program checks the hints' addresses against its CPU's width.
+    private static uint Address(JsonNode? node)
     {
-        if (node is JsonValue value && value.TryGetValue(out int number)) { return checked((ushort)number); }
+        if (node is JsonValue value && value.TryGetValue(out int number)) { return Checked(number); }
         return Address(node?.GetValue<string>() ?? throw new InvalidDataException("An address is missing."));
     }
 
-    private static ushort Address(string text) => checked((ushort)CommandAddress.Parse(text));
+    private static uint Address(string text) => Checked(CommandAddress.Parse(text));
+
+    private static uint Checked(int address) => address is >= 0 and <= 0xFF_FFFF
+        ? (uint)address
+        : throw new OverflowException($"${address:X} is not an address of up to 24 bits.");
 }

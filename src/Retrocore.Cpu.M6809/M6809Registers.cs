@@ -5,7 +5,8 @@
 namespace Retrocore.Cpu.M6809;
 
 /// <summary>
-///  The MC6809 programmer-visible registers.
+///  The MC6809 programmer-visible registers. The internal latch later instructions see, whether NMI is armed, is
+///  <see cref="M6809Latches"/>.
 /// </summary>
 public struct M6809Registers
 {
@@ -62,11 +63,6 @@ public struct M6809Registers
         readonly get => (M6809ConditionCode)CC;
         set => CC = (byte)value;
     }
-
-    /// <summary>
-    ///  Gets or sets whether the system stack pointer S has been loaded since reset, arming NMI edge detection.
-    /// </summary>
-    public bool NmiArmed { readonly get; set; }
 
     /// <summary>
     ///  Gets or sets the combined D accumulator (A is high, B is low).

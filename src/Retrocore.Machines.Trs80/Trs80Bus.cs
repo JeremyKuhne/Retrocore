@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Trs80;
 ///   disk controller. <c>$3800</c> is the keyboard, <c>$3C00</c> video RAM and <c>$4000</c> RAM.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Bus : IProcessorBus, IIoBus
+public sealed partial class Trs80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private const ushort Latches = 0x37E0;
     private const ushort PrinterAddress = 0x37E8;
@@ -207,7 +207,11 @@ public sealed class Trs80Bus : IProcessorBus, IIoBus
         if (Area(address) == Trs80MemoryArea.Video) { return Video.Read(address - VideoStart); }
         if (Area(address) != Trs80MemoryArea.ExpansionInterface) { return Read(address); }
         if (address < Latches + 4) { return Latch(); }
-        return _controller && address is >= Controller and < Controller + 4 ? Disks.Peek(address - Controller) : Read(address);
+
+        // The controller's registers, and their mirror at $37E4-$37E7, since it decodes only the low two address bits.
+        return _controller && address is (>= Latches + 4 and < PrinterAddress) or (>= Controller and < Controller + 4)
+            ? Disks.Peek(address & 3)
+            : Read(address);
     }
 
     /// <summary>
@@ -217,12 +221,12 @@ public sealed class Trs80Bus : IProcessorBus, IIoBus
     /// <returns>The region.</returns>
     public Trs80MemoryArea Area(ushort address) => address switch
     {
-        >= RamStart => address - RamStart < _ram.Length ? Trs80MemoryArea.Ram : Trs80MemoryArea.Unmapped,
+        >= RamStart => address - RamStart < _ram.Length ? Trs80MemoryArea.Ram : Trs80MemoryArea.None,
         >= VideoStart => Trs80MemoryArea.Video,
         >= KeyboardStart => Trs80MemoryArea.Keyboard,
         _ when address < _romEnd => Trs80MemoryArea.Rom,
         >= Latches when _expansion => Trs80MemoryArea.ExpansionInterface,
-        _ => Trs80MemoryArea.Unmapped
+        _ => Trs80MemoryArea.None
     };
 
     /// <summary>

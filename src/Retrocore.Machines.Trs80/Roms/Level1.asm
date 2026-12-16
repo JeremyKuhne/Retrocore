@@ -21,6 +21,7 @@
 ;; Maintained by hand. Trs80RomSourceTests check that each model's build assembles byte-identically to its ROM.
 
 .cpu Z80
+.include <ascii.inc>
 
 .ifndef MODEL
 MODEL = 1
@@ -108,7 +109,7 @@ TSTC:
 
 ;; Prints a carriage return, falling into OUTC.
 CRLF:
-    LD A,$0D
+    LD A,Ascii::CR
 
 ;; RST $10: prints the character in A on the screen, keeping every register.
 OUTC:
@@ -137,7 +138,7 @@ COMP:
 ;; RST $28: skips spaces at DE and returns the next character in A.
 IGNBLK:
     LD A,[DE]
-    CP $20                          ; a space?
+    CP Ascii::SP                          ; a space?
     RET NZ
     INC DE
     JP IGNBLK
@@ -172,7 +173,7 @@ TSTC:
 
 ;; Prints a carriage return, falling into OUTC.
 CRLF:
-    LD A,$0D
+    LD A,Ascii::CR
 
 ;; RST $10: prints the character in A on the screen, or the printer while LPRINTING is set, and to tape while
 ;; the cassette motor runs. It keeps every register while the motor is off.
@@ -185,7 +186,7 @@ OUTC:
 ;; RST $18: skips spaces at DE and returns the next character in A.
 IGNBLK:
     LD A,[DE]
-    CP $20                          ; a space?
+    CP Ascii::SP                          ; a space?
     RET NZ
     INC DE
     JP IGNBLK
@@ -201,7 +202,7 @@ COMP:
 
 ;; Prints a carriage return on the screen, falling into SCREEN_OUTC.
 SCREEN_CRLF:
-    LD A,$0D
+    LD A,Ascii::CR
 
 ;; RST $28: prints the character in A on the screen, ending any LPRINT or LLIST. It keeps every register while
 ;; the cassette motor is off; while it runs, the character also goes to tape, which changes the flags.
@@ -586,17 +587,17 @@ AHOW_1:
 
 ;; Holds the HOW? message, ending in a carriage return.
 HOW_MSG:
-    .byte "HOW?", $0D
+    .byte "HOW?", Ascii::CR
 
 .if MODEL = 1
 READY_MSG:
-    .byte "READY", $0D
+    .byte "READY", Ascii::CR
 
 WHAT_MSG:
-    .byte "WHAT?", $0D
+    .byte "WHAT?", Ascii::CR
 
 SORRY_MSG:
-    .byte "SORRY", $0D
+    .byte "SORRY", Ascii::CR
 .endif
 
 BREAK_MSG:
@@ -872,7 +873,7 @@ ST_GOTO_1:
 ;; Handles STOP and BREAK: prints BREAK AT and the line number, keeping the place for CONT.
 ST_STOP:
     LD [STOPPT],DE                  ; where CONT resumes
-    LD A,$0D
+    LD A,Ascii::CR
     RST $10
     LD DE,BREAK_MSG
     CALL PRTSTG
@@ -885,7 +886,7 @@ ST_STOP:
     LD [CURRNT],HL
     EX DE,HL
     CALL PRTNUM
-    LD A,$0D
+    LD A,Ascii::CR
     RST $10
 ST_STOP_1:
     JP RSTART_2                     ; read lines without READY, keeping CONT's state
@@ -927,7 +928,7 @@ ST_LIST_3:
     JR Z,ST_LIST_3
     CP $1B                          ; up arrow: one more line
     JR Z,LIST_MORE
-    CP $0D                          ; ENTER stops the listing
+    CP Ascii::CR                          ; ENTER stops the listing
     JR NZ,ST_LIST_3
 ST_LIST_4:
     JR ST_STOP_1
@@ -999,7 +1000,7 @@ ST_STOP:
     LD [CURRNT],HL
     EX DE,HL
     CALL PRTNUM
-    LD A,$0D
+    LD A,Ascii::CR
     RST $10
 ST_STOP_1:
     JP RSTART_2                     ; read lines without READY, keeping CONT's state
@@ -1068,7 +1069,7 @@ PRINT_COLON:
     JR ST_CONT_1                    ; run the next statement
 ;; Checks for the end of the line: prints a new line and runs the next line.
 PRINT_ENTER:
-    TSTC $0D, PRINT_NEXT_ITEM
+    TSTC Ascii::CR, PRINT_NEXT_ITEM
     CALL CRLF
     JP RUNNXL                       ; run the next line
 ;; Looks the next item up in TABLE6: TAB, AT, A$, B$, or else a string or expression.
@@ -1219,7 +1220,7 @@ ON_SELECT:
 ;; Skips one item of the list; at the statement's end ON goes on to the next statement.
 ON_SKIP_ITEM:
     LD A,[DE]                       ; step through the list to the next comma
-    CP $0D
+    CP Ascii::CR
     JR Z,ST_ON_1                    ; fewer than N items: on to the next statement
     CP $3A
     JR Z,ST_ON_1
@@ -1238,7 +1239,7 @@ SKIP_STATEMENT:
     LD A,[DE]
     CP $3A
     RET Z
-    CP $0D
+    CP Ascii::CR
     RET Z
     INC DE
     JR SKIP_STATEMENT
@@ -1417,7 +1418,7 @@ STORE_VALUE:
 ;; Copies unquoted text up to a comma, quote or carriage return.
 STORE_STR_COPY:
     LD A,[DE]
-    CP $0D
+    CP Ascii::CR
     JR Z,STORE_STR_PAD              ; carriage return ends the string
     CP $22
     JR Z,STORE_STR_QUOTE            ; a quote starts quoted text
@@ -1447,7 +1448,7 @@ STORE_STR_QUOTE:
 ;; Copies quoted text up to the closing quote or a carriage return.
 STORE_STR_QCOPY:
     LD A,[DE]
-    CP $0D
+    CP Ascii::CR
     JR Z,STORE_STR_PAD              ; carriage return ends the string
     INC DE
     CP $22
@@ -1463,7 +1464,7 @@ STORE_STR_SKIP:
     LD A,[DE]
     CP $2C
     RET Z
-    CP $0D
+    CP Ascii::CR
     RET Z
     INC DE
     JR STORE_STR_SKIP
@@ -1499,7 +1500,7 @@ TSTV_STR_NAME:
 ;; Handles a statement with no keyword as LET; an empty statement does nothing.
 IMPLIED_LET:
     LD A,[DE]
-    CP $0D                          ; an empty statement
+    CP Ascii::CR                          ; an empty statement
     JR Z,ST_LET_1
 ;; Handles LET: assigns a number, or a string to A$ or B$.
 ST_LET:
@@ -1601,7 +1602,7 @@ DATA_FOUND:
 DATA_SKIP_LINE:
     LD A,[DE]
     INC DE
-    CP $0D                          ; carriage return ends the line
+    CP Ascii::CR                          ; carriage return ends the line
     JR NZ,DATA_SKIP_LINE
 
 ;; Searches from the line at DE for a line starting with DATA.
@@ -1946,7 +1947,7 @@ FIN:
 
 ;; Checks for a carriage return, going on to the next line.
 FI1:
-    TSTC $0D, FI2
+    TSTC Ascii::CR, FI2
     POP AF                          ; drop the caller's return
     JP RUNNXL                       ; run the next line
 
@@ -1962,7 +1963,7 @@ LINENUM_ENDCHK:
 ;; Requires a carriage return as the next nonblank character at DE, WHAT? otherwise.
 ENDCHK:
     RST IGNBLK_RST
-    CP $0D
+    CP Ascii::CR
     RET Z
 
 ;; Reports WHAT?, saving DE for the error line display.
@@ -2028,20 +2029,20 @@ GETLN_PROMPT:
 GETLN_KEY:
     CALL KBD_SCAN
     JR Z,GETLN_KEY                  ; no key yet: keep waiting
-    CP $0D                          ; ENTER finishes the line
+    CP Ascii::CR                          ; ENTER finishes the line
     JR Z,GETLN_STORE
     CP $1D                          ; $1D is backspace
     JR Z,GETLN_BACK
     CP $03                          ; BREAK abandons the line and goes back to READY
     JR Z,ERROR_1
-    CP $20                          ; any other control code is ignored
+    CP Ascii::SP                          ; any other control code is ignored
     JR C,GETLN_KEY
 
 ;; Stores the character, returning at a carriage return; a full buffer drops the last one.
 GETLN_STORE:
     LD [DE],A
     INC DE
-    CP $0D                          ; the carriage return ends the line
+    CP Ascii::CR                          ; the carriage return ends the line
     RET Z
     LD A,E
     CP $F3                          ; the buffer ends at $40F3
@@ -2098,7 +2099,7 @@ FL2:
 ;; Skips to the end of the line at DE, then searches on from the next line.
 FNDSKP:
     LD A,[DE]
-    CP $0D                          ; look for this line's carriage return
+    CP Ascii::CR                          ; look for this line's carriage return
     JR NZ,FL2
     INC DE                          ; step to the next line's number
     JR FNDLP
@@ -2120,7 +2121,7 @@ PS1:
     CP B
     RET Z                           ; the end character itself is not printed
     RST $10
-    CP $0D                          ; the carriage return is printed and also ends it
+    CP Ascii::CR                          ; the carriage return is printed and also ends it
     JR NZ,PS1
     RET
 
@@ -2130,7 +2131,7 @@ QTSTG:
     TSTC '"', QTSTG_NONE
     LD A,$22                        ; print up to the closing quote
     CALL PRTSTG_TERM
-    CP $0D                          ; a line that ended before the closing quote
+    CP Ascii::CR                          ; a line that ended before the closing quote
     POP HL                          ; the caller's return address, at its two-byte jump
     JP Z,RUNNXL                     ; the line ended: the statement is done, run the next line
     INC HL                          ; step past the caller's jump
@@ -2318,7 +2319,7 @@ FP_PRINT_EXP_TENS:
 
 ;; Prints the exponent's two digits.
 FP_PRINT_EXP_DIG:
-    OR $30                          ; units digit as ASCII
+    OR '0'                          ; units digit as ASCII
     LD C,A                          ; hold it while the tens digit prints
     LD A,B
     OR $30
@@ -2475,7 +2476,7 @@ OUTC_TAPE:
     LD [DE],A
     INC DE
     LD [INPPTR],DE
-    CP $0D                          ; a line goes to tape only once it ends
+    CP Ascii::CR                          ; a line goes to tape only once it ends
     EXX                             ; back to the caller's registers
     RET NZ
     PUSH DE                         ; keep the caller's DE across the tape write
@@ -2507,7 +2508,7 @@ OUTC_SCREEN:
     LD HL,[CURSOR]                  ; the cursor's screen address
     EX AF,AF'                       ; the character
     PUSH AF                         ; kept to return unchanged to the caller
-    CP $20                          ; codes below a space are control characters
+    CP Ascii::SP                          ; codes below a space are control characters
     JP M,OUTC_CONTROL
     LD [HL],A
     INC HL
@@ -2535,7 +2536,7 @@ OUTC_CURSOR:
 
 ;; Handles a carriage return by blanking the rest of the line.
 OUTC_CONTROL:
-    CP $0D
+    CP Ascii::CR
     JR NZ,OUTC_CLEAR
     CALL CLEAR_TO_EOL
     JR OUTC_SCROLL                  ; a new line may need the screen to scroll
@@ -2631,7 +2632,7 @@ KEY_FIND_BIT:
     JR NC,KEY_LETTER
     CP $3C                          ; the codes $3C-$3F, the shifted , - . / keys
     JR NC,KEY_PUNCT
-    CP $30                          ; digits, colon and semicolon
+    CP '0'                          ; digits, colon and semicolon
     JR NC,KEY_DIGIT
     LD HL,KEY_SPECIAL_CODES - 1     ; just before the special key table
 
@@ -2686,7 +2687,7 @@ KEY_ROW_CODES:
 
 ;; Row 6's codes: ENTER, CLEAR, BREAK, the up, down, left and right arrows, and SPACE.
 KEY_SPECIAL_CODES:
-    .byte $0D, $0C, $03, "[\]^ "
+    .byte Ascii::CR, $0C, $03, "[\]^ "
 .else
 TABLE6:
     ENTRY "TAB", PRINT_TAB
@@ -3469,7 +3470,7 @@ TAPE_READ_LOOP:
     CALL CASSETTE_READ
     LD [DE],A
     INC DE
-    CP $0D                          ; a line ends at each carriage return
+    CP Ascii::CR                          ; a line ends at each carriage return
     JR NZ,TAPE_READ_SUM
     PUSH AF
     LD A,[BLINKSTAR]
@@ -3779,7 +3780,7 @@ KEY_ROW_CODES:
 
 ;; Row 6's codes: ENTER, CLEAR, BREAK, the up, down, left and right arrows, and SPACE.
 KEY_SPECIAL_CODES:
-    .byte $0D, $0C, $03, "[\]^ "
+    .byte Ascii::CR, $0C, $03, "[\]^ "
 
 ;; Turns the cassette motor off, with the video wait back on.
 CASSETTE_OFF:
@@ -3796,11 +3797,11 @@ CASSETTE_OPTIONS:
     RET
 
 READY_MSG:
-    .byte "READY", $0D
+    .byte "READY", Ascii::CR
 
 WHAT_MSG:
-    .byte "WHAT?", $0D
+    .byte "WHAT?", Ascii::CR
 
 SORRY_MSG:
-    .byte "SORRY", $0D
+    .byte "SORRY", Ascii::CR
 .endif

@@ -166,7 +166,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
       ;; Errors: ILLEGAL QUANTITY where `bitwiseNot` is 1 and the operand is outside -32768 to 32767
       ;; Also: NOTOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
       .proc Not
-      .if bitwiseNot
+          .if bitwiseNot
   ```
 
 - **A label other routines enter in the middle of a routine** is an entry of the routine it sits in: a local,
@@ -190,7 +190,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   carries the Apple II's CLEOLZ and the IIe's CLREOLZ). A document whose builds lack the routine is not cited.
   The lineage stays within one vendor's builds; code several vendors share follows
   [Code several sources share](#code-several-sources-share).
-- **A routine split over two files** (as Apple split RWTS for size) may be one `.proc` spanning the include.
+- **A routine split over two files** (as Apple split RWTS for size) may be one `.proc` spanning the include; the
+  second file's lines, up to the `.endproc`, are indented as inside the routine.
 - **Numbers shared between sources** (the firmware's function numbers, the mode bits) go in one shared file the
   sources include, with `.assert`s tying them to the tables that use them.
 - **Fall-through** between routines is written as separate `.proc`s with a "Falls into X" comment; each keeps
@@ -202,8 +203,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   ([MsBasic.Logarithm.asm](../src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.Logarithm.asm)):
 
   ```asm
-      .assert * = Float::MultiplyPacked, "LOG must fall through to FMULT."
-      ; Falls into Float::MultiplyPacked.
+          .assert * = Float::MultiplyPacked, "LOG must fall through to FMULT."
+          ; Falls into Float::MultiplyPacked.
       .endproc
   ```
 
@@ -211,8 +212,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   ([MsBasic.VariableInput.asm](../src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.VariableInput.asm)):
 
   ```asm
-          .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
-          .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
+              .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
+              .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
   ```
 
 ## Code several sources share
@@ -362,14 +363,15 @@ Run these by script after every change, rather than by eye:
 - **Each comment's build condition**: list every changed comment with the builds that assemble it (the `.if`
   branches around it), so each is read against those builds: a comment must be true in every build that
   assembles it.
-- **Links per build**: a link in a comment must name a definition in every build that assembles the comment. A
-  check that resolves a conditional source's links against all its builds at once can accept a definition some
-  builds lack, so check each build; [BuildLinkTests](../tests/Retrocore.Tests/BuildLinkTests.cs) does
-  for the nine BASIC builds and the VIC-20 kernal's two.
+- **Links per build**: a link in a comment must name a definition in every build that assembles the comment. A check
+  that resolves a conditional source's links against all its builds at once can accept a definition some builds lack, so
+  check each build; [BuildLinkTests](../tests/Retrocore.Tests/BuildLinkTests.cs) does for the twelve BASIC builds
+  (AppleSoft's three, the PET's five, the VIC-20's one and the 64's three) and the VIC-20 kernal's two.
 - **Citations**: every key in the bibliography, every name in the document it cites, and each lineage complete
   (`FirmwareLineagesCiteBothListings` and `DosLineagesCiteBothVersions` in
   [ConvertedSourceTests](../tests/Retrocore.Tests/ConvertedSourceTests.cs), the conversion tests above, and
-  `KernalOldNamesCiteItsDocuments` in [Vic20RomSourceTests](../tests/Retrocore.Tests/Vic20RomSourceTests.cs), per
+  `KernalOldNamesCiteItsDocuments` in [Vic20RomSourceTests](../tests/Retrocore.Tests/Vic20RomSourceTests.cs) and
+  `BasicOldNamesFromTheListingResolve` in [C64RomSourceTests](../tests/Retrocore.Tests/C64RomSourceTests.cs), per
   build).
 - **Old names left behind**: code in a converted file uses the current names (`ConvertedSourcesUseCurrentNames`, for
   the Apple II's sources and Business BASIC), and nothing else still uses an old one: other sources, `Software/`, C#, docs and the

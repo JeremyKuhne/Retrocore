@@ -237,7 +237,7 @@ OSRDCH:
 ;; In: A = the character
 ;; See: <OSNEWL>, <OSWRCH>
 OSASCI:
-    cmp #$0D
+    cmp #Ascii::CR
     bne OSWRCH
 
 ;; OSNEWL: writes a line feed and a carriage return.

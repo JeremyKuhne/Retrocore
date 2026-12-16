@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 
@@ -109,11 +109,11 @@ public sealed class BasicSharedNextTests
         int valueType = checked((int)native.Symbol("VALTYP"));
         ushort accepted = checked((ushort)native.Symbol("CHKOK"));
         ushort error = checked((ushort)native.Symbol("ERROR"));
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         bus.Memory[valueType] = (byte)type;
 
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

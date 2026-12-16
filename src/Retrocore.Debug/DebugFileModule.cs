@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug;
 
@@ -26,7 +27,7 @@ internal sealed class DebugFileModule(SymbolTable symbols, Enum? area = null) : 
     public Enum? Area => area;
 
     /// <inheritdoc/>
-    public bool Covers(ushort address) => symbols.Location(address) is not null;
+    public bool Covers(uint address) => symbols.Location(address) is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -35,21 +36,21 @@ internal sealed class DebugFileModule(SymbolTable symbols, Enum? area = null) : 
     ///   are data, so none are.
     ///  </para>
     /// </remarks>
-    public DebugPosition? Position(IDebugMemory memory, ushort address)
+    public DebugPosition? Position(IDebugMemory memory, uint address)
     {
         if (symbols.Location(address) is not { } location) { return null; }
-        (ushort Start, int Size)? span = symbols.Span(address);
+        (uint Start, int Size)? span = symbols.Span(address);
         return new([new(location.Path, location.Line)], EntryDepth: 0, span?.Start, span?.Size ?? 0);
     }
 
     /// <inheritdoc/>
-    public IEnumerable<ushort> Entries(string path, int line) => symbols.Addresses(path, line);
+    public IEnumerable<uint> Entries(string path, int line) => symbols.Addresses(path, line);
 
     /// <inheritdoc/>
     public bool TryResolve(string name, out long value) => symbols.TryResolve(name, out value);
 
     /// <inheritdoc/>
-    public string? Label(ushort address) => symbols.Label(address);
+    public string? Label(uint address) => symbols.Label(address);
 
     /// <inheritdoc/>
     public IEnumerable<(string Name, long Value)> Labels =>
@@ -62,7 +63,7 @@ internal sealed class DebugFileModule(SymbolTable symbols, Enum? area = null) : 
     ///   file has labels without source lines.
     ///  </para>
     /// </remarks>
-    public bool LabelApplies(IDebugMemory memory, ushort address) => true;
+    public bool LabelApplies(IDebugMemory memory, uint address) => true;
 
     /// <inheritdoc/>
     public DocumentationSet Documentation => field ??= DocumentationSet.Create(

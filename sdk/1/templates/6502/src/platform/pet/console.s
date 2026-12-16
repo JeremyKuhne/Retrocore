@@ -43,7 +43,7 @@ SavedY:
 .proc Write
     stx SavedX
     sty SavedY
-.if LOWERCASE
+    .if LOWERCASE
     ; A capital gets PETSCII's capital bit, and a lowercase letter loses ASCII's lowercase bit.
     cmp #'A'
     bcc Show
@@ -55,10 +55,10 @@ SavedY:
     bcs Show
     and #$FF - ASCII_CASE_BIT
     bne Show
-Capital:
+    Capital:
     ora #PETSCII_CAPITAL_BIT
-Show:
-.endif
+    Show:
+    .endif
     jsr KernalCharacterOut
     ldx SavedX
     ldy SavedY

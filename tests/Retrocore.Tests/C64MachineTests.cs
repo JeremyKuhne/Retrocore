@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 
@@ -43,8 +45,8 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The unfinished 64 (no SID, sprites or devices, unknown to the debugger) stays out of the public API, so no host
-    ///  can pick it up as a supported machine.
+    ///  The 64, unfinished until phase C2 adds the Datasette and cartridges beside the drives, stays out of the public
+    ///  API; the debugger, one of its friends, offers it.
     /// </summary>
     [TestMethod]
     public void UnfinishedMachineIsNotPublic()
@@ -56,6 +58,30 @@ public class C64MachineTests
     }
 
     /// <summary>
+    ///  Makes a machine whose kernal only loops at <c>$E000</c>, for tests of the hardware that need no ROM dumps.
+    /// </summary>
+    /// <param name="cia">The CIAs' revision.</param>
+    /// <param name="program">Code to run at <c>$E000</c> instead, with the IRQ vector at <c>$E080</c>.</param>
+    /// <returns>The machine, reset.</returns>
+    internal static C64Machine LoopingMachine(
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        byte[]? program = null)
+    {
+        byte[] kernal = new byte[0x2000];
+        (program ?? [0x4C, 0x00, 0xE0]).CopyTo(kernal, 0);
+        kernal[0x80] = 0x4C;
+        kernal[0x81] = 0x80;
+        kernal[0x82] = 0xE0;
+        kernal[0x1FFC] = 0x00;
+        kernal[0x1FFD] = 0xE0;
+        kernal[0x1FFE] = 0x80;
+        kernal[0x1FFF] = 0xE0;
+        C64Machine machine = new(new C64Roms(new byte[0x2000], kernal, new byte[0x1000]), cia: cia);
+        machine.Reset();
+        return machine;
+    }
+
+    /// <summary>
     ///  Runs until the screen shows <c>READY.</c>, for up to ten emulated seconds.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -64,7 +90,7 @@ public class C64MachineTests
     {
         for (int tenth = 0; tenth < 100; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal)))
             {
@@ -90,10 +116,10 @@ public class C64MachineTests
         for (int wait = 0; machine.Keyboard.IsTyping; wait++)
         {
             wait.Should().BeLessThan(600, "typing finishes within 30 emulated seconds");
-            machine.Run(TimeSpan.FromSeconds(0.05));
+            machine.RunFor(TimeSpan.FromSeconds(0.05));
         }
 
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     /// <summary>
@@ -231,6 +257,31 @@ public class C64MachineTests
     }
 
     /// <summary>
+    ///  Bit 3 of the 6510's port, the cassette's write line, which nothing pulls, keeps the level it last drove as an
+    ///  input as bits 6 and 7 do, as Lorenz's <c>cpuport</c> has it: high or low, then fading to 0.
+    /// </summary>
+    [TestMethod]
+    public void CassetteWriteBitHoldsItsLevel()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0, 0x2F);
+        machine.Bus.Write(1, 0x3F);
+        machine.Bus.Write(0, 0x27);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0x08, "bit 3 drove high before it became an input");
+        machine.Bus.Write(1, 0x37);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0x08, "a write to an input does not move its pin");
+        machine.Run(400_000);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0, "the charge has faded");
+
+        machine.Bus.Write(0, 0x2F);
+        machine.Bus.Write(1, 0x37);
+        machine.Bus.Write(0, 0x27);
+        machine.Bus.Write(1, 0x3F);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0, "bit 3 drove low before it became an input");
+    }
+
+    /// <summary>
     ///  On the 64 a key joins its column on CIA 1's port A to its row on port B, read either way; on the VIC-20 the
     ///  same key is at its own place, a column on VIA 2's port B and a row on port A.
     /// </summary>
@@ -303,6 +354,145 @@ public class C64MachineTests
             cycle.Should().BeLessThan(machine.Vic.CyclesPerFrame);
             machine.StepCycle();
         }
+    }
+
+    /// <summary>
+    ///  The SID at <c>$D400</c>: voice 3's noise read through OSC3 varies, as programs that take random numbers from it
+    ///  rely on, and a note played makes sound through the machine's audio.
+    /// </summary>
+    [TestMethod]
+    public void SidPlaysAndGivesNoise()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0xD40E, 0xFF);
+        machine.Bus.Write(0xD40F, 0xFF);
+        machine.Bus.Write(0xD412, 0x80);
+        HashSet<byte> seen = [];
+        for (int read = 0; read < 50; read++)
+        {
+            machine.Run(500);
+            seen.Add(machine.Bus.Read(0xD41B));
+        }
+
+        seen.Count.Should().BeGreaterThan(30);
+
+        SampleRecorder samples = new();
+        ((IAudioSource)machine).Attach(samples);
+        machine.Bus.Write(0xD418, 0x0F);
+        machine.Bus.Write(0xD400, 0x00);
+        machine.Bus.Write(0xD401, 0x10);
+        machine.Bus.Write(0xD405, 0x00);
+        machine.Bus.Write(0xD406, 0xF0);
+        machine.Bus.Write(0xD404, 0x21);
+        machine.Run(100_000);
+        ((IAudioSource)machine).Flush();
+        samples.Spread.Should().BeGreaterThan(0.2f);
+    }
+
+    /// <summary>
+    ///  The joysticks pull CIA 1's lines low, port 2's stick port A's bits 0-4 and port 1's port B's, up, down, left,
+    ///  right and fire, whatever the CIA drives; port 1's fire button pulls the light pen's pin too, even when a
+    ///  debugger peeks the port before the cycle that notices the stick.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksPullCiaOnesLines()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Joystick2 = CommodoreJoystick.Up | CommodoreJoystick.Fire;
+        machine.Bus.Joystick1 = CommodoreJoystick.Left | CommodoreJoystick.Right;
+        machine.Run(1);
+        (machine.Bus.Peek(0xDC00) & 0x1F).Should().Be(0x0E, "up and fire pull PA0 and PA4 low");
+        (machine.Bus.Peek(0xDC01) & 0x1F).Should().Be(0x13, "left and right pull PB2 and PB3 low");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Fire;
+        machine.Bus.Peek(0xDC01).Should().Be(0xEF, "fire pulls PB4, the row SPACE is on");
+        machine.Run(1);
+        machine.Bus.Vic.LightPen.Should().BeFalse("PB4 is the light pen's pin");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.None;
+        machine.Bus.Joystick2 = CommodoreJoystick.None;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF);
+        machine.Bus.Vic.LightPen.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Port 2's stick, on the keyboard's columns, reads through port B as the keys it meets: with no column driven, R
+    ///  (column 2, row 1) held reads nothing, until the stick pushed left pulls column 2 low and R's row with it.
+    /// </summary>
+    [TestMethod]
+    public void PortTwosStickReadsAsTheKeysOfItsColumn()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF, "no column is driven");
+
+        machine.Bus.Joystick2 = CommodoreJoystick.Left;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick pulls column 2, and R pulls row 1 with it");
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB);
+    }
+
+    /// <summary>
+    ///  Port 1's stick, on the keyboard's rows, reads through port A as the keys it meets, even with port B driven
+    ///  high: R (column 2, row 1) held, the stick pushed down (PB1) pulls R's column low.
+    /// </summary>
+    [TestMethod]
+    public void PortOnesStickReadsAsTheKeysOfItsRow()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0x00);
+        machine.Bus.Write(0xDC03, 0xFF);
+        machine.Bus.Write(0xDC01, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF, "no row is driven");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Down;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB, "the stick pulls row 1, and R pulls column 2 with it");
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick wins over the CIA driving PB1 high");
+    }
+
+    /// <summary>
+    ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 pins choose: PA6 high port 1, PA7 high port
+    ///  2, both the lower of each pair, neither <c>$FF</c>; they reach the SID as it reads them, not on a debugger's read.
+    /// </summary>
+    /// <param name="select">What CIA 1's port A drives.</param>
+    /// <param name="x">POTX's expected reading.</param>
+    /// <param name="y">POTY's expected reading.</param>
+    [TestMethod]
+    [DataRow(0x40, 40, 70)]
+    [DataRow(0x80, 60, 50)]
+    [DataRow(0xC0, 40, 50)]
+    [DataRow(0x00, 0xFF, 0xFF)]
+    public void PaddlesComeThroughTheChosenPort(int select, int x, int y)
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+
+        // The kernal's keyboard scan writes port A each jiffy; with its interrupt masked, port A stays as written.
+        machine.Bus.Write(0xDC0D, 0x7F);
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC00, (byte)select);
+        machine.Bus.Paddles[0] = 40;
+        machine.Bus.Paddles[1] = 70;
+        machine.Bus.Paddles[2] = 60;
+        machine.Bus.Paddles[3] = 50;
+        machine.Bus.Peek(0xDC00);
+        machine.Sid.PaddleX.Should().Be(0xFF, "a debugger's read does not route the paddles");
+        machine.Run(1024);
+        machine.Bus.Peek(0xD419).Should().Be((byte)x);
+        machine.Bus.Peek(0xD41A).Should().Be((byte)y);
     }
 
     // The kernal's unshifted PETSCII for each key.

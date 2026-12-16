@@ -20,26 +20,26 @@
 ;; Keeps: Y
 .proc PopSets
 
-;; The first set's size in bytes.
-TopSize = Procedure
+    ;; The first set's size in bytes.
+    TopSize = Procedure
 
-;; The shorter set's size in bytes.
-Shorter = Mark
+    ;; The shorter set's size in bytes.
+    Shorter = Mark
 
-;; The stack index of the first set's first byte.
-TopSet = Pointer2
+    ;; The stack index of the first set's first byte.
+    TopSet = Pointer2
 
-;; The second set's size in bytes.
-LowerSize = Buffer
+    ;; The second set's size in bytes.
+    LowerSize = Buffer
 
-;; The second set's size less the first's.
-LowerExtra = Work1
+    ;; The second set's size less the first's.
+    LowerExtra = Work1
 
-;; The stack pointer once both sets are popped: the stack index of the second set's last byte.
-Popped = Result
+    ;; The stack pointer once both sets are popped: the stack index of the second set's last byte.
+    Popped = Result
 
-;; The stack index of the second set's first byte.
-LowerSet = Pointer
+    ;; The stack index of the second set's first byte.
+    LowerSet = Pointer
 
     ; Pull the return address.
     pla
@@ -70,7 +70,7 @@ LowerSet = Pointer
     cmp Shorter
     bpl Difference
     sta Shorter
-Difference:
+    Difference:
     sec
     sbc TopSize
     sta LowerExtra
@@ -88,7 +88,7 @@ Difference:
     inc ReturnAddress
     bne Jump
     inc ReturnAddress+1
-Jump:
+    Jump:
     jmp (ReturnAddress)
 .endproc
 
@@ -114,23 +114,23 @@ Jump:
     ; Check as many bytes as the second set has more.
     ldy PopSets::LowerExtra
 
-;; Checks that Y bytes from <Stack>+X are 0.
-;; In: Y = how many, none when 0 or negative, X = the first byte's stack index
-;; Out: carry = set when they are 0
-CheckBytes:
+    ;; Checks that Y bytes from <Stack>+X are 0.
+    ;; In: Y = how many, none when 0 or negative, X = the first byte's stack index
+    ;; Out: carry = set when they are 0
+    CheckBytes:
     cpy #0
     beq Empty
     bmi Empty
     clc
-CheckByte:
+    CheckByte:
     lda Stack,x
     bne Done
     inx
     dey
     bne CheckByte
-Empty:
+    Empty:
     sec
-Done:
+    Done:
     rts
 .endproc
 
@@ -143,8 +143,8 @@ Done:
 ;; Also: SETEQ (WK11)
 .proc SetsEqual
 
-;; The return address, less 1, as JSR pushed it.
-Return = Work4
+    ;; The return address, less 1, as JSR pushed it.
+    Return = Work4
 
     ; Pull the return address.
     pla
@@ -160,7 +160,7 @@ Return = Work4
     ; With no bytes to compare, go on to check the rest of the longer set.
     .assert * = $DFFF, "SetsEqual's BEQ is bank 1's last byte, so its offset is the first byte of $E000-$FFFF."
 
-;; The BEQ, without its offset.
-Branch:
+    ;; The BEQ, without its offset.
+    Branch:
     .byte BEQ_RELATIVE
 .endproc

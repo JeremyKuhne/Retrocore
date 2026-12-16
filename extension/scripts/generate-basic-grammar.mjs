@@ -32,7 +32,7 @@ const operators = new Set(["+", "-", "*", "/", "^", "[", "AND", "OR", "NOT", ">"
 const functions = new Set(["SGN", "INT", "ABS", "USR", "FRE", "PDL", "POS", "SQR", "RND", "LOG", "EXP", "COS", "SIN",
     "TAN", "ATN", "PEEK", "LEN", "VAL", "ASC", "INP", "CVI", "CVS", "CVD", "EOF", "LOC", "LOF", "CINT", "CSNG", "CDBL",
     "FIX", "ERL", "ERR", "MEM", "POINT", "VARPTR", "INSTR", "FN", "SCRN", "RNDX", "HPOS", "VPOS", "ERRLIN", "KBD",
-    "EXFN.", "EXFN%.", "LPOS"]);
+    "EXFN.", "EXFN%.", "LPOS", "LPEEK", "BUTTON", "HPOINT", "ERNO", "ERLIN"]);
 
 const escape = text => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
@@ -110,7 +110,7 @@ function abbreviations(words) {
 // mnemonic in either case, or a \ comment. An implied instruction reads nothing after it. X and Y after a comma are
 // registers, in either case for LDX, LDY, STX and STY, and A is the accumulator for ASL, LSR, ROL and ROR. The
 // assembler skips anything after an operand, so a ; after one starts a comment.
-function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null } = {}) {
+function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignoreCase = true, business = false, wholeLineData = false, conditional = new Set(), nameFollows = new Set(), abbreviated = new Map(), hex = null, starCommands = false, mnemonics = null, control = new Set() } = {}) {
     const matching = text => ignoreCase ? `(?i:${text})` : `(?:${text})`;
     const scope = `retrocore-${dialect}`;
     // One alternation in token order, as the tokenizer tries the words, with a group per word for its scope.
@@ -124,7 +124,8 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         : words.includes("'") ? `${matching("(REM)|(')")}.*$`
             : business ? `(?i:${before}(REM)${after}|(!)).*$`
                 : `${matching(`(${written("REM", "REM")})`)}.*$`;
-    const kind = word => flow.has(word) ? "keyword.control"
+    // A dialect's own control words come first, over the shared sets: the CoCo 3's ERR is ON ERR's, not MBASIC's ERR.
+    const kind = word => control.has(word) || flow.has(word) ? "keyword.control"
         : operators.has(word) ? "keyword.operator"
             : functions.has(word) || /[$(]$/.test(word) ? "support.function"
                 : "keyword.other";
@@ -355,7 +356,9 @@ const integer = keywords("IntegerBasicDialect.cs");
 const business = [...keywords("BusinessBasicDialect.cs", "s_statements"), ...keywords("BusinessBasicDialect.cs", "s_functions")];
 const mbasic = [...keywords("MbasicDialect.cs"), ...keywords("MbasicDialect.cs", "s_functions")];
 const model100 = keywords("Model100Dialect.cs");
-const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywords("ColorBasicDialect.cs", "s_functions")];
+// In CRUNCH's order: the commands, the CoCo 3's last, then the functions, so LOCATE is found before LOC.
+const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywords("ColorBasicDialect.cs", "s_superCommands"),
+    ...keywords("ColorBasicDialect.cs", "s_functions"), ...keywords("ColorBasicDialect.cs", "s_superFunctions")];
 const bbcBasic = bbcKeywords();
 const petBasic = keywords("PetBasicDialect.cs");
 const atari = keywords("AtariBasicDialect.cs");
@@ -371,7 +374,7 @@ const outputs = [
     ["level1.tmLanguage.json", grammar("level1", "Level I BASIC", level1, { names: "[A-Za-z]\\$?", wholeLineData: true, abbreviated: abbreviations(level1) })],
     ["integer.tmLanguage.json", grammar("integer", "Integer BASIC", integer, { names: "[A-Za-z][A-Za-z0-9]*\\$?" })],
     ["business.tmLanguage.json", grammar("business", "Business BASIC", business, { names: "[A-Za-z][A-Za-z0-9.]*[$%&]?", business: true })],
-    ["colorbasic.tmLanguage.json", grammar("colorbasic", "Color BASIC", colorBasic, { names: "[A-Z][A-Z0-9]*\\$?", ignoreCase: false })],
+    ["colorbasic.tmLanguage.json", grammar("colorbasic", "Color BASIC", colorBasic, { names: "[A-Z][A-Z0-9]*\\$?", ignoreCase: false, control: new Set(["ERR", "BRK"]) })],
     ["model100.tmLanguage.json", grammar("model100", "Model 100 BASIC", model100)],
     ["mbasic.tmLanguage.json", grammar("mbasic", "MBASIC", mbasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!#]?", business: true })],
     ["bbcbasic.tmLanguage.json", grammar("bbcbasic", "BBC BASIC", bbcBasic.words, { names: "@%|[A-Za-z_`][A-Za-z0-9_`]*[$%]?", starCommands: true, ignoreCase: false, wholeLineData: true, conditional: bbcBasic.conditional, nameFollows: bbcBasic.nameFollows, abbreviated: bbcBasic.abbreviations, hex: "&[0-9A-F]+", mnemonics: bbcMnemonics() })],

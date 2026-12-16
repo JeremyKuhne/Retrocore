@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -113,8 +114,12 @@ internal sealed partial class DebugSession
                 video["pixels"] = Convert.ToBase64String(Target.RenderVideo());
                 snapshot["video"] = video;
                 snapshot["monitor"] = Target.Screen;
-                snapshot["semantics"] = Target is Apple1DebugTarget or AltairDebugTarget or Trs80Model100DebugTarget
-                    ? "displayBuffer" : "scanned";
+                bool terminal = Target is Apple1DebugTarget
+                    or AltairDebugTarget
+                    or Trs80Model100DebugTarget
+                    or IOsi400DebugTarget;
+
+                snapshot["semantics"] = terminal ? "displayBuffer" : "scanned";
             }
 
             return snapshot;
@@ -316,7 +321,7 @@ internal sealed partial class DebugSession
 
     private InputBatch NewInput(string text, bool guest, out int skipped)
     {
-        List<int> codes = TypedText.Codes(text, out skipped, Target is BbcDebugTarget ? BbcPound : null);
+        List<int> codes = TypedText.Codes(text, out skipped, Target is BbcDebugTarget ? BbcDebugTarget.Pound : null);
         return _lastInput = new InputBatch(++_nextBatch, codes, skipped, guest);
     }
 

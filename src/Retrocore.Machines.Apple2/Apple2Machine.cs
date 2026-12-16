@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  A caller-clocked original or enhanced 128 KiB IIe, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Apple2Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
+public sealed partial class Apple2Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IMachineState, IAudioSource, IKeyboard, IMemoryInspection
 {
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();
@@ -37,8 +37,11 @@ public sealed class Apple2Machine
     /// </summary>
     /// <param name="model">The processor and ROM configuration.</param>
     /// <param name="roms">Caller-supplied firmware.</param>
-    /// <param name="disk">An optional slot-seven block device.</param>
-    public Apple2Machine(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
+    /// <param name="disk">An optional disk for the Retrocore Block Controller, which installs it in slot 7.</param>
+    /// <param name="blockController">
+    ///  Whether slot 7 holds the Retrocore Block Controller when <paramref name="disk"/> is null, with its slot empty.
+    /// </param>
+    public Apple2Machine(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null, bool blockController = false)
     {
         if (!Enum.IsDefined(model))
         {
@@ -46,12 +49,12 @@ public sealed class Apple2Machine
         }
 
         Model = model;
-        Bus = new Apple2Bus(model, roms, disk);
+        Bus = new Apple2Bus(model, roms, disk, blockController);
         Processor = new(Bus, model.Processor());
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
         _slotDrives.Add(Bus.DiskII, [.. Drives]);
-        BlockStorage = disk is null ? null : new(Bus);
+        BlockController = disk is null && !blockController ? null : new(Bus);
     }
 
     /// <summary>
@@ -92,15 +95,16 @@ public sealed class Apple2Machine
     public IReadOnlyList<Apple2FloppyDrive> Drives { get; }
 
     /// <summary>
-    ///  Gets the slot 7 block device, or null when slot 7 is empty.
+    ///  Gets the Retrocore Block Controller in slot 7, or null when the machine was made without it.
     /// </summary>
-    public Apple2BlockStorage? BlockStorage { get; }
+    public RetrocoreBlockController? BlockController { get; }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The drives of each slot's Disk II card or the 3.5 controller, and the ProFile on each slot's ProFile card, in
-    ///   slot order, then slot seven's block storage. The list is made again only when a card goes in or comes out.
+    ///   slot order, then slot seven's Retrocore Block Controller. The list is made again only when a card goes in or
+    ///   comes out.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices
@@ -118,7 +122,7 @@ public sealed class Apple2Machine
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
                 }
 
-                if (BlockStorage is not null) { devices.Add(BlockStorage); }
+                if (BlockController is not null) { devices.Add(BlockController); }
                 _devices = [.. devices];
                 _devicesKey = key;
             }
@@ -270,16 +274,20 @@ public sealed class Apple2Machine
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = cycles };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = cycles
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.InstructionComplete, Cycles = cycles };
+                return new() { Stop = StepStop.InstructionRetired, Cycles = cycles };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = cycles };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
     /// <inheritdoc/>
@@ -295,10 +303,10 @@ public sealed class Apple2Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.ReadArea(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Apple2MemoryArea)area);
@@ -359,13 +367,13 @@ public sealed class Apple2Machine
     int? IKeyboard.Pending => Bus.KeysWaiting;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.ReadArea(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.ReadArea(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.ReadArea((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple2MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -374,12 +382,12 @@ public sealed class Apple2Machine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.HoldsRam(Bus.ReadArea(address), address);
+    bool IMemoryInspection.CanPoke(uint address) => Bus.HoldsRam(Bus.ReadArea((ushort)address), (ushort)address);
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        if (!Bus.PokeArea(Bus.ReadArea(address), address, value))
+        if (!Bus.PokeArea(Bus.ReadArea((ushort)address), (ushort)address, value))
         {
             throw new ArgumentException($"${address:X4} is not RAM.");
         }

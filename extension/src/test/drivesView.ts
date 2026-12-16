@@ -8,6 +8,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
+/** A History row as the Drives view draws it. */
+interface HistoryRow { id: string; label: string; description: string; contextValue: string; tooltip: string }
+
+/** A drive's History rows, listed afresh, and the history's id. */
+const historyRows = (id: string): Thenable<{ history?: string; rows: HistoryRow[] } | undefined> =>
+    vscode.commands.executeCommand("retrocore.device.historyRows", id);
+
 /** A drive row as the Drives view draws it. */
 interface DriveRow { id: string; label: string; description: string; contextValue: string; icon?: string; mark: string; tooltip: string }
 
@@ -22,6 +29,41 @@ async function row(id: string, wanted: (row: DriveRow) => boolean, what: string,
         if (Date.now() > end) throw new Error(`Timed out waiting for ${what}; the row was ${JSON.stringify(last)}.`);
         await new Promise(resolve => setTimeout(resolve, 100));
     }
+}
+
+// Waits for a drive's History rows to be as wanted.
+async function history(id: string, wanted: (rows: HistoryRow[]) => boolean, what: string, timeout = 20000): Promise<{ history?: string; rows: HistoryRow[] }> {
+    let last: { history?: string; rows: HistoryRow[] } | undefined;
+    for (const end = Date.now() + timeout; ;) {
+        last = await historyRows(id);
+        if (last !== undefined && wanted(last.rows)) return last;
+        if (Date.now() > end) throw new Error(`Timed out waiting for ${what}; the rows were ${JSON.stringify(last)}.`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+}
+
+// Drive 0's disk's History: a manifest damaged in the store, which runTest.ts moves apart with RETROCORE_LOCAL_DATA,
+// shows as a damaged row, and is deleted through the request the row's Delete sends.
+async function testDamagedVersion(): Promise<void> {
+    const localData = process.env.RETROCORE_LOCAL_DATA;
+    assert.ok(localData, "the tests' hosts keep their local data apart");
+    const kept = await history("disk0", rows => rows.some(row => row.contextValue.includes("mediaVersion")), "the disk's first version");
+    assert.ok(kept.history, "the disk keeps a history");
+    const damagedId = "20200101T000000000-0000dead";
+    const manifest = path.join(localData, "History", "Media", kept.history, `${damagedId}.json`);
+    fs.writeFileSync(manifest, "{\"id\": ");
+
+    const listed = await history("disk0", rows => rows.some(row => row.contextValue === "damagedVersion"), "the damaged version's row");
+    const damaged = listed.rows.find(row => row.contextValue === "damagedVersion");
+    assert.equal(damaged?.description, "damaged");
+    assert.equal(damaged?.id, `disk0/history/${damagedId}`);
+    assert.match(damaged?.tooltip ?? "", /damaged, so it cannot be restored/);
+    assert.equal(listed.rows.at(-1)?.contextValue, "damagedVersion", "the oldest row, as its id's time is the oldest");
+
+    await vscode.commands.executeCommand("retrocore.machine.change", "device", { id: "disk0", action: "deleteVersion", version: damagedId });
+    const after = await history("disk0", rows => !rows.some(row => row.contextValue === "damagedVersion"), "the damaged version deleted");
+    assert.ok(after.rows.some(row => row.contextValue.includes("mediaVersion")), "the readable versions are kept");
+    assert.equal(fs.existsSync(manifest), false);
 }
 
 /**
@@ -54,6 +96,10 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         assert.match(read.tooltip, /The same as its image/);
         assert.match(read.tooltip, /Unlocked: the machine can write it/);
 
+        // A version whose manifest cannot be read has a row of its own in the disk's History, with Delete alone in
+        // its menu, and the delete request takes it away.
+        await testDamagedVersion();
+
         // Written by something else: the row marks the image stale and says so.
         const outside = Buffer.from(blank);
         outside[0] = 0x55;
@@ -80,7 +126,7 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
 
         const session = vscode.debug.activeDebugSession;
         if (session !== undefined) await vscode.debug.stopDebugging(session);
-        console.log("Isolated VS Code passed: the Drives view draws a disk's picture and lock badge, and marks its image changed on disk and read-only as the host's watcher sees them, and reverts to it.");
+        console.log("Isolated VS Code passed: the Drives view draws a disk's picture and lock badge, and marks its image changed on disk and read-only as the host's watcher sees them, and reverts to it; a damaged version of its disk has a row of its own and is deleted.");
     } finally {
         try { fs.chmodSync(disk, 0o644); } catch { /* Gone. */ }
         fs.rmSync(folder, { recursive: true, force: true });

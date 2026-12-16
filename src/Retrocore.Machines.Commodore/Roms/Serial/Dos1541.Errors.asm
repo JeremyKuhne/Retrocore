@@ -57,13 +57,13 @@ WORD_ERROR = $09
 ;; The token for the word WRITE.
 WORD_WRITE = $0A
 
-;; The token for the word FILE.
+;; The token for the word `FILE`.
 WORD_FILE = $03
 
 ;; The token for the word OPEN.
 WORD_OPEN = $04
 
-;; The token for the word MISMATCH.
+;; The token for the word `MISMATCH`.
 WORD_MISMATCH = $05
 
 ;; The token for the word NOT.
@@ -171,23 +171,23 @@ TOKEN_LIMIT = $20
     lda #ERROR_DRIVE_NOT_READY
     bne CheckValidating
 
-;; Code 0, which is $10 with its high nybble dropped: error 24.
-;; Also: ERR1 (D1541)
-DecodingError:
+    ;; Code 0, which is $10 with its high nybble dropped: error 24.
+    ;; Also: ERR1 (D1541)
+    DecodingError:
     lda #$06
 
-;; The code plus $20, less 2: 20 to 29 in BCD.
-;; Also: ERR2 (D1541)
-Convert:
+    ;; The code plus $20, less 2: 20 to 29 in BCD.
+    ;; Also: ERR2 (D1541)
+    Convert:
     ora #$20
     tax
     dex
     dex
     txa
 
-;; Validating? Then the message is set without ending the command.
-;; Also: ERR3 (D1541)
-CheckValidating:
+    ;; Validating? Then the message is set without ending the command.
+    ;; Also: ERR3 (D1541)
+    CheckValidating:
     pha
     lda CommandNumber
     cmp #Commands::VALIDATE
@@ -199,9 +199,9 @@ CheckValidating:
     jsr Bam::InitializeDrive
     jmp Recover
 
-;; Not validating: the number back, and on into <Abort>.
-;; Also: ERR4 (D1541)
-NotValidating:
+    ;; Not validating: the number back, and on into <Abort>.
+    ;; Also: ERR4 (D1541)
+    NotValidating:
     pla
     ; Falls into Abort.
     .assert * = Abort, "JobError falls into Abort."
@@ -258,44 +258,44 @@ NotValidating:
     sta Channel
     jmp FreeChannel
 
-;; Talking: the read channel. -01 to -03 and the 1540 call <Serial::BusError> here, which releases the bus and goes idle
-;; without returning, so the channel is not freed; -05 and -06 have three NOPs and go on to free it.
-;; Also: TLKERR (D1541)
-WhileTalking:
+    ;; Talking: the read channel. -01 to -03 and the 1540 call <Serial::BusError> here, which releases the bus and goes
+    ;; idle without returning, so the channel is not freed; -05 and -06 have three NOPs and go on to free it.
+    ;; Also: TLKERR (D1541)
+    WhileTalking:
     jsr Files::FindReadChannel
-.if LATE_PATCHES
+    .if LATE_PATCHES
     nop
     nop
     nop
-.else
+    .else
     jsr Serial::BusError
-.endif
+    .endif
     bne FreeChannel
 
-;; Listening: the write channel.
-;; Also: LSNERR (D1541)
-WhileListening:
+    ;; Listening: the write channel.
+    ;; Also: LSNERR (D1541)
+    WhileListening:
     jsr Files::FindWriteChannel
-.if LATE_PATCHES
+    .if LATE_PATCHES
     nop
     nop
     nop
-.else
+    .else
     jsr Serial::BusError
-.endif
+    .endif
 
-;; Frees the channel in <Channel> unless its file is a relative or direct one, whose type <Files::ChannelType> gives as
-;; <TYPE_RELATIVE> or above.
-;; Also: TLERR (D1541)
-FreeChannel:
+    ;; Frees the channel in <Channel> unless its file is a relative or direct one, whose type <Files::ChannelType> gives
+    ;; as <TYPE_RELATIVE> or above.
+    ;; Also: TLERR (D1541)
+    FreeChannel:
     jsr Files::ChannelType
     cmp #TYPE_RELATIVE
     bcs ToIdle
     jsr Files::FreeChannel
 
-;; On to the idle loop, which never returns.
-;; Also: ERR10 (D1541)
-ToIdle:
+    ;; On to the idle loop, which never returns.
+    ;; Also: ERR10 (D1541)
+    ToIdle:
     jmp Idle::Loop
 .endproc
 
@@ -308,9 +308,9 @@ ToIdle:
     lda #$00
     sed
 
-;; One count up, for each unit of the number.
-;; Also: HEX0 (D1541)
-Count:
+    ;; One count up, for each unit of the number.
+    ;; Also: HEX0 (D1541)
+    Count:
     cpx #$00
     beq Converted
     clc
@@ -318,9 +318,9 @@ Count:
     dex
     jmp Count
 
-;; The count is done: binary mode again.
-;; Also: HEX5 (D1541)
-Converted:
+    ;; The count is done: binary mode again.
+    ;; Also: HEX5 (D1541)
+    Converted:
     cld
     ; Falls into PutBcd.
     .assert * = PutBcd, "PutDecimal falls into PutBcd."
@@ -448,24 +448,24 @@ Converted:
     txa
     ldx #$00
 
-;; Does the byte at the pointer match the number?
-;; Also: E10 (D1541)
-Compare:
+    ;; Does the byte at the pointer match the number?
+    ;; Also: E10 (D1541)
+    Compare:
     cmp (Work0,x)
     beq Found
     pha
     jsr ReadAndAdvance
     bcc CheckEnd
 
-;; No: past the entry's text, to its last byte.
-;; Also: E20 (D1541)
-SkipText:
+    ;; No: past the entry's text, to its last byte.
+    ;; Also: E20 (D1541)
+    SkipText:
     jsr ReadAndAdvance
     bcc SkipText
 
-;; Is the pointer past <MessagesEnd>? Only then it is the table's end: a byte at it is still compared.
-;; Also: E30 (D1541)
-CheckEnd:
+    ;; Is the pointer past <MessagesEnd>? Only then it is the table's end: a byte at it is still compared.
+    ;; Also: E30 (D1541)
+    CheckEnd:
     lda Work0+1
     cmp #>MessagesEnd
     bcc Next
@@ -474,35 +474,35 @@ CheckEnd:
     cmp Work0
     bcc NotFound
 
-;; The next byte, with the number back.
-;; Also: E40 (D1541)
-Next:
+    ;; The next byte, with the number back.
+    ;; Also: E40 (D1541)
+    Next:
     pla
     jmp Compare
 
-;; Not in the table.
-;; Also: E45 (D1541)
-NotFound:
+    ;; Not in the table.
+    ;; Also: E45 (D1541)
+    NotFound:
     pla
     jmp Done
 
-;; The entry: past its other numbers, to its text's first byte, which has bit 7 set.
-;; Also: E50 (D1541)
-Found:
+    ;; The entry: past its other numbers, to its text's first byte, which has bit 7 set.
+    ;; Also: E50 (D1541)
+    Found:
     jsr AdvanceAndRead
     bcc Found
 
-;; Each byte of the text, to the last, which has bit 7 set.
-;; Also: E55 (D1541)
-CopyText:
+    ;; Each byte of the text, to the last, which has bit 7 set.
+    ;; Also: E55 (D1541)
+    CopyText:
     jsr PutMessageByte
     jsr AdvanceAndRead
     bcc CopyText
     jsr PutMessageByte
 
-;; <Work0> back.
-;; Also: E90 (D1541)
-Done:
+    ;; <Work0> back.
+    ;; Also: E90 (D1541)
+    Done:
     pla
     sta Work0+1
     pla
@@ -525,9 +525,9 @@ Done:
     jsr CopyMessage
     rts
 
-;; A character: put as it is.
-;; Also: E70 (D1541)
-Character:
+    ;; A character: put as it is.
+    ;; Also: E70 (D1541)
+    Character:
     sta (CommandPointer+2),y
     iny
     rts
@@ -544,9 +544,9 @@ Character:
     bne Read
     inc Work0+1
 
-;; Reads the table's byte at the pointer.
-;; Also: EA10 (D1541)
-Read:
+    ;; Reads the table's byte at the pointer.
+    ;; Also: EA10 (D1541)
+    Read:
     lda (Work0,x)
     asl
     lda (Work0,x)
@@ -564,9 +564,9 @@ Read:
     bne Done
     inc Work0+1
 
-;; Returns.
-;; Also: EA20 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: EA20 (D1541)
+    Done:
     rts
 .endproc
 .endscope
@@ -591,11 +591,11 @@ Done:
 ;; removed it, because it does not work on the serial bus: there it is an RTS, 33 bytes of NOPs and another RTS.
 ;; Also: BOOT (D1541)
 .proc Boot
-.if LATE_PATCHES
+    .if LATE_PATCHES
     rts
     .res 33, $EA
     rts
-.else
+    .else
     ; The clip: CLK and DATA both read pulled, or it exits.
     lda Via1PortB
     tax
@@ -606,9 +606,9 @@ Done:
     beq BootExit
     cli
 
-;; The clip must come off before the utility loads.
-;; Also: BOOT3 (D1541)
-WaitForClip:
+    ;; The clip must come off before the utility loads.
+    ;; Also: BOOT3 (D1541)
+    WaitForClip:
     lda Via1PortB
     and #Serial::CLOCK_IN | Serial::DATA_IN
     bne WaitForClip
@@ -619,7 +619,7 @@ WaitForClip:
     lda #'*'
     sta CommandBuffer
     jmp Commands::LoadUtility::AfterName
-.endif
+    .endif
 .endproc
 .endscope
 .scope Commands continued
@@ -638,12 +638,12 @@ WaitForClip:
 .proc LoadUtility
     lda #SHIFTED_RETURN
     jsr ScanFor
-.if LATE_PATCHES = 0
+    .if LATE_PATCHES = 0
 
-;; Where the boot loader joins, with the name `*` set.
-;; Also: BOOT4 (D1541)
-AfterName:
-.endif
+    ;; Where the boot loader joins, with the name `*` set.
+    ;; Also: BOOT4 (D1541)
+    AfterName:
+    .endif
     ; One file name is wanted: <SecondStreamEnd> is kept on the stack, set to 1, and the directory is searched. The
     ; flag in <Work0> says the first record is next.
     jsr DisableProtection
@@ -659,9 +659,9 @@ AfterName:
     lda #ERROR_COMMAND_FILE_NOT_FOUND
     jsr Fail
 
-;; <SecondStreamEnd> back; the file's first block, from its entry, and opened as a user file.
-;; Also: UTLD00 (D1541)
-Found:
+    ;; <SecondStreamEnd> back; the file's first block, from its entry, and opened as a user file.
+    ;; Also: UTLD00 (D1541)
+    Found:
     pla
     sta SecondStreamEnd
     lda FileNameTrack
@@ -671,10 +671,10 @@ Found:
     lda #TYPE_USER
     jsr Files::OpenInternalRead::WithType
 
-;; The checksum, in <Work1>, cleared; the record's address into <Work2> and <Work3>, kept on the stack for the first
-;; record (<Work0> flags it).
-;; Also: UTLD10 (D1541)
-NextRecord:
+    ;; The checksum, in <Work1>, cleared; the record's address into <Work2> and <Work3>, kept on the stack for the first
+    ;; record (<Work0> flags it).
+    ;; Also: UTLD10 (D1541)
+    NextRecord:
     lda #$00
     sta Work1
     jsr GetByte
@@ -692,16 +692,16 @@ NextRecord:
     lda #$00
     sta Work0
 
-;; The byte count into <Work4>.
-;; Also: UTLD20 (D1541)
-ReadCount:
+    ;; The byte count into <Work4>.
+    ;; Also: UTLD20 (D1541)
+    ReadCount:
     jsr GetByte
     sta Work4
     jsr AddToChecksum
 
-;; Each byte to the address, and into the checksum.
-;; Also: UTLD30 (D1541)
-StoreByte:
+    ;; Each byte to the address, and into the checksum.
+    ;; Also: UTLD30 (D1541)
+    StoreByte:
     jsr GetByte
     ldy #$00
     sta (Work2),y
@@ -713,9 +713,9 @@ StoreByte:
     bcc CountDown
     inc Work3
 
-;; <Work4> down; after the last byte, the checksum byte is compared with the sum.
-;; Also: UTLD35 (D1541)
-CountDown:
+    ;; <Work4> down; after the last byte, the checksum byte is compared with the sum.
+    ;; Also: UTLD35 (D1541)
+    CountDown:
     dec Work4
     bne StoreByte
     jsr GetInternalByte
@@ -726,9 +726,9 @@ CountDown:
     lda #ERROR_RECORD_NOT_PRESENT
     jsr Errors::Abort
 
-;; Not the file's end: the next record; at the end, a jump to the first record's address.
-;; Also: UTLD50 (D1541)
-CheckEnd:
+    ;; Not the file's end: the next record; at the end, a jump to the first record's address.
+    ;; Also: UTLD50 (D1541)
+    CheckEnd:
     lda MoreBytes
     bne NextRecord
     pla
@@ -737,37 +737,37 @@ CheckEnd:
     sta Work2
     jmp (Work2)
 
-;; Gets the next byte of the file (<GetInternalByte>). A record's bytes never include the file's last byte, which is
-;; read as its checksum with <GetInternalByte> alone: reaching it here (<MoreBytes> 0) is error 51, with the block's
-;; track and sector.
-;; Out: A = the byte
-;; Errors: 51 = the record overran the file
-;; Also: GTABYT (D1541)
-.proc GetByte
-    jsr GetInternalByte
-    lda MoreBytes
-    bne Return
-    jsr Files::GetBufferBlock
-    lda #ERROR_RECORD_OVERFLOW
-    jsr Errors::Abort
+    ;; Gets the next byte of the file (<GetInternalByte>). A record's bytes never include the file's last byte, which is
+    ;; read as its checksum with <GetInternalByte> alone: reaching it here (<MoreBytes> 0) is error 51, with the block's
+    ;; track and sector.
+    ;; Out: A = the byte
+    ;; Errors: 51 = the record overran the file
+    ;; Also: GTABYT (D1541)
+    .proc GetByte
+        jsr GetInternalByte
+        lda MoreBytes
+        bne Return
+        jsr Files::GetBufferBlock
+        lda #ERROR_RECORD_OVERFLOW
+        jsr Errors::Abort
 
-;; The byte.
-;; Also: GTABYE (D1541)
-Return:
-    lda DataByte
-    rts
-.endproc
+        ;; The byte.
+        ;; Also: GTABYE (D1541)
+        Return:
+        lda DataByte
+        rts
+    .endproc
 
-;; Adds a byte to the checksum, with the carry added back in.
-;; In: A = the byte
-;; Out: A = <Work1> = the new sum
-;; Also: ADDSUM (D1541)
-.proc AddToChecksum
-    clc
-    adc Work1
-    adc #$00
-    sta Work1
-    rts
-.endproc
+    ;; Adds a byte to the checksum, with the carry added back in.
+    ;; In: A = the byte
+    ;; Out: A = <Work1> = the new sum
+    ;; Also: ADDSUM (D1541)
+    .proc AddToChecksum
+        clc
+        adc Work1
+        adc #$00
+        sta Work1
+        rts
+    .endproc
 .endproc
 .endscope

@@ -84,7 +84,7 @@ MAME's drivers are the oracle: `coco` (1 and 2, with BASIC 1.0-1.2 as BIOS choic
 - **Project and naming.** A new `Retrocore.Machines.Coco`, apart from the Model I's project: the CPU, memory map,
   video and storage share nothing with it but the floppy model. Launch id `coco` with `model: "coco1" | "coco2" |
   "coco3"`; the 2B (MC6847T1, BASIC 1.3) is an option of `coco2`, and RAM size an option of every model.
-- **Shared chips.** The MC6821 PIA goes in `Retrocore.Core` (`Machines/Chips`), as the Apple III's 6522 did.
+- **Shared chips.** The MC6821 PIA goes in `Retrocore.Machines.Chips`, as the Apple III's 6522 did.
 - **Order.** CoCo 1 and 2 first (they are one design), then the CoCo 3, then disks, so each step runs software.
 - **Defaults.** CoCo 1: 16 KB, Color BASIC 1.2 with Extended 1.1. CoCo 2: 64 KB, BASIC 1.2 with Extended 1.1
   (the 2B option, 1.3). CoCo 3: 128 KB, NTSC.
@@ -103,12 +103,29 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette changes mid-frame apply to the whole frame; the CoCo 3's composite artifact colors in
-  two-color graphics are not drawn; the GIME timer and keyboard interrupt have no tests of their own.
-- **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
-  ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
-  its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.
-- **Cassette** reads and writes `.cas`; `.wav` is not read.
+- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`,
+  `$FF9F` and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` takes the
+  GIME's mode, resolution and offset; it takes the lines per row at its first recording of the line's picture in the
+  GIME's modes, and the lines per row, the VDG's other bits and the SAM's mode at each recording in the compatible
+  mode, and applies `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
+  ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
+  dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
+  decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries
+  there mix channel by channel. Four colors at 256 and 320 dots show their dots.
+- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the `gime`
+  option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME here. The
+  slow timer counts lines as they start, the horizontal sync Tandy's service manual names as its input, where MAME
+  times line lengths from the write, and the keyboard interrupt follows the strobed rows' falling edge where MAME
+  fires as the first key goes down and as the last comes up.
+- **Super Extended BASIC.** It has the BASIC thread and `basic` launches, as Color BASIC has on the CoCo 1 and 2
+  ([debugging BASIC programs](BasicDebugging.md#color-basic)), and stops on the ?UL ERROR a missing ON ERR or ON BRK
+  line raises past ERROR's hook.
+- **Cassette.** `.wav` recordings play as sound through the comparator and save as `.cas` or `.wav`; recordings
+  through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
+- **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`
+  ([Coco.md](../Coco.md#serial-ports)), but the host cannot send them characters yet; the port's carrier detect
+  (PIA 1's CA1) is not driven. The pak's terminal ROM is the SDK source
+  `Rs232Pak.asm`, or its dump.
 
 OS-9 and the 6309 come after.
 

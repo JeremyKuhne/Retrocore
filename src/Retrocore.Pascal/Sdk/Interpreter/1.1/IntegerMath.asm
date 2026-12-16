@@ -24,7 +24,7 @@
     jmp Fetch::Skip1
 
     ; Negative: push its two's complement.
-Negative:
+    Negative:
     tay
     clc
     txa
@@ -44,8 +44,8 @@ Negative:
 ;; Also: ADI (A2POSRM, UCSD20, WK11)
 .proc AddIntegers
 
-;; The integer that was on top.
-Addend = Pointer
+    ;; The integer that was on top.
+    Addend = Pointer
 
     ; Pop the top integer.
     pla
@@ -96,8 +96,8 @@ Addend = Pointer
 ;; Also: SBI (A2POSRM, UCSD20, WK11)
 .proc SubtractIntegers
 
-;; The integer that was on top, which is subtracted.
-Subtrahend = Pointer
+    ;; The integer that was on top, which is subtracted.
+    Subtrahend = Pointer
 
     ; Pop the top integer.
     pla
@@ -134,17 +134,17 @@ Subtrahend = Pointer
 ;; Also: MULSUB (WK11)
 .proc Multiply
 
-;; The number added in for each 1 bit of <Multiplier>.
-Multiplicand = Work2
+    ;; The number added in for each 1 bit of <Multiplier>.
+    Multiplicand = Work2
 
-;; The number whose bits are shifted out, low bit first.
-Multiplier = Work3
+    ;; The number whose bits are shifted out, low bit first.
+    Multiplier = Work3
 
-;; The product's low word, which the product's bits are shifted into.
-Product = Work4
+    ;; The product's low word, which the product's bits are shifted into.
+    Product = Work4
 
-;; The product's high word, which the multiplicand is added to.
-ProductHigh = Address
+    ;; The product's high word, which the multiplicand is added to.
+    ProductHigh = Address
 
     ; Clear the high word. The low word's old bits are all shifted out.
     lda #0
@@ -153,7 +153,7 @@ ProductHigh = Address
     ldx #WORD_BITS
 
     ; Shift the multiplier's next bit out, and add the multiplicand to the high word if it is 1.
-NextBit:
+    NextBit:
     ror Multiplier+1
     ror Multiplier
     bcc Shift
@@ -166,7 +166,7 @@ NextBit:
     sta ProductHigh+1
 
     ; Shift the 32-bit product right, with the addition's carry as its new top bit.
-Shift:
+    Shift:
     ror ProductHigh+1
     ror ProductHigh
     ror Product+1
@@ -200,7 +200,7 @@ Shift:
     jmp Calculate
 
     ; Yes: pop the multiplicand. If it is positive too, multiply.
-MultiplierNegative:
+    MultiplierNegative:
     pla
     sta Multiply::Multiplicand
     pla
@@ -228,7 +228,7 @@ MultiplierNegative:
     sta Multiply::Multiplicand+1
 
     ; Multiply, and push the product's low word.
-Calculate:
+    Calculate:
     jsr Multiply
     lda Multiply::Product+1
     pha
@@ -263,21 +263,21 @@ Calculate:
 ;; Also: DIVIDE (WK11)
 .proc Divide
 
-;; The divisor, made positive; then the high word of the 32-bit divisor that is shifted right.
-Divisor = Work1
+    ;; The divisor, made positive; then the high word of the 32-bit divisor that is shifted right.
+    Divisor = Work1
 
-;; The dividend, made positive, which the divisor is subtracted from, leaving the remainder.
-Remainder = Work2
+    ;; The dividend, made positive, which the divisor is subtracted from, leaving the remainder.
+    Remainder = Work2
 
-;; 1 added for a negative divisor and 1 taken for a negative dividend: 0 when the signs agree.
-QuotientSign = Work3
+    ;; 1 added for a negative divisor and 1 taken for a negative dividend: 0 when the signs agree.
+    QuotientSign = Work3
 
-;; The quotient, which a bit is shifted into each round.
-Quotient = Work4
+    ;; The quotient, which a bit is shifted into each round.
+    Quotient = Work4
 
-;; The low word of the 32-bit divisor that is shifted right: the divisor times a power of 2, tried against the
-;; remainder once the high word is 0.
-Trial = Address
+    ;; The low word of the 32-bit divisor that is shifted right: the divisor times a power of 2, tried against the
+    ;; remainder once the high word is 0.
+    Trial = Address
 
     ; Clear the sign, the trial divisor and the quotient.
     ldy #0
@@ -295,7 +295,7 @@ Trial = Address
     jmp ExecutionError::DivideByZero
 
     ; Make the divisor positive, counting its sign.
-DivisorSign:
+    DivisorSign:
     lda Divisor+1
     bpl DividendSign
     lda Divisor
@@ -310,7 +310,7 @@ DivisorSign:
     inc QuotientSign
 
     ; Make the dividend positive, counting its sign.
-DividendSign:
+    DividendSign:
     lda Remainder+1
     bpl Compare
     lda Remainder
@@ -326,7 +326,7 @@ DividendSign:
 
     ; If the dividend is less than the divisor, the quotient is 0 and the remainder is the dividend, which this
     ; copies onto itself.
-Compare:
+    Compare:
     sec
     lda Remainder
     sbc Divisor
@@ -343,7 +343,7 @@ Compare:
 
     ; The 32-bit divisor is Divisor:Trial, the divisor times 65536, for 16 rounds. A dividend below 256 has a
     ; divisor below 256 too: make it the divisor times 256 instead, Divisor+1 being 0, for 8 rounds.
-SetUpShift:
+    SetUpShift:
     clc
     ldx #WORD_BITS
     lda Remainder+1
@@ -355,7 +355,7 @@ SetUpShift:
     ldx #8
 
     ; Shift the 32-bit divisor right a bit. While its high word is not 0, it is too big: the quotient's bit is 0.
-Round:
+    Round:
     clc
     ror Divisor+1
     bne ShiftHighLow
@@ -363,7 +363,7 @@ Round:
     bne ShiftLow
 
     ; The high word is 0: finish the shift, and subtract the trial divisor if it fits.
-TryTrial:
+    TryTrial:
     ror Trial+1
     ror Trial
     lda Remainder
@@ -386,15 +386,15 @@ TryTrial:
     rts
 
     ; Finish the shift of a divisor whose high word is not 0.
-ShiftHighLow:
+    ShiftHighLow:
     ror Divisor
-ShiftLow:
+    ShiftLow:
     ror Trial+1
     ror Trial
     clc
 
     ; Shift the round's bit, carry, into the quotient.
-QuotientBit:
+    QuotientBit:
     rol Quotient
     rol Quotient+1
     dex
@@ -433,7 +433,7 @@ QuotientBit:
     sta Divide::Quotient+1
 
     ; Push the quotient.
-Push:
+    Push:
     lda Divide::Quotient+1
     pha
     lda Divide::Quotient
@@ -469,14 +469,14 @@ Push:
 ;; Also: CHK (A2POSRM, UCSD20, WK11)
 .proc CheckRange
 
-;; The upper bound, which was on top.
-Upper = Pointer
+    ;; The upper bound, which was on top.
+    Upper = Pointer
 
-;; The lower bound.
-Lower = Pointer2
+    ;; The lower bound.
+    Lower = Pointer2
 
-;; A copy of the integer being checked.
-Value = ProcedureNumber
+    ;; A copy of the integer being checked.
+    Value = ProcedureNumber
 
     ; Pop the bounds, and copy the integer below them.
     pla
@@ -504,12 +504,12 @@ Value = ProcedureNumber
     cmp Lower
     bcs CheckUpper
     bcc OutOfRange
-LowerSigns:
+    LowerSigns:
     lda Value+1
     bmi OutOfRange
 
     ; Is it at most the upper bound? If the signs differ, it is when it is negative.
-CheckUpper:
+    CheckUpper:
     lda Upper+1
     eor Value+1
     bmi UpperSigns
@@ -521,18 +521,18 @@ CheckUpper:
     cmp Value
     bcs InRange
     bcc OutOfRange
-UpperSigns:
+    UpperSigns:
     lda Value+1
     bpl OutOfRange
 
-;; Goes on: the value is in range.
-;; Also: CHKOK (WK11)
-InRange:
+    ;; Goes on: the value is in range.
+    ;; Also: CHKOK (WK11)
+    InRange:
     jmp Fetch::Skip1
 
-;; Reports a value range error.
-;; Also: CHKNG (WK11)
-OutOfRange:
+    ;; Reports a value range error.
+    ;; Also: CHKNG (WK11)
+    OutOfRange:
     jmp ExecutionError::ValueRange
 .endproc
 .endscope

@@ -131,4 +131,6 @@ words).
 
 ## Out of scope
 
-Repository- or folder-wide settings files; ignoring assembler warnings; per-dialect rules.
+Repository- or folder-wide settings files; per-dialect rules. (Ignoring assembler warnings was out of scope here; the
+assembler has warnings now, under rules in the same table, and `ignore=` turns them off as it does the lint's:
+[StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings).)

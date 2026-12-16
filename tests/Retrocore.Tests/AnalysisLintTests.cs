@@ -42,6 +42,37 @@ public class AnalysisLintTests
     }
 
     /// <summary>
+    ///  Another CPU's code is not decoded as a store that could patch a routine being checked.
+    /// </summary>
+    [TestMethod]
+    public void MixedCpuInstructionsDoNotSuppressKeepsDiagnostics()
+    {
+        const string Source = """
+            .cpu Z80
+            .org $1000
+                nop
+            ;; Clears A.
+            ;; Keeps: A
+            ClearA:
+                xor a
+                ret
+            """;
+
+        const string OtherCpu = """
+            .cpu M6800
+            .logicalorg $2000
+            Other:
+                pula
+                nop
+                sba
+                rts
+            """;
+
+        Lint(Source, cpu: "Z80").Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Keeps && diagnostic.Name == "A");
+        Lint(Source + "\n" + OtherCpu, cpu: "Z80").Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Keeps && diagnostic.Name == "A");
+    }
+
+    /// <summary>
     ///  A <c>Keeps:</c> a routine inherits is promised by the routine's own comment, which inherits it, so an exclusion
     ///  above that block covers its findings, and one above the routine it comes from does not; the related
     ///  information names the section where it is written.
@@ -173,6 +204,200 @@ public class AnalysisLintTests
 
         diagnostics.Should().AllSatisfy(diagnostic => diagnostic.Unnecessary.Should().BeTrue());
         diagnostics[1].Related.Should().ContainSingle().Which.Line.Should().Be(6);
+    }
+
+    /// <summary>
+    ///  SWI can return to the next instruction, so its continuation remains live and may reach a condition with
+    ///  different flags from another route.
+    /// </summary>
+    [TestMethod]
+    public void M6800SoftwareInterruptCanResumeAtItsContinuation()
+    {
+        const string Live = """
+            .cpu M6800
+            .org $1000
+            ;; The branch is never taken.
+            ;; Keeps: B
+            Branch:
+                ldaa #0
+                bne Shared
+                rts
+            ;; May resume at Shared.
+            ;; Keeps: B
+            Interrupt:
+                swi
+            Shared:
+                inx
+                rts
+            """;
+
+        List<DocumentationDiagnostic> live = Lint(Live, cpu: "M6800");
+        live.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken);
+        live.Should().NotContain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
+
+        const string Flags = """
+            .cpu M6800
+            .org $1000
+            ;; Reaches Shared with zero set.
+            ;; Keeps: B
+            Start:
+                ldaa #0
+                bra Shared
+
+            ;; May resume with different flags.
+            ;; Keeps: B
+            Interrupt:
+                swi
+            Shared:
+                bne Change
+                rts
+            Change:
+                clrb
+                rts
+            """;
+
+        Lint(Flags, cpu: "M6800").Should().NotContain(
+            diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken && diagnostic.Line == 13);
+    }
+
+    /// <summary>
+    ///  A computed or byte-emitted jump can reach a branch with flags the documented path did not supply.
+    /// </summary>
+    /// <param name="transfer">The alternative path to the branch.</param>
+    [TestMethod]
+    [DataRow("ldx #$0F83\n    jmp $80,x")]
+    [DataRow(".byte $7E,$10,$03")]
+    [DataRow("jmp $1003")]
+    [DataRow("jsr $1003")]
+    [DataRow(".byte $BD,$10,$03")]
+    public void M6800UnobservedTransfersDoNotFixBranchOutcomes(string transfer)
+    {
+        string source = $$"""
+            .cpu M6800
+            .org $1000
+            ;; Reaches Shared with zero set.
+            ;; Keeps: B
+            Start:
+                clra
+                bra Shared
+            Shared:
+                bne Change
+                rts
+            Change:
+                clrb
+                rts
+            Other:
+                ldaa #1
+                {{transfer}}
+            """;
+
+        List<DocumentationDiagnostic> diagnostics = Lint(source, cpu: "M6800");
+        diagnostics.Should().NotContain(diagnostic =>
+            diagnostic.Rule == DocumentationRules.NeverTaken || diagnostic.Rule == DocumentationRules.Unreachable);
+
+        List<DocumentationDiagnostic> withoutTransfer = Lint(source.Replace(transfer, "rts", StringComparison.Ordinal), cpu: "M6800");
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken);
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
+    }
+
+    /// <summary>
+    ///  An instruction emitted as data can fall into a branch with different flags.
+    /// </summary>
+    [TestMethod]
+    public void M6800ByteCodeFallthroughDoesNotFixBranchOutcomes()
+    {
+        const string Source = """
+            .cpu M6800
+            .org $1000
+            ;; Reaches Shared with zero set.
+            ;; Keeps: B
+            Start:
+                clra
+                bra Shared
+            Other:
+                nop
+                .byte $86,$01
+            Shared:
+                bne Change
+                rts
+            Change:
+                clrb
+                rts
+            """;
+
+        List<DocumentationDiagnostic> diagnostics = Lint(Source, cpu: "M6800");
+        diagnostics.Should().NotContain(diagnostic =>
+            diagnostic.Rule == DocumentationRules.NeverTaken || diagnostic.Rule == DocumentationRules.Unreachable);
+
+        List<DocumentationDiagnostic> withoutTransfer = Lint(
+            Source.Replace(".byte $86,$01", "rts", StringComparison.Ordinal), cpu: "M6800");
+
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken);
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
+    }
+
+    /// <summary>
+    ///  Byte-emitted instructions can fall into code the fixed condition does not reach.
+    /// </summary>
+    [TestMethod]
+    public void M6800ByteCodeFallthroughKeepsAlternateCodeReachable()
+    {
+        const string Source = """
+            .cpu M6800
+            .org $1000
+            ;; Never takes the branch.
+            ;; Keeps: B
+            Start:
+                clra
+                bne Change
+                rts
+            Other:
+                nop
+                .byte $86,$01
+            Change:
+                clrb
+                rts
+            """;
+
+        List<DocumentationDiagnostic> diagnostics = Lint(Source, cpu: "M6800");
+        diagnostics.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken);
+        diagnostics.Should().NotContain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
+
+        List<DocumentationDiagnostic> withoutTransfer = Lint(Source.Replace(".byte $86,$01", "rts", StringComparison.Ordinal), cpu: "M6800");
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
+    }
+
+    /// <summary>
+    ///  An interrupt vector can enter a conditional instruction with flags not seen on the documented path.
+    /// </summary>
+    [TestMethod]
+    public void M6800VectorEntryDoesNotFixBranchOutcomes()
+    {
+        const string Source = """
+            .cpu M6800
+            .org $1000
+            ;; Reaches Shared with zero set.
+            ;; Keeps: B
+            Start:
+                clra
+                bra Shared
+            Shared:
+                bne Change
+                rts
+            Change:
+                clrb
+                rts
+            .logicalorg $FFF8
+                .dbyt $1003
+            """;
+
+        List<DocumentationDiagnostic> diagnostics = Lint(Source, cpu: "M6800");
+        diagnostics.Should().NotContain(diagnostic =>
+            diagnostic.Rule == DocumentationRules.NeverTaken || diagnostic.Rule == DocumentationRules.Unreachable);
+
+        List<DocumentationDiagnostic> withoutTransfer = Lint(Source.Replace("$1003", "$4000", StringComparison.Ordinal), cpu: "M6800");
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.NeverTaken);
+        withoutTransfer.Should().Contain(diagnostic => diagnostic.Rule == DocumentationRules.Unreachable);
     }
 
     /// <summary>

@@ -25,13 +25,13 @@
     jsr Console::Start
     jsr Console::NewLine
     ldx #0
-NextCharacter:
+    NextCharacter:
     lda Greeting,x
     beq Written
     jsr Console::Write
     inx
     bne NextCharacter
-Written:
+    Written:
     jsr Console::NewLine
     jmp Exit
 .endproc

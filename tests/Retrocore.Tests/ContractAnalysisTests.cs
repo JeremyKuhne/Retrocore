@@ -3,8 +3,12 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
+using Retrocore.Isa;
+using Retrocore.Machines;
 
 namespace Retrocore.Tests;
 
@@ -15,6 +19,93 @@ namespace Retrocore.Tests;
 [TestClass]
 public class ContractAnalysisTests
 {
+    /// <summary>
+    ///  A CPU without instruction effects cannot prove a register-preservation contract.
+    /// </summary>
+    [TestMethod]
+    public void MissingInstructionEffectsAreNotTreatedAsPreservation()
+    {
+        const string Source = """
+            ;; Changes A.
+            ;; Keeps: A
+            Entry:
+                ldaa #1
+                rts
+            """;
+
+        const string Description = """
+            [isa]
+            registers A:8 S:16 PC:16
+            flow return RTS
+            [forms]
+            Implied ""
+            Immediate8 "#{}" fields=byte
+            [M6800]
+            86 LDAA Immediate8
+            39 RTS Implied
+            """;
+
+        const string Path = "NoEffects.asm";
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, Path), new AssemblyOptions("M6800", 0x1000, 0x100));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet docs = DocumentationSet.Create([DocumentationParser.Parse(Source, Path)], result.Symbols);
+        InstructionSet set = IsaParser.Parse(Description).InstructionSets["M6800"];
+        AnalysisContractReport report = new AnalysisContracts(result, docs, set).Check();
+        report.Findings.Should().BeEmpty();
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().ContainSingle().Which.Should().Contain("instruction effects are unavailable");
+    }
+
+    /// <summary>
+    ///  The MC6800's instruction effects allow the check to find an overwritten accumulator.
+    /// </summary>
+    [TestMethod]
+    public void M6800InstructionEffectsCheckPreservation()
+    {
+        const string Source = """
+            ;; Changes A.
+            ;; Keeps: A
+            Entry:
+                ldaa #1
+                rts
+            """;
+
+        (List<string> findings, int count, _) = Check(Source, "M6800");
+        count.Should().Be(1);
+        findings.Should().ContainSingle().Which.Should().Contain("A is changed");
+    }
+
+    /// <summary>
+    ///  RTI restores registers from an interrupt frame, not from the values present at the routine's entry.
+    /// </summary>
+    [TestMethod]
+    public void InterruptReturnCannotProveEntryRegistersArePreserved()
+    {
+        const string Interrupt = """
+            ;; Returns through an interrupt frame.
+            ;; Keeps: A, B, X, carry
+            Handler:
+                rti
+            """;
+
+        (List<string> findings, _, IReadOnlyList<string> skipped) = Check(Interrupt, "M6800");
+        findings.Should().BeEmpty();
+        skipped.Should().ContainSingle().Which.Should().Contain("restores registers from an interrupt frame");
+        Check(Interrupt, "M6809").Skipped.Should().ContainSingle()
+            .Which.Should().Contain("restores registers from an interrupt frame");
+
+        const string Ordinary = """
+            ;; Returns to a caller.
+            ;; Keeps: A, B, X, carry
+            Routine:
+                rts
+            """;
+
+        Check(Ordinary, "M6800").Skipped.Should().BeEmpty();
+    }
+
     /// <summary>
     ///  A register saved with a push and restored with a pull is kept; one changed is a finding at the instruction
     ///  that changes it.
@@ -210,7 +301,7 @@ public class ContractAnalysisTests
 
         (findings, _, _) = Check(Shared, "Mos6502");
         findings.Should().BeEmpty();
-        Dictionary<ushort, DebugContract> contracts = DebugContracts(Shared);
+        Dictionary<uint, DebugContract> contracts = DebugContracts(Shared);
         contracts.Should().NotContainKey(0x1001, "the debugger checks nothing at the shared address either");
         contracts[0x1000].Registers.Should().Equal("X");
     }
@@ -521,6 +612,121 @@ public class ContractAnalysisTests
     }
 
     /// <summary>
+    ///  An MC6800 SWI can return into an alternate entry with values other than those passed by its direct caller.
+    /// </summary>
+    [TestMethod]
+    public void M6800SoftwareInterruptCanFallIntoAnAlternateEntry()
+    {
+        const string Source = """
+            ;; Normal and alternate entry points.
+            ;; Entry: Alternate = the alternate entry
+            ;; Keeps: B
+            Work:
+                rts
+            SoftwareCall:
+                swi
+            Alternate:
+                tsta
+                beq Done
+                clrb
+            Done:
+                rts
+            DirectCaller:
+                clra
+                bsr Alternate
+                rts
+            Handler:
+                rti
+            .logicalorg $FFFA
+                .dbyt Handler
+            """;
+
+        (List<string> findings, _, _) = Check(Source, "M6800");
+        findings.Should().ContainSingle().Which.Should().Contain("documents Keeps: B");
+
+        (findings, _, _) = Check(Source.Replace("swi", "nop"), "M6800");
+        findings.Should().ContainSingle().Which.Should().Contain("documents Keeps: B");
+    }
+
+    /// <summary>
+    ///  A computed or byte-emitted call can enter with values different from a direct caller's.
+    /// </summary>
+    /// <param name="transfer">The call whose target is not a direct source instruction.</param>
+    [TestMethod]
+    [DataRow("jsr $80,x")]
+    [DataRow(".byte $BD\n    .byte High\n    .byte Low")]
+    public void M6800ComputedEntriesDoNotTakeOnlyDirectCallersValues(string transfer)
+    {
+        string source = $$"""
+            Caller:
+                ldaa #1
+                jsr Alternate
+                rts
+            ;; Normal and alternate entry points.
+            ;; Entry: Alternate = the alternate entry
+            ;; Keeps: B
+            Main:
+                rts
+            Alternate:
+                tsta
+                bne Done
+                clrb
+            Done:
+                rts
+            Destination = Alternate-$80
+            High = >Alternate
+            Low = <Alternate
+            Dispatch:
+                clra
+                ldx #Destination
+                {{transfer}}
+                rts
+            """;
+
+        (List<string> findings, _, _) = Check(source, "M6800");
+        findings.Should().ContainSingle().Which.Should().Contain("documents Keeps: B");
+    }
+
+    /// <summary>
+    ///  An unresolved indexed call can reach a read-only entry with values unlike the known direct callers.
+    /// </summary>
+    [TestMethod]
+    public void M6800UnknownIndexedCallCanReachAnAlternateEntryInRom()
+    {
+        const string Source = """
+            Caller:
+                ldaa #1
+                jsr Alternate
+                rts
+            ;; Normal and alternate entry points.
+            ;; Entry: Alternate = the alternate entry
+            ;; Keeps: B
+            Main:
+                rts
+            Alternate:
+                tsta
+                bne Done
+                clrb
+            Done:
+                rts
+            Dispatch:
+                ldx #$1005
+                inx
+                inx
+                clra
+                jsr 0,x
+                rts
+            """;
+
+        MemoryMap map = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x10FF, MemoryKind.Rom)]);
+        (List<string> findings, _, _) = Check(Source, "M6800", map);
+        findings.Should().ContainSingle().Which.Should().Contain("documents Keeps: B");
+
+        (findings, _, _) = Check(Source.Replace("jsr 0,x", "rts", StringComparison.Ordinal), "M6800", map);
+        findings.Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  A WAI from other code goes on into the entry after it, as a fall-through does, so the entry keeps its finding.
     /// </summary>
     [TestMethod]
@@ -763,8 +969,84 @@ public class ContractAnalysisTests
             "Saver ($1000) documents Keeps: B, but B is changed by the instruction at $1004.");
     }
 
+    /// <summary>
+    ///  A 68000 routine's contract is keyed by its 24-bit address, and a range of registers such as <c>d0-d2</c>
+    ///  keeps each register in it, as the Lisa boot ROM's sources write them; in <c>Uses:</c> it lists each as changed.
+    ///  A kept memory item past $FFFF keeps its whole address, and a range whose registers the CPU lacks, or that runs
+    ///  backward, keeps nothing. A call there is checked when it returns past $FFFF.
+    /// </summary>
+    [TestMethod]
+    public void M68000ContractsKeepTheirRangesAndWideAddresses()
+    {
+        const string Source = """
+            Buffer = $FC0010
+
+            ;; Returns.
+            ;; Keeps: d0-d2, a1, Buffer
+            Keeper:
+                rts
+
+            ;; Returns.
+            ;; Keeps: d2-d0, x0-x2
+            Backward:
+                rts
+
+            ;; Returns.
+            ;; Uses: d3-d4
+            ;; Keeps: d0
+            User:
+                rts
+            """;
+
+        string path = Path.Join(AppContext.BaseDirectory, "ContractAnalysis.M68000.asm");
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, path),
+            new AssemblyOptions("M68000", 0xFE0000, 0x100));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(Source, path)], result);
+        long? Symbol(string name) => result.Symbols.TryGetValue(name, out long value) ? value : null;
+        DebugRegisters registers = new(M68000Isa.Description);
+        Dictionary<uint, DebugContract> contracts = Retrocore.Debug.DebugContracts.Build(
+            new DocumentationResolver(documentation), model: "", registers, Symbol, addressMask: 0xFFFFFF);
+
+        contracts[0xFE0000].Registers.Should().Equal("D0", "D1", "D2", "A1");
+        contracts[0xFE0000].Memory.Should().Equal(("Buffer", 0xFC0010u, 1));
+        contracts.Should().NotContainKey(0xFE0002, "a backward range and registers the 68000 lacks keep nothing");
+        contracts[0xFE0004].Changes.Should().BeEquivalentTo(["D3", "D4"]);
+
+        // A call from $FE0100 to Keeper that returns with D1 changed breaks its promise; the return is found at
+        // $FE0102, past $FFFF, with the stack back where the call left it.
+        DebugContracts checker = new(
+            address => contracts.GetValueOrDefault(address),
+            checkChanges: true,
+            registers,
+            ["D0", "D1", "D2", "D3", "D4", "A1"],
+            addressMask: 0xFFFFFF);
+
+        M68000Registers caller = new()
+        {
+            ProgramCounter = 0xFE0100,
+            StatusRegister = M68000StatusBits.Supervisor,
+            SupervisorStackPointer = 0x480,
+            D1 = 1
+        };
+
+        byte Peek(uint address) => 0;
+        checker.Observe(M68000Frames.Of(caller), (0xFE0000, 2), Peek).Should().BeEmpty();
+        M68000Registers back = caller with { ProgramCounter = 0xFE0102, D1 = 2 };
+        checker.Observe(M68000Frames.Of(back), call: null, Peek).Should().Equal(
+            "Keeper returned with D1 changed: $01 at entry, $02 at return. Its documentation says it keeps D1.");
+
+        // User may change D3 and D4, which its Uses: range lists, but not D2.
+        checker.Observe(M68000Frames.Of(caller), (0xFE0004, 2), Peek).Should().BeEmpty();
+        back = caller with { ProgramCounter = 0xFE0102, D2 = 5, D3 = 6, D4 = 7 };
+        checker.Observe(M68000Frames.Of(back), call: null, Peek).Should().Equal(
+            "User changed D2 ($00 to $05), which its documentation does not list.");
+    }
+
     // The debugger's contracts for a 6502 source, by address.
-    private static Dictionary<ushort, DebugContract> DebugContracts(string source)
+    private static Dictionary<uint, DebugContract> DebugContracts(string source)
     {
         string path = Path.Join(AppContext.BaseDirectory, "ContractAnalysis.Debugger.asm");
         AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
@@ -778,7 +1060,8 @@ public class ContractAnalysisTests
             new DocumentationResolver(documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
     }
 
-    private static (List<string> Findings, int Checked, IReadOnlyList<string> Skipped) Check(string source, string cpu)
+    private static (List<string> Findings, int Checked, IReadOnlyList<string> Skipped) Check(
+        string source, string cpu, MemoryMap? map = null)
     {
         string path = Path.Join(AppContext.BaseDirectory, $"ContractAnalysis.{cpu}.asm");
         AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
@@ -787,7 +1070,7 @@ public class ContractAnalysisTests
 
         result.Diagnostics.Should().BeEmpty();
         DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(source, path)], result);
-        AnalysisContracts contracts = new(result, documentation, CpuCatalog.Get(cpu));
+        AnalysisContracts contracts = new(result, documentation, CpuCatalog.Get(cpu), map: map);
         AnalysisContractReport report = contracts.Check();
         return ([.. report.Findings.Select(finding => finding.ToString())], report.Checked, report.Skipped);
     }

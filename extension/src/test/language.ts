@@ -12,15 +12,22 @@ export async function testAssemblyLanguage(root: string): Promise<void> {
     const extension = vscode.extensions.getExtension("retrocore.retrocore");
     assert.ok(extension, "The development extension must be registered.");
     const firmware = await vscode.workspace.openTextDocument(
-        vscode.Uri.file(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "Slot7.rom.asm")));
+        vscode.Uri.file(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "BlockController.rom.asm")));
     assert.equal(firmware.languageId, language, "Native ROM sources should be recognized automatically.");
-    // Every .asm and .mac is claimed, such as the SDK's sources beside the debug host, which a launch without sdkRoms
-    // steps into.
+    // The SDK's sources beside the debug host open in their language too.
     const sdk = path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Sdk", "Roms");
     const monitor = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "System", "Monitor.asm")));
     assert.equal(monitor.languageId, language, "Any .asm file should be recognized.");
     const appleSoft = await vscode.workspace.openTextDocument(vscode.Uri.file(path.join(sdk, "AppleSoft", "applesoft.mac")));
     assert.equal(appleSoft.languageId, "retrocore-macro10");
+    const sos = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(root, "sdk", "1", "environments", "sos", "environment.inc")));
+    assert.equal(sos.languageId, language, "An SDK include outside a project should be recognized.");
+    await vscode.window.showTextDocument(sos);
+    assert.equal(vscode.window.activeTextEditor?.document.languageId, language);
+    const shippedSos = await vscode.workspace.openTextDocument(
+        vscode.Uri.file(path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Sdk", "1", "environments", "sos", "environment.inc")));
+    assert.equal(shippedSos.languageId, language, "A shipped SDK include should be recognized.");
     await vscode.window.showTextDocument(firmware);
     assert.equal(vscode.debug.activeDebugSession, undefined, "Highlighting must work without a debug session.");
     const manifest = extension.packageJSON;

@@ -21,16 +21,16 @@ namespace Retrocore.Machines.Trs80;
 ///  </para>
 ///  <para>
 ///   The hard disk board's ports (<c>$C0</c>-<c>$CF</c>) read zero, as with no board fitted. The other ports are the
-///   PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ, a two-sided disk and disk change), the
-///   FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select (<c>$EF</c>: bits 0-3
-///   drives, active low, bit 6 clear side 1, bit 7 double density), the CTC (<c>$F0</c>-<c>$F3</c>, channel 3 counting
-///   keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA (<c>$F8</c>, ready on the disk controller's DRQ),
-///   the ROM switch (<c>$F9</c>), the keyboard and 6845 address (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the
-///   clock acknowledge (<c>$FE</c>). Interrupts chain from the CTC through the SIO and DMA to the PIO, in mode 2; the
-///   clock interrupts as an NMI.
+///   PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ, a two-sided disk and the selected drive's
+///   disk change), the FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select
+///   (<c>$EF</c>: bits 0-3 drives, active low, bit 6 clear side 1, bit 7 double density), the CTC
+///   (<c>$F0</c>-<c>$F3</c>, channel 3 counting keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA
+///   (<c>$F8</c>, ready on the disk controller's DRQ), the ROM switch (<c>$F9</c>), the keyboard and 6845 address
+///   (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the clock acknowledge (<c>$FE</c>). Interrupts chain from the
+///   CTC through the SIO and DMA to the PIO, in mode 2; the clock interrupts as an NMI.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
+public sealed class Trs80Model2Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private readonly byte[] _rom;
     private readonly byte[] _ram;
@@ -57,7 +57,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         Sio = new(Transmitted);
         Pio = new(PortA, () => 0xFF, Printer.Send);
         Dma = new(Read, Write, port => In(port), (port, value) => Out(port, value));
-        DaisyChain = [Ctc, Sio, Dma, Pio];
+        DaisyChain = new(Ctc, Sio, Dma, Pio);
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     /// <summary>
     ///  Gets the interrupt daisy chain, highest priority first.
     /// </summary>
-    internal IZ80DaisyDevice[] DaisyChain { get; }
+    internal Z80DaisyChain DaisyChain { get; }
 
     /// <summary>
     ///  Gets whether the boot ROM is switched in.
@@ -136,7 +136,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     /// <summary>
     ///  Gets whether the real-time clock requests a non-maskable interrupt.
     /// </summary>
-    public bool NmiRequested => _clockInterrupt;
+    public bool NmiRequested => _clockInterrupt && _clockEnabled;
 
     /// <inheritdoc/>
     public byte Read(ushort address) => Area(address) switch
@@ -187,7 +187,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         }
 
         if (_videoMapped && address >= 0xF800) { return Trs80Model2MemoryArea.Video; }
-        return _bank != 0 && Physical(address) < _ram.Length ? Trs80Model2MemoryArea.Ram : Trs80Model2MemoryArea.Unmapped;
+        return _bank != 0 && Physical(address) < _ram.Length ? Trs80Model2MemoryArea.Ram : Trs80Model2MemoryArea.None;
     }
 
     /// <inheritdoc/>
@@ -277,9 +277,10 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     {
         if (Video.Tick())
         {
-            // Each vertical sync toggles the clock, which interrupts on every other one.
+            // Each vertical sync toggles the clock, which latches its interrupt on every other one. Reading $FE
+            // clears the latch, and $FF's bit 5 only gates it onto the NMI line.
             _clockPhase = !_clockPhase;
-            if (_clockPhase && _clockEnabled) { _clockInterrupt = true; }
+            if (_clockPhase) { _clockInterrupt = true; }
         }
 
         Keyboard.Tick();
@@ -305,7 +306,6 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         _bank = value & 0x0F;
         Video.WideCharacters = (value & 0x10) != 0;
         _clockEnabled = (value & 0x20) != 0;
-        if (_clockEnabled && _clockPhase) { _clockInterrupt = true; }
         Video.Blanked = (value & 0x40) != 0;
         _videoMapped = (value & 0x80) != 0;
     }
@@ -325,11 +325,13 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         Disks.Control(drive, (value & 0x40) == 0 ? 1 : 0, motor: true, doubleDensity: (value & 0x80) != 0);
     }
 
-    // PIO port A: bit 0 the controller's INTRQ, bit 1 a two-sided disk, bit 2 disk change.
+    // PIO port A: bit 0 the controller's INTRQ, bit 1 a two-sided disk, bit 2 the selected drive's door opened since it
+    // was last selected: each 1 when true, as the Technical Reference Manual's Table 7 gives them.
     private byte PortA()
     {
         int value = Disks.InterruptRequest ? 0x01 : 0;
         if (Disks.SelectedDrive >= 0 && Disks.Disk(Disks.SelectedDrive) is { Sides: 2 }) { value |= 0x02; }
+        if (Disks.DiskChanged) { value |= 0x04; }
         return (byte)value;
     }
 

@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -433,7 +433,7 @@ public sealed class Apple2Disk35Tests
 
         for (int i = 0; i < 100_000; i++)
         {
-            machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             if (until(machine.Processor.Registers.ProgramCounter)) { return machine.Processor.Registers; }
         }
 

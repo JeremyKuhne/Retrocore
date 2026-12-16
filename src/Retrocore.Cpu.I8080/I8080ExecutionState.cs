@@ -15,6 +15,11 @@ internal struct I8080ExecutionState
     internal I8080Registers Registers;
 
     /// <summary>
+    ///  Whether the last instruction was EI.
+    /// </summary>
+    internal bool AfterEnable;
+
+    /// <summary>
     ///  The CPU.
     /// </summary>
     internal I8080Variant Variant;

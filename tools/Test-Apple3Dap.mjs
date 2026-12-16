@@ -7,7 +7,8 @@
 // System Utilities to their menu when the disk is present, stopping at an sos function breakpoint's call, tracing
 // another's, and stopping at a BRK that is no SOS call. With Business BASIC 1.23's disk, it stops in the
 // interpreter's source as HELLO runs.
-// The ROM is assembled from the SDK's BootRom.asm unless RETROCORE_APPLE3_ROMS names MAME's apple3 set.
+// The ROM is the host's choice: MAME's apple3 set from RETROCORE_APPLE3_ROMS or the cache's apple3-roms/mame/apple3,
+// or the SDK's build of the same chip from BootRom.asm.
 
 import { resolve, join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, unlinkSync } from "node:fs";
@@ -88,6 +89,7 @@ try {
     assert.deepEqual(Object.keys(hardware),
         ["model", "memory", "rom", "disk", "environment", "slot1", "slot2", "slot3", "slot4"]);
     assert.equal(hardware.memory.value, "256 KB, 7 switchable banks");
+    assert.match(hardware.rom.value, /^Apple III boot ROM/, "the boot ROM, a dump or the SDK's build");
     assert.deepEqual(devices.devices.map(device => device.id), ["disk1", "disk2", "disk3", "disk4"]);
 
     // A ProFile card goes in a slot while the session runs, its ProFile takes an image, the configuration keeps both,

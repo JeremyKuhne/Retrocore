@@ -10,7 +10,8 @@ namespace Retrocore.Machines;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   <see cref="IMachine.Peek"/> reads it.
+///   <see cref="IMachine.Peek"/> reads it. Addresses are as wide as any CPU's; a machine whose address bus is
+///   narrower uses only the bits its CPU drives, as <see cref="IMachine.Peek"/> does.
 ///  </para>
 /// </remarks>
 public interface IMemoryInspection
@@ -20,7 +21,7 @@ public interface IMemoryInspection
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>The area.</returns>
-    Enum ReadArea(ushort address);
+    Enum ReadArea(uint address);
 
     /// <summary>
     ///  Gets the area the CPU writes at an address now, which can differ from <see cref="ReadArea"/>, as the IIe's
@@ -28,7 +29,7 @@ public interface IMemoryInspection
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>The area.</returns>
-    Enum WriteArea(ushort address);
+    Enum WriteArea(uint address);
 
     /// <summary>
     ///  Gets what kind of memory the CPU reads at an address now, as <see cref="MemoryMap"/> records it.
@@ -41,7 +42,7 @@ public interface IMemoryInspection
     /// </remarks>
     /// <param name="address">The CPU address.</param>
     /// <returns>The kind.</returns>
-    MemoryKind KindAt(ushort address);
+    MemoryKind KindAt(uint address);
 
     /// <summary>
     ///  Gets what kind of memory an area of <see cref="ReadArea"/> is, wherever it is mapped.
@@ -65,7 +66,7 @@ public interface IMemoryInspection
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns>Whether a write would succeed.</returns>
-    bool CanPoke(ushort address);
+    bool CanPoke(uint address);
 
     /// <summary>
     ///  Writes the memory the CPU reads at an address, for a debugger: no device sees the write, and no soft switch,
@@ -74,5 +75,5 @@ public interface IMemoryInspection
     /// <param name="address">The CPU address.</param>
     /// <param name="value">The byte.</param>
     /// <exception cref="ArgumentException"><see cref="CanPoke"/> is false for the address.</exception>
-    void Poke(ushort address, byte value);
+    void Poke(uint address, byte value);
 }

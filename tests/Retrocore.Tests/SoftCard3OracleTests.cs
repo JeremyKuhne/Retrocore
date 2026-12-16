@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -79,7 +80,7 @@ public class SoftCard3OracleTests
         SoftCard3 card = machine.Bus.InstallSoftCard(slot: 4, SoftCard3Tests.Prom());
         machine.Drives[0].Insert(SectorDiskConverter.Convert(File.ReadAllBytes(disk), proDosOrder: false), Master, "DSK");
         List<ushort> rows = Apple2SoftCardOracleTests.Record(card);
-        machine.Run(TimeSpan.FromSeconds(Seconds));
+        machine.RunFor(TimeSpan.FromSeconds(Seconds));
         return Apple2SoftCardOracleTests.Finish(card, rows);
     }
 }

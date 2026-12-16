@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -32,12 +32,12 @@ internal sealed class DebugTestMemory(bool stable = false) : IDebugMemory
     public void Set(ushort address, params byte[] bytes) => bytes.CopyTo(_bytes, address);
 
     /// <inheritdoc/>
-    public byte Peek(ushort address)
+    public byte Peek(uint address)
     {
         Reads++;
         return _bytes[address];
     }
 
     /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => DayOfWeek.Monday;
+    public Enum ReadArea(uint address) => DayOfWeek.Monday;
 }

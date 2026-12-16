@@ -23,21 +23,21 @@
     ldy #$FF
     bne SetLine
 
-;; READ: takes <DataLine> as the error's line.
-;; Also: GETDTL (M6502)
-UseDataLine:
+    ;; READ: takes <DataLine> as the error's line.
+    ;; Also: GETDTL (M6502)
+    UseDataLine:
     lda DataLine
     ldy DataLine+1
 
-;; Stores the error's line in <CurrentLine>.
-;; Also: STCURL (M6502)
-SetLine:
+    ;; Stores the error's line in <CurrentLine>.
+    ;; Also: STCURL (M6502)
+    SetLine:
     sta CurrentLine
     sty CurrentLine+1
 
-;; Jumps on to <SyntaxError>.
-;; Also: SNERR4 (M6502)
-ToSyntaxError:
+    ;; Jumps on to <SyntaxError>.
+    ;; Also: SNERR4 (M6502)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -57,9 +57,9 @@ ToSyntaxError:
     ldx #$FE
     jmp TrapError
 
-;; No `ONERR` handler is active: prints the retry message and restores <TextPointer> from <StoppedText>.
-;; Also: TRMNO2 (UNKN)
-PrintRetry:
+    ;; No `ONERR` handler is active: prints the retry message and restores <TextPointer> from <StoppedText>.
+    ;; Also: TRMNO2 (UNKN)
+    PrintRetry:
     lda #<RetryMessage
     ldy #>RetryMessage
     jsr PrintText
@@ -79,10 +79,10 @@ PrintRetry:
 .proc Get
     jsr RejectDirectMode
 
-;; Sets up an empty buffer and enters the shared input code in GET mode; <Statements::Get> falls into it, and
-;; nothing branches here.
-;; Also: GETTTY (M6502)
-ReadCharacters:
+    ;; Sets up an empty buffer and enters the shared input code in GET mode; <Statements::Get> falls into it, and
+    ;; nothing branches here.
+    ;; Also: GETTTY (M6502)
+    ReadCharacters:
     ldx #<(InputBuffer+1)
     ldy #>(InputBuffer+1)
     lda #$00
@@ -108,22 +108,22 @@ ReadCharacters:
     jsr PrintString
     jmp CheckDirect
 
-;; No quoted prompt: prints a question mark.
-;; Also: INPUT1 (UNKN)
-NoPrompt:
+    ;; No quoted prompt: prints a question mark.
+    ;; Also: INPUT1 (UNKN)
+    NoPrompt:
     jsr PrintQuestionMark
 
-;; Rejects direct mode and puts a comma before the buffer.
-;; Also: NOTQTI (M6502)
-CheckDirect:
+    ;; Rejects direct mode and puts a comma before the buffer.
+    ;; Also: NOTQTI (M6502)
+    CheckDirect:
     jsr RejectDirectMode
     lda #','
     sta InputBuffer-1
 
-;; Reads the line; one that starts with Control-C goes to <HandleBreak>. Nothing branches here, and the label is kept
-;; for its old name.
-;; Also: GETAGN (M6502)
-ReadLine:
+    ;; Reads the line; one that starts with Control-C goes to <HandleBreak>. Nothing branches here, and the label is
+    ;; kept for its old name.
+    ;; Also: GETAGN (M6502)
+    ReadLine:
     jsr InputLine
     lda InputBuffer
     cmp #CONTROL_C
@@ -138,9 +138,9 @@ ReadLine:
 .proc PromptAndInputLine
     jsr PrintQuestionMark
 
-;; Jumps on to <InputLine>; <PromptAndInputLine> falls into it, and nothing branches here.
-;; Also: GINLIN (M6502)
-ToInputLine:
+    ;; Jumps on to <InputLine>; <PromptAndInputLine> falls into it, and nothing branches here.
+    ;; Also: GINLIN (M6502)
+    ToInputLine:
     jmp InputLine
 .endproc
 

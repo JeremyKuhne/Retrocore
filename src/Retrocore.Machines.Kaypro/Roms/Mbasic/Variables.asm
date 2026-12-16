@@ -192,7 +192,7 @@ LOPFND:
     LD A,[ARYTA2]                   ; at ARYTA2, the table's end?
     CP E
     JP NZ,LOPTOP
-    LD A,[ARYTA2_HI]
+    LD A,[ARYTA2+1]
     CP D
     JP NZ,LOPTOP
     LD A,[PRMFLG]                   ; were those the parameters?
@@ -478,7 +478,7 @@ NMARY4:
 
 ;; Gives a BS error, a subscript out of range.
 BSERR:
-    LD DE,ERR_BS                    ; Subscript out of range
+    LD DE,ERROR_SUBSCRIPT_OUT_OF_RANGE                    ; Subscript out of range
     JP ERROR
 LOPFDA_1:
     INC HL                          ; HL = the count of the other characters

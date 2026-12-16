@@ -64,7 +64,7 @@ public sealed class Controllers : DisposableBase
     }
 
     /// <summary>
-    ///  Reads every open controller's left stick and buttons.
+    ///  Reads every open controller's sticks and buttons.
     /// </summary>
     /// <param name="states">Receives one state per controller, in the order they connected; cleared first.</param>
     public void Read(List<ControllerState> states)
@@ -82,7 +82,9 @@ public sealed class Controllers : DisposableBase
                 name,
                 SDL.GetGamepadAxis(gamepad, SDL.GamepadAxis.LeftX),
                 SDL.GetGamepadAxis(gamepad, SDL.GamepadAxis.LeftY),
-                buttons));
+                buttons,
+                SDL.GetGamepadAxis(gamepad, SDL.GamepadAxis.RightX),
+                SDL.GetGamepadAxis(gamepad, SDL.GamepadAxis.RightY)));
         }
     }
 
@@ -103,7 +105,11 @@ public sealed class Controllers : DisposableBase
         (SDL.GamepadButton.DPadUp, ControllerButtons.Up),
         (SDL.GamepadButton.DPadDown, ControllerButtons.Down),
         (SDL.GamepadButton.DPadLeft, ControllerButtons.Left),
-        (SDL.GamepadButton.DPadRight, ControllerButtons.Right)
+        (SDL.GamepadButton.DPadRight, ControllerButtons.Right),
+        (SDL.GamepadButton.Back, ControllerButtons.Back),
+        (SDL.GamepadButton.Start, ControllerButtons.Start),
+        (SDL.GamepadButton.LeftShoulder, ControllerButtons.LeftShoulder),
+        (SDL.GamepadButton.RightShoulder, ControllerButtons.RightShoulder)
     ];
 
     private bool Open(uint id)

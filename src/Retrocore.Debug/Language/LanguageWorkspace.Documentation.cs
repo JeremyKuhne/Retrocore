@@ -4,6 +4,9 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using Retrocore.Isa;
+using System.Runtime.InteropServices;
+using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Debug.Language;
 
@@ -111,7 +114,11 @@ internal sealed partial class LanguageWorkspace
     private Dictionary<string, List<Diagnostic>> DocumentationDiagnostics(SourceAnalysis analysis)
     {
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements = [];
-        List<DocumentationDiagnostic> own = [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements)];
+        // The assembler's warnings come with the documentation's, as a successful assembly gives them at once; the
+        // analyses' pass reports their rules' unused exclusions, by the build each file belongs to.
+        List<DocumentationDiagnostic> own =
+            [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements), .. AssemblyLint.Warnings(analysis.Result)];
+
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
         {
@@ -149,14 +156,18 @@ internal sealed partial class LanguageWorkspace
             analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
             cancellation);
 
-        // Only the analysis rules' exclusions are checked here; the others were with the documentation. One in a file
-        // other builds include too, as a shared BASIC source, is checked by the build the file belongs to, as the CI
-        // check of the repository's sources does, since another build's code may be what it is for.
-        List<DocumentationDiagnostic> kept = DocumentationExclusions.Apply(
-            found,
+        // Only the analysis rules' and the assembler's exclusions are checked here; the others were with the
+        // documentation, which published the assembler's warnings, so those only mark their exclusions used. One in a
+        // file other builds include too, as a shared BASIC source, is checked by the build the file belongs to, as the
+        // CI check of the repository's sources does, since another build's code may be what it is for, and one on a
+        // line conditional assembly left out is not checked.
+        List<DocumentationDiagnostic> kept = [.. DocumentationExclusions.Apply(
+            [.. found, .. AssemblyLint.Warnings(analysis.Result)],
             analysis.Documentation.Files,
-            exclusion => DocumentationRules.AnalysisRules.Contains(exclusion.Rule)
-                && string.Equals(RootOf(Path.GetFullPath(exclusion.Path)), analysis.Root, StringComparison.OrdinalIgnoreCase));
+            exclusion => (DocumentationRules.AnalysisRules.Contains(exclusion.Rule) || DocumentationRules.AssemblerRules.Contains(exclusion.Rule))
+                && string.Equals(RootOf(Path.GetFullPath(exclusion.Path)), analysis.Root, StringComparison.OrdinalIgnoreCase)
+                && analysis.Result.SkippedLines?.IsAssembled(exclusion.Path, exclusion.Line) != false)
+            .Where(diagnostic => !DocumentationRules.AssemblerRules.Contains(diagnostic.Rule))];
 
         // Each file's lines read once, rather than for each diagnostic and place.
         Dictionary<string, string[]> lines = [with(StringComparer.OrdinalIgnoreCase)];
@@ -192,13 +203,14 @@ internal sealed partial class LanguageWorkspace
             string[] lines = analysis.LinesOf(member);
             for (int line = 0; line < lines.Length; line++)
             {
+                if (analysis.Result.SkippedLines?.IsAssembled(member, line) == false) { continue; }
                 int comment = SourceText.CommentStart(lines[line]);
                 string code = comment < 0 ? lines[line] : lines[line][..comment];
                 foreach (DocumentationTopic topic in deprecated)
                 {
                     string name = topic.Name[(topic.Name.LastIndexOf(':') + 1)..];
                     bool definition = topic.Line == line && string.Equals(topic.Path, member, StringComparison.OrdinalIgnoreCase);
-                    if (!definition && Mentions(code, name))
+                    if (!definition && Mentions(analysis, member, lines, line, code, name))
                     {
                         string reason = topic.Section("Deprecated")?.Text ?? "";
                         yield return new(
@@ -219,7 +231,9 @@ internal sealed partial class LanguageWorkspace
     // Code written with a historical name gets an information message at each use, which a quick fix replaces with
     // the definition's current name. A name that two definitions give is the assembler's error instead. Where a
     // .using makes the name mean another definition, the use gets a warning, since code typed in from a listing
-    // would mean the old name's definition; its quick fixes write either name.
+    // would mean the old name's definition; its quick fixes write either name. A MACRO-10 source, such as Microsoft's
+    // m6502.asm or an overlay on it, gets only the names its own build gives: no MACRO-10 build can include the SDK's
+    // native modules, so their definitions are out of its reach, and its names are the ones those modules cite.
     private List<DocumentationDiagnostic> HistoricalNames(
         SourceAnalysis analysis,
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements)
@@ -227,6 +241,10 @@ internal sealed partial class LanguageWorkspace
         List<DocumentationDiagnostic> diagnostics = [];
         Dictionary<string, string?> current = [with(StringComparer.Ordinal)];
         HashSet<string> own = [with(StringComparer.Ordinal)];
+
+        // The old names a MACRO-10 source may use: those its build gives, or, while it has errors and the assembler
+        // has no table of them, those its build's documentation gives.
+        HashSet<string> macro10Names = [with(StringComparer.Ordinal)];
         foreach (DocumentationSet set in analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).Prepend(analysis.Documentation))
         {
             bool thisBuild = ReferenceEquals(set, analysis.Documentation);
@@ -259,16 +277,30 @@ internal sealed partial class LanguageWorkspace
                 {
                     own.Add(name);
                 }
+
+                if (thisBuild && (given || !analysis.Result.Success))
+                {
+                    macro10Names.Add(name);
+                }
             }
         }
 
         if (current.Count == 0) { return diagnostics; }
         foreach (string member in analysis.Members)
         {
+            bool macro10 = analysis.UsesMacro10(member);
+            if (macro10 && macro10Names.Count == 0) { continue; }
             string[] lines = analysis.LinesOf(member);
             foreach ((int line, int start, string name) in SourceText.CodeNames(lines))
             {
-                if (!current.TryGetValue(name, out string? replacement) || replacement is null) { continue; }
+                if (!current.TryGetValue(name, out string? replacement)
+                    || replacement is null
+                    || (macro10 && !macro10Names.Contains(name))
+                    || analysis.Result.SkippedLines?.IsAssembled(member, line) == false
+                    || IsNonSymbolSyntax(analysis, member, lines, line, start, name.Length))
+                {
+                    continue;
+                }
 
                 // A name the line's scopes or .using directives define binds there, not to the historical name; a
                 // .using that does so is reported, as the code may mean the old name. A root-qualified ::Name is the
@@ -337,8 +369,8 @@ internal sealed partial class LanguageWorkspace
         return (diagnostic, target);
     }
 
-    // Whether code uses a name as a whole word in an operand or operation (not as the label it defines).
-    private static bool Mentions(string code, string name)
+    // Whether code uses a name as a whole word outside a definition or reserved syntax.
+    private static bool Mentions(SourceAnalysis analysis, string path, string[] lines, int line, string code, string name)
     {
         int index = 0;
         while ((index = code.IndexOf(name, index, StringComparison.Ordinal)) >= 0)
@@ -347,11 +379,87 @@ internal sealed partial class LanguageWorkspace
             bool start = index == 0 || !SourceText.IsNameCharacter(code[index - 1]);
             bool finish = end == code.Length || !SourceText.IsNameCharacter(code[end]);
             bool label = index == 0 && end < code.Length && code[end] == ':';
-            if (start && finish && !label && index != 0) { return true; }
+            if (start
+                && finish
+                && !label
+                && index != 0
+                && !IsNonSymbolSyntax(analysis, path, lines, line, index, name.Length))
+            {
+                return true;
+            }
+
             index = end;
         }
 
         return false;
+    }
+
+    private static bool IsNonSymbolSyntax(SourceAnalysis analysis, string path, string[] lines, int line, int start, int length)
+    {
+        ReadOnlyMemory<char> text = lines[line].AsMemory();
+        AssemblyStatement? statement = NativeAssembler.ParseLine(text, line, out ReadOnlySpan<char> directive, out _);
+        if (directive.Equals(".ifdef", StringComparison.OrdinalIgnoreCase)
+            || directive.Equals(".ifndef", StringComparison.OrdinalIgnoreCase)
+            || IsDefinitionProbe(text.Span, start, length))
+        {
+            return true;
+        }
+
+        if (statement is { Kind: AssemblyStatementKind.Section })
+        {
+            ReadOnlyMemory<char> section = statement.Operand.Memory;
+            int comma = section.Span.IndexOf(',');
+            return MemoryMarshal.TryGetString(section, out _, out int sectionStart, out int sectionSize)
+                && start >= sectionStart
+                && start + length <= sectionStart + (comma < 0 ? sectionSize : comma);
+        }
+
+        if (statement is not { Kind: AssemblyStatementKind.Instruction } || analysis.UsesMacro10(path))
+        {
+            return false;
+        }
+
+        // An 8-bit CPU's .w suffix forces absolute or extended addressing; a 68000 mnemonic's size suffix is its own.
+        ReadOnlySpan<char> mnemonic = statement.OperationMemory.Span;
+        bool wide = mnemonic.EndsWith(".w", StringComparison.OrdinalIgnoreCase);
+        InstructionSet? cpu = analysis.InstructionSetAt(path, line, out bool ambiguous);
+        bool operation = statement.OperationMemory.Equals(text.Slice(start, length));
+        if (ambiguous)
+        {
+            return operation && InstructionDocs.IsMnemonic((wide ? mnemonic[..^2] : mnemonic).ToString());
+        }
+
+        cpu ??= SourceText.InstructionSetOf(lines, line);
+        if (wide && !cpu.HasOpcodePatterns) { mnemonic = mnemonic[..^2]; }
+        int id = cpu.GetMnemonic(mnemonic);
+        if (id == InstructionSet.UnknownMnemonic) { return false; }
+        if (operation) { return true; }
+
+        ReadOnlyMemory<char> operand = statement.Operand.Memory;
+        return MemoryMarshal.TryGetString(operand, out _, out int column, out int size)
+            && start >= column
+            && start + length <= column + size
+            && AssemblyNameResolver.IsInstructionOperandSyntax(cpu, id, operand.Span, start - column, length);
+    }
+
+    // Definition tests look up a spelling at this point in the source; replacing it can change the test's result.
+    private static bool IsDefinitionProbe(ReadOnlySpan<char> text, int start, int length)
+    {
+        int end = start + length;
+        while (end < text.Length && (SourceText.IsNameCharacter(text[end]) || text[end] == ':')) { end++; }
+        if (!text[end..].TrimStart().StartsWith(")", StringComparison.Ordinal)) { return false; }
+
+        while (start > 0 && (SourceText.IsNameCharacter(text[start - 1]) || text[start - 1] == ':')) { start--; }
+        ReadOnlySpan<char> prefix = text[..start].TrimEnd();
+        if (prefix.IsEmpty || prefix[^1] != '(') { return false; }
+
+        prefix = prefix[..^1].TrimEnd();
+        int function = prefix.Length;
+        while (function > 0 && SourceText.IsNameCharacter(prefix[function - 1])) { function--; }
+        ReadOnlySpan<char> name = prefix[function..];
+        return name.Equals(".defined", StringComparison.OrdinalIgnoreCase)
+            || name.Equals(".def", StringComparison.OrdinalIgnoreCase)
+            || name.Equals(".definedmacro", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? RepositoryRoot(string path)

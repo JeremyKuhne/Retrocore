@@ -24,12 +24,15 @@ namespace Retrocore.Machines.Trs80;
 ///   Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed class Trs80Model2Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The first <see cref="IKeyMatrix"/> code: a key's code is this plus its position on the keyboard's matrix
+    ///  (<see cref="Trs80Model2Keyboard.Position"/>).
+    /// </summary>
+    public const int FirstMatrixKey = 0x100;
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model2MemoryArea>();
-
-    private IZ80DaisyDevice? _requester;
-    private bool _afterEd;
 
     /// <summary>
     ///  Constructs a machine and resets it.
@@ -62,7 +65,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
             ? "8-inch floppy drive, built in"
             : "8-inch floppy drive",
         Controller = "FD1791 with the Z80 DMA, selected at port $EF",
-        Formats = ["imd", "dmk", "jv3", "dsk"],
+        Formats = ["imd", "dmk", "jv3", "dsk", "td0"],
         SaveFormats = ["imd", "dmk", "jv3"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 77,
@@ -95,7 +98,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     /// <summary>
     ///  Gets whether a device on the daisy chain requests an interrupt.
     /// </summary>
-    public bool InterruptRequested => Requester() is not null;
+    public bool InterruptRequested => Bus.DaisyChain.PendingVector is not null;
 
     /// <summary>
     ///  Advances the machine one T-state; <see cref="LastCycle"/> then describes the CPU's bus activity.
@@ -115,8 +118,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     private void UpdateSignals()
     {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
-        _requester = Requester();
-        if (_requester?.PendingVector is { } vector)
+        if (Bus.DaisyChain.Request() is { } vector)
         {
             signals |= Z80Signals.InterruptRequest;
             Processor.InterruptData = vector;
@@ -134,26 +136,12 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
         return access != Z80MemoryAccess.None
             && (Processor.Signals & Z80Signals.Wait) == 0
             && (access == Z80MemoryAccess.OpcodeFetch || Bus.BootRomEnabled)
-            && !Processor.IsWaiting;
+            && !Processor.IsHeld;
     }
 
     private void CompleteCycle()
     {
-        ProcessorCycle cycle = Processor.LastCycle;
-        if (cycle.Operation == BusOperation.InterruptAcknowledge)
-        {
-            _requester?.Acknowledge();
-        }
-        else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
-        {
-            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. As the
-            // chips' manuals describe, this pairs a fetch of ED with the next opcode fetch, an NMI's ignored fetch
-            // among them; what the chips do with an ED and 4D that are not one RETI is unverified (see
-            // docs/Trs80Model3And2.md).
-            if (_afterEd && cycle.Value == 0x4D) { ReturnFromInterrupt(); }
-            _afterEd = cycle.Value == 0xED;
-        }
-
+        Bus.DaisyChain.Observe(Processor.LastCycle);
         Bus.Tick();
     }
 
@@ -167,7 +155,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     {
         Processor.Reset();
         Bus.Reset();
-        _afterEd = false;
+        Bus.DaisyChain.Reset();
     }
 
     /// <summary>
@@ -189,15 +177,16 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary)
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
                 // A clock NMI can remain latched after its acknowledgement clears the line.
                 UpdateSignals();
-                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
                 }
 
                 CompleteCycle();
@@ -211,37 +200,15 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
-    }
-
-    // The first device on the chain that requests, unless one before it is being serviced.
-    private IZ80DaisyDevice? Requester()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.PendingVector is not null) { return device; }
-            if (device.InService) { return null; }
-        }
-
-        return null;
-    }
-
-    private void ReturnFromInterrupt()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.InService)
-            {
-                device.ReturnFromInterrupt();
-                return;
-            }
-        }
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <inheritdoc/>
@@ -257,10 +224,10 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Trs80Model2MemoryArea)area);
@@ -299,22 +266,37 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 0x7F;
+    int IKeyboard.MaximumCode => 0xFF;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Bus.Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    /// <remarks>
+    ///  <para>
+    ///   Any key of the keyboard's matrix, REPEAT and the other modifiers among them, held until
+    ///   <see cref="IKeyMatrix.Release"/>: <see cref="FirstMatrixKey"/> plus its position.
+    ///  </para>
+    /// </remarks>
+    bool IKeyMatrix.Press(int key) => key >= FirstMatrixKey && Bus.Keyboard.Press(key - FirstMatrixKey);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    void IKeyMatrix.Release(int key)
+    {
+        if (key >= FirstMatrixKey) { Bus.Keyboard.Release(key - FirstMatrixKey); }
+    }
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) =>
@@ -324,31 +306,24 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     bool IMemoryInspection.IsVideo(Enum area) => area is Trs80Model2MemoryArea.Video;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) =>
-        Bus.Area(address) is Trs80Model2MemoryArea.Ram or Trs80Model2MemoryArea.Video;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.Area((ushort)address) is Trs80Model2MemoryArea.Ram or Trs80Model2MemoryArea.Video;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address))
         {
             throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
         }
 
-        Bus.Write(address, value);
-    }
-
-    // Types a key.
-    private bool Typed(int code)
-    {
-        Bus.Keyboard.Type((byte)code);
-        return true;
+        Bus.Write((ushort)address, value);
     }
 
     private static MemoryKind Kind(Trs80Model2MemoryArea area) => area switch
     {
         Trs80Model2MemoryArea.Rom => MemoryKind.Rom,
-        Trs80Model2MemoryArea.Unmapped => MemoryKind.None,
+        Trs80Model2MemoryArea.None => MemoryKind.None,
         _ => MemoryKind.Ram
     };
 }

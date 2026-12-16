@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 using Retrocore.Pascal;
@@ -82,7 +83,7 @@ public class Apple3PascalTests
         RunUntil(machine, "Based on  U.C.S.D. Pascal II.1", seconds: 60);
         Type(machine, "\r");
         RunUntil(machine, "Command: E(dit, R(un, F(ile", seconds: 30);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "F");
         RunUntil(machine, "Filer: L(dir", seconds: 30);
         Type(machine, "L");
@@ -107,7 +108,7 @@ public class Apple3PascalTests
         RunUntil(machine, "Based on  U.C.S.D. Pascal II.1", seconds: 60);
         Type(machine, "\r");
         RunUntil(machine, "Command: E(dit, R(un, F(ile", seconds: 30);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
 
         CompileHello(machine);
 
@@ -145,13 +146,13 @@ public class Apple3PascalTests
         RunUntil(machine, "Based on  U.C.S.D. Pascal II.1", seconds: 60);
         Type(machine, "\r");
         RunUntil(machine, "Command: E(dit, R(un, F(ile", seconds: 30);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         CompileHello(machine);
 
         Type(machine, "X");
         RunUntil(machine, "Execute what file?", seconds: 30);
         Type(machine, "/PASCAL2/HELLO\r");
-        IPascalMemory memory = new Retrocore.Debug.Apple3PascalMemory(machine.Bus);
+        IPascalMemory memory = new Retrocore.Hosting.Apple3PascalMemory(machine.Bus);
         ushort? fetch = null;
         PascalFrame? top = null;
         for (long step = 0; step < 50_000_000 && top is not { SegmentNumber: 1, Procedure: 2 }; step++)
@@ -185,7 +186,7 @@ public class Apple3PascalTests
 
         // 1.2's Editor asks for a file where 1.1's says there is no workfile; RETURN starts an empty one either way.
         RunUntil(machine, "No workfile is present", seconds: 60, orElse: "Edit what file?");
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         Type(machine, "\r");
         RunUntil(machine, ">Edit: A(djst", seconds: 30);
         Type(machine, "I");
@@ -201,7 +202,7 @@ public class Apple3PascalTests
         RunUntil(machine, "bytes long", seconds: 60);
         Type(machine, "E");
         RunUntil(machine, "Command: E(dit, R(un, F(ile", seconds: 30);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
 
         Type(machine, "C");
         RunUntil(machine, "Compile what text?", seconds: 60);
@@ -217,8 +218,8 @@ public class Apple3PascalTests
 
         RunUntil(machine, "Smallest available space", seconds: 120);
         RunUntil(machine, "Command: E(dit, R(un, F(ile", seconds: 30);
-        machine.Run(TimeSpan.FromSeconds(1));
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
     }
 
     private static Apple3Machine Boot(params string[] disks)

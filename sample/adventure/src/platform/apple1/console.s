@@ -28,11 +28,12 @@ WordPointer = $0C
 ; The Woz Monitor's routines and the PIA.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ; Characters, with bit 7 set as the terminal and keyboard take and give them.
 
 ;; A Return.
-RETURN = $8D
+RETURN = Ascii::CR | $80
 
 ;; The Apple-1's rubout, an underscore, which takes back the last character typed.
 RUBOUT = $DF
@@ -76,10 +77,10 @@ Loops:
     bne Character
     lda #RETURN
     bne Show
-Character:
+    Character:
     jsr Capital
     ora #HIGH_BIT
-Show:
+    Show:
     jsr CharacterOut
     lda SavedA
     rts
@@ -88,7 +89,7 @@ Show:
 ;; Reads a line into <InputLine>, in capitals, ending in 0, showing each key as it is typed and a new line after it.
 .proc ReadLine
     ldy #0
-NextKey:
+    NextKey:
     lda KeyboardControl
     bpl NextKey
     lda Keyboard
@@ -103,7 +104,7 @@ NextKey:
     jsr CharacterOut
     dey
     jmp NextKey
-Key:
+    Key:
     ; The engine takes at most INPUT_SIZE - 1 characters; a full line takes no more.
     cpy #INPUT_SIZE - 1
     bcs NextKey
@@ -113,7 +114,7 @@ Key:
     sta InputLine,y
     iny
     bne NextKey
-Done:
+    Done:
     jsr CharacterOut
     lda #0
     sta InputLine,y
@@ -130,14 +131,14 @@ Done:
     cmp #'z' + 1
     bcs Done
     and #$FF - LOWERCASE_BIT
-Done:
+    Done:
     rts
 .endproc
 
 ;; Clears the screen: the terminal has no clear, so a screen of new lines scrolls the text away.
 .proc Clear
     ldx #RC_SCREEN_ROWS
-NextLine:
+    NextLine:
     lda #RETURN
     jsr CharacterOut
     dex
@@ -151,7 +152,7 @@ NextLine:
     sta Loops
     ldx #0
     ldy #0
-NextLoop:
+    NextLoop:
     dey
     bne NextLoop
     dex

@@ -8,7 +8,7 @@ using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags
 using Outcome = (
     Retrocore.Cpu.M6809.M6809Registers Registers,
     System.Collections.Generic.List<(ushort Address, byte Value, Retrocore.Cpu.BusOperation Operation)> Accesses,
-    Retrocore.Cpu.ProcessorExecutionStatus Status);
+    Retrocore.Cpu.StepStop Stop);
 
 namespace Retrocore.Tests;
 
@@ -107,8 +107,8 @@ public class M6809EffectsTests
     public void M6809EffectsMatchExecution()
     {
         InstructionSet set = M6809Isa.InstructionSet;
-        M6809RecordingBus bus = new();
-        M6809Processor<M6809RecordingBus> cpu = new(bus);
+        RecordingBus<ushort, byte> bus = new();
+        M6809Processor<RecordingBus<ushort, byte>> cpu = new(bus);
         M6809Snapshot baseline = cpu.CaptureState();
         Random random = new(6809);
         byte[] template = new byte[0x10000];
@@ -205,7 +205,7 @@ public class M6809EffectsTests
 
         // An indexed operand that auto-increments or auto-decrements the stack pointer, as JSR [,S++], moves it too.
         bool moves = (effects.Pushed | effects.Pulled | effects.MayPush | effects.MayPull) != 0;
-        if (moves && outcome.Status == ProcessorExecutionStatus.InstructionComplete && !autoStack)
+        if (moves && outcome.Stop == StepStop.InstructionRetired && !autoStack)
         {
             string stack = M6809Isa.Description.EffectRegisters[effects.StackRegister];
             int from = Get(start, stack);
@@ -221,8 +221,8 @@ public class M6809EffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        M6809Processor<M6809RecordingBus> cpu,
-        M6809RecordingBus bus,
+        M6809Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         M6809Snapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -317,7 +317,7 @@ public class M6809EffectsTests
 
         if (((expected.CC ^ actual.CC) & ~skipFlags) != 0
             || expected.PC != actual.PC
-            || first.Status != second.Status
+            || first.Stop != second.Stop
             || first.Accesses.Count != second.Accesses.Count)
         {
             return false;
@@ -332,8 +332,8 @@ public class M6809EffectsTests
     }
 
     private static Outcome Run(
-        M6809Processor<M6809RecordingBus> cpu,
-        M6809RecordingBus bus,
+        M6809Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         M6809Snapshot baseline,
         byte[] template,
         M6809Registers start)
@@ -348,7 +348,7 @@ public class M6809EffectsTests
             if (operation == BusOperation.Write) { bus.Memory[address] = template[address]; }
         }
 
-        return (cpu.Registers, accesses, result.Status);
+        return (cpu.Registers, accesses, result.Stop);
     }
 
     // The encoding's bytes with random operands, drawn again until a postbyte field is one the set decodes.

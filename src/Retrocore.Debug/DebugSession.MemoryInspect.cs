@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Numerics;
 using System.Text.Json.Nodes;
@@ -46,14 +47,15 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryInspect(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int address = args.Int("address") ?? throw new ArgumentException("address is required.");
-        if (address is < 0 or > 0xFFFF)
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int inWindow = args.Int("address") ?? throw new ArgumentException("address is required.");
+        if (inWindow is < 0 or >= ViewSize)
         {
-            throw new ArgumentOutOfRangeException(nameof(args), "The address is in $0000-$FFFF.");
+            throw new ArgumentOutOfRangeException(nameof(args), "The address is in $0000-$FFFF of its window.");
         }
 
-        SpaceAnalysis analysis = AnalyzeSpace(bank, args);
+        int address = (int)origin + inWindow;
+        SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin);
         IDebugMemory memory = analysis.Memory;
         // A coprocessor's view, such as the SoftCard's Z80's, has addresses of its own, which the machine's regions
         // and memory map do not describe.
@@ -83,16 +85,16 @@ internal sealed partial class DebugSession
             if (offset == 0) { bits = BitsOf(owner, label, summary); }
         }
 
-        JsonArray references = ReferencesTo(analysis, address, out int referenceCount);
+        JsonArray references = ReferencesTo(analysis, address, origin, out int referenceCount);
 
         SourceLine? source = analysis.Position(address)?.Chain[^1];
         return new JsonObject
         {
-            ["address"] = address,
+            ["address"] = inWindow,
             ["region"] = region?.Name,
             ["kind"] = region?.Kind,
             ["detail"] = region?.Detail?.Invoke(address - region.Start),
-            ["mapped"] = own ? Mapping(bank, (ushort)address) : null,
+            ["mapped"] = own ? Mapping(bank, (uint)address) : null,
             ["label"] = label,
             ["offset"] = offset,
             ["summary"] = summary,
@@ -203,7 +205,7 @@ internal sealed partial class DebugSession
         {
             if (analysis.Marked(address)) { return null; }
             DebugPosition? position = analysis.Position(address);
-            bool known = analysis.Guesses.Kinds[address] == GuessKind.Start;
+            bool known = analysis.Guesses.Kind(address) == GuessKind.Start;
             if (position is not null) { known = position is { Data: false, Start: { } start } && start == address; }
             if (!known) { return null; }
         }
@@ -235,7 +237,7 @@ internal sealed partial class DebugSession
             if (analysis.Marked(address)) { return false; }
             DebugPosition? position = analysis.Position(address);
             if (position is { Data: true } || (position?.Start is { } start && start != address)) { return false; }
-            GuessKind guess = position is null ? analysis.Guesses.Kinds[address] : GuessKind.Unknown;
+            GuessKind guess = position is null ? analysis.Guesses.Kind(address) : GuessKind.Unknown;
             if (guess is GuessKind.Data or GuessKind.Operand) { return false; }
         }
 
@@ -251,17 +253,18 @@ internal sealed partial class DebugSession
     }
 
     // The instructions in the code the session knows, from the sources and analysis, that read, write, call or jump
-    // to an address, in address order, the first of them; count is how many there are.
-    private JsonArray ReferencesTo(SpaceAnalysis analysis, int address, out int count)
+    // to an address, in address order, the first of them, each at its offset in the window from origin; count is how
+    // many there are.
+    private JsonArray ReferencesTo(SpaceAnalysis analysis, int address, long origin, out int count)
     {
         SortedSet<(int Source, DisassemblyReferenceKind Kind)> found = [];
         foreach (DisassemblyReference reference in analysis.Guesses.References[address])
         {
             // Not from an instruction the listing would not list; a vector's source is a pointer, not an instruction.
             bool vector = reference.Kind == DisassemblyReferenceKind.Vector;
-            if (vector || Accepted(analysis, reference.Source, out _))
+            if (vector || Accepted(analysis, (int)reference.Source, out _))
             {
-                found.Add((reference.Source, reference.Kind));
+                found.Add(((int)reference.Source, reference.Kind));
             }
         }
 
@@ -297,7 +300,7 @@ internal sealed partial class DebugSession
 
             JsonObject reference = new()
             {
-                ["address"] = source,
+                ["address"] = source - origin,
                 ["text"] = text,
                 ["label"] = label,
                 ["kind"] = ReferenceKind(kind)
@@ -315,7 +318,7 @@ internal sealed partial class DebugSession
     private static List<(int Target, DisassemblyReferenceKind Kind)> ReferencesOf(in DisassembledInstruction instruction)
     {
         List<(int Target, DisassemblyReferenceKind Kind)> references = [];
-        if (instruction.DirectTarget is { } direct)
+        if ((int?)instruction.DirectTarget is { } direct)
         {
             DisassemblyReferenceKind flow = instruction.Flow switch
             {
@@ -341,31 +344,35 @@ internal sealed partial class DebugSession
             if (postbyte == PostbyteReference.None) { return references; }
             if (instruction.Flow == DisassemblyFlow.IndirectJump)
             {
-                references.Add((instruction.Operand, DisassemblyReferenceKind.IndirectJump));
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.IndirectJump));
             }
             else if (postbyte == PostbyteReference.Pointer)
             {
-                references.Add((instruction.Operand, DisassemblyReferenceKind.Read));
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.Read));
             }
             else if (instruction.DirectTarget is null)
             {
-                references.Add((instruction.Operand, access));
+                references.Add(((int)instruction.Operand, access));
             }
 
             return references;
         }
 
+        if (form.IsRegisterRelative) { return references; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
-            if (form.FieldCount != 0) { references.Add((instruction.Operand, DisassemblyReferenceKind.IndirectJump)); }
+            if (form.FieldCount != 0)
+            {
+                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.IndirectJump));
+            }
         }
         else if (form.Role == OperandRole.Pointer)
         {
-            references.Add((instruction.Operand, DisassemblyReferenceKind.Read));
+            references.Add(((int)instruction.Operand, DisassemblyReferenceKind.Read));
         }
         else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
         {
-            references.Add((instruction.Operand, access));
+            references.Add(((int)instruction.Operand, access));
         }
 
         return references;
@@ -387,15 +394,16 @@ internal sealed partial class DebugSession
     // Decodes the instruction at an address from the bytes that can be read there.
     private static bool Decode(SpaceAnalysis analysis, int address, out DisassembledInstruction instruction)
     {
-        Span<byte> bytes = stackalloc byte[LongestInstruction];
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        int longest = LongestOf(analysis.Set);
         int available = 0;
-        while (available < Math.Min(LongestInstruction, 0x10000 - address) && analysis.Memory.Readable(address + available))
+        while (available < longest && analysis.Memory.Readable(address + available))
         {
-            bytes[available] = analysis.Memory.Peek((ushort)(address + available));
+            bytes[available] = analysis.Memory.Peek((uint)(address + available));
             available++;
         }
 
-        return Disassembler.TryDecode(bytes[..available], (ushort)address, analysis.Set, out instruction);
+        return Disassembler.TryDecode(bytes[..available], (uint)address, analysis.Set, out instruction);
     }
 
     // An instruction's text with its operand named, as the listing writes it.
@@ -410,7 +418,7 @@ internal sealed partial class DebugSession
     // whose code is in memory; none for a hints file's name.
     private IDebugModule? OwnerOf(string name, int value, IDebugMemory memory)
     {
-        ushort address = (ushort)value;
+        uint address = (uint)value;
         bool Defines(IDebugModule module) => module.TryResolve(name, out long resolved) && resolved == value;
         bool Applies(IDebugModule module)
         {
@@ -424,7 +432,7 @@ internal sealed partial class DebugSession
 
     // What the memory map does with an address now, on a machine with banks: in the CPU's view, what it reads and
     // writes there; in a bank's, whether the CPU reaches the bank there.
-    private string? Mapping(DebugMemoryBank? bank, ushort address)
+    private string? Mapping(DebugMemoryBank? bank, uint address)
     {
         if (Target.Banks.Count == 0) { return null; }
         Enum read = Target.ReadArea(address), write = Target.WriteArea(address);
@@ -433,8 +441,9 @@ internal sealed partial class DebugSession
             return read.Equals(write) ? $"Reads and writes {AreaName(read)}" : $"Reads {AreaName(read)}, writes {AreaName(write)}";
         }
 
-        if (bank.AreaOf(address) is null) { return $"{bank.Label} has no byte here"; }
-        bool reads = bank.ReadBy(Target, address), writes = bank.WrittenBy(Target, address);
+        ushort inBank = (ushort)address;
+        if (bank.AreaOf(inBank) is null) { return $"{bank.Label} has no byte here"; }
+        bool reads = bank.ReadBy(Target, inBank), writes = bank.WrittenBy(Target, inBank);
         // A read-only or protected bank's writes go nowhere, though a target that names no write area of its own
         // gives the bank's own area, so that is no write destination to name.
         bool elsewhere = !bank.Areas.Contains(write);
@@ -479,13 +488,13 @@ internal sealed partial class DebugSession
         foreach ((string label, int length, bool exponentFirst, int digits) in FloatFormats())
         {
             // Only bytes the space has: a bank's gaps read as $FF, which are no number.
-            if (address + length > 0x10000
+            if (address + length > (long)AddressMask(bank) + 1
                 || (bank is not null && Enumerable.Range(address, length).Any(at => bank.AreaOf((ushort)at) is null)))
             {
                 continue;
             }
 
-            byte[] bytes = [.. Enumerable.Range(address, length).Select(at => memory.Peek((ushort)at))];
+            byte[] bytes = [.. Enumerable.Range(address, length).Select(at => memory.Peek((uint)at))];
             values.Add((JsonNode)new JsonObject
             {
                 ["label"] = label,

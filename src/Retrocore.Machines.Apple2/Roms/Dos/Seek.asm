@@ -36,42 +36,42 @@ PHASE_MASK = 3
 ;; Also: SEEK (DOS33, DOS31)
 .proc MoveHead
 
-;; The number of half-tracks the head has moved so far, counted up from 0, which indexes <OnTimes> and <OffTimes>
-;; while it is the smaller.
-;; Also: TRKCNT (DOS33, DOS31)
-StepsMoved = LowResBase
+    ;; The number of half-tracks the head has moved so far, counted up from 0, which indexes <OnTimes> and <OffTimes>
+    ;; while it is the smaller.
+    ;; Also: TRKCNT (DOS33, DOS31)
+    StepsMoved = LowResBase
 
-;; The half-track the head is leaving, whose phase goes off once the next one is on.
-;; Also: PRIOR (DOS33, DOS31)
-PriorHalfTrack = LowResBaseHigh
+    ;; The half-track the head is leaving, whose phase goes off once the next one is on.
+    ;; Also: PRIOR (DOS33, DOS31)
+    PriorHalfTrack = LowResBaseHigh
 
-;; The slot times 16, kept while X indexes a phase's switch; the phase number times 2 added to it reaches
-;; <Phase0Off> or <Phase0On> for that phase.
-;; Also: SLOTTEMP (DOS33, DOS31)
-SlotTimes16 = ScrollBaseHigh
+    ;; The slot times 16, kept while X indexes a phase's switch; the phase number times 2 added to it reaches
+    ;; <Phase0Off> or <Phase0On> for that phase.
+    ;; Also: SLOTTEMP (DOS33, DOS31)
+    SlotTimes16 = ScrollBaseHigh
 
-.if DOS32
-;; The wait at the end, in hundreds of microseconds, for the head to settle: DOS 3.2's.
-SETTLE_TIME = $FF
-.endif
+    .if DOS32
+    ;; The wait at the end, in hundreds of microseconds, for the head to settle: DOS 3.2's.
+    SETTLE_TIME = $FF
+    .endif
 
-.if DOS32
+    .if DOS32
     sta TargetHalfTrack
     cmp CurrentTrack
     beq Return                      ; already there
     stx SlotTimes16
-.else
+    .else
     stx SlotTimes16
     sta TargetHalfTrack
     cmp CurrentTrack
     beq SetPhase::Return            ; already there
-.endif
+    .endif
     lda #0
     sta StepsMoved
 
-;; Takes the next step, or stops when the head has arrived.
-;; Also: SEEK2 (DOS33, DOS31)
-NextStep:
+    ;; Takes the next step, or stops when the head has arrived.
+    ;; Also: SEEK2 (DOS33, DOS31)
+    NextStep:
     lda CurrentTrack
     sta PriorHalfTrack              ; the half-track being left
     sec
@@ -82,36 +82,36 @@ NextStep:
     inc CurrentTrack
     bcc TakeSmaller                 ; always
 
-;; Moving out, toward track 0: the half-tracks still to go after this step.
-;; Also: OUT (DOS33, DOS31)
-Outward:
+    ;; Moving out, toward track 0: the half-tracks still to go after this step.
+    ;; Also: OUT (DOS33, DOS31)
+    Outward:
     adc #$FE                        ; A - 1 (the carry is set)
     dec CurrentTrack
 
-;; Takes the smaller of the half-tracks moved and those left.
-;; Also: MINTST (DOS33, DOS31)
-TakeSmaller:
+    ;; Takes the smaller of the half-tracks moved and those left.
+    ;; Also: MINTST (DOS33, DOS31)
+    TakeSmaller:
     cmp StepsMoved
     bcc Limit
     lda StepsMoved
 
-;; Keeps Y at the tables' last entry, 11, once the smaller is 12 or more. DOS 3.3 leaves Y as it was, already 11;
-;; DOS 3.2 loads 11.
-;; Also: MAXTST (DOS33, DOS31)
-Limit:
+    ;; Keeps Y at the tables' last entry, 11, once the smaller is 12 or more. DOS 3.3 leaves Y as it was, already 11;
+    ;; DOS 3.2 loads 11.
+    ;; Also: MAXTST (DOS33, DOS31)
+    Limit:
     cmp #TIMES_COUNT
-.if DOS32
+    .if DOS32
     bcc SetIndex
     lda #TIMES_COUNT - 1
-.else
+    .else
     bcs Pulse                       ; 12 or more: Y as it was, 11
-.endif
+    .endif
 
-;; Takes the smaller as the tables' index. Nothing branches here in DOS 3.3; the 1978 code did.
-;; Also: STEP (DOS33, DOS31)
-SetIndex:
+    ;; Takes the smaller as the tables' index. Nothing branches here in DOS 3.3; the 1978 code did.
+    ;; Also: STEP (DOS33, DOS31)
+    SetIndex:
     tay
-.if DOS32
+    .if DOS32
 
     ; A phase's switches are Phase0Off + phase * 2 (off) and the address after it (on). The new half-track's
     ; phase on, then the old one's off.
@@ -131,11 +131,11 @@ SetIndex:
     lda Phase0Off,x
     lda a:OffTimes,y
     jsr Wait
-.else
+    .else
 
-;; Turns the new half-track's phase on, waits, turns the old one off and waits.
-;; Also: STEP2 (DOS33)
-Pulse:
+    ;; Turns the new half-track's phase on, waits, turns the old one off and waits.
+    ;; Also: STEP2 (DOS33)
+    Pulse:
     sec
     jsr SetPhase                    ; the new half-track's phase on
     lda a:OnTimes,y
@@ -145,27 +145,27 @@ Pulse:
     jsr SetPhase::OfHalfTrack       ; the old one's off
     lda a:OffTimes,y
     jsr Wait
-.endif
+    .endif
     inc StepsMoved
     bne NextStep                    ; always
 
-;; Arrived: waits for the head to settle. In DOS 3.3, A = 0: 256 times 100 microseconds; then the phase goes off.
-;; Also: SEEKEND (DOS33, DOS31)
-Settle:
-.if DOS32
+    ;; Arrived: waits for the head to settle. In DOS 3.3, A = 0: 256 times 100 microseconds; then the phase goes off.
+    ;; Also: SEEKEND (DOS33, DOS31)
+    Settle:
+    .if DOS32
     lda #SETTLE_TIME
     jsr Wait
     ldx SlotTimes16
 
-;; Returns, also when the head is already on the half-track.
-;; Also: SEEKRTS (DOS33), SEEKXIT (DOS31)
-Return:
+    ;; Returns, also when the head is already on the half-track.
+    ;; Also: SEEKRTS (DOS33), SEEKXIT (DOS31)
+    Return:
     rts
-.else
+    .else
     jsr Wait
     clc
     ; Falls into SetPhase.
-.endif
+    .endif
 .endproc
 
 .if DOS32 = 0
@@ -183,9 +183,9 @@ Return:
 .proc SetPhase
     lda CurrentTrack
 
-;; Turns the phase of half-track A on or off.
-;; Also: CLRPHASE (DOS33)
-OfHalfTrack:
+    ;; Turns the phase of half-track A on or off.
+    ;; Also: CLRPHASE (DOS33)
+    OfHalfTrack:
     and #PHASE_MASK                 ; the phase
     rol a                           ; times 2, plus the carry: on or off
     ora MoveHead::SlotTimes16
@@ -193,9 +193,9 @@ OfHalfTrack:
     lda Phase0Off,x
     ldx MoveHead::SlotTimes16
 
-;; Returns; <MoveHead> also returns here when the head is already on the half-track.
-;; Also: SEEKRTS (DOS33), SEEKXIT (DOS31)
-Return:
+    ;; Returns; <MoveHead> also returns here when the head is already on the half-track.
+    ;; Also: SEEKRTS (DOS33), SEEKXIT (DOS31)
+    Return:
     rts
 .endproc
 

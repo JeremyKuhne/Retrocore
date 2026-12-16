@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 
 // "--sdk-roms <directory>" uses SDK sources other than the copy beside this host, which may itself be a copy made so
@@ -105,7 +106,7 @@ if (args.Length > 0 && args[0] is "--boot-probe" or "--boot-state")
                 break;
             }
 
-            if (machine.StepInstruction().Status != Retrocore.Cpu.ProcessorExecutionStatus.InstructionComplete)
+            if (machine.StepInstruction().Stop != Retrocore.Cpu.StepStop.InstructionRetired)
             {
                 throw new InvalidOperationException("CPU halted during ProDOS boot.");
             }
@@ -159,8 +160,9 @@ DapTransport transport = new(input, output, DapStandardIo.Reader(input));
 session.Register(transport, transport.Stop);
 transport.Run(() =>
 {
-    // A client that closes the pipe without disconnecting still ends its session, which writes the Model 100's RAM image
-    // and closes the recovery journal. There is no client to tell if that fails, so it goes to standard error.
+    // A client that closes the pipe without disconnecting still ends its session, which writes what the machine keeps
+    // in a file of its own (the Model 100's RAM image, the Lisa's parameter memory) and closes the recovery journal.
+    // There is no client to tell if that fails, so it goes to standard error.
     try
     {
         session.End();

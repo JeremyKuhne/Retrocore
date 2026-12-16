@@ -28,14 +28,14 @@
 ;;   Prompt = without the Return; the end of each line, and errors, come back here
 ;; Also: WARM (IBSM)
 .proc WarmStart
-;; The high nibble of a byte: a constant's marker, $B0-$B9, gives $B0, the character 0.
-HIGH_NIBBLE = $F0
+    ;; The high nibble of a byte: a constant's marker, $B0-$B9, gives $B0, the character 0.
+    HIGH_NIBBLE = $F0
 
     jsr PrintReturn
 
-;; Prompts for the next line: >, and the next line number in `AUTO` mode.
-;; Also: CMDPROMPT (UNKN)
-Prompt:
+    ;; Prompts for the next line: >, and the next line number in `AUTO` mode.
+    ;; Also: CMDPROMPT (UNKN)
+    Prompt:
     lsr Running                     ; not running a program
     lda #'>'
     jsr SetPrompt
@@ -49,13 +49,13 @@ Prompt:
     lda #BLANK | $80
     jsr CharacterOut
 
-;; Reads a line and tokenizes it, then runs it or stores it.
-;;
-;; The tokenizer starts at the top of the syntax table, $EDFF, with <TextIndex> before the line's first character and
-;; <TokenIndex> at the end of its text, where the tokens will go. When it returns, the code after the call points
-;; <TokenPointer> at the first token.
-;; Also: CMDLINE (UNKN)
-ReadCommand:
+    ;; Reads a line and tokenizes it, then runs it or stores it.
+    ;;
+    ;; The tokenizer starts at the top of the syntax table, $EDFF, with <TextIndex> before the line's first character
+    ;; and <TokenIndex> at the end of its text, where the tokens will go. When it returns, the code after the call
+    ;; points <TokenPointer> at the first token.
+    ;; Also: CMDLINE (UNKN)
+    ReadCommand:
     ldx #$FF                        ; a fresh 6502 stack
     txs
     jsr Editor::ReadLine            ; Y = the length of the line
@@ -94,12 +94,12 @@ ReadCommand:
 ;; Errors: MEM FULL if the line would reach the variables
 ;; Also: STORELINE (UNKN)
 .proc StoreLine
-;; The tokens of a line that is only a number: its marker, its two bytes and the end-of-line token.
-NUMBER_ONLY = 4
+    ;; The tokens of a line that is only a number: its marker, its two bytes and the end-of-line token.
+    NUMBER_ONLY = 4
 
     ; Accumulator = the line number, from the constant after its marker.
     ldy #2
-CopyNumber:
+    CopyNumber:
     lda (TokenPointer),y
     sta Accumulator-1,y
     dey
@@ -128,9 +128,9 @@ CopyNumber:
     sbc VariablesEnd+1
     bcc MemoryFullError
 
-;; Moves each byte from <ProgramStart> up to <Pointer1>, the lines below the insertion point, down by the new line's
-;; length.
-MoveDown:
+    ;; Moves each byte from <ProgramStart> up to <Pointer1>, the lines below the insertion point, down by the new line's
+    ;; length.
+    MoveDown:
     lda ProgramStart
     sbc (TokenPointer),y
     sta Pointer3
@@ -142,23 +142,23 @@ MoveDown:
     inc ProgramStart
     bne CheckMoved
     inc ProgramStart+1
-CheckMoved:
+    CheckMoved:
     lda Pointer1
     cmp ProgramStart
     lda Pointer1+1
     sbc ProgramStart+1
     bcs MoveDown
 
-;; Sets <ProgramStart> to the new start of the program, both bytes as X counts down from 1, then copies the new line
-;; into the gap at <Pointer3>.
-SetStart:
+    ;; Sets <ProgramStart> to the new start of the program, both bytes as X counts down from 1, then copies the new line
+    ;; into the gap at <Pointer3>.
+    SetStart:
     lda Pointer2,x
     sta ProgramStart,x
     dex
     bpl SetStart
     lda (TokenPointer),y
     tay
-CopyLine:
+    CopyLine:
     dey
     lda (TokenPointer),y
     sta (Pointer3),y
@@ -168,15 +168,15 @@ CopyLine:
     ; In AUTO mode, the next line number: X = $FF, then 0, adds both bytes. Carry is clear.
     bit AutoNumbering
     bpl Done
-NextAutoLine:
+    NextAutoLine:
     lda AutoLine+1,x
     adc AutoIncrement+1,x
     sta AutoLine+1,x
     inx
     beq NextAutoLine
 
-;; Goes back to the prompt for the next line; the branch reaches it through <ReportError::LeaveLine>.
-Done:
+    ;; Goes back to the prompt for the next line; the branch reaches it through <ReportError::LeaveLine>.
+    Done:
     bpl ReportError::LeaveLine      ; always
 
     ; Unused bytes.
@@ -190,7 +190,7 @@ Done:
 ;; At $E36B, which Programmer's Aid jumps to.
 ;; Also: MEMFULL (IBSM)
 .proc MemoryFullError
-.assert * = $E36B, "MemoryFullError must stay at $E36B, where Programmer's Aid jumps."
+    .assert * = $E36B, "MemoryFullError must stay at $E36B, where Programmer's Aid jumps."
     ldy #<Messages::MemoryFull
     bne ReportError                 ; always
 .endproc
@@ -262,7 +262,7 @@ Done:
 ;; Also: CLOSEGAP (UNKN)
 .proc CloseGap
     ldy #0
-MoveByte:
+    MoveByte:
     lda ProgramStart
     cmp Pointer2
     lda ProgramStart+1
@@ -273,19 +273,19 @@ MoveByte:
     lda Pointer2
     bne DecrementSource
     dec Pointer2+1
-DecrementSource:
+    DecrementSource:
     dec Pointer2
     lda Pointer3
     bne DecrementDestination
     dec Pointer3+1
-DecrementDestination:
+    DecrementDestination:
     dec Pointer3
     lda (Pointer2),y
     sta (Pointer3),y
     bcc MoveByte                    ; always: the comparison above cleared carry
 
-;; Sets <ProgramStart> to <Pointer3>, the new start of the program.
-Moved:
+    ;; Sets <ProgramStart> to <Pointer3>, the new start of the program.
+    Moved:
     lda Pointer3
     sta ProgramStart
     lda Pointer3+1
@@ -366,13 +366,13 @@ PrintMessageCharacter:
     jsr Messages::PrintError
     bit Running
 
-;; Leaves for the prompt, or for <Messages::StopOrRetype> while a program runs.
-;; In: negative = set while a program runs
-;; Also: LEAVELINE (UNKN)
-LeaveLine:
+    ;; Leaves for the prompt, or for <Messages::StopOrRetype> while a program runs.
+    ;; In: negative = set while a program runs
+    ;; Also: LEAVELINE (UNKN)
+    LeaveLine:
     bmi ToRunError
     jmp WarmStart::Prompt
 
-ToRunError:
+    ToRunError:
     jmp Messages::StopOrRetype
 .endproc

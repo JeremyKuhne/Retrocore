@@ -1,10 +1,17 @@
-# Refreshes the Windows x64 application profile from a deterministic SDK-ROM AppleSoft workload.
+# Refreshes the Windows x64 application profile from a deterministic SDK-ROM AppleSoft workload, or from another
+# machine's launch configuration.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(Mandatory)][string]$PgoTool,
     [string]$TrainingDisk,
     [ValidateSet('off', 'speaker', 'mockingboard')][string]$Sound = 'off',
+    # A launch configuration, as JSON, to train instead of the IIe's; TrainingDisk and Sound then do nothing.
+    [string]$Configuration,
+    # The files the configuration names, whose hashes the provenance records.
+    [string[]]$Media = @(),
+    # The benchmark's length: each of its three timings runs twenty times this many seconds of the machine's clock.
+    [ValidateRange(0.001, 3600)][double]$Seconds = 25,
     [string]$OutputProfile = (Join-Path $PSScriptRoot '..\src\Retrocore.Desktop\Profiles\Apple2-win-x64-net11.mibc')
 )
 
@@ -15,7 +22,10 @@ $null = Get-Command dotnet-trace -ErrorAction Stop
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new training directory to preserve previous evidence.' }
 $null = New-Item -ItemType Directory -Path $OutputDirectory
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
-if ($TrainingDisk) {
+if ($Configuration) {
+    $disk = $null
+}
+elseif ($TrainingDisk) {
     $disk = (Resolve-Path -LiteralPath $TrainingDisk).Path
 }
 else {
@@ -57,11 +67,13 @@ try {
     else {
         Write-Verbose 'Keeping inherited processor affinity; cores selected by 0x50 are unavailable.'
     }
-    $configuration = @{machine='apple2'; diskImage=$disk; sound=$Sound} | ConvertTo-Json -Compress
-    $escaped = '"' + $configuration.Replace('"','\"') + '"'
+    # PowerShell's names ignore case, so this is not $Configuration.
+    $launch = $Configuration ? $Configuration : (@{machine='apple2'; diskImage=$disk; sound=$Sound} | ConvertTo-Json -Compress)
+    $escaped = '"' + $launch.Replace('"','\"') + '"'
+    $benchmarkSeconds = $Seconds.ToString([Globalization.CultureInfo]::InvariantCulture)
     $trace = Join-Path $output 'training.nettrace'
     dotnet-trace collect --providers 'Microsoft-Windows-DotNETRuntime:0x1E000080018:5' --show-child-io `
-        --output $trace -- dotnet (Join-Path $app 'retrocore-desktop.dll') --benchmark 25 --machine $escaped
+        --output $trace -- dotnet (Join-Path $app 'retrocore-desktop.dll') --benchmark $benchmarkSeconds --machine $escaped
     if ($LASTEXITCODE -ne 0) { throw 'Collecting the instrumented training trace failed.' }
     $trainingProfile = Join-Path $output 'training.mibc'
     & $PgoTool create-mibc --trace $trace --output $trainingProfile --reference (Join-Path $app '*.dll')
@@ -80,13 +92,32 @@ try {
         $assemblies[$_.Name] = (Get-FileHash -LiteralPath $_.FullName).Hash
     }
 
-    [ordered]@{
+    $provenance = [ordered]@{
         RuntimeSource='deae2e32bf0e018e09d64597b7c59b62b73bb3ce'
         Sdk=(dotnet --version); Target='net11.0/win-x64'; InstrumentedMethods=$count
         SourceCommit=(git -C $root rev-parse HEAD); ProfileSha256=(Get-FileHash $destination).Hash
         SourceChanges=@(git -C $root status --porcelain --untracked-files=no); TrainingAssemblies=$assemblies
-        DiskSha256=(Get-FileHash $disk).Hash; Sound=$Sound; Provider='Microsoft-Windows-DotNETRuntime:0x1E000080018:5'
-    } | ConvertTo-Json | Set-Content ([IO.Path]::ChangeExtension($destination, '.json'))
+        Provider='Microsoft-Windows-DotNETRuntime:0x1E000080018:5'
+    }
+    if ($Configuration) {
+        # The media by their names alone, which the hashes identify, rather than this machine's paths.
+        $recorded = $Configuration
+        $provenance.MediaSha256 = [ordered]@{}
+        foreach ($file in $Media) {
+            $name = Split-Path -Leaf $file
+            $recorded = $recorded.Replace($file.Replace('\', '/'), $name).Replace($file.Replace('\', '\\'), $name)
+            $provenance.MediaSha256[$name] = (Get-FileHash -LiteralPath $file).Hash
+        }
+
+        $provenance.Configuration = $recorded
+        $provenance.Seconds = $Seconds
+    }
+    else {
+        $provenance.DiskSha256 = (Get-FileHash $disk).Hash
+        $provenance.Sound = $Sound
+    }
+
+    $provenance | ConvertTo-Json | Set-Content ([IO.Path]::ChangeExtension($destination, '.json'))
     Write-Output "Validated profile: $destination ($count instrumented methods)"
 }
 finally {

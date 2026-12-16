@@ -50,6 +50,171 @@ public sealed partial class LanguageAnalysisTests
         """;
 
     /// <summary>
+    ///  Instruction mnemonics are not symbol uses, but operands of the same spelling still get name lint.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task NameLintIgnoresInstructionKeywords()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-instruction-names").FullName;
+        try
+        {
+            string path = Path.Join(folder, "Probe.rom.asm");
+            string text = """
+                .cpu Z80
+                .scope Statements
+                ;; Runs a routine.
+                ;; Also: CALL (A2RM78)
+                .proc Call
+                    ret
+                .endproc
+                ;; An old numeric value.
+                ;; Deprecated: Use a new value.
+                LD = 1
+                .endscope
+                    CALL Statements::Call
+                Entry: CALL CALL
+                    LD A, 2
+                    LD A, Statements::LD
+                .if 0
+                    CALL CALL
+                    LD A, Statements::LD
+                .endif
+                .section CALL, $0100, 1
+                .rom Test.Probe, $0000, $0100
+                """;
+
+            File.WriteAllText(path, text);
+            File.WriteAllText(Path.Join(folder, "Bibliography.md"), MemberBibliography);
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
+            (analysis?.Result.Success).Should().Be(expected: true);
+
+            List<Diagnostic> published = await client.Wait(
+                DocumentUri.FromFileSystemPath(path),
+                diagnostics => diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                    && diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.Deprecated));
+
+            Diagnostic alias = published.Should().ContainSingle(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName).Which;
+            alias.Range.Start.Should().Be(new Position(12, 12));
+            Diagnostic obsolete = published.Should().ContainSingle(diagnostic => diagnostic.Code == DocumentationRules.Deprecated).Which;
+            obsolete.Range.Start.Line.Should().Be(14);
+            await workspace.IdleAsync(path, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Definition probes intentionally test a spelling; only ordinary uses should offer a name replacement.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task NameLintPreservesTheSpellingInDefinitionTests()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-defined-name").FullName;
+        try
+        {
+            string path = Path.Join(folder, "Probe.asm");
+            string text = """
+                .assert .not .defined ( ::OLDSIZE )
+                .assert .not .definedmacro(OLDSIZE)
+                .ifndef OLDSIZE
+                    .byte 0
+                .endif
+                ;; Size of the buffer.
+                ;; Also: OLDSIZE (A2RM78)
+                BUFFER_SIZE = 4
+                .ifdef OLDSIZE
+                    .byte 1
+                .endif
+                .assert .def(OLDSIZE)
+                .assert OLDSIZE = 4
+                    lda #OLDSIZE
+                """;
+
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
+            (analysis?.Result.Success).Should().Be(expected: true);
+
+            List<Diagnostic> published = await client.Wait(DocumentUri.FromFileSystemPath(path), diagnostics =>
+                diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName));
+
+            published.Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                .Select(diagnostic => diagnostic.Range.Start).Should().Equal(new Position(12, 8), new Position(13, 9));
+
+            await workspace.IdleAsync(path, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The 6809's register operands are not historical or deprecated references, but expressions can use those names.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task NameLintDistinguishes6809RegistersFromSymbols()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-register-names").FullName;
+        try
+        {
+            string path = Path.Join(folder, "Probe.asm");
+            string text = """
+                .cpu M6809
+                .scope Options
+                ;; Option for byte access.
+                ;; Also: B (A2RM78)
+                OPTION_BYTE = 2
+                ;; Old index offset.
+                ;; Deprecated: Use a new offset.
+                X = 3
+                .endscope
+                    tfr B,DP
+                    pshs B,X
+                    lda B,X
+                    lda B + 1,X
+                    lda #B
+                    lda B
+                    pshs #B
+                    lda Options::X,X
+                """;
+
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            SourceAnalysis? analysis = await workspace.AnalysisOfAsync(path, CancellationToken.None);
+            (analysis?.Result.Success).Should().Be(expected: true);
+
+            List<Diagnostic> published = await client.Wait(
+                DocumentUri.FromFileSystemPath(path),
+                diagnostics => diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                    && diagnostics.Any(diagnostic => diagnostic.Code == DocumentationRules.Deprecated));
+
+            published.Where(diagnostic => diagnostic.Code == DocumentationRules.HistoricalName)
+                .Select(diagnostic => diagnostic.Range.Start).Should().BeEquivalentTo(
+                    [new Position(12, 8), new Position(13, 9), new Position(14, 8), new Position(15, 10)]);
+
+            published.Should().ContainSingle(diagnostic => diagnostic.Code == DocumentationRules.Deprecated)
+                .Which.Range.Start.Line.Should().Be(16);
+
+            await workspace.IdleAsync(path, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A member's old name works in the editor like any definition's: the file is clean apart from the information
     ///  hint, whose quick fix writes the qualified name; hover says whose old name it is; completion and workspace
     ///  symbols find the member by it; and go to definition lands on the member's line.

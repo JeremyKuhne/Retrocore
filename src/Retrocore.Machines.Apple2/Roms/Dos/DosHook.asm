@@ -73,7 +73,7 @@ FLASHING_BLANK = $60
 ;; Out: A = the character read (through <ExitDos>); from the real input routine, X as it returns it too
 ;; Also: CHRIN (DOS33, DOS31)
 .proc InputHandler
-.assert MASTER || * = $9E81, "InputHandler is at $9E81 where DOS runs."
+    .assert MASTER || * = $9E81, "InputHandler is at $9E81 where DOS runs."
     jsr SaveCaller
     lda a:InputState
     beq CheckExec                   ; not reading a file and not just started: go read
@@ -84,21 +84,21 @@ FLASHING_BLANK = $60
     bmi Starting                    ; InputState negative: DOS has just started
     jmp TextFile::ReadCharacter     ; InputState positive: READ is on; take the character from the file
 
-;; Also: CHIN0 (DOS33, DOS31)
-Starting:
+    ;; Also: CHIN0 (DOS33, DOS31)
+    Starting:
     jsr FinishStart
     ldy CursorColumn
     lda #FLASHING_BLANK             ; the cursor again, since a key will be read after all
     sta (TextBase),y
 
-;; Also: CHIN1 (DOS33, DOS31)
-CheckExec:
+    ;; Also: CHIN1 (DOS33, DOS31)
+    CheckExec:
     lda a:ExecState
     beq ReadReal
     jsr TextFile::ReadExecCharacter         ; the character from the EXEC file; returns here only at its end
 
-;; Also: CHIN2 (DOS33, DOS31)
-ReadReal:
+    ;; Also: CHIN2 (DOS33, DOS31)
+    ReadReal:
     lda #OUTPUT_STATE_ECHO
     sta a:OutputState                    ; the echo of this character goes to Output::Echo
     jsr LoadCaller
@@ -126,7 +126,7 @@ ReadReal:
 ;; In: A = the character
 ;; Also: CHROUT (DOS33, DOS31)
 .proc OutputHandler
-.assert MASTER || * = $9EBD, "OutputHandler is at $9EBD where DOS runs."
+    .assert MASTER || * = $9EBD, "OutputHandler is at $9EBD where DOS runs."
     jsr SaveCaller
     lda a:OutputState
     asl a
@@ -155,8 +155,8 @@ ReadReal:
 .proc SaveCaller
     sta a:HookA
 
-;; Also: SVRGSA (DOS33, DOS31)
-ExceptA:
+    ;; Also: SVRGSA (DOS33, DOS31)
+    ExceptA:
     stx a:HookX
     sty a:HookY
     tsx
@@ -165,8 +165,8 @@ ExceptA:
     stx a:HookStackPointer
     ldx #3
 
-;; Also: SVRB (DOS33, DOS31)
-RestoreHooks:
+    ;; Also: SVRB (DOS33, DOS31)
+    RestoreHooks:
     lda a:SavedOutputHook,x         ; the saved hooks lie in the same order as OutputHook and InputHook
     sta OutputHook,x
     dex
@@ -195,8 +195,8 @@ RestoreHooks:
     beq CheckInput
     jmp FinishRun                   ; a RUN is waiting to be finished
 
-;; Also: COS00 (DOS33)
-CheckInput:
+    ;; Also: COS00 (DOS33)
+    CheckInput:
     ldx a:InputState
     beq CheckControlD
     cmp #'?'|$80
@@ -204,8 +204,8 @@ CheckInput:
     cmp PromptCharacter             ; the character the Monitor's GETLN prints first
     beq PlainLine::EndLine
 
-;; Also: COS01 (DOS33, DOS31)
-CheckControlD:
+    ;; Also: COS01 (DOS33, DOS31)
+    CheckControlD:
     ldx #OUTPUT_STATE_PLAIN_LINE
     stx a:OutputState                    ; an ordinary line, unless ...
     cmp a:CommandCharacter
@@ -224,8 +224,8 @@ CheckControlD:
 .proc CommandLine
     ldx a:LineIndex
 
-;; Also: COS1A (DOS33, DOS31)
-StoreAtX:
+    ;; Also: COS1A (DOS33, DOS31)
+    StoreAtX:
     sta InputBuffer,x
     inx
     stx a:LineIndex
@@ -243,8 +243,8 @@ StoreAtX:
     cmp #KEY_RETURN
     bne EchoExit::Always
 
-;; Also: COS2A (DOS33)
-EndLine:
+    ;; Also: COS2A (DOS33)
+    EndLine:
     ldx #OUTPUT_STATE_LINE_START
     stx a:OutputState
     jmp EchoExit::Always
@@ -264,22 +264,22 @@ EndLine:
     cmp #KEY_RETURN
     beq AtReturn
 
-;; Also: COS3B (DOS33, DOS31)
-ShowIfExec:
+    ;; Also: COS3B (DOS33, DOS31)
+    ShowIfExec:
     lda a:ExecState
     beq EchoExit::Always
     bne EchoExit::Read
 
-;; Also: COS3A (DOS33, DOS31)
-AtReturn:
+    ;; Also: COS3A (DOS33, DOS31)
+    AtReturn:
     pha
     sec                             ; from an EXEC file: as if in direct mode
     lda a:ExecState
     bne CheckDirect
     jsr TestProgramRunning                      ; carry set in direct mode, clear while a program runs
 
-;; Also: COS3C (DOS33)
-CheckDirect:
+    ;; Also: COS3C (DOS33)
+    CheckDirect:
     pla
     bcc ShowIfExec
     ldx a:HookX                       ; GETLN's X: the length of the line
@@ -297,8 +297,8 @@ CheckDirect:
     lda #OUTPUT_STATE_FILE_LINE_START
     sta a:OutputState
 
-;; Also: COS4A (DOS33, DOS31)
-Write:
+    ;; Also: COS4A (DOS33, DOS31)
+    Write:
     jsr TextFile::WriteCharacter
     jmp EchoExit::Written
 .endproc
@@ -374,22 +374,22 @@ Write:
     lda #ECHO_COMMANDS
     bne IfEchoed
 
-;; Also: DRTNO (DOS33, DOS31)
-Written:
+    ;; Also: DRTNO (DOS33, DOS31)
+    Written:
     lda #ECHO_OUTPUT
     bne IfEchoed
 
-;; Also: DRTNI (DOS33, DOS31)
-Read:
+    ;; Also: DRTNI (DOS33, DOS31)
+    Read:
     lda #ECHO_INPUT
 
-;; Also: MODECK (DOS33, DOS31)
-IfEchoed:
+    ;; Also: MODECK (DOS33, DOS31)
+    IfEchoed:
     and a:EchoFlags
     beq ExitDos
 
-;; Also: PRRTN (DOS33, DOS31)
-Always:
+    ;; Also: PRRTN (DOS33, DOS31)
+    Always:
     jsr LoadCaller
     jsr CallRealOutput
     sta a:HookA                       ; return the registers as it leaves them

@@ -52,6 +52,11 @@ public sealed class AssemblyProject
     internal AssemblySkippedLines? SkippedLines { get; set; }
 
     /// <summary>
+    ///  Gets the warnings the preprocessor found, as a <c>.warning</c> directive's, in source order.
+    /// </summary>
+    internal List<AssemblyDiagnostic> Warnings { get; } = [];
+
+    /// <summary>
     ///  Gets or sets the linker's implicit starting segment.
     /// </summary>
     internal string? InitialSection { get; set; }

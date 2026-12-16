@@ -5,28 +5,32 @@
 using System.Text.Json.Nodes;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
 using Machine = (
-    Retrocore.Debug.IDebugTarget Target,
+    Retrocore.Hosting.IDebugTarget Target,
     Retrocore.Machines.Trs80.Trs80CassetteDrive Deck,
     System.Func<Retrocore.Cpu.Z80.Z80Registers> Registers,
+    System.Func<Retrocore.Cpu.Z80.Z80Latches> Latches,
     System.Action Step,
-    System.Func<string, int, byte[], Retrocore.Debug.ITapeSkip?> Prepare);
+    System.Func<string, int, byte[], Retrocore.Hosting.ITapeSkip?> Prepare);
 using Loaded = (
     ulong Cycles,
     long Position,
     Retrocore.Cpu.Z80.Z80Registers AtBlocks,
+    Retrocore.Cpu.Z80.Z80Latches LatchesAtBlocks,
     byte[] MemoryAtBlocks,
     Retrocore.Cpu.Z80.Z80Registers AtPrompt,
+    Retrocore.Cpu.Z80.Z80Latches LatchesAtPrompt,
     byte[] Memory);
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A <c>level2</c> project's SYSTEM tape skip leaves the machine as a real load does, at the loader's <c>GETDT</c>
-///  after the last block and back at SYSTEM's prompt: memory, the screen's blinking asterisk, the registers but R, and
-///  the deck.
+///  after the last block and back at SYSTEM's prompt: memory, the screen's blinking asterisk, the registers but R, the
+///  latches (WZ and Q among them), and the deck.
 /// </summary>
 [TestClass]
 public sealed class Trs80TapeSkipTests
@@ -67,8 +71,10 @@ public sealed class Trs80TapeSkipTests
         skipped.Cycles.Should().BeLessThan(normal.Cycles);
         skipped.Position.Should().Be(normal.Position);
         skipped.AtBlocks.Should().Be(normal.AtBlocks, "GETDT after the last block has the same registers");
+        skipped.LatchesAtBlocks.Should().Be(normal.LatchesAtBlocks, "GETDT has the same latches");
         skipped.MemoryAtBlocks.Should().Equal(normal.MemoryAtBlocks, "memory is the same at GETDT outside the 64 bytes below SP");
         skipped.AtPrompt.Should().Be(normal.AtPrompt, "SYSTEM's prompt has the same registers");
+        skipped.LatchesAtPrompt.Should().Be(normal.LatchesAtPrompt, "SYSTEM's prompt has the same latches");
         skipped.Memory.Should().Equal(normal.Memory);
 
         Loaded Load(bool skip)
@@ -82,6 +88,7 @@ public sealed class Trs80TapeSkipTests
             Type(machine, $"{name}\r");
             bool completed = false;
             Z80Registers atBlocks = default;
+            Z80Latches latchesAtBlocks = default;
             byte[] memoryAtBlocks = [];
 
             // Each arrival at GETDT, the last after the last block; the skip's is the one it completes at.
@@ -97,6 +104,7 @@ public sealed class Trs80TapeSkipTests
                     // The arrival compared is the last. Below SP is what the last tape read pushed, the name's for
                     // the skip, which differs until the reads after it; memory at the prompt is compared whole.
                     atBlocks = WithoutRefresh(machine.Registers());
+                    latchesAtBlocks = machine.Latches();
                     memoryAtBlocks = Memory(machine);
                     Array.Clear(memoryAtBlocks, atBlocks.SP - PushedBelowStack - 0x3C00, PushedBelowStack);
                 }
@@ -107,8 +115,14 @@ public sealed class Trs80TapeSkipTests
             completed.Should().Be(skip, "a fallback is not a skip");
             machine.Deck.Activity.Should().Be(Machines.Devices.DeviceActivity.Idle, "the ROM stops the motor");
             Loaded loaded = (
-                machine.Target.CycleCount - began, machine.Deck.Transport.Position, atBlocks, memoryAtBlocks,
-                WithoutRefresh(machine.Registers()), Memory(machine));
+                machine.Target.CycleCount - began,
+                machine.Deck.Transport.Position,
+                atBlocks,
+                latchesAtBlocks,
+                memoryAtBlocks,
+                WithoutRefresh(machine.Registers()),
+                machine.Latches(),
+                Memory(machine));
 
             // The prompt takes / and runs the program from its entry.
             RunUntil(machine, () => Count(machine, "*?") == 2);
@@ -162,7 +176,7 @@ public sealed class Trs80TapeSkipTests
 
     /// <summary>
     ///  A tape put in again after the skip was prepared, the same tape in a new mount, is not skipped at the boundary,
-    ///  which changes nothing, and the ROM loads it in full.
+    ///  which changes nothing and expires the skip, and the ROM loads it in full.
     /// </summary>
     [TestMethod]
     public void ARemountedTapeLoadsInFull()
@@ -185,6 +199,7 @@ public sealed class Trs80TapeSkipTests
                 tried = true;
                 Z80Registers before = machine.Registers();
                 transfer.TryComplete().Should().BeFalse("the tape in the deck is another mount");
+                transfer.Expired.Should().BeTrue("it can't complete with another mount");
                 machine.Registers().Should().Be(before);
             }
 
@@ -199,8 +214,9 @@ public sealed class Trs80TapeSkipTests
     }
 
     /// <summary>
-    ///  At the boundary, the skip refuses a stack that is not the loader's and interrupts that are enabled, changing
-    ///  nothing, and completes once both are as the loader leaves them.
+    ///  At the boundary, the skip refuses interrupts that are enabled and a stack that is not the loader's, changing
+    ///  nothing. Interrupts leave it to complete once they are as the loader leaves them; the stack expires it, so it
+    ///  no longer completes and a launch stops looking for the boundary.
     /// </summary>
     [TestMethod]
     public void TheBoundaryIsCheckedBeforeAnythingChanges()
@@ -221,17 +237,95 @@ public sealed class Trs80TapeSkipTests
         moved.SP -= 2;
         Z80Registers enabled = at;
         enabled.Iff1 = enabled.Iff2 = true;
-        foreach (Z80Registers wrong in (Z80Registers[])[moved, enabled])
+        foreach (Z80Registers wrong in (Z80Registers[])[enabled, moved])
         {
             target.Machine.Processor.Registers = wrong;
             transfer.TryComplete().Should().BeFalse();
+            transfer.Expired.Should().Be(wrong.SP != at.SP, "only a stack that isn't the loader's refuses it for good");
             machine.Registers().Should().Be(wrong);
             Memory(machine).Should().Equal(memory);
             machine.Deck.Transport.Position.Should().Be(position);
         }
 
         target.Machine.Processor.Registers = at;
-        transfer.TryComplete().Should().BeTrue();
+        transfer.TryComplete().Should().BeFalse("the stack expired it");
+        machine.Registers().Should().Be(at);
+        Memory(machine).Should().Equal(memory);
+        machine.Deck.Transport.Position.Should().Be(position);
+    }
+
+    /// <summary>
+    ///  A skip refused at the boundary while interrupts are enabled, as one due there refuses it, hasn't expired, so a
+    ///  launch keeps it, and it completes when the loader arrives there again, as after an interrupt's handler returns.
+    /// </summary>
+    [TestMethod]
+    public void ARefusedSkipTriesAgainAtTheNextArrival()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Boot(machine, model3: false);
+        ITapeSkip? skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
+        Trs80DebugTarget target = (Trs80DebugTarget)machine.Target;
+        ushort ret = (ushort)Enumerable.Range(0, 0x3000).First(address => target.Peek((ushort)address) == 0xC9);
+        Type(machine, "HELLO\r");
+        int arrivals = 0;
+        bool skipped = false;
+        RunUntil(machine, () =>
+        {
+            if (skip is not null && machine.Target.ProgramCounter == skip.Boundary)
+            {
+                arrivals++;
+                if (arrivals == 1)
+                {
+                    // Interrupts enabled here: the skip refuses. Then a detour, a RET in the ROM standing in for a
+                    // handler, returns to GETDT with them disabled again.
+                    Z80Registers at = machine.Registers();
+                    Z80Registers enabled = at;
+                    enabled.Iff1 = enabled.Iff2 = true;
+                    target.Machine.Processor.Registers = enabled;
+                    skip.TryComplete().Should().BeFalse("interrupts are enabled");
+                    skip.Expired.Should().BeFalse("the refusal is for now, not for good");
+                    at.SP -= 2;
+                    target.Machine.Bus.Write(at.SP, (byte)skip.Boundary);
+                    target.Machine.Bus.Write((ushort)(at.SP + 1), (byte)(skip.Boundary >> 8));
+                    at.PC = ret;
+                    target.Machine.Processor.Registers = at;
+                    return false;
+                }
+
+                // The launch's own rule: a completed or expired skip is dropped.
+                skipped = skip.TryComplete();
+                if (skipped || skip.Expired) { skip = null; }
+            }
+
+            return Count(machine, "*?") == 2;
+        });
+
+        arrivals.Should().Be(2);
+        skipped.Should().BeTrue("the second arrival skips");
+        for (int index = 0; index < program.Length; index++)
+        {
+            machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
+        }
+    }
+
+    /// <summary>
+    ///  A skip never taken expires once the ROM has read past the name into the blocks.
+    /// </summary>
+    [TestMethod]
+    public void ASkipExpiresOnceItCanNoLongerComplete()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Boot(machine, model3: false);
+        ITapeSkip skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
+        Type(machine, "HELLO\r");
+        RunUntil(machine, () => machine.Target.ProgramCounter == skip.Boundary);
+        skip.Expired.Should().BeFalse("the head is at or before the name's end");
+        RunUntil(machine, () => Count(machine, "*?") == 2);
+        skip.Expired.Should().BeTrue("the ROM read the blocks itself");
     }
 
     // A Model I with Level II and the Expansion Interface or a Model III, as a level2 project boots them.
@@ -246,7 +340,8 @@ public sealed class Trs80TapeSkipTests
 
             Trs80CassetteDrive deck = modelIII.BootDeck ?? throw new InvalidOperationException("The Model III has a cassette.");
             return new(
-                modelIII, deck, () => modelIII.Machine.Processor.Registers, () => modelIII.Machine.StepInstruction(),
+                modelIII, deck, () => modelIII.Machine.Processor.Registers, () => modelIII.Machine.Processor.Latches,
+                () => modelIII.Machine.StepInstruction(),
                 (name, start, program) => Trs80TapeSkip.Prepare(modelIII, name, start, program, start));
         }
 
@@ -257,7 +352,8 @@ public sealed class Trs80TapeSkipTests
         });
 
         return new(
-            modelI, modelI.BootDeck, () => modelI.Machine.Processor.Registers, () => modelI.Machine.StepInstruction(),
+            modelI, modelI.BootDeck, () => modelI.Machine.Processor.Registers, () => modelI.Machine.Processor.Latches,
+            () => modelI.Machine.StepInstruction(),
             (name, start, program) => Trs80TapeSkip.Prepare(modelI, name, start, program, start));
     }
 

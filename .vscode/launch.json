@@ -126,7 +126,6 @@
             "machine": "apple2",
             "name": "IIe: ca65 source debugging",
             "preLaunchTask": "Build IIe sample and debug host",
-            "romDirectory": "${env:RETROCORE_IIE_ROMS}",
             "debugHost": "${workspaceFolder}\\artifacts\\AnyCPU\\Release\\Retrocore.Debug\\net11.0\\Retrocore.Debug.dll",
             "program": "${workspaceFolder}\\artifacts\\iie-sample\\main.bin",
             "debugFile": "${workspaceFolder}\\artifacts\\iie-sample\\main.dbg",

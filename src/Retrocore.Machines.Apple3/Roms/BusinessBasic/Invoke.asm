@@ -207,9 +207,9 @@ AddendPointerXByte = AddendPointer+X_BYTE_OFFSET
     beq RoundUpToBlock
     inc SosCalls::Mark+1
 
-;; Rounds the mark's page up to a block, and sets the mark there.
-;; Also: MARKLOW (BB13)
-RoundUpToBlock:
+    ;; Rounds the mark's page up to a block, and sets the mark there.
+    ;; Also: MARKLOW (BB13)
+    RoundUpToBlock:
     lda SosCalls::Mark+1                    ; then up to a block
     lsr
     adc #0
@@ -262,12 +262,12 @@ RoundUpToBlock:
 ;; Also: DOAPROC (BB13)
 .proc RelocateProcedure
 
-;; The procedure's dictionary entry, which gets its entry point's address; at the end, <WalkPointer> is set from it
-;; to step down to the next procedure.
-DictionaryEntry = OtherPointer
+    ;; The procedure's dictionary entry, which gets its entry point's address; at the end, <WalkPointer> is set from it
+    ;; to step down to the next procedure.
+    DictionaryEntry = OtherPointer
 
-;; <DictionaryEntry>'s X-byte.
-DictionaryEntryXByte = OtherPointerXByte
+    ;; <DictionaryEntry>'s X-byte.
+    DictionaryEntryXByte = OtherPointerXByte
 
     jsr FollowPointer                       ; the attribute table
     lda WalkPointer
@@ -331,8 +331,8 @@ DictionaryEntryXByte = OtherPointerXByte
 ;; Also: DOLIB (BB13)
 .proc ResolveProcedures
 
-;; The procedure dictionary, a page below its top, so that Y from 256 down reaches its entries.
-Dictionary = OtherPointer
+    ;; The procedure dictionary, a page below its top, so that Y from 256 down reaches its entries.
+    Dictionary = OtherPointer
 
     pla
     sta Dictionary+1
@@ -346,10 +346,10 @@ Dictionary = OtherPointer
     ldy #LinkerRecord::TYPE
     lda (WalkPointer),Y                     ; the record's type
 
-;; Takes the record at <WalkPointer> in the first pass.
-;; In: A = its type
-;; Also: DOPAS1 (BB13)
-TakeRecord:
+    ;; Takes the record at <WalkPointer> in the first pass.
+    ;; In: A = its type
+    ;; Also: DOPAS1 (BB13)
+    TakeRecord:
     beq LinkReferences                      ; the end
     cmp #RECORD_PROC
     beq ResolveNumber
@@ -361,15 +361,15 @@ TakeRecord:
     beq SkipReferenceRecord
     jmp InvokeError
 
-;; Moves WalkPointer past a .REF record's list of references, the count at offset 12 rounded up to 8 words, so that
-;; <Modules::NextRecord> then reaches the next record.
-;;
-;; Only the count's low byte is taken.
-;; In: WalkPointer = the .REF record
-;; Uses: A, Y, Temporary
-;; Keeps: X
-;; Also: DOPA13 (BB13)
-SkipReferences:
+    ;; Moves WalkPointer past a .REF record's list of references, the count at offset 12 rounded up to 8 words, so that
+    ;; <Modules::NextRecord> then reaches the next record.
+    ;;
+    ;; Only the count's low byte is taken.
+    ;; In: WalkPointer = the .REF record
+    ;; Uses: A, Y, Temporary
+    ;; Keeps: X
+    ;; Also: DOPA13 (BB13)
+    SkipReferences:
     ldy #LinkerRecord::COUNT
     lda (WalkPointer),Y                     ; the count
     sta Temporary
@@ -384,15 +384,15 @@ SkipReferences:
     inc WalkPointer+1
     jmp AddToWalkPointer
 
-;; Skips a .REF record in the first pass.
-;; Also: DOPA12 (BB13)
-SkipReferenceRecord:
+    ;; Skips a .REF record in the first pass.
+    ;; Also: DOPA12 (BB13)
+    SkipReferenceRecord:
     jsr SkipReferences
     jmp Advance
 
-;; Replaces a .PROC's, .FUNC's or .DEF's procedure number, at offset 10, with the procedure's entry point.
-;; Also: DOPA11 (BB13)
-ResolveNumber:
+    ;; Replaces a .PROC's, .FUNC's or .DEF's procedure number, at offset 10, with the procedure's entry point.
+    ;; Also: DOPA11 (BB13)
+    ResolveNumber:
     ldy #LinkerRecord::VALUE
     lda #0
     sec
@@ -409,9 +409,9 @@ ResolveNumber:
     dey
     sta (WalkPointer),Y
 
-;; Moves on to the next record in the first pass.
-;; Also: DOPA14 (BB13)
-Advance:
+    ;; Moves on to the next record in the first pass.
+    ;; Also: DOPA14 (BB13)
+    Advance:
     jsr NextRecord
     bne TakeRecord
     ; Falls into LinkReferences.
@@ -426,26 +426,26 @@ Advance:
 ;; Also: DOPAS2 (BB13)
 .proc LinkReferences
 
-;; The .REF record being linked, whose name, at its start, <FindRecord> takes as its <FindRecord::SoughtName>.
-ReferenceRecord = OtherPointer
+    ;; The .REF record being linked, whose name, at its start, <FindRecord> takes as its <FindRecord::SoughtName>.
+    ReferenceRecord = OtherPointer
 
-;; From <AddOffset> on, the label's offset, which <AddToWord> adds to each referring word.
-LabelOffset = OtherPointer
+    ;; From <AddOffset> on, the label's offset, which <AddToWord> adds to each referring word.
+    LabelOffset = OtherPointer
 
     lda ModuleLoadPointer
     sta WalkPointer
     lda ModuleLoadPointer+1
     sta WalkPointer+1
 
-;; Takes the record at <WalkPointer> in the second pass.
-;; Also: DOPA20 (BB13)
-TakeRecord:
+    ;; Takes the record at <WalkPointer> in the second pass.
+    ;; Also: DOPA20 (BB13)
+    TakeRecord:
     ldy #LinkerRecord::TYPE
     lda (WalkPointer),Y
 
-;; Takes a record of type A.
-;; Also: DOPA22 (BB13)
-CheckType:
+    ;; Takes a record of type A.
+    ;; Also: DOPA22 (BB13)
+    CheckType:
     bne *+5
     jmp CompactRecords                      ; the end
     cmp #RECORD_REF
@@ -460,19 +460,20 @@ CheckType:
     bne AddOffset
     jmp InvokeError
 
-;; Moves on to the next record in the second pass.
-;; Also: DOPA29 (BB13)
-Skip:
+    ;; Moves on to the next record in the second pass.
+    ;; Also: DOPA29 (BB13)
+    Skip:
     jsr NextRecord
     jmp CheckType
 
-;; Adds the .DEF's offset in the code to each word the .REF record at ReferenceRecord lists, then moves past the list.
-;;
-;; With exactly 248 references, the step past the list's padding also adds a page to WalkPointer.
-;; In: WalkPointer = the .DEF record, ReferenceRecord = the .REF record
-;; Out: LabelOffset = the label's offset in the code
-;; Also: DOPA25 (BB13)
-AddOffset:
+    ;; Adds the .DEF's offset in the code to each word the .REF record at ReferenceRecord lists, then moves past the
+    ;; list.
+    ;;
+    ;; With exactly 248 references, the step past the list's padding also adds a page to WalkPointer.
+    ;; In: WalkPointer = the .DEF record, ReferenceRecord = the .REF record
+    ;; Out: LabelOffset = the label's offset in the code
+    ;; Also: DOPA25 (BB13)
+    AddOffset:
     ldy #LinkerRecord::VALUE
     lda (WalkPointer),Y                     ; the procedure's entry plus the label's offset
     clc
@@ -503,9 +504,9 @@ AddOffset:
     beq Skip
     jsr NextRecord                          ; the list
 
-;; Adds the label's offset to the next referring word.
-;; Also: DOPA27 (BB13)
-AddToWord:
+    ;; Adds the label's offset to the next referring word.
+    ;; Also: DOPA27 (BB13)
+    AddToWord:
     ldy #0
     clc
     lda CodeStart                           ; the referring word's address
@@ -547,8 +548,8 @@ AddToWord:
 ;; Also: DOPAS3 (BB13)
 .proc CompactRecords
 
-;; Where the next record kept goes: the end of the records kept so far.
-KeptRecordsEnd = OtherPointer
+    ;; Where the next record kept goes: the end of the records kept so far.
+    KeptRecordsEnd = OtherPointer
 
     lda ModuleLoadPointer
     sta WalkPointer
@@ -559,10 +560,10 @@ KeptRecordsEnd = OtherPointer
     ldy #LinkerRecord::TYPE
     lda (WalkPointer),Y
 
-;; Keeps the record at <WalkPointer> if it is a .PROC or .FUNC.
-;; In: A = its type
-;; Also: DOPA31 (BB13)
-CheckRecord:
+    ;; Keeps the record at <WalkPointer> if it is a .PROC or .FUNC.
+    ;; In: A = its type
+    ;; Also: DOPA31 (BB13)
+    CheckRecord:
     cmp #RECORD_PROC
     beq KeepRecord
     cmp #RECORD_FUNC
@@ -571,9 +572,9 @@ CheckRecord:
     bne Skip
     jsr ResolveProcedures::SkipReferences   ; a .REF: skip its list too
 
-;; Moves on to the next record, or at the end loads the next module.
-;; Also: DOPA32 (BB13)
-Skip:
+    ;; Moves on to the next record, or at the end loads the next module.
+    ;; Also: DOPA32 (BB13)
+    Skip:
     jsr NextRecord
     bne CheckRecord
     lda KeptRecordsEnd                      ; the records kept end here
@@ -586,14 +587,14 @@ Skip:
     sta WalkPointer+1
     jmp LoadFile
 
-;; Copies the 16-byte record at <WalkPointer> down to <KeptRecordsEnd>, and moves <KeptRecordsEnd> past it.
-;; Also: DOPA37 (BB13)
-KeepRecord:
+    ;; Copies the 16-byte record at <WalkPointer> down to <KeptRecordsEnd>, and moves <KeptRecordsEnd> past it.
+    ;; Also: DOPA37 (BB13)
+    KeepRecord:
     ldy #.sizeof(LinkerRecord)-1
 
-;; Copies the next byte, from the last.
-;; Also: DOPA38 (BB13)
-CopyByte:
+    ;; Copies the next byte, from the last.
+    ;; Also: DOPA38 (BB13)
+    CopyByte:
     lda (WalkPointer),Y
     sta (KeptRecordsEnd),Y
     dey
@@ -717,15 +718,15 @@ CopyByte:
     sta RelocationsLeft
     bne NextWord
 
-;; Counts down the count's high byte, at each 256 words.
-;; Also: DOARE0 (BB13)
-NextHigh:
+    ;; Counts down the count's high byte, at each 256 words.
+    ;; Also: DOARE0 (BB13)
+    NextHigh:
     dec RelocationsLeft+1
     bmi Done
 
-;; Relocates the next word.
-;; Also: DOARE1 (BB13)
-NextWord:
+    ;; Relocates the next word.
+    ;; Also: DOARE1 (BB13)
+    NextWord:
     dec RelocationsLeft
     jsr FollowPointer                       ; the word to fix
     clc
@@ -743,9 +744,9 @@ NextWord:
     bne NextWord
     beq NextHigh                            ; always
 
-;; Returns.
-;; Also: DOARTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: DOARTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -866,9 +867,9 @@ Done:
     inx
     ldy #NAME_LENGTH
 
-;; Fills the next byte of the name.
-;; Also: PERFE1 (BB13)
-FillName:
+    ;; Fills the next byte of the name.
+    ;; Also: PERFE1 (BB13)
+    FillName:
     sta NameBuffer-1,X
     inx
     dey
@@ -877,28 +878,28 @@ FillName:
     jsr GetCurrentCharacter
     bne TakeCharacter
 
-;; Ends the statement with a syntax error: no name.
-;; Also: PERERR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error: no name.
+    ;; Also: PERERR (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Goes to <Find>, out of a branch's reach.
-;; Also: PERFE05 (BB13)
-ToFind:
+    ;; Goes to <Find>, out of a branch's reach.
+    ;; Also: PERFE05 (BB13)
+    ToFind:
     jmp Find
 
-;; Reads the name's next character.
-;;
-;; A character that is not a letter, a digit or an opening parenthesis ends the name, and is skipped. Nothing limits
-;; the name to 8 characters: a longer one runs on past its 8 bytes of <NameBuffer>, though only the first 8 are
-;; compared. An empty name is a syntax error only for the outermost call, where X is 0.
-;; Also: PERFE2 (BB13)
-NextCharacter:
+    ;; Reads the name's next character.
+    ;;
+    ;; A character that is not a letter, a digit or an opening parenthesis ends the name, and is skipped. Nothing limits
+    ;; the name to 8 characters: a longer one runs on past its 8 bytes of <NameBuffer>, though only the first 8 are
+    ;; compared. An empty name is a syntax error only for the outermost call, where X is 0.
+    ;; Also: PERFE2 (BB13)
+    NextCharacter:
     jsr GetNextCharacter
 
-;; Takes the character in A.
-;; Also: PERFE3 (BB13)
-TakeCharacter:
+    ;; Takes the character in A.
+    ;; Also: PERFE3 (BB13)
+    TakeCharacter:
     beq ToFind                              ; the statement's end
     bcc AddCharacter                        ; a digit
     jsr IsLetter
@@ -909,9 +910,9 @@ TakeCharacter:
     beq ToSyntaxError
     jmp SkipEnd
 
-;; Adds a letter or digit to the name, in upper case.
-;; Also: PERFE35 (BB13)
-AddCharacter:
+    ;; Adds a letter or digit to the name, in upper case.
+    ;; Also: PERFE35 (BB13)
+    AddCharacter:
     inx
     cmp #'Z'+1
     bcc *+4
@@ -919,11 +920,11 @@ AddCharacter:
     sta NameBuffer-1,X
     bne NextCharacter                       ; always
 
-; The arguments.
+    ; The arguments.
 
-;; Reads one argument and pushes it.
-;; Also: PERFE4 (BB13)
-ReadArgument:
+    ;; Reads one argument and pushes it.
+    ;; Also: PERFE4 (BB13)
+    ReadArgument:
     lda #$20                                ; any type, for now
     sta ValueType
     jsr GetNextCharacter
@@ -952,9 +953,9 @@ ReadArgument:
     lda #2
     bne CountWords                          ; always
 
-;; Pushes an integer argument, after its `%`.
-;; Also: PERINT1 (BB13)
-IntegerArgument:
+    ;; Pushes an integer argument, after its `%`.
+    ;; Also: PERINT1 (BB13)
+    IntegerArgument:
     jsr GetNextCharacter
     jsr EvaluateSubexpression
     jsr Functions::ConvInteger
@@ -966,17 +967,17 @@ IntegerArgument:
     lda #1
     bne CountWords                          ; always
 
-;; Pushes a long-integer argument, after its `&`.
-;; Also: PERLONG1 (BB13)
-LongArgument:
+    ;; Pushes a long-integer argument, after its `&`.
+    ;; Also: PERLONG1 (BB13)
+    LongArgument:
     jsr GetNextCharacter
     jsr EvaluateSubexpression
     jsr Functions::ConvLong
     ldx #0
 
-;; Pushes the next byte of the long integer.
-;; Also: PERLNG1 (BB13)
-PushLongByte:
+    ;; Pushes the next byte of the long integer.
+    ;; Also: PERLNG1 (BB13)
+    PushLongByte:
     lda Fac,X
     pha
     inx
@@ -985,9 +986,9 @@ PushLongByte:
     lda #LONG_SIZE/2
     bne CountWords                          ; always
 
-;; Pushes a variable's address, after its `@`, and puts it with its bank byte in <ReferencePointers>.
-;; Also: PERVAL1 (BB13)
-AddressArgument:
+    ;; Pushes a variable's address, after its `@`, and puts it with its bank byte in <ReferencePointers>.
+    ;; Also: PERVAL1 (BB13)
+    AddressArgument:
     jsr GetNextCharacter
     jsr FindVariable
     lda VariablePointer+1
@@ -1003,11 +1004,11 @@ AddressArgument:
     inc PointerParameterCount
     lda #1
 
-;; Adds the argument's words to <ParameterWordCount>, then reads the next argument after a comma, or ends at the closing
-;; parenthesis.
-;; In: A = the argument's count of words
-;; Also: PERVAL2 (BB13)
-CountWords:
+    ;; Adds the argument's words to <ParameterWordCount>, then reads the next argument after a comma, or ends at the
+    ;; closing parenthesis.
+    ;; In: A = the argument's count of words
+    ;; Also: PERVAL2 (BB13)
+    CountWords:
     clc
     adc ParameterWordCount
     sta ParameterWordCount
@@ -1019,14 +1020,14 @@ CountWords:
     jmp SyntaxError
     jmp ReadArgument
 
-;; Skips the character that ended the name or the arguments.
-;; Also: PERFE6 (BB13)
-SkipEnd:
+    ;; Skips the character that ended the name or the arguments.
+    ;; Also: PERFE6 (BB13)
+    SkipEnd:
     jsr GetNextCharacter
 
-;; Finds the routine by name and type, checks its count of parameter words, and calls it.
-;; Also: PERFE5 (BB13)
-Find:
+    ;; Finds the routine by name and type, checks its count of parameter words, and calls it.
+    ;; Also: PERFE5 (BB13)
+    Find:
     lda #<(NameBuffer)
     clc
     adc ExfnNameOffset
@@ -1044,9 +1045,9 @@ Find:
     beq CallFound
     jmp TypeMismatchError
 
-;; Calls the routine found, from the entry point in its record, with room for a function's result.
-;; Also: PTMOK (BB13)
-CallFound:
+    ;; Calls the routine found, from the entry point in its record, with room for a function's result.
+    ;; Also: PTMOK (BB13)
+    CallFound:
     dey
     lda (WalkPointer),Y
     sta FunctionJump+2
@@ -1173,11 +1174,11 @@ LONG_SIZE = 8
 ;; Also: PERFIND (BB13)
 .proc FindRecord
 
-;; The 8-character name to find.
-SoughtName = OtherPointer
+    ;; The 8-character name to find.
+    SoughtName = OtherPointer
 
-;; <SoughtName>'s X-byte.
-SoughtNameXByte = OtherPointerXByte
+    ;; <SoughtName>'s X-byte.
+    SoughtNameXByte = OtherPointerXByte
 
     lda a:Segments::ModulesSegment
     beq Done                                ; nothing invoked
@@ -1190,39 +1191,39 @@ SoughtNameXByte = OtherPointerXByte
     ldy #LinkerRecord::TYPE
     lda (WalkPointer),Y
 
-;; Takes the record of type A.
-;; Also: PERFI01 (BB13)
-CheckRecord:
+    ;; Takes the record of type A.
+    ;; Also: PERFI01 (BB13)
+    CheckRecord:
     beq Done                                ; the end
     cmp #RECORD_REF
     bne CheckType
     jsr ResolveProcedures::SkipReferences   ; a .REF: skip its list
     jmp Skip
 
-;; Compares the name when the type is <ProcedureKind>.
-;; Also: PERFI02 (BB13)
-CheckType:
+    ;; Compares the name when the type is <ProcedureKind>.
+    ;; Also: PERFI02 (BB13)
+    CheckType:
     cmp ProcedureKind
     bne Skip
 
-;; Compares the name, from its last character.
-;; Also: PERFI06 (BB13)
-CompareName:
+    ;; Compares the name, from its last character.
+    ;; Also: PERFI06 (BB13)
+    CompareName:
     dey
     bmi Done                                ; all 8 matched
     lda (SoughtName),Y
     cmp (WalkPointer),Y
     beq CompareName
 
-;; Moves on to the next record.
-;; Also: PERFI04 (BB13)
-Skip:
+    ;; Moves on to the next record.
+    ;; Also: PERFI04 (BB13)
+    Skip:
     jsr NextRecord
     jmp CheckRecord
 
-;; Returns.
-;; Also: PERFI05 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: PERFI05 (BB13)
+    Done:
     rts
 .endproc
 

@@ -3,7 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
-using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
@@ -121,7 +122,7 @@ public class PetDiskTests
         // A numbered line is stored and BASIC goes back to its input without a new READY., so it is done once typed.
         if (command.Length > 0 && char.IsAsciiDigit(command[0]))
         {
-            machine.Run(TimeSpan.FromSeconds(0.2));
+            machine.RunFor(TimeSpan.FromSeconds(0.2));
             return machine.ReadTextScreen();
         }
 

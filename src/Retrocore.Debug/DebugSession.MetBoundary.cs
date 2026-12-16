@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
@@ -23,7 +25,7 @@ internal sealed partial class DebugSession
     /// <param name="PascalGoal">Pascal's step goal then.</param>
     private sealed record MetBoundary(
         IDebugTarget Cpu,
-        ushort Address,
+        uint Address,
         int Stack,
         long Token,
         BreakpointState[] Breakpoints,

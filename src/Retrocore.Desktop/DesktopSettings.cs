@@ -2,17 +2,23 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Retrocore.Debug;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The desktop app's own settings, its theme, zoom, pane opacity and fast drives, and the machine it last showed with
-///  its cards and media, kept under <c>desktop</c> in Retrocore's roaming <c>settings.json</c>, beside the settings the
-///  hosts share.
+///  The desktop app's own settings, its theme, zoom, pane opacity and media speeds, kept under <c>desktop</c> in
+///  Retrocore's roaming <c>settings.json</c>, beside the settings the hosts share.
 /// </summary>
+/// <remarks>
+///  <para>
+///   The machines it shows are machine files, kept on this PC (<see cref="DesktopMachines"/>), as roaming settings hold
+///   no paths; the <c>machine</c>, <c>machineState</c>, <c>recoveryId</c> and <c>setAside</c> it kept here before
+///   machine files are not read, and go the next time it writes <c>desktop</c>.
+///  </para>
+/// </remarks>
 internal sealed class DesktopSettings
 {
     /// <summary>
@@ -37,12 +43,8 @@ internal sealed class DesktopSettings
 
     private readonly string? _path;
 
-    private DesktopSettings(
-        string? path, string theme, int zoom, int paneOpacity,
-        MediaSpeed tapeSpeed, MediaSpeed diskSpeed, JsonObject? machine, JsonObject? machineState)
+    private DesktopSettings(string? path, string theme, int zoom, int paneOpacity, MediaSpeed tapeSpeed, MediaSpeed diskSpeed)
     {
-        Machine = machine;
-        MachineState = machineState;
         TapeSpeed = tapeSpeed;
         DiskSpeed = diskSpeed;
         _path = path;
@@ -83,26 +85,10 @@ internal sealed class DesktopSettings
     internal MediaSpeed DiskSpeed { get; set; }
 
     /// <summary>
-    ///  Gets or sets the launch configuration of the machine last shown, or null for the Apple IIe.
+    ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows, or the file
+    ///  <c>RETROCORE_SETTINGS</c> names (<see cref="RetrocorePlaces.Settings"/>).
     /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   Kept as the extension keeps its off machine in its workspace state, until machine files replace both
-    ///   (<c>docs/backlog/MachineFiles.md</c>).
-    ///  </para>
-    /// </remarks>
-    internal JsonObject? Machine { get; set; }
-
-    /// <summary>
-    ///  Gets or sets that machine's cards and media, as a saved machine keeps them, or null.
-    /// </summary>
-    internal JsonObject? MachineState { get; set; }
-
-    /// <summary>
-    ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows.
-    /// </summary>
-    internal static string DefaultPath =>
-        Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Retrocore", "settings.json");
+    internal static string DefaultPath => RetrocorePlaces.Current.Settings;
 
     /// <summary>
     ///  Reads the settings, or the defaults when there are none.
@@ -116,8 +102,6 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         MediaSpeed tapeSpeed = MediaSpeed.Fast;
         MediaSpeed diskSpeed = MediaSpeed.Fast;
-        JsonObject? machine = null;
-        JsonObject? machineState = null;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
         {
             if (desktop["theme"] is JsonValue themeValue && themeValue.GetValueKind() == JsonValueKind.String)
@@ -151,24 +135,17 @@ internal sealed class DesktopSettings
             {
                 Console.Error.WriteLine("Invalid saved media speed; retaining the default or legacy speed.");
             }
-
-            // A machine that is not an object naming one is left out, and the Apple IIe shown.
-            if (desktop["machine"] is JsonObject { } kept && kept["machine"] is JsonValue named && named.GetValueKind() == JsonValueKind.String)
-            {
-                machine = (JsonObject)kept.DeepClone();
-                machineState = desktop["machineState"] is JsonObject state ? (JsonObject)state.DeepClone() : null;
-            }
         }
 
-        return new(
+        DesktopSettings settings = new(
             path,
             theme is "light" or "dark" ? theme : "system",
             Math.Clamp(zoom, MinimumZoom, MaximumZoom),
             Math.Clamp(paneOpacity, MinimumPaneOpacity, 100),
             tapeSpeed,
-            diskSpeed,
-            machine,
-            machineState);
+            diskSpeed);
+
+        return settings;
     }
 
     /// <summary>
@@ -201,8 +178,6 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
-                ["machine"] = Machine?.DeepClone(),
-                ["machineState"] = MachineState?.DeepClone()
             };
 
             string temporary = $"{_path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";

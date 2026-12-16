@@ -86,7 +86,8 @@ public enum Apple2MemoryArea
     Slot6Rom,
 
     /// <summary>
-    ///  Slot seven's ROM at $C700-$C7FF, the emulated block device's firmware when a disk is mounted.
+    ///  Slot seven's ROM at $C700-$C7FF, the Retrocore Block Controller's firmware when a launch installs it with a
+    ///  disk; it stays mapped when that disk is ejected.
     /// </summary>
     Slot7Rom
 }

@@ -30,6 +30,7 @@ COCO3 = 0
 .assert (COCO3 = 0) | (VERSION = 11), "The CoCo 3's Extended BASIC is 1.1, patched."
 
 .cpu M6809
+.include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
 .include "ColorBasicEntries.asm"
@@ -174,15 +175,15 @@ XCOMVEC:
 ;; The sign-on message, ended by a zero.
 XSIGNON:
 .if COCO3
-    .byte "EXTENDED COLOR BASIC 2.0", $0D, "COPR. 1982, 1986 BY TANDY  ", $0D
+    .byte "EXTENDED COLOR BASIC 2.0", Ascii::CR, "COPR. 1982, 1986 BY TANDY  ", Ascii::CR
 .elseif VERSION = 10
     .byte "EXTENDED COLOR BASIC 1."
-    .byte "0", $0D, "COPYRIGHT (C) 1981 BY TANDY", $0D
+    .byte "0", Ascii::CR, "COPYRIGHT (C) 1981 BY TANDY", Ascii::CR
 .else
     .byte "EXTENDED COLOR BASIC 1."
-    .byte "1", $0D, "COPYRIGHT (C) 1982 BY TANDY", $0D
+    .byte "1", Ascii::CR, "COPYRIGHT (C) 1982 BY TANDY", Ascii::CR
 .endif
-    .byte "UNDER LICENSE FROM MICROSOFT", $0D, $0D, 0
+    .byte "UNDER LICENSE FROM MICROSOFT", Ascii::CR, Ascii::CR, 0
 
 ;; Runs an Extended BASIC command, or passes a token that is not one on to Disk BASIC's table.
 ;;
@@ -411,7 +412,7 @@ XVEC20_RUN:
     BRA XVEC20_NEXT
 
 ;; The crunch hook: a line typed in direct mode runs through Extended BASIC's statement loop rather than Color
-;; BASIC's, by changing where <CRUNCH> returns to.
+;; BASIC's, by changing where <ColorBasic:CRUNCH> returns to.
 XVEC23:
     LDX 2,S
     CMPX #MAINLP_RUN                ; crunching a direct line, to run it?
@@ -655,7 +656,7 @@ XPOWER_LOG:
 FLOG2E:
     .byte $81, $38, $AA, $3B, $29
 
-;; The series for 2^x between 0 and 1, for <POLY>: its degree, then eight coefficients, highest first.
+;; The series for 2^x between 0 and 1, for <ColorBasic:POLY>: its degree, then eight coefficients, highest first.
 EXPCOF:
     .byte 7
     .byte $71, $34, $58, $3E, $56
@@ -763,7 +764,7 @@ EDIT_LIST:
 EDIT_ENTER_INSERT:
     LEAS 2,S                        ; ENTER while inserting: leave the insert
 EDIT_ENTER:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE EDIT_E
     BSR EDIT_REST
 EDIT_SAVE:
@@ -840,7 +841,7 @@ EDIT_EXTEND:
     BSR EDIT_REST
 EDIT_INSERT:
     JSR EDTKEY
-    CMPA #$0D
+    CMPA #Ascii::CR
     BEQ EDIT_ENTER_INSERT
     CMPA #$1B
     BEQ EDIT_DONE                   ; ESC: back to subcommands
@@ -945,7 +946,7 @@ EDTKEY:
     BNE EDTKEY_CHECK
     LDA #$1B
 EDTKEY_CHECK:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BEQ EDTKEY_DONE
     CMPA #$1B
     BEQ EDTKEY_DONE
@@ -1160,7 +1161,7 @@ INSTR_NEXT:
     BRA INSTR_TRY
 
 ;; The number hook: reads &H followed by hex digits, or &O or & followed by octal digits, as a number from 0 to
-;; 65535, for <FIN>.
+;; 65535, for <ColorBasic:FIN>.
 ;;
 ;; In:   A = the number's first character
 ;; Errors: ?OV ERROR past 16 bits; ?SN ERROR for an octal 9
@@ -1228,7 +1229,7 @@ XVEC19_DONE:
     RTS
 
 ;; The expression hook: a term that is a hex or octal number, FN, or USR goes to Extended BASIC's routine; any
-;; other goes back to <EVAL>, with the program's place as it was.
+;; other goes back to <ColorBasic:EVAL>, with the program's place as it was.
 XVEC15:
     PULS U                          ; where EVAL goes on
     CLR VALTYP

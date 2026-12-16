@@ -7,6 +7,7 @@ using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 
@@ -129,7 +130,7 @@ public class SdkDocumentationTests
                 }
             }
 
-            File.Copy(Path.Join(s_inputs, "Slot7.rom.asm"), Path.Join(repository, "Slot7.rom.asm"));
+            File.Copy(Path.Join(s_inputs, "BlockController.rom.asm"), Path.Join(repository, "BlockController.rom.asm"));
             File.Copy(Path.Join(s_inputs, "ProDosBlockDevice.asm"), Path.Join(repository, "ProDosBlockDevice.asm"));
             foreach (string root in SdkRoots(repository))
             {
@@ -333,9 +334,22 @@ public class SdkDocumentationTests
 
         string root = Path.GetFullPath(analysis.Root);
         string folder = Path.GetDirectoryName(root) ?? "";
-        return resolver.Lint(analyses, DocumentationRules.AnalysisRules)
+        return resolver.Lint(
+                [.. analyses, .. AssemblyLint.Warnings(analysis.Result)],
+                [.. DocumentationRules.AnalysisRules, .. DocumentationRules.AssemblerRules])
+            .Where(problem => !SkippedAnalysisExclusion(problem, analysis.Result))
             .Where(problem => Path.GetFullPath(problem.Path) == root || SourceIncludes.RootOf(Path.GetFullPath(problem.Path)) == root)
             .Select(problem => $"{label} {Path.GetRelativePath(folder, problem.Path)}:{problem.Line + 1}: {problem.Text}");
+    }
+
+    // An exclusion of the analyses' or the assembler's rules on a line conditional assembly left out, which the editor
+    // does not report unused, as nothing there was checked.
+    private static bool SkippedAnalysisExclusion(DocumentationDiagnostic problem, AssemblyResult result)
+    {
+        if (problem.Rule != DocumentationRules.Exclusion || problem.Name is not { } written) { return false; }
+        string rule = written.Split(':')[0];
+        return (DocumentationRules.AnalysisRules.Contains(rule) || DocumentationRules.AssemblerRules.Contains(rule))
+            && result.SkippedLines?.IsAssembled(problem.Path, problem.Line) == false;
     }
 
     private static string RepositoryRoot()
@@ -440,7 +454,7 @@ public class SdkDocumentationTests
             .Where(root => !Path.GetFileName(root).Equals("applesoft.mac", StringComparison.OrdinalIgnoreCase))
             .Where(root => !Path.GetFileName(root).StartsWith("MsBasic.", StringComparison.Ordinal))
             .Where(root => !Path.GetFileName(root).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase))
-            .Append(Path.GetFullPath(Path.Join(roms, "Slot7.rom.asm")));
+            .Append(Path.GetFullPath(Path.Join(roms, "BlockController.rom.asm")));
 
     // The lint's findings for one module, its links reaching the SDK's other modules as the editor's do.
     private static IEnumerable<string> Problems(SourceAnalysis analysis, List<SourceAnalysis> sdk, string copy)
@@ -519,7 +533,7 @@ public class SdkDocumentationTests
         plot.Summary.Should().StartWith("Plots one lo-res block");
         plot.Value.Should().Be(0xF800);
 
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(monitor, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -536,7 +550,7 @@ public class SdkDocumentationTests
     {
         List<DocumentationSet> sets = Sets();
         DocumentationSet firmware = sets.Single(set => set.Find("Screen::FlipCursor") is not null);
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -556,7 +570,7 @@ public class SdkDocumentationTests
         AssemblyResult dnfs = BbcSdkModules.AssembleDnfs(Path.Join(s_inputs, "Acorn"));
         SourceMapModule module = new(dnfs, area: null);
         long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(module.Documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
 
         contracts[(ushort)dnfs.Symbols["DFS_OSBPUT"]].Registers.Should().BeEquivalentTo(["A", "X", "Y"]);
@@ -567,7 +581,7 @@ public class SdkDocumentationTests
         // An entry with a comment of its own but no Keeps: of its own, as the IIe's Fill80::Aux, has its clause too.
         List<DocumentationSet> sets = Sets();
         DocumentationSet firmware = sets.Single(set => set.Symbols.ContainsKey("Fill80::Aux"));
-        Dictionary<ushort, DebugContract> iie = DebugContracts.Build(
+        Dictionary<uint, DebugContract> iie = DebugContracts.Build(
             new DocumentationResolver(firmware, sets),
             "Enhanced",
             new DebugRegisters(M6502Isa.Description));
@@ -586,7 +600,7 @@ public class SdkDocumentationTests
         AssemblyResult mos = BbcSdkModules.AssembleMos(Path.Join(s_inputs, "Acorn"));
         SourceMapModule module = new(mos, area: null);
         long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-        Dictionary<ushort, DebugContract> contracts = DebugContracts.Build(
+        Dictionary<uint, DebugContract> contracts = DebugContracts.Build(
             new DocumentationResolver(module.Documentation), model: "", new DebugRegisters(M6502Isa.Description), Symbol);
 
         // FLUSH_BUFFER: "Uses: Y (for a sound channel)".
@@ -603,7 +617,7 @@ public class SdkDocumentationTests
     {
         string roms = Path.Join(s_inputs, "Trs80");
         DebugRegisters registers = new(Z80Isa.Description);
-        Dictionary<ushort, DebugContract> Contracts(AssemblyResult result, string model)
+        Dictionary<uint, DebugContract> Contracts(AssemblyResult result, string model)
         {
             SourceMapModule module = new(result, area: null);
             long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
@@ -644,13 +658,14 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // Slot 7's ROM, without the source generator's .rom declaration; its exports are the C# card's API. It includes
-        // the ProDOS block-device names, beside it.
-        string slot7 = Path.GetFullPath(Path.Join(s_inputs, "Slot7.rom.asm"));
+        // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
+        // card's API. It includes the ProDOS block-device names, beside it.
+        string blockController = Path.GetFullPath(Path.Join(s_inputs, "BlockController.rom.asm"));
         string proDos = Path.GetFullPath(Path.Join(s_inputs, "ProDosBlockDevice.asm"));
-        string slot7Text = string.Join("\n", File.ReadAllLines(slot7).Where(line => !line.StartsWith(".rom", StringComparison.Ordinal)));
+        string[] lines = File.ReadAllLines(blockController);
+        string blockControllerText = string.Join("\n", lines.Where(line => !line.StartsWith(".rom", StringComparison.Ordinal)));
         AssemblyResult card = new Retrocore.Assembler.Assembler().Assemble(
-            new AssemblySource(slot7Text, slot7),
+            new AssemblySource(blockControllerText, blockController),
             new AssemblyOptions(ProcessorVariant.Mos6502, 0xC700, 0x100)
             {
                 SourceResolver = new FileAssemblySourceResolver()
@@ -658,9 +673,12 @@ public class SdkDocumentationTests
 
         card.Success.Should().BeTrue();
         sets.Add(DocumentationSet.Create(
-            [DocumentationParser.Parse(slot7Text, slot7), DocumentationParser.Parse(File.ReadAllText(proDos), proDos)],
+            [
+                DocumentationParser.Parse(blockControllerText, blockController),
+                DocumentationParser.Parse(File.ReadAllText(proDos), proDos)
+            ],
             card,
-            "Slot7"));
+            "BlockController"));
 
         string appleSoft = SdkModules.AppleSoftPath(s_inputs);
         AssemblyResult basic = SdkModules.AssembleAppleSoft(appleSoft, Apple2Model.IIeEnhanced);

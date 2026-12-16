@@ -5,7 +5,8 @@
 namespace Retrocore.Cpu.Z80;
 
 /// <summary>
-///  The Z80's registers and the internal state that later instructions see, such as MEMPTR and Q.
+///  The Z80's registers: those its instructions name, and the interrupt flip-flops and mode. The internal latches
+///  later instructions see, such as MEMPTR and Q, are <see cref="Z80Latches"/>.
 /// </summary>
 public struct Z80Registers
 {
@@ -100,17 +101,6 @@ public struct Z80Registers
     public byte R { get; set; }
 
     /// <summary>
-    ///  Gets or sets MEMPTR (WZ), the internal address register whose high byte shows in some undocumented flags.
-    /// </summary>
-    public ushort WZ { get; set; }
-
-    /// <summary>
-    ///  Gets or sets Q: the flags the last instruction wrote, or zero when it wrote none. <c>SCF</c> and
-    ///  <c>CCF</c> take their undocumented flags from it.
-    /// </summary>
-    public byte Q { get; set; }
-
-    /// <summary>
     ///  Gets or sets the maskable interrupt enable flip-flop.
     /// </summary>
     public bool Iff1 { get; set; }
@@ -121,21 +111,9 @@ public struct Z80Registers
     public bool Iff2 { get; set; }
 
     /// <summary>
-    ///  Gets or sets the interrupt mode, 0-2.
+    ///  Gets or sets the interrupt mode, 0-2; <see cref="Z80Processor{TBus}.Registers"/> takes no other.
     /// </summary>
     public byte InterruptMode { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the last instruction was <c>EI</c>, which holds off a maskable interrupt for one
-    ///  more instruction.
-    /// </summary>
-    public bool AfterEnable { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the last instruction was <c>LD A,I</c> or <c>LD A,R</c>; an interrupt accepted
-    ///  right after it clears the parity flag those set from IFF2.
-    /// </summary>
-    public bool AfterLoadInterrupt { get; set; }
 
     /// <summary>
     ///  Gets or sets BC.

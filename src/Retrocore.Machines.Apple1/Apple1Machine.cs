@@ -36,6 +36,7 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
         Configuration = configuration;
         Bus = new(configuration, roms);
         Processor = new(Bus);
+        Bus.Pia.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
         CassetteDrive = Bus.Cassette is { } cassette ? new(cassette) : null;
         Devices = CassetteDrive is null ? [] : [CassetteDrive];
@@ -126,20 +127,24 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = Processor.CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = Processor.CycleCount - start
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = StepStop.InstructionRetired,
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <inheritdoc/>
@@ -155,10 +160,10 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Apple1MemoryArea)area);
@@ -205,13 +210,13 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     int? IKeyboard.Pending => Bus.Keyboard.Pending + ((Bus.Pia.ControlA & 0x80) != 0 ? 1 : 0);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple1MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -220,13 +225,13 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == Apple1MemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) == Apple1MemoryArea.Ram;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write(address, value);
+        Bus.Write((ushort)address, value);
     }
 
     // Types a key: the keyboard has every ASCII key, but no lowercase, and a lowercase letter types its capital.
@@ -238,7 +243,7 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
 
     private static MemoryKind Kind(Apple1MemoryArea area) => area switch
     {
-        Apple1MemoryArea.Unmapped => MemoryKind.None,
+        Apple1MemoryArea.None => MemoryKind.None,
         Apple1MemoryArea.Ram => MemoryKind.Ram,
         Apple1MemoryArea.CassetteInterface or Apple1MemoryArea.Pia => MemoryKind.Io,
         _ => MemoryKind.Rom

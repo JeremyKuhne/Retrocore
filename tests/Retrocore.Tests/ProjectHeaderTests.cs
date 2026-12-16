@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple1;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -97,7 +98,7 @@ public sealed partial class ProjectHeaderTests
         string source = ".byte NAME, VALUE\n.undefine VALUE\n.ifdef VALUE\n.byte 9\n.endif\n";
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(source, "test.s"), options);
         result.Success.Should().BeTrue(string.Join(Environment.NewLine, result.Diagnostics.Select(error => error.Message)));
-        Retrocore.Debug.SourceBuild.Emitted(result).Single().Bytes.ToArray().Should().Equal((byte)'a', (byte)'b', 5);
+        Retrocore.Hosting.SourceBuild.Emitted(result).Single().Bytes.ToArray().Should().Equal((byte)'a', (byte)'b', 5);
 
         Action invalid = () => _ = new AssemblyOptions(ProcessorVariant.Mos6502, 0, 1)
         {

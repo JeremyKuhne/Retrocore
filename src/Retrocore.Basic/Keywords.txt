@@ -344,7 +344,7 @@ ELSE|c|IF condition THEN statements ELSE statements|Gives what IF runs when its 
 IF|c|IF condition THEN statements [ELSE statements]|Runs the statements after THEN when the condition is not zero, else those after ELSE or the next line.
 DATA|c|DATA item [, item ...]|Holds constants for READ. Items are numbers or strings; quotes are needed only around commas, colons or leading spaces.
 PRINT|c|PRINT [@position,] [items] / PRINT #device, items|Prints numbers and strings: a semicolon keeps the cursor where it is, a comma moves to the next 16-column zone. @ starts at a screen position, 0-511; #-2 is the printer, #-1 the cassette. ? is short for PRINT.
-ON|c|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...]|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list.
+ON|c|ON n GOTO line [, line ...] / ON n GOSUB line [, line ...] / ON ERR GOTO line / ON BRK GOTO line|Jumps to, or calls, the nth line of the list; goes on with the next statement when n is 0 or past the list. The CoCo 3: ON ERR and ON BRK name the line an error or BREAK goes to.
 INPUT|c|INPUT ["prompt";] v [, v ...] / INPUT #device, v [, ...]|Reads values typed at the keyboard, or from the cassette or a file, into variables.
 END|c|END|Stops the program and returns to OK; CONT continues after it.
 NEXT|c|NEXT [v [, v ...]]|Ends a FOR loop: adds the step and loops back while the variable has not passed the end.
@@ -474,6 +474,34 @@ LOC|c|LOC(buffer)|Disk BASIC: the current record of a file.
 LOF|c|LOF(buffer)|Disk BASIC: the number of records in a file.
 MKN$|c|MKN$(x)|Disk BASIC: a number as a five-character field.
 AS|c|FIELD #buffer, width AS s$|Disk BASIC: names the string a FIELD's width goes to.
+WIDTH|c|WIDTH 32 / WIDTH 40 / WIDTH 80|The CoCo 3: chooses the text screen BASIC prints on, the 32-column screen or the 40 or 80-column hi-res screen, and clears it.
+PALETTE|c|PALETTE register, color / PALETTE RGB / PALETTE CMP|The CoCo 3: sets a palette register, 0-15, to a color, 0-63, or all sixteen to the colors for an RGB or composite monitor.
+HSCREEN|c|HSCREEN [mode]|The CoCo 3: shows the hi-res graphics screen, 1-4: 320x192 in 4 or 16 colors, or 640x192 in 2 or 4; 0 shows the text screen again.
+LPOKE|c|LPOKE address, value|The CoCo 3: stores a byte anywhere in the 512 KB the MMU reaches, the address 0-&H7FFFF.
+HCLS|c|HCLS [color]|The CoCo 3: clears the hi-res graphics screen to a color, or to the background color.
+HCOLOR|c|HCOLOR [foreground] [, background]|The CoCo 3: sets the colors, 0-15, that hi-res graphics and HPRINT draw with.
+HPAINT|c|HPAINT [@](x, y) [, color [, border]]|The CoCo 3: fills the hi-res graphics screen from a point out to a border color.
+HCIRCLE|c|HCIRCLE [@](x, y), radius [, color [, ratio [, start [, end]]]]|The CoCo 3: draws a circle, an ellipse or an arc on the hi-res graphics screen.
+HLINE|c|HLINE [(x1, y1)] - (x2, y2), PSET or PRESET [, B [F]]|The CoCo 3: draws a line on the hi-res graphics screen, or with B a box, or with BF a filled box.
+HGET|c|HGET [@](x1, y1) - (x2, y2), buffer|The CoCo 3: copies a rectangle of the hi-res graphics screen into an HBUFF buffer.
+HPUT|c|HPUT [@](x1, y1) - (x2, y2), buffer [, PSET or PRESET or AND or OR or NOT]|The CoCo 3: copies an HBUFF buffer onto a rectangle of the hi-res graphics screen.
+HBUFF|c|HBUFF buffer, size|The CoCo 3: makes a buffer, 1-255, of a size in bytes for HGET and HPUT; HBUFF 0 frees them all.
+HPRINT|c|HPRINT (column, row), expression|The CoCo 3: draws a string or a number on the hi-res graphics screen, from a character column and row.
+ERR|c|ON ERR GOTO line|The CoCo 3: after ON, names the line an error in a running program goes to; ERNO and ERLIN say which error and where.
+BRK|c|ON BRK GOTO line|The CoCo 3: after ON, names the line BREAK in a running program goes to.
+LOCATE|c|LOCATE column, row|The CoCo 3: moves the cursor of the 40 or 80-column text screen.
+HSTAT|c|HSTAT character$, attributes, column, row|The CoCo 3: puts the 40 or 80-column screen's character under the cursor, its attributes and the cursor's place into four variables.
+HSET|c|HSET (x, y [, color])|The CoCo 3: sets a pixel of the hi-res graphics screen, in a color or the foreground color.
+HRESET|c|HRESET (x, y)|The CoCo 3: sets a pixel of the hi-res graphics screen to the background color.
+HDRAW|c|HDRAW string|The CoCo 3: draws on the hi-res graphics screen with DRAW's commands.
+CMP|c|CMP|The CoCo 3: sets the palette for a composite monitor, as PALETTE CMP does.
+RGB|c|RGB|The CoCo 3: sets the palette for an RGB monitor, as PALETTE RGB does.
+ATTR|c|ATTR foreground, background [, B] [, U]|The CoCo 3: sets the colors, 0-7, the 40 or 80-column screen prints in, and with B blinking and with U underlined.
+LPEEK|c|LPEEK(address)|The CoCo 3: the byte anywhere in the 512 KB the MMU reaches, the address 0-&H7FFFF.
+BUTTON|c|BUTTON(n)|The CoCo 3: 1 while a joystick button is down, else 0; 0 and 2 are the right joystick's buttons, 1 and 3 the left's.
+HPOINT|c|HPOINT(x, y)|The CoCo 3: the color of a pixel of the hi-res graphics screen.
+ERNO|c|ERNO|The CoCo 3: the number of the last error ON ERR caught, or -1 for none.
+ERLIN|c|ERLIN|The CoCo 3: the line the last error ON ERR caught was in.
 AND|o|a AND b|Bitwise AND of two 32-bit integers; with TRUE (-1) and FALSE (0) it is the logical AND.
 DIV|o|a DIV b|Integer division: the quotient of two integers, without its fraction.
 EOR|o|a EOR b|Bitwise exclusive OR of two 32-bit integers.

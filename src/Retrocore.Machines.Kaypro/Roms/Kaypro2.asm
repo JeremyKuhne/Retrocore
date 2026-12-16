@@ -30,6 +30,7 @@
 ;; Maintained by hand. KayproRomSourceTests check that it assembles byte-identically to the ROM.
 
 .cpu Z80
+.include <ascii.inc>
 
 ; Ports.
 SERIAL_BAUD_PORT = $00              ;; the serial port's baud rate generator: a rate from 0 (50) to 15 (19200)
@@ -80,7 +81,7 @@ FDC_WRITE_ERRORS = $FC              ;; and write protect and write fault
 ; Console characters.
 BELL = $07
 BACKSPACE = $08                     ;; moves the cursor left
-LINE_FEED = $0A
+LINE_FEED = Ascii::LF
 CURSOR_UP = $0B
 CURSOR_RIGHT = $0C
 RETURN = $0D

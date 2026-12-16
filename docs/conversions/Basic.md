@@ -4,7 +4,7 @@ The BASIC sources (plan item B5): the shared Microsoft modules
 `src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*.asm`, AppleSoft's
 `src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft*.asm`, and Commodore's
 `src/Retrocore.Machines.Commodore/Roms/Basic/{Basic1,Basic2,Basic4,Commodore.*}.asm`. Together they assemble eight
-ROMs byte for byte, and with the VIC-20's root a ninth, V20 (below):
+ROMs byte for byte, with the VIC-20's root a ninth, V20, and with the 64's a tenth, C64B (below):
 
 | Tag | Build | Root and switches |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ ROMs byte for byte, and with the VIC-20's root a ninth, V20 (below):
 | P4 | PET BASIC 4, original | `Basic4.asm`, REVISD = 0 |
 | P4R | PET BASIC 4, revised | `Basic4.asm`, REVISD = 1 |
 | V20 | VIC-20 BASIC 2 | `Vic20/Basic.asm`, PAL = 0 (NTSC kernal chip) or 1 (PAL) |
+| C64B | Commodore 64 BASIC 2 | `C64/Basic.asm`, REVISION = 1, 2 or 3 (the kernal chip 901227-01, -02 or -03) |
 
 "AS" is the three AppleSoft builds, "PET" the five PET builds, "all" the eight before the VIC-20 (V20). The unconverted
 sources keep Microsoft's six-letter names. This log covers steps 1 to 3 of [the method](../ConvertingSources.md): the
@@ -34,6 +35,12 @@ under S11's lineage rule (the owner's decision on the VIC-20's PR): each definit
 gives at the same address or value cites BV20, in every build that has the definition, and each switch-given value
 of it cites BV20 too; BV20's own names for shared definitions (EPSGN, STRNGI) are further `Also:` names beside
 Microsoft's.
+
+C64B, the 64's BASIC, came the same way, over the VIC-20's switches and seven of its own (USR_JUMP_IN_PAGE_THREE,
+READY_THROUGH_ERROR_VECTOR, SPACED_ERROR_SUFFIX, SHARED_LOAD_ERROR_JUMP, INLINE_LOAD_RELINK, PRINT_CHANNEL_PATCH and
+CONTINUATION_ORIGIN), with two new optional macro parameters (`ExponentialRoutine`'s `continuation`,
+`StopAndContinue`'s `ready`). Its listing, BC64, is in the PET's line in the same way, cited on every definition whose
+name it gives at the same address or value; see [C64.md](C64.md).
 
 ## Decisions accepted by the owner
 
@@ -309,8 +316,10 @@ Settled by the owner on 2026-11-23, each as recommended in the question below it
 - X13. A statement keeps its keyword, split at the words a reader sees in it: `GoSub`, `GoTo`, `OnErr`, `HColor`,
   `DOpen`, `DClose`, `DLoad`, `DSave`.
 - X14. The kernal's jump-table entries and the kernal routines BASIC calls are top level with a `Kernal` prefix
-  (`KernalOpen`, `KernalTalk`); the three vectors shared code calls are `CheckStop`, `GetCharacter` and
-  `CloseAllFiles`. The screen editor's PRT keeps the Monitor's `ScreenOut`.
+  (`KernalOpen`, `KernalTalk`, `KernalCloseAll`); the two names shared code calls without the prefix are `CheckStop`
+  and `GetCharacter`. The screen editor's PRT keeps the Monitor's `ScreenOut`. (`$FFE7` was a third such name,
+  `CloseAllFiles`, until 2026-12-06, when it took the kernals' name; the SDK's old name is not kept: [C64.md](C64.md),
+  the clean-up.)
 - X15. The switches the tests predefine are renamed as drafted, and the tests change in the PR that renames each;
   the roots may assert that no old name is predefined.
 - X16. The table writes every local by its full path (`Statements::Let::Number`, `Strings::CollectGarbage::NextArray`).
@@ -464,7 +473,7 @@ Commodore's BASIC 4 disk, monitor and record files, BASIC 1's patches, and the s
 
 ### X9. C# and tests that look up the old names
 
-- `Retrocore.Debug/BasicRom.cs`, `PetDebugTarget.Basic.cs` and `Apple2DebugTarget.cs` look up CURLIN, TXTPTR,
+- `Retrocore.Hosting/BasicRom.cs`, `PetDebugTarget.Basic.cs` and `Apple2DebugTarget.cs` look up CURLIN, TXTPTR,
   CHRGET, CHRRTS, ERRTAB, TEMPPT, TEMPST, SUBFLG, OLDTXT, STKEND, NEWSTT, GONE, ERROR, MAIN and others by name.
 - About 40 test files read the BASIC builds' symbol tables, mostly by Microsoft's names.
 - **Recommendation:** B4's helper resolves either name through `Also:`, and the debug hosts use the same lookup.
@@ -523,7 +532,8 @@ AppleSoft.Equates redefines about 90 names that the converted IIeEquates and Mon
   - The kernal's jump-table entries, and the kernal routines BASIC calls, take a `Kernal` prefix at top level:
     `KernalOpen`, `KernalCharacterOut`, `KernalRestoreChannels`. "Kernal" is Commodore's term.
   - The three vectors shared code calls take names both vendors define: `CheckStop` (ISCNTC), `GetCharacter`
-    (CZGETL) and `CloseAllFiles` (CQCALL).
+    (CZGETL) and `CloseAllFiles` (CQCALL). (Since 2026-12-06, `$FFE7` is `KernalCloseAll`, with the prefix: X14 as
+    settled. AppleSoft never defined `CloseAllFiles`; only the other two are names both vendors define.)
 - **Alternatives:**
   - a `Kernal` scope;
   - leave the kernal's names for its own conversion, with only `Also:` meanwhile.
@@ -634,8 +644,8 @@ through the converted definitions' `Also:` sections. Every step keeps all eight 
 Converted, with `; retrocore: style=strict`:
 
 - `AppleSoft.Equates.asm` and `Commodore.Equates.asm`: BASIC's workspace, page zero, the build constants and, on
-  the PET, the kernal's jump table (X14's `Kernal` prefix, and the three shared vectors `CheckStop`, `GetCharacter`
-  and `CloseAllFiles`).
+  the PET, the kernal's jump table (X14's `Kernal` prefix, and the two shared names `CheckStop` and `GetCharacter`;
+  `$FFE7`, at first `CloseAllFiles`, has been `KernalCloseAll` since 2026-12-06).
 - `MsBasic.Layouts.asm`, new and shared (X3): `Stack`, `Variable`, `ArrayHeader`, `StringDescriptor` with
   `DESCRIPTOR_SIZE` (STRSIZ), `ForFrame` with `FOR_FRAME_SIZE` (FORSIZ), `GosubFrame`, `OperatorEntry`,
   `ProgramLine` and `FunctionDefinition`. Both vendors' Equates include it; the copies of STRSIZ and FORSIZ in the
@@ -2242,7 +2252,7 @@ one old name gets two new names are listed under "Same old name, different job".
 
 #### Cross-cutting
 
-**C-Q1. The debug hosts look up old names.** `Retrocore.Debug/BasicRom.cs`, `PetDebugTarget.Basic.cs` and
+**C-Q1. The debug hosts look up old names.** `Retrocore.Hosting/BasicRom.cs`, `PetDebugTarget.Basic.cs` and
 `Apple2DebugTarget.cs` call `symbols.TryGetValue("NEWSTT" / "GONE" / "ERROR" / "MAIN")`.
 - Recommend: before the conversion, check that the symbol table resolves `Also:` names. If it does not, change
   the C# to the new names (NextStatement, ExecuteStatement, ReportError, CommandLoop) in the same change.
@@ -2468,6 +2478,9 @@ prose.
   - ISCNTC becomes `CheckStop`. AppleSoft's own ISCNTC routine, in part C or E, must take the same name.
   - CZGETL becomes `GetCharacter`. On the Apple it is an alias of ReadKey.
   - CQCALL becomes `CloseAllFiles`.
+  - (As converted, and since 2026-12-06, which this list predates: AppleSoft's `GetCharacter` is an equate of its own
+    at ReadKey's address, `$FD0C`. AppleSoft never defined `CloseAllFiles`, and CQCALL is now `KernalCloseAll`, with
+    the prefix (X14), so only `CheckStop` and `GetCharacter` are shared.)
 - The internal kernal routines in Basic4SystemEquates get descriptive names: InputCharacter (BASIN),
   OutputCharacter (BSOUT), GetInput (GETIN), RestoreChannels, Talk, Listen, Untalk, Unlisten, ReceiveByte,
   FindLogicalFile and so on.
@@ -2508,7 +2521,7 @@ Monitor's Equates.asm would take the name. Alternative: `CursorRow`.
 
 ##### D-Q8. C# looks up workspace names
 
-`Retrocore.Debug/PetDebugTarget.Basic.cs` reads Symbol("CURLIN"), ("TXTPTR"), ("TEMPST"), ("TEMPPT"),
+`Retrocore.Hosting/PetDebugTarget.Basic.cs` reads Symbol("CURLIN"), ("TXTPTR"), ("TEMPST"), ("TEMPPT"),
 ("SUBFLG"), ("OLDTXT") and ("STKEND"). After the rename, either the C# moves to the new names or the symbol lookup
 resolves `Also:` names. **Recommendation:** update the C# when converting, and keep the old names in `Also:`
 either way. REVISD, ENHNCD, APLPLS, TIME, EXTIO, DISKO and REALIO stay (KEEP): C# and the tests predefine them.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Tests;
@@ -161,7 +161,7 @@ public sealed class Apple2SoftCardTests
         machine.LastCycle.IsStalled.Should().BeTrue();
 
         ProcessorExecutionResult result = machine.StepInstruction(maximumCycles: 8);
-        result.Status.Should().Be(ProcessorExecutionStatus.CycleBudgetExhausted);
+        result.Stop.Should().Be(StepStop.BudgetExhausted);
         result.Cycles.Should().Be(8);
     }
 

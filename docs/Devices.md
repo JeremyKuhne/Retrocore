@@ -13,13 +13,14 @@ without side effects, so a debugger can show it at any time, even mid-instructio
 | Type | What it is |
 | --- | --- |
 | `IDevice` | Any device: its `Id` (stable for the machine's configuration, such as `disk0`), `Kind`, `Info`, `Media` and `Activity`. |
-| `DeviceInfo` | What the device is, which does not change while the machine runs: `Name`, `Description`, `Controller`, the image `Formats` the host can insert, the `Operations` it allows (insert, eject, record, write protect, save, and for a tape deck, keys pressed on its tape), and its `Tracks` and `Sides`. |
+| `DeviceInfo` | What the device is, which does not change while the machine runs: `Name`, `Description`, `Controller`, the image `Formats` the host can insert, the `Operations` it allows (insert, eject, record, write protect, save, for a tape deck, keys pressed on its tape, and for a drive that serves one, a host folder as its medium), and its `Tracks` and `Sides`. |
 | `MediaState` | The media in it: the host's `Label` for it (such as the image's path), its `Format`, whether it is `WriteProtected`, and whether the machine has `Changed` it since it was inserted. |
 | `DeviceActivity` | `Idle`, `Seeking`, `Reading` or `Writing`. |
 | `IDiskDrive` | A floppy drive. Its `Head` gives the motor, whether the controller has selected it, the track (with a fraction for a drive that steps in quarter tracks), the side, and the sector the controller is working on. |
 | `ITapeDrive` | A tape drive. Its `Transport` gives the motor, the mode (stopped, playing or recording), and the bytes played or recorded and the tape's length. |
 | `IBlockStorage` | Storage addressed by block, with its `BlockCount` and the `LastBlock` the machine read or wrote. |
 | `IOutputDevice` | A printer or serial port, whose bytes go to a file the host names: what it holds, `Held`, sent while there was no file to take it, and the bytes `Written` to the file it has. Its `Media` is that file, null without one. |
+| `ISerialInput` | The far end of a serial port's line, which the host sends into: the characters `Pending`, a `Refusal` when the port cannot take any as it is set up, `Send` and `Clear`. An `OutputDevice` serial port the host can send into has one as its `Input`, whose `Refusal` says when the port, as set up, can take none (the Color Computer's serial I/O port always has one, refused on a printer's cable); `SerialSender` is the shared one, which paces characters at the port's rate. |
 
 Inserting media belongs to the concrete devices, since the image formats are the machine's own:
 `FloppyDrive.Insert(FloppyDisk, label, format)`, `Trs80CassetteDrive.Play` and `Record`, and
@@ -43,18 +44,26 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 
 | Machine | Device | Id | Notes |
 | --- | --- | --- | --- |
-| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1 and Model 100, `.cas` on the TRS-80s, CoCo, and Atari 410, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
+| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1, `.wav` on the Model 100, which also plays a `.ba`, `.do` or `.co` file as the ROM saves it and saves a tape's file as one, `.cas` on the TRS-80s and Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
+| Adam | Data Pack drives | `dataPack1`, `dataPack2` | Present with MAME's `adam_ddp` set. Takes `.ddp` images (256 blocks of 1K), laid on the tape's two tracks as flux; the drive's 6801 firmware reads and records them. Supports insert, eject, a lock (the drive records nothing on a locked pack; the image doesn't keep it), and saving a changed pack to its image or as another `.ddp`, its changed blocks named. The drive moves the tape at 20 or 80 inches a second as its firmware selects; the host's tape speed setting applies while a pack moves. |
+| Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD or DMK; reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD or DMK. EOS boots it at power-on. |
+| Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
+| Adam | Printer | `printer` | Present with MAME's `adam_prn` set: the daisy wheel printer, ADAMnet device 2, its own 6801 running its firmware against a model of the wheel, carriage, platen and hammer. What it types goes to the file **Record** names as text, each character as it is typed: before it, a carriage return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last character's column, and spaces to its column. With no file it is held, as on the other printers. |
 | PET, VIC-20 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. |
 | Model I, III, 4, II, CoCo, Altair, BBC Micro, Kaypro II | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypro II) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; `.dsk`/`.jvc`/`.dmk` on CoCo; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypro II, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Takes `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | Atari | Disk drives (810 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images. |
-| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from a floppy `diskImage`, `dos` or `diskController: "diskII"`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
+| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from `dos`, `diskController: "diskII"`, or, with no `diskController`, `diskBootRom` or a floppy `diskImage`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ; only a 13-sector card reads a `.d13`, and a changed one cannot be saved back to it: a `.woz` keeps its sectors, and a sector image none of them. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked, unless its file is read-only or cached); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The head is where the last block was, its track, side and sector by the disk's layout; a block shows as reading or writing for a thirtieth of a second. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
-| Apple II | Slot 7 disk | `slot7` | The ProDOS block device given at launch (a `.po`, `.hdv` or `.2mg` `diskImage`, unless `diskController: "diskII"` asks for the Disk II). Its media is fixed and loads locked, as it always has; unlocked, the machine writes it and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B); the slot's ROM, which ProDOS reads as it starts, says whether the device writes from the next reset. A block command shows as reading or writing for a thirtieth of a second. |
-| Model I (with the Expansion Interface), III, 4, II, Kaypro II | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
+| Apple II | Retrocore Block Controller | `blockController` | Retrocore's own ProDOS block device card, which a launch installs in slot 7 with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"`, or `diskBootRom` with no `diskController`, asks for the Disk II), or empty with `diskController: "blockController"` and no `diskImage` or `dos`. Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
+| Model I (with the Expansion Interface), III, 4, II, Kaypro II, Model 100/Tandy 102 | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
+| Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk is saved, journalled and undone as a disk is; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
+| Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
+| Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
+| CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 
 ## Media speed
 
@@ -126,7 +135,9 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 
 A tape drive has `transport` (`motor`, `mode`, `position`, `length`) instead of `head`, and block storage has
 `blocks` (`count`, `last`). A printer (`kind` `printer`) or serial port (`serialPort`) has `output` (`held`, the bytes
-waiting for a file, and `written`, those written to the one it has); its `media` is the file, null without one.
+waiting for a file, and `written`, those written to the one it has); its `media` is the file, null without one. A
+serial port with an input also has the `send` operation and `input` (`pending`, the characters waiting to go, and
+`refusal`, why it can take none as it is set up, so a `send` is refused, or null).
 
 Where a drive can tell, its `media` also has `contents`, what the media holds, and `warning`, why the machine
 cannot read it. The TRS-80 cassettes give both, for a tape recorded for the other Level's ROM; the Drives view marks
@@ -149,14 +160,15 @@ option, empty ones included. Each row names the devices on it, by id:
 
 | Machine | Rows |
 | --- | --- |
-| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 block storage when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
+| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
 | Apple III | `model`, `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
+| Color Computer | `model`, `cpu`, `rom`, `memory`, `video`, `cassette`, `cartridge` (the ROM CTS selects), `disk` (the disk controller, with its drives unless it is in a Multi-Pak), `serial` (the serial I/O port, and the RS-232 Pak's output unless it is in a Multi-Pak); with a Multi-Pak, `multiPak` (its switch and the slots SCS and CTS go to, as they are now) and `multiPakSlot1` to `multiPakSlot4`, each with its pak's devices (the disk controller's drives, or the RS-232 Pak's `rs232`) |
 
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
-without block storage) or II and II Plus slot (those, 3, and an empty 0) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
+without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
 other card yet.
@@ -190,7 +202,7 @@ for the session; the launch configuration is unchanged. The session sends the sa
 state changes: on each stop, and with the running frames while the machine runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
-slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockStorage`, or
+slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
 left out; a tape being recorded is its file, written blank as the recording starts, and goes back in to play. Rows with switches add `settings`, each row's by its id, such as
@@ -203,7 +215,7 @@ left out; a tape being recorded is its file, written blank as the recording star
 
 The extension saves it for each launch configuration and gives it back as the launch's `machineState`, which the
 host applies after building the machine from the other options: cards first, then media. A card that only the launch
-can install (block storage, or a Disk II with ROM dumps) stays as the launch made it, and a disk image that no longer
+can install (the Retrocore Block Controller, or a Disk II with ROM dumps) stays as the launch made it, and a disk image that no longer
 exists is reported in the Debug Console and skipped.
 
 `retro/device` acts on one device and returns the new list:
@@ -222,6 +234,11 @@ exists is reported in the Debug Console and skipped.
 { "id": "disk2", "action": "eject", "discard": true }
 { "id": "printer", "action": "record", "path": "listing.txt" }
 { "id": "printer", "action": "eject" }
+{ "id": "rs232", "action": "send", "text": "ATDT5551234\n" }
+{ "id": "rs232", "action": "send", "path": "message.txt", "asText": true }
+{ "id": "serial", "action": "send", "path": "program.bin" }
+{ "id": "rs232", "action": "stopSending" }
+{ "id": "rs232", "action": "watch", "watching": true }
 ```
 
 An action the device does not support is an error.
@@ -238,27 +255,47 @@ the warning on the device's row, and says the same things in a notification when
 restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a
 printer cannot be given a file, as there is nothing to send to it.
 
+A serial port's `send` queues characters for the machine to receive, after any already waiting, and answers `sent`, how
+many were queued, `skipped`, characters left out, and `pending`, how many now wait, beside the devices. `text` is typed
+or pasted text: CR LF, LF and CR each go as one CR, as a terminal's RETURN sends, and characters past `$FF` have no
+byte and are left out. A file at `path` goes as its bytes, or with `asText` as text, Latin-1, the same way; a file of
+more than a megabyte is refused. The characters go at the port's line rate as the machine runs, as the line at the far
+end would deliver them; how a port paces them is its machine's ([Coco.md](Coco.md#serial-ports) for the Color
+Computer's). `stopSending` forgets those not yet sent. A port that cannot take characters as it is set up refuses a
+`send` with its `refusal`. Off the machine a serial port takes nothing, as there is no machine to receive it.
+
+A serial port's `watch` with `watching` true has the host send what the port sends as `retro/serial` events, as a
+terminal shows it, beside its file or what it holds: `{ "id": "rs232", "data": "UkVBRFkN" }`, the bytes in base64,
+those sent since the last, as the frames run and when the machine stops. Up to 64 KB wait between events; past that,
+bytes are left out of the events, not the file. `watching` false stops them. Any serial port can be watched, whether
+or not it has an input.
+
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
 Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
-the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s and the Color
-Computer, TAP on the Altair, WAV on the Apple-1 and Model 100) with the answers a disk's save gives, a file written at
-the path since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed
-recording answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery
-journal keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same,
-and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes
-start; a save or a snapshot while it records takes the bytes those bits make so far, without stopping it.
+the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the
+Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
+file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
+since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
+answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery journal
+keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same, and says so
+in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
+a snapshot while it records takes the bytes those bits make so far, without stopping it.
 
 ### The default lock
 
-A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or
-any image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they
-came, which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection
-flag, a 2MG's locked flag, a JV3's or DMK's), and unlocked when its format stores none. Slot 7's device, and a disk a
-launch builds, still load locked. The machine's saved state keeps a drive's choice, where it differs from that, and the
-choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its lock, locking
-or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the session's; a format that keeps none forgets it, though the machine's
-state keeps the drive's choice; restoring that choice is no change to the disk. A tape keeps its own lock, as its
-deck plays or records it.
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, any
+image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
+which saves only as another file, or any image in a library `locations.json` marks read-only, into which nothing is
+written ([below](#libraries)). A disk from a library whose `library.retrocore` says `"loadLocked": true` loads locked
+too, as master disks would, though the library is not read-only and the machine can unlock it. Any other disk loads with
+the lock its image stores (a WOZ's write-protection flag, a 2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's
+header flags), and unlocked when its format stores none. A disk a launch builds still loads locked. The machine's saved
+state keeps a drive's choice, where it differs from that, and the choice wins; a disk put back from the recovery journal
+has the lock it had. For an image that keeps its lock, locking or unlocking the disk is a change to save, as a write is;
+a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that choice is no
+change to the disk. Slot 7's disk loaded locked before it took the default lock, so a saved machine from then that left
+it locked has no choice saved and now gives it its default lock. A tape keeps its own lock, as its deck plays or records
+it.
 
 ### Saving
 
@@ -274,15 +311,19 @@ the header, comment and creator data of the 2MG the disk was read from (a save t
 writes the lock as its locked flag. The TRS-80's and the Color Computer's floppies save to JV1, JV3, JVC, DMK or IMD:
 DMK holds everything, every ID, mark, density, CRC error and sector order, and a disk read from DMK saves back in its
 image's layout: a track whose sectors are still the image's keeps its gaps, ID offsets and fields it could not read,
-each sector written where it was, and any other track, or one that no longer reads back as the disk has it once written
-in place or grown to a longer track length, is laid out afresh (all of them, for a single-density-only image given a
-double-density sector); IMD holds a track of one density and sector size, writes `$F9` and `$FA` as deleted, and a disk
-read from IMD keeps its comment, each track's mode and maps, which sectors were compressed and the sectors with no data,
-so an unchanged disk saves byte for byte; JV1 holds single-density tracks of sectors 0-9 on one side, with `$FA` on
-track 17 and `$FB` elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a double-density mark
-other than `$FB` and `$F8`; JVC keeps the header it was read with, and holds tracks of that geometry in double density
-with `$FB`. On a TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as another format then comes
-from that image. A drive's `saveFormats` lists what it saves as. Other drives don't save yet.
+each sector written where it was, and any other track, or one that no longer reads back as the disk has it once
+written in place or grown to a longer track length, is laid out afresh (all of them, for a single-density-only image
+given a double-density sector); IMD holds a track of one density and sector size, writes `$F9` and `$FA` as deleted,
+and a disk read from IMD keeps its comment, each track's mode and maps, which sectors were compressed and the sectors
+with no data, so an unchanged disk saves byte for byte; a disk read from Teledisk (`.td0`), which is read only, saves
+only as another format; JV1 holds single-density tracks of sectors 0-9 on one side, with `$FA` on track 17 and `$FB`
+elsewhere; JV3 cannot hold a sector whose ID names another track or side, or a double-density mark other than `$FB`
+and `$F8`; JVC keeps the header it was read with, and holds tracks of that geometry in double density with `$FB`. On a
+TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as another format then comes from that
+image. A drive's `saveFormats` lists what it saves as. A recorder's `recordFormats`, when it records to fewer formats
+than it saves (the Model 100's records only to WAV), lists what Record offers; without it, Record offers what the
+drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
+images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Other drives don't save yet.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside
 the image and replaces the image with it, follows a link to its target, retries a file another program holds for a
@@ -303,7 +344,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or linked into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
@@ -311,19 +352,22 @@ mount now is refused, and `discards` lets go only of the mounts it lists, so a q
 went in never saves or lets go of the new one. A client that does not send `supportsRetrocoreMedia` has a changed disk's
 eject, insert or card removal refused with a message, as the safe default, and a save that did not save (`losses`,
 `conflict` or `readOnly`) is an error with what to send instead; `discard: true` lets every changed disk the action
-takes out go. A drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind`
-`image` with its `path`, or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read,
-`cache` for one under `RETROCORE_CACHE` or `file` for a file marked read-only, else null; and `stale`, true once the file changed or went since the disk matched
-it, with its `baseline` revision and the `current` one (null for no file). The host watches each image a disk came
-from, and sends `retro/devices` when one changes, even while the machine is stopped.
+takes out go. A drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind` `image`
+with its `path`, or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read, `cache` for
+one under `RETROCORE_CACHE`, `library` for one in a read-only library or linked into one when the disk was read or last
+saved, or once a save was refused for it, or `file` for a file marked read-only, else null; and `stale`, true once the
+file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no file).
+The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine is
+stopped.
 
 A disk can also leave its drive and come back. `revert` reads the disk's image again in its place, as an insert of
 the image would (a bad image leaves the disk), and answers `reverted`; a changed disk it replaced, or one an `eject` or
 `insert` let go of through `discards`, is kept, and the drive's `undo` (`{ id, label, format, why, when, changed }`)
 names it until `undo` with `medium` set to that id puts it back (answering `changed` first for a changed disk in the
-drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive, lists
-the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or `discard` names it with
-`ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in the drive does.
+drive, as an eject does) and answers `undone`. A drive the machine ejects disks from by itself, the 3.5 drive or the
+Lisa's floppy drive, lists the changed ones it ejected as `ejected`, each kept until a `save`, `insertAgain` or
+`discard` names it with `ejected` (a discard is kept for `undo` too); a save of one works as a save of the disk in
+the drive does.
 `differences` answers what the disk changed against its image as the file is now, as `{ unit, count, summary }` in
 the image's unit (`sector` for a `.dsk`, JV1 or JVC, with the tracks they are on; `block` for a block image or 2MG),
 or null for WOZ, DMK and JV3.
@@ -340,26 +384,203 @@ launch configuration a `recoveryId` of its own, and `retro/devices` says `recove
 one. A disk a launch built, such as a `dos` launch's, is not kept: the next launch builds it again. A disk put back
 from the journal says `kept: true` in its `media` while it is still changed.
 
+A launch's `machineFile` names a [machine file](backlog/MachineFiles.md#the-machine-file) (`.machine.retrocore`),
+relative to `workspaceFolder` when it is not a full path. The file gives the machine, its options, what it runs, its
+cards, settings and media (as `machineState` would), and its `id`, which is the `recoveryId`; `${workspaceFolder}`,
+`${userHome}` and `${env:NAME}` in it are put in as VS Code puts them in a launch. The launch adds the debugger's
+options, such as `stopOnEntry` or a `source`. A `machine` other than the file's, a `recoveryId` other than its id, or
+a `machineState` is refused. An option that shapes the machine other than the file does, such as a `sound` or
+`disks` the file does not give, wins for that launch only. Otherwise, once the machine's cards or media change,
+running or off, the host reads the file again and writes them into it, keeping its own words where they are the same,
+such as a path written with a variable, and a drive's entry whose image cannot be found now, as on another computer;
+running the machine changes nothing in it, and a file of a newer format is never written. The journal's
+`session.json` names the file. A project target's `machineFile` does the same for the target's launches, without the
+file's run: the target's build gives what runs, and where it puts an image in a drive, the file is left as it is.
+
+A drive's entry in a machine file refers to its image in one of three ways
+([MediaReferences.cs](../src/Retrocore.Hosting/MediaReferences.cs)). **In a library**: `{ "library": "Software", "path":
+"Apple II/dos33.dsk", "sha256": "…" }`, the library's name, the path inside it and the image's SHA-256. The libraries
+are each data folder's `Software` and the folders `locations.json`'s `libraries` names
+([MediaLibrary.cs](../src/Retrocore.Hosting/MediaLibrary.cs)), each named by its `library.retrocore`'s `name`, else the
+default data folder's `Software`, another data folder's by that data folder's name, and any other by its own folder's,
+or by its full path at a drive's root; two of one name are said, and the second is not used. So the machine works on a
+PC whose library is on another drive; a data folder shared between PCs that is the default on one and not on the other
+is named alike on both only when its `library.retrocore` names it. An image no longer at its path is looked for in its
+library by its hash, among the images with its extension whose bytes are on the PC (not in the cloud only) and not
+hidden or a system file, nor in a hidden or system folder, not past a symbolic link or junction: one found goes in the
+drive, and for a launch that writes the file its new path is written into it; several are named with the launch's
+problems, and none is chosen. **Relative**: to the machine's folder, as its own `Disks/Scratch.woz`, or within its git
+repository, `../disks/build.dsk`, so the folder or repository can be copied anywhere. **Absolute**: any other, which is
+one PC's. An image that cannot be found is said, and its drive is as the launch gives it; the file keeps the entry. When
+the machine puts an image in a drive, the file refers to it as its own when it is in the machine's folder, in a library
+when it is a file in one, relative when the two are in one git repository, and by its full path otherwise; and a save of
+an image in a library writes its new hash into the file, though nothing else changed. A machine saved from a launch's
+(**Save as Machine...**) refers to its images in the same ways.
+
+A machine file's unsaved media are also copied beside it, into its `Unsaved` folder
+([UnsavedMirror.cs](../src/Retrocore.Hosting/UnsavedMirror.cs)), so a backup or copy of the machine's folder has them:
+the snapshots its journal names, each named for its drive and image with its image's extension where the snapshot is an
+image file (`disk1 game.woz`), and `unsaved.json`, the journal's entries, each with its copy's SHA-256, the machine's
+id, the PC that wrote it, the journal's revision, the copy the journal came from, and each image's reference as the
+machine file would give it. The language server copies them when a host says a machine file's session ended
+(`retrocore/machines/mirror`, which the extension sends as the session ends unless its language server is turned off,
+showing why when the copy was left for a reason the person can act on), after the off machine changes the machine, and
+after a crashed session is recovered or discarded; Retrocore Desktop copies its machine's after a clean stop, a change
+while off, a recovery decision or a discard, when it shows another machine, and as it closes, which waits for the copy;
+only once the session ended cleanly, and never for a machine in a git repository, one whose folder holds another machine
+file, a quick start, or when `settings.json`'s `media.mirrorUnsaved` is false or the file cannot be read. A journal that
+keeps nothing leaves no `Unsaved` folder, or a copy that names nothing where there was one. On another PC that keeps no
+unsaved media of its own for the machine, or only those the copy came from, the launch, or the off machine, makes the
+journal from the copy once all its files have arrived as their hashes say, each image found by its reference, and the
+machine starts with its media changed; a copy of nothing lets that PC's go. Until a PC takes another PC's copy, it never
+replaces it, and one whose journal keeps unsaved media the copy did not come from says so; a copy taken is not copied
+back until the journal changes. A copy this PC wrote or took before it set the machine's journal aside as unreadable is
+kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or
+whose `unsaved.json` cannot be read.
+
 A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
 a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The
 disks that can be kept meanwhile are committed without waiting. A disk the machine ejects, as a program ejects a 3.5
 disk, is kept at once rather than at the next checkpoint. While a session keeps a journal, the `media` of each changed
-disk a checkpoint keeps (not slot 7's, which only a launch can put in its drive) has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
+disk a checkpoint keeps has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
 has), whether that snapshot was caught mid-write, and `behind` when the journal does not hold its changes and its
 checkpoints are failing (with the `problem`, such as a full disk) or more than two intervals late. The Drives view
 marks such a disk with a warning and says in its tooltip what is kept. A journal that cannot be written leaves its last
 commit standing, and the Debug Console says when it cannot be written and when it can again.
 
-A session that did not stop cleanly, as when its host was killed, leaves its journal marked so, and its process's
-lock on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, started, kept,
-disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's `name`), when the
-session started, when its disks were last kept, and their labels. `retrocore/recovery/resolve` takes `{ id, action }`:
-`recover` keeps the disks for the next launch and the machine while off and stops offering them; `discard` removes the
-journal and the snapshots it names. Either is refused while a session has the journal. Each journal listed also has a
-`revision`, and `retrocore/recovery/list` given `{ id }` answers for that journal alone, however its session ended; a
-discard given the `revision` it asked about lets nothing go and answers `{ outcome: "changed" }` once the journal has
-changed since, as when the machine ran again.
+A session that did not stop cleanly, as when its host was killed, leaves its journal marked so, and its process's lock
+on it gone. The language server's `retrocore/recovery/list` answers `{ journals: [{ id, name, machineFile, started,
+kept, disks }] }` for each such journal with disks: its recovery id, the machine's name (the launch's `name`), the
+machine file it was launched from or null, when the session started, when its disks were last kept, and their labels.
+`retrocore/recovery/resolve` takes `{ id, action }`: `recover` keeps the disks for the next launch and the machine while
+off and stops offering them; `discard` removes the journal and the snapshots it names. Either is refused while a session
+has the journal. Each journal listed also has a `revision`, and `retrocore/recovery/list` given `{ id }` answers for
+that journal alone, however its session ended; a discard given the `revision` it asked about lets nothing go and answers
+`{ outcome: "changed" }` once the journal has changed since, as when the machine ran again. A journal decided for that
+names its machine file is then copied into the machine's `Unsaved` folder, and the answer's `problem` says why it was
+not, when a person can act on it.
+
+### Libraries
+
+A library is a folder of images with a `library.retrocore` at its root, written atomically by
+[LibraryFile.cs](../src/Retrocore.Hosting/LibraryFile.cs): `format`, `name`, `id`, `loadLocked`, and `items`, the user's
+metadata for its images by each one's path inside the library, with the image's `sha256`; keys it does not know are
+kept. Each library is indexed in local data (`Libraries\`, [LibraryIndex.cs](../src/Retrocore.Hosting/LibraryIndex.cs))
+by each file's path, length and time, and a file is read only when it is new or its length or time changed, for its
+SHA-256 and what it says of itself ([ImageMetadata.cs](../src/Retrocore.Hosting/ImageMetadata.cs)): a WOZ's `META`
+title, subtitle, publisher, developer, year, side, the machines it runs on and the memory it needs (else its `INFO`
+chunk's), a 2MG's comment and creator, and a disk's file system and volume from its catalog (DOS 3.3 and 3.2, ProDOS and
+SOS, Pascal). A file whose bytes are in the cloud only, as OneDrive's files-on-demand keeps it, is listed and not read.
+Browsing a library reads its index and `library.retrocore`, never its unchanged images; an item's keys go over what the
+image says. The language server answers `retrocore/libraries/list` with the libraries
+([MediaLibraries.cs](../src/Retrocore.Hosting/MediaLibraries.cs)), each with its `name`, `id`, `root`, `readOnly`
+(marked so, or inside or linked into a library that is) and `loadLocked`, and `retrocore/libraries/images` with the
+images a drive takes (`formats`, the extensions without their dot) that a catalog machine runs (`machine`: an image that
+names machines must name it), from every library or one (`library`), with each image given once, in its innermost
+library: each with its `library`, `path`, `file`, `title` (its file's name without its extension when nothing gives
+one), the metadata's keys, `sha256` once read, and `inCloud`.
+
+A library `locations.json` marks `readOnly` has nothing written into it: its images load locked, a save over one or a
+save as a new image in it answers `readOnly` with the reason `library`, a recording into it is refused, and its index is
+in local data. That holds for every file under its folder, even one in a writable library inside it, and even when the
+library is not used because another has its name, and a save or recording through a link that leads into it is refused
+too; while `locations.json` cannot be read, which the libraries' list says, no library is known to be read-only. An
+image in libraries one inside another is in the innermost. A library whose `library.retrocore` says `"loadLocked": true`
+loads its disks locked. A save of an image in a writable library keeps its new hash in the library's item for it, when
+it has one: the item at its path, or else one with the hash it had whose own path names no file, as browsing finds a
+moved image's item; a note says when it cannot. A load, a save or a request for the libraries reads `locations.json`'s
+marks again whenever its length or time changed, and the libraries' `library.retrocore` files when they were last read
+more than a few seconds before. A drive's `readOnly` says what its disk's load or last save found, or `library` once a
+save is refused for one, until the disk is saved or read again.
+
+### The media history
+
+Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
+session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
+launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), after
+each save (`saved`), and as a launch rebuilds a disk the last run changed (`rebuilt`, below); a disk put back from the
+journal is first kept as `recovered`. A version is a manifest of 4 KB
+chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
+media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
+a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
+`missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
+path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
+adds to it.
+
+A disk a launch built (a `dos` launch's, or a project target's booted image) has the history of its drive in that
+machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it
+afresh and that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is
+kept again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the
+drive. The Debug Console says so, and the client is told by `retro/rebuilt`:
+
+```json
+{ "id": "disk1", "drive": "Drive 1", "built": "hello.s", "source": "C:\\work\\hello.s",
+  "version": "20261204T101530123-3f9c1a2b", "history": "0a2d58d5ab87da65119d8ddabc22dac6" }
+```
+
+`built` and `source` are the file it was built from: a `dos` launch's source or program, or a project target's image.
+Only the disks the launch built count; a disk or tape with no image put in later, or a tape a project target boots,
+is kept as `built` without this. The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's
+disk had changes; it is in History.", with **Save Disk As...**, which saves that `version` as `saveVersion` with a
+`path` does (by default beside the source, named for the last run, in the drive's first save format: for a Disk II,
+`hello-last-run.woz`), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no
+disks for its machines, so it has no such notice.
+
+Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
+month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
+in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
+image as loaded or saved; what must be kept past the target is reported as `over`.
+
+In VS Code the settings are `retrocore.media.history.enabled` and `size`, and they are also Retrocore's roaming
+`settings.json`'s `media.history`, which the extension keeps in step at the user level, both ways, against the value the
+two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's when
+its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at start, or
+one not yet in step when VS Code last closed), and the other is reported once. A workspace value applies in that
+workspace only and is never written to the file; a VS Code user value the setting cannot be is neither written to the
+file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
+everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
+`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
+server off the two are not kept in step. Retrocore Desktop reads `media.history` as it starts, and its Settings view's
+**History** and **History size** write it.
+
+A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
+to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
+`retrocore/machine/history`, with `configuration`, `machineState` and `arguments`, for a machine while off) takes:
+
+- `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
+  each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
+  missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
+  WOZ and DMK, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
+  `{ bytes, target, over }` for the whole history;
+- `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
+  differences }`, the text a document listing each track or block that differs;
+- `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
+  The launch takes the same settings as `mediaHistory`.
+
+`retro/device` acts on a version, named by its `version` id:
+
+```json
+{ "id": "disk2", "action": "restoreVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "saveVersion", "version": "20261204T101530123-3f9c1a2b", "path": "before-format.woz" }
+{ "id": "disk2", "action": "saveVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "pinVersion", "version": "20261204T101530123-3f9c1a2b", "pinned": true, "label": "before FORMAT" }
+{ "id": "disk2", "action": "deleteVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "history", "enabled": false, "clear": true }
+{ "id": "disk2", "action": "clearHistory" }
+```
+
+`restoreVersion` makes the drive's disk that version (Restore to Drive), changed against its image unless the version is
+the image as it is, and answers `restored`. Where the session keeps the disk's history, the disk it replaces is kept in
+the history first, and for `undo`, which puts it back without asking while the restored disk is unchanged; where it does
+not, as on a machine while off or with the disk's history off, a changed disk is asked about first, answering `changed`
+as an eject does, and a disk let go is kept for `undo` as a discard's is. `saveVersion` writes the version as `save`
+writes the disk, with the same answers: to `path` (Save As...), or without one over the disk's own image (Restore to
+Image), after which the disk is changed against the file. `pinVersion` pins or labels a version (an empty label removes
+it), `deleteVersion` deletes one, `history` sets the disk's own choice (`enabled` true or false, or null to follow the
+setting) and with `clear` empties its history, and `clearHistory` empties it. With its history off a disk keeps no
+versions, while the journal still keeps it, a save still keeps one backup and Undo still works.
 
 ## A machine that is off
 
@@ -375,45 +596,49 @@ session, built as a launch builds it and never run:
 Both answer as `retro/devices` does, with the new saved machine as `configuration`, and add `problems`: what of the
 saved machine could not be restored, such as a disk image that no longer exists. Nothing is kept between requests, so
 the saved machine the editor holds is all of an off machine's state, and launching with it as `machineState` boots
-the machine as it was described. A configuration with a `recoveryId` also has the disks its journal kept, put back as
+the machine as it was described. A configuration with a `machineFile` takes the machine, its cards and media from the
+file instead, with no `machineState`, and a change is written into the file, or `problems` says why it is not. A
+configuration with a `recoveryId` also has the disks its journal kept, put back as
 a launch puts them (unless a running session has the journal); a change goes through media's steps and answers as
 `retro/device` and `retro/hardware` do, so a kept disk saves there, and is asked about before an eject or insert takes
 it out, and the journal then drops a disk saved or let go. A launch image that is gone, of a disk the journal kept,
 leaves its drive empty for the kept disk where leaving it out does (an image in a list such as `disks`, a tape's, or
-an Apple II's floppy `diskImage`, which keeps its Disk II); the disk shows its image as deleted and saves as another
+an Apple II's `diskImage`, whose card stays, empty: the Retrocore Block Controller for a block image, unless
+`diskController: "diskII"`, or `diskBootRom` with no `diskController`, gave the image to the Disk II, which stays
+instead, as it does for a floppy); the disk shows its image as deleted and saves as another
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
-fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (slot 7's),
-an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
+fails the machine, as would a gone ROM: one the journal keeps nothing of, an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
 machine is built for each request. Game controllers are not opened while off; the game port's row says they are read
 while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and devices off as
 launched.
 
 ## The Machine and Drives views
 
-Retrocore has its own icon in the activity bar, a small computer, which opens two views.
+Retrocore has its own icon in the activity bar, a small computer, which opens three views: Machine, Drives and
+Machines.
 
 With no Retrocore session, the views show a machine that is off ([offMachine.ts](../extension/src/offMachine.ts)):
-the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) picks from Start
-Machine's last setup, the workspace's launch configurations and the catalog's machines. The language server
+the one last started, or the one **Switch Machine…** (`⇄` in the Machine view's title bar) or the Machines view picks:
+the starred machines and recent quick starts, the workspace's launch configurations and the catalog's machines. The language server
 describes it ([A machine that is off](#a-machine-that-is-off)) when either view comes into sight, so a closed
 sidebar builds nothing. Its header says `off` with a dark screen, and its cards and media change as a running
 machine's do, except that a tape cannot record and there is no changed disk to save.
 
 Its **Settings**, the first rows under it, are the catalog's choices for the machine
-([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry
-that leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes
-where the machine came from: Start Machine's setup (which **Start Last Machine** then starts), the launch.json
-configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut
-down to what differs from the machine its old settings give by themselves, so the new setting takes effect while
-the cards and media someone added stay on top of it; what no longer fits is reported. While running, the settings
-show the session's own values and do not change. Each change is saved as its
-launch configuration's saved machine, which its next launch restores; its `▶` starts it as it came (Start Machine's
-setup, the launch.json configuration, or the configuration itself). When a session ends, the views show its machine
-off, with what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine
-that cannot be built says why at the top of the Machine view. Before any machine has started, the Machine view's
-welcome text offers **Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and
-**Start Last Machine**.
+([machines.ts](../extension/src/machines.ts)), the ones **Start Machine → Options…** offers; a launch.json entry that
+leaves out its model is matched as the host reads it. While off, clicking one picks its value. The change goes where the
+machine came from: its machine file, or the one its launch runs (a setting the launch gives itself is refused, as it
+would win over the file, and a project target's launch of it takes none here), a setup the catalog gave, the launch.json
+configuration (written there, its variables kept), or the configuration itself. Before it, the saved machine is cut down
+to what differs from the machine its old settings give by themselves, so the new setting takes effect while the cards
+and media someone added stay on top of it; what no longer fits is reported. While running, the settings show the
+session's own values and do not change. Each change is saved in its machine file, or as its launch configuration's saved
+machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
+the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
+what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
+built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
+**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.
@@ -433,46 +658,83 @@ drive lists its state and metadata; hovering it says the image, whether it chang
 it was read, the lock and where the head is. The view's badge counts the disks changed and not yet saved to their
 images.
 
-A drive's inline buttons, icons with tooltips, insert media (an open dialog filtered to its formats) or record to a
-new tape in an empty drive; in a full one, the lock toggle, which shows the lock as it is ("Locked: click to let the
-machine write it"), **Save** for a changed disk, and eject. Its menu has **Save**, **Save As...**, **Insert...**,
-**Eject**, and **Lock** or **Unlock**. Save writes the disk's own image at once and says so in the status bar for five
-seconds, and asks only when something is off: a format that cannot hold all of the disk lists what it would lose and
-offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**; an image changed on disk since the disk was read says when, and
-offers **Overwrite**, keeping the file's changes as a backup, or **Save As...** (the row's button says it will ask); a
-read-only file offers **Save As...** or **Make Writable and Save**; an image in the cache, an image that can only be
-read, or a disk a launch built, offers **Save As...**, which is then the row's button. **Revert to Image** in the drive's menu, and in the
-prompt for an image changed on disk, reads the image again without asking, and a notification offers **Undo**,
-saying how many sectors or blocks were dropped; ejecting a changed disk, inserting over it or undoing over it asks
-**Save**, **Save As...** or **Discard**, saying what the machine changed, and a discard offers **Undo**. A changed
-disk's tooltip says what changed once the pointer is on it. A disk the machine ejected with changes stays under its
-drive as an **Ejected** row, with **Save**, **Insert Again** and **Discard**, until it is saved or let go. A session
-that ends with disks not saved says which, and that they are kept for the launch configuration's next launch, which puts them back in their drives still changed; its notice offers **Save All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save there) and **Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with **Recover**, **Review** and **Discard**. A slot's inline buttons in the
-Machine view add or
-remove cards. The Machine view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views,
-and its **...** menu resets a launch configuration's saved cards and media (**Retrocore: Reset Saved
-Machine...**). The views redraw at most ten times a second.
+A drive's inline buttons, icons with tooltips, insert media (the libraries' images the drive takes and a catalog machine
+runs, each once, in its innermost library, in a quick pick found by title, tag or folder, with **Open File...** first
+for an open dialog filtered to its formats; the pick shows at once, busy while the libraries are read, and the dialog
+opens in its place when no library has an image) or record to a new tape in an empty drive; in a full one, the lock
+toggle, which shows the lock as it is ("Locked: click to let the machine write it"), **Save** for a changed disk, and
+eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
+disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
+that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
+an image changed on disk since the disk was read says when, and offers **Overwrite**, keeping the file's changes as a
+backup, or **Save As...** (the row's button says it will ask); a read-only file offers **Save As...** or **Make Writable
+and Save**; an image in the cache or a read-only library, an image that can only be read, or a disk a launch built,
+offers **Save As...**, which is then the row's button. For a machine file, but for a recent quick start, **Save As...**
+starts in the machine's `Disks` folder, or `Tapes` for a tape, and recording a tape in its `Tapes` folder; the folder is
+made for the dialog, and removed after when it is still empty and the file chosen is not in it. A machine file with no
+language server, or a launch's relative one with no folder, starts Save As... beside its image, and a recording where
+the dialog would. **Revert to Image** in the drive's menu, and in the prompt for an image changed on disk, reads the
+image again without asking, and a notification offers **Undo**, saying how many sectors or blocks were dropped; ejecting
+a changed disk, inserting over it or undoing over it asks **Save**, **Save As...** or **Discard**, saying what the
+machine changed, and a discard offers **Undo**. A changed disk's tooltip says what changed once the pointer is on it. A
+disk the machine ejected with changes stays under its drive as an **Ejected** row, with **Save**, **Insert Again** and
+**Discard**, until it is saved or let go. A session that ends with disks not saved says which, and that they are kept
+for the launch configuration's next launch, which puts them back in their drives still changed; its notice offers **Save
+All**, **Review** (the machine while off, whose drives show them as kept from the last run, to save there) and
+**Discard**. As the extension starts, a session of the workspace's that did not stop cleanly is offered with
+**Recover**, **Review** and **Discard**. A slot's inline buttons in the Machine view add or remove cards. The Machine
+view's title bar opens memory (**Retrocore: Open Memory...**) and refreshes both views, and its **...** menu resets a
+launch configuration's saved cards and media (**Retrocore: Reset Saved Machine...**) and keeps the machine shown as a
+machine file (**Save as Machine...**). The views redraw at most ten times a second.
 
-The **Favorites** view ([favorites.ts](../extension/src/favorites.ts), the favorite itself in
-[favorite.ts](../extension/src/favorite.ts)) lists the `retrocore.favorites` setting: in user settings, and the
-workspace's, grouped under **User** and **Workspace** when both have some. A favorite is a Start Machine setup (the
-catalog machine, its settings that differ from their defaults, and what it runs) with a name, a description and the
-saved machine; a launch.json machine is kept as the setup it amounts to, so launch options Start Machine cannot set
-are not. Loading one sets it up off under its own name, which names its launch configuration and saved machine, with
-its saved machine as that one's; starting one loads it and boots it through Start Machine, so **Start Last Machine**
-repeats it. A name is one favorite across user and workspace settings, as it names the favorite's launch configuration and
-saved machine; one with no saved machine loads as its launch gives it, dropping edits made to it since. Changes to an
-off machine run one at a time, each from the saved machine the one before left. In user settings a favorite's paths
-are kept as they are; in the workspace's, paths inside the workspace
-are written as `${workspaceFolder}/...`, and moving a favorite between the two converts them.
+The **Machines** view ([machineFiles.ts](../extension/src/machineFiles.ts), the entry in
+[machineEntry.ts](../extension/src/machineEntry.ts)) lists the machine files the language server's machine library
+gives (`retrocore/machines/list`, [MachineLibrary.cs](../src/Retrocore.Hosting/MachineLibrary.cs)): under
+**Starred**, the ones whose ids `settings.json`'s `machines.starred` lists; under each data folder, its `Machines`;
+under **Workspace**, the workspace's `*.machine.retrocore` files that VS Code's file search finds; and under
+**Recent**, the quick starts in local data's `Recent\`, newest first. Clicking one sets it up off, its file's
+launch the off machine's configuration; its ▶ starts it, and a start moves a quick start first among the recent
+ones (`used`). **Start Machine** makes each machine it starts a quick start (`create` with `recent`) and launches its
+file, and lists the starred machines and five recent ones before the catalog; **Start Last Machine** starts the
+machine file started last, else the newest. Off, a change to the cards and media is written into the file, as a machine file's launch writes it, and a
+setting is written to its options through `update`, keeping the cards and media that differ from what the setup
+gives (`changesFrom`). The machine library keeps the last ten quick starts, and besides them any whose journal keeps
+anything.
 
-The Machine view's heart, on the machine's row, says whether the machine shown is a favorite. The machine is one when
-it was loaded from one (its name is the favorite's) or was saved as one (the extension links the launch
-configuration's name to the favorite's). Its heart is empty when it is not one, and clicking it saves the machine at
-once under its machine's name, numbered if taken, and links it. Filled, the favorite matches the machine as it is
-now, and clicking it reveals the favorite in the Favorites view. Broken, it differs, in its settings, what it runs,
-its cards, or its disks and tapes (`differences` in favorite.ts, which ignores empty slots and drives), and clicking
-it updates the favorite. The machine's tooltip names the favorite and what differs.
+**Save as Machine...** keeps the machine shown: a quick start moves into the default data folder under the name given
+(`keep`), its id and so its journal with it; another machine, a launch configuration's or a setup's, is made a machine
+file there with its setup and its cards and media (`create`). A launch.json machine asks whether its entry should launch
+the file from then on: yes keeps beside `machineFile` what the file has no place for, such as how it debugs and its own
+ROMs or files (which the host takes as overrides), and gives the file the configuration's recovery id, so the disks its
+journal keeps go with it; no leaves the entry and gives the file an id of its own, as a setup's or another
+configuration's machine gets, since they keep launching with theirs. A project target's machine names its file in its
+project instead. A quick start's stop notice, when its disks are not saved, offers Save as Machine... too. **New
+Machine...** makes a catalog machine in the default data folder. Renaming, describing and the star go through `update`
+and `star`; **Remove** moves the machine's folder, when it is its own, or its file to the trash, and asks before
+deleting it outright where there is no trash; a folder that holds another machine file is not its own. A running machine
+is not renamed or removed.
+
+The Machine view's star, on the machine's row, stars the machine shown, or unstars it. A machine that is not a
+machine file yet is saved as one first, as Save as Machine... saves it. As the extension starts, a crashed machine
+file's journal is offered by the `machineFile` its `session.json` names, when the file still has its id, whichever
+workspace launched it; a file kept or renamed since is found where this workspace last saw it, and in another
+workspace, only once it is started again.
+
+Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
+the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
+file, as Windows reads a machine file's extension from its last dot; one that is not a machine file, as a library's
+`library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
+local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
+make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
+with **Show It** and **Discard**. Off, a setting is written into the file's options and the cards and media into its
+state, as the extension's off machine writes them. Its pane's **Machines** section lists what the Machines view lists
+but the workspace's files: **Starred**, each data folder's `Machines` and **Recent**, each with its star; clicking one
+shows it, and its menu has **Show This Machine** and, for a quick start, **Save as Machine...**, which moves it into the
+default data folder under the name given (`keep`); the one shown is moved only while off. A machine left for another,
+running or not, is kept in its file as it is first. Save As and a tape's Record start in a machine file's `Disks` or
+`Tapes` folder, other than a quick start's, as the extension's do. The section's title bar has **Open Machine File...**
+and **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The
+machine's row has the star, as the Machine view's does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

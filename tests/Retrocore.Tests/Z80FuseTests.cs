@@ -88,7 +88,7 @@ public class Z80FuseTests
 
             if (kind is not null) { accesses.Add($"{kind} {cycle.Address:x4} {cycle.Value:x2}"); }
         }
-        while (!cpu.IsInstructionBoundary || ((int)cpu.CycleCount < target && !cpu.IsHalted));
+        while (!cpu.IsInstructionBoundary || ((int)cpu.CycleCount < target && !cpu.IsWaiting));
 
         // The expected events are indented; contention (MC, PC) is FUSE's machine, not the CPU.
         List<string> events = [];
@@ -121,7 +121,7 @@ public class Z80FuseTests
             ("HL'", actual.AlternateHL, wanted.AlternateHL), ("IX", actual.IX, wanted.IX), ("IY", actual.IY, wanted.IY),
             ("SP", actual.SP, wanted.SP), ("PC", actual.PC, wanted.PC), ("I", actual.I, wanted.I), ("R", actual.R, wanted.R),
             ("IFF1", actual.Iff1 ? 1 : 0, wanted.Iff1 ? 1 : 0), ("IFF2", actual.Iff2 ? 1 : 0, wanted.Iff2 ? 1 : 0),
-            ("IM", actual.InterruptMode, wanted.InterruptMode), ("halted", cpu.IsHalted ? 1 : 0, wantedHalted ? 1 : 0),
+            ("IM", actual.InterruptMode, wanted.InterruptMode), ("halted", cpu.IsWaiting ? 1 : 0, wantedHalted ? 1 : 0),
             ("T-states", (int)cpu.CycleCount, cycles)
         ];
 

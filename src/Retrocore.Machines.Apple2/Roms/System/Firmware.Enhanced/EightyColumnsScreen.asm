@@ -52,8 +52,8 @@ SCROLL_UP = 1
 ;; Also: SCROLL1 (IIEROM82), SCROLLIT (IIETRM85)
 .proc Scroll
 
-;; The direction, kept in <EightyColumns::SavedTextBase>, which the scroll borrows.
-ScrollDirection = EightyColumns::SavedTextBase
+    ;; The direction, kept in <EightyColumns::SavedTextBase>, which the scroll borrows.
+    ScrollDirection = EightyColumns::SavedTextBase
 
     txa
     pha
@@ -73,9 +73,9 @@ ScrollDirection = EightyColumns::SavedTextBase
     bcc OddLeft
     bit OverflowByte
 
-;; The half width is one less when the left edge and the width are both even.
-;; Also: CHKRT (IIETRM85)
-OddLeft:
+    ;; The half width is one less when the left edge and the width are both even.
+    ;; Also: CHKRT (IIETRM85)
+    OddLeft:
     rol a
     eor WindowWidth
     lsr a
@@ -83,15 +83,16 @@ OddLeft:
     bcs SetWidth
     dex
 
-;; Also: GETST (IIETRM85)
-SetWidth:
+    ;; Also: GETST (IIETRM85)
+    SetWidth:
     stx WindowWidth
     lda Columns80State
 
-;; Keeps the flags for each line: negative = 80 columns, and in 80 columns overflow = an odd left edge and carry = an
-;; odd left edge plus width. Then the first line copied into: the window's top going up, its bottom line going down.
-;; Also: GETST1 (IIETRM85)
-Direction:
+    ;; Keeps the flags for each line: negative = 80 columns, and in 80 columns overflow = an odd left edge and carry =
+    ;; an odd left edge plus width. Then the first line copied into: the window's top going up, its bottom line going
+    ;; down.
+    ;; Also: GETST1 (IIETRM85)
+    Direction:
     php
     ldx WindowTop
     tya
@@ -99,14 +100,14 @@ Direction:
     ldx WindowBottom
     dex
 
-;; Also: SETDBAS (IIETRM85)
-FirstLine:
+    ;; Also: SETDBAS (IIETRM85)
+    FirstLine:
     txa
     jsr LineBase::Row
 
-;; The line just computed is the next one copied into.
-;; Also: SCRLIN (IIETRM85)
-NextLine:
+    ;; The line just computed is the next one copied into.
+    ;; Also: SCRLIN (IIETRM85)
+    NextLine:
     lda TextBase
     sta ScrollBase
     lda TextBaseHigh
@@ -119,9 +120,9 @@ NextLine:
     cpx WindowBottom
     bcs Finish
 
-;; The line copied from.
-;; Also: SETSRC (IIETRM85)
-SourceLine:
+    ;; The line copied from.
+    ;; Also: SETSRC (IIETRM85)
+    SourceLine:
     txa
     jsr LineBase::Row
     ldy WindowWidth
@@ -134,50 +135,50 @@ SourceLine:
     tya
     beq AuxColumn0
 
-;; Also: SCRLEVEN (IIETRM85)
-CopyAux:
+    ;; Also: SCRLEVEN (IIETRM85)
+    CopyAux:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bne CopyAux
 
-;; Byte 0 of the auxiliary half, which is outside the window when its left edge is odd.
-;; Also: SCRLFT (IIETRM85)
-AuxColumn0:
+    ;; Byte 0 of the auxiliary half, which is outside the window when its left edge is odd.
+    ;; Also: SCRLFT (IIETRM85)
+    AuxColumn0:
     bvs MainHalf
     lda (TextBase),y
     sta (ScrollBase),y
 
-;; Then the main half, one byte shorter when the left edge plus the width is odd.
-;; Also: SKPLFT (IIETRM85)
-MainHalf:
+    ;; Then the main half, one byte shorter when the left edge plus the width is odd.
+    ;; Also: SKPLFT (IIETRM85)
+    MainHalf:
     lda Page2Off
     ldy WindowWidth
     bcs NextMain
 
-;; The main half's bytes.
-;; Also: SCRLODD (IIETRM85)
-CopyMain:
+    ;; The main half's bytes.
+    ;; Also: SCRLODD (IIETRM85)
+    CopyMain:
     lda (TextBase),y
     sta (ScrollBase),y
 
-;; The next byte of the main half.
-;; Also: SKPRT (IIETRM85)
-NextMain:
+    ;; The next byte of the main half.
+    ;; Also: SKPRT (IIETRM85)
+    NextMain:
     dey
     bpl CopyMain
     bmi NextLine                    ; always
 
-;; Down: the line above, until the window's top.
-;; Also: SCRLDN (IIETRM85)
-Down:
+    ;; Down: the line above, until the window's top.
+    ;; Also: SCRLDN (IIETRM85)
+    Down:
     dex
     cpx WindowTop
     bpl SourceLine
 
-;; The width back, the empty line cleared, the cursor line's base, and X back.
-;; Also: SCRLL3 (IIETRM85)
-Finish:
+    ;; The width back, the empty line cleared, the cursor line's base, and X back.
+    ;; Also: SCRLL3 (IIETRM85)
+    Finish:
     plp
     pla
     sta WindowWidth
@@ -197,14 +198,14 @@ Finish:
     pha
     bpl CheckLine                   ; always: the line is 0-23
 
-;; One line below.
-;; Also: X_VTLOOP (IIEROM82, IIETRM85)
-NextLine:
+    ;; One line below.
+    ;; Also: X_VTLOOP (IIEROM82, IIETRM85)
+    NextLine:
     jsr LineBase::Row
     jsr ClearLine
 
-;; Also: X_VTNEXT (IIEROM82, IIETRM85)
-CheckLine:
+    ;; Also: X_VTNEXT (IIEROM82, IIETRM85)
+    CheckLine:
     inc CV
     lda CV
     cmp WindowBottom
@@ -260,10 +261,10 @@ CheckLine:
     bit Columns80State
     bmi Fill80
 
-;; Stores the blank in A from column Y to the window's right edge, in 40 columns.
-;; In: A = the blank, Y = the column
-;; Also: CLR40 (IIETRM85)
-Store40:
+    ;; Stores the blank in A from column Y to the window's right edge, in 40 columns.
+    ;; In: A = the blank, Y = the column
+    ;; Also: CLR40 (IIETRM85)
+    Store40:
     sta (TextBase),y
     iny
     cpy WindowWidth
@@ -310,7 +311,7 @@ Store40:
 ;;     keeps A
 ;; Also: FILL80 (UNKN), CLR80 (IIETRM85)
 .proc Fill80
-.assert * = $CCBD, "Fill80 must stay at $CCBD."
+    .assert * = $CCBD, "Fill80 must stay at $CCBD."
     stx ScrollBase
 
     ; X counts the columns up to 0, and Y is the first column's byte.
@@ -333,30 +334,30 @@ Store40:
     bpl Start
     iny
 
-;; Also: CLR0 (IIETRM85)
-Start:
+    ;; Also: CLR0 (IIETRM85)
+    Start:
     pla
     bcs Main
 
-;; Stores in an auxiliary byte, then in the main byte after it.
-;; In: A = the character, Y = the byte, X = minus the columns to store, ScrollBase = X to put back
-;; Also: CLR2 (IIETRM85)
-Aux:
+    ;; Stores in an auxiliary byte, then in the main byte after it.
+    ;; In: A = the character, Y = the byte, X = minus the columns to store, ScrollBase = X to put back
+    ;; Also: CLR2 (IIETRM85)
+    Aux:
     bit Page2On
     sta (TextBase),y
     bit Page2Off
     inx
     beq Done
 
-;; Also: CLR1 (IIETRM85)
-Main:
+    ;; Also: CLR1 (IIETRM85)
+    Main:
     sta (TextBase),y
     iny
     inx
     bne Aux
 
-;; X back.
-Done:
+    ;; X back.
+    Done:
     ldx ScrollBase
     sec
     rts
@@ -375,9 +376,9 @@ Done:
     lda EightyColumns::Mode
     bmi SetWindowTop::Done
 
-;; Converts the screen to 40 columns if 80 columns are on, whether or not the Pascal protocol is active.
-;; Also: X_DC1A (IIETRM85)
-Convert:
+    ;; Converts the screen to 40 columns if 80 columns are on, whether or not the Pascal protocol is active.
+    ;; Also: X_DC1A (IIETRM85)
+    Convert:
     jsr SetWindowTop
     bit Columns80State
     bpl FinishColumns
@@ -414,9 +415,9 @@ Convert:
     bcc StoreColumn
     lda #COLUMNS_40 - 1
 
-;; The column, for the firmware and the Monitor.
-;; Also: X_DC1C (IIETRM85)
-StoreColumn:
+    ;; The column, for the firmware and the Monitor.
+    ;; Also: X_DC1C (IIETRM85)
+    StoreColumn:
     sta EightyColumns::CursorColumn
     sta CursorColumn
     lda CV
@@ -446,14 +447,14 @@ StoreColumn:
     bmi StoreTop
     lda #MIXED_TEXT_TOP
 
-;; Stores the top line.
-;; Also: DO40A (IIETRM85)
-StoreTop:
+    ;; Stores the top line.
+    ;; Also: DO40A (IIETRM85)
+    StoreTop:
     sta WindowTop
 
-;; The return <Columns40> and <Columns80> share.
-;; Also: X_DC1RTS (IIEROM82, IIETRM85)
-Done:
+    ;; The return <Columns40> and <Columns80> share.
+    ;; Also: X_DC1RTS (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -475,10 +476,10 @@ Done:
     lda EightyColumns::Mode
     and #MODE_MOUSETEXT_OFF ^ $FF
 
-;; Stores A as the mode.
-;; In: A = the mode
-;; Also: SMOUSE (IIETRM85)
-StoreMode:
+    ;; Stores A as the mode.
+    ;; In: A = the mode
+    ;; Also: SMOUSE (IIETRM85)
+    StoreMode:
     sta EightyColumns::Mode
     rts
 .endproc
@@ -496,10 +497,10 @@ StoreMode:
     jsr QuitFirmware
     jsr SetOutputHook
 
-;; Sets the input hook to the Monitor's <KeyboardIn>.
-;; Keeps: X, Y
-;; Also: SETKEYIN (IIETRM85)
-SetInputHook:
+    ;; Sets the input hook to the Monitor's <KeyboardIn>.
+    ;; Keeps: X, Y
+    ;; Also: SETKEYIN (IIETRM85)
+    SetInputHook:
     lda #>KeyboardIn
     sta InputHookHigh
     lda #<KeyboardIn
@@ -518,9 +519,9 @@ SetInputHook:
     lda #<ScreenOut
     sta OutputHook
 
-;; The return <Quit> branches to in the Pascal protocol.
-;; Also: SKRTS (IIETRM85)
-Done:
+    ;; The return <Quit> branches to in the Pascal protocol.
+    ;; Also: SKRTS (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -533,7 +534,7 @@ Done:
 ;; Keeps: X, Y
 ;; Also: FULLWND (UNKN), FULL40 (IIETRM85)
 .proc FullWindow40
-.assert * = $CD6D, "FullWindow40 must stay at $CD6D."
+    .assert * = $CD6D, "FullWindow40 must stay at $CD6D."
     lda #COLUMNS_40
     bne FullWindow80::Store         ; always
 .endproc
@@ -547,13 +548,13 @@ Done:
 ;;   Store = sets the window A columns wide: <FullWindow40> enters here
 ;; Also: FULL80 (IIEROM82, IIETRM85)
 .proc FullWindow80
-.assert * = $CD71, "FullWindow80 must stay at $CD71."
+    .assert * = $CD71, "FullWindow80 must stay at $CD71."
     lda #COLUMNS_80
 
-;; Sets the window A columns wide, 24 lines, from the top left.
-;; In: A = the width
-;; Also: SAVWDTH (IIETRM85)
-Store:
+    ;; Sets the window A columns wide, 24 lines, from the top left.
+    ;; In: A = the width
+    ;; Also: SAVWDTH (IIETRM85)
+    Store:
     sta WindowWidth
     lda #SCREEN_LINES
     sta WindowBottom
@@ -570,14 +571,14 @@ Store:
 ;; Keeps: X
 ;; Also: QUIT (IIEROM82, IIETRM85), OFF80 (UNKN)
 .proc QuitFirmware
-.assert * = $CD80, "QuitFirmware must stay at $CD80."
+    .assert * = $CD80, "QuitFirmware must stay at $CD80."
     bit Columns80State
     bpl Off
     jsr Control::Columns40::Convert
 
-;; The primary character set, and the firmware off.
-;; Also: QUIT2 (IIETRM85)
-Off:
+    ;; The primary character set, and the firmware off.
+    ;; Also: QUIT2 (IIETRM85)
+    Off:
     sta AlternateCharactersOff
     lda #MODE_INACTIVE
     sta EightyColumns::Mode
@@ -602,23 +603,23 @@ Column = ScrollBase
     ldx #LAST_LINE
     sta Store80On
 
-;; Also: SCR40 (IIEROM82), SCR1 (IIETRM85)
-NextLine:
+    ;; Also: SCR40 (IIEROM82), SCR1 (IIETRM85)
+    NextLine:
     txa
     jsr RowBase
     ldy #COLUMNS_40 - 1
 
-;; Column Y's byte is at Y/2: an even column's in auxiliary memory.
-;; Also: SCR2 (IIETRM85)
-NextColumn:
+    ;; Column Y's byte is at Y/2: an even column's in auxiliary memory.
+    ;; Also: SCR2 (IIETRM85)
+    NextColumn:
     sty Column
     tya
     lsr a
     bcs Main
     bit Page2On
 
-;; Also: SCR3 (IIETRM85)
-Main:
+    ;; Also: SCR3 (IIETRM85)
+    Main:
     tay
     lda (TextBase),y
     bit Page2Off
@@ -631,9 +632,9 @@ Main:
     cpx WindowTop
     bcs NextLine
 
-;; Turns 80STORE and 80 columns off, then goes to <Finish>.
-;; Also: SCR40RET (IIEROM82), SCR4 (IIETRM85)
-Done:
+    ;; Turns 80STORE and 80 columns off, then goes to <Finish>.
+    ;; Also: SCR40RET (IIEROM82), SCR4 (IIETRM85)
+    Done:
     sta Store80Off
     sta Columns80Off
     jmp Finish
@@ -650,16 +651,16 @@ Done:
     pha
     ldx #LAST_LINE
 
-;; Also: SCR80 (IIEROM82), SCR5 (IIETRM85)
-NextLine:
+    ;; Also: SCR80 (IIEROM82), SCR5 (IIETRM85)
+    NextLine:
     txa
     jsr RowBase
     ldy #0
     sta Store80On
 
-;; Column Y goes to byte Y/2: an even column's in auxiliary memory.
-;; Also: SCR6 (IIETRM85)
-NextColumn:
+    ;; Column Y goes to byte Y/2: an even column's in auxiliary memory.
+    ;; Also: SCR6 (IIETRM85)
+    NextColumn:
     lda (TextBase),y
     sty Column                      ; SCR8 in Apple's listing
     pha
@@ -668,8 +669,8 @@ NextColumn:
     bcs Main
     sta Page2On
 
-;; Also: SCR7 (IIETRM85)
-Main:
+    ;; Also: SCR7 (IIETRM85)
+    Main:
     tay
     pla
     sta (TextBase),y
@@ -684,9 +685,9 @@ Main:
     cpx WindowTop
     bcs NextLine
 
-;; Turns 80 columns on.
-;; Also: SCR80RET (IIEROM82), SCR9 (IIETRM85)
-Done:
+    ;; Turns 80 columns on.
+    ;; Also: SCR80RET (IIEROM82), SCR9 (IIETRM85)
+    Done:
     sta Columns80On
     ; Falls into Finish.
 .endproc

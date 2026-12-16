@@ -75,8 +75,8 @@ public class EnumStorageTests
     public void DensePayloadsDoNotRegressTheirStorageSize()
     {
         Unsafe.SizeOf<OpCode>().Should().Be(3 * sizeof(byte));
-        Unsafe.SizeOf<DisassemblyReference>().Should().Be(3 * sizeof(ushort));
-        Unsafe.SizeOf<DisassembledInstruction>().Should().BeLessThanOrEqualTo(3 * sizeof(uint));
+        Unsafe.SizeOf<DisassemblyReference>().Should().Be(2 * sizeof(uint));
+        Unsafe.SizeOf<DisassembledInstruction>().Should().Be(5 * sizeof(uint));
         Unsafe.SizeOf<ProcessorCycle>().Should().BeLessThanOrEqualTo(2 * sizeof(ulong));
     }
 

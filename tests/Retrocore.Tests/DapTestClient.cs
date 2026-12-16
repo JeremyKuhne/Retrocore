@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text;
@@ -35,6 +36,11 @@ internal sealed class DapTestClient : DisposableBase
     private readonly BlockingCollection<JsonObject> _responses = [];
     private readonly BlockingCollection<JsonObject> _events = [];
     private int _sequence;
+
+    /// <summary>
+    ///  Gets the session, whose settings a test may change before it sends requests.
+    /// </summary>
+    internal DebugSession Session => _session;
 
     /// <summary>
     ///  Starts a session and the thread that reads its messages.

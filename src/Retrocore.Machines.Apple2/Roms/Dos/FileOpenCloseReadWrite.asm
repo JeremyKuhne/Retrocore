@@ -66,9 +66,9 @@ NO_DATA_SECTOR = $FF
     bne StoreRecordLength
     inx
 
-;; Stores the record length.
-;; Also: F02 (DOS33, DOS31)
-StoreRecordLength:
+    ;; Stores the record length.
+    ;; Also: F02 (DOS33, DOS31)
+    StoreRecordLength:
     sta FileControlBlock::RecordLength
     stx FileControlBlock::RecordLength + 1
 
@@ -91,14 +91,14 @@ StoreRecordLength:
     bne ToFileNotFound
     jmp LanguageNotAvailable
 
-;; Goes on to <FileNotFound>.
-;; Also: F02A (DOS33)
-ToFileNotFound:
+    ;; Goes on to <FileNotFound>.
+    ;; Also: F02A (DOS33)
+    ToFileNotFound:
     jmp FileNotFound
 
-;; Creates the file: one sector, for its track/sector list, which becomes its first and current list.
-;; Also: F02B (DOS33)
-Create:
+    ;; Creates the file: one sector, for its track/sector list, which becomes its first and current list.
+    ;; Also: F02B (DOS33)
+    Create:
     lda #0
     sta CatalogBuffer::Entries + CatalogEntry::LENGTH + 1,x
     lda #1
@@ -127,9 +127,9 @@ Create:
     lda #ERROR_FILE_NOT_FOUND
     sta DosFileParameters::ReturnCode
 
-;; Copies what the entry says about the file into the work area, then reads the first track/sector list.
-;; Also: F03 (DOS33, DOS31)
-CopyEntry:
+    ;; Copies what the entry says about the file into the work area, then reads the first track/sector list.
+    ;; Also: F03 (DOS33, DOS31)
+    CopyEntry:
     lda CatalogBuffer::Entries + CatalogEntry::LIST_TRACK,x
     sta FileControlBlock::FirstListTrack
     lda CatalogBuffer::Entries + CatalogEntry::LIST_SECTOR,x
@@ -171,9 +171,9 @@ CopyEntry:
     lda #0
     tax
 
-;; Clears the work area, a byte at a time.
-;; Also: F01 (DOS33, DOS31)
-ClearByte:
+    ;; Clears the work area, a byte at a time.
+    ;; Also: F01 (DOS33, DOS31)
+    ClearByte:
     sta FileControlBlock,x
     inx
     cpx #FILE_CONTROL_SIZE
@@ -192,9 +192,9 @@ ClearByte:
     asl a
     tax
 
-;; Stores the slot times 16. Nothing refers to Apple's label.
-;; Also: F01A (DOS33, DOS31)
-StoreSlot:
+    ;; Stores the slot times 16. Nothing refers to Apple's label.
+    ;; Also: F01A (DOS33, DOS31)
+    StoreSlot:
     stx FileControlBlock::SlotTimes16
     lda #VTOC_TRACK
     sta FileControlBlock::VtocTrack
@@ -227,9 +227,9 @@ StoreSlot:
     lda #0
     clc
 
-;; Reads the next catalog sector, counting down to the entry's.
-;; Also: FC1 (DOS33, DOS31)
-FindEntrySector:
+    ;; Reads the next catalog sector, counting down to the entry's.
+    ;; Also: FC1 (DOS33, DOS31)
+    FindEntrySector:
     jsr ReadCatalogSector
     sec
     dec FileControlBlock::EntryCatalogSector
@@ -243,9 +243,9 @@ FindEntrySector:
     sta CatalogBuffer::Entries + CatalogEntry::LENGTH + 1,x
     jsr WriteCatalogSector
 
-;; Succeeds.
-;; Also: FC2 (DOS33, DOS31)
-Done:
+    ;; Succeeds.
+    ;; Also: FC2 (DOS33, DOS31)
+    Done:
     jmp Succeed
 .endproc
 
@@ -401,9 +401,9 @@ ToFileLocked:
     pla
     rts
 
-;; Goes on to <EndOfData>.
-;; Also: EOFIN (DOS33, DOS31)
-ToEndOfData:
+    ;; Goes on to <EndOfData>.
+    ;; Also: EOFIN (DOS33, DOS31)
+    ToEndOfData:
     jmp EndOfData
 .endproc
 
@@ -472,9 +472,9 @@ ToEndOfData:
     pha
     jsr LocateNextByte
 
-;; Stores the byte. Nothing refers to Apple's label.
-;; Also: PB0 (DOS33, DOS31)
-StoreByte:
+    ;; Stores the byte. Nothing refers to Apple's label.
+    ;; Also: PB0 (DOS33, DOS31)
+    StoreByte:
     pla
     sta (FilePointer),y
 

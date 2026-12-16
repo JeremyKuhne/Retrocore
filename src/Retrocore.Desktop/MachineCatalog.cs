@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -63,6 +64,28 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_model100Sound = new("sound", "Sound",
         [new("On", "speaker", "The piezo buzzer, from port B or the 81C55's timer"), new("Off", "off")], "speaker");
 
+    private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
+        [new("On", "speaker", "The keyboard VIA's CB2 tone, at its PB1-PB3 volume"), new("Off", "off")], "speaker");
+
+    // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
+    private static readonly MachineChoice s_colecoVideo = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set"),
+        new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set"),
+    ], "ntsc");
+
+    private static readonly MachineChoice s_colecoExpansion = new("superGameModule", "Expansion",
+    [
+        new("None", Value: false),
+        new("Super Game Module", Value: true, "32K more RAM and an AY-3-8910, for the games written for it"),
+    ], Default: false);
+
+    private static readonly MachineChoice s_colecoSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
+    private static readonly MachineChoice s_adamSound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -85,6 +108,22 @@ internal static class MachineCatalog
 
     private static readonly MachineChoice s_vic20Sound = new("sound", "Sound",
         [new("On", "speaker", "The VIC's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
+    // The 64's video standard, which picks the VIC-II and the clock, its SID, and its sound.
+    private static readonly MachineChoice s_c64Video = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The 6567R8: 60 Hz and a 1.02 MHz 6510"),
+        new("PAL", "pal", "The 6569: 50 Hz and a 0.99 MHz 6510"),
+    ], "ntsc");
+
+    private static readonly MachineChoice s_c64Sid = new("sid", "SID",
+    [
+        new("6581", "6581", "The 64's first SID, with its filter and the volume register's samples"),
+        new("8580", "8580", "The 64C's SID"),
+    ], "6581");
+
+    private static readonly MachineChoice s_c64Sound = new("sound", "Sound",
+        [new("On", "speaker", "The SID's three voices, as the TV plays them"), new("Off", "off")], "speaker");
 
     private static readonly MachineChoice s_cocoDisk = new("diskController", "Disk controller",
     [
@@ -193,10 +232,10 @@ internal static class MachineCatalog
             Options(("machine", "trs80-model2"), ("model", "12")), [s_model2Ram]),
         new("trs80-model16", "TRS-80 Model 16 (Z80 side)", "The Model 16, 16B or Tandy 6000 running Model II software; the 68000 board is not emulated",
             Options(("machine", "trs80-model2"), ("model", "16")), [s_model2Ram]),
-        new("trs80-model100", "TRS-80 Model 100", "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB, from your ROM",
+        new("trs80-model100", "TRS-80 Model 100", "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB",
             Options(("machine", "trs80-model100"), ("model", "100")),
             [s_model100Ram, s_model100Sound]),
-        new("tandy102", "Tandy 102", "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB, from your ROM",
+        new("tandy102", "Tandy 102", "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB",
             Options(("machine", "trs80-model100"), ("model", "102")),
             [s_model100Ram, s_model100Sound]),
         new("apple1", "Apple-1", "6502, the Woz Monitor, 4 KB plus 4 KB at $E000, and the cassette interface",
@@ -243,6 +282,11 @@ internal static class MachineCatalog
                     new("Composite", "composite", "A TV or composite monitor"),
                     new("RGB", "rgb", "The CM-8 RGB monitor"),
                 ], "composite"),
+                new("gime", "GIME",
+                [
+                    new("1986", "1986", "The first CoCo 3s' and MAME's: the timer counts its value plus two"),
+                    new("1987", "1987", "Later CoCo 3s': the timer counts its value plus one"),
+                ], "1986"),
                 s_cocoDisk,
                 s_cocoSound,
             ]),
@@ -271,6 +315,9 @@ internal static class MachineCatalog
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
             [s_vic20Video, s_vic20Ram, s_vic20Sound]),
+        new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
+            Options(("machine", "c64")),
+            [s_c64Video, s_c64Sid, s_c64Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -313,9 +360,85 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
+        new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6502")),
+            [
+                new("bootProm", "Second PROM",
+                [
+                    new("None", Value: false, "The 65A answers $FF00 too"),
+                    new("H/D/M boot", Value: true, "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor"),
+                ], Default: false),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
+        new("osi400-6800", "OSI Model 400 (6800)", "6800, the 68A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6800")),
+            [
+                new("monitor", "Monitor",
+                [
+                    new("68A 8K", "68a", "At $FE00"),
+                    new("68A2", "68a2", "The same monitor at $FF00"),
+                ], "68a"),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
+        new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
+            Options(("machine", "lisa")), [s_lisaSound]),
+        new("colecovision", "ColecoVision",
+            "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
+            Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),
+        new("adam", "Coleco Adam",
+            "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
+            Options(("machine", "adam")), [s_adamSound]),
     ];
+
+    private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
+    private static readonly string[] s_trs80Disks = ["dsk", "jv1", "jv3", "dmk", "imd", "td0"];
+    private static readonly string[] s_model2Disks = ["imd", "dmk", "jv3", "dsk", "td0"];
+    private static readonly string[] s_commodoreDisks = ["d64", "g64"];
+    private static readonly string[] s_commodoreTapes = ["tap", "wav", "prg", "t64"];
+
+    // What each machine starts with, by its id, as machines.ts's diskFormats, tapeFormats, tapeOption,
+    // cartridgeFormats and executableFormats have it; a test reads that file to keep the two the same. A machine left
+    // out starts with nothing but itself.
+    private static readonly Dictionary<string, MachineMedia> s_media = new()
+    {
+        ["apple2-iie-enhanced"] = new(s_appleDisks, [], [], []),
+        ["apple2-iie"] = new(s_appleDisks, [], [], []),
+        ["apple2-iiplus"] = new(s_appleDisks, [], [], []),
+        ["apple2-ii"] = new(s_appleDisks, [], [], []),
+        ["apple3"] = new(["dsk", "do", "po", "woz"], [], [], []),
+        ["trs80-model1-level2"] = new(s_trs80Disks, ["cas"], [], []),
+        ["trs80-model1-level1"] = new([], ["cas"], [], []),
+        ["trs80-model3"] = new(s_trs80Disks, ["cas"], [], []),
+        ["trs80-model3-level1"] = new([], ["cas"], [], []),
+        ["trs80-model4"] = new(s_trs80Disks, ["cas"], [], []),
+        ["trs80-model4p"] = new(s_trs80Disks, [], [], []),
+        ["trs80-model2"] = new(s_model2Disks, [], [], []),
+        ["trs80-model12"] = new(s_model2Disks, [], [], []),
+        ["trs80-model16"] = new(s_model2Disks, [], [], []),
+        ["trs80-model100"] = new([], ["wav", "ba", "do", "co"], [], []),
+        ["tandy102"] = new([], ["wav", "ba", "do", "co"], [], []),
+        ["apple1"] = new([], ["wav"], [], []),
+        ["coco1"] = new(["dsk"], ["cas", "wav"], [], []),
+        ["coco2"] = new(["dsk"], ["cas", "wav"], [], []),
+        ["coco3"] = new(["dsk"], ["cas", "wav"], [], []),
+        ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
+        ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
+        ["pet4032"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
+        ["pet4032-business"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
+        ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
+        ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
+        ["bbcb"] = new(["ssd", "dsd"], ["uef"], [], []),
+        ["bbca"] = new([], ["uef"], [], []),
+        ["atari800"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["atari400"] = new(["atr", "xfd"], ["cas"], ["rom", "car"], ["xex"]),
+        ["altair"] = new(["dsk"], [], [], []),
+        ["kaypro2"] = new(["img", "dsk", "imd", "dmk"], [], [], []),
+        ["lisa"] = new(["image", "dc42"], [], [], []),
+        ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
+        ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
+    };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.
     private static readonly Dictionary<string, Dictionary<string, string>> s_models = new()
@@ -325,6 +448,7 @@ internal static class MachineCatalog
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
+        ["osi400"] = new() { [""] = "6502" },
         ["trs80-model3"] = new()
         {
             [""] = "3",
@@ -387,6 +511,243 @@ internal static class MachineCatalog
         foreach ((string key, string value) in machine.Configuration) { configuration[key] = value; }
         return configuration;
     }
+
+    /// <summary>
+    ///  Gets the files a machine can start with.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>Its disk, tape, cartridge and executable formats.</returns>
+    internal static MachineMedia Media(CatalogMachine machine) => s_media.GetValueOrDefault(machine.Id, MachineMedia.None);
+
+    /// <summary>
+    ///  Gets what a machine can start with, in the order Start Machine's second quick pick lists them, as the
+    ///  extension's <c>runChoices</c> words them: itself, then an executable, a cartridge, a disk and a tape, each only
+    ///  where the machine takes one.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The choices, the bare machine first.</returns>
+    internal static IReadOnlyList<StartChoice> StartChoices(CatalogMachine machine)
+    {
+        MachineMedia media = Media(machine);
+        string kind = machine.Configuration["machine"];
+        bool commodore = kind is "vic20" or "c64";
+        List<StartChoice> choices = [new(StartKind.Machine, "Just the machine", "Boots it as it is", [])];
+        if (media.Executables.Count != 0)
+        {
+            choices.Add(new(StartKind.Executable, "An executable", "Boots it from the first drive, on a disk built for it", media.Executables));
+        }
+
+        if (media.Cartridges.Count != 0)
+        {
+            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
+            // the ColecoVision's and the Adam's slot is their games'.
+            string detail = kind switch
+            {
+                "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
+                "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
+                _ when commodore => "Plugs it into the expansion port; one that starts itself runs at power-on",
+                _ => "Plugs it into the left slot in place of BASIC",
+            };
+
+            choices.Add(new(StartKind.Cartridge, "A cartridge", detail, media.Cartridges));
+        }
+
+        if (media.Disks.Count != 0)
+        {
+            // The BBC Micro boots a disk with SHIFT held as it starts, as SHIFT-BREAK does.
+            string detail = kind switch
+            {
+                "pet" => "Puts it in drive 0 of the 4040 at device 8",
+                "vic20" or "c64" => "Puts it in a 1541 on the serial bus as device 8",
+                "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
+                _ => "Boots it from the first drive",
+            };
+
+            choices.Add(new(StartKind.Disk, "A disk image", detail, media.Disks));
+        }
+
+        if (media.Tapes.Count != 0)
+        {
+            if (kind == "adam")
+            {
+                choices.Add(new(
+                    StartKind.Tape,
+                    "A Data Pack",
+                    "Puts it in the first Data Pack drive, which EOS boots",
+                    media.Tapes));
+            }
+            else
+            {
+                string player = kind is "pet" or "vic20" or "c64" ? "the Datasette, with PLAY down" : "the cassette player";
+                choices.Add(new(StartKind.Tape, "A tape", $"Puts it in {player}", media.Tapes));
+            }
+        }
+
+        return choices;
+    }
+
+    /// <summary>
+    ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
+    ///  makes it: an Apple II's disk is its <c>diskImage</c>, any other machine's the first of its <c>disks</c>, which a
+    ///  BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes in the
+    ///  expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and an Atari's takes BASIC's slot
+    ///  (<c>basicCartridge: "none"</c>).
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="kind">What it starts with.</param>
+    /// <param name="path">The file, for any kind but the bare machine.</param>
+    /// <returns>The configuration, named for the machine and the file.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine takes no such thing, or the file is not one of its formats for it, or no file was given.
+    /// </exception>
+    internal static JsonObject Configuration(CatalogMachine machine, StartKind kind, string? path)
+    {
+        if (kind == StartKind.Machine) { return Configuration(machine); }
+        StartChoice choice = StartChoices(machine).FirstOrDefault(candidate => candidate.Kind == kind)
+            ?? throw new ArgumentException($"{machine.Label} does not start with {Article(kind)}.", nameof(kind));
+
+        if (string.IsNullOrEmpty(path))
+        {
+            throw new ArgumentException($"Choose {Article(kind)} for {machine.Label}.", nameof(path));
+        }
+
+        // The file chooser's filter is a suggestion on some systems, so the file's extension is checked here.
+        string extension = Path.GetExtension(path).TrimStart('.');
+        if (!choice.Formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"{machine.Label} does not take {Path.GetFileName(path)} as {Article(kind)}; it takes {string.Join(", ", choice.Formats.Select(format => "." + format))}.",
+                nameof(path));
+        }
+
+        JsonObject configuration = Configuration(machine);
+        configuration["name"] = $"{machine.Label}: {Path.GetFileName(path)}";
+        string family = machine.Configuration["machine"];
+        switch (kind)
+        {
+            case StartKind.Disk when family == "apple2":
+                configuration["diskImage"] = path;
+                break;
+            case StartKind.Disk:
+                configuration["disks"] = new JsonArray(path);
+                if (family == "bbc") { configuration["boot"] = true; }
+                break;
+            case StartKind.Tape:
+                configuration[Media(machine).TapeOption] = path;
+                break;
+            case StartKind.Executable:
+                configuration["executable"] = path;
+                break;
+            case StartKind.Cartridge:
+                configuration["cartridge"] = path;
+                if (family is not ("vic20" or "c64" or "colecovision" or "adam"))
+                {
+                    configuration["basicCartridge"] = "none";
+                }
+
+                break;
+        }
+
+        return configuration;
+    }
+
+    /// <summary>
+    ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
+    ///  one that starts with disks keeps its drives, and one with a cartridge in BASIC's slot keeps BASIC out.
+    /// </summary>
+    /// <param name="name">The machine's name, for the message.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <param name="choice">The setting.</param>
+    /// <param name="value">Its new value.</param>
+    /// <returns>Why not, or null when it can.</returns>
+    internal static string? Refusal(string name, JsonObject configuration, MachineChoice choice, object value)
+    {
+        if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
+        {
+            return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";
+        }
+
+        if (choice.Option == "basicCartridge" && !Equals(value, objB: "none") && Text(configuration["cartridge"]) is not null)
+        {
+            return $"{name} starts with a cartridge in BASIC's slot, so BASIC stays out.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///  Gets a launch configuration without the start files it names that are gone: its disk image, disks, tapes,
+    ///  cartridge and executable, as Start Machine or a launch puts them there, given as full paths. A gone disk
+    ///  leaves its drive empty and an Apple II's <c>diskImage</c> its card, as <see cref="OffMachine"/> leaves out a
+    ///  journal's gone images; any other gone file, an executable with the drive it would have made, is left out.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="problems">Where to say which files are gone.</param>
+    /// <returns>The configuration, or a copy without the gone files.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A machine kept in the settings names the files it was started with, so one moved or deleted since would
+    ///   otherwise keep the app from starting. Relative paths, and files a launch reads that are not media, such as a
+    ///   ROM, are the build's to refuse.
+    ///  </para>
+    /// </remarks>
+    internal static JsonObject WithoutGoneMedia(JsonObject configuration, List<string> problems)
+    {
+        List<string> gone = GoneMedia(configuration);
+        if (gone.Count == 0) { return configuration; }
+
+        // Its own words, not the journal's, which speak of a disk kept from the last run.
+        JsonObject without = OffMachine.WithoutGoneImages(configuration, gone, []);
+
+        // What that keeps, an executable, or a disk image for a card the launch names itself, goes too.
+        foreach (string option in s_startOptions.Where(option => GonePath(without[option]) is not null))
+        {
+            if (ReferenceEquals(without, configuration)) { without = (JsonObject)configuration.DeepClone(); }
+            without.Remove(option);
+        }
+
+        // A disk still named, as an Atari's first beside its executable, is the build's to refuse.
+        List<string> left = GoneMedia(without);
+        problems.AddRange(gone.Except(left).Select(path => $"{path} is gone, so the machine is built without it."));
+        return without;
+    }
+
+    // The launch options that name one start file each.
+    private static readonly string[] s_startOptions = ["diskImage", "cassette", "cassette1", "cassette2", "dataPack1", "dataPack2", "cartridge", "executable"];
+
+    // The full paths of the start files a configuration names that are not there.
+    private static List<string> GoneMedia(JsonObject configuration)
+    {
+        List<string> gone = [];
+        foreach (string option in s_startOptions)
+        {
+            if (GonePath(configuration[option]) is { } path) { gone.Add(path); }
+        }
+
+        if (configuration["disks"] is JsonArray disks)
+        {
+            foreach (JsonNode? disk in disks)
+            {
+                if (GonePath(disk) is { } path) { gone.Add(path); }
+            }
+        }
+
+        return gone;
+    }
+
+    // A full path a launch option names whose file is not there, or null.
+    private static string? GonePath(JsonNode? node) =>
+        Text(node) is { Length: > 0 } path && Path.IsPathFullyQualified(path) && !File.Exists(path) ? path : null;
+
+    // A kind of file as a sentence names it.
+    private static string Article(StartKind kind) => kind switch
+    {
+        StartKind.Disk => "a disk image",
+        StartKind.Tape => "a tape",
+        StartKind.Cartridge => "a cartridge",
+        StartKind.Executable => "an executable",
+        _ => "nothing",
+    };
 
     /// <summary>
     ///  Gets the catalog machine a launch configuration starts, as the debug host reads its machine, model and rom.

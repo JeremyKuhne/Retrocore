@@ -1,11 +1,11 @@
 # Native assembly language reference
 
-The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6809,
-8080 and 8085 sources share their directives, expressions, preprocessing and scopes, and differ only in their
+The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
+8080, 8085 and 68000 sources share their directives, expressions, preprocessing and scopes, and differ only in their
 instructions. The SDK's ROM sources are written in it.
 
 Native borrows ca65's preprocessing (macros, `.define`, `.struct`, `.charmap` and its functions) but has its own
-expression syntax, and it writes Z80 memory operands in brackets so that parentheses always group.
+expression syntax, and it writes Z80 and 68000 memory operands in brackets so that parentheses always group.
 
 Every example in an `asm` block on this page assembles; [`NativeAssemblyDocsTests`](../tests/Retrocore.Tests/NativeAssemblyDocsTests.cs)
 checks them.
@@ -19,8 +19,10 @@ checks them.
 - [CPUs and instructions](#cpus-and-instructions)
 - [6502 operands](#6502-operands)
 - [Z80 operands](#z80-operands)
+- [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
 - [8080 and 8085 operands](#8080-and-8085-operands)
+- [68000 operands](#68000-operands)
 - [Macros](#macros)
 - [Conditionals](#conditionals)
 - [Repeats](#repeats)
@@ -93,7 +95,7 @@ Expressions are evaluated in 64-bit signed integers, and overflow is an error.
 | Hexadecimal | `$1F`, `0x1F` | |
 | Binary | `%1010` | `%` is never the remainder operator; use `.mod`. |
 | Character | `'A'` | One character, no escapes; its code goes through the [character map](#character-maps). `'AB'` is an error: strings use double quotes. |
-| String | `"text"` | Only as a whole operand of `.byte`, `.hiascii`, `.asciiz` or a function; no escapes and no embedded `"`. |
+| String | `"text"` | Used in data directives and string functions. Backslashes are literal by default; see [string escapes](#string-escapes) for data. |
 | Current address | `*` | The address of the current instruction, or of the current element in a data list. |
 
 ### Operators
@@ -343,8 +345,9 @@ to the next (named by a parameter, a `.local` name or a cheap local such as `@lo
 | Directive | Emits |
 | --- | --- |
 | `.byte e, "text", ...` | One byte per expression (0-255) or per string character (ASCII). `.byt` is a synonym. |
-| `.hiascii e, "text", ...` | As `.byte`, with bit 7 set in every byte, as Apple II text uses. |
-| `.asciiz "text", ...` | Each string's characters, then a zero byte. |
+| `.hiascii e, "text", ...` | Bytes and string characters with bit 7 set, as Apple II text uses. |
+| `.ascii "text", ...` | The strings concatenated, without a terminator. |
+| `.asciiz "text", ...` | The strings concatenated, then one zero byte. |
 | `.word e, ...` | 16-bit little-endian values, 0-$FFFF. |
 | `.dbyt e, ...` | 16-bit big-endian values. |
 | `.faraddr e, ...` | 24-bit little-endian values. |
@@ -366,12 +369,29 @@ Table:  .byte 1, 2, "AB", $0D
         .res 4, $FF
 ```
 
+### String escapes
+
+`.feature string_escapes` enables escapes in subsequent double-quoted `.byte` (or `.byt`), `.ascii`, and
+`.asciiz` operands. It does not change character literals, `.hiascii`, or include paths. The character map
+applies after escape decoding, but not to numeric operands or the zero byte added by `.asciiz`.
+
+Use `\\`, `\"`, and `\'` for literal punctuation; `\0`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\v`
+for NUL, bell, backspace, form feed, line feed, carriage return, horizontal tab, and vertical tab;
+and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are errors.
+
+```asm
+.feature string_escapes
+    .ascii "line one\r\n"
+    .byte "line two\r\n\0"
+    .asciiz "DONE\r"
+```
+
 ## Layout and sections
 
 | Directive | Does |
 | --- | --- |
 | `.org address` | Moves forward to an address, filling the gap. It cannot move backward. |
-| `.align size[, fill]` | Pads to a multiple of `size`, a power of two up to 64K. |
+| `.align size[, fill]` | Pads to a multiple of `size`, a power of two up to the size of the CPU's address space (64K for the 8-bit CPUs). |
 | `.logicalorg [address]` | Assembles following code for another address without moving in the output, as for code copied elsewhere before it runs; an empty operand returns to the output's own addresses. |
 | `.dum address` ... `.dend` | Lays out labels from `address` without emitting bytes, for storage maps. |
 | `.checksum` | Emits the XOR of every byte before it in the current section. |
@@ -417,8 +437,11 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
+| `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
+| `M6801` | The Motorola MC6801 (and MC6803): the MC6800's instructions with `ABX`, `ADDD`, `ASLD`, `LSRD`, `BRN`, `LDD`, `STD`, `MUL`, `PSHX`, `PULX`, `SUBD` and a direct-page `JSR`, and its own cycle counts. |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
+| `M68000` | The Motorola 68000, with 24-bit addresses. |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
 
 An instruction is a mnemonic and its operand. Where one instruction has several encodings, such as the Z80's
@@ -524,6 +547,34 @@ Data:   .word 0
 A Zilog `(HL)` in native source is an expression in parentheses, so it reports "Unresolved expression '(HL)'".
 `[HL+5]` is memory at the address `HL+5`, which needs a symbol named `HL`; only IX and IY take displacements.
 
+## 6800 operands
+
+The MC6800 uses separate A and B accumulators and one index register, X. Its 16-bit instruction operands are
+big-endian. It does not have the 6809's D, Y, U or direct-page registers. The MC6801 (`.cpu M6801`) treats A and B
+as the 16-bit D for `LDD`, `STD`, `ADDD`, `SUBD`, `ASLD`, `LSRD` and `MUL`, but D is never an operand.
+
+| Operand | Addressing |
+| --- | --- |
+| (none) | Inherent (`NOP`, `ASLA`, `RTS`, `RTI`, `WAI`, `SWI`). |
+| `#e` | 8-bit or 16-bit immediate (`LDAA #$A5`, `LDX #$1234`). |
+| `e`, `>e` | Direct page for `$00`–`$FF` when available, or extended (forced with `>`); branches take a relative target. |
+| `e,X` | X plus an **unsigned** byte offset, from 0 to 255 (`LDAA 0,X`, `STAA $FF,X`). |
+
+`JMP` and `JSR` use extended or indexed addressing, not direct page; the MC6801 adds a direct-page `JSR`. `LSL`,
+`LSLA`, `LSLB`, `BHS` and `BLO` are accepted as synonyms for `ASL` and `BCC`/`BCS`. The MC6801's `LSLD`, Motorola's
+other name for `ASLD`, is not accepted yet.
+
+```asm
+.cpu M6800
+.org $1000
+Entry:
+    ldx #$2000
+    ldaa $FF,x
+    staa $20
+    bne Entry
+    rts
+```
+
 ## 6809 operands
 
 Mnemonics, registers and width prefixes (`<` and `>`) follow Motorola; indirection uses **brackets** (`[...]`) so
@@ -620,6 +671,46 @@ Table:  .byte 0, 0
 | `DB`, `DW`, `DS` | `.byte`, `.word`, `.res` |
 | `ORG` | `.org` |
 | Labels without colons | Labels with colons |
+
+## 68000 operands
+
+Each size is its own mnemonic, as the disassembler writes it: `MOVE.B`, `MOVE.W` and `MOVE.L`; an instruction of one
+size has none, as `LEA`, `MOVEQ` and `EXG`. A branch is short (a byte displacement) unless it says `.W`, as
+`BRA.W`, `BNE.W` and `BSR.W`; a short branch cannot go to the next instruction, since that displacement is the word
+branch's opcode. Memory operands are in brackets:
+
+| Operand | Addressing |
+| --- | --- |
+| `D0`-`D7`, `A0`-`A7`, `SP` | A data or address register; `SP` is `A7`. |
+| `[An]` `[An]+` `-[An]` | Indirect, postincrement and predecrement. |
+| `[d,An]` | A signed 16-bit displacement from an address register. |
+| `[d,An,Xn.W]` `[d,An,Xn.L]` | A signed 8-bit displacement and an index register's low word or whole value; no size is `.W`. |
+| `[e].W` `[e]` | A short absolute address (a word the 68000 sign-extends: `-$8000` to `$FFFF`, `$FF8000`-`$FFFFFF`, or `$FFFF8000` and up) or a long one. |
+| `[target,PC]` `[target,PC,Xn.W]` | Relative to the program counter, written by the target, as a branch is. |
+| `#e` | An immediate, at the instruction's size; a byte one may be -128 to 255, or a whole word up to `$FFFF`. |
+| `D0-D3/A6` | A `MOVEM` register list, or `#mask` with D0 in bit 0. |
+
+The other operands are as Motorola writes them, with numbers where it has registers: `MOVEQ #e,D0`, `ADDQ.L #8,A1`
+(1-8), `TRAP #15`, `LINK A6,#-4`, `MOVE A0,USP`, `ORI #$2700,SR`, `MOVEP.W [2,A0],D0`. Each instruction reads back as
+the one it was written as: an operand the instruction cannot take is an error rather than another instruction.
+`.word` keeps its little-endian order; `.dbyt` writes the 68000's big-endian words.
+
+```asm
+.cpu M68000
+Start:  moveq #1,d0
+Loop:   addq.l #1,d0
+        cmp.l #10,d0
+        bne Loop
+        lea [Table,PC],a0
+        move.w [2,a0],d1
+        movem.l d0-d1/a0,-[sp]
+        movem.l [sp]+,d0-d1/a0
+        move.l d1,[$FC0000]
+        move.w [Low].W,d2
+        bra.w Start
+Low = $0400
+Table:  .dbyt $1234, $5678
+```
 
 ## Macros
 
@@ -894,7 +985,9 @@ Buffer:   .word 0
 ## Includes
 
 `.include "file"` reads another source at that point. A quoted path is looked for beside the including file,
-then in the host's include paths. `.include <file>` looks only in the host's SDK paths. A suffix
+then in the host's include paths. `.include <file>` looks in the host's SDK paths. The standard
+[ASCII header](../sdk/1/README.md#ascii-characters), `.include <ascii.inc>`, is also available to standalone
+assembly without SDK paths. A suffix
 `dialect=native|ca65|merlin|macro10` names the included file's dialect. Includes nest up to the depth limit and
 cannot form a cycle.
 
@@ -921,7 +1014,8 @@ overlay's base.
 | `.global Name, ...` | Like `.export`, but an undefined name is ignored. |
 | `.assert e[, "message"]` | Fails when `e` is zero once every address is known. |
 | `.error "message"`, `.fatal "message"` | Fails with the message. |
-| `.out`, `.warning` | Accepted and ignored. |
+| `.warning "message"` | A warning with the message, under the lint rule `user-warning`: `retrocore build` prints it and the editor shows it, and an `ignore=` exclusion turns it off. |
+| `.out` | Accepted and ignored. |
 
 ```asm
 Size = End - Start
@@ -999,7 +1093,8 @@ the assembler would encode differently export as `.byte`.
 | Directive | Section |
 | --- | --- |
 | `.align` | [Layout](#layout-and-sections) |
-| `.asciiz` | [Data](#data) |
+| `.ascii`, `.asciiz` | [Data](#data) |
+| `.feature string_escapes` | [String escapes](#string-escapes) |
 | `.assert` | [Exports, assertions](#exports-assertions-and-messages) |
 | `.byte`, `.byt` | [Data](#data) |
 | `.charmap` | [Character maps](#character-maps) |

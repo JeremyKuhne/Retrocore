@@ -18,4 +18,14 @@ public sealed record DocumentationSource(string Key, string Title, string Year, 
     ///  Gets the title with its year and publisher, as hover shows it.
     /// </summary>
     public string Description => string.Join(", ", new[] { Title, Publisher, Year }.Where(part => part.Length != 0));
+
+    /// <summary>
+    ///  Gets the bibliography file whose table lists the document, or null when it was read from text alone.
+    /// </summary>
+    public string? Path { get; init; }
+
+    /// <summary>
+    ///  Gets the zero-based line of the document's row in <see cref="Path"/>.
+    /// </summary>
+    public int Line { get; init; }
 }

@@ -12,16 +12,16 @@ public sealed partial class I8080Processor<TBus> : ICpuDebugView
     InstructionSet ICpuDebugView.InstructionSet => I8080Isa.Get(_state.Variant);
 
     /// <inheritdoc/>
-    ushort ICpuDebugView.ProgramCounter => _state.Registers.PC;
+    uint ICpuDebugView.ProgramCounter => _state.Registers.PC;
 
     /// <inheritdoc/>
-    ushort ICpuDebugView.StackAddress => _state.Registers.SP;
+    uint ICpuDebugView.StackAddress => _state.Registers.SP;
 
     /// <inheritdoc/>
-    bool ICpuDebugView.TryGetRegister(string name, out int value)
+    bool ICpuDebugView.TryGetRegister(string name, out uint value)
     {
         I8080Registers r = _state.Registers;
-        int? result = name.ToUpperInvariant() switch
+        uint? result = name.ToUpperInvariant() switch
         {
             "A" => r.A,
             "F" => r.F,
@@ -45,14 +45,13 @@ public sealed partial class I8080Processor<TBus> : ICpuDebugView
     }
 
     /// <inheritdoc/>
-    bool ICpuDebugView.TrySetRegister(string name, int value)
+    bool ICpuDebugView.TrySetRegister(string name, uint value)
     {
         string register = name.ToUpperInvariant();
         if (!((ICpuDebugView)this).TryGetRegister(register, out _)) { return false; }
         bool wide = register.Length > 1;
         I8080Registers r = _state.Registers;
-        ArgumentOutOfRangeException.ThrowIfNegative(value);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, wide ? ushort.MaxValue : byte.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, wide ? ushort.MaxValue : (uint)byte.MaxValue);
         byte low = (byte)value;
         ushort word = (ushort)value;
         switch (register)

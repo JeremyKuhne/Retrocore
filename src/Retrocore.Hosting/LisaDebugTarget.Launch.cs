@@ -1,0 +1,312 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips.ProFile;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Lisa;
+using Retrocore.Media;
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+internal sealed partial class LisaDebugTarget
+{
+    // MAME's file for each chip, and the sets they are in: the boot ROM's two chips (high bytes, then low bytes), the
+    // video state PROM, the COPs' firmware, the floppy disk controller's ROM and its disk state machine PROM.
+    private const string BootHigh = "341-0175-h";
+    private const string BootLow = "341-0176-h";
+    private const string VideoProm = "341-0229-a.rom";
+    private const string CopRom = "341-0064a.u9f";
+    private const string FloppyRom = "341-0290-b";
+    private const string FloppyStateProm = "341-0172-a";
+
+    // Sun Remarketing's floppy disk controller ROM for its 800K upgrade, which MAME has no set for.
+    private const string SunFloppyRom = "341-8003-b";
+    private static readonly string[] s_folders = ["lisa2", "lisa2fdc", "lisavideo", "sun800k"];
+
+    // The machine's variable and its folder in the cache, as its tests use them.
+    private const string RomVariable = "RETROCORE_LISA_ROMS";
+    private const string RomFolder = "lisa-roms/extract";
+
+    private const string RomsNeeded = "MAME's lisa2, lisa2fdc and lisavideo sets unzipped, in its folders or together";
+
+    // How long the launch waits for the COP to turn the power on, which takes about 75 ms with Apple's firmware.
+    private const double PowerOnSeconds = 1;
+
+    /// <summary>
+    ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c>, the ProFile image in
+    ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
+    ///  sessions (see <see cref="SaveRecordings"/>) and the <c>sound</c>, <c>speaker</c> (the default) or
+    ///  <c>off</c>, then runs it until the 68000 takes its reset exception and sets the COP's clock to the launch's
+    ///  <c>time</c> or the host's. <c>floppyDrive</c> is <c>400K</c>, the Lisa 2's drive (the default), or
+    ///  <c>800K</c>, Sun Remarketing's double-sided drive with its floppy disk controller ROM, 341-8003-B, which
+    ///  MacWorks Plus reads 800K Macintosh disks with.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_LISA_ROMS</c> or the cache's
+    ///   <c>lisa-roms/extract</c> folder, each chip in the folder or its <c>lisa2</c>, <c>lisa2fdc</c> or
+    ///   <c>lisavideo</c> folder, and Sun's ROM in the folder or its <c>sun800k</c> folder. The SDK has a source of
+    ///   the boot ROM only, which maps the dump's code (<see cref="AddSdkModules"/>), and none of the other chips, so
+    ///   <c>roms: sdk</c> is refused, and the launch fails without the dumps.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The target, stopped where the reset exception enters the boot ROM.</returns>
+    /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
+    internal static LisaDebugTarget Launch(JsonObject args)
+    {
+        if (args.String("roms") == "sdk")
+        {
+            throw new ArgumentException(
+                $"The SDK has no sources for the Lisa's ROMs other than the boot ROM; it needs {RomsNeeded}.");
+        }
+
+        bool doubleSided = (args.String("floppyDrive") ?? "400K") switch
+        {
+            "400K" => false,
+            "800K" => true,
+            string other => throw new ArgumentException($"floppyDrive is 400K or 800K, not {other}.")
+        };
+
+        string needed = doubleSided ? $"{RomsNeeded}, and Sun Remarketing's {SunFloppyRom}" : RomsNeeded;
+        (LisaMachine machine, string? _) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            directory => LaunchRoms.Load(() => Build(directory, doubleSided), needed),
+            () => throw new ArgumentException(
+                $"The Lisa needs {needed}: set romDirectory or {RomVariable}."));
+
+        bool ready = (args.String("serialLines") ?? "ready") switch
+        {
+            "ready" => true,
+            "none" => false,
+            string other => throw new ArgumentException($"serialLines is ready or none, not {other}.")
+        };
+
+        machine.Bus.SerialA.FarEndReady = ready;
+        machine.Bus.SerialB.FarEndReady = ready;
+        LisaDebugTarget target = new(machine);
+        string?[] disks = args.ImagePaths("disks", "LisaOS.image");
+        if (disks.Length > 1) { throw new ArgumentException("The Lisa 2 has one floppy drive."); }
+        if (disks.Length == 1 && disks[0] is { } disk)
+        {
+            InsertFloppy(machine.Bus.Floppy.Drive, Path.GetFullPath(disk));
+        }
+
+        if (args.FullPath("profile") is { } profile) { InsertProFile(machine.Bus.ProFile.Drive, profile); }
+        bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
+        DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
+        target.SetSound(args.String("sound") ?? "speaker");
+        target.PowerOn();
+        SetClock(machine, time);
+
+        // A checkpoint writes a loaded file once the RAM differs from what it is as the 68000 starts, past the 6504's
+        // own start-up; a new file is written at the first checkpoint, or as the session ends.
+        if (loaded) { target._savedParameterMemory = machine.Bus.Floppy.Ram.ToArray(); }
+        return target;
+    }
+
+    // Sets the COP's clock to a time, once the power is on. The clock keeps the year as a nibble, years from 1980, so
+    // the year moves by twelve years at a time into 1983-1994, which keeps its leap years (but for centuries); the
+    // Office System warns of a clock before 1983.
+    private static void SetClock(LisaMachine machine, DateTime time)
+    {
+        int year = 1983 + ((((time.Year - 1983) % 12) + 12) % 12);
+        int tenths = time.Millisecond / 100;
+        machine.Bus.Cops.SetClock(year - 1980, time.DayOfYear, time.Hour, time.Minute, time.Second, tenths);
+    }
+
+    private static DateTime ParseTime(string time) =>
+        DateTime.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out DateTime parsed)
+            ? parsed
+            : throw new ArgumentException("time must be a date and time, such as 2026-12-15T09:30:00.");
+
+    // Loads the floppy disk controller's RAM, which the battery keeps, from the launch's file when it exists, and
+    // keeps the file to save it to. Returns whether the file was loaded.
+    private bool KeepParameterMemory(string path)
+    {
+        _parameterMemoryPath = path;
+        if (!File.Exists(path)) { return false; }
+
+        Span<byte> ram = _machine.Bus.Floppy.Ram;
+        byte[] saved = File.ReadAllBytes(path);
+        if (saved.Length != ram.Length)
+        {
+            string size = $"the disk controller's RAM has {ram.Length}";
+            throw new ArgumentException($"The parameter memory {path} has {saved.Length} bytes; {size}.");
+        }
+
+        saved.CopyTo(ram);
+        return true;
+    }
+
+    /// <summary>
+    ///  Runs the machine for a while, ending at an instruction boundary while the 68000 runs.
+    /// </summary>
+    /// <param name="seconds">The machine time to run.</param>
+    internal void Boot(double seconds)
+    {
+        _machine.Run((ulong)(seconds * LisaMachine.ClocksPerSecond));
+        ToBoundary();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<IDevice> Devices => ((Machines.IMachine)_machine).Devices;
+
+    /// <inheritdoc/>
+    public void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        string? path = args.String("path");
+        switch (device, action)
+        {
+            case (LisaSonyDrive drive, "insert"):
+                InsertFloppy(drive, Path.GetFullPath(path ?? throw new ArgumentException("path is required.")));
+                break;
+            case (LisaSonyDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (LisaSonyDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected(args));
+                break;
+            case (ProFileDrive drive, "insert"):
+                InsertProFile(drive, Path.GetFullPath(path ?? throw new ArgumentException("path is required.")));
+                break;
+            case (ProFileDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (ProFileDrive drive, "writeProtect"):
+                drive.SetWriteProtected(WriteProtected(args));
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // Loads the chips from a folder of MAME's sets: the boot ROM's two chips interleaved, high byte first. The 800K
+    // drive comes with Sun's floppy disk controller ROM in place of the Lisa 2's.
+    private static LisaMachine Build(string directory, bool doubleSided)
+    {
+        byte[] high = Chip(directory, BootHigh);
+        byte[] low = Chip(directory, BootLow);
+        if (high.Length != LisaBus.BootRomSize / 2 || low.Length != LisaBus.BootRomSize / 2)
+        {
+            throw new ArgumentException(
+                $"{BootHigh} and {BootLow} are each {LisaBus.BootRomSize / 2} bytes.",
+                nameof(directory));
+        }
+
+        byte[] boot = new byte[LisaBus.BootRomSize];
+        for (int index = 0; index < high.Length; index++)
+        {
+            boot[2 * index] = high[index];
+            boot[(2 * index) + 1] = low[index];
+        }
+
+        LisaMachine machine = new(
+            boot,
+            Chip(directory, VideoProm),
+            Chip(directory, CopRom),
+            Chip(directory, doubleSided ? SunFloppyRom : FloppyRom),
+            Chip(directory, FloppyStateProm));
+
+        machine.Bus.Floppy.Drive.IsDoubleSided = doubleSided;
+        return machine;
+    }
+
+    // A chip's dump, in the folder or one of its sets' folders.
+    private static byte[] Chip(string directory, string name)
+    {
+        string path = Trs80Model3DebugTarget.Find(directory, s_folders, name)
+            ?? throw new FileNotFoundException($"{name} is missing.", Path.Join(directory, name));
+
+        return File.ReadAllBytes(path);
+    }
+
+    // Puts a DiskCopy image in the floppy drive, which saves back to its file. The image is read before the disk in the
+    // drive comes out, so a file that cannot be read leaves it in.
+    private static void InsertFloppy(LisaSonyDrive drive, string path)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
+        (DiskCopyImage disk, DiskCopyCodec codec) = DiskCopyCodec.Load(bytes, Path.GetExtension(path));
+        drive.Insert(disk, path, codec.Format);
+        MediaActions.Register(disk, path, codec, bytes);
+    }
+
+    // Puts a ProFile image, raw or DiskCopy by what it holds, on the parallel port; it saves back as it was.
+    private static void InsertProFile(ProFileDrive drive, string path)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
+        (TaggedBlockDevice blocks, ProFileImageCodec codec) = ProFileImageCodec.Load(bytes);
+        drive.Insert(blocks, path, codec.Format);
+        MediaActions.Register(blocks, path, codec, bytes);
+    }
+
+    private static bool WriteProtected(JsonObject args) =>
+        args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
+
+    // Runs from power-up until the 68000 has taken its reset exception, at the boot ROM's entry.
+    private void PowerOn()
+    {
+        ulong end = (ulong)(PowerOnSeconds * LisaMachine.ClocksPerSecond);
+        do
+        {
+            _machine.Step();
+        }
+        while ((!_machine.IsRunning || !_machine.Processor.IsInstructionBoundary) && _machine.Clock < end);
+
+        if (!_machine.IsRunning)
+        {
+            throw new InvalidOperationException(
+                $"The Lisa's COP did not turn the power on within {PowerOnSeconds} second; is {CopRom} its firmware?");
+        }
+
+        Stepper.Forget();
+    }
+
+    // Runs on to the 68000's next boundary, as a run of whole clocks may end inside an instruction; a 68000 that is not
+    // running, with the power off or after a double bus fault, or stopped, is left where it is.
+    private void ToBoundary()
+    {
+        while (_machine.IsRunning && !_machine.Processor.IsInstructionBoundary) { _machine.Step(); }
+        Stepper.Forget();
+    }
+
+    // retro/media: inserts, ejects and write-protects the floppy disk and the ProFile's image.
+    private JsonObject Media(JsonObject args)
+    {
+        string action = args.String("action") ?? throw new ArgumentException("action is required.");
+        IDevice device = args.String("device") switch
+        {
+            "disk" => _machine.Bus.Floppy.Drive,
+            "profile" => _machine.Bus.ProFile.Drive,
+            _ => throw new ArgumentException("device must be disk or profile, with action insert, eject or writeProtect.")
+        };
+
+        // A changed disk is held back, as from retro/device, so an older client cannot lose it.
+        if (MediaActions.Device(device, action, args) is { } answer) { return answer; }
+        DeviceAction(device, action, args);
+        return MediaState();
+    }
+
+    private JsonObject MediaState() => new JsonObject
+    {
+        ["disks"] = new JsonArray(
+            new JsonObject
+            {
+                ["drive"] = 0,
+                ["path"] = _machine.Bus.Floppy.Drive.Media?.Label,
+                ["mounted"] = _machine.Bus.Floppy.Drive.Disk is not null,
+                ["cylinder"] = _machine.Bus.Floppy.Drive.Track,
+                ["selected"] = _machine.Bus.Floppy.Drive.IsMotorOn
+            }),
+        ["profile"] = new JsonObject
+        {
+            ["path"] = _machine.Bus.ProFile.Drive.Media?.Label,
+            ["mounted"] = _machine.Bus.ProFile.Drive.Connected
+        }
+    };
+}

@@ -89,17 +89,17 @@ SECONDARY_OPEN = $F0
     ora #ATN_ACKNOWLEDGE
     sta Via1PortB
 
-;; Waits for the computer to release CLK, which says that it is sending; or for ATN to end.
-;; Also: ATNS15 (D1541)
-WaitClockReleased:
+    ;; Waits for the computer to release CLK, which says that it is sending; or for ATN to end.
+    ;; Also: ATNS15 (D1541)
+    WaitClockReleased:
     lda Via1PortB
     bpl AtnEnded
     and #CLOCK_IN
     bne WaitClockReleased
 
-;; Takes a command byte, sent under ATN, with <ReceiveByte>.
-;; Also: ATN30 (D1541)
-NextCommand:
+    ;; Takes a command byte, sent under ATN, with <ReceiveByte>.
+    ;; Also: ATN30 (D1541)
+    NextCommand:
     jsr ReceiveByte
     cmp #UNLISTEN
     bne NotUnlisten
@@ -107,18 +107,18 @@ NextCommand:
     sta Listening
     beq WaitAtnEnd
 
-;; Is it <UNTALK>, which stops the talker?
-;; Also: ATN35 (D1541)
-NotUnlisten:
+    ;; Is it <UNTALK>, which stops the talker?
+    ;; Also: ATN35 (D1541)
+    NotUnlisten:
     cmp #UNTALK
     bne NotUntalk
     lda #$00
     sta Talking
     beq WaitAtnEnd
 
-;; Is it the drive's talk address? Then it is to talk, and no longer to listen.
-;; Also: ATN40 (D1541)
-NotUntalk:
+    ;; Is it the drive's talk address? Then it is to talk, and no longer to listen.
+    ;; Also: ATN40 (D1541)
+    NotUntalk:
     cmp TalkAddress
     bne NotTalk
     lda #$01
@@ -127,9 +127,9 @@ NotUntalk:
     sta Listening
     beq StillAtn
 
-;; Is it the drive's listen address? Then it is to listen, and no longer to talk.
-;; Also: ATN45 (D1541)
-NotTalk:
+    ;; Is it the drive's listen address? Then it is to listen, and no longer to talk.
+    ;; Also: ATN45 (D1541)
+    NotTalk:
     cmp ListenAddress
     bne NotListen
     lda #$01
@@ -138,12 +138,12 @@ NotTalk:
     sta Talking
     beq StillAtn
 
-;; Is it a secondary address? Any byte with <SECONDARY_MARK>'s bits is: $60 to $7F or $E0 to $FF. Its number is kept as
-;; <SecondaryAddress> and the whole byte as <SecondaryCommand>, and a CLOSE closes the channel now, with interrupts on.
-;; Any other secondary address is the last command byte, so the wait for ATN's end follows. The listing warns that the
-;; close may not return in time for that wait.
-;; Also: ATN50 (D1541)
-NotListen:
+    ;; Is it a secondary address? Any byte with <SECONDARY_MARK>'s bits is: $60 to $7F or $E0 to $FF. Its number is kept
+    ;; as <SecondaryAddress> and the whole byte as <SecondaryCommand>, and a CLOSE closes the channel now, with
+    ;; interrupts on. Any other secondary address is the last command byte, so the wait for ATN's end follows. The
+    ;; listing warns that the close may not return in time for that wait.
+    ;; Also: ATN50 (D1541)
+    NotListen:
     tax
     and #SECONDARY_MARK
     cmp #SECONDARY_MARK
@@ -160,17 +160,17 @@ NotListen:
     jsr Files::Close
     sei
 
-;; Is ATN still pulled? Then another command byte follows.
-;; Also: ATN95 (D1541)
-StillAtn:
+    ;; Is ATN still pulled? Then another command byte follows.
+    ;; Also: ATN95 (D1541)
+    StillAtn:
     bit Via1PortB
     bmi NextCommand
 
-;; ATN has ended: the commands are done, so the drive does what it was told. It leaves ATN mode and releases ATNA, which
-;; returns the control of DATA to the hardware, then goes to <Listen> if it was addressed to listen. <Listen> never
-;; returns, so the jump after it is not reached.
-;; Also: ATNS20 (D1541)
-AtnEnded:
+    ;; ATN has ended: the commands are done, so the drive does what it was told. It leaves ATN mode and releases ATNA,
+    ;; which returns the control of DATA to the hardware, then goes to <Listen> if it was addressed to listen. <Listen>
+    ;; never returns, so the jump after it is not reached.
+    ;; Also: ATNS20 (D1541)
+    AtnEnded:
     lda #$00
     sta AtnMode
     lda Via1PortB
@@ -181,31 +181,31 @@ AtnEnded:
     jsr Listen
     jmp Idle::Loop
 
-;; Was it addressed to talk? Then it releases DATA, pulls CLK, which tells the computer that it is not yet sending, and
-;; becomes the talker, <Talk>, which returns when the channel has nothing more to send.
-;; Also: ATN100 (D1541)
-NotListening:
+    ;; Was it addressed to talk? Then it releases DATA, pulls CLK, which tells the computer that it is not yet sending,
+    ;; and becomes the talker, <Talk>, which returns when the channel has nothing more to send.
+    ;; Also: ATN100 (D1541)
+    NotListening:
     lda Talking
     beq ToBusError
     jsr ReleaseData
     jsr PullClock
     jsr Talk
 
-;; Nothing addressed, or the talker has finished: releases the lines and goes idle, through <BusError>.
-;; Also: ATN110 (D1541)
-ToBusError:
+    ;; Nothing addressed, or the talker has finished: releases the lines and goes idle, through <BusError>.
+    ;; Also: ATN110 (D1541)
+    ToBusError:
     jmp BusError
 
-;; A byte that is not for this drive: no listen, talk or secondary address of its own. Only ATNA stays set, so DATA is
-;; released, and with no other device pulling it the computer finds that no one answers.
-;; Also: ATN120 (D1541)
-NotForUs:
+    ;; A byte that is not for this drive: no listen, talk or secondary address of its own. Only ATNA stays set, so DATA
+    ;; is released, and with no other device pulling it the computer finds that no one answers.
+    ;; Also: ATN120 (D1541)
+    NotForUs:
     lda #ATN_ACKNOWLEDGE
     sta Via1PortB
 
-;; Waits for ATN to end, with no more command bytes taken.
-;; Also: ATN122 (D1541)
-WaitAtnEnd:
+    ;; Waits for ATN to end, with no more command bytes taken.
+    ;; Also: ATN122 (D1541)
+    WaitAtnEnd:
     bit Via1PortB
     bpl AtnEnded
     bmi WaitAtnEnd
@@ -225,23 +225,23 @@ WaitAtnEnd:
     jsr Files::FindReadChannel
     bcs NotReady
 
-;; Each byte: is the channel ready to talk, its <ChannelStatus> bit 7 set?
-;; Also: TALK1 (D1541)
-NextByte:
+    ;; Each byte: is the channel ready to talk, its <ChannelStatus> bit 7 set?
+    ;; Also: TALK1 (D1541)
+    NextByte:
     ldx Channel
     lda ChannelStatus,x
     bmi ReadyToSend
 
-;; Nothing to send: returns.
-;; Also: NOTLK (D1541)
-NotReady:
+    ;; Nothing to send: returns.
+    ;; Also: NOTLK (D1541)
+    NotReady:
     rts
 
-;; Starts a byte. CLK is pulled; it reads DATA, and releases CLK, which tells the listeners that the talker is ready to
-;; send. If DATA was already released then, it goes to the EOI handshake whatever the channel says: the listing's fix,
-;; added to correct a verify error.
-;; Also: TLK05 (D1541)
-ReadyToSend:
+    ;; Starts a byte. CLK is pulled; it reads DATA, and releases CLK, which tells the listeners that the talker is ready
+    ;; to send. If DATA was already released then, it goes to the EOI handshake whatever the channel says: the listing's
+    ;; fix, added to correct a verify error.
+    ;; Also: TLK05 (D1541)
+    ReadyToSend:
     jsr CheckAtn
     jsr ReadLines
     and #DATA_IN
@@ -250,11 +250,11 @@ ReadyToSend:
     plp
     beq EoiReleased
 
-;; Waits for the listeners to release DATA, which says that they are ready for the byte. If <CHANNEL_MORE> is set in the
-;; channel's <ChannelStatus>, more bytes follow and this one goes without EOI, at <WaitReady>; if it is clear this is
-;; the last byte, and the EOI handshake follows.
-;; Also: TALK2 (D1541)
-WaitListener:
+    ;; Waits for the listeners to release DATA, which says that they are ready for the byte. If <CHANNEL_MORE> is set in
+    ;; the channel's <ChannelStatus>, more bytes follow and this one goes without EOI, at <WaitReady>; if it is clear
+    ;; this is the last byte, and the EOI handshake follows.
+    ;; Also: TALK2 (D1541)
+    WaitListener:
     jsr CheckAtn
     jsr ReadLines
     and #DATA_IN
@@ -264,26 +264,26 @@ WaitListener:
     and #CHANNEL_MORE
     bne WaitReady
 
-;; The EOI: by holding CLK released for longer than the listener waits, the talker marks the byte as the last. The
-;; listener answers by pulsing DATA, so this waits first for DATA to be released...
-;; Also: TLK02 (D1541)
-EoiReleased:
+    ;; The EOI: by holding CLK released for longer than the listener waits, the talker marks the byte as the last. The
+    ;; listener answers by pulsing DATA, so this waits first for DATA to be released...
+    ;; Also: TLK02 (D1541)
+    EoiReleased:
     jsr CheckAtn
     jsr ReadLines
     and #DATA_IN
     bne EoiReleased
 
-;; ...and then for it to be pulled again, which is the acknowledgement.
-;; Also: TLK03 (D1541)
-EoiAcknowledged:
+    ;; ...and then for it to be pulled again, which is the acknowledgement.
+    ;; Also: TLK03 (D1541)
+    EoiAcknowledged:
     jsr CheckAtn
     jsr ReadLines
     and #DATA_IN
     beq EoiAcknowledged
 
-;; Pulls CLK, and waits for the listeners to release DATA again: they are ready for the first bit.
-;; Also: NOEOI (D1541)
-WaitReady:
+    ;; Pulls CLK, and waits for the listeners to release DATA again: they are ready for the first bit.
+    ;; Also: NOEOI (D1541)
+    WaitReady:
     jsr PullClock
     jsr CheckAtn
     jsr ReadLines
@@ -292,11 +292,11 @@ WaitReady:
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Each bit, low bit first. DATA must be released at this point: if a listener holds it, the bus is in error and it goes
-;; to <BusError>. The bit goes out on DATA, released for a 1, from the channel's byte, which is shifted down through the
-;; carry.
-;; Also: ISR01 (D1541)
-NextBit:
+    ;; Each bit, low bit first. DATA must be released at this point: if a listener holds it, the bus is in error and it
+    ;; goes to <BusError>. The bit goes out on DATA, released for a 1, from the channel's byte, which is shifted down
+    ;; through the carry.
+    ;; Also: ISR01 (D1541)
+    NextBit:
     jsr ReadLines
     and #DATA_IN
     bne ToBusError
@@ -308,20 +308,20 @@ NextBit:
     jsr PullData
     bne ClockBit
 
-;; A 1: DATA released.
-;; Also: ISRHI (D1541)
-BitOne:
+    ;; A 1: DATA released.
+    ;; Also: ISRHI (D1541)
+    BitOne:
     jsr ReleaseData
 
-;; Clocks the bit: releases CLK, which says that DATA now holds it.
-;;
-;; The 1541 then holds it for 40 microseconds more (`SlowDown`) when <SerialNoDelay> is 0, the VIC-20's speed, and not
-;; when it is nonzero, the 64's; and pulls CLK and releases DATA again (`PullClockAndReleaseData`). The 1540 has neither
-;; the speed test nor the delay.
-;; Also: ISRCLK (D1541)
-ClockBit:
+    ;; Clocks the bit: releases CLK, which says that DATA now holds it.
+    ;;
+    ;; The 1541 then holds it for 40 microseconds more (`SlowDown`) when <SerialNoDelay> is 0, the VIC-20's speed, and
+    ;; not when it is nonzero, the 64's; and pulls CLK and releases DATA again (`PullClockAndReleaseData`). The 1540 has
+    ;; neither the speed test nor the delay.
+    ;; Also: ISRCLK (D1541)
+    ClockBit:
     jsr ReleaseClock
-.if DRIVE_1540
+    .if DRIVE_1540
     ; The 1540's one speed: four NOPs, then CLK pulled and DATA released.
     nop
     nop
@@ -329,24 +329,24 @@ ClockBit:
     nop
     jsr PullClock
     jsr ReleaseData
-.else
+    .else
     ; The 1541 tests the speed: with <SerialNoDelay> nonzero it goes straight on to the end of the bit.
     lda SerialNoDelay
     bne EndBit
     jsr SlowDown
 
-;; Ends the bit with <PullClockAndReleaseData>: CLK pulled and DATA released, so the next bit can be set up.
-;; Also: ISR03 (D1541)
-EndBit:
+    ;; Ends the bit with <PullClockAndReleaseData>: CLK pulled and DATA released, so the next bit can be set up.
+    ;; Also: ISR03 (D1541)
+    EndBit:
     jsr PullClockAndReleaseData
-.endif
+    .endif
     dec BitCount
     bne NextBit
 
-;; The byte is out. Waits for a listener to pull DATA, which accepts it; then gets the file's next byte, with interrupts
-;; on, and sends it from the top.
-;; Also: ISR04 (D1541)
-WaitAccepted:
+    ;; The byte is out. Waits for a listener to pull DATA, which accepts it; then gets the file's next byte, with
+    ;; interrupts on, and sends it from the top.
+    ;; Also: ISR04 (D1541)
+    WaitAccepted:
     jsr CheckAtn
     jsr ReadLines
     and #DATA_IN
@@ -356,9 +356,9 @@ WaitAccepted:
     sei
     jmp NextByte
 
-;; A bus error: on to <BusError>.
-;; Also: FRMERX (D1541)
-ToBusError:
+    ;; A bus error: on to <BusError>.
+    ;; Also: FRMERX (D1541)
+    ToBusError:
     jmp BusError
 .endproc
 
@@ -434,29 +434,30 @@ ToBusError:
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Waits for the talker to release CLK, which says that it is ready to send; answers by releasing DATA, and starts timer
-;; 1 for the wait for the first bit, with <EOI_TIMER_HIGH>. -05 and -06 start it in a patch (`ReceiveBytePatch`).
-;; Also: ACP00A (D1541)
-WaitForTalker:
+    ;; Waits for the talker to release CLK, which says that it is ready to send; answers by releasing DATA, and starts
+    ;; timer 1 for the wait for the first bit, with <EOI_TIMER_HIGH>. -05 and -06 start it in a patch
+    ;; (`ReceiveBytePatch`).
+    ;; Also: ACP00A (D1541)
+    WaitForTalker:
     jsr CheckAtn
     jsr ReadLines
     and #CLOCK_IN
     bne WaitForTalker
     jsr ReleaseData
     lda #EOI_TIMER_HIGH
-.if LATE_PATCHES
+    .if LATE_PATCHES
     ; -05 and -06: the patch first waits for DATA to read released, so that every listener is ready, then starts the
     ; timer (loading the same value again) and returns to WaitForClock.
     jmp ReceiveBytePatch
-.else
+    .else
     ; Before -05: the timer starts at once.
     sta Via1Timer1High
-.endif
+    .endif
 
-;; Waits for CLK to be pulled, which starts the first bit, unless timer 1 runs out first: the talker took too long, and
-;; this is an EOI.
-;; Also: ACP00 (D1541)
-WaitForClock:
+    ;; Waits for CLK to be pulled, which starts the first bit, unless timer 1 runs out first: the talker took too long,
+    ;; and this is an EOI.
+    ;; Also: ACP00 (D1541)
+    WaitForClock:
     jsr CheckAtn
     lda Via1InterruptFlags
     and #TIMER_1_DONE
@@ -466,23 +467,23 @@ WaitForClock:
     beq WaitForClock
     bne WaitClockHigh
 
-;; An EOI. Acknowledges it by pulling DATA...
-;; Also: ACP00B (D1541)
-Eoi:
+    ;; An EOI. Acknowledges it by pulling DATA...
+    ;; Also: ACP00B (D1541)
+    Eoi:
     jsr PullData
     ldx #EOI_PULSE_PASSES
 
-;; ...for a short count...
-;; Also: ACP02 (D1541)
-EoiPulse:
+    ;; ...for a short count...
+    ;; Also: ACP02 (D1541)
+    EoiPulse:
     dex
     bne EoiPulse
     jsr ReleaseData
 
-;; ...then releases it, waits for the talker to pull CLK, and records the EOI in <MoreBytes>, which is 0 when the byte
-;; is the last.
-;; Also: ACP02A (D1541)
-WaitClockAfterEoi:
+    ;; ...then releases it, waits for the talker to pull CLK, and records the EOI in <MoreBytes>, which is 0 when the
+    ;; byte is the last.
+    ;; Also: ACP02A (D1541)
+    WaitClockAfterEoi:
     jsr CheckAtn
     jsr ReadLines
     and #CLOCK_IN
@@ -490,16 +491,16 @@ WaitClockAfterEoi:
     lda #$00
     sta MoreBytes
 
-;; Each bit: waits for the talker to release CLK, which says that DATA now holds the bit, and shifts it into <DataByte>,
-;; from the top, so that after eight the first bit is the lowest. The first bit comes here from <WaitForClock>, or after
-;; an EOI; the others from <WaitClockLow>.
-;;
-;; In -01 and the 1540 the CLK wait and the DATA read are two reads. From -02 on one read gives both: the DATA bit goes
-;; into the carry as the CLK bit is tested, so the bit is the one that was there when CLK was released.
-;; Also: ACP01 (D1541), ACP03 (D1541)
-WaitClockHigh:
+    ;; Each bit: waits for the talker to release CLK, which says that DATA now holds the bit, and shifts it into
+    ;; <DataByte>, from the top, so that after eight the first bit is the lowest. The first bit comes here from
+    ;; <WaitForClock>, or after an EOI; the others from <WaitClockLow>.
+    ;;
+    ;; In -01 and the 1540 the CLK wait and the DATA read are two reads. From -02 on one read gives both: the DATA bit
+    ;; goes into the carry as the CLK bit is tested, so the bit is the one that was there when CLK was released.
+    ;; Also: ACP01 (D1541), ACP03 (D1541)
+    WaitClockHigh:
     lda Via1PortB
-.if SINGLE_BIT_READ
+    .if SINGLE_BIT_READ
     ; Port B's bit 0 is DATA, pulled for a 0, so it is inverted and shifted into the carry, and bit 2, CLK, moves to
     ; bit 1 to be tested, while the line is pulled. The three NOPs are padding, filling what the two-read form needs.
     eor #DATA_IN
@@ -509,20 +510,20 @@ WaitClockHigh:
     nop
     nop
     nop
-.else
+    .else
     ; Two reads: CLK released first, then DATA on its own, inverted and moved into the carry.
     and #CLOCK_IN
     bne WaitClockHigh
     lda Via1PortB
     eor #DATA_IN
     lsr
-.endif
+    .endif
     ror DataByte
 
-;; Waits for the talker to pull CLK again, which ends the bit; after the eighth, accepts the byte by pulling DATA and
-;; returns it.
-;; Also: ACP03A (D1541)
-WaitClockLow:
+    ;; Waits for the talker to pull CLK again, which ends the bit; after the eighth, accepts the byte by pulling DATA
+    ;; and returns it.
+    ;; Also: ACP03A (D1541)
+    WaitClockLow:
     jsr CheckAtn
     jsr ReadLines
     and #CLOCK_IN
@@ -549,19 +550,19 @@ WaitClockLow:
     ror
     bcs NextByte
 
-;; No write channel, or not ready to listen (<ChannelStatus> bit 0 clear): is it an OPEN?
-;; Also: LSN15 (D1541)
-NotWriting:
+    ;; No write channel, or not ready to listen (<ChannelStatus> bit 0 clear): is it an OPEN?
+    ;; Also: LSN15 (D1541)
+    NotWriting:
     lda SecondaryCommand
     and #SECONDARY_KIND_MASK
     cmp #SECONDARY_OPEN
     beq NextByte
     jmp BusError
 
-;; Receives a byte, and, with interrupts on, hands it to <Files::AcceptByte>; then starts again with the next, which
-;; looks for the channel again.
-;; Also: LSN30 (D1541)
-NextByte:
+    ;; Receives a byte, and, with interrupts on, hands it to <Files::AcceptByte>; then starts again with the next, which
+    ;; looks for the channel again.
+    ;; Also: LSN30 (D1541)
+    NextByte:
     jsr ReceiveByte
     cli
     jsr Files::AcceptByte
@@ -593,21 +594,21 @@ NextByte:
     lda Via1PortB
     bpl ToAtnEnded
 
-;; Nothing changed: returns.
-;; Also: TSTRTN (D1541)
-Done:
+    ;; Nothing changed: returns.
+    ;; Also: TSTRTN (D1541)
+    Done:
     rts
 
-;; Not in ATN mode: is ATN pulled? Then the computer is sending commands.
-;; Also: TSTA50 (D1541)
-NotAtnMode:
+    ;; Not in ATN mode: is ATN pulled? Then the computer is sending commands.
+    ;; Also: TSTA50 (D1541)
+    NotAtnMode:
     lda Via1PortB
     bpl Done
     jmp HandleAtn
 
-;; ATN has ended: on to <HandleAtn::AtnEnded>.
-;; Also: TATN20 (D1541)
-ToAtnEnded:
+    ;; ATN has ended: on to <HandleAtn::AtnEnded>.
+    ;; Also: TATN20 (D1541)
+    ToAtnEnded:
     jmp HandleAtn::AtnEnded
 .endproc
 .endscope

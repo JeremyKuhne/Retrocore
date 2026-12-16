@@ -10,9 +10,14 @@ Prerequisites:
 - the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (pinned in [`global.json`](../global.json));
 - [Node.js](https://nodejs.org) with npm, for the debug-adapter scripts and the VS Code extension.
 
-[CI](../.github/workflows/ci.yml) runs the build, the .NET test suite, the multi-target sample builds, the debug-adapter
-scripts that need nothing external, and the extension's grammar, language-server, and editor tests (in a downloaded
-pinned VS Code) on every push to `main` and every pull request:
+[CI](../.github/workflows/ci.yml) runs three jobs in parallel on every push to `main` and every pull request. The .NET
+job builds the full solution and runs the .NET suite, Desktop benchmark parity, and the extension's grammar tests.
+The debug-adapter job builds the samples and runs the debug-adapter scripts and packaged-tool checks. The required
+`build-and-test` check passes only when both jobs succeed. The editor job runs the extension's language-server and
+editor tests in a downloaded, pinned VS Code. The debug-adapter and editor jobs build only the debug host and its
+project dependencies, not the full solution.
+
+To build and test locally:
 
 ```powershell
 dotnet build Retrocore.slnx -c Release
@@ -34,6 +39,8 @@ node tools/Test-PetDap.mjs
 node tools/Test-PetBasicDap.mjs
 node tools/Test-Vic20Dap.mjs
 node tools/Test-Vic20BasicDap.mjs
+node tools/Test-C64Dap.mjs
+node tools/Test-C64BasicDap.mjs
 node tools/Test-IntegerBasicDap.mjs
 node tools/Test-Breakpoints.mjs
 node tools/Test-InterruptHitsDap.mjs
@@ -48,6 +55,7 @@ node tools/Test-BusinessBasicDap.mjs
 node tools/Test-CocoDap.mjs
 node tools/Test-BbcDap.mjs
 node tools/Test-AltairDap.mjs
+node tools/Test-Osi400Dap.mjs
 node tools/Test-Trs80Model100Dap.mjs
 node tools/Test-Trs80Model100BasicDap.mjs
 node tools/Test-AtariDap.mjs
@@ -85,7 +93,7 @@ Test coverage spans:
   suite queues them early to overlap the longest groups with other tests; ZEXDOC is optional), FUSE Z80 tests,
   Motorola 6809 tests, and Intel 8080/8085 exercisers;
 - **Machines** against their ROMs, Apple2TS (for IIe ProDOS boot and double hi-res video), and MAME oracles (for the
-  Model I, Model III, Apple III, Color Computer, PET and 4040/2040 drives, VIC-20 and 1540/1541 drives, BBC Micro,
+  Model I, Model III, Apple III, Color Computer, PET and 4040/2040 drives, VIC-20 and 1540/1541 drives, 64, BBC Micro,
   Atari, and SoftCard);
 - **SDK ROM, DOS, and SOS sources** pinned byte for byte by SHA-256 and compared against chip or disk dumps when
   present;
@@ -120,22 +128,26 @@ $env:RETROCORE_DAP_HOST = "$PWD\artifacts\aot\Retrocore.Debug.exe"; node tools/T
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
-The Windows x64 Desktop AOT publish consumes its checked-in instrumented Apple IIe profile
+The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other cores
 ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set
 `-p:RetrocorePgoProfile=` to measure or publish without it, or set that property to an absolute `.mibc` path to use a
-different profile. Other runtime identifiers do not implicitly consume this Windows profile. To refresh it after
-changes to hot code (Windows, .NET 11, PowerShell 7, Git, and `dotnet-trace` required):
+different profile. Other runtime identifiers do not implicitly consume this Windows profile. To refresh it after changes
+to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` required):
 
 ```powershell
 .\tools\Build-PgoTool.ps1
 .\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe -OutputDirectory .\artifacts\pgo-training-new
 ```
 
-The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for math/string,
-graphics, and active stereo Mockingboard workloads, runs the JIT application with instrumented PGO, and validates
-nonempty edge/block counts before replacing the profile. The adjacent JSON records provenance.
-`tools\Update-DesktopPgo.ps1` can also train one custom disk independently. Recheck normal-speed behavior before
-accepting a refreshed profile; training throughput alone is not the acceptance test.
+The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
+math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
+([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
+adds the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts, runs the JIT application with
+instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
+dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
+7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
+launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed profile; training
+throughput alone is not the acceptance test.
 
 ## External files
 
@@ -150,32 +162,67 @@ Code, and normal terminals.
 | Variable | Holds |
 | --- | --- |
 | `RETROCORE_CACHE` | Base folder for cached external files (default `%USERPROFILE%\Retrocore`, shown as `<cache>` below). |
-| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps. Optional for debugging (which otherwise builds from the SDK); required by `AppleSharp` and the IIe chip/oracle tests; `extension`'s full `npm test` uses them when set and otherwise ROMs built from the SDK. |
-| `RETROCORE_IIPLUS_ROMS`, `RETROCORE_II_ROMS` | Apple II Plus and Apple II 2716 chip dumps (defaults `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II`); optional for debugging. |
+| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps (default `<cache>\apple2-roms\APPLE IIe` for the debug host, which also looks there). Optional for debugging, which otherwise builds from the SDK (`roms` chooses); required by the IIe chip/oracle tests; `extension`'s full `npm test` uses the dumps the debug host finds and otherwise ROMs built from the SDK. |
+| `RETROCORE_IIPLUS_ROMS`, `RETROCORE_II_ROMS` | Apple II Plus and Apple II 2716 chip dumps (defaults `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II`, where the debug host also looks); optional for debugging, which otherwise builds from the SDK (`roms` chooses). |
 | `RETROCORE_DISKII_ROMS` | Disk II P5/P6 chip dumps under their `apple2.org.za` names (default `<cache>\disk2-roms`). |
 | `RETROCORE_SUPERDRIVE_ROMS`, `RETROCORE_MOUSE_ROMS` | Apple II 3.5 Disk Controller EPROM and AppleMouse II EPROM dumps for source comparison tests (defaults `<cache>\superdrive-roms` and `<cache>\mouse-roms`). |
 | `RETROCORE_SOFTCARD_DISKS`, `RETROCORE_SOFTCARD3` | SoftCard CP/M disks for the Apple II (default `<cache>\softcard-disks`), and SoftCard /// CP/M Master disk and `softcard3.rom` for the Apple III (default `<cache>\softcard3`). |
-| `RETROCORE_APPLE1_ROMS` | Apple-1 Monitor, ACI, and BASIC dumps, `wozmon.bin`, `aci.bin`, and `basic.bin` (default `<cache>\apple1-roms` for the ROM source checks); optional for debugging. |
-| `RETROCORE_APPLE3_ROMS` | MAME's `apple3` set unzipped (default `<cache>\apple3-roms\mame\apple3`); optional for debugging. |
+| `RETROCORE_APPLE1_ROMS` | Apple-1 Monitor, ACI, and BASIC dumps, `wozmon.bin`, `aci.bin`, and `basic.bin` (default `<cache>\apple1-roms`, where the debug host also looks); optional for the ROM source checks and for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_APPLE3_ROMS` | MAME's `apple3` set unzipped (default `<cache>\apple3-roms\mame\apple3`, where the debug host also looks); optional for debugging, whose boot ROM is built from the SDK's sources without it (`roms` chooses). |
 | `RETROCORE_APPLE3_DISKS`, `RETROCORE_APPLE3_UTILITIES`, `RETROCORE_APPLE3_BUSINESS_BASIC` | SOS 1.3 disk images for the Apple III tests and `Test-Apple3Dap.mjs` (defaults `<cache>\apple3-disks`, `Apple3SOS1.3SysUtils.dsk`, and `Apple3BusBasic1.23.dsk`). |
-| `RETROCORE_TRS80_ROMS` | TRS-80 ROM dumps under MAME's names (default `<cache>\trs80-roms\extract`); optional for every TRS-80 Model I/III/4/4P/II, whose ROMs the SDK's sources build. |
+| `RETROCORE_TRS80_ROMS` | TRS-80 ROM dumps under MAME's names (default `<cache>\trs80-roms\extract`, where the debug host also looks); optional for every TRS-80 Model I/III/4/4P/II, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_TRS80_DOS` | A NEWDOS/80 JV1 disk image for `tools\Test-Trs80Dap.mjs` (default `<cache>\trs80-disks\NEWDOS_80sssd_jv1.DSK`). |
-| `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms` for tests); required to run either; the ROM's source tests need them only to name a first difference. |
-| `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`); optional for debugging. |
-| `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests); optional for debugging. |
-| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`); optional for PET machines themselves, while the 4040 and 2040 drives use `c4040` and `c2040`. |
-| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them, while the 1541 and 1540 drives use `c1541` and `c1540`. |
+| `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms`, where the debug host also looks); optional, as the ROM is built from the SDK's source without them (`roms` chooses); the ROM's source tests need them only to name a first difference. |
+| `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`, where the debug host also looks); optional for debugging, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests; the debug host looks in `<cache>\bbc-roms\extract` and its `bbcb`, `bbc_acorn8271` and `saa5050` folders); optional for the BBC Micro, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
+| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
+| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the 64's machine tests, and optional for the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart). The tests load each tape through the machine's kernal and compare memory with the PRG. |
-| `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800`), with the 810's firmware in an `atari810` folder beside it (a PAL launch takes the folder holding `a800` and `a800pal`); optional for debugging. |
+| `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800` for tests; the debug host looks in `<cache>\atari8-roms\extract` and its `a800` or `a800pal` folder), with the 810's firmware in an `atari810` folder beside it (a PAL launch finds `a800pal` beside it, or takes the folder holding `a800` and `a800pal`); optional for the Atari, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |
+| `RETROCORE_ALTAIR_ROMS` | The Altair's PROM dumps, `dbl.bin` and `mbl.bin` (default `<cache>\altair-disk`, where the debug host also looks); optional for the Altair, whose PROMs are built from the SDK's sources without them (`roms` chooses), and for `AltairDiskTests`, which compare the sources with them there or in `RETROCORE_ALTAIR_DISK`. |
+| `RETROCORE_OSI_ROMS` | The Model 400's PROM images, `65A_FE00.bin`, `65V_FE00.bin`, `65V_mod2_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin` (default the external test data's `osi-roms`): `OsiRomSourceTests` compare the sources' builds with all five, and the debug host fits `65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin` in place of the SDK's builds (the 65V images are for the tests only); optional. |
+| `RETROCORE_LISA_ROMS` | MAME's `lisavideo` and `macxlvideo` sets unzipped, each in its folder (default `<cache>\lisa-roms\extract`), for the Lisa video tests on Apple's video state PROMs; with MAME, `lisa2` and `lisa2fdc` too, for the COP and floppy disk controller oracle tests; `lisa2` and `lisa2fdc` also for the floppy disk reads (`RETROCORE_LISA_DISKS`), and with `lisavideo` for the boot ROM runs (`LisaMachineTests`, and `LisaDebugTargetTests`' launch from Apple's ROMs) and, with MAME, the boot ROM oracle test. |
+| `RETROCORE_LISA_DISKS` | The TOSEC Apple Lisa set's DiskCopy 4.2 images (`*.image`), for `LisaFloppyDiskTests`, which read them through the Lisa 2's floppy disk controller and compare the sectors, and `LisaMachineTests`, which boots LisaTest and the Office System; a `macworks` folder beside it (the plans repository's `assets/lisa-disks/macworks`) has the MacWorks images that `LisaMachineTests` starts the Finder with. |
+| `RETROCORE_COLECO_ROMS` | MAME's Coleco sets unzipped, each in its folder (the plans repository's `RetroCore/assets/coleco-roms/extract`), which is also MAME's ROM path: `coleco`'s OS7 for the ColecoVision oracle tests (`ColecoVisionOracleTests`, with MAME), and `adam` and `adam_kb` for the Adam's (`AdamOracleTests`, with MAME, and `AdamDebugTargetTests`), with `adam_ddp` for the Data Pack's (`AdamOracleTests.SmartBasicLoadsAsMame` and `AdamDataPackSaveTests`, which also need `RETROCORE_COLECO_MEDIA`) and `adam_fdc` for the disk drives' (`AdamOracleTests.CpmBootsAsMame` and `AdamDiskTests.CpmBoots`, which also need `RETROCORE_COLECO_MEDIA`), and `adam_prn` for the printer's (`AdamPrinterTests`). |
+| `RETROCORE_COLECO_MEDIA` | MAME's Coleco software lists unzipped by list (the plans repository's `RetroCore/assets/coleco-media/extract`), for the cartridge oracle tests and the Adam's Data Pack and disk tests (`adam_cass`'s SmartBASIC, `adam_flop`'s CP/M 2.2). |
 | `RETROCORE_KAYPRO` | Kaypro II dumps and disks for tests and `tools\Test-KayproDap.mjs`: `81-149c.rom`, `81-146a.bin`, `cpm22-rom149.img` (CP/M 2.2), and `MBasic.img` (default `<cache>\kaypro`). |
-| `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above); optional. |
-| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, BBC Micro, Atari, and SoftCard oracle tests (default `<cache>\mame\mame.exe`). |
-| `RETROCORE_TEST_CACHE` | Processor test suites fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, and `tools\Fetch-I8080Tests.ps1`, all requiring `gh` and `git` (default `<cache>\processor-tests`). |
+| `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above; default `<cache>\kaypro`, where the debug host also looks); optional (`roms` chooses). |
+| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, SoftCard, ColecoVision, Adam, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
+| `RETROCORE_TEST_CACHE` | Processor test suites: those fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git`, and the W65C816 fixtures you supply (below); default `<cache>\processor-tests`. |
 | `RETROCORE_ZEXDOC` | Set to any value to run ZEXDOC in addition to ZEXALL. Skipped by default because ZEXALL runs the same instructions and checks all flags; ZEXDOC only isolates whether a ZEXALL failure is in undocumented flags. |
 | `RETROCORE_CC65`, `RETROCORE_CA65_CORPUS`, `RETROCORE_CA65_ASMINC` | Directory containing `ca65` and `ld65`, optional `rom4x` ca65 source corpus, and `cc65`'s `asminc` header directory for the ca65 differential and SDK tests. |
 | `RETROCORE_MERLIN32`, `RETROCORE_MERLIN_CORPUS` | Merlin 32 executable and approved source corpus for the Merlin differential tests. |
 | `RETROCORE_VSCODE` | VS Code executable (`Code.exe` on Windows) for the extension's editor tests; unset, they download a pinned VS Code. |
+
+The W65C816 fixture reader (`W65C816SingleStepFileTests`) reads fixture bytes only from a cache you supply; nothing in
+the repository downloads them. It uses SingleStepTests/65816 at the revision in
+[`W65C816Corpus.pin`](../tests/Retrocore.Tests/W65C816Corpus.pin), laid out as
+`<test cache>\<pin>\v1\<opcode>.<e|n>.json` (lower-case opcode; `e` emulation, `n` native) with
+`<test cache>\<pin>\manifest.json` recording
+`{"pin":"<pin>","files":[{"path":"v1/ea.e.json","sha":"<Git blob SHA-1>","size":<bytes>}]}` for each fixture
+present. Each `path` is exactly `v1/<opcode>.<e|n>.json`, with a lower-case two-digit hexadecimal opcode, or the
+upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the checked-in
+[`W65C816Corpus.index`](../tests/Retrocore.Tests/W65C816Corpus.index), not from the local copy. Every supplied
+manifest row, including unrequested rows, must match the index. The reader checks the requested file's length before
+allocating and its Git blob hash over the bytes as stored, both against the trusted index.
+
+To repin, update `W65C816Corpus.pin` and `W65C816Corpus.index` together. Use the official Git commit and its
+immutable tree metadata: the index starts with `pin <commit>` and `tree <tree>`, followed by one `path sha size`
+row per blob in ordinal path order, including `LICENCE` and both modes for all 256 opcodes. Only metadata belongs
+in the index, not fixture contents. Update the representative trust tests if their upstream rows change.
+
+The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
+and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
+path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
+drive path. Invalid UTF-8, ill-formed escaped Unicode and duplicate JSON properties fail in both the manifest and
+the fixtures, even in ignored names or strings. Directory links, including Windows junctions, must resolve to
+directories; links at manifest and fixture paths must resolve to regular files. On Linux and macOS `/bin/sh`'s
+`test -f` checks the file type before opening a cache file. With a missing manifest or entry, the reader checks the
+requested fixture's type without opening it. Missing data makes the test Inconclusive (not a pass) only if the
+checked paths are otherwise valid. Invalid data, mismatched fixture size or hash, relative overrides, dangling
+links and wrong entry types fail.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
@@ -186,18 +233,21 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 | Project | What it holds |
 | --- | --- |
-| [`Retrocore.Core`](../src/Retrocore.Core) | Shared instruction-set (`Isa`), CPU, bus, machine/device abstractions, and common chip models (6845 CRTC, 6560 VIC, 6821 PIA, 6522 VIA, 6532 RIOT, 6530 MIOT, 8155 PIO, 6850 ACIA, POKEY, SN76489, HD44102, uPD1990AC). |
+| [`Retrocore.Core`](../src/Retrocore.Core) | Shared instruction-set (`Isa`), CPU, bus, machine/device abstractions. |
+| [`Retrocore.Cpu.Cop400`](../src/Retrocore.Cpu.Cop400) | National Semiconductor's COP421 4-bit microcontroller ([`Cop421Processor`](../src/Retrocore.Cpu.Cop400/Cop421Processor.cs)), one instruction cycle per step, following MAME's core; the Lisa's keyboard, mouse and clock chip runs its 341-0064A firmware on it. |
 | [`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080) | State-exact Intel 8080 and 8085, with the 8085's interrupts, `RIM`/`SIM`, and undocumented instructions and flags ([instruction set](../src/Retrocore.Cpu.I8080/I8080Isa.txt)). |
 | [`Retrocore.Cpu.M6502`](../src/Retrocore.Cpu.M6502) | Cycle-exact 6502 family: NMOS 6502, WDC 65C02, and Rockwell 65C02 ([opcode tables](../src/Retrocore.Cpu.M6502/OpcodeTables.txt)). |
+| [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI` ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces. The Model 400's 6800 build uses it. |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
+| [`Retrocore.Cpu.M68000`](../src/Retrocore.Cpu.M68000) | The Motorola MC68000: its bus sideband ([`M68000BusAccess`](../src/Retrocore.Cpu.M68000/M68000BusAccess.cs)), instruction-set description ([`M68000Isa.txt`](../src/Retrocore.Cpu.M68000/M68000Isa.txt)), which the disassembler formats and the native assembler assembles in bracket syntax, and a cycle-exact core ([`M68000Processor`](../src/Retrocore.Cpu.M68000/M68000Processor.cs)) that runs the whole instruction set with its exceptions, address and bus errors, trace, interrupts and reset; the rest is planned in the [68000 backlog](backlog/M68000-Lisa.md). |
 | [`Retrocore.Cpu.Z80`](../src/Retrocore.Cpu.Z80) | T-state-exact Z80 with undocumented flags and MEMPTR ([instruction set](../src/Retrocore.Cpu.Z80/Z80Isa.txt)). |
 | [`Retrocore.Assembler`](../src/Retrocore.Assembler) | Multi-dialect assembler (native, ca65, Merlin, MACRO-10), ld65-style linker, disassembler, flow analysis, and `;;` documentation parser. |
 | [`Retrocore.Basic`](../src/Retrocore.Basic) | Apple, TRS-80, Color Computer, PET, BBC Micro, Atari, Model 100, and CP/M BASICs, plus shared Microsoft 6502 BASIC modules: tokenizers, listings, label-based source compilation, diagnostics, expression evaluation, renumbering, tokenized files, and tapes. |
 | [`Retrocore.Pascal`](../src/Retrocore.Pascal) | Apple Pascal p-code, disassembler, decompiler, compiler-listing mapping, p-machine runtime state on the Apple II and Apple III, and SDK Pascal and interpreter sources ([`Sdk/`](../src/Retrocore.Pascal/Sdk)). |
-| [`Retrocore.Media`](../src/Retrocore.Media) | Disk, tape, and block media: WOZ, DOS 3.3 and 3.2 (`.dsk`, `.do`, `.d13`), ProDOS block images, SOS and Apple Pascal volumes, sector floppies (DMK, IMD, raw images, JV1, JV3, JVC), Commodore D64/D67/G64/TAP, Acorn SSD/DSD/UEF, Atari ATR/XFD, and CAS/WAV tapes. |
+| [`Retrocore.Media`](../src/Retrocore.Media) | Disk, tape, and block media: WOZ, DOS 3.3 and 3.2 (`.dsk`, `.do`, `.d13`), ProDOS block images, blocks with tags (as a ProFile keeps them), SOS and Apple Pascal volumes, sector floppies (DMK, IMD, Teledisk, raw images, JV1, JV3, JVC), Commodore D64/D67/G64/TAP, Acorn SSD/DSD/UEF, Atari ATR/XFD, and CAS/WAV tapes. |
 | [`Retrocore.Input`](../src/Retrocore.Input) | SDL3 game controller discovery and polling, mapped to emulated joysticks and paddles. |
-| [`Retrocore.Machines.Chips`](../src/Retrocore.Machines.Chips) | Western Digital FD1771 and FD179x floppy disk controllers and drives, and Z80 PIO, SIO, CTC, and DMA peripherals. |
-| [`Retrocore.Machines.Apple1`](../src/Retrocore.Machines.Apple1) | Apple-1: 6821 PIA, video terminal, keyboard, Apple Cassette Interface, and SDK ROM sources. |
+| [`Retrocore.Machines.Chips`](../src/Retrocore.Machines.Chips) | Off-the-shelf chips: 6845 CRTC, 6560 VIC, 6821 PIA, 6522 VIA, 6526 CIA, 6532 RIOT, 6530 MIOT, 8155 PIO, 6850 and 6551 ACIAs, POKEY, SN76489, AY-3-8910, the TMS9918A, TMS9928A and TMS9929A video display processors, HD44102, uPD1990AC, Western Digital FD1771 and FD179x floppy disk controllers and drives, Z8530 SCC (its registers, character timing, interrupts and local loopback), the ProFile hard disk drive (its Z8 controller's side of the handshake, shared by the Apple II, Apple III and Lisa), and Z80 PIO, SIO, CTC, and DMA peripherals, with `Z80DaisyChain` for the interrupt protocol they share. |
+| [`Retrocore.Machines.Apple1`](../src/Retrocore.Machines.Apple1) | Apple-1: its bus, with the 6821 PIA from `Retrocore.Machines.Chips`, video terminal, keyboard, Apple Cassette Interface, and SDK ROM sources. |
 | [`Retrocore.Machines.Apple2`](../src/Retrocore.Machines.Apple2) | Apple II, II Plus, and IIe (original and enhanced), peripheral cards (Disk II, Mockingboard, Mouse, SmartPort/3.5, ProFile, Z80 SoftCard), and SDK ROM and DOS sources. |
 | [`Retrocore.Machines.Apple3`](../src/Retrocore.Machines.Apple3) | Apple III: banked bus and extended addressing, video, keyboard, clock, serial, Disk III, ProFile, SoftCard III, and SDK boot ROM, SOS 1.3, and Business BASIC sources. |
 | [`Retrocore.Machines.Trs80`](../src/Retrocore.Machines.Trs80) | TRS-80 Model I (with Expansion Interface and doublers), Model III/4/4P, Model II/12/16 (Z80 side), and SDK ROM sources. |
@@ -207,10 +257,12 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 | [`Retrocore.Machines.Commodore`](../src/Retrocore.Machines.Commodore) | Commodore PET 2001 and 4032: PIAs and VIA, video, keyboards, sound, Datasettes, IEEE-488 bus with 4040/2040 dual drives; the VIC-20: VIAs, keyboard, Datasette, cartridges, expansion RAM, and the serial bus with 1540/1541 drives; and SDK ROM sources. |
 | [`Retrocore.Machines.Atari`](../src/Retrocore.Machines.Atari) | Atari 400 and 800: ANTIC, GTIA/CTIA, POKEY, PIA, cartridges, SIO bus with 410 recorder and hardware-level 810 drive, and SDK ROM sources. |
 | [`Retrocore.Machines.Altair`](../src/Retrocore.Machines.Altair) | MITS Altair 8800: 88-2SIO/88-SIO serial cards, 88-ACR cassette, front panel, 88-DCDD 8-inch drives, and DBL/MBL boot PROM sources. |
+| [`Retrocore.Machines.Osi`](../src/Retrocore.Machines.Osi) | Ohio Scientific Model 400 Superboard with a 6502 or 6800: 1 KB RAM, 6850 ACIA and serial terminal, optional PIA, 1702A PROMs, and the 65A, 65V, 68A and H/D/M boot PROM sources. |
+| [`Retrocore.Machines.Coleco`](../src/Retrocore.Machines.Coleco) | ColecoVision: OS7, RAM, cartridges, hand controllers, the TMS9928A and SN76489A, and the board's wait states. The Coleco Adam is in progress: its board, the ADAMnet master and the keyboard, with typing, in the catalog and the debugger; the Data Pack and disks are next ([plan](backlog/ColecoAdam.md)). |
 | [`Retrocore.Machines.Kaypro`](../src/Retrocore.Machines.Kaypro) | Kaypro II: banked memory, Z80 PIO/SIO, serial keyboard, 80x24 video, FD1793 drives, and monitor, font, and MBASIC 5.21 SDK sources. |
+| [`Retrocore.Machines.Lisa`](../src/Retrocore.Machines.Lisa) | Apple Lisa, in progress: the machine ([`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs)), which runs the boot ROM's self tests and boots from a floppy; the processor board's bus, the segment MMU with its four contexts and setup mode, main memory, the boot ROM and MMU registers in special I/O, the board's latches and status register, memory parity, the video from its state PROM, and the I/O board's VIAs, serial controller and COPs (the I/O board's and the keyboard's), wired to the keyboard VIA, the power, the mouse and the keys, the speaker, the contrast latch, and the floppy disk controller's 6504 with its shared RAM and latches, its disk state machine and the Lisa 2's Sony 400K drive, reading and writing DiskCopy 4.2 images, and a ProFile on the parallel port, which the boot ROM boots from. |
 | [`Retrocore.Debug`](../src/Retrocore.Debug) | Combined debug adapter (DAP), assembly/BASIC/Pascal language server, `retrocore build` / `new` / `init` project commands, and `--assemble` / `--basic` / `--dos` / `--pascal` / `--model100` / `--disassemble` CLI (packs as the `retrocore` .NET tool). |
 | [`Retrocore.Desktop`](../src/Retrocore.Desktop) | Standalone Native AOT Avalonia + SDL3 desktop emulator for the full machine catalog, sharing the extension's Machine, Drives, and Display & Sound views. |
-| [`AppleSharp`](../src/AppleSharp) | Minimal standalone SDL3 Native AOT desktop emulator for the Apple IIe (uses caller-supplied ROM dumps). |
 | [`Retrocore.Generators`](../src/Retrocore.Generators) | Roslyn source generators that compile instruction-set descriptions and `.rom.asm` sources into C# tables. |
 | [`tools/DosDisk`](../tools/DosDisk) | CLI tool that builds bootable DOS 3.3 and 3.2 disk images from the SDK's DOS sources and a folder of files ([Dos.md](Dos.md#building-disks)). |
 | [`sdk/1`](../sdk/1/README.md) | Target headers (`<cpu.inc>`, `<machine.inc>`, `<environment.inc>`), `RC_*` defines, checked memory maps, and [`templates/`](../sdk/1/templates/README.md) for multi-target `retrocore.json` projects. |
@@ -227,7 +279,7 @@ are configured.
 | Apple-1 | [`WozMonitor.asm`](../src/Retrocore.Machines.Apple1/Roms/WozMonitor.asm), [`Aci.asm`](../src/Retrocore.Machines.Apple1/Roms/Aci.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple1/Roms/CharacterGenerator.asm), [`Basic/Basic.asm`](../src/Retrocore.Machines.Apple1/Roms/Basic/Basic.asm) | Woz Monitor (`$FF00`–`$FFFF`), Apple Cassette Interface PROM (`$C100`–`$C1FF`), Signetics 2513 character generator, and Apple-1 BASIC (`$E000`–`$EFFF`). |
 | Apple II family | [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm), [`Firmware.Original.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Original.asm), [`Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Enhanced.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm), [`IIeEquates.asm`](../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`MonitorEntries.asm`](../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm) | Original, Autostart, and IIe Monitors (`$F800`–`$FFFF`), IIe `$C100`–`$CFFF` firmware, character/video ROMs (including MouseText), and shared equates/entry headers. |
 | Apple II BASICs & utilities | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) / [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac), [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm), [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | AppleSoft II (native modules sharing [`Microsoft6502Basic/`](../src/Retrocore.Basic/Roms/Microsoft6502Basic), plus the MACRO-10 overlay over `m6502.asm`), Integer BASIC (with floating-point, Mini-Assembler, and SWEET16), and Programmer's Aid #1. |
-| Apple II storage & cards | [`Boot16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot16.asm), [`Sequencer16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer16.asm), [`Boot13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot13.asm), [`Sequencer13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer13.asm), [`Dos33.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos33.asm), [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm), [`Slot7.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm), [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm), [`Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm), [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm), [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | Disk II 16- and 13-sector boot ROMs and state sequencers ([DiskII.md](DiskII.md)), Apple DOS 3.3 and 3.2 ([Dos.md](Dos.md)), slot-7 ProDOS block ROM, Apple II 3.5 Disk Controller slot ROM and 341-0438-A EPROM, ProFile card ROM, and Mouse card ROM. |
+| Apple II storage & cards | [`Boot16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot16.asm), [`Sequencer16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer16.asm), [`Boot13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot13.asm), [`Sequencer13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer13.asm), [`Dos33.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos33.asm), [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm), [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm), [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm), [`Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm), [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm), [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | Disk II 16- and 13-sector boot ROMs and state sequencers ([DiskII.md](DiskII.md)), Apple DOS 3.3 and 3.2 ([Dos.md](Dos.md)), the Retrocore Block Controller's slot 7 ROM, Apple II 3.5 Disk Controller slot ROM and 341-0438-A EPROM, ProFile card ROM, and Mouse card ROM. |
 | Apple III | [`BootRom.asm`](../src/Retrocore.Machines.Apple3/Roms/BootRom.asm), [`SosKernel.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosKernel.asm), [`SosBoot.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosBoot.asm), [`Sos/Drivers/`](../src/Retrocore.Machines.Apple3/Roms/Sos/Drivers), [`BusinessBasic.asm`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/BusinessBasic.asm), [`SoftCard3Prom.asm`](../src/Retrocore.Machines.Apple3/Roms/SoftCard3Prom.asm) | Apple III `$F000`–`$FFFF` boot ROM, SOS 1.3 kernel, boot loader, and drivers ([Sos.md](Sos.md)), Business BASIC 1.23/1.3 ([BusinessBasic.md](BusinessBasic.md)), and SoftCard III PROM. |
 | Apple Pascal | [`src/Retrocore.Pascal/Sdk/`](../src/Retrocore.Pascal/Sdk) | Apple Pascal p-machine interpreter, system, and 1.3 compiler SDK sources ([Pascal.md](Pascal.md)). |
 | TRS-80 Models I, III, 4, and II | [`Level2.asm`](../src/Retrocore.Machines.Trs80/Roms/Level2.asm), [`Level1.asm`](../src/Retrocore.Machines.Trs80/Roms/Level1.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/CharacterGenerator.asm), [`CharacterGeneratorKit.asm`](../src/Retrocore.Machines.Trs80/Roms/CharacterGeneratorKit.asm), [`Model3.asm`](../src/Retrocore.Machines.Trs80/Roms/Model3.asm), [`Model4PBoot.asm`](../src/Retrocore.Machines.Trs80/Roms/Model4PBoot.asm), [`Model2Boot.asm`](../src/Retrocore.Machines.Trs80/Roms/Model2Boot.asm), [`Model3CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model3CharacterGenerator.asm), [`Model2CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model2CharacterGenerator.asm) | Model I Level II (1.2/1.3) and Level I BASIC and fonts (stock and lowercase kit), Model III/4 ROMs and Level I, Model 4P boot ROM, Model II boot ROMs (versions 1, 2, 3, and 5), and character generators. |
@@ -236,5 +288,7 @@ are configured.
 | Commodore PET | [`Basic1.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic1.asm), [`Basic2.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic2.asm), [`Basic4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic4.asm), [`Editor1.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic1/Editor1.asm)–[`Kernal4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Commodore/Roms/CharacterGenerator.asm) | PET BASIC 1, 2, and 4 (sharing Microsoft 6502 BASIC modules with AppleSoft; MACRO-10 overlays remain selectable), screen editors, kernals, machine-language monitor, and 901447-08/-10 character ROMs (plus [`Vic20/`](../src/Retrocore.Machines.Commodore/Roms/Vic20) BASIC, Kernal, and character ROM sources). |
 | Atari 400 and 800 | [`Os.asm`](../src/Retrocore.Machines.Atari/Roms/Os.asm), [`FloatingPoint.asm`](../src/Retrocore.Machines.Atari/Roms/FloatingPoint.asm), [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm), [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm), [`ExecutableLoader.rom.asm`](../src/Retrocore.Machines.Atari/Roms/ExecutableLoader.rom.asm) | Atari OS (rev. A, rev. B, and PAL), floating-point package, Atari BASIC (rev. A, B, and C), 810 disk drive firmware (rev. B and C), and `.xex` loader. |
 | MITS Altair 8800 | [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm), [`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) | Disk Boot Loader (DBL) and Multi-Boot Loader (MBL) PROMs. |
+| Ohio Scientific | [`Monitor65A.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor65A.asm), [`Monitor65V.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor65V.asm), [`Boot.asm`](../src/Retrocore.Machines.Osi/Roms/Boot.asm), [`Monitor68A2.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor68A2.asm), [`Hardware.asm`](../src/Retrocore.Machines.Osi/Roms/Hardware.asm) | The 6502's 65A serial monitor PROM (`$FE00`), its 65V video monitor (`$FE00`, for the 440 board's keyboard, or the Mod 2 with `POLLED_KEYBOARD = 1`) and the 510 CPU board's H/D/M boot PROM (`$FF00`), and the 6800's 68A2 serial monitor PROM (`$FF00`) or 68A 8K (`$FE00`, `MONITOR_PAGE = $FE`), the monitors for the Model 400 Superboard ([plan](backlog/Osi400.md)) and the boot PROM for the 510 board, with the ACIA, disk PIA and screen addresses they share. The Model 400 machines (`Osi400M6502Machine`, `Osi400M6800Machine`) run the serial monitors. |
 | Kaypro II | [`Kaypro2.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2.asm), [`Kaypro2CharacterGenerator.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2CharacterGenerator.asm), [`Mbasic.asm`](../src/Retrocore.Machines.Kaypro/Roms/Mbasic/Mbasic.asm) | Monitor ROM 81-149C, character generator 81-146A, and CP/M MBASIC 5.21 (`MBASIC.COM`). |
+| Apple Lisa | [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm) | The Lisa 2's 16K boot ROM, revision H (`$FE0000`–`$FE3FFF`), in modules after Apple's files plus the data ([naming log](conversions/LisaBootRom.md)). |
 | TRS-80 Model 100 | [`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm) | The Model 100's and Tandy 102's ROM (`MODEL` 100 or 102), named in part ([naming log](conversions/Model100.md)). |

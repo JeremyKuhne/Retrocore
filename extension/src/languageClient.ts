@@ -9,6 +9,7 @@ import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } f
 import { defaultHost, isBundled } from "./host";
 import type { ActiveTargets } from "./activeTarget";
 import { activeTargetParams } from "./project";
+import { registerInstructionModes, trustInstructionModes } from "./instructionModes";
 
 let client: LanguageClient | undefined;
 // The current client's start, which requests wait for.
@@ -116,6 +117,8 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     const projects = vscode.workspace.createFileSystemWatcher("**/retrocore.json");
     // A Pascal file changed on disk, such as an include no editor has open, changes the programs that read it.
     const pascal = vscode.workspace.createFileSystemWatcher("**/*.{text,TEXT,Text,pas,PAS,Pas,pascal,PASCAL,Pascal}");
+    // An assembly source changed on disk, such as an include no editor has open, changes the roots that read it.
+    const assembly = vscode.workspace.createFileSystemWatcher(assemblySourceGlob);
     const isConfiguration = (document: vscode.TextDocument): boolean =>
         document.uri.scheme === "file" && path.extname(document.uri.fsPath).toLowerCase() === ".cfg";
     const notify = (method: string, params: object): void => {
@@ -144,7 +147,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     });
     const updateTarget = (): void => notify("retrocore/activeTarget", activeTargetParams(targets?.active));
     if (targets !== undefined) context.subscriptions.push(targets.onDidChange(updateTarget));
-    context.subscriptions.push(configurations, projects, pascal, vscode.workspace.onDidOpenTextDocument(opened),
+    context.subscriptions.push(configurations, projects, pascal, assembly, vscode.workspace.onDidOpenTextDocument(opened),
         vscode.workspace.onDidChangeTextDocument(event => {
             if (isConfiguration(event.document)) notify("textDocument/didChange", {
                 textDocument: { uri: event.document.uri.toString(), version: event.document.version },
@@ -158,12 +161,14 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
             if (event.affectsConfiguration("retrocore.lint.unlinkedNameWords")) updateWords();
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(updateWords),
-        vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord));
+        vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord),
+        vscode.commands.registerCommand(openBibliographyCommand, openBibliography));
+    registerInstructionModes(context, languageRequest);
 
     let current = host;
     const start = async (from: string = current): Promise<void> => {
         current = from;
-        await startFrom(context, from, [configurations, projects, pascal]);
+        await startFrom(context, from, [configurations, projects, pascal, assembly]);
         updateWords();
         updateTarget();
         for (const document of vscode.workspace.textDocuments) opened(document);
@@ -235,6 +240,40 @@ async function addUnlinkedNameWord(word?: unknown, scope?: unknown): Promise<boo
     return true;
 }
 
+const openBibliographyCommand = "retrocore.openBibliography";
+
+function bibliographyUri(target: string): vscode.Uri | undefined {
+    const uri = vscode.Uri.parse(target);
+    return uri.scheme === "file" && !uri.query && path.basename(uri.fsPath) === "Bibliography.md" ? uri : undefined;
+}
+
+async function openBibliography(target: unknown): Promise<void> {
+    const uri = typeof target === "string" ? bibliographyUri(target) : undefined;
+    const row = uri?.fragment.match(/^L([1-9]\d*)$/)?.[1];
+    if (uri === undefined || row === undefined) throw new Error("Retrocore: expected a row in a local Bibliography.md file.");
+    if (vscode.workspace.getConfiguration("markdown.preview", uri).get("scrollPreviewWithEditor", true)) {
+        await vscode.commands.executeCommand("markdown.showPreview", uri);
+    } else {
+        // VS Code ignores the preview's initial anchor when scroll synchronization is off.
+        const document = await vscode.workspace.openTextDocument(uri.with({ fragment: "" }));
+        const position = document.validatePosition(new vscode.Position(Number(row) - 1, 0));
+        await vscode.window.showTextDocument(document, { selection: new vscode.Range(position, position) });
+    }
+}
+
+function bibliographyPreviewHover(hover: vscode.Hover | null | undefined): typeof hover {
+    const contents = hover?.contents.length === 1 ? hover.contents[0] : undefined;
+    if (!(contents instanceof vscode.MarkdownString)) return hover;
+    // Replace only the server's link-only citation hover; never trust Markdown from source comments.
+    const target = /^\[Open bibliography\]\(<(file:\/\/[^<>\r\n]+#L[1-9]\d*)>\)$/.exec(contents.value)?.[1];
+    if (target === undefined || bibliographyUri(target) === undefined) return hover;
+
+    const command = vscode.Uri.from({ scheme: "command", path: openBibliographyCommand, query: JSON.stringify([target]) });
+    const preview = new vscode.MarkdownString(`[Open bibliography](${command})`);
+    preview.isTrusted = { enabledCommands: [openBibliographyCommand] };
+    return new vscode.Hover(preview, hover?.range);
+}
+
 async function startFrom(context: vscode.ExtensionContext, host: string, watchers: vscode.FileSystemWatcher[]): Promise<void> {
     let server = host;
     try {
@@ -253,7 +292,11 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
     };
     const clientOptions: LanguageClientOptions = {
         documentSelector,
-        synchronize: { fileEvents: watchers }
+        synchronize: { fileEvents: watchers },
+        middleware: {
+            provideHover: async (document, position, token, next) =>
+                trustInstructionModes(bibliographyPreviewHover(await next(document, position, token)))
+        }
     };
     const started = new LanguageClient("retrocore", "Retrocore Assembly", serverOptions, clientOptions);
     client = started;
@@ -266,6 +309,12 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
 export const basicLanguages = ["retrocore-applesoft", "retrocore-level2", "retrocore-integer", "retrocore-apple1", "retrocore-business",
     "retrocore-level1", "retrocore-colorbasic", "retrocore-mbasic", "retrocore-model100",
     "retrocore-cbmbasic", "retrocore-bbcbasic", "retrocore-atari", "retrocore-basic"];
+
+/**
+ * The assembly sources the server reads, as the assembler's includes do: `.asm` (with `.retrocore.asm` and `.rom.asm`),
+ * `.s`, `.mac` and `.inc`, in lower, upper or title case, as the Pascal watcher lists them.
+ */
+export const assemblySourceGlob = "**/*.{asm,ASM,Asm,s,S,mac,MAC,Mac,inc,INC,Inc}";
 
 /** Assembly and Pascal documents must be files, read with the files they include; BASIC also supports virtual documents. */
 export const documentSelector = [

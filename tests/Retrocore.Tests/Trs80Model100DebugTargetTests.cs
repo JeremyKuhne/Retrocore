@@ -4,7 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Cpu.I8080;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using System.Text.Json.Nodes;
@@ -42,18 +42,148 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  The target takes the Model 100's key codes up to 140, BREAK, and no further.
+    ///  Without dumps, <c>roms</c> <c>sdk</c> builds each model's ROM from the SDK's source, byte-identical to the
+    ///  dump, and it boots to the menu; <c>rom</c> names a dump, so it goes with <c>auto</c> or <c>dumps</c>, not
+    ///  <c>sdk</c>, and <c>roms</c> takes no other value.
     /// </summary>
     [TestMethod]
-    public void KeysGoUpToBreak()
+    public void RomsBuildsFromTheSdk()
+    {
+        foreach (string model in new[] { "100", "102" })
+        {
+            JsonObject args = new() { ["roms"] = "sdk", ["model"] = model, ["sound"] = "off" };
+            Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(args);
+            target.Machine.RunSeconds(1);
+            target.Machine.ScreenText()[7].Should().StartWith("Select: _", $"the {model} boots to the menu");
+            HardwareRow rom = target.Hardware().Single(row => row.Id == "rom");
+            rom.Value.Should().EndWith(", built from the SDK's source");
+        }
+
+        string folder = Folder();
+        try
+        {
+            string rom = Path.Join(folder, "zeros.bin");
+            File.WriteAllBytes(rom, new byte[Trs80Model100Roms.RomSize]);
+            JsonObject sdk = new() { ["roms"] = "sdk", ["rom"] = rom };
+            Action both = () => Trs80Model100DebugTarget.Launch(sdk);
+            both.Should().Throw<ArgumentException>().WithMessage("rom names a dump, and roms is sdk*");
+            JsonObject mame = new() { ["roms"] = "mame", ["rom"] = rom };
+            Action other = () => Trs80Model100DebugTarget.Launch(mame);
+            other.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+            JsonObject noRom = new() { ["roms"] = "mame" };
+            Action otherWithout = () => Trs80Model100DebugTarget.Launch(noRom);
+            otherWithout.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+
+            foreach (string roms in new[] { "dumps", "auto" })
+            {
+                JsonObject dumps = new() { ["roms"] = roms, ["rom"] = rom, ["sound"] = "off" };
+                Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(dumps);
+                target.Hardware().Single(row => row.Id == "rom").Value.Should().Contain("not a dump known here").And.NotContain("SDK");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  With no <c>roms</c>, the launch takes the cache's dump when it loads, and otherwise the SDK's build: with no
+    ///  folder, or a dump of the wrong size, which <c>dumps</c> refuses.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void AutoFallsBackFromTheCache()
+    {
+        string cache = Folder();
+        string folder = Path.Join(cache, Trs80Model100DebugTarget.RomFolder);
+        string? savedCache = Environment.GetEnvironmentVariable("RETROCORE_CACHE");
+        string? savedRoms = Environment.GetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable);
+        Environment.SetEnvironmentVariable("RETROCORE_CACHE", cache);
+        Environment.SetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable, value: null);
+        try
+        {
+            JsonObject quiet = new() { ["sound"] = "off" };
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeTrue("the cache has no folder");
+
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Join(folder, "m100rom.m12"), new byte[3]);
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeTrue("the dump is the wrong size");
+            JsonObject dumps = new() { ["roms"] = "dumps", ["sound"] = "off" };
+            Action refused = () => Trs80Model100DebugTarget.Launch(dumps);
+            refused.Should().Throw<ArgumentException>().WithMessage("*must be 32768 bytes.");
+
+            File.WriteAllBytes(Path.Join(folder, "m100rom.m12"), new byte[Trs80Model100Roms.RomSize]);
+            Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeFalse("the cache holds a dump");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RETROCORE_CACHE", savedCache);
+            Environment.SetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable, savedRoms);
+            Directory.Delete(cache, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A ROM built from an edited copy of the source, in <c>sdkRoms</c>, runs the edit and is still mapped to that
+    ///  copy, though it is no dump known here; once broken, it maps nothing.
+    /// </summary>
+    [TestMethod]
+    public void AnEditedSourceStillMaps()
+    {
+        string folder = Folder();
+        try
+        {
+            string original = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80Model100");
+            foreach (string file in Directory.GetFiles(original, "*.asm"))
+            {
+                File.Copy(file, Path.Join(folder, Path.GetFileName(file)));
+            }
+
+            string menu = Path.Join(folder, "Menu.asm");
+            string text = File.ReadAllText(menu);
+            text.Should().Contain("\"Select: _       \"");
+            File.WriteAllText(menu, text.Replace("\"Select: _       \"", "\"Choose: _       \"", StringComparison.Ordinal));
+
+            JsonObject args = new() { ["roms"] = "sdk", ["sdkRoms"] = folder, ["sound"] = "off" };
+            Trs80Model100DebugTarget target = Trs80Model100DebugTarget.Launch(args);
+            target.Machine.RunSeconds(1);
+            target.Machine.ScreenText()[7].Should().StartWith("Choose: _");
+            Trs80Model100Roms.Identify(target.Machine.Roms.Main.Span).Should().BeNull();
+            target.Hardware().Single(row => row.Id == "rom").Value.Should().Be("32 KB, the Model 100's, built from the SDK's source");
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, folder);
+            debug.Modules.Should().ContainSingle();
+            DebugPosition? newstt = debug.Position(target, (ushort)debug.Resolve("NEWSTT"));
+            newstt.Should().NotBeNull();
+            newstt?.Chain[0].Path.Should().StartWith(folder);
+
+            // A source broken after the launch built the ROM, as one being edited, maps nothing and throws nothing.
+            File.AppendAllText(menu, "\n    NOT_AN_INSTRUCTION\n");
+            DebugInfo broken = new();
+            target.AddSdkModules(broken, folder);
+            broken.Modules.Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The target takes the Model 100's key codes up to 143, NUM, and no further.
+    /// </summary>
+    [TestMethod]
+    public void KeysGoUpToNum()
     {
         string folder = Folder();
         try
         {
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
-            target.MaximumKey.Should().Be(140);
+            target.MaximumKey.Should().Be(143);
             target.Key(140).Should().BeTrue();
-            target.Key(141).Should().BeFalse();
+            target.Key(141).Should().BeTrue("GRPH waits for the next key");
+            target.Key(144).Should().BeFalse();
         }
         finally
         {
@@ -277,9 +407,9 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  A RAM image that does not exist yet starts the machine cold and is written when the session ends; the next
-    ///  session loads it, and the ROM carries on in BASIC where POWER OFF,RESUME left it, with its variables.
-    ///  <c>coldStart</c> starts from empty RAM all the same.
+    ///  A RAM image that does not exist yet starts the machine cold and is written at a checkpoint once the RAM has
+    ///  changed, and when the session ends; the next session loads it, and the ROM carries on in BASIC where POWER
+    ///  OFF,RESUME left it, with its variables. <c>coldStart</c> starts from empty RAM all the same.
     /// </summary>
     [TestMethod]
     public void RamImageKeepsTheSession()
@@ -294,10 +424,17 @@ public sealed class Trs80Model100DebugTargetTests
             Type(first, "\ra=42\rpower off,resume\r");
             Run(first, 2);
             first.Machine.IsPoweredOff.Should().BeTrue();
-            File.Exists(image).Should().BeFalse("nothing is written until the session ends");
-            first.SaveRecordings();
+            File.Exists(image).Should().BeFalse("nothing is written until the session ends or a checkpoint");
+            first.CheckpointRecordings();
             new FileInfo(image).Length.Should().Be(32 * 1024);
             Directory.GetFiles(folder).Should().ContainSingle("the save leaves no temporary file");
+
+            // A checkpoint with the RAM unchanged writes nothing; the session's end writes it all the same.
+            File.Delete(image);
+            first.CheckpointRecordings();
+            File.Exists(image).Should().BeFalse("the RAM has not changed since the last checkpoint");
+            first.SaveRecordings();
+            File.Exists(image).Should().BeTrue();
 
             Trs80Model100DebugTarget second = Launch(image);
             second.Machine.IsPoweredOff.Should().BeFalse();
@@ -310,6 +447,15 @@ public sealed class Trs80Model100DebugTargetTests
             Run(cold, 4);
             cold.Machine.ScreenText()[7].Should().Be("Select: _              29638 Bytes free");
             cold.Machine.ScreenText()[0].Should().StartWith("Jan 01,1900", "a cold start clears the date");
+
+            // A later checkpoint writes the RAM once it changes again.
+            byte[] before = File.ReadAllBytes(image);
+            first.Machine.PowerOn();
+            Run(first, 3);
+            Type(first, "b=1\r");
+            Run(first, 1);
+            first.CheckpointRecordings();
+            File.ReadAllBytes(image).Should().NotEqual(before, "the RAM changed since the last write");
         }
         finally
         {
@@ -406,7 +552,7 @@ public sealed class Trs80Model100DebugTargetTests
             Type(saver, "BASIC\r");
             Run(saver, 1);
             Type(saver, "10 PRINT \"CAS\";6*7\r");
-            IDevice drive = saver.Devices.Single();
+            IDevice drive = saver.Devices.Single(device => device.Id == "cassette");
             JsonObject missing = new() { ["path"] = Path.Join(folder, "no", "x.wav") };
             Action nowhere = () => saver.DeviceAction(drive, "record", missing);
             nowhere.Should().Throw<ArgumentException>().WithMessage("*does not exist*");
@@ -458,7 +604,7 @@ public sealed class Trs80Model100DebugTargetTests
             string wave = Path.Join(folder, "rec.wav");
             File.WriteAllText(wave, "was here");
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"), rom: new byte[32 * 1024]);
-            IDevice drive = target.Devices.Single();
+            IDevice drive = target.Devices.Single(device => device.Id == "cassette");
             JsonObject recording = new() { ["path"] = wave };
             target.DeviceAction(drive, "record", recording);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().BeEmpty("the file is written blank at once");
@@ -515,7 +661,7 @@ public sealed class Trs80Model100DebugTargetTests
             string image = Path.Join(folder, "m100.ram");
             string wave = Path.Join(folder, "rec.wav");
             Trs80Model100DebugTarget target = Launch(image, rom: new byte[32 * 1024]);
-            IDevice drive = target.Devices.Single();
+            IDevice drive = target.Devices.Single(device => device.Id == "cassette");
             JsonObject recording = new() { ["path"] = wave };
             target.DeviceAction(drive, "record", recording);
             byte[] blank = File.ReadAllBytes(wave);

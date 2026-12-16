@@ -1,6 +1,8 @@
 ; retrocore: style=strict
 ;; Constants: numbers with a meaning in the p-machine and its system.
 
+.include <ascii.inc>
+
 ; The opcodes.
 
 ;; The first opcode <OpcodeTable> has a routine for. The ones below it are <SLDC> 0-127, which <Fetch> pushes itself.
@@ -142,27 +144,27 @@ IO_OK = 0
 ; Characters and control keys.
 
 ;; Control-G: beeps.
-ASCII_BEL = $07
+ASCII_BEL = Ascii::BEL
 
 ;; Control-H: moves the cursor left.
-ASCII_BS = $08
+ASCII_BS = Ascii::BS
 
 ;; Line feed.
-ASCII_LF = $0A
+ASCII_LF = Ascii::LF
 
 ;; Carriage return.
 ;; Also: EOL (UCSD20)
-ASCII_CR = $0D
+ASCII_CR = Ascii::CR
 
 ;; DLE, which with the count byte after it stands for a run of blanks.
 ;; Also: DLE (UCSD20, UCSD20IO)
-ASCII_DLE = $10
+ASCII_DLE = Ascii::DLE
 
 ;; Escape: drops the next character.
-ASCII_ESC = $1B
+ASCII_ESC = Ascii::ESC
 
 ;; Blank.
-ASCII_SPACE = $20
+ASCII_SPACE = Ascii::SP
 
 ;; Control-@, which the keyboard gives for Control-Shift-P.
 CTRL_AT = $00

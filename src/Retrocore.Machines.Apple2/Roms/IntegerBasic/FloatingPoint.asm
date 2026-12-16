@@ -93,8 +93,8 @@ OverflowJump = $03F5
     clc
     ldx #MANTISSA_BYTES - 1
 
-;; Also: ADD1 (A2RM78)
-NextByte:
+    ;; Also: ADD1 (A2RM78)
+    NextByte:
     lda Mantissa1,x
     adc Mantissa2,x
     sta Mantissa1,x
@@ -129,9 +129,9 @@ NextByte:
     jsr Negate
     inc SignCount
 
-;; Sets the carry for the multiply or divide that follows.
-;; Also: ABSWAP1 (A2RM78)
-Positive:
+    ;; Sets the carry for the multiply or divide that follows.
+    ;; Also: ABSWAP1 (A2RM78)
+    Positive:
     sec
     ; Falls into Swap.
 .endproc
@@ -147,8 +147,8 @@ Positive:
 .proc Swap
     ldx #NUMBER_BYTES
 
-;; Also: SWAP1 (A2RM78)
-NextByte:
+    ;; Also: SWAP1 (A2RM78)
+    NextByte:
     sty Extension - 1,x
     lda Exponent1 - 1,x
     ldy Exponent2 - 1,x
@@ -168,7 +168,7 @@ NextByte:
 ;; Keeps: X, Y
 ;; Also: FLOAT (A2RM78)
 .proc FromInteger
-.assert * = $F451, "Float::FromInteger must stay at $F451, where programs call FLOAT."
+    .assert * = $F451, "Float::FromInteger must stay at $F451, where programs call FLOAT."
     lda #INTEGER_EXPONENT
     sta Exponent1
     ; Falls into Normalize.
@@ -194,14 +194,14 @@ NextByte:
     rol Mantissa1 + 1
     rol Mantissa1
 
-;; Normalizes unless the exponent is 0.
-;; Also: NORM (A2RM78)
-CheckExponent:
+    ;; Normalizes unless the exponent is 0.
+    ;; Also: NORM (A2RM78)
+    CheckExponent:
     lda Exponent1
     bne Normalize
 
-;; Also: RTS1 (A2RM78)
-Done:
+    ;; Also: RTS1 (A2RM78)
+    Done:
     rts
 .endproc
 
@@ -215,12 +215,12 @@ Done:
 ;; See: <Float::Add>, <Float::Negate>
 ;; Also: FSUB (A2RM78)
 .proc Subtract
-.assert * = $F468, "Float::Subtract must stay at $F468, where programs call FSUB."
+    .assert * = $F468, "Float::Subtract must stay at $F468, where programs call FSUB."
     jsr Negate
 
-;; Swaps the operands or shifts FP1 right, as <Float::Align> does, then adds.
-;; Also: SWPALGN (A2RM78)
-Align:
+    ;; Swaps the operands or shifts FP1 right, as <Float::Align> does, then adds.
+    ;; Also: SWPALGN (A2RM78)
+    Align:
     jsr Float::Align
     ; Falls into Add.
 .endproc
@@ -238,15 +238,15 @@ Align:
 ;; See: <Float::Subtract>, <Float::AddMantissas>, <Float::Normalize>
 ;; Also: FADD (A2RM78)
 .proc Add
-.assert * = $F46E, "Float::Add must stay at $F46E, where programs call FADD."
+    .assert * = $F46E, "Float::Add must stay at $F46E, where programs call FADD."
     lda Exponent2
     cmp Exponent1
     bne Subtract::Align
     jsr AddMantissas
 
-;; Normalizes, or after a signed overflow shifts the mantissa right with the carry as its sign.
-;; Also: ADDEND (A2RM78)
-Finish:
+    ;; Normalizes, or after a signed overflow shifts the mantissa right with the carry as its sign.
+    ;; Also: ADDEND (A2RM78)
+    Finish:
     bvc Normalize::CheckExponent
     bvs ShiftRight::ShiftInCarry
 .endproc
@@ -274,20 +274,20 @@ Finish:
     lda Mantissa1
     asl a
 
-;; Shifts in the carry as the top bit, adding 1 to the exponent.
-;; Also: RTLOG (A2RM78)
-ShiftInCarry:
+    ;; Shifts in the carry as the top bit, adding 1 to the exponent.
+    ;; Also: RTLOG (A2RM78)
+    ShiftInCarry:
     inc Exponent1
     beq Overflow
 
-;; Shifts in the carry as the top bit, without changing the exponent.
-;; Also: RTLOG1 (A2RM78)
-KeepExponent:
+    ;; Shifts in the carry as the top bit, without changing the exponent.
+    ;; Also: RTLOG1 (A2RM78)
+    KeepExponent:
     ; X runs from -6 to -1: Extension+3-6 wraps round page zero to Mantissa1.
     ldx #$100 - 2 * MANTISSA_BYTES
 
-;; Also: ROR1 (A2RM78)
-NextByte:
+    ;; Also: ROR1 (A2RM78)
+    NextByte:
     ror Extension + 3,x
     inx
     bne NextByte
@@ -305,21 +305,21 @@ NextByte:
 ;; See: <Float::MakeOperandsPositive>, <Float::SetResultExponent>, <Float::FinishMultiplyDivide>
 ;; Also: FMUL (A2RM78)
 .proc Multiply
-.assert * = $F48C, "Float::Multiply must stay at $F48C, where programs call FMUL."
+    .assert * = $F48C, "Float::Multiply must stay at $F48C, where programs call FMUL."
     jsr MakeOperandsPositive
     adc Exponent1
     jsr SetResultExponent
     clc
 
-;; One step: shifts the product and the multiplier right, and adds the multiplicand when the bit was 1.
-;; Also: MUL1 (A2RM78)
-Step:
+    ;; One step: shifts the product and the multiplier right, and adds the multiplicand when the bit was 1.
+    ;; Also: MUL1 (A2RM78)
+    Step:
     jsr ShiftRight::KeepExponent
     bcc NextStep
     jsr AddMantissas
 
-;; Also: MUL2 (A2RM78)
-NextStep:
+    ;; Also: MUL2 (A2RM78)
+    NextStep:
     dey
     bpl Step
     ; Falls into FinishMultiplyDivide.
@@ -334,9 +334,9 @@ NextStep:
 .proc FinishMultiplyDivide
     lsr SignCount
 
-;; Normalizes, or negates first when the carry is set.
-;; Also: NORMX (A2RM78)
-NormalizeOrNegate:
+    ;; Normalizes, or negates first when the carry is set.
+    ;; Also: NORMX (A2RM78)
+    NormalizeOrNegate:
     bcc Normalize::CheckExponent
     ; Falls into Negate.
 .endproc
@@ -353,9 +353,9 @@ NormalizeOrNegate:
     sec
     ldx #MANTISSA_BYTES
 
-;; Subtracts one byte of the mantissa from 0, from the low byte up: X runs from 3 to 1.
-;; Also: COMPL1 (A2RM78)
-NextByte:
+    ;; Subtracts one byte of the mantissa from 0, from the low byte up: X runs from 3 to 1.
+    ;; Also: COMPL1 (A2RM78)
+    NextByte:
     lda #0
     sbc Mantissa1 - 1,x
     sta Mantissa1 - 1,x
@@ -375,19 +375,19 @@ NextByte:
 ;; See: <Float::MakeOperandsPositive>, <Float::SetResultExponent>, <Float::FinishMultiplyDivide>
 ;; Also: FDIV (A2RM78)
 .proc Divide
-.assert * = $F4B2, "Float::Divide must stay at $F4B2, where programs call FDIV."
+    .assert * = $F4B2, "Float::Divide must stay at $F4B2, where programs call FDIV."
     jsr MakeOperandsPositive
     sbc Exponent1
     jsr SetResultExponent
 
-;; One step: the dividend less the divisor, pushed a byte at a time from the low byte.
-;; Also: DIV1 (A2RM78)
-Step:
+    ;; One step: the dividend less the divisor, pushed a byte at a time from the low byte.
+    ;; Also: DIV1 (A2RM78)
+    Step:
     sec
     ldx #MANTISSA_BYTES - 1
 
-;; Also: DIV2 (A2RM78)
-SubtractByte:
+    ;; Also: DIV2 (A2RM78)
+    SubtractByte:
     lda Mantissa2,x
     sbc Extension,x
     pha
@@ -397,15 +397,15 @@ SubtractByte:
     ; X runs from -3 to -1 over the dividend, from its high byte.
     ldx #$100 - MANTISSA_BYTES
 
-;; Takes a byte of the difference back, and keeps it as the dividend's when the divisor fitted.
-;; Also: DIV3 (A2RM78)
-NextByte:
+    ;; Takes a byte of the difference back, and keeps it as the dividend's when the divisor fitted.
+    ;; Also: DIV3 (A2RM78)
+    NextByte:
     pla
     bcc SkipByte
     sta Mantissa2 + MANTISSA_BYTES,x
 
-;; Also: DIV4 (A2RM78)
-SkipByte:
+    ;; Also: DIV4 (A2RM78)
+    SkipByte:
     inx
     bne NextByte
 
@@ -444,17 +444,17 @@ SkipByte:
     pla
     bcc FinishMultiplyDivide::NormalizeOrNegate
 
-;; Stores the exponent, with the bias exclusive-ORed back.
-;; Also: MD3 (A2RM78)
-Store:
+    ;; Stores the exponent, with the bias exclusive-ORed back.
+    ;; Also: MD3 (A2RM78)
+    Store:
     eor #EXPONENT_BIAS
     sta Exponent1
     ldy #DIVIDE_STEPS
     rts
 
-;; After a carry: an overflow unless the exponent is positive.
-;; Also: OVCHK (A2RM78)
-CheckOverflow:
+    ;; After a carry: an overflow unless the exponent is positive.
+    ;; Also: OVCHK (A2RM78)
+    CheckOverflow:
     bpl Store
     ; Falls into Overflow.
 .endproc

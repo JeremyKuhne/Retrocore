@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Touki;
-
-using Retrocore.Debug;
 
 namespace Retrocore.Desktop;
 
@@ -18,28 +18,453 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   An off machine is built and never run, as the extension's off machine is, so its hardware and drives can be
 ///   shown and changed. Stopping a running machine captures its cards and media, writes what it keeps in a file of its
-///   own (the Model 100's RAM image) and builds it again, off, with them.
+///   own (such as the Model 100's RAM image) and builds it again, off, with them.
+///  </para>
+///  <para>
+///   The app's machine is a machine file (<see cref="MachineFile"/>), opened through <see cref="MachineFileStart"/> as
+///   the debug host opens one, which takes in another PC's copy of its unsaved media: one opened, as from the file
+///   association, or a recent quick start, which Start Machine, Switch Machine and a <c>--machine</c> start make
+///   (<see cref="DesktopMachines"/>). Its cards, media and settings are written into the file as they change, and its
+///   id is its recovery id, so its changed disks and tapes are kept in its recovery journal
+///   (<see cref="RecoveryJournal"/>) as it runs and as it stops or the app closes, and go back in its drives, still
+///   changed, the next time it is set up, wherever it is opened, VS Code among them. So Stop, Restart, closing and
+///   switching to another machine need not ask about them. One host has the journal at a time: the machine being
+///   replaced lets it go before the next is built. After a clean stop, and as the app shows another machine or closes,
+///   its unsaved media are copied beside its file (<see cref="UnsavedMirror"/>), as the language server copies them
+///   after a debug session. Reset Saved Machine, which asks about every changed disk first, empties the journal.
+///  </para>
+///  <para>
+///   A machine another is put in place of keeps its journal, which nothing empties unasked, and is set aside while it
+///   keeps anything (<see cref="DesktopMachines.SetAside"/>): what it keeps is offered (<see cref="SetAside"/>) until
+///   the person shows that machine again (<see cref="ShowSetAside"/>), which sets the one shown aside in turn, or
+///   discards it (<see cref="DiscardSetAside"/>).
+///  </para>
+///  <para>
+///   A smoke run or a tour shows a launch configuration instead, kept nowhere, with no journal, as it writes none of
+///   the user's files.
 ///  </para>
 /// </remarks>
 internal sealed class MachineSession : DisposableBase
 {
     private readonly DesktopSettings _settings;
-    private readonly bool _keep;
+    private readonly DesktopMachines? _machines;
     private readonly List<string> _outputNotes = [];
 
+    // What the copies of the unsaved media said, from their thread, for the window to tell once.
+    private readonly ConcurrentQueue<string> _mirrorNotes = new();
+    private readonly Lock _mirrorLock = new();
+    private Task _mirrors = Task.CompletedTask;
+
+    // The machine file shown, as it was launched; null for a configuration kept nowhere.
+    private MachineFileStart? _start;
+
+    // The recovery journal's id, the machine file's own; null for a configuration kept nowhere, which keeps none.
+    private string? _recoveryId;
+
     /// <summary>
-    ///  Sets up a machine, off, with the cards and media kept for it.
+    ///  Sets up a launch configuration, off, kept nowhere and with no recovery journal, as a smoke run and a tour show
+    ///  one.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>
-    /// <param name="saved">Its saved cards and media, or null.</param>
-    /// <param name="settings">The settings it is kept in.</param>
-    /// <param name="keep">Whether the machine and its cards and media are kept in the settings as they change.</param>
-    internal MachineSession(JsonObject configuration, JsonObject? saved, DesktopSettings settings, bool keep)
+    /// <param name="settings">The settings, for the media speeds.</param>
+    internal MachineSession(JsonObject configuration, DesktopSettings settings)
     {
         _settings = settings;
-        _keep = keep;
-        Host = Build(configuration, saved);
+        Host = BuildConfiguration(configuration, saved: null);
     }
+
+    /// <summary>
+    ///  Sets up the app's machine, off, from its machine file, with the disks and tapes its recovery journal kept from
+    ///  its last run: the file given, else a quick start of the configuration named, else the machine shown last, else
+    ///  a new quick start of the Apple IIe. One that cannot be opened is said, and the next is tried. The machine shown
+    ///  before, when another is shown now, is set aside while its journal keeps anything.
+    /// </summary>
+    /// <param name="settings">The settings, for the media speeds.</param>
+    /// <param name="machines">The machines kept on this PC, with the one shown last.</param>
+    /// <param name="open">A machine file to show, as the file association gives one; or null.</param>
+    /// <param name="named">
+    ///  A launch configuration to show as a new quick start, as <c>--machine</c> gives one; or null.
+    /// </param>
+    /// <exception cref="ArgumentException">No machine could be set up, not even a new Apple IIe.</exception>
+    /// <exception cref="IOException">Likewise.</exception>
+    internal MachineSession(DesktopSettings settings, DesktopMachines machines, string? open = null, JsonObject? named = null)
+    {
+        _settings = settings;
+        _machines = machines;
+        string? previous = machines.MachineFile;
+        List<Func<string>> candidates = [];
+        if (open is not null) { candidates.Add(() => OpenedFile(open)); }
+        if (named is not null) { candidates.Add(() => NewQuickStart(named)); }
+        if (previous is not null)
+        {
+            candidates.Add(() => File.Exists(previous)
+                ? previous
+                : throw new FileNotFoundException($"The machine shown last is gone: {previous}."));
+        }
+
+        candidates.Add(() => NewQuickStart(MachineCatalog.Configuration(MachineCatalog.Machines[0])));
+        MachineHost? host = null;
+        string shown = "";
+        for (int index = 0; host is null; index++)
+        {
+            try
+            {
+                shown = candidates[index]();
+                host = BuildFile(shown, saved: null);
+            }
+            catch (Exception exception) when (index < candidates.Count - 1
+                && exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                _outputNotes.Add(exception.Message);
+            }
+        }
+
+        Host = host;
+        Shown(shown, previous);
+    }
+
+    // A failure a machine's setup or move gives, as opposed to a bug.
+    private static bool Expected(Exception exception) =>
+        exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException;
+
+    // Writes desktop.json, keeping the machines another instance of the app set aside since this one read it, while their
+    // journals keep anything; says when it cannot be written.
+    private void SaveMachines()
+    {
+        if (_machines is null) { return; }
+        foreach (string aside in DesktopMachines.Load(Places).SetAside)
+        {
+            if (!_machines.SetAside.Contains(aside, DesktopMachines.PathComparer)
+                && !DesktopMachines.PathComparer.Equals(aside, _machines.MachineFile)
+                && File.Exists(aside)
+                && IdOf(aside) is { } id
+                && RecoveryJournal.Keeps(id))
+            {
+                _machines.SetAside.Add(aside);
+            }
+        }
+
+        if (!_machines.Save())
+        {
+            _outputNotes.Add($"The machine shown and those set aside cannot be kept in {DesktopMachines.FileFor(Places)}; the app shows the machine it last kept there next time.");
+        }
+    }
+
+    // A file the app is given to open, which the file association gives for any .retrocore file, a library's
+    // library.retrocore among them.
+    private static string OpenedFile(string open)
+    {
+        string extension = Hosting.MachineFile.Extension;
+        if (!open.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"{Path.GetFileName(open)} is not a machine file ({extension}), so it is not opened.");
+        }
+
+        return Path.GetFullPath(open);
+    }
+
+    /// <summary>
+    ///  Gets the machine's last session, when it did not end cleanly, as the app found it starting:
+    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, machineFile, started, kept, disks, tapes, revision }</c>.
+    ///  Null once the person decided (<see cref="ResolveCrash"/>) or the machine started, taking the journal for its own session.
+    /// </summary>
+    internal JsonObject? Crashed { get; private set; }
+
+    /// <summary>
+    ///  Gets the machine file shown, or null for a configuration kept nowhere.
+    /// </summary>
+    internal string? MachineFile => _start?.Path;
+
+    /// <summary>
+    ///  Gets whether the app keeps its machines in machine files, as it does but for a smoke run or a tour.
+    /// </summary>
+    internal bool KeepsMachines => _machines is not null;
+
+    /// <summary>
+    ///  Gets what the journals of the machines set aside keep, as the app offers them as it starts: for each,
+    ///  <see cref="RecoveryJournal.Unclean"/>'s <c>{ id, name, machineFile, started, kept, disks, tapes, revision }</c>
+    ///  for its journal, cleanly ended or not. A journal another process has, or that cannot be read now, is offered
+    ///  when it can.
+    /// </summary>
+    internal IReadOnlyList<JsonObject> SetAside =>
+        [.. (_machines?.SetAside ?? []).Select(IdOf).OfType<string>().SelectMany(id => RecoveryJournal.Unclean(Named(id)).OfType<JsonObject>())];
+
+    // A journal named by its id, as the journal's own requests take it.
+    private static JsonObject Named(string id) => new() { ["id"] = id };
+
+    /// <summary>
+    ///  Puts a machine set aside back in place of the one shown, off, with the disks and tapes its journal keeps in its
+    ///  drives, still changed; the one shown is set aside in turn, with its own journal, while that keeps anything.
+    /// </summary>
+    /// <param name="id">The set-aside machine's recovery id, as <see cref="SetAside"/> gives it.</param>
+    /// <remarks>
+    ///  <para>
+    ///   As Stop does, the machine shown keeps its changed disks and tapes in its journal as it goes; those the journal
+    ///   cannot keep were asked about first. A machine set aside whose last run did not end cleanly is offered as one
+    ///   found starting is (<see cref="Crashed"/>).
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    ///  No machine set aside has the id, or the app keeps no machine.
+    /// </exception>
+    /// <exception cref="ArgumentException">Its machine file cannot be opened.</exception>
+    internal void ShowSetAside(string id)
+    {
+        if (_machines is null)
+        {
+            throw new InvalidOperationException("This machine is not kept, so none is set aside.");
+        }
+
+        string file = _machines.SetAside.Find(path => IdOf(path) == id)
+            ?? throw new InvalidOperationException("That machine is no longer set aside.");
+
+        Show(file);
+    }
+
+    /// <summary>
+    ///  Shows a machine file in place of the machine shown, off, with the disks and tapes its journal keeps in its
+    ///  drives, still changed; the one shown keeps its own in its journal, and is set aside while that keeps anything.
+    /// </summary>
+    /// <param name="machineFile">The machine file.</param>
+    /// <remarks>
+    ///  <para>
+    ///   As Stop does, the machine shown keeps its changed disks and tapes in its journal as it goes; those the journal
+    ///   cannot keep were asked about first. A machine whose last run did not end cleanly is offered as one found
+    ///   starting is (<see cref="Crashed"/>).
+    ///  </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The app keeps no machine.</exception>
+    /// <exception cref="ArgumentException">The file cannot be opened; the machine shown stays.</exception>
+    internal void Show(string machineFile)
+    {
+        if (_machines is null)
+        {
+            throw new InvalidOperationException("This machine is kept nowhere, so no machine file can be shown in its place.");
+        }
+
+        string file = Path.GetFullPath(machineFile);
+        string? shown = MachineFile;
+        if (shown is not null && DesktopMachines.PathComparer.Equals(shown, file)) { return; }
+
+        // The machine left is kept in its file as it is now, held still, as Stop keeps it.
+        if (Host.Running)
+        {
+            Host.Pause();
+            Host.SaveRecordings();
+        }
+
+        Keep(mirror: false);
+        Replace(file, configuration: null, saved: null);
+        Shown(file, shown);
+    }
+
+    /// <summary>
+    ///  Lets go of the disks and tapes a machine set aside keeps: its journal is emptied and the machine is no longer
+    ///  set aside.
+    /// </summary>
+    /// <param name="id">The set-aside machine's recovery id.</param>
+    /// <param name="revision">
+    ///  The journal's revision the person was asked about, as <see cref="SetAside"/> gave it: a journal that changed
+    ///  since lets nothing go.
+    /// </param>
+    /// <returns>False when nothing was let go, as the journal changed since the person was asked.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  No machine set aside has the id, or a running session has its journal.
+    /// </exception>
+    /// <exception cref="IOException">The journal cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal bool DiscardSetAside(string id, string? revision)
+    {
+        string file = _machines?.SetAside.Find(path => IdOf(path) == id)
+            ?? throw new InvalidOperationException("That machine is no longer set aside.");
+
+        if (revision is null) { return false; }
+        JsonObject answer = RecoveryJournal.Resolve(new JsonObject
+        {
+            ["id"] = id,
+            ["action"] = "discard",
+            ["revision"] = revision,
+        });
+
+        if (answer["outcome"] is not null) { return false; }
+        _machines.SetAside.Remove(file);
+        SaveMachines();
+        Mirror(file);
+        OnChanged();
+        return true;
+    }
+
+    /// <summary>
+    ///  Lists the machines, as the Machines view shows them (<see cref="MachineLibrary.List"/>): each data folder's, and
+    ///  the recent quick starts, newest first, with their stars.
+    /// </summary>
+    /// <returns>The list, or an empty one when the app keeps no machines.</returns>
+    internal JsonObject ListMachines() => _machines?.Library.List([]) ?? [];
+
+    /// <summary>
+    ///  Gets the machine files set aside, which keep changes in their journals.
+    /// </summary>
+    internal IReadOnlyList<string> SetAsideFiles => [.. (_machines?.SetAside ?? []).Select(Path.GetFullPath)];
+
+    /// <summary>
+    ///  Gets whether a machine file is a recent quick start, in local data, which <see cref="SaveAsMachine"/> keeps.
+    /// </summary>
+    /// <param name="path">The machine file.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsQuickStart(string path) => _machines is not null
+        && DesktopMachines.PathComparer.Equals(
+            Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(path))) ?? "",
+            Path.GetFullPath(_machines.Library.RecentFolder));
+
+    /// <summary>
+    ///  Gets the shown machine's id, its recovery id, or null for a configuration kept nowhere.
+    /// </summary>
+    internal string? Id => _start is null ? null : _recoveryId;
+
+    /// <summary>
+    ///  Stars a machine, or takes its star away, by its id, in the roaming settings, as the extension's Machines view
+    ///  does.
+    /// </summary>
+    /// <param name="id">The machine's id.</param>
+    /// <param name="starred">Whether it is starred.</param>
+    /// <exception cref="InvalidOperationException">The app keeps no machines.</exception>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    /// <exception cref="InvalidDataException">The settings file is not JSON, so it is left alone.</exception>
+    /// <exception cref="IOException">The settings file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void Star(string id, bool starred) =>
+        (_machines ?? throw new InvalidOperationException("No machines are kept.")).Library.Star(new JsonObject
+        {
+            ["id"] = id, ["starred"] = starred
+        });
+
+    /// <summary>
+    ///  Saves a recent quick start as a machine, as Save as Machine... does: moves its folder, with all it holds, into
+    ///  the default data folder's <c>Machines</c>, named for it, keeping its id and so its journal. The machine shown,
+    ///  off, lets go of its journal while it moves and is set up again from where it is now.
+    /// </summary>
+    /// <param name="path">The quick start's machine file.</param>
+    /// <param name="name">Its name.</param>
+    /// <returns>Its machine file where it is now.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The app keeps no machines, or the machine is the one shown and it runs.
+    /// </exception>
+    /// <exception cref="ArgumentException">It is not a recent quick start, or the name is empty.</exception>
+    /// <exception cref="IOException">
+    ///  It cannot be moved, another process runs it, or, moved or not, it cannot be set up again.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">It cannot be moved.</exception>
+    /// <exception cref="InvalidDataException">It cannot be set up again, as its file cannot be read.</exception>
+    internal string SaveAsMachine(string path, string name)
+    {
+        DesktopMachines machines = _machines ?? throw new InvalidOperationException("No machines are kept.");
+        string file = Path.GetFullPath(path);
+        string Move()
+        {
+            // A copy of its unsaved media still being made would be in the folder as it moves.
+            if (!WaitForMirrors(TimeSpan.FromSeconds(30)))
+            {
+                throw new IOException($"{name} was not saved: its unsaved media are still being copied.");
+            }
+
+            return machines.Library.Keep(new JsonObject
+            {
+                ["path"] = file, ["name"] = name
+            })["path"]?.GetValue<string>() is { } kept
+                ? Path.GetFullPath(kept)
+                : throw new IOException($"{name} was not saved.");
+        }
+
+        string moved;
+        if (MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, file))
+        {
+            if (Host.Running)
+            {
+                throw new InvalidOperationException($"Stop {Name} to save it as a machine, as its file moves.");
+            }
+
+            // Its journal moves with it, so this host must have it to let it go; another process that has it runs it.
+            if (!Host.HasJournal)
+            {
+                throw new IOException($"{Name} was not saved: another process has its recovery journal.");
+            }
+
+            JsonObject saved = Host.Capture();
+            string? kept = null;
+            try
+            {
+                Replace(file, Configuration, saved, between: () => kept = Move());
+            }
+            catch (Exception exception) when (Expected(exception))
+            {
+                // Not moved: the machine is set up again where it is, with its journal, so the note that it was let go is
+                // untrue; when that fails too, as when a move that could not be put back left the folder elsewhere, both
+                // are said, the first saying where the folder is.
+                if (kept is null)
+                {
+                    try
+                    {
+                        Replace(file, Configuration, saved);
+                        if (Host.HasJournal) { _outputNotes.RemoveAll(note => note == LetGo); }
+                    }
+                    catch (Exception again) when (Expected(again))
+                    {
+                        throw new IOException($"{exception.Message} It cannot be set up again where it was: {again.Message}", exception);
+                    }
+
+                    throw;
+                }
+
+                // Moved, but not set up: set up again in its new folder, which, holding its journal again, makes the note
+                // that it was let go untrue. When that fails too, the app shows it from its new folder the next time it
+                // starts, and says to start it again: until then the machine shown still names the file it moved from.
+                try
+                {
+                    Replace(kept, Configuration, saved);
+                    if (Host.HasJournal) { _outputNotes.RemoveAll(note => note == LetGo); }
+                }
+                catch (Exception again)
+                {
+                    // Recorded as shown from its new folder, whatever failed; an unexpected failure is thrown as it is.
+                    Shown(kept, before: null);
+                    if (!Expected(again)) { throw; }
+                    throw new IOException(
+                        $"{name} was moved to {Path.GetDirectoryName(kept)}, but cannot be set up there: {again.Message} "
+                            + "Start Retrocore Desktop again to show it from there.",
+                        again);
+                }
+            }
+            catch when (kept is not null)
+            {
+                // An unexpected failure after the move: the app still shows the machine from its new folder next time.
+                Shown(kept, before: null);
+                throw;
+            }
+
+            moved = kept ?? throw new IOException($"{name} was not saved.");
+            Shown(moved, before: null);
+        }
+        else
+        {
+            moved = Move();
+            int index = machines.SetAside.FindIndex(aside => DesktopMachines.PathComparer.Equals(aside, file));
+            if (index >= 0)
+            {
+                machines.SetAside[index] = moved;
+                SaveMachines();
+            }
+
+            Mirror(moved);
+        }
+
+        OnChanged();
+        return moved;
+    }
+
+    /// <summary>
+    ///  Gets whether the machine keeps its changed disks and tapes past stopping and closing, in its recovery journal.
+    /// </summary>
+    internal bool KeepsChanges => Host.KeepsChanges;
 
     /// <summary>
     ///  Raised when the machine starts, stops, is switched for another, or its hardware or media change.
@@ -59,7 +484,7 @@ internal sealed class MachineSession : DisposableBase
     /// <summary>
     ///  Gets the configuration's name, such as <c>Apple IIe (enhanced)</c>.
     /// </summary>
-    internal string Name => Configuration["name"] is JsonValue name && name.TryGetValue(out string? text) ? text : CatalogMachine?.Label ?? Host.Name;
+    internal string Name => NameOf(Configuration) ?? Host.Name;
 
     /// <summary>
     ///  Gets the catalog's machine it is, whose settings it has, or null.
@@ -83,8 +508,9 @@ internal sealed class MachineSession : DisposableBase
     /// <returns>The notes, each to tell the person once.</returns>
     internal List<string> TakeOutputNotes()
     {
-        List<string> notes = [.. _outputNotes];
+        List<string> notes = [.. _outputNotes, .. Host.TakeJournalNotes()];
         _outputNotes.Clear();
+        while (_mirrorNotes.TryDequeue(out string? note)) { notes.Add(note); }
         return notes;
     }
 
@@ -95,22 +521,44 @@ internal sealed class MachineSession : DisposableBase
     {
         if (Host.Running) { return; }
         Host.Start();
+
+        // The machine's session has the journal now; what the last one kept is its own unsaved state.
+        Crashed = null;
         OnChanged();
     }
 
     /// <summary>
-    ///  Stops the machine: what it keeps in a file of its own, the Model 100's RAM image, is written, and it is built
-    ///  again, off, with the cards and media it had. A changed tape, as a changed disk, is asked about before.
+    ///  Stops the machine: what it keeps in a file of its own, such as the Model 100's RAM image, is written, and it is
+    ///  built again, off, with the cards and media it had. Its changed disks and tapes are kept in its recovery
+    ///  journal, and are in its drives again, still changed; without a journal, they are asked about before.
     /// </summary>
     /// <exception cref="IOException">The file could not be written; the machine runs on.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be written; likewise.</exception>
     internal void Stop()
     {
         if (!Host.Running) { return; }
-        Host.SaveRecordings();
-        JsonObject saved = Host.Capture();
-        Replace(Configuration, saved);
+
+        // Held still, so the last checkpoint keeps the machine as it stopped; it runs on if it cannot stop.
+        MachineHost running = Host;
+        running.Pause();
+        try
+        {
+            running.SaveRecordings();
+            Replace(MachineFile, Configuration, running.Capture());
+        }
+        catch
+        {
+            // Only a machine still in place runs on: one replaced was disposed, though keeping the settings failed.
+            if (ReferenceEquals(Host, running)) { running.Resume(); }
+            throw;
+        }
     }
+
+    /// <summary>
+    ///  Gets whether the recovery journal kept every change of the machine last replaced, as it stopped: false when its
+    ///  last commit failed, and it keeps the disks and tapes as of its last checkpoint.
+    /// </summary>
+    internal bool KeptAll { get; private set; } = true;
 
     /// <summary>
     ///  Stops the machine and starts it again, with the cards and media it had, as the panel's Restart does.
@@ -122,14 +570,111 @@ internal sealed class MachineSession : DisposableBase
     }
 
     /// <summary>
-    ///  Puts another machine in its place, off, as Switch Machine does.
+    ///  Puts another machine in its place, off, as Switch Machine and Start Machine do: a new recent quick start of the
+    ///  configuration, shown as <see cref="Show"/> shows a machine file, so the machine shown keeps its changed disks
+    ///  and tapes in its journal and is set aside while that keeps anything. A configuration kept nowhere is put in its
+    ///  place instead, its changed disks asked about first.
     /// </summary>
     /// <param name="configuration">The machine's launch configuration.</param>
-    /// <param name="saved">Its cards and media, or null for those its configuration gives.</param>
-    internal void Switch(JsonObject configuration, JsonObject? saved)
+    /// <exception cref="ArgumentException">The configuration is not a machine the catalog has.</exception>
+    /// <exception cref="IOException">The quick start cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void Switch(JsonObject configuration)
     {
-        if (Host.Running) { Host.SaveRecordings(); }
-        Replace(configuration, saved);
+        if (_machines is null)
+        {
+            if (Host.Running) { Host.SaveRecordings(); }
+            Replace(file: null, configuration, saved: null, forget: true);
+            return;
+        }
+
+        Show(NewQuickStart(configuration));
+    }
+
+    /// <summary>
+    ///  Decides for the last session that did not end cleanly (<see cref="Crashed"/>): recover keeps its disks and tapes
+    ///  in the machine's drives, still changed, and stops offering them; discard lets them go, and the machine is set
+    ///  up again with its images as they are.
+    /// </summary>
+    /// <param name="recover">Whether to recover them; otherwise they are discarded.</param>
+    /// <param name="id">
+    ///  The recovery id of the journal the person was asked about, as <see cref="Crashed"/> gave it, or null to decide
+    ///  for the shown machine's: a machine shown since, as one set aside put back, has another id, and nothing is
+    ///  decided for it.
+    /// </param>
+    /// <returns>
+    ///  False when a discard let nothing go, as the kept media changed since the person was asked, as when one was
+    ///  saved meanwhile; they stay in the drives, and are offered again the next time the app starts.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine started since, or there is nothing to decide, or the machine shown is not the one asked about, or
+    ///  another process has the journal.
+    /// </exception>
+    /// <exception cref="IOException">The journal cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal bool ResolveCrash(bool recover, string? id = null)
+    {
+        if (Host.Running)
+        {
+            throw new InvalidOperationException($"{Name} started since; the disks and tapes it kept are in its drives.");
+        }
+
+        if (Crashed is not { } crashed || _recoveryId is null)
+        {
+            throw new InvalidOperationException($"Nothing {Name} kept from a run that did not stop cleanly is waiting for a decision.");
+        }
+
+        if (id is not null && id != _recoveryId)
+        {
+            throw new InvalidOperationException($"{Name} is shown now, not the machine you were asked about, so nothing was decided.");
+        }
+
+        if (!Host.HasJournal)
+        {
+            throw new InvalidOperationException("Another Retrocore session has this machine's recovery journal now.");
+        }
+
+        JsonObject args = new() { ["id"] = _recoveryId, ["action"] = recover ? "recover" : "discard" };
+        if (!recover) { args["revision"] = crashed["revision"]?.DeepClone(); }
+        JsonObject answer = [];
+        // Decided once the journal says so, whether or not the next machine is built.
+        Replace(MachineFile, Configuration, Host.Capture(), between: () =>
+        {
+            answer = RecoveryJournal.Resolve(args);
+            Crashed = null;
+            return null;
+        });
+
+        return answer["outcome"] is null;
+    }
+
+    /// <summary>
+    ///  Lets go of the disks and tapes the recovery journal kept from the machine's last run, while it is off: the
+    ///  journal is emptied and the machine set up again with its images as they are, as the stop notice's Discard does.
+    /// </summary>
+    /// <param name="revision">
+    ///  The journal's revision the person was asked about (<see cref="MachineHost.JournalRevision"/>): a journal that
+    ///  committed since, as when a kept disk was locked meanwhile, lets nothing go.
+    /// </param>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine runs, the journal changed since the person was asked, or another process has the journal.
+    /// </exception>
+    /// <exception cref="IOException">The journal cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void DiscardKept(string? revision)
+    {
+        if (Host.Running)
+        {
+            throw new InvalidOperationException($"{Name} started since; stop it to discard what it kept.");
+        }
+
+        // The host holds the journal, so nothing else can commit it between this look and the discard.
+        if (revision is null || Host.JournalRevision != revision)
+        {
+            throw new InvalidOperationException("The kept disks and tapes changed since you were asked, so nothing was discarded.");
+        }
+
+        Replace(MachineFile, Configuration, Host.Capture(), forget: true);
     }
 
     /// <summary>
@@ -138,13 +683,15 @@ internal sealed class MachineSession : DisposableBase
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="value">Its new value.</param>
-    /// <exception cref="InvalidOperationException">The machine runs, or cannot drop what its disks need.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The machine runs, or cannot drop what its disks need, or would put BASIC in the slot its cartridge has.
+    /// </exception>
     internal void SetSetting(MachineChoice choice, object value)
     {
         if (Host.Running) { throw new InvalidOperationException("Stop the machine to change its settings."); }
-        if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && MachineCatalog.StartsWithDisks(Configuration))
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value) is { } refusal)
         {
-            throw new InvalidOperationException($"{Name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.");
+            throw new InvalidOperationException(refusal);
         }
 
         JsonObject saved = Host.Capture();
@@ -155,7 +702,73 @@ internal sealed class MachineSession : DisposableBase
             changes = ChangesFrom(saved, plain.Capture());
         }
 
-        Replace(next, changes, choice.Option);
+        // The file takes the setting first, keeping its cards and media until the machine set up with it writes its
+        // own: a crash between leaves the setting with the old cards and media, which lose nothing. A machine that
+        // cannot be set up with it gives the file its options back.
+        JsonObject? options = null;
+        string? path = _start?.Path;
+        if (path is not null)
+        {
+            ChangeFile(path, file =>
+            {
+                options = file.Options?.DeepClone() as JsonObject;
+                file.Options = DesktopSetup.OptionsOf(file, next, Places.Folders);
+            });
+        }
+
+        try
+        {
+            Replace(MachineFile, next, changes, choice.Option);
+        }
+        catch when (path is not null)
+        {
+            try
+            {
+                ChangeFile(path, file => file.Options = options);
+            }
+            catch (InvalidOperationException)
+            {
+                // The file keeps the setting, which the next start sets up.
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    ///  Keeps a launch option the display's controls change, as a media speed the machine's own configuration gives, in
+    ///  its machine file's settings as well as the machine running now.
+    /// </summary>
+    /// <param name="option">The option.</param>
+    /// <param name="value">Its value.</param>
+    /// <exception cref="InvalidOperationException">The machine file cannot be read or written.</exception>
+    internal void KeepOption(string option, JsonNode value)
+    {
+        Configuration[option] = value.DeepClone();
+        if (_start is { } start)
+        {
+            ChangeFile(start.Path, file =>
+            {
+                JsonObject options = file.Options ?? [];
+                options[option] = value.DeepClone();
+                file.Options = options;
+            });
+        }
+    }
+
+    // Reads the machine file, changes it and writes it, saying why it cannot as the window says a refusal.
+    private static void ChangeFile(string path, Action<Hosting.MachineFile> change)
+    {
+        try
+        {
+            MachineFile file = Hosting.MachineFile.Read(path);
+            change(file);
+            file.Save(path);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"{Path.GetFileName(path)} cannot be changed: {exception.Message}", exception);
+        }
     }
 
     /// <summary>
@@ -195,18 +808,32 @@ internal sealed class MachineSession : DisposableBase
     internal void ResetSaved()
     {
         if (Host.Running) { Host.SaveRecordings(); }
-        Replace(Configuration, saved: null);
+        // A file of a newer format is not written; its machine is reset here and set up from it as it is next time.
+        if (_start is { Writes: true } start) { ChangeFile(start.Path, file => file.State = null); }
+        Replace(MachineFile, Configuration, saved: null, forget: true);
     }
 
     /// <summary>
-    ///  Keeps the machine and its cards and media in the settings, for the next time the app starts.
+    ///  Keeps the machine's cards and media in its machine file, as they are now, when they changed and the file is one
+    ///  it writes (<see cref="MachineFileStart.Keep"/>); while it is off, its unsaved media are copied beside the file.
+    ///  What cannot be written is said once, as the window says the machine's notes.
     /// </summary>
-    internal void Keep()
+    /// <param name="mirror">
+    ///  Whether to copy its unsaved media after, when it is off; closing copies them itself.
+    /// </param>
+    internal void Keep(bool mirror = true)
     {
-        if (!_keep) { return; }
-        _settings.Machine = (JsonObject)Configuration.DeepClone();
-        _settings.MachineState = Host.Capture();
-        _settings.Save();
+        if (_start is not { } start) { return; }
+        try
+        {
+            start.Keep(Host.Capture(), Places.Folders);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _outputNotes.Add($"The change is not kept in {Path.GetFileName(start.Path)}: {exception.Message}");
+        }
+
+        if (mirror && !Host.Running) { Mirror(start.Path); }
     }
 
     /// <summary>
@@ -235,23 +862,251 @@ internal sealed class MachineSession : DisposableBase
         return changes;
     }
 
-    private MachineHost Build(JsonObject configuration, JsonObject? saved)
+    // The places the machines are in: the user's, or a test's.
+    private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
+
+    // Builds a configuration kept nowhere, with no journal.
+    private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)
     {
-        MediaSpeed tape = MediaSpeedPolicy.LaunchMode(configuration, tape: true) ?? _settings.TapeSpeed;
-        MediaSpeed disk = MediaSpeedPolicy.LaunchMode(configuration, tape: false) ?? _settings.DiskSpeed;
-        MachineHost host = new(configuration, saved);
-        Problems = saved is null ? [] : host.Restore(saved);
+        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration));
+        Finish(host, saved, []);
+        return host;
+    }
+
+    // Builds the machine a machine file is, as the debug host launches one, with its journal: the cards and media
+    // given, or the file's. The launch's own options and the file's problems are said; the file and its crash are this
+    // session's only once the machine is built, so one that cannot be built leaves them as they were.
+    private MachineHost BuildFile(string path, JsonObject? saved)
+    {
+        MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Places.Folders);
+        JsonObject configuration = (JsonObject)start.Arguments.DeepClone();
+        JsonObject? kept = configuration["machineState"] as JsonObject;
+        foreach (string key in (string[])["machineState", "recoveryId", "machineFile"]) { configuration.Remove(key); }
+        saved ??= (JsonObject?)kept?.DeepClone();
+        string id = start.File.Id;
+        JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path);
+        List<string> problems = [.. start.Problems];
+        if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
+        Finish(host, saved, problems);
+        _start = start;
+        _recoveryId = id;
+        Crashed = crashed;
+        return host;
+    }
+
+    // Puts the saved cards and media back, and the disks the last run kept over them, and sets the media speeds.
+    private void Finish(MachineHost host, JsonObject? saved, List<string> problems)
+    {
+        problems.AddRange(host.BuildProblems);
+        if (saved is not null) { problems.AddRange(host.Restore(saved)); }
+        problems.AddRange(host.Recover());
+        Problems = problems;
+        MediaSpeed tape = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: true) ?? _settings.TapeSpeed;
+        MediaSpeed disk = MediaSpeedPolicy.LaunchMode(host.Configuration, tape: false) ?? _settings.DiskSpeed;
         host.SetMediaSpeed(tape: true, tape);
         host.SetMediaSpeed(tape: false, disk);
-        return host;
+    }
+
+    // A configuration's name, as its launch configuration or the catalog calls it, or null for neither.
+    private static string? NameOf(JsonObject configuration) =>
+        configuration["name"] is JsonValue name && name.TryGetValue(out string? text) ? text : MachineCatalog.Find(configuration)?.Label;
+
+    // A new recent quick start of a launch configuration, made in local data's Recent.
+    private string NewQuickStart(JsonObject configuration)
+    {
+        JsonObject args = DesktopSetup.Of(configuration);
+        args["recent"] = true;
+        JsonObject made = (_machines ?? throw new InvalidOperationException("No machines are kept.")).Library.Create(args);
+        return Path.GetFullPath(made["path"]?.GetValue<string>() ?? throw new IOException("The quick start was not made."));
+    }
+
+    // Keeps that a machine file is the one shown, and sets the one shown before aside while its journal keeps
+    // anything; marks a quick start used, so it is the last to go; and copies the one before's unsaved media.
+    private void Shown(string file, string? before)
+    {
+        if (_machines is null) { return; }
+
+        // As the system names them, so a path a variable gives with other separators is still the same machine's.
+        file = Path.GetFullPath(file);
+        before = before is null ? null : Path.GetFullPath(before);
+        _machines.SetAside.RemoveAll(path => DesktopMachines.PathComparer.Equals(path, file)
+            || !File.Exists(path)
+            || IdOf(path) is not { } id
+            || !RecoveryJournal.Keeps(id));
+
+        if (before is not null
+            && !DesktopMachines.PathComparer.Equals(before, file)
+            && File.Exists(before)
+            && IdOf(before) is { } beforeId
+            && beforeId != _recoveryId
+            && RecoveryJournal.Keeps(beforeId)
+            && !_machines.SetAside.Contains(before, DesktopMachines.PathComparer))
+        {
+            _machines.SetAside.Add(before);
+        }
+
+        _machines.MachineFile = file;
+        SaveMachines();
+        try
+        {
+            _machines.Library.Used(new JsonObject { ["path"] = file });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Its place among the recent ones is not worth not showing it for.
+        }
+
+        if (before is not null && !DesktopMachines.PathComparer.Equals(before, file)) { Mirror(before); }
+    }
+
+    // A machine file's id, or null when it cannot be read.
+    private static string? IdOf(string path)
+    {
+        try
+        {
+            return Hosting.MachineFile.Read(path).Id;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Copies a machine's unsaved media beside its file (<see cref="UnsavedMirror"/>), on a thread of its own, after
+    ///  any copy asked for before; one that fails is said once, as the window says the machine's notes.
+    /// </summary>
+    /// <param name="machineFile">The machine file.</param>
+    private void Mirror(string machineFile)
+    {
+        RetrocorePlaces places = Places;
+        lock (_mirrorLock)
+        {
+            _mirrors = _mirrors.ContinueWith(
+                _ =>
+                {
+                    try
+                    {
+                        if (UnsavedMirror.TryMirror(machineFile, places, out string _, TimeSpan.FromSeconds(5)) is { } failed)
+                        {
+                            _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: {failed}");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        // A copy that fails in a way the mirror does not expect is said, not thrown at closing.
+                        _mirrorNotes.Enqueue($"{Path.GetFileName(machineFile)}: its unsaved media are not copied: {exception.Message}");
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>
+    ///  Waits for the copies of the unsaved media asked for so far.
+    /// </summary>
+    /// <param name="timeout">How long to wait.</param>
+    /// <returns>Whether they finished.</returns>
+    internal bool WaitForMirrors(TimeSpan timeout)
+    {
+        Task mirrors;
+        lock (_mirrorLock) { mirrors = _mirrors; }
+        return mirrors.Wait(timeout);
     }
 
     // Builds the machine again. It keeps the old one's display and sound, as the panel keeps them across sessions:
     // its monitor and sound mode where it offers them, unless the setting just changed is that one.
-    private void Replace(JsonObject configuration, JsonObject? saved, string? changed = null)
+    //
+    // The old machine lets go of the recovery journal first, keeping its changed disks and tapes in it, for the new one
+    // to open: emptied, when forget says the old machine's changes are to go, or as between leaves it, which decides for
+    // it while no host has it, and may move its file, giving where it is now. A new machine that cannot be built leaves
+    // the old one in place, without the journal.
+    //
+    // A machine file, the shown one's or another's, is built from the file, with its own journal; a configuration kept
+    // nowhere, from the configuration.
+    private void Replace(string? file, JsonObject? configuration, JsonObject? saved, string? changed = null, bool forget = false, Func<string?>? between = null)
     {
         MachineHost before = Host;
-        MachineHost after = Build(configuration, saved);
+        KeptAll = true;
+
+        // A journal another process has had all along is left to it: nothing here empties it or decides for it. One this
+        // host let go of, as when it could not take it for the machine's session or a machine that replaced it could
+        // not be built, is emptied as asked.
+        if (_recoveryId is not null && !before.HasJournal && before.LetGoOfJournal && forget)
+        {
+            try
+            {
+                Forget();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                // Another process has it, or it cannot be written; the new machine keeps none, or finds it as it is,
+                // and what the last run kept is still offered.
+            }
+        }
+
+        if (_recoveryId is not null && before.HasJournal)
+        {
+            bool kept = before.KeepsChanges;
+
+            // A journal emptied keeps nothing, so its failed last commit says nothing.
+            if (before.CloseJournal() is { } note && !forget)
+            {
+                _outputNotes.Add(note);
+                KeptAll = false;
+            }
+
+            try
+            {
+                if (forget) { Forget(); }
+                file = between?.Invoke() ?? file;
+            }
+            catch
+            {
+                if (kept) { _outputNotes.Add(LetGo); }
+                throw;
+            }
+
+            MachineHost after;
+            try
+            {
+                after = BuildNext(file, configuration, saved);
+            }
+            catch
+            {
+                if (kept) { _outputNotes.Add(LetGo); }
+                throw;
+            }
+
+            Swap(before, after, changed);
+            return;
+        }
+
+        Swap(before, BuildNext(file, configuration, saved), changed);
+    }
+
+    // The next machine: a machine file's, or a configuration kept nowhere.
+    private MachineHost BuildNext(string? file, JsonObject? configuration, JsonObject? saved) => file is not null
+        ? BuildFile(file, saved)
+        : BuildConfiguration(configuration ?? throw new ArgumentNullException(nameof(configuration)), saved);
+
+    // Empties the journal; what the last run kept is offered no more.
+    private void Forget()
+    {
+        RecoveryJournal.Resolve(new JsonObject { ["id"] = _recoveryId, ["action"] = "discard" });
+        Crashed = null;
+    }
+
+    // What the window says when the machine left in place has let go of its journal.
+    private const string LetGo = "The machine kept in place no longer keeps a recovery journal, so its changed disks and "
+        + "tapes are asked about before anything would lose them.";
+
+    // Puts the new machine in the old one's place, with its display and sound.
+    private void Swap(MachineHost before, MachineHost after, string? changed)
+    {
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (changed != "monitor" && after.Screens.Contains(before.Screen)) { after.Screen = before.Screen; }
@@ -277,13 +1132,16 @@ internal sealed class MachineSession : DisposableBase
         try
         {
             if (Host.Running) { Host.SaveRecordings(); }
-            Keep();
+            Keep(mirror: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The app is closing; a RAM image that cannot be written now is lost, as a debug session's is.
         }
 
+        // The journal is let go as the session ends cleanly, and then copied beside the file before the app goes.
         Host.Dispose();
+        if (MachineFile is { } file) { Mirror(file); }
+        WaitForMirrors(TimeSpan.FromSeconds(30));
     }
 }

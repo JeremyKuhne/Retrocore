@@ -61,7 +61,7 @@ public sealed class PascalLanguageTests
         text.Should().Contain("`INCR` is a historical name of `Increment`.");
         text.Should().Contain("Adds one to a number, as `Increment` does.");
         text.Should().Contain("**Parameters:** Number = the number");
-        text.Should().Contain("UCSD Pascal");
+        text.Should().Contain("**Also:** `INCR`").And.NotContain("UCSD20").And.NotContain("UCSD Pascal");
 
         List<LspLocation> definitions = [.. await definition.Handle(Request(uri, at))];
         LspLocation found = definitions.Should().ContainSingle().Which;

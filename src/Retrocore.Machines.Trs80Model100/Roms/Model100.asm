@@ -7,7 +7,7 @@
 ;; The first page holds the restarts. BASIC uses them as one-byte calls: RST 1 checks the next character against the
 ;; byte that follows it (SYNCHR), RST 2 gets the next character (CHRGET, which jumps to CHRGTR), RST 3 compares HL
 ;; with DE (DCOMPR), RST 4 prints the character in A (OUTDO), RST 5 tests the accumulator's type (GETYPE, which jumps
-;; to GETYPR) and RST 6 its sign (VSIGN). RST 7 takes a byte after it, the offset of a hook in the table of addresses
+;; to GETYPR) and RST 6 its sign (FSIGN). RST 7 takes a byte after it, the offset of a hook in the table of addresses
 ;; at $FADA, which a program can take over (HOOK). Between them are the 80C85's interrupts: TRAP (the power failing),
 ;; RST55 (the bar code wand), RST65 (the serial port) and RST75 (the clock's 256 Hz tick, which scans the keyboard).
 ;;
@@ -40,7 +40,7 @@
 ;; - Devices.asm ($12CB-$19AA): the keyboard queue, POWER, the cassette's motor and bytes, and the devices' drivers,
 ;;   each reached through a table of its routines (LCDDEV to RAMDEV).
 ;; - Commands.asm ($19AB-$220E): the Model 100's own statements, TIME$ to NEW.
-;; - Files.asm ($220F-$270B): making a text file, CSAVE and CLOAD.
+;; - Files.asm ($220F-$270B): making a text file, CSAVE, CLOAD and the CO files' SAVEM, CSAVEM, LOADM and CLOADM.
 ;; - Strings.asm ($270C-$2B4B): the string package.
 ;; - Math1.asm and Math2.asm ($2B4C-$3EEF): FRE and the BCD math package.
 ;; - Misc.asm ($3EF0-$4221): BLTU and GETSTK, the ON COM, ON KEY and ON TIME$ traps, RESTORE, STOP, END, CONT,
@@ -51,11 +51,12 @@
 ;; - Output.asm ($4B44-$4CCA): character output to the screen, the printer and files, INKEY$, file names and file
 ;;   numbers.
 ;; - Disk.asm ($4CCB-$5145): OPEN, LOAD, MERGE, SAVE, CLOSE, the devices' names and tables (DEVTAB, DEVDSP), the
-;;   file input routines, LOF, LOC, LFILES and DSKO$.
+;;   file input routines, LOF, LOC, LFILES, DSKO$ and DSKI$.
 ;; - Telcom.asm ($5146-$5796): TELCOM.
 ;; - Menu.asm ($5797-$5DED): the main menu, the function keys, the directory search, ADDRSS and SCHEDL.
 ;; - Text.asm ($5DEE-$6B60): TEXT.
-;; - Directory.asm ($6B61-$6CD5): inserting and deleting in RAM files, ROMDIR and BASIC's entry.
+;; - Directory.asm ($6B61-$6CD5): inserting and deleting in RAM files, ROMDIR, BASIC's entry, the function keys'
+;;   copies and the commands' search.
 ;; - Io.asm ($6CD6-$6F45): the devices' cold and warm resets, the printer, the RS-232 port and the modem.
 ;; - Cassette.asm ($6F46-$7054): the cassette's leaders, sync, bytes and motor.
 ;; - Keyboard.asm ($7055-$744B): the keyboard's scan and its buffer, BREAK, sound, the clock and character drawing.
@@ -72,10 +73,10 @@
 ;; and adds code in the last bytes; each difference is an .if MODEL = 100 block.
 ;;
 ;; Labels are named but not yet converted to the maintained style, as MBASIC's were (docs/conversions/Model100.md):
-;; Tandy's names for the documented entry points (M100TR), Microsoft's where the code matches MBASIC's, keywords for
-;; the statement and function handlers (ST_FOR, FN_LEFT), and names that say what they are for the tables. The
-;; labels the naming has not reached yet keep the disassembler's names, L_ for code and D_ for data, with their
-;; address.
+;; Tandy's names for the documented entry points (M100TR), Microsoft's where the code matches MBASIC's or, in the math
+;; package, does the job of MBASIC's or Level II's routine, keywords for the statement and function handlers (ST_FOR,
+;; FN_LEFT), and names that say what they are for the tables; the SDK's own names, after what the code does, for the
+;; rest.
 ;;
 ;; Maintained by hand. Trs80Model100RomSourceTests check that it assembles to both ROMs.
 
@@ -85,6 +86,7 @@ MODEL = 100
 .assert (MODEL = 100) | (MODEL = 102), "MODEL is 100 or 102."
 
 .cpu I8085
+.include <ascii.inc>
 
 ;; A reserved word: its first letter with bit 7 set marks where it starts.
 .macro KEYWORD word

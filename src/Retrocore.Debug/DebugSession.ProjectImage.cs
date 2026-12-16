@@ -4,6 +4,8 @@
 
 using System.Diagnostics;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Media;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Acorn;
@@ -478,6 +480,9 @@ internal sealed partial class DebugSession
             {
                 tested = used;
                 if (done()) { return skipped; }
+
+                // A skip that can no longer complete stops holding the launch to its boundary between arrivals.
+                if (skip is not null && skip.Expired) { skip = null; }
             }
 
             if (used >= limit)
@@ -519,8 +524,8 @@ internal sealed partial class DebugSession
             if (skip is not null && Target.ProgramCounter == skip.Boundary && Target.IsInstructionBoundary)
             {
                 _transport?.ThrowIfLaunchCancelled();
-                // A transient refusal, such as an interrupt due on this instruction, leaves the deck at the header's
-                // end; the ROM's next arrival at the entry, after the interrupt returns, tries again.
+                // A transient refusal, such as an interrupt due on this instruction, changes nothing; the ROM's next
+                // arrival at the entry, after the interrupt returns, tries again until the skip has expired.
                 skipped = skip.TryComplete();
                 if (skipped || skip.Expired) { skip = null; }
             }

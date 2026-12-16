@@ -19,9 +19,9 @@
 
     ;; Skips DATA fields up to an unquoted colon or end of line.
     ;; See: <FindStatementEnd>, <Statements::Read>
-    ;; Also: DATA (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: DATA (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Data
-    jsr FindStatementEnd
+        jsr FindStatementEnd
     .endproc
     .endscope
 
@@ -29,60 +29,60 @@
     ;; In: Y = offset of the terminator
     ;; Entry:
     ;;   Done = returns; <FindLineEnd>'s terminator branches return through it
-    ;; Also: ADDON (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ADDON (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc AdvanceTextPointer
-    tya
-    clc
-    adc TextPointer
-    sta TextPointer
-    bcc Done
-    inc TextPointer+1
-;; Returns; <FindLineEnd>'s terminator branches return through it.
-;; Also: REMRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Done:
-    rts
+        tya
+        clc
+        adc TextPointer
+        sta TextPointer
+        bcc Done
+        inc TextPointer+1
+        ;; Returns; <FindLineEnd>'s terminator branches return through it.
+        ;; Also: REMRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 
     ;; Scans from <TextPointer> to an unquoted colon or a zero byte.
     ;; Out: Y = terminator offset, A = the terminator, zero = set
     ;; See: <Statements::Data>, <AssignVariableList::SearchData>, <FindLineEnd>
-    ;; Also: DATAN (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: DATAN (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FindStatementEnd
-    ldx #':'
-    .byte $2C                   ; BIT absolute skips <FindLineEnd>'s LDX
+        ldx #':'
+        .byte $2C                   ; BIT absolute skips <FindLineEnd>'s LDX
     .endproc
 
     ;; Scans from <TextPointer> to the end-of-line zero.
     ;; Out: Y = terminator offset, A = 0, zero = set
-    ;; Also: REMN (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: REMN (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FindLineEnd
-    ldx #$00
-    stx Delimiter
-    ldy #$00
-    sty EndDelimiter
-;; Exchanges <Delimiter> and <EndDelimiter> (on entry and at each quote).
-;; Also: EXCHQT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-SwapDelimiters:
-    lda EndDelimiter
-    ldx Delimiter
-    sta Delimiter
-    stx EndDelimiter
-;; Zero or <EndDelimiter> ends; a quote swaps.
-;; Also: REMER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-NextCharacter:
-    lda (TextPointer),y
-    beq AdvanceTextPointer::Done
-    cmp EndDelimiter
-    beq AdvanceTextPointer::Done
-    iny
-    cmp #'"'
-    .if quoteFirst
-        beq SwapDelimiters
-        bne NextCharacter
-    .else
-        bne NextCharacter
-        beq SwapDelimiters
-    .endif
+        ldx #$00
+        stx Delimiter
+        ldy #$00
+        sty EndDelimiter
+        ;; Exchanges <Delimiter> and <EndDelimiter> (on entry and at each quote).
+        ;; Also: EXCHQT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SwapDelimiters:
+        lda EndDelimiter
+        ldx Delimiter
+        sta Delimiter
+        stx EndDelimiter
+        ;; Zero or <EndDelimiter> ends; a quote swaps.
+        ;; Also: REMER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextCharacter:
+        lda (TextPointer),y
+        beq AdvanceTextPointer::Done
+        cmp EndDelimiter
+        beq AdvanceTextPointer::Done
+        iny
+        cmp #'"'
+        .if quoteFirst
+            beq SwapDelimiters
+            bne NextCharacter
+        .else
+            bne NextCharacter
+            beq SwapDelimiters
+        .endif
     .endproc
 
     .if popExit
@@ -90,10 +90,10 @@ NextCharacter:
 
         ;; AppleSoft: pulls the three GOSUB frame bytes left and returns, for POP.
         .proc PopFinish
-        pla
-        pla
-        pla
-        rts
+            pla
+            pla
+            pla
+            rts
         .endproc
         .endscope
     .endif
@@ -107,38 +107,38 @@ NextCharacter:
 
     ;; Evaluates the condition; false skips the line, true executes the THEN statement or jumps to a line.
     ;; See: <Statements::Rem>, <Statements::GoTo>, <DispatchStatement>
-    ;; Also: IF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: IF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc If
-    jsr EvaluateExpression
-    jsr GetCurrentCharacter
-    cmp #TOKEN_GOTO
-    beq Test
-    lda #TOKEN_THEN
-    jsr CheckCharacter
-;; <FacExponent> nonzero: true.
-;; Also: OKGOTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Test:
-    lda FacExponent
-    bne IfTrue
+        jsr EvaluateExpression
+        jsr GetCurrentCharacter
+        cmp #TOKEN_GOTO
+        beq Test
+        lda #TOKEN_THEN
+        jsr CheckCharacter
+        ;; <FacExponent> nonzero: true.
+        ;; Also: OKGOTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Test:
+        lda FacExponent
+        bne IfTrue
     .endproc
 
     ;; Skips the rest of the line.
-    ;; Also: REM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: REM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Rem
-    jsr FindLineEnd
-    beq AdvanceTextPointer
+        jsr FindLineEnd
+        beq AdvanceTextPointer
     .endproc
     ;; A digit after `THEN` goes to its line through <Statements::GoTo>; anything else, `GOTO` included, runs as a
     ;; statement through <DispatchStatement>.
-    ;; Also: DOCOND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: DOCOND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc IfTrue
-    jsr GetCurrentCharacter
-    bcs ToExecuteStatement
-    jmp GoTo
-;; Jumps to <DispatchStatement>.
-;; Also: DOCO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-ToExecuteStatement:
-    jmp DispatchStatement
+        jsr GetCurrentCharacter
+        bcs ToExecuteStatement
+        jmp GoTo
+        ;; Jumps to <DispatchStatement>.
+        ;; Also: DOCO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToExecuteStatement:
+        jmp DispatchStatement
     .endproc
     .endscope
 
@@ -157,37 +157,37 @@ ToExecuteStatement:
     ;;   RequireGoto = requires <TOKEN_GOTO> in A, else a syntax error; <ReadLineNumber> branches here for a line
     ;;     number that is too large, with its high byte in A
     ;;   Done = returns; <ReadLineNumber> exits through it at a non-digit
-    ;; Also: ONGOTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ONGOTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc On
-    jsr EvaluateByte
-    pha
-    cmp #TOKEN_GOSUB
-    beq NextEntry
-;; Requires <TOKEN_GOTO> in A, else a syntax error. <ReadLineNumber> branches here for a line number that is too
-;; large, with its high byte in A, so a high byte equal to the token continues into the loop below.
-;; Also: SNERR3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-RequireGoto:
-    cmp #TOKEN_GOTO
-    bne Return::ToSyntaxError
-;; Decrements the selector; zero: dispatches the GOTO/GOSUB.
-;; Also: ONGLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-NextEntry:
-    dec FacMantissa4
-    bne SkipEntry
-    pla
-    jmp DispatchStatement::WithToken
-;; Reads a line number; a comma continues.
-;; Also: ONGLP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-SkipEntry:
-    jsr GetNextCharacter
-    jsr ReadLineNumber
-    cmp #','
-    beq NextEntry
-    pla
-;; Returns; <ReadLineNumber> exits through it at a non-digit.
-;; Also: ONGRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Done:
-    rts
+        jsr EvaluateByte
+        pha
+        cmp #TOKEN_GOSUB
+        beq NextEntry
+        ;; Requires <TOKEN_GOTO> in A, else a syntax error. <ReadLineNumber> branches here for a line number that is too
+        ;; large, with its high byte in A, so a high byte equal to the token continues into the loop below.
+        ;; Also: SNERR3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        RequireGoto:
+        cmp #TOKEN_GOTO
+        bne Return::ToSyntaxError
+        ;; Decrements the selector; zero: dispatches the GOTO/GOSUB.
+        ;; Also: ONGLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextEntry:
+        dec FacMantissa4
+        bne SkipEntry
+        pla
+        jmp DispatchStatement::WithToken
+        ;; Reads a line number; a comma continues.
+        ;; Also: ONGLP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SkipEntry:
+        jsr GetNextCharacter
+        jsr ReadLineNumber
+        cmp #','
+        beq NextEntry
+        pla
+        ;; Returns; <ReadLineNumber> exits through it at a non-digit.
+        ;; Also: ONGRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
     .endscope
 

@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Apple2;
 ///   which the machine selects itself through <see cref="SelectDrive"/>.
 ///  </para>
 /// </remarks>
-public sealed class DiskIIController
+public sealed partial class DiskIIController
 {
     private readonly DiskIIDrive[] _drives;
     private DiskIIFirmware? _firmware;
@@ -34,6 +34,10 @@ public sealed class DiskIIController
     private bool _halfCycle;
     // Two half clocks leave the stopped controller unchanged, without reading caller-owned media state.
     private bool _idleStable;
+
+    // Whether a single half clock leaves the stopped sequencer as it is, which the Apple III's half clocks need: two
+    // half clocks that come back where they began may be two states taking turns.
+    private bool _halfStable;
 
     /// <summary>
     ///  Constructs a controller.
@@ -234,8 +238,11 @@ public sealed class DiskIIController
         bool stopped = !_motor && _pulse == 0;
         byte state = _state;
         byte latch = _latch;
-        bool independent = HalfStep(firmware) & HalfStep(firmware);
+        bool independent = HalfStep(firmware);
+        bool unchanged = _state == state && _latch == latch;
+        independent &= HalfStep(firmware);
         _idleStable = stopped && independent && _state == state && _latch == latch && _pulse == 0;
+        _halfStable = _idleStable && unchanged;
     }
 
     /// <summary>
@@ -244,8 +251,21 @@ public sealed class DiskIIController
     public void HalfTick()
     {
         if (_firmware is not { } firmware) { return; }
-        _idleStable = false;
-        HalfStep(firmware);
+
+        // A half clock that leaves the stopped sequencer as it was is a fixed point: the same inputs give the same
+        // step again, so the steps stop until an access, a reset or a restore, for Tick's two half clocks too. Tick's own fixed
+        // point, two half clocks back where they began, holds from wherever one half clock leaves it, but does not
+        // spare the half clock.
+        if (!_halfStable)
+        {
+            bool stopped = !_motor && _pulse == 0;
+            byte state = _state;
+            byte latch = _latch;
+            bool independent = HalfStep(firmware);
+            _halfStable = stopped && independent && _state == state && _latch == latch && _pulse == 0;
+            _idleStable |= _halfStable;
+        }
+
         _halfCycle = !_halfCycle;
         if (!_halfCycle && _motorOff > 0 && --_motorOff == 0) { _motor = false; }
     }
@@ -296,7 +316,7 @@ public sealed class DiskIIController
     /// </summary>
     public void Reset()
     {
-        _idleStable = false;
+        _idleStable = _halfStable = false;
         if (_q7) { _drives[_selected].EndWrite(); }
         _selected = 0;
         _magnets = 0;
@@ -317,7 +337,7 @@ public sealed class DiskIIController
 
     private void Access(byte offset)
     {
-        _idleStable = false;
+        _idleStable = _halfStable = false;
         if (offset > 15) { throw new ArgumentOutOfRangeException(nameof(offset)); }
         if (offset < 8)
         {

@@ -46,36 +46,36 @@ GapLength = SavedY
 ;; Also: DSKFORM (DOS33)
 .proc Format
 
-;; The runs of $FF nibbles left in a sector's data area.
-GapCount = SavedX
+    ;; The runs of $FF nibbles left in a sector's data area.
+    GapCount = SavedX
 
-;; The half-track the head is taken to be on before the first seek: 128, beyond any track.
-START_HALF_TRACK = $80
+    ;; The half-track the head is taken to be on before the first seek: 128, beyond any track.
+    START_HALF_TRACK = $80
 
-;; The self-sync bytes before each address field on track 0.
-FIRST_GAP = 80
+    ;; The self-sync bytes before each address field on track 0.
+    FIRST_GAP = 80
 
-;; The shortest gap: a track that fails to read back with a shorter one fails the format.
-SHORTEST_GAP = 16
+    ;; The shortest gap: a track that fails to read back with a shorter one fails the format.
+    SHORTEST_GAP = 16
 
-;; One more than the runs of 256 self-sync bytes that erase a track after the first gap's worth: 38 runs.
-ERASE_RUNS = $27
+    ;; One more than the runs of 256 self-sync bytes that erase a track after the first gap's worth: 38 runs.
+    ERASE_RUNS = $27
 
-;; The $FF nibbles of the first run where a sector's data field goes, 173; a run of 256 and one more $FF follow, 430
-;; in all.
-DATA_AREA_FIRST = $AD
+    ;; The $FF nibbles of the first run where a sector's data field goes, 173; a run of 256 and one more $FF follow, 430
+    ;; in all.
+    DATA_AREA_FIRST = $AD
 
-;; The runs of $FF nibbles in a data area, the first <DATA_AREA_FIRST> long and the second 256.
-DATA_AREA_RUNS = 2
+    ;; The runs of $FF nibbles in a data area, the first <DATA_AREA_FIRST> long and the second 256.
+    DATA_AREA_RUNS = 2
 
-;; The sectors on a track.
-SECTOR_COUNT = 13
+    ;; The sectors on a track.
+    SECTOR_COUNT = 13
 
-;; What each sector's number adds, modulo <SECTOR_COUNT>, to the one before it: 10, that is three less.
-SECTOR_STEP = 10
+    ;; What each sector's number adds, modulo <SECTOR_COUNT>, to the one before it: 10, that is three less.
+    SECTOR_STEP = 10
 
-;; The tracks on a disk.
-TRACK_COUNT = 35
+    ;; The tracks on a disk.
+    TRACK_COUNT = 35
 
     ; Track 0, from beyond the last track.
     lda #START_HALF_TRACK
@@ -86,10 +86,10 @@ TRACK_COUNT = 35
     lda #DiskII::FOUR_AND_FOUR_BITS
     sta FormatMask
     ldy #FIRST_GAP
-;; Formats track <FormatTrack>, then the tracks after it.
-;; In: Y = the gap's length, the head on the track
-;; Also: FORMTRK (DOS33)
-NextTrack:
+    ;; Formats track <FormatTrack>, then the tracks after it.
+    ;; In: Y = the gap's length, the head on the track
+    ;; Also: FORMTRK (DOS33)
+    NextTrack:
     sty GapLength
     lda #ERASE_RUNS
     sta FormatSector
@@ -105,15 +105,15 @@ NextTrack:
     ; The self-sync bytes that erase the track: $FF every 36 cycles, which writes it with one 0 bit after it.
     ; FormatSector counts the runs of 256 down to 0, the first sector's number. The bcs is always taken: no byte is
     ; above $FF.
-;; Counts a byte of the run.
-Erase:
+    ;; Counts a byte of the run.
+    Erase:
     dey
     beq EraseRun
     pha
     pla
     nop
-;; Stores a self-sync byte; the way into each run of 256.
-EraseByte:
+    ;; Stores a self-sync byte; the way into each run of 256.
+    EraseByte:
     pha
     pla
     nop
@@ -121,8 +121,8 @@ EraseByte:
     sta LoadLatch,x
     cmp DataLatch,x
     bcs Erase                       ; always
-;; A run done: counts it.
-EraseRun:
+    ;; A run done: counts it.
+    EraseRun:
     dec FormatSector
     bne EraseByte
 
@@ -131,18 +131,18 @@ EraseRun:
     nop
     nop
     bne FirstGapByte                ; always
-;; The delay before each self-sync byte but the first.
-NextGapByte:
+    ;; The delay before each self-sync byte but the first.
+    NextGapByte:
     pha
     pla
     pha
     pla
     cmp ($00,x)                     ; timing: 6 cycles
-;; The way in for a gap's first byte, 2 cycles into the delay.
-FirstGapByte:
+    ;; The way in for a gap's first byte, 2 cycles into the delay.
+    FirstGapByte:
     nop
-;; Stores a self-sync byte; each later sector comes back here from <Format::WrapSector>.
-StoreGapByte:
+    ;; Stores a self-sync byte; each later sector comes back here from <Format::WrapSector>.
+    StoreGapByte:
     sta LoadLatch,x
     cmp DataLatch,x
     dey
@@ -187,22 +187,22 @@ StoreGapByte:
     sty GapCount
     ldy #DATA_AREA_FIRST
     bne StoreDataNibble             ; always
-;; Counts a nibble of the run.
-NextDataNibble:
+    ;; Counts a nibble of the run.
+    NextDataNibble:
     dey
     beq DataRun
     pha
     pla
     nop
-;; Stores a $FF nibble; the way in.
-StoreDataNibble:
+    ;; Stores a $FF nibble; the way in.
+    StoreDataNibble:
     pha
     pla
     sta LoadLatch,x
     cmp DataLatch,x
     bcs NextDataNibble              ; always
-;; A run done: counts it.
-DataRun:
+    ;; A run done: counts it.
+    DataRun:
     dec GapCount
     bne StoreDataNibble
     ldy GapLength
@@ -220,15 +220,15 @@ DataRun:
     beq TrackWritten
     bcs WrapSector
     .byte $2C                       ; bit absolute: skips the sta, keeping FormatSector + 10
-;; Stores the sector number less 13, and goes on to the gap before it.
-WrapSector:
+    ;; Stores the sector number less 13, and goes on to the gap before it.
+    WrapSector:
     sta FormatSector
     lda #DiskII::SELF_SYNC
     jmp StoreGapByte
 
     ; The track is written. Back to read mode; if the disk is write-protected, that is an error now.
-;; Read mode, and the write-protect test.
-TrackWritten:
+    ;; Read mode, and the write-protect test.
+    TrackWritten:
     pha
     pla
     ldy GapLength
@@ -238,8 +238,8 @@ TrackWritten:
     dey
 
     ; GapLength - 1 passes of 26 cycles before reading back.
-;; One pass of the pause.
-Pause:
+    ;; One pass of the pause.
+    Pause:
     pha
     pla
     nop
@@ -255,8 +255,8 @@ Pause:
     bcs ShorterGaps
     lda FoundSector
     beq AdvanceTrack
-;; The track again, with gaps one byte shorter, unless they are too short already.
-ShorterGaps:
+    ;; The track again, with gaps one byte shorter, unless they are too short already.
+    ShorterGaps:
     ldy GapLength
     dey
     cpy #SHORTEST_GAP
@@ -264,8 +264,8 @@ ShorterGaps:
     jmp NextTrack
 
     ; On to the next track, with two more self-sync bytes in each gap.
-;; The next track, if there is one.
-AdvanceTrack:
+    ;; The next track, if there is one.
+    AdvanceTrack:
     inc FormatTrack
     lda FormatTrack
     cmp #TRACK_COUNT
@@ -277,14 +277,14 @@ AdvanceTrack:
     iny
     sty GapLength
     jmp NextTrack
-;; The disk is write-protected, or a track won't read back: a drive error.
-;; Also: FORMERR (DOS33)
-Failed:
+    ;; The disk is write-protected, or a track won't read back: a drive error.
+    ;; Also: FORMERR (DOS33)
+    Failed:
     lda #RWTS_DRIVE_ERROR
     jmp Rwts::Fail
-;; All tracks formatted.
-;; Also: FORMDONE (DOS33)
-Finish:
+    ;; All tracks formatted.
+    ;; Also: FORMDONE (DOS33)
+    Finish:
     jmp Rwts::Succeed
 .endproc
 
@@ -306,8 +306,8 @@ Finish:
     inx
     beq ToPosition
     rts
-;; Jumps on to POSITION.
-ToPosition:
+    ;; Jumps on to POSITION.
+    ToPosition:
     jmp Commands::Position
 .endproc
 
@@ -353,14 +353,14 @@ GapLength = Address5High
 ;; Also: DSKFORM (DOS33)
 .proc Format
 
-;; The track the head is first said to be on, 80: half-track $A0, further in than any track.
-FAR_TRACK = $50
+    ;; The track the head is first said to be on, 80: half-track $A0, further in than any track.
+    FAR_TRACK = $50
 
-;; The gap's length, less one, to start with: 40, for 41 self-sync nibbles.
-FIRST_GAP = $28
+    ;; The gap's length, less one, to start with: 40, for 41 self-sync nibbles.
+    FIRST_GAP = $28
 
-;; The count <RetriesLeft> starts at to find sector 0 after a track checks, 48: 47 tries.
-SECTOR_0_TRIES = $30
+    ;; The count <RetriesLeft> starts at to find sector 0 after a track checks, 48: 47 tries.
+    SECTOR_0_TRIES = $30
 
     ldy #Iob::VOLUME
     lda (IobPointer),y
@@ -372,16 +372,16 @@ SECTOR_0_TRIES = $30
     sta FormatTrack
 
     ; Every sector is written as 256 zeros: clear LowBits and HighBits.
-;; Clears the next LowBits value.
-;; Also: CLRNBUF2 (DOS33)
-ClearLowBits:
+    ;; Clears the next LowBits value.
+    ;; Also: CLRNBUF2 (DOS33)
+    ClearLowBits:
     sta DiskII::LowBits-1,y
     dey
     bne ClearLowBits
 
-;; Clears the next HighBits value.
-;; Also: CLRNBUF1 (DOS33)
-ClearHighBits:
+    ;; Clears the next HighBits value.
+    ;; Also: CLRNBUF1 (DOS33)
+    ClearHighBits:
     sta DiskII::HighBits,y
     dey
     bne ClearHighBits
@@ -390,16 +390,16 @@ ClearHighBits:
     lda #FIRST_GAP
     sta GapLength
 
-;; Seeks, writes and checks the next track.
-;; Also: FORMTRK (DOS33)
-NextTrack:
+    ;; Seeks, writes and checks the next track.
+    ;; Also: FORMTRK (DOS33)
+    NextTrack:
     lda FormatTrack
     jsr SeekTrack
     jsr WriteTrack
 
-;; Fails if the track could not be written or checked. Nothing branches here.
-;; Also: FORMERR1 (DOS33)
-CheckWrite:
+    ;; Fails if the track could not be written or checked. Nothing branches here.
+    ;; Also: FORMERR1 (DOS33)
+    CheckWrite:
     lda #RWTS_FORMAT_ERROR
     bcs Failed
     lda #SECTOR_0_TRIES
@@ -407,9 +407,9 @@ CheckWrite:
 
     ; Find sector 0 and read its data field. If 47 tries fail, Failed stores A as the return code, but A then holds
     ; whatever the last ReadAddressField, ReadDataField or LDA FoundSector left in it, not RWTS_FORMAT_ERROR.
-;; Reads address fields until sector 0's, and reads its data field.
-;; Also: FINDS0 (DOS33)
-FindSector0:
+    ;; Reads address fields until sector 0's, and reads its data field.
+    ;; Also: FINDS0 (DOS33)
+    FindSector0:
     sec
     dec RetriesLeft
     beq Failed
@@ -428,16 +428,16 @@ FindSector0:
     clc
     bcc Finish                      ; always
 
-;; Stores A as the IOB's return code and fails.
-;; Also: FORMERR (DOS33)
-Failed:
+    ;; Stores A as the IOB's return code and fails.
+    ;; Also: FORMERR (DOS33)
+    Failed:
     ldy #Iob::RETURN_CODE
     sta (IobPointer),y
     sec
 
-;; Turns the motor off and returns, from RWTS.
-;; Also: FORMDONE (DOS33)
-Finish:
+    ;; Turns the motor off and returns, from RWTS.
+    ;; Also: FORMDONE (DOS33)
+    Finish:
     lda MotorOff,x
     rts
 .endproc
@@ -457,32 +457,32 @@ Finish:
 ;; Also: WTRACK16 (DOS33)
 .proc WriteTrack
 
-;; The self-sync nibbles before sector 0, less one: 128.
-FIRST_SYNC = 128
+    ;; The self-sync nibbles before sector 0, less one: 128.
+    FIRST_SYNC = 128
 
-;; The count <RetriesLeft> starts at for the check, 48; also the value each sector's <SectorsChecked> byte starts
-;; at, which is positive: not read yet.
-CHECK_TRIES = $30
+    ;; The count <RetriesLeft> starts at for the check, 48; also the value each sector's <SectorsChecked> byte starts
+    ;; at, which is positive: not read yet.
+    CHECK_TRIES = $30
 
-;; The gap length above which a gap is cut by 2 rather than 1, 16.
-LONG_GAP = $10
+    ;; The gap length above which a gap is cut by 2 rather than 1, 16.
+    LONG_GAP = $10
 
-;; The shortest gap the check accepts, 5: shorter, and the format fails.
-SHORTEST_GAP = 5
+    ;; The shortest gap the check accepts, 5: shorter, and the format fails.
+    SHORTEST_GAP = 5
 
     lda #0
     sta FormatSector
     ldy #FIRST_SYNC
     bne WriteSector                 ; always
 
-;; Takes the gap for a sector after the first.
-;; Also: WSECT (DOS33)
-NextSector:
+    ;; Takes the gap for a sector after the first.
+    ;; Also: WSECT (DOS33)
+    NextSector:
     ldy GapLength
 
-;; Writes the gap, the address field and the data field.
-;; Also: WSECT0 (DOS33)
-WriteSector:
+    ;; Writes the gap, the address field and the data field.
+    ;; Also: WSECT0 (DOS33)
+    WriteSector:
     jsr DiskII::WriteAddressField
     bcs Return                      ; write-protected
     jsr DiskII::WriteDataField
@@ -492,30 +492,30 @@ WriteSector:
     cmp #SECTORS_PER_TRACK
     bcc NextSector
 
-;; Checks the track just written: the first address field to pass must be sector 0's, and all 16 sectors must read
-;; correctly within about 48 tries.
-;;
-;; Writing ended just after sector 15's data field. After waiting 50 cycles for each of <GapLength>, it reads the
-;; next address field. If that is not sector 0, the gaps are shortened, <GapLength> cut by 1, or by 2 while it is
-;; above 16, and the track is rewritten; below 5 the format fails. Otherwise it reads sectors, marking each in
-;; <SectorsChecked>, until all 16 have been read. After track 0 checks, <GapLength> is cut by 2 if it is still 16 or
-;; more.
-;;
-;; To rewrite a track, it waits for sector 15 to pass and branches back to <WriteTrack>, so that the new sector 0
-;; starts just after the old sector 15's data field.
-;; In:    X = slot * 16, FormatTrack = the track, GapLength = the gap
-;; Out:   carry = clear if the track checked
-;; Errors: carry = set if it did not and could not be rewritten
-;; Also: VTRACK (DOS33)
-Verify:
+    ;; Checks the track just written: the first address field to pass must be sector 0's, and all 16 sectors must read
+    ;; correctly within about 48 tries.
+    ;;
+    ;; Writing ended just after sector 15's data field. After waiting 50 cycles for each of <GapLength>, it reads the
+    ;; next address field. If that is not sector 0, the gaps are shortened, <GapLength> cut by 1, or by 2 while it is
+    ;; above 16, and the track is rewritten; below 5 the format fails. Otherwise it reads sectors, marking each in
+    ;; <SectorsChecked>, until all 16 have been read. After track 0 checks, <GapLength> is cut by 2 if it is still 16 or
+    ;; more.
+    ;;
+    ;; To rewrite a track, it waits for sector 15 to pass and branches back to <WriteTrack>, so that the new sector 0
+    ;; starts just after the old sector 15's data field.
+    ;; In:    X = slot * 16, FormatTrack = the track, GapLength = the gap
+    ;; Out:   carry = clear if the track checked
+    ;; Errors: carry = set if it did not and could not be rewritten
+    ;; Also: VTRACK (DOS33)
+    Verify:
     ldy #SECTORS_PER_TRACK - 1
     sty FormatSector                ; sectors still to find, less 1
     lda #CHECK_TRIES
     sta RetriesLeft
 
-;; Marks the next sector not read yet.
-;; Also: CLRFOUND (DOS33)
-ClearChecked:
+    ;; Marks the next sector not read yet.
+    ;; Also: CLRFOUND (DOS33)
+    ClearChecked:
     sta a:SectorsChecked,y
     dey
     bpl ClearChecked
@@ -523,9 +523,9 @@ ClearChecked:
     ; 50 cycles for each of GapLength: three calls to an RTS take 36.
     ldy GapLength
 
-;; Waits 50 cycles.
-;; Also: S0DELAY (DOS33)
-Pause:
+    ;; Waits 50 cycles.
+    ;; Also: S0DELAY (DOS33)
+    Pause:
     jsr Return
     jsr Return
     jsr Return
@@ -548,35 +548,35 @@ Pause:
     cmp #SHORTEST_GAP
     bcs FindSector15
 
-;; Gaps this short: gives up. Nothing branches here.
-;; Also: VERR (DOS33)
-GiveUp:
+    ;; Gaps this short: gives up. Nothing branches here.
+    ;; Also: VERR (DOS33)
+    GiveUp:
     sec
     rts
 
-;; Reads the next address field.
-;; Also: VSECT (DOS33)
-NextAddress:
+    ;; Reads the next address field.
+    ;; Also: VSECT (DOS33)
+    NextAddress:
     jsr DiskII::ReadAddressField
     bcs TryFailed
 
-;; Reads its data field.
-;; Also: VDATA (DOS33)
-CheckData:
+    ;; Reads its data field.
+    ;; Also: VDATA (DOS33)
+    CheckData:
     jsr DiskII::ReadDataField
     bcc SectorRead
 
-;; Counts a failed try.
-;; Also: VERR1 (DOS33)
-TryFailed:
+    ;; Counts a failed try.
+    ;; Also: VERR1 (DOS33)
+    TryFailed:
     dec RetriesLeft
     bne NextAddress
 
     ; Find sector 15 and read its data field, then rewrite the track from there. Up to RetriesLeft tries: 256 when
     ; the check above ran out of its own.
-;; Reads address fields until sector 15's, and reads its data field, to rewrite the track after it.
-;; Also: S15LOC (DOS33)
-FindSector15:
+    ;; Reads address fields until sector 15's, and reads its data field, to rewrite the track after it.
+    ;; Also: S15LOC (DOS33)
+    FindSector15:
     jsr DiskII::ReadAddressField
     bcs NotSector15
     lda FoundSector
@@ -585,21 +585,21 @@ FindSector15:
     jsr DiskII::ReadDataField
     bcc WriteTrack
 
-;; Counts a failed try at finding sector 15, failing when none is left.
-;; Also: NOTS15 (DOS33)
-NotSector15:
+    ;; Counts a failed try at finding sector 15, failing when none is left.
+    ;; Also: NOTS15 (DOS33)
+    NotSector15:
     dec RetriesLeft
     bne FindSector15
     sec
 
-;; Returns; a JSR to it is a 12-cycle delay, for <Pause>.
-;; Also: WEXIT2 (DOS33)
-Return:
+    ;; Returns; a JSR to it is a 12-cycle delay, for <Pause>.
+    ;; Also: WEXIT2 (DOS33)
+    Return:
     rts
 
-;; A sector read correctly: marks it. A sector read a second time counts as a failed try.
-;; Also: SECTOK (DOS33)
-SectorRead:
+    ;; A sector read correctly: marks it. A sector read a second time counts as a failed try.
+    ;; Also: SECTOK (DOS33)
+    SectorRead:
     ldy FoundSector
     lda a:SectorsChecked,y
     bmi TryFailed                   ; read already
@@ -617,9 +617,9 @@ SectorRead:
     dec GapLength
     dec GapLength
 
-;; The track checked.
-;; Also: WEXIT1 (DOS33)
-Succeed:
+    ;; The track checked.
+    ;; Also: WEXIT1 (DOS33)
+    Succeed:
     clc
     rts
 .endproc

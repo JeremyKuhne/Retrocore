@@ -15,8 +15,8 @@ ST_LLIST:
 
 ;; LIST: prints the program, or a range of its lines.
 ;;
-;; Remarks: Drops NEWSTT's return address: LIST ends at LSTEND, past the range or at the program's end. D_FABA
-;; keeps the first line listed, and D_FABC the next line to list.
+;; Remarks: Drops NEWSTT's return address: LIST ends at LSTEND, past the range or at the program's end. LSTFST
+;; keeps the first line listed, and LSTNXT the next line to list.
 ;;
 ;; In:    HL = the text after LIST, zero = set at the end of the statement
 ST_LIST:
@@ -25,7 +25,7 @@ ST_LIST:
     PUSH B
     MOV H,B
     MOV L,C
-    SHLD D_FABA                         ; the first line listed
+    SHLD LSTFST                         ; the first line listed
 
 ;; Prints the line at the top of the stack, and the lines after it up to the number under it.
 ;;
@@ -34,7 +34,7 @@ LIST4:
     LXI H,$FFFF                         ; BREAK must not set up CONT
     SHLD CURLIN
     POP H                               ; HL = the line
-    SHLD D_FABC                         ; the next line to list
+    SHLD LSTNXT                         ; the next line to list
     POP D                               ; DE = the last line number
     MOV C,M                             ; BC = the link to the next line
     INX H
@@ -79,12 +79,12 @@ NOSPAL:
 LIST4_1:
     POP B                               ; drop this line's link to the next
 
-;; Ends LIST: goes to L_5E82 when D_F651, EDIT's flag, is set; otherwise sends $1A, the end mark of a file LIST
+;; Ends LIST: goes to EDTTXT when EDTFLG, EDIT's flag, is set; otherwise sends $1A, the end mark of a file LIST
 ;; writes, and goes to Ok.
 LSTEND:
-    LDA D_F651                          ; EDIT's flag: set by ST_EDIT
+    LDA EDTFLG                          ; EDIT's flag: set by ST_EDIT
     ANA A
-    JNZ L_5E82
+    JNZ EDTTXT
     MVI A,$1A                           ; the end mark
     RST 4
     JMP READY
@@ -343,12 +343,12 @@ FRQINT:
     CALL FN_CSNG
     LXI B,$3245                         ; 32768
     LXI D,$8076
-    CALL L_3498                         ; single compare
+    CALL FCOMP                          ; single compare
     RC                                  ; below it: FN_CINT as it is
     LXI B,$6545                         ; 65536
     LXI D,$6053
-    CALL L_3498
+    CALL FCOMP
     JNC OVERR                           ; 65536 and above
     LXI B,$65C5                         ; -65536
     LXI D,$6053
-    JMP L_37F4                          ; single add, then FN_CINT
+    JMP FADD                            ; single add, then FN_CINT

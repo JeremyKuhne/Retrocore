@@ -35,7 +35,7 @@ namespace Retrocore.Machines.Commodore.Vic20;
 ///   bus's CLK and DATA through inverters, and CB1 reads SRQ.
 ///  </para>
 /// </remarks>
-public sealed class Vic20Bus : IProcessorBus, IVicMemory
+public sealed class Vic20Bus : IBus<ushort, byte>, IVicMemory
 {
     private readonly byte[] _memory = new byte[0x10000];
     private const byte Unmapped = 0;

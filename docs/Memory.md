@@ -10,7 +10,7 @@ Memory opens in **Retrocore Memory**, the extension's memory editor:
 
 - **Memory** in the Retrocore sidebar's Machine view, while the machine runs. On a machine with banks it lists the
   CPU's 64K and each bank, with where the memory map reads and writes it now; a click opens one. On the Model I,
-  which has none, a click on **Memory** opens the 64K.
+  which has none, a click on **Memory** opens the 64K, and on the Lisa, the first 64K window of the CPU's 16M.
 - **Open in Retrocore Memory** on an assembly editor's context menu while debugging opens the label or address
   under the cursor, such as `TEXT_PAGE` or `$0400`, or the expression selected.
 - **Retrocore: Open Memory...** is on the debug toolbar, in the Machine, Variables and Watch views' title bars and in the
@@ -34,9 +34,11 @@ close; restarting it keeps them open, and they read the restarted machine.
 
 ## Retrocore Memory
 
-Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at
-the address asked for. A bank's gaps show as `··`. The design for what comes next is in
-[MemoryViewer.md](backlog/MemoryViewer.md).
+Retrocore Memory shows the whole 64K of memory as the CPU maps it, or of one bank, in hex and as text, opened at the
+address asked for. On a CPU with wider addresses, as the Lisa's 68000 has, it shows the 64K window the address is in,
+such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in another window opens that window in its
+place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. The
+design for what comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
 - **Labels** from the program and the SDK's ROM sources name the bytes: the first label in each row shows in a
   gutter beside the address (dimmed when it starts partway along the row, with **+N** where more start in the row,
@@ -252,7 +254,7 @@ switched out.
 | `bank1` | all | Main RAM's language-card bank 1 | $D000-$DFFF |
 | `auxbank1` | IIe | Auxiliary RAM's language-card bank 1 | $D000-$DFFF |
 | `rom` | all | The system ROM (read-only): the IIe's internal firmware, AppleSoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active) | $C100-$FFFF (IIe); $D000-$FFFF (II, II Plus) |
-| `slot1`-`slot7` | all | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse or ProFile card's firmware, or slot 7's block storage (read-only) | $Cn00-$CnFF |
+| `slot1`-`slot7` | all | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse or ProFile card's firmware, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
 | `z80` | all, with the SoftCard | Memory as the Z80 SoftCard's Z80 sees it, through the card's address translation; it disassembles as Z80 code | $0000-$FFFF |
 
 A bank's addresses are the CPU addresses its bytes answer at when it is mapped, so `aux:$0400` is auxiliary
@@ -264,10 +266,12 @@ A tab is titled by where it opened, such as **Memory $3C00** or **Memory aux:$04
 `retrocore-memory://<session>/<reference>/<title>`, names the debug session and memory reference; there is no file
 behind it, and the bytes come from the debugger.
 
-The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory
-map reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
-`retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as
-`z80`, and `bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does. The Model I maps each address to one place, so it has no banks.
+The Machine view's **Memory** rows and **Open Memory** list the CPU's memory and each bank with where the memory map
+reads and writes it now, such as `Auxiliary RAM: at $0000-$01FF` with ALTZP on, and read again at each stop.
+`retro/memoryBanks` returns the same list, with `coprocessor` true for a coprocessor's address space, such as `z80`,
+`bigEndian` true where its CPU keeps a word's high byte first, as the 6809 does, and `addressDigits`, the hex digits of
+its addresses: 6 for the Lisa's 68000, 4 for a bank or a 16-bit CPU. The Model I maps each address to one place, so it
+has no banks.
 
 Banks work anywhere an address does:
 
@@ -297,7 +301,14 @@ place, which **Open in Retrocore Memory** shows on, and `retro/memory/variable` 
 `evaluate` result has its `memoryReference` except in the `watch`, `hover` and `variables` contexts; Retrocore
 Memory evaluates with the context `retrocore`.
 
-Retrocore Memory uses these requests:
+Retrocore Memory uses these requests. Those that name places in a `memoryReference`'s space (labels, listing, mark,
+note, starts, find, map, assemble, inspect and export, and the bytes freeze lists) work on a 64K window of it: the one
+the reference's address is in, the whole space of a 16-bit CPU or a bank, and on the Lisa's 68000 such as `0xFE0000`'s,
+the boot ROM's. The addresses they are given (such as `address`, `from` and `starts`) and answer (such as `address`,
+`start`, `target`, `comments[].address` and `references[].address`) are offsets in that window, so
+`retro/memory/listing` of `0xFE0000` at `address` `$00F6` lists the reset entry at `$FE00F6`; an operand's `target`
+outside the window, as outside a bank, is null. `retro/memory/read`'s `offset` and `retro/memory/freeze`'s offsets count
+from the reference itself, as `readMemory`'s do.
 
 | Request | Returns |
 | --- | --- |
@@ -313,7 +324,7 @@ Retrocore Memory uses these requests:
 | `retro/memory/assemble` | For a `memoryReference`, an `address` and a `line`, such as `LDA KBD`: the `bytes` it assembles to there, in the space's CPU's native syntax with the session's symbols (the hints file's names in the space first), the `text` they decode to with operands named, and the CPU's `nop`. Nothing is written. A line that does not assemble is an error with the assembler's message. |
 | `retro/memory/numbers` | For a `memoryReference` and a `value`, as BASIC writes numbers: `formats`, each with the `label` the inspector gives it and the `bytes` in memory order, rounded once from the decimal text as BASIC stores the value, so Level II's double keeps all 56 bits. None in a coprocessor's view, with an integer BASIC, or where the value is too large for a format. |
 | `retro/memory/inspect` | For a `memoryReference` and an `address`: the `region` of the machine's map it is in, with its `kind` (`ram`, `rom`, `io`, `video`, or `none` where nothing is mapped) and the `detail` of where in it, such as a text screen's row and column; what the memory map does with it now, `mapped`, on a machine with banks; the `label` it is or is in, with the `offset` past it and its documentation's `summary`; the source `path` and `line` that emitted it; the BASIC's floating point `values` starting there, each a `label` and `value`; the `bits` its name's documentation describes, each a `bit`, the `name` of the mask linked for it or null, and its `meaning`; the `instruction` starting there where code is known to start, with its `text`, `size`, `cycles`, `cyclesTaken` for a branch, the `flags` it changes and its `summary`; and up to 32 `references` from known code, each the instruction's `address`, `text`, `label` and `kind` (`reads`, `writes`, `changes`, `jumps`, `calls`, `branches`, `jumps through` or `vector`), with their `referenceCount`. It takes the editor's Decode from here `starts`, as the listing does. Anything unknown is null. |
-| `retro/memory/freeze` | For a `memoryReference`, freezes `freeze`'s `{ offset, value }` bytes and thaws `thaw`'s offsets, then lists the space's frozen bytes as `{ address, value }` in `frozen`. A frozen byte is written at once, again as each instruction that writes ends while 256 or fewer are frozen, and before each slice the machine runs. Only bytes a write can reach now can be frozen, each at a value from 0 to 255; a request with any other value, or a byte with no offset, changes nothing. An `evaluate` of `[address]` or `[address].w` that reads a frozen byte adds `(frozen)` to its result. |
+| `retro/memory/freeze` | For a `memoryReference`, freezes `freeze`'s `{ offset, value }` bytes and thaws `thaw`'s offsets, then lists the window's frozen bytes as `{ address, value }` in `frozen`. A frozen byte is written at once, again as each instruction that writes ends while 256 or fewer are frozen, and before each slice the machine runs. Only bytes a write can reach now can be frozen, each at a value from 0 to 255; a request with any other value, or a byte with no offset, changes nothing. An `evaluate` of `[address]`, `[address].w` or `[address].l` that reads a frozen byte adds `(frozen)` to its result. |
 | `retro/memory/variable` | For a `variablesReference` and a variable's `name` in it, the `memoryReference` VS Code was not sent. An error for a variable that holds no address. |
 | `retro/memory/characters` | The machine's character set as its screen shows it now: each character's `width` and `height`, every code's rows in `glyphs` (one byte a row, leftmost pixel in bit 7), the other phase of flashing characters in `flashed`, and in `text` the character each code shows, NUL for graphics. Empty for a machine the debugger cannot draw. |
 
@@ -340,7 +351,7 @@ Z80's 16-bit registers except AF, the memory scope's bytes and Pascal's variable
 `node tools/Test-Memory.mjs` checks memory references, unreadable bytes, `retro/memory/read`'s gaps and read-only
 runs, labels and the character set, Level II's floats for find by value, freezing, writes and their rollback, memory events for changed views and variables on
 the Model I, which needs nothing external, along with resuming after a data breakpoint, a step landing on a
-breakpoint and the logpoint limit. With `RETROCORE_IIE_ROMS` set, it checks the IIe's banks, their mapping, bank
+breakpoint and the logpoint limit. With the ca65-built sample in `artifacts/iie-sample`, it checks the IIe's banks, their mapping, bank
 expressions, disassembly and data, function and instruction breakpoints. The extension's editor test opens the
 Model I's video memory in Retrocore Memory and types, undoes and inspects bytes there, with their labels, characters and read-only ROM.
 On the IIe it built from the SDK's sources, it also checks `retro/memory/inspect`'s regions, screen positions,

@@ -357,7 +357,7 @@ public class Z80AssemblerTests
         DisassemblyResult result = Disassembler.Analyze(new AnalysisProject(image, 0, Z80Isa.InstructionSet));
         result.Diagnostics.Where(diagnostic => diagnostic.IsError).Should().BeEmpty();
         ushort[] starts = [0x0000, 0x0003, 0x0006, 0x0007, 0x0008, 0x000B, 0x0010];
-        result.Instructions.Select(instruction => instruction.Address).Should().Contain(starts);
+        result.Instructions.Select(instruction => (ushort)instruction.Address).Should().Contain(starts);
         result.References.Should().Contain(reference => reference.Target == 0x0008 && reference.Kind == DisassemblyReferenceKind.Branch);
         result.References.Should().Contain(reference => reference.Target == 0x0010 && reference.Kind == DisassemblyReferenceKind.Call);
         result.References.Should().Contain(reference => reference.Target == 0x0020 && reference.Kind == DisassemblyReferenceKind.Write);

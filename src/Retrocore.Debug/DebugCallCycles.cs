@@ -8,13 +8,21 @@ namespace Retrocore.Debug;
 
 /// <summary>
 ///  Records the cycles of each calling source line's latest call (a 6502 <c>JSR</c>, a Z80 <c>CALL</c> or
-///  <c>RST</c>), from the call through the return to the instruction after it.
+///  <c>RST</c>, a 68000 <c>JSR</c>, <c>BSR</c> or <c>TRAP</c>), from the call through the return to the instruction
+///  after it.
 /// </summary>
+/// <remarks>
+///  <para>
+///   Calls are followed by one stack pointer, the active one. On a 68000, a <c>TRAP</c> from user mode, or an
+///   exception taken during a user-mode call, moves to the supervisor stack; when that stack's pointer is above the
+///   call's, the call is abandoned uncounted.
+///  </para>
+/// </remarks>
 internal sealed class DebugCallCycles
 {
     private const int MaximumPending = 256;
 
-    private readonly List<((string Path, int Line) Line, ushort Return, int Stack, ulong Start)> _pending = [];
+    private readonly List<((string Path, int Line) Line, uint Return, int Stack, ulong Start)> _pending = [];
     private readonly Dictionary<(string Path, int Line), ulong> _last = [with(new DebugLineCycles.LineComparer())];
 
     /// <summary>
@@ -39,15 +47,22 @@ internal sealed class DebugCallCycles
     /// <param name="stack">The stack pointer.</param>
     /// <param name="cycles">The cycles run so far.</param>
     /// <param name="line">The next instruction's source line, if any.</param>
+    /// <param name="addressMask">The CPU's addresses, which the address after a call wraps within.</param>
     /// <returns>Whether a completed call changed the recorded cycles.</returns>
-    internal bool Observe(ushort pc, int? callLength, int stack, ulong cycles, (string Path, int Line)? line)
+    internal bool Observe(
+        uint pc,
+        int? callLength,
+        int stack,
+        ulong cycles,
+        (string Path, int Line)? line,
+        uint addressMask = 0xFFFF)
     {
         bool changed = false;
         // A call returns when the stack is back where the call found it and the PC is just after the call. A stack
         // popped past a call (a stack reset, or an exit that discards return addresses) abandons it uncounted.
         while (_pending.Count != 0)
         {
-            ((string Path, int Line) caller, ushort returnAddress, int callStack, ulong start) = _pending[^1];
+            ((string Path, int Line) caller, uint returnAddress, int callStack, ulong start) = _pending[^1];
             if (stack < callStack) { break; }
 
             _pending.RemoveAt(_pending.Count - 1);
@@ -68,7 +83,7 @@ internal sealed class DebugCallCycles
         if (callLength is { } length && line is { } source)
         {
             if (_pending.Count == MaximumPending) { _pending.RemoveAt(0); }
-            _pending.Add((source, (ushort)(pc + length), stack, cycles));
+            _pending.Add((source, (pc + (uint)length) & addressMask, stack, cycles));
         }
 
         return changed;

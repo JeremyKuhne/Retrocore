@@ -58,7 +58,7 @@ TUBE_ROM_RELOCATES = %00100000      ;; ROM_TYPE: the ROM gives a relocation addr
 ; Calls.
 TUBE_OSBYTE_BREAK_TYPE = $FD        ;; OSBYTE &FD: read the type of the last BREAK, 0 for a soft BREAK
 TUBE_OSBYTE_FAST_BPUT = $9D         ;; OSBYTE &9D: fast Tube BPUT, which gets no reply
-TUBE_RETURN = $0D                   ;; the carriage return that ends a string from the parasite
+TUBE_RETURN = Ascii::CR             ;; the carriage return that ends a string from the parasite
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Zero page: &0016-&0056

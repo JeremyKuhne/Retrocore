@@ -1,0 +1,404 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.IO.Enumeration;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  A library of disk and tape images: a folder, organized however its owner likes, which a machine file's media refer
+///  to by the library's name and the path inside it, so the machine works on a PC whose library is somewhere else.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each data folder's <c>Software</c> is one, and so is each folder <c>locations.json</c>'s <c>libraries</c> names. A
+///   library is named by its <c>library.retrocore</c>'s <c>name</c>; without one, the default data folder's is
+///   <c>Software</c>, another data folder's is named for that data folder, and any other for its own folder, or by its
+///   full path for a drive's root. Names compare without case, and two libraries of one name are reported, the second
+///   not used until one is renamed.
+///  </para>
+///  <para>
+///   Its images are browsed through its index in local data (<see cref="LibraryIndex"/>), which reads an image only
+///   when it is new or changed, with what each says of itself (<see cref="ImageMetadata"/>) under what the user gives in
+///   <c>library.retrocore</c> (<see cref="LibraryFile"/>).
+///  </para>
+/// </remarks>
+/// <param name="Name">The library's name, which machine files refer to it by.</param>
+/// <param name="Id">Its <c>library.retrocore</c>'s id, or null.</param>
+/// <param name="Root">Its folder, a full path.</param>
+/// <param name="ReadOnly">Whether <c>locations.json</c> marks it read-only.</param>
+/// <param name="LoadLocked">Whether its <c>library.retrocore</c> loads its disks locked.</param>
+internal sealed record MediaLibrary(string Name, string? Id, string Root, bool ReadOnly = false, bool LoadLocked = false)
+{
+    /// <summary>
+    ///  The file at a library's root that names it.
+    /// </summary>
+    internal const string FileName = "library.retrocore";
+
+    /// <summary>
+    ///  The folder of a data folder that is its library.
+    /// </summary>
+    internal const string DataFolderLibrary = "Software";
+
+    // Files whose bytes are in the cloud only, as OneDrive's files-on-demand keeps them, which reading would download:
+    // FILE_ATTRIBUTE_RECALL_ON_OPEN and FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, with Offline.
+    private const FileAttributes InTheCloud = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    /// <summary>
+    ///  Finds the libraries on this PC: each data folder's <c>Software</c> that is there, the default data folder's
+    ///  first, then those <c>locations.json</c> names.
+    /// </summary>
+    /// <param name="places">The user's places.</param>
+    /// <param name="problems">
+    ///  Where to say what is wrong: a <c>locations.json</c> or <c>library.retrocore</c> that cannot be read, or two
+    ///  libraries of one name.
+    /// </param>
+    /// <returns>The libraries, each name once.</returns>
+    internal static List<MediaLibrary> Find(RetrocorePlaces places, List<string> problems)
+    {
+        Locations locations;
+        try
+        {
+            locations = Locations.Load(places.LocationsFile);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"locations.json cannot be read, so only the default data folder's library is found: {exception.Message}");
+            locations = new Locations();
+        }
+
+        List<(string Root, string Name, bool ReadOnly)> candidates = [];
+        string defaultFolder = FullPath(places.DefaultDataFolder(locations)) ?? "";
+        if (defaultFolder.Length != 0)
+        {
+            candidates.Add((Path.Join(defaultFolder, DataFolderLibrary), DataFolderLibrary, false));
+        }
+
+        foreach (DataFolderLocation folder in locations.DataFolders)
+        {
+            if (FullPath(folder.Path) is not { } full) { continue; }
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
+            candidates.Add((Path.Join(full, DataFolderLibrary), name.Length == 0 ? full : name, false));
+        }
+
+        foreach (LibraryLocation library in locations.Libraries)
+        {
+            if (FullPath(library.Path) is not { } full) { continue; }
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(full));
+            candidates.Add((full, name.Length == 0 ? full : name, library.ReadOnly));
+        }
+
+        List<MediaLibrary> found = [];
+        foreach ((string root, string fallback, bool readOnly) in candidates)
+        {
+            if (found.Any(library => Same(library.Root, root)) || !Directory.Exists(root)) { continue; }
+            MediaLibrary library = Read(root, fallback, readOnly, problems);
+            MediaLibrary? first = found.FirstOrDefault(other => string.Equals(other.Name, library.Name, StringComparison.OrdinalIgnoreCase));
+            if (first is not null)
+            {
+                problems.Add($"Two libraries are named {library.Name}: {first.Root} and {library.Root}. "
+                    + $"Machines refer to a library by its name, so {library.Root} is not used until one is renamed.");
+
+                continue;
+            }
+
+            found.Add(library);
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    ///  Reads a library's name and id from its <c>library.retrocore</c>, keeping the name given when it has none.
+    /// </summary>
+    /// <param name="root">The library's folder.</param>
+    /// <param name="name">Its name when its file gives none.</param>
+    /// <param name="readOnly">Whether it is read-only.</param>
+    /// <param name="problems">Where to say a file that cannot be read.</param>
+    /// <returns>The library.</returns>
+    internal static MediaLibrary Read(string root, string name, bool readOnly, List<string> problems)
+    {
+        string file = Path.Join(root, FileName);
+        try
+        {
+            return LibraryFile.Load(file) is { } read
+                ? new(read.Name ?? name, read.Id, root, readOnly, read.LoadLocked)
+                : new(name, Id: null, root, readOnly);
+        }
+        catch (InvalidDataException exception)
+        {
+            // A file whose format, loadLocked or items are wrong still names the library, as machines refer to it by that name.
+            (string? given, string? id) = NameOf(file);
+            problems.Add($"{file} cannot be read, so the library is named {given ?? name}: {exception.Message}");
+            return new(given ?? name, id, root, readOnly);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"{file} cannot be read, so the library is named {name}: {exception.Message}");
+            return new(name, Id: null, root, readOnly);
+        }
+    }
+
+    // The name and id of a library.retrocore that is JSON, whatever else it holds.
+    private static (string? Name, string? Id) NameOf(string file)
+    {
+        try
+        {
+            JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };
+            if (JsonNode.Parse(File.ReadAllText(file), documentOptions: strict) is not JsonObject read)
+            {
+                return (null, null);
+            }
+
+            string? name = read["name"] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text)
+                ? text.Trim()
+                : null;
+
+            return (name, read["id"] is JsonValue id && id.TryGetValue(out string? idText) ? idText : null);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return (null, null);
+        }
+    }
+
+    /// <summary>
+    ///  Browses the library's images: each file in it, with what it says of itself and what the user gives in
+    ///  <c>library.retrocore</c>, from the library's index, which reads only the images new or changed since it last
+    ///  did.
+    /// </summary>
+    /// <param name="localData">Local data's folder, where the index is kept.</param>
+    /// <param name="problems">Where to say a <c>library.retrocore</c> that cannot be read.</param>
+    /// <param name="open">Opens a file to read it; by default, the file itself.</param>
+    /// <returns>
+    ///  Each image, by its path inside the library: <c>library</c>, <c>path</c>, <c>file</c> (its full path),
+    ///  <c>length</c>, <c>title</c> (its file's name without its extension when nothing gives one), the metadata's keys, <c>sha256</c> when
+    ///  it was read, and <c>inCloud</c> when its bytes are in the cloud only.
+    /// </returns>
+    internal List<JsonObject> Browse(string localData, List<string> problems, Func<string, Stream>? open = null)
+    {
+        LibraryIndex index = LibraryIndex.Refresh(this, localData, open);
+        Dictionary<string, JsonObject> items = [with(LibraryFile.PathComparer)];
+        try
+        {
+            if (LibraryFile.Load(Path.Join(Root, FileName)) is { } file) { items = file.Items; }
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"{Path.Join(Root, FileName)} cannot be read, so the library's images show only what they say of themselves: {exception.Message}");
+        }
+
+        // An item whose image moved within the library follows it by its hash, when no other item names the image.
+        Dictionary<string, JsonObject> moved = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string path, JsonObject item) in items)
+        {
+            if (!index.Images.ContainsKey(path) && item["sha256"] is JsonValue value && value.TryGetValue(out string? sha256))
+            {
+                moved.TryAdd(sha256, item);
+            }
+        }
+
+        List<JsonObject> images = [];
+        foreach ((string path, IndexedImage image) in index.Images.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            JsonObject entry = (JsonObject)image.Metadata.DeepClone();
+            JsonObject? item = items.GetValueOrDefault(path)
+                ?? (image.Sha256 is { } hash ? moved.GetValueOrDefault(hash) : null);
+
+            if (item is not null) { Over(entry, item); }
+            if (entry["title"] is not JsonValue title || !title.TryGetValue(out string? text) || text.Length == 0)
+            {
+                entry["title"] = Path.GetFileNameWithoutExtension(path);
+            }
+
+            entry["library"] = Name;
+            entry["path"] = path;
+            entry["file"] = FullPathOf(path);
+            entry["length"] = image.Length;
+            if (image.Sha256 is not null) { entry["sha256"] = image.Sha256; } else { entry.Remove("sha256"); }
+            if (image.InCloud) { entry["inCloud"] = true; }
+            images.Add(entry);
+        }
+
+        return images;
+    }
+
+    // Puts what the user gives over what the image says, key by key, and the hardware's keys one by one.
+    private static void Over(JsonObject entry, JsonObject item)
+    {
+        foreach ((string key, JsonNode? value) in item)
+        {
+            if (key == "sha256") { continue; }
+            if (key == "hardware" && value is JsonObject hardware && entry["hardware"] is JsonObject own)
+            {
+                foreach ((string part, JsonNode? given) in hardware) { own[part] = given?.DeepClone(); }
+                continue;
+            }
+
+            entry[key] = value?.DeepClone();
+        }
+    }
+
+    /// <summary>
+    ///  Lists the library's files without reading them: not past a link or junction, which can loop, nor hidden or
+    ///  system files, <c>library.retrocore</c>, or a save's temporary files.
+    /// </summary>
+    /// <returns>Each file, in no order.</returns>
+    internal List<LibraryEntry> Entries()
+    {
+        List<LibraryEntry> entries = [];
+        try
+        {
+            FileSystemEnumerable<LibraryEntry?> files = new(
+                Root,
+                (ref FileSystemEntry entry) => PathOf(entry.ToFullPath()) is { } inside
+                    ? new LibraryEntry(inside, entry.Length, entry.LastWriteTimeUtc.UtcDateTime, (entry.Attributes & InTheCloud) != 0)
+                    : null,
+                new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+
+                    // A link of a kind .NET does not report as one, which is followed, is followed no deeper than this.
+                    MaxRecursionDepth = 32,
+                    AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+                })
+            {
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory && IsLibraryFile(entry.FileName),
+
+                // OneDrive's folders are reparse points too, with no target, and are followed.
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                    (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !IsLink(entry.ToFullPath()),
+            };
+
+            foreach (LibraryEntry? entry in files)
+            {
+                if (entry is not null) { entries.Add(entry); }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A library that cannot be listed now lists what was found before it stopped; an index made from it reads
+            // the rest again once they are listed.
+        }
+
+        return entries;
+    }
+
+    // Whether a file in the library's folder is one of its images: not its library.retrocore, nor a temporary file a
+    // save or an atomic write makes beside a file.
+    private static bool IsLibraryFile(ReadOnlySpan<char> name) =>
+        !name.Equals(FileName, StringComparison.OrdinalIgnoreCase)
+            && !name.EndsWith(".saving", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///  Gets an image's path inside the library, as a machine file refers to it: relative to its folder, with
+    ///  <c>/</c> between folders.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>Its path inside the library, or null when it is not in the library.</returns>
+    internal string? PathOf(string path) => Inside(Root, path);
+
+    /// <summary>
+    ///  Gets the full path of an image a machine file names in the library.
+    /// </summary>
+    /// <param name="inside">The path inside the library, with <c>/</c> or <c>\</c> between folders.</param>
+    /// <returns>The full path, or null when the path is not one inside the library.</returns>
+    internal string? FullPathOf(string inside)
+    {
+        if (inside.Length == 0 || !MediaReferences.IsRelative(inside)) { return null; }
+        try
+        {
+            string full = Path.GetFullPath(Path.Join(Root, MediaReferences.Separated(inside)));
+            return Inside(Root, full) is null ? null : full;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Finds the library's images with a SHA-256, as an image moved within the library is found again. Only images
+    ///  named with the same extension are read, and none whose bytes are in the cloud only, so finding one does not
+    ///  download the library.
+    /// </summary>
+    /// <param name="sha256">The image's SHA-256, in hexadecimal.</param>
+    /// <param name="extension">The extension the image had, such as <c>.woz</c>.</param>
+    /// <returns>Each image found, by its path inside the library, in order.</returns>
+    internal List<string> FindByHash(string sha256, string extension)
+    {
+        List<string> found = [];
+        foreach (LibraryEntry entry in Entries())
+        {
+            if (entry.InCloud || !string.Equals(Path.GetExtension(entry.Path), extension, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (FullPathOf(entry.Path) is { } file && string.Equals(ImageHashes.Of(file), sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                found.Add(entry.Path);
+            }
+        }
+
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
+    // Whether a folder is a link or junction to another, which a search does not follow; one that cannot be read as one
+    // is taken as one.
+    private static bool IsLink(string folder)
+    {
+        try
+        {
+            return new DirectoryInfo(folder).LinkTarget is not null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    ///  Gets a path relative to a folder it is inside, with <c>/</c> between folders.
+    /// </summary>
+    /// <param name="folder">The folder, a full path.</param>
+    /// <param name="path">The path, a full path.</param>
+    /// <returns>The relative path, or null when the path is not inside the folder.</returns>
+    internal static string? Inside(string folder, string path)
+    {
+        // A drive's root, as E:\ or /, ends in its separator already.
+        string root = Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar;
+        string normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        string normalizedRoot = root.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        if (normalized.Length <= normalizedRoot.Length || !normalized.StartsWith(normalizedRoot, LaunchMedia.PathComparison))
+        {
+            return null;
+        }
+
+        return normalized[normalizedRoot.Length..].Replace(Path.DirectorySeparatorChar, '/');
+    }
+
+    // Whether two full paths name one folder, as the system compares names.
+    private static bool Same(string one, string other) => string.Equals(
+        Path.TrimEndingDirectorySeparator(one),
+        Path.TrimEndingDirectorySeparator(other),
+        LaunchMedia.PathComparison);
+
+    // A folder's full path, or null for one no folder can have.
+    private static string? FullPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+}

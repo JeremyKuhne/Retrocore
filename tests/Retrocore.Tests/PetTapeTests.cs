@@ -5,7 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -63,6 +63,42 @@ public class PetTapeTests
         deck.Tick(motor: false, write: false);
         speed.Active(tape: true).Should().BeNull();
         speed.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A deck parked just as a pulse ended, its read line low for the next, skips only to a later pulse of the same
+    ///  length as the one that ended, where it waits on that pulse's last cycle with the read line high; one parked
+    ///  mid-pulse doesn't.
+    /// </summary>
+    [TestMethod]
+    public void ParkedAtAPulseEndSkipsToAMatchingPulsesEnd()
+    {
+        PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]), PetModel.Pet4032);
+        CommodoreDatasette deck = machine.Bus.Cassette1;
+        deck.Insert(new CommodoreTape([3, 5, 3, 5, 3]), "test.tap", "TAP");
+        deck.Play();
+        Run(4);
+        deck.Position.Should().Be(1);
+        deck.TrySkipToEndOf(3).Should().BeFalse("the deck is in the middle of pulse 1");
+
+        Run(4);
+        deck.Position.Should().Be(2);
+        deck.Read.Should().BeFalse();
+        deck.TrySkipToEndOf(4).Should().BeFalse("pulse 4 is shorter than pulse 1, which ended");
+        deck.TrySkipToEndOf(5).Should().BeFalse("there is no pulse 5");
+        deck.TrySkipToEndOf(3).Should().BeTrue();
+        deck.Position.Should().Be(3);
+        deck.Read.Should().BeTrue();
+
+        Run(1);
+        deck.Position.Should().Be(4, "the deck waited on pulse 3's last cycle");
+        deck.Read.Should().BeFalse();
+
+        void Run(int cycles)
+        {
+            for (int i = 0; i < cycles; i++) { deck.Tick(motor: true, write: false); }
+            deck.Tick(motor: false, write: false);
+        }
     }
 
     /// <summary>
@@ -319,6 +355,15 @@ public class PetTapeTests
         if (!File.Exists(mame) || !File.Exists(Path.Join(roms, "pet2001n.zip")))
         {
             Assert.Inconclusive("MAME or the PET ROM sets are missing.");
+        }
+
+        if (format == "TAP" && ExternalTestData.MameRelease(mame) <= 289)
+        {
+            Assert.Inconclusive(
+                "MAME 0.289 and older play a PET's TAP at the 64's clock and round each pulse down to 8-cycle units "
+                    + "and an even count of 44.1 kHz samples, so its short pulses come about 10% short and finding the "
+                    + "header hangs on one pulse's jitter; "
+                    + "MAME's cycle-exact TAP reader (2026-10-14) comes after 0.289.");
         }
 
         PetMachine machine = PetMachineTests.Machine();

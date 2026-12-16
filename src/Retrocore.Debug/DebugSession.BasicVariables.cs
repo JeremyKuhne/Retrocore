@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Hosting;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -442,7 +443,7 @@ internal sealed partial class DebugSession
                 bool between = BasicDirect
                     || (ActiveBasic is not null
                         && Target.IsInstructionBoundary
-                        && Target.BasicStatementStart(Target.ProgramCounter) is not null);
+                        && Target.BasicStatementStart((ushort)Target.ProgramCounter) is not null);
 
                 if (!between) { throw new InvalidOperationException(NewVariableBetween); }
                 variable = variables.Create(name);

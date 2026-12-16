@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 
@@ -160,6 +161,7 @@ internal static partial class LanguageHost
         server.OnNotification("retrocore/unlinkedNameWords", parameters => UnlinkedNameWordsChanged(workspace, parameters));
         server.OnNotification("retrocore/activeTarget", parameters => ActiveTargetChanged(workspace, parameters));
         server.OnRequest("retrocore/inactiveRanges", parameters => InactiveRanges(workspace, parameters));
+        server.OnRequest("retrocore/instructionModes", InstructionModes);
         server.OnRequest("textDocument/definition", parameters => Answer(definition.Handle, parameters, Locations));
         server.OnRequest("textDocument/references", parameters => Answer(references.Handle, parameters, Locations));
         server.OnRequest("textDocument/hover", parameters => Answer(hover.Handle, parameters, found => found?.ToJson()));
@@ -189,18 +191,45 @@ internal static partial class LanguageHost
             ["journals"] = RecoveryJournal.Unclean(parameters)
         });
 
-        server.OnRequest("retrocore/recovery/resolve", parameters => RecoveryJournal.Resolve(parameters ?? []));
+        server.OnRequest("retrocore/recovery/resolve", parameters =>
+        {
+            // The journal decided for is copied beside its machine file, as a clean stop's is; why it was not, when a
+            // person can act on it, is the answer's problem.
+            JsonObject answer = RecoveryJournal.Resolve(parameters ?? []);
+            if (UnsavedMirror.AfterResolve(parameters?.String("id")) is { } failed) { answer["problem"] = failed; }
+            return answer;
+        });
+
+        // Where Retrocore keeps its files on this PC, which the extension asks for rather than working them out.
+        server.OnRequest("retrocore/places", (JsonObject? _) => (JsonNode?)RetrocorePlaces.Current.Describe());
 
         await server.Run().ConfigureAwait(continueOnCapturedContext: false);
     }
 
-    private static void WatchedFilesChanged(LanguageWorkspace workspace, JsonObject? parameters)
+    // A watched file's change type for a new file (LSP's FileChangeType.Created).
+    private const int FileCreated = 1;
+
+    /// <summary>
+    ///  Reanalyzes after files changed on disk: a configuration or project file, the roots it configures; any other
+    ///  file, the roots that read it.
+    /// </summary>
+    /// <param name="workspace">The workspace to reanalyze.</param>
+    /// <param name="parameters"><c>changes</c>, each a file's <c>uri</c> and LSP's change <c>type</c>.</param>
+    internal static void WatchedFilesChanged(LanguageWorkspace workspace, JsonObject? parameters)
     {
         foreach (JsonNode? change in parameters.Array("changes") ?? [])
         {
-            if (change.String("uri") is { } uri)
+            if (change.String("uri") is not { } uri) { continue; }
+            string path = PathOf(new DocumentUri(uri));
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(path).Equals(Project.RetrocoreProject.FileName, StringComparison.OrdinalIgnoreCase))
             {
-                workspace.ConfigurationChanged(PathOf(new DocumentUri(uri)));
+                workspace.ConfigurationChanged(path);
+            }
+            else
+            {
+                // An assembly source or include; a Pascal file, which no assembly reads, changes nothing here.
+                workspace.SourceChanged(path, created: change.Int("type") == FileCreated);
             }
         }
     }
@@ -229,6 +258,21 @@ internal static partial class LanguageHost
     // A project given as a file URI or a path.
     private static string ProjectPath(string project) =>
         Uri.TryCreate(project, UriKind.Absolute, out Uri? uri) && uri.IsFile ? PathOf(new DocumentUri(project)) : Path.GetFullPath(project);
+
+    /// <summary>
+    ///  Answers every form of a mnemonic for a CPU, for the instruction hover's link.
+    /// </summary>
+    /// <param name="parameters"><c>mnemonic</c>, and <c>cpu</c>, an instruction set's name.</param>
+    /// <returns><c>markdown</c>: the forms, or null where the CPU or the mnemonic is unknown.</returns>
+    internal static JsonNode? InstructionModes(JsonObject? parameters)
+    {
+        string? mnemonic = parameters.String("mnemonic");
+        string? cpu = parameters.String("cpu");
+        Retrocore.Isa.InstructionSet? set = null;
+        if (cpu is not null) { _ = Retrocore.Assembler.CpuCatalog.InstructionSets.TryGetValue(cpu, out set); }
+        string? markdown = mnemonic is null || set is null ? null : InstructionDocs.Describe(mnemonic, set);
+        return new JsonObject { ["markdown"] = markdown };
+    }
 
     /// <summary>
     ///  Answers which lines of a document its conditional assembly left out, for the editor to dim.

@@ -360,7 +360,7 @@ STATUS_INDEX_8 = $10
     lda #$00
     sec
     adc #$7F
-WaitForCard:
+    WaitForCard:
     bvs WaitForCard                 ; the card makes it BVS CallCard
 .endproc
 .assert * = $C50D, "The diagnostics' entry must stay at $Cn0D."
@@ -381,7 +381,7 @@ WaitForCard:
 .proc WaitForDiagnostics
     plp
     tax
-Wait:
+    Wait:
     beq Wait                        ; the card makes it fall through once the code is there
     jmp DiagnosticsCode
 .endproc
@@ -406,9 +406,9 @@ Wait:
 ;;   Wait = the branch the card rewrites to fall through, once it is ready
 .proc SmartPortEntry
     sec
-WaitForCard:
+    WaitForCard:
     clv
-Wait:
+    Wait:
     bvc Wait                        ; the card makes it fall through
     ; Falls into CallCard.
 .endproc
@@ -429,7 +429,7 @@ Wait:
     lda BankLatch + BANK_SAVE,x
     jsr Host::MarkCallRunning
     ldx #CallPageZeroEnd - CallPageZeroStart
-SavePageZero:
+    SavePageZero:
     lda CallPageZeroStart - 1,x
     sta SavedCallPageZero - 1,x
     dex
@@ -440,12 +440,12 @@ SavePageZero:
     bvc NotBoot
     jsr Host::BootFirstDrive
     beq WaitForDiagnostics          ; Control-D: the diagnostics
-NotBoot:
+    NotBoot:
     bit Host::Identity
     bpl Identified
     jsr Host::Identify
     ldy ExpansionRomSlot
-Identified:
+    Identified:
     bcc ProDosCall
 
     ; SmartPort: the command and the list follow the JSR.
@@ -470,9 +470,9 @@ Identified:
     ldy #5
     bit Host::Identity
     bvs SetBank                     ; only the IIgs reaches other banks
-Bank0:
+    Bank0:
     lda #0
-SetBank:
+    SetBank:
     sta BytesMoved
     tya
     clc
@@ -488,13 +488,13 @@ SetBank:
     and #$FF ^ CALL_EXTENDED
     cmp #PRODOS_HANDLERS
     bcc RunHandler
-BadCommand:
+    BadCommand:
     lda #ERROR_BAD_COMMAND
     bne ReturnResult                ; always
     lda #ERROR_BAD_UNIT             ; no code reaches this
     bne ReturnResult
 
-ProDosCall:
+    ProDosCall:
     lda ProDos::Command
     cmp #PRODOS_CALLS
     bcs BadCommand
@@ -502,10 +502,10 @@ ProDosCall:
     lda CallCommand
     clc
     adc #<(PRODOS_HANDLERS - CALL_PRODOS) ; $80-$83 become $0C-$0F
-RunHandler:
+    RunHandler:
     jsr Host::Dispatch
     lda CallResult
-ReturnResult:
+    ReturnResult:
     pha
     lda BytesMoved
     pha
@@ -515,7 +515,7 @@ ReturnResult:
     ldx Host::SlotTimes16Table - $C1,y
     lda BankLatch + BANK_SAVE,x
     ldx #0
-RestorePageZero:
+    RestorePageZero:
     ldy SavedCallPageZero,x
     sty CallPageZeroStart,x
     inx
@@ -537,7 +537,7 @@ RestorePageZero:
 ;; fixture's ROM in slot 1.
 .proc CopySlot1Rom
     ldy #$0F
-Loop:
+    Loop:
     lda $C100,y
     bit ExpansionRomOff
     sta $CBEE,y
@@ -575,7 +575,7 @@ Signature:
     lda StateRegister
     pha
     ldx #STATE_TESTS
-Toggle:
+    Toggle:
     eor #STATE_TEST_BITS
     sta StateRegister
     cmp StateRegister
@@ -595,15 +595,15 @@ Toggle:
     bcs NotIIgs
     lda #COMMAND_IIGS
     bne Tell                        ; always
-NoStateRegister:
+    NoStateRegister:
     pla
-NotIIgs:
+    NotIIgs:
     lda #COMMAND_NOT_IIGS
-Tell:
+    Tell:
     bit MailboxState
     bpl Tell
     sta MailboxState
-WaitForAnswer:
+    WaitForAnswer:
     bit MailboxState
     bpl WaitForAnswer
     plp
@@ -618,7 +618,7 @@ WaitForAnswer:
     bit CallResult
     bvs Extended
     ldy #STANDARD_LIST_LAST
-NextStandard:
+    NextStandard:
     tax
     lda (ParameterList),y
     dey
@@ -627,30 +627,30 @@ NextStandard:
     bcc StoreLow
     sta CallCommand,y               ; the parameters after the buffer go to $46-$4A
     bcs NextStandard                ; always
-StoreLow:
+    StoreLow:
     sta CallBuffer + 1,y            ; the unit and buffer go to $41-$43
     bcc NextStandard                ; always
-StandardDone:
+    StandardDone:
     iny
     sty CallUnit                    ; the buffer's bank: 0
     sty CallParameters + 5
     beq MoveBuffer                  ; always
-Extended:
+    Extended:
     ldy #EXTENDED_LIST_LAST
-NextExtended:
+    NextExtended:
     tax
     bit Identity
     bvs ReadLong
     lda (ParameterList),y
     bvc Got                         ; always
-ReadLong:
+    ReadLong:
     LoadLongY ParameterList
-Got:
+    Got:
     dey
     bmi MoveBuffer
     sta CallBuffer + 1,y
     bpl NextExtended                ; always
-MoveBuffer:
+    MoveBuffer:
     ldy CallResult
     sta CallResult
 
@@ -707,20 +707,20 @@ ParameterCounts:
     lda Keyboard                    ; a II or II Plus: no key held to look for
     ora #$80
     bmi Key                         ; always
-Strobe:
+    Strobe:
     bit KeyboardStrobe
     bpl Ready                       ; no key down
     bmi Look                        ; always
-Next:
+    Next:
     sta KeyboardStrobe
-Look:
+    Look:
     lda Keyboard
     bmi Key
     cpy #MODEL_ID_IIE
     bne CountWait
     bit KeyboardStrobe
     bpl Ready
-CountWait:
+    CountWait:
     inc BytesMoved
     bne Look
     inc BytesMoved + 1
@@ -728,7 +728,7 @@ CountWait:
     dec BootTries
     bne Look
     beq Ready                       ; always
-Key:
+    Key:
     cmp #KEY_CONTROL_D
     bne Ready
     dex
@@ -751,9 +751,9 @@ Key:
     pha
     jmp AskForDiagnostics
 
-Ready:
+    Ready:
     ldx #3
-Wait:
+    Wait:
     lda MailboxState
     bmi Read
     inc BytesMoved
@@ -765,7 +765,7 @@ Wait:
     lda #ERROR_NEVER_READY
     sta CallResult
     bne Fail                        ; always
-Read:
+    Read:
     lda #DATA_SENDING
     sta MailboxData
     lda #0
@@ -803,9 +803,9 @@ Read:
     bit Identity
     bvc Run
     sta Shadow
-Run:
+    Run:
     jmp BootEntry
-Fail:
+    Fail:
     stx SlotTimes16
     jmp NoBoot
 .endproc
@@ -831,9 +831,9 @@ Fail:
     bne Io
     lda #ERROR_NO_DRIVE
     rts
-Io:
+    Io:
     lda #ERROR_IO
-Done:
+    Done:
     rts
 .endproc
 
@@ -848,9 +848,9 @@ Done:
     cpy #STATUS_ONLINE | STATUS_WRITE_PROTECTED
     beq Set
     lda #ERROR_OFFLINE
-Set:
+    Set:
     sta MailboxError
-Done:
+    Done:
     rts
 .endproc
 
@@ -875,7 +875,7 @@ Done:
     bmi Go
     cmp CallResult
     bne BadParameterCount
-Go:
+    Go:
     lda HandlersHigh,x
     pha
     lda HandlersLow,x
@@ -886,14 +886,14 @@ Go:
     sta BytesMoved
     ldx SlotTimes16
     jsr RunUnitHook
-.assert * = $CC00, "The transfers must start at $CC00."
+    .assert * = $CC00, "The transfers must start at $CC00."
     lda BankLatch + BANK_MAILBOX,x
 
     ; Wait for the card to wait for a command, then go to the handler.
-WaitForCard:
+    WaitForCard:
     lda MailboxState
     bpl WaitForCard
-Return:
+    Return:
     rts
 .endproc
 
@@ -915,7 +915,7 @@ Identity:
     lda #0
     sta CallParameters              ; status code 0
     jsr SendCommand
-Wait:
+    Wait:
     lda MailboxData
     bmi Wait
     beq Done
@@ -933,7 +933,7 @@ Wait:
     ldx SlotTimes16
     lda BankLatch + BANK_MAILBOX,x
     jsr SetProDosStatusError
-Done:
+    Done:
     jmp FinishNow
 .endproc
 
@@ -945,7 +945,7 @@ Done:
     lda CallParameters + 1
     sta MailboxCount + 1
     jsr SendCommand
-Wait:
+    Wait:
     lda MailboxData
     bmi Wait
     beq Done
@@ -958,12 +958,12 @@ Wait:
     beq Bytes
     sec
     jsr CopyToBuffer                ; the whole pages
-Bytes:
+    Bytes:
     ldx BytesMoved
     beq Done
     clc
     jsr CopyToBuffer                ; the rest
-Done:
+    Done:
     jmp FinishNow
 .endproc
 
@@ -972,15 +972,15 @@ Done:
 ;; Out: ParameterList, CallBuffer = past what was copied, for pages; for bytes, Y = X and the pointers unchanged
 .proc CopyToBuffer
     ldy #0
-Loop:
+    Loop:
     lda (ParameterList),y
     bit Identity
     bvc Short
     StoreLongY CallBuffer
     bvs Stored                      ; always
-Short:
+    Short:
     sta (CallBuffer),y
-Stored:
+    Stored:
     iny
     bcc CountBytes
     bne Loop
@@ -988,7 +988,7 @@ Stored:
     inc CallBuffer + 1
     bne CountBytes
     inc CallBuffer + 2
-CountBytes:
+    CountBytes:
     dex
     bne Loop
     rts
@@ -1006,17 +1006,17 @@ CountBytes:
     jmp SendData
 .endproc
 
-;; CONTROL: the control list starts with its length, which the card takes, then the list.
+;; `CONTROL`: the control list starts with its length, which the card takes, then the list.
 .proc ControlCall
     ldy #0
     bit Identity
-Length:
+    Length:
     bvc Short
     LoadLongY CallBuffer
     bvs Got                         ; always
-Short:
+    Short:
     lda (CallBuffer),y
-Got:
+    Got:
     sta MailboxCount,y
     pha
     iny
@@ -1036,7 +1036,7 @@ Got:
 ;; Sends the command, then the bytes counted on the stack, high byte on top.
 .proc SendData
     jsr SendCommand
-Wait:
+    Wait:
     lda MailboxData
     bmi Wait
     beq Failed
@@ -1046,16 +1046,16 @@ Wait:
     beq Bytes
     sec
     jsr CopyFromBuffer
-Bytes:
+    Bytes:
     pla
     tax
     beq Done
     clc
     jsr CopyFromBuffer
-Done:
+    Done:
     clc
     jmp Finish
-Failed:
+    Failed:
     pla
     pla
     jmp FinishNow
@@ -1066,14 +1066,14 @@ Failed:
 ;; Out: ParameterList, CallBuffer = past what was copied, for pages; for bytes, Y = X and the pointers unchanged
 .proc CopyFromBuffer
     ldy #0
-Loop:
+    Loop:
     bit Identity
     bvc Short
     LoadLongY CallBuffer
     bvs Got                         ; always
-Short:
+    Short:
     lda (CallBuffer),y
-Got:
+    Got:
     sta (ParameterList),y
     iny
     bcc CountBytes
@@ -1082,7 +1082,7 @@ Got:
     inc CallBuffer + 1
     bne CountBytes
     inc CallBuffer + 2
-CountBytes:
+    CountBytes:
     dex
     bne Loop
     rts
@@ -1101,16 +1101,16 @@ CountBytes:
     cpx #SET_FORMAT_BYTES + 1
     bcc Copy
     ldx #SET_FORMAT_BYTES
-Copy:
+    Copy:
     ldy #0
-Next:
+    Next:
     bit Identity
     bvc Short
     LoadLongY CallBuffer
     bvs Got                         ; always
-Short:
+    Short:
     lda (CallBuffer),y
-Got:
+    Got:
     sta a:CallParameters,y
     iny
     dex
@@ -1161,13 +1161,13 @@ Got:
     bne Data
     lda MailboxError
     jmp Done
-Data:
+    Data:
     jsr LatchData
     ldx #2
     ldy #0
     bit Identity
     bvs Long
-Copy:
+    Copy:
     lda (ParameterList),y
     sta (CallBuffer),y
     iny
@@ -1176,11 +1176,11 @@ Copy:
     inc CallBuffer + 1
     dex
     bne Copy
-Done:
+    Done:
     sec
     jmp FinishBlock
 
-Long:
+    Long:
     ; The IIgs: native mode at full speed, 16 bits at a time through a long pointer.
     clc
     ExchangeCarryAndEmulation
@@ -1193,7 +1193,7 @@ Long:
     bit ParameterList + 1
     ClearStatusBits STATUS_MEMORY_8
     bne UpperHalf
-FirstPage:
+    FirstPage:
     lda CardWindow,y
     StoreLongY CallBuffer
     iny
@@ -1204,7 +1204,7 @@ FirstPage:
     iny
     bne FirstPage
     inc CallBuffer + 1
-SecondPage:
+    SecondPage:
     lda CardWindow + $100,y
     StoreLongY CallBuffer
     iny
@@ -1215,7 +1215,7 @@ SecondPage:
     iny
     bne SecondPage
     beq Back                        ; always
-UpperHalf:
+    UpperHalf:
     lda CardWindow + $200,y
     StoreLongY CallBuffer
     iny
@@ -1226,7 +1226,7 @@ UpperHalf:
     iny
     bne UpperHalf
     inc CallBuffer + 1
-FourthPage:
+    FourthPage:
     lda CardWindow + $300,y
     StoreLongY CallBuffer
     iny
@@ -1236,7 +1236,7 @@ FourthPage:
     iny
     iny
     bne FourthPage
-Back:
+    Back:
     SetStatusBits STATUS_MEMORY_8 | STATUS_INDEX_8
     pla
     sta SpeedRegister
@@ -1250,19 +1250,19 @@ Back:
 ;; interrupts off.
 .proc WriteBlockCall
     jsr SendCommand
-Wait:
+    Wait:
     ldx MailboxData
     bmi Wait
     bne Data
     jmp FinishNow
-Data:
+    Data:
     lda MailboxProgress
     php
     bpl Window
     sei
     lda #PROGRESS_STARTED
     sta MailboxProgress
-Window:
+    Window:
     txa
     jsr LatchData
     ldy #0
@@ -1270,7 +1270,7 @@ Window:
     bvs Long
     plp
     ldx #2
-Copy:
+    Copy:
     lda (CallBuffer),y
     sta (ParameterList),y
     iny
@@ -1281,7 +1281,7 @@ Copy:
     bne Copy
     jmp FinishWrite
 
-Long:
+    Long:
     ; The IIgs: each page in turn, telling the card through MailboxProgress as each is ready.
     clc
     ExchangeCarryAndEmulation
@@ -1295,7 +1295,7 @@ Long:
     bit ParameterList + 1
     ClearStatusBits STATUS_MEMORY_8
     bne UpperHalf
-FirstPage:
+    FirstPage:
     LoadLongY CallBuffer
     sta CardWindow,y
     iny
@@ -1313,7 +1313,7 @@ FirstPage:
     PullX
     lda BankLatch,x
     ClearStatusBits STATUS_MEMORY_8
-SecondPage:
+    SecondPage:
     LoadLongY CallBuffer
     sta CardWindow + $100,y
     iny
@@ -1324,7 +1324,7 @@ SecondPage:
     iny
     bne SecondPage
     beq Back                        ; always
-UpperHalf:
+    UpperHalf:
     LoadLongY CallBuffer
     sta CardWindow + $200,y
     iny
@@ -1342,7 +1342,7 @@ UpperHalf:
     PullX
     lda BankLatch,x
     ClearStatusBits STATUS_MEMORY_8
-FourthPage:
+    FourthPage:
     LoadLongY CallBuffer
     sta CardWindow + $300,y
     iny
@@ -1352,7 +1352,7 @@ FourthPage:
     iny
     iny
     bne FourthPage
-Back:
+    Back:
     SetStatusBits STATUS_MEMORY_8 | STATUS_INDEX_8
     pla
     sta SpeedRegister
@@ -1397,10 +1397,10 @@ Back:
     ora #DATA_TAKEN
     sta MailboxData
     bcs Error
-Wait:
+    Wait:
     lda MailboxState
     bpl Wait
-Error:
+    Error:
     lda MailboxError
     jsr MapProDosError
     sta CallResult
@@ -1419,7 +1419,7 @@ Error:
     txa
     pha
     ldx #CALL_BYTES - 1
-Copy:
+    Copy:
     lda CallCommand,x
     sta MailboxCommand,x
     dex
@@ -1470,10 +1470,10 @@ SlotTimes16Table:
     cmp #2
     beq AddDriveBit
     lda #4
-AddDriveBit:
+    AddDriveBit:
     cpx #$80
     adc #1
-Unit:
+    Unit:
     sta CallUnit
     rts
 .endproc
@@ -1487,7 +1487,7 @@ Unit:
     tay
     ldx SlotTimes16Table - $C1,y
     lda BankLatch + BANK_MAILBOX,x
-Wait:
+    Wait:
     bit MailboxState
     bpl Wait
     lda #COMMAND_DIAGNOSTICS
@@ -1506,7 +1506,7 @@ Wait:
     cmp ExpansionRomSlot
     bne Say
     jmp Startup::PowerUp::NextSlot
-Say:
+    Say:
     jsr SetScreen
     jsr SetKeyboard
     jsr SetText
@@ -1516,16 +1516,16 @@ Say:
     cmp #ERROR_NEVER_READY
     bne Print
     ldy #NeverReadyText - UnableToBootText
-Print:
+    Print:
     ldx #0
-Next:
+    Next:
     lda UnableToBootText,y
     beq Done
     sta MessageAt,x
     iny
     inx
     bne Next                        ; always
-Done:
+    Done:
     jmp BasicColdStart
 .endproc
 
@@ -1560,16 +1560,16 @@ NeverReadyText:
     lda BankLatch + BANK_MAILBOX,x
     pla
     tay
-Done:
+    Done:
     rts
-Go:
+    Go:
     lda #>UnitHooks
     pha
     ldx CallUnit
     lda Hooks - 1,x
     pha
     rts
-Hooks:
+    Hooks:
     .byte <(UnitHooks - 1), <(UnitHooks + UNIT_HOOK_SIZE - 1), <(UnitHooks + 2 * UNIT_HOOK_SIZE - 1)
     .byte <(UnitHooks + 3 * UNIT_HOOK_SIZE - 1)
 .endproc
@@ -1583,17 +1583,17 @@ Hooks:
     bvs Clear
     bit Identity
     bpl Mark
-Clear:
+    Clear:
     lda #0
     sta CallBusy
     rts
-Mark:
+    Mark:
     bit CallBusy
     bmi Busy
     lda #CALL_RUNNING
     sta CallBusy
     rts
-Busy:
+    Busy:
     pla
     pla
     lda #1

@@ -90,6 +90,9 @@ public sealed class SoftCard3 : Z80Card, IApple3Card
     public bool TimerRunning => _timer > 0;
 
     /// <inheritdoc/>
+    public override bool RestartPending => _resetPending;
+
+    /// <inheritdoc/>
     public override ushort Translate(ushort address) => (ushort)((_prom[address >> 8] << 8) | (address & 0xFF));
 
     /// <inheritdoc/>

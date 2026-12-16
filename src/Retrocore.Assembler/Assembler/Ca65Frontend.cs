@@ -215,7 +215,8 @@ internal static class Ca65Frontend
         string expression = Expression(parts[0], time);
         if (parts.Count == 1) { return expression; }
 
-        // Diagnostics have no warning level, so warning severities fail like errors when the condition is false.
+        // ca65's warning severities are not yet mapped to the assembler's warnings, so they fail like errors when the
+        // condition is false.
         string severity = parts[1].ToLowerInvariant();
         return severity is not ("error" or "warning" or "lderror" or "ldwarning")
             ? throw new AssemblyError(0, $"Unknown .assert severity '{parts[1]}'.")
@@ -320,8 +321,9 @@ internal static class Ca65Frontend
     ///  Splits comma-delimited ca65 operands without splitting quoted or grouped text.
     /// </summary>
     /// <param name="text">The operand list.</param>
+    /// <param name="stringEscapes">Whether double-quoted strings can contain escaped characters.</param>
     /// <returns>Trimmed operand strings.</returns>
-    internal static List<string> Split(string text)
+    internal static List<string> Split(string text, bool stringEscapes = false)
     {
         List<string> items = [];
         if (string.IsNullOrWhiteSpace(text)) { return items; }
@@ -332,7 +334,7 @@ internal static class Ca65Frontend
             char character = text[index];
             if (character is '"' or '\'')
             {
-                int close = text.IndexOf(character, index + 1);
+                int close = AssemblySyntax.ClosingQuote(text, index + 1, character, stringEscapes);
                 if (close < 0) { break; }
                 index = close;
             }

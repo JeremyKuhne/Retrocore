@@ -5,6 +5,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Vic20;
 
@@ -143,7 +144,7 @@ public class Vic20CartridgeTests
         Vic20Cartridge cartridge = FromSoftwareList(software);
         cartridge.Autostarts.Should().BeTrue();
         Vic20Machine machine = Vic20MachineTests.Machine(standard, cartridge: cartridge);
-        machine.Run(TimeSpan.FromSeconds(3));
+        machine.RunFor(TimeSpan.FromSeconds(3));
 
         machine.ReadTextScreen().Should().NotContain(line => line.Contains("CBM BASIC", StringComparison.Ordinal));
         int inCartridge = 0;

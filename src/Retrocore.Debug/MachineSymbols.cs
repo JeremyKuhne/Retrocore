@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using System.Text.RegularExpressions;
 

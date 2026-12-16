@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Buffers.Binary;
-
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
@@ -26,86 +24,40 @@ public static class CommodoreWave
     /// </summary>
     /// <param name="image">The bytes.</param>
     /// <returns>Whether they start <c>RIFF</c>, then <c>WAVE</c>.</returns>
-    public static bool IsWave(ReadOnlySpan<byte> image) =>
-        image.Length >= 12 && image[..4].SequenceEqual("RIFF"u8) && image.Slice(8, 4).SequenceEqual("WAVE"u8);
+    public static bool IsWave(ReadOnlySpan<byte> image) => WaveFile.IsWave(image);
 
     /// <summary>
-    ///  Reads a recording: PCM, 8 or 16 bits, the first channel of any number.
+    ///  Reads a recording: PCM of 8, 16, 24 or 32 bits or 32-bit float (<see cref="WaveFile"/>), the first channel of
+    ///  any number.
     /// </summary>
     /// <param name="wave">The file's bytes.</param>
     /// <returns>The tape.</returns>
-    /// <exception cref="InvalidDataException">The file is not a PCM WAV file.</exception>
+    /// <exception cref="InvalidDataException">The file is not a PCM or float WAV file, or is cut short.</exception>
     public static CommodoreTape Read(ReadOnlySpan<byte> wave)
     {
-        if (!IsWave(wave)) { throw new InvalidDataException("The file is not a WAV file."); }
+        WaveFile file = WaveFile.Read(wave);
 
-        int channels = 0;
-        int rate = 0;
-        int bits = 0;
-        ReadOnlySpan<byte> samples = default;
-        bool found = false;
-        int offset = 12;
-        while (offset + 8 <= wave.Length)
-        {
-            ReadOnlySpan<byte> id = wave.Slice(offset, 4);
-            uint declared = BinaryPrimitives.ReadUInt32LittleEndian(wave[(offset + 4)..]);
-            int available = wave.Length - offset - 8;
-            bool needed = id.SequenceEqual("fmt "u8) || id.SequenceEqual("data"u8);
+        // A cut-short format or sample chunk would read as a shorter tape, and a file cut short before its samples
+        // as an empty one.
+        if (file.Truncation is { } truncation) { throw new InvalidDataException(truncation); }
+        if (!file.HasData) { throw new InvalidDataException("The WAV file has no data chunk: it holds no samples."); }
 
-            // A cut-short format or sample chunk would read as a shorter tape; any other chunk is skipped anyway.
-            if (needed && declared > (uint)available)
-            {
-                throw new InvalidDataException(
-                    $"The WAV file's {System.Text.Encoding.ASCII.GetString(id).Trim()} chunk says {declared} bytes, but only {available} follow.");
-            }
-
-            int size = (int)Math.Min(declared, (uint)available);
-            ReadOnlySpan<byte> body = wave.Slice(offset + 8, size);
-            if (id.SequenceEqual("fmt "u8) && size >= 16)
-            {
-                if (BinaryPrimitives.ReadUInt16LittleEndian(body) != 1)
-                {
-                    throw new InvalidDataException("Only PCM WAV files are supported.");
-                }
-
-                channels = BinaryPrimitives.ReadUInt16LittleEndian(body[2..]);
-                rate = BinaryPrimitives.ReadInt32LittleEndian(body[4..]);
-                bits = BinaryPrimitives.ReadUInt16LittleEndian(body[14..]);
-            }
-            else if (id.SequenceEqual("data"u8))
-            {
-                samples = body;
-                found = true;
-            }
-
-            offset += 8 + size + (size & 1);
-        }
-
-        // A file cut short before its samples would read as an empty tape.
-        if (!found) { throw new InvalidDataException("The WAV file has no data chunk: it holds no samples."); }
-
-        if (channels < 1 || rate <= 0 || bits is not (8 or 16))
-        {
-            throw new InvalidDataException("The WAV file must be 8 or 16-bit PCM.");
-        }
-
-        int frame = channels * bits / 8;
-        int count = samples.Length / frame;
+        int count = file.Frames;
         List<int> pulses = [];
         if (count == 0) { return new(pulses); }
 
         // The level changes where the signal crosses its middle, with a little hysteresis against noise.
         const int Hysteresis = 256;
-        bool high = Sample(samples, 0, bits) > 0;
+        bool high = file.Sample(0) > 0;
         long lastFall = -1;
         for (int index = 1; index < count; index++)
         {
-            int value = Sample(samples, index * frame, bits);
+            int value = file.Sample(index);
             if (high ? value > -Hysteresis : value <= Hysteresis) { continue; }
             high = !high;
             if (high) { continue; }
 
-            long time = (long)index * Microsecond / rate;
+            long time = (long)index * Microsecond / file.SampleRate;
             if (lastFall >= 0) { pulses.Add((int)Math.Max(1, time - lastFall)); }
             lastFall = time;
         }
@@ -129,20 +81,8 @@ public static class CommodoreWave
 
         // A sample of high before the first fall, and one of low after the last, so each pulse lies between two falls.
         long count = Position(total) + 2;
-        byte[] wave = new byte[44 + (count * 2)];
+        byte[] wave = WaveFile.Create(count, rate);
         Span<byte> span = wave;
-        "RIFF"u8.CopyTo(span);
-        BinaryPrimitives.WriteInt32LittleEndian(span[4..], wave.Length - 8);
-        "WAVEfmt "u8.CopyTo(span[8..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
-        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);
-        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);
-        BinaryPrimitives.WriteInt32LittleEndian(span[24..], rate);
-        BinaryPrimitives.WriteInt32LittleEndian(span[28..], rate * 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);
-        "data"u8.CopyTo(span[36..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[40..], (int)(count * 2));
 
         // Each change lands on the sample its time falls in, so lengths do not drift. The level starts high, so the
         // first pulse begins with a fall, and ends low, so the last one ends with one.
@@ -166,13 +106,8 @@ public static class CommodoreWave
         {
             for (; sample < end; sample++)
             {
-                BinaryPrimitives.WriteInt16LittleEndian(span[(int)(44 + (sample * 2))..], level);
+                WaveFile.Put(span, sample, level);
             }
         }
     }
-
-    // A sample as a signed 16-bit value.
-    private static int Sample(ReadOnlySpan<byte> samples, int offset, int bits) => bits == 8
-        ? (samples[offset] - 128) << 8
-        : BinaryPrimitives.ReadInt16LittleEndian(samples[offset..]);
 }

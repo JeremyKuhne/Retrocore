@@ -23,7 +23,7 @@ KEEP_CASE_MASK = $FF
 ;; In: X = the position in <InputBuffer>
 ;; Also: PICKFIX (IIETRM85)
 .proc PickUnderCursor
-.assert * = $FD3D, "LineInput::PickUnderCursor must stay at $FD3D."
+    .assert * = $FD3D, "LineInput::PickUnderCursor must stay at $FD3D."
     ldy #FIRMWARE_CHARACTER_UNDER_CURSOR
     jsr CallFirmware
     ldy CursorColumn
@@ -42,30 +42,30 @@ KEEP_CASE_MASK = $FF
 ;; In: X = the character's position in <InputBuffer>, A = the character
 ;; Also: NOTCR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Echo
-.if ENHANCED
-.assert * = $FD47, "LineInput::Echo must stay at $FD47."
+    .if ENHANCED
+    .assert * = $FD47, "LineInput::Echo must stay at $FD47."
     jsr CharacterOut
 
     ; In place of the other builds' InverseMask save and restore.
     nop
     nop
     nop
-.else
-.assert * = $FD3D, "LineInput::Echo must stay at $FD3D."
+    .else
+    .assert * = $FD3D, "LineInput::Echo must stay at $FD3D."
     lda InverseMask
     pha
     lda #TEXT_NORMAL
-.if MONITOR = MONITOR_IIE
+    .if MONITOR = MONITOR_IIE
     nop
     nop
-.else
+    .else
     sta InverseMask
-.endif
+    .endif
     lda InputBuffer,x
     jsr CharacterOut
     pla
     sta InverseMask
-.endif
+    .endif
 
     ; The editing keys.
     lda InputBuffer,x
@@ -79,9 +79,9 @@ KEEP_CASE_MASK = $FF
     bcc Next
     jsr Beep
 
-;; Goes on with the next position; past the buffer's end, falls into <Cancel>.
-;; Also: NOTCR1 (A2RM79, IIETRM85)
-Next:
+    ;; Goes on with the next position; past the buffer's end, falls into <Cancel>.
+    ;; Also: NOTCR1 (A2RM79, IIETRM85)
+    Next:
     inx
     bne GetLine::NextCharacter
     ; Falls into Cancel.
@@ -92,7 +92,7 @@ Next:
 ;; At $FD62.
 ;; Also: CANCEL (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Cancel
-.assert * = $FD62, "LineInput::Cancel must stay at $FD62."
+    .assert * = $FD62, "LineInput::Cancel must stay at $FD62."
     lda #'\'
     jsr CharacterOut
     ; Falls into GetLineAfterReturn.
@@ -106,7 +106,7 @@ Next:
 ;; Out: X = the line's length, InputBuffer,X = the Return that ends it
 ;; Also: GETLNZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc GetLineAfterReturn
-.assert * = $FD67, "GetLineAfterReturn must stay at $FD67."
+    .assert * = $FD67, "GetLineAfterReturn must stay at $FD67."
     jsr PrintReturn
     ; Falls into GetLine.
 .endproc
@@ -123,55 +123,55 @@ Next:
 ;;   NextCharacter = reads the next character; Control-U takes the one under the cursor
 ;; Also: GETLN (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc GetLine
-.assert * = $FD6A, "GetLine must stay at $FD6A."
+    .assert * = $FD6A, "GetLine must stay at $FD6A."
     lda PromptCharacter
     jsr CharacterOut
 
-;; Reads a line without printing the prompt.
-;; Out: X = the line's length, InputBuffer,X = the Return that ends it
-;; Also: GETLN1 (A2RM79, IIETRM85)
-NoPrompt:
-.assert * = $FD6F, "GetLine::NoPrompt must stay at $FD6F."
+    ;; Reads a line without printing the prompt.
+    ;; Out: X = the line's length, InputBuffer,X = the Return that ends it
+    ;; Also: GETLN1 (A2RM79, IIETRM85)
+    NoPrompt:
+    .assert * = $FD6F, "GetLine::NoPrompt must stay at $FD6F."
     ldx #1
 
-;; Takes back a character; at the line's start, starts the line again. <LineInput::Echo> enters here.
-;; Also: BCKSPC (A2RM78, A2RM79, IIEROM82, IIETRM85)
-TakeBack:
+    ;; Takes back a character; at the line's start, starts the line again. <LineInput::Echo> enters here.
+    ;; Also: BCKSPC (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    TakeBack:
     txa
     beq GetLineAfterReturn
     dex
 
-;; Reads the next character; Control-U takes the one under the cursor.
-;; Also: NXTCHAR (A2RM78, A2RM79, IIEROM82, IIETRM85)
-NextCharacter:
+    ;; Reads the next character; Control-U takes the one under the cursor.
+    ;; Also: NXTCHAR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    NextCharacter:
     jsr ReadCharacter
     cmp #KEY_RIGHT_ARROW
-.if ENHANCED
+    .if ENHANCED
     bne Store
     lda (TextBase),y
     bit Columns80State
     bmi LineInput::PickUnderCursor
     nop
-.else
+    .else
     bne Uppercase
     lda (TextBase),y
 
-;; On the Apple II's Monitors, makes a lowercase letter a capital: everything from the character before "a" up
-;; has bit 5 cleared. The original IIe's mask keeps it.
-;; Also: CAPTST (A2RM78, A2RM79, IIEROM82)
-Uppercase:
+    ;; On the Apple II's Monitors, makes a lowercase letter a capital: everything from the character before "a" up
+    ;; has bit 5 cleared. The original IIe's mask keeps it.
+    ;; Also: CAPTST (A2RM78, A2RM79, IIEROM82)
+    Uppercase:
     cmp #'a' - 1
     bcc Store
-.if MONITOR = MONITOR_IIE
+    .if MONITOR = MONITOR_IIE
     and #KEEP_CASE_MASK
-.else
+    .else
     and #UPPERCASE_MASK
-.endif
-.endif
+    .endif
+    .endif
 
-;; Stores the character in the line, and echoes it unless it is a Return.
-;; Also: ADDINP (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Store:
+    ;; Stores the character in the line, and echoes it unless it is a Return.
+    ;; Also: ADDINP (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Store:
     sta InputBuffer,x
     cmp #KEY_RETURN
     bne LineInput::Echo
@@ -183,7 +183,7 @@ Store:
 ;; At $FD8B.
 ;; Also: CROUT1 (A2RM79, IIETRM85)
 .proc ClearAndPrintReturn
-.assert * = $FD8B, "ClearAndPrintReturn must stay at $FD8B."
+    .assert * = $FD8B, "ClearAndPrintReturn must stay at $FD8B."
     jsr ClearToEndOfLine
     ; Falls into PrintReturn.
 .endproc
@@ -193,7 +193,7 @@ Store:
 ;; At $FD8E.
 ;; Also: CROUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc PrintReturn
-.assert * = $FD8E, "PrintReturn must stay at $FD8E."
+    .assert * = $FD8E, "PrintReturn must stay at $FD8E."
     lda #KEY_RETURN
     bne CharacterOut
 .endproc
@@ -206,16 +206,16 @@ Store:
 ;;   YX = prints a Return, then Y and X as "YYXX-"
 ;; Also: PRA1 (A2RM78, A2RM79, IIEROM82)
 .proc PrintAddress
-.assert * = $FD92, "PrintAddress must stay at $FD92."
+    .assert * = $FD92, "PrintAddress must stay at $FD92."
     ldy Address1High
     ldx Address1
 
-;; Prints a Return, then Y and X as "YYXX-".
-;; In: Y = the high byte, X = the low byte
-;; Out: Y = 0, when the output hook keeps Y as the screen's does
-;; Also: PRYX2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-YX:
-.assert * = $FD96, "PrintAddress::YX must stay at $FD96."
+    ;; Prints a Return, then Y and X as "YYXX-".
+    ;; In: Y = the high byte, X = the low byte
+    ;; Out: Y = 0, when the output hook keeps Y as the screen's does
+    ;; Also: PRYX2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    YX:
+    .assert * = $FD96, "PrintAddress::YX must stay at $FD96."
     jsr PrintReturn
     jsr PrintYX
 

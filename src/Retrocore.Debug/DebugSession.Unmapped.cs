@@ -14,6 +14,6 @@ internal sealed partial class DebugSession
         /// <summary>
         ///  No storage.
         /// </summary>
-        Nothing
+        None
     }
 }

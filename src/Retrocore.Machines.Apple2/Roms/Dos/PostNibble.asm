@@ -28,17 +28,17 @@
 ;; Also: POSTNB16 (DOS33), POSTNIB (DOS31)
 .proc PostNibble
 
-;; The low bits of a group's fourth byte, gathered from the group's three <LowBits> values.
-FourthBits = LowResBase
+    ;; The low bits of a group's fourth byte, gathered from the group's three <LowBits> values.
+    FourthBits = LowResBase
 
-;; The low bits of a group's fifth byte, gathered likewise.
-FifthBits = LowResBaseHigh
+    ;; The low bits of a group's fifth byte, gathered likewise.
+    FifthBits = LowResBaseHigh
 
     ldx #GROUP_COUNT - 1
     ldy #0
-;; One group of five bytes, from place X of each run, into the buffer from its start up.
-;; Also: POST1 (DOS33), POSTNB1 (DOS31)
-Loop:
+    ;; One group of five bytes, from place X of each run, into the buffer from its start up.
+    ;; Also: POST1 (DOS33), POSTNB1 (DOS31)
+    Loop:
 
     ; The first byte: its low bits from the first run's value, which also holds a bit of the fifth byte and one of
     ; the fourth.
@@ -118,14 +118,14 @@ Loop:
 .proc PostNibble
     ldy #0                          ; Y: the byte, counting up
 
-;; Starts again at the last <LowBits> entry, for the next third of the bytes.
-;; Also: POST1 (DOS33), POSTNB1 (DOS31)
-Loop:
+    ;; Starts again at the last <LowBits> entry, for the next third of the bytes.
+    ;; Also: POST1 (DOS33), POSTNB1 (DOS31)
+    Loop:
     ldx #LOW_BITS_SIZE              ; X: the LowBits entry, counting down from $55 and starting again
 
-;; Rebuilds the next byte.
-;; Also: POST2 (DOS33)
-NextByte:
+    ;; Rebuilds the next byte.
+    ;; Also: POST2 (DOS33)
+    NextByte:
     dex
     bmi Loop
     lda a:HighBits,y                ; the top six bits, 00abcdef

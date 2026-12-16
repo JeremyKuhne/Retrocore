@@ -13,12 +13,12 @@
     jsr Console::Start
     jsr Console::NewLine
     leax Greeting,pcr
-NextCharacter:
+    NextCharacter:
     lda ,x+
     beq Written
     jsr Console::Write
     bra NextCharacter
-Written:
+    Written:
     jsr Console::NewLine
     jmp Exit
 .endproc

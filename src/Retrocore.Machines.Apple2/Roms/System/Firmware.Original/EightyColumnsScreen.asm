@@ -53,8 +53,8 @@ SCROLL_UP = 1
     bne Done
     jsr LineFeed
 
-;; Also: X_CRRET (IIEROM82, IIETRM85)
-Done:
+    ;; Also: X_CRRET (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -78,14 +78,14 @@ Done:
     ldy WindowWidth
     dey
 
-;; Stores a blank from column Y down to column 0.
-;; In: Y = the column
-;; Also: X_SUB80 (IIEROM82)
-Blank:
+    ;; Stores a blank from column Y down to column 0.
+    ;; In: Y = the column
+    ;; Also: X_SUB80 (IIEROM82)
+    Blank:
     lda #' '
 
-;; Also: X_SUBLP (IIEROM82)
-Loop:
+    ;; Also: X_SUBLP (IIEROM82)
+    Loop:
     jsr Screen::StoreCharacter
     dey
     bpl Loop
@@ -102,8 +102,8 @@ Loop:
     bcc Done
     jsr CarriageReturn
 
-;; Also: X_FSRET (IIEROM82, IIETRM85)
-Done:
+    ;; Also: X_FSRET (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -117,18 +117,18 @@ Done:
     cmp WindowTop
     bcs SetBase
 
-;; Undoes the step: the cursor was on the window's top line. On line 0 the line's base is already right.
-;; Also: X_US1 (IIEROM82)
-AtTop:
+    ;; Undoes the step: the cursor was on the window's top line. On line 0 the line's base is already right.
+    ;; Also: X_US1 (IIEROM82)
+    AtTop:
     inc EightyColumns::CursorLine
     beq Done
 
-;; Also: X_US2 (IIEROM82)
-SetBase:
+    ;; Also: X_US2 (IIEROM82)
+    SetBase:
     jsr LineBase
 
-;; Also: X_USRET (IIEROM82)
-Done:
+    ;; Also: X_USRET (IIEROM82)
+    Done:
     rts
 .endproc
 
@@ -242,9 +242,9 @@ HandlersHigh:
     bcs AtBottom
     jmp ToLineBase
 
-;; Puts the cursor back on the window's bottom line, then scrolls up.
-;; Also: X_LF2 (IIEROM82, IIETRM85), SCROLL80 (UNKN)
-AtBottom:
+    ;; Puts the cursor back on the window's bottom line, then scrolls up.
+    ;; Also: X_LF2 (IIEROM82, IIETRM85), SCROLL80 (UNKN)
+    AtBottom:
     ldy WindowBottom
     dey
     sty EightyColumns::CursorLine
@@ -289,9 +289,9 @@ AtBottom:
     pha
     lsr WindowWidth
 
-;; Scrolls main memory's half, the whole line in 40 columns.
-;; Also: SCROLL2 (IIEROM82)
-Lines:
+    ;; Scrolls main memory's half, the whole line in 40 columns.
+    ;; Also: SCROLL2 (IIEROM82)
+    Lines:
     jsr ScrollLines
     bit Columns80State
     bpl FinishScroll
@@ -319,8 +319,8 @@ Lines:
 ;; Also: SCRLSUB (IIEROM82)
 .proc ScrollLines
 
-;; Page zero, which <ScrollEdges>' entries index.
-PageZero = SlotPointer
+    ;; Page zero, which <ScrollEdges>' entries index.
+    PageZero = SlotPointer
 
     ldy ScrollEdges,x
     lda a:PageZero,y
@@ -330,14 +330,14 @@ PageZero = SlotPointer
     ; Down: from the line above the window's bottom (the carry is clear, so this takes one off).
     sbc #0
 
-;; Also: MSCRL0 (IIEROM82)
-Start:
+    ;; Also: MSCRL0 (IIEROM82)
+    Start:
     pha
     jsr LineBase::Row
 
-;; The line just computed is the next one copied into.
-;; Also: MSCRL1 (IIEROM82)
-NextLine:
+    ;; The line just computed is the next one copied into.
+    ;; Also: MSCRL1 (IIEROM82)
+    NextLine:
     lda TextBase
     sta ScrollBase
     lda TextBaseHigh
@@ -354,30 +354,30 @@ NextLine:
     pha
     jsr LineBase::Row
 
-;; Also: MSCRL2 (IIEROM82)
-CopyByte:
+    ;; Also: MSCRL2 (IIEROM82)
+    CopyByte:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bpl CopyByte
     bmi NextLine                    ; always
 
-;; Going down, the window's top line is the last copied.
-;; Also: MSCRLRET (IIEROM82)
-LastLine:
+    ;; Going down, the window's top line is the last copied.
+    ;; Also: MSCRLRET (IIEROM82)
+    LastLine:
     cpx #SCROLL_DOWN
     bne Done
     jsr LineBase::Row
 
-;; Also: ONEMORE (IIEROM82)
-CopyLast:
+    ;; Also: ONEMORE (IIEROM82)
+    CopyLast:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bpl CopyLast
 
-;; Also: MSCRLRTS (IIEROM82)
-Done:
+    ;; Also: MSCRLRTS (IIEROM82)
+    Done:
     rts
 .endproc
 
@@ -394,8 +394,8 @@ Done:
     ; Up: <WindowTop>,X was <WindowBottom>, the line below the window.
     dey
 
-;; Also: X_SCRLRET2 (IIEROM82)
-ClearEmpty:
+    ;; Also: X_SCRLRET2 (IIEROM82)
+    ClearEmpty:
     tya
     jsr LineBase::Row
     pla
@@ -418,13 +418,13 @@ ToLineBase:
     pha
     bpl CheckLine                   ; always: the line is 0-23
 
-;; Also: X_VTLOOP (IIEROM82, IIETRM85)
-NextLine:
+    ;; Also: X_VTLOOP (IIEROM82, IIETRM85)
+    NextLine:
     jsr LineBase
     jsr ClearLine
 
-;; Also: X_VTNEXT (IIEROM82, IIETRM85)
-CheckLine:
+    ;; Also: X_VTNEXT (IIEROM82, IIETRM85)
+    CheckLine:
     inc EightyColumns::CursorLine
     lda EightyColumns::CursorLine
     cmp WindowBottom
@@ -467,10 +467,10 @@ CheckLine:
     jsr Screen::StoreCharacter
     iny
 
-;; Stores blanks from column Y to the window's right edge, but none when Y is at the edge or past it.
-;; In: Y = the column
-;; Also: X_GS2 (IIEROM82)
-Check:
+    ;; Stores blanks from column Y to the window's right edge, but none when Y is at the edge or past it.
+    ;; In: Y = the column
+    ;; Also: X_GS2 (IIEROM82)
+    Check:
     cpy WindowWidth
     bcc ClearLineFrom
     rts
@@ -487,8 +487,8 @@ Check:
     bmi SetTop
     lda #MIXED_TEXT_TOP
 
-;; Also: X_DC1B (IIEROM82)
-SetTop:
+    ;; Also: X_DC1B (IIEROM82)
+    SetTop:
     sta WindowTop
     lda #SCREEN_LINES
     sta WindowBottom
@@ -498,8 +498,8 @@ SetTop:
     bpl Done
     jsr Columns::To40
 
-;; Also: X_DC1RTS (IIEROM82, IIETRM85)
-Done:
+    ;; Also: X_DC1RTS (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -516,9 +516,9 @@ Done:
     lda #MIXED_TEXT_TOP
     sta WindowTop
 
-;; Converts the screen only while 80STORE is off.
-;; Also: X_DC2B (IIEROM82)
-CheckStore80:
+    ;; Converts the screen only while 80STORE is off.
+    ;; Also: X_DC2B (IIEROM82)
+    CheckStore80:
     bit Store80State
     bmi Quit::Done
     jmp Columns::To80
@@ -534,9 +534,9 @@ CheckStore80:
     bne Done
     jsr QuitFirmware
 
-;; The return <Columns80> shares.
-;; Also: X_NAKRET (IIEROM82), X_DC2RET (IIEROM82)
-Done:
+    ;; The return <Columns80> shares.
+    ;; Also: X_NAKRET (IIEROM82), X_DC2RET (IIEROM82)
+    Done:
     rts
 .endproc
 
@@ -549,7 +549,7 @@ Done:
 ;; Keeps: X, Y
 ;; Also: FULL80 (IIEROM82, IIETRM85)
 .proc FullWindow80
-.assert * = $CD9B, "FullWindow80 must stay at $CD9B."
+    .assert * = $CD9B, "FullWindow80 must stay at $CD9B."
     lda #0
     sta WindowTop
     sta WindowLeft
@@ -567,7 +567,7 @@ Done:
 ;; At $CDAA.
 ;; Also: QUIT (IIEROM82, IIETRM85), OFF80 (UNKN)
 .proc QuitFirmware
-.assert * = $CDAA, "QuitFirmware must stay at $CDAA."
+    .assert * = $CDAA, "QuitFirmware must stay at $CDAA."
     lda #0
     sta WindowTop
     sta WindowLeft
@@ -579,9 +579,9 @@ Done:
     bpl HomeBottom
     jsr Columns::To40
 
-;; The cursor on the last line, at column 0.
-;; Also: QUIT2 (IIEROM82)
-HomeBottom:
+    ;; The cursor on the last line, at column 0.
+    ;; Also: QUIT2 (IIEROM82)
+    HomeBottom:
     lda #LAST_LINE
     sta EightyColumns::CursorLine
     jsr LineBase

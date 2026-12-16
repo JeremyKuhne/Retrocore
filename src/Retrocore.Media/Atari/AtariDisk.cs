@@ -12,13 +12,15 @@ namespace Retrocore.Media.Atari;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   An ATR file is a 16-byte header (<c>$96 $02</c>, the image's size in 16-byte paragraphs, the sector size) and
-///   then the sectors in order from sector 1. In double density the first three sectors are 128 bytes, or 256 bytes
-///   padded in some older images; either reads. An XFD file is single-density sectors with no header. The image
-///   is saved as an ATR with the three boot sectors at 128 bytes.
+///   An ATR file is a 16-byte header (<c>$96 $02</c>, the image's size in 16-byte paragraphs, the sector size, the
+///   size's high byte at offset 6, and at offset 15 the flags, whose bit 0 is the lock, APE's read-only flag, which
+///   atari800 takes as any bit set there) and then the sectors in order from sector 1. In double density the first
+///   three sectors are 128 bytes, or 256 bytes padded in some older images; either reads. An XFD file is
+///   single-density sectors with no header, so keeps no lock. The image is saved as an ATR with the three boot sectors
+///   at 128 bytes and its lock in the flags.
 ///  </para>
 /// </remarks>
-public sealed class AtariDisk : IMedium
+public sealed class AtariDisk : IImageLock
 {
     /// <summary>
     ///  The snapshot kind: the disk as an ATR image.
@@ -26,6 +28,10 @@ public sealed class AtariDisk : IMedium
     public const string SnapshotKind = "atari-disk";
 
     private const int HeaderSize = 16;
+
+    // The header's flags, and the flag that locks the disk.
+    private const int FlagsOffset = 15;
+    private const byte LockedFlag = 0x01;
 
     private readonly byte[] _data;
     private bool _writeProtected;
@@ -65,8 +71,12 @@ public sealed class AtariDisk : IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <summary>
     ///  Creates a blank, formatted disk: all sectors zero.
@@ -85,13 +95,18 @@ public sealed class AtariDisk : IMedium
     ///  Reads an ATR or XFD image.
     /// </summary>
     /// <param name="image">The image.</param>
-    /// <param name="writeProtected">Whether to protect the disk from writes.</param>
+    /// <param name="writeProtected">
+    ///  Whether to protect the disk from writes, besides any lock its image stores: an ATR whose flags lock it loads
+    ///  locked either way.
+    /// </param>
     /// <returns>The disk.</returns>
     /// <exception cref="InvalidDataException">The image isn't an ATR, or whole 128-byte sectors.</exception>
     public static AtariDisk Load(ReadOnlySpan<byte> image, bool writeProtected = false)
     {
         if (IsAtr(image))
         {
+            writeProtected |= (image[FlagsOffset] & LockedFlag) != 0;
+
             int sectorSize = BinaryPrimitives.ReadUInt16LittleEndian(image[4..]);
             if (sectorSize is not (128 or 256))
             {
@@ -198,7 +213,7 @@ public sealed class AtariDisk : IMedium
     }
 
     /// <summary>
-    ///  Writes the disk as an ATR image.
+    ///  Writes the disk as an ATR image, with its lock in the header's flags.
     /// </summary>
     /// <returns>The image.</returns>
     public byte[] ToAtr()
@@ -210,6 +225,7 @@ public sealed class AtariDisk : IMedium
         BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(2), (ushort)paragraphs);
         BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(4), (ushort)SectorSize);
         image[6] = (byte)(paragraphs >> 16);
+        image[FlagsOffset] = _writeProtected ? LockedFlag : (byte)0;
         _data.CopyTo(image, HeaderSize);
         return image;
     }

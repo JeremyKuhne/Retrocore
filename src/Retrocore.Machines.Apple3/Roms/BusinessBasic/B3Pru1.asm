@@ -303,14 +303,14 @@ ROUND_UP_DIGIT = 5
     sta ImagePointerXByte
     jmp StartList
 
-;; Takes the image from a string literal, which may not be empty.
-;; Also: ULITRL (BB13)
-TakeLiteral:
+    ;; Takes the image from a string literal, which may not be empty.
+    ;; Also: ULITRL (BB13)
+    TakeLiteral:
     ldy #0
 
-;; Takes the literal's next character.
-;; Also: ULITS (BB13)
-LiteralLoop:
+    ;; Takes the literal's next character.
+    ;; Also: ULITS (BB13)
+    LiteralLoop:
     jsr GetNextCharacter
     beq ToSyntaxError                       ; no closing quote
     cpy #0
@@ -322,17 +322,17 @@ LiteralLoop:
     ldx TextPointerXByte
     stx ImagePointerXByte
 
-;; Ends the literal at its closing quote.
-;; Also: ULITX (BB13)
-CheckQuote:
+    ;; Ends the literal at its closing quote.
+    ;; Also: ULITX (BB13)
+    CheckQuote:
     cmp #'"'
     beq LiteralEnd
     iny
     bne LiteralLoop
 
-;; Keeps the literal's length; an empty one, or the statement's end after it, is a syntax error.
-;; Also: ULITE (BB13)
-LiteralEnd:
+    ;; Keeps the literal's length; an empty one, or the statement's end after it, is a syntax error.
+    ;; Also: ULITE (BB13)
+    LiteralEnd:
     sty ImageLength
     tya
     beq ToSyntaxError                       ; empty
@@ -408,9 +408,9 @@ LiteralEnd:
     inx
     stx ValueSpecSeen                       ; no spec has taken a value yet
 
-;; Skips the image's semicolon or a comma between the expressions.
-;; Also: USKPNXT (BB13)
-SkipSeparator:
+    ;; Skips the image's semicolon or a comma between the expressions.
+    ;; Also: USKPNXT (BB13)
+    SkipSeparator:
     jsr GetNextCharacter
     bne NextExpression::CheckEnd            ; past NextExpression's GetCurrentCharacter
     ; Falls into NextExpression.
@@ -423,15 +423,15 @@ SkipSeparator:
 .proc NextExpression
     jsr GetCurrentCharacter
 
-;; Takes the character in A.
-CheckEnd:
+    ;; Takes the character in A.
+    CheckEnd:
     bne CheckSeparator
     lda #0
     beq Finish
 
-;; Skips a comma, ends at a semicolon, or evaluates the next expression.
-;; Also: UNXTEXC (BB13)
-CheckSeparator:
+    ;; Skips a comma, ends at a semicolon, or evaluates the next expression.
+    ;; Also: UNXTEXC (BB13)
+    CheckSeparator:
     cmp #','
     beq StartList::SkipSeparator
     cmp #';'
@@ -448,10 +448,10 @@ CheckSeparator:
     tax
     beq CheckFollowing
     jsr GetNextCharacter                    ; nothing may follow the semicolon
-CheckFollowing:
+    CheckFollowing:
     beq PrintTail
     jmp ToSyntaxError
-PrintTail:
+    PrintTail:
     lda #MASK_SIZE
     jsr Strings::ReserveSpace               ; the mask, for the scan
     jsr PrintLiterals
@@ -460,11 +460,11 @@ PrintTail:
     dec SpecType                            ; SPEC_END, the image's end, is the only good result
     beq EndLine
     jmp FindValueSpec::ToTypeMismatchError
-EndLine:
+    EndLine:
     lda EndingSeparator
     bne Done
     jmp PrintNewline
-Done:
+    Done:
     rts
 .endproc
 
@@ -511,35 +511,35 @@ Done:
     beq Prepare
     jmp SyntaxError
 
-;; Evaluates an expression of any type.
-;; Also: UNOSCALE (BB13)
-NoScale:
+    ;; Evaluates an expression of any type.
+    ;; Also: UNOSCALE (BB13)
+    NoScale:
     lda #VALUE_TYPE_ANY
     sta ValueType
     jsr EvaluateExpression
 
-;; Makes the value ready by its type: a string's pointer to <Pointer1> and its length to <StringLength>, a long
-;; integer's digits by <LongInteger::FacToDigits>, or a real's from <Float::FormatFac>'s text.
-;; Also: UGOTNUM (BB13)
-Prepare:
+    ;; Makes the value ready by its type: a string's pointer to <Pointer1> and its length to <StringLength>, a long
+    ;; integer's digits by <LongInteger::FacToDigits>, or a real's from <Float::FormatFac>'s text.
+    ;; Also: UGOTNUM (BB13)
+    Prepare:
     bit ValueType
     bpl UnpackReal
     jsr Strings::FindFacString              ; a string
     sta StringLength
     jmp RestorePlace
 
-;; Unpacks a long integer's digits into <UsingDigits>, its exponent to <FacExponent>.
-;; Also: UDTYPE (BB13)
-UnpackLong:
+    ;; Unpacks a long integer's digits into <UsingDigits>, its exponent to <FacExponent>.
+    ;; Also: UDTYPE (BB13)
+    UnpackLong:
     jsr LongInteger::FacToDigits
     lda ArrayElementFound
     sta FacExponent
     jmp RestorePlace
 
-;; Turns a real into decimal digits in <UsingDigits>, from <DIGITS_START>, through <Float::FormatFac>'s text; its
-;; exponent less 1, times 2, plus 1 when negative, goes to <FacExponent>.
-;; Also: UNTYPE (BB13)
-UnpackReal:
+    ;; Turns a real into decimal digits in <UsingDigits>, from <DIGITS_START>, through <Float::FormatFac>'s text; its
+    ;; exponent less 1, times 2, plus 1 when negative, goes to <FacExponent>.
+    ;; Also: UNTYPE (BB13)
+    UnpackReal:
     bvs UnpackLong                          ; a long integer
     lda FacSign
     pha
@@ -556,9 +556,10 @@ UnpackReal:
     ldy #DIGITS_START
     ldx #0
 
-;; Copies <Float::FormatFac>'s digits, skipping the point, a minus and leading zeros, up to the first other character.
-;; Also: STRBCD0 (BB13)
-CopyDigit:
+    ;; Copies <Float::FormatFac>'s digits, skipping the point, a minus and leading zeros, up to the first other
+    ;; character.
+    ;; Also: STRBCD0 (BB13)
+    CopyDigit:
     lda NumberBuffer,X
     cmp #'.'
     beq SkipCharacter
@@ -571,32 +572,32 @@ CopyDigit:
     bne StoreDigit
     cpy #DIGITS_START                       ; a zero before any other digit
     beq SkipCharacter
-StoreDigit:
+    StoreDigit:
     sta UsingDigits,Y
     iny
 
-;; Goes on to <Float::FormatFac>'s next character.
-;; Also: STRBCD1 (BB13)
-SkipCharacter:
+    ;; Goes on to <Float::FormatFac>'s next character.
+    ;; Also: STRBCD1 (BB13)
+    SkipCharacter:
     inx
     bne CopyDigit                           ; always
 
-;; Fills the places after the digits with zeros, up to <DIGITS_END>.
-;; Also: STRBCD2 (BB13)
-DigitsDone:
+    ;; Fills the places after the digits with zeros, up to <DIGITS_END>.
+    ;; Also: STRBCD2 (BB13)
+    DigitsDone:
     lda #0
 
-;; Writes the next zero.
-;; Also: STRBCD3 (BB13)
-ZeroLoop:
+    ;; Writes the next zero.
+    ;; Also: STRBCD3 (BB13)
+    ZeroLoop:
     sta UsingDigits,Y
     iny
     cpy #DIGITS_END
     bne ZeroLoop
 
-;; Takes the image's place and the scale back off the stack, then finds the value's spec.
-;; Also: USTKSAV (BB13)
-RestorePlace:
+    ;; Takes the image's place and the scale back off the stack, then finds the value's spec.
+    ;; Also: USTKSAV (BB13)
+    RestorePlace:
     pla
     sta ArrayElementFound
     pla
@@ -629,9 +630,9 @@ RestorePlace:
     sta ImageIndex                          ; $FF: start over
     bne FindValueSpec                       ; always
 
-;; Checks the value's type against the spec's, then prints it.
-;; Also: UVSPEC (BB13)
-CheckType:
+    ;; Checks the value's type against the spec's, then prints it.
+    ;; Also: UVSPEC (BB13)
+    CheckType:
     lda #$FF
     sta ValueSpecSeen
     sec
@@ -641,22 +642,22 @@ CheckType:
     lsr                                     ; carry = set when only one is a string
     bcc TypesMatch
 
-;; Frees the mask, then ends the statement with a type mismatch.
-;; Also: UTMERR2 (BB13)
-FreeMaskThenTypeMismatch:
+    ;; Frees the mask, then ends the statement with a type mismatch.
+    ;; Also: UTMERR2 (BB13)
+    FreeMaskThenTypeMismatch:
     jsr FreeMask
 
-;; Ends the statement with a type mismatch.
-;; Also: UTMERR (BB13)
-ToTypeMismatchError:
+    ;; Ends the statement with a type mismatch.
+    ;; Also: UTMERR (BB13)
+    ToTypeMismatchError:
     jmp TypeMismatchError
 
-;; Prints a string or a number.
-TypesMatch:
+    ;; Prints a string or a number.
+    TypesMatch:
     txa
     bpl ToPrintNumber
     jmp FormatString
-ToPrintNumber:
+    ToPrintNumber:
     jmp PrintNumber
 .endproc
 
@@ -669,9 +670,9 @@ ToPrintNumber:
     ldy #MASK_SIZE-1
     lda #0
 
-;; Clears the mask's next byte, from the last.
-;; Also: UBLKMSK (BB13)
-ClearMask:
+    ;; Clears the mask's next byte, from the last.
+    ;; Also: UBLKMSK (BB13)
+    ClearMask:
     sta (MaskPointer),Y
     dey
     bpl ClearMask
@@ -679,27 +680,27 @@ ClearMask:
     bit SpecType
     bmi PrintLiteral
 
-;; Returns.
-;; Also: UDOXIT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: UDOXIT (BB13)
+    Done:
     rts
 
-;; Prints a literal, unless the spec was a string's.
-;; Also: ULITOUT (BB13)
-PrintLiteral:
+    ;; Prints a literal, unless the spec was a string's.
+    ;; Also: ULITOUT (BB13)
+    PrintLiteral:
     bvs Done                                ; a string
 
-;; Prints the literal at <SourceStart>, <TextLength> bytes, <RepeatCount> times, then goes on to the next spec.
-;;
-;; An empty literal, "", has a length of 0, and prints 256 bytes (a bug of the original).
-;; Also: UREPEAT (BB13)
-Repeat:
+    ;; Prints the literal at <SourceStart>, <TextLength> bytes, <RepeatCount> times, then goes on to the next spec.
+    ;;
+    ;; An empty literal, "", has a length of 0, and prints 256 bytes (a bug of the original).
+    ;; Also: UREPEAT (BB13)
+    Repeat:
     ldy #0
     ldx TextLength
 
-;; Prints the literal's next byte.
-;; Also: UOUTLP (BB13)
-OutputLoop:
+    ;; Prints the literal's next byte.
+    ;; Also: UOUTLP (BB13)
+    OutputLoop:
     lda (SourceStart),Y
     jsr PrintCharacter
     iny
@@ -727,10 +728,10 @@ OutputLoop:
     stx TextLength
     jmp CopyText
 
-;; Prints the spaces before a string shorter than its field.
-;; In: A = the spaces to spare
-;; Also: USFITS (BB13)
-Fits:
+    ;; Prints the spaces before a string shorter than its field.
+    ;; In: A = the spaces to spare
+    ;; Also: USFITS (BB13)
+    Fits:
     ldy SpecCharacter
     cpy #'A'
     beq CopyText
@@ -740,36 +741,36 @@ Fits:
     beq Center
     cpy #'c'
     bne PadBefore
-Center:
+    Center:
     ldx TextLength
     beq PadBefore
     lsr                                     ; centered: half before
 
-;; Prints A spaces, counting them off the width.
-;; Also: UEATME (BB13)
-PadBefore:
+    ;; Prints A spaces, counting them off the width.
+    ;; Also: UEATME (BB13)
+    PadBefore:
     tax
     inx
 
-;; Prints the next space.
-;; Also: ULSPCS (BB13)
-PadBeforeLoop:
+    ;; Prints the next space.
+    ;; Also: ULSPCS (BB13)
+    PadBeforeLoop:
     dex
     beq CopyText
     jsr PrintSpace
     dec RepeatCount
     bne PadBeforeLoop
 
-;; Prints the string's <TextLength> characters, then spaces to the field's end.
-;; Also: UEXACT (BB13)
-CopyText:
+    ;; Prints the string's <TextLength> characters, then spaces to the field's end.
+    ;; Also: UEXACT (BB13)
+    CopyText:
     ldy #0
     ldx TextLength
     beq PadAfter
 
-;; Prints the string's next character.
-;; Also: UEXACT2 (BB13)
-TextLoop:
+    ;; Prints the string's next character.
+    ;; Also: UEXACT2 (BB13)
+    TextLoop:
     lda (Pointer1),Y
     jsr PrintCharacter
     iny
@@ -777,14 +778,14 @@ TextLoop:
     dex
     bne TextLoop
 
-;; Prints spaces to the field's end.
-;; Also: UNULL (BB13)
-PadAfter:
+    ;; Prints spaces to the field's end.
+    ;; Also: UNULL (BB13)
+    PadAfter:
     ldx RepeatCount
 
-;; Prints the next space, or frees the string at the field's end.
-;; Also: UFILL3 (BB13)
-PadAfterLoop:
+    ;; Prints the next space, or frees the string at the field's end.
+    ;; Also: UFILL3 (BB13)
+    PadAfterLoop:
     beq FreeStringThenNext
     jsr PrintSpace
     dex
@@ -877,9 +878,9 @@ PadAfterLoop:
     dec ImageIndex
     bne SetZero
 
-;; Reads the character, or the end past the image's length.
-;; Also: UGETCKL (BB13)
-InImage:
+    ;; Reads the character, or the end past the image's length.
+    ;; Also: UGETCKL (BB13)
+    InImage:
     cpy ImageLength
     bcs SetZero                             ; the end
     lda (ImagePointer),Y
@@ -890,9 +891,9 @@ InImage:
     cmp #'Z'+1
     bcc Letter
 
-;; Sets carry clear for a digit.
-;; Also: UGETCKD (BB13)
-CheckDigit:
+    ;; Sets carry clear for a digit.
+    ;; Also: UGETCKD (BB13)
+    CheckDigit:
     cmp #'9'+1
     bcs SetZero
     sec                                     ; carry = clear for a digit, and A as it was
@@ -900,22 +901,22 @@ CheckDigit:
     sec
     sbc #$100-'0'
 
-;; Sets zero for 0, the end.
-;; Also: UGETNE (BB13)
-SetZero:
+    ;; Sets zero for 0, the end.
+    ;; Also: UGETNE (BB13)
+    SetZero:
     tay
 
-;; Returns with overflow clear.
-;; Also: UGETEND (BB13)
-Done:
+    ;; Returns with overflow clear.
+    ;; Also: UGETEND (BB13)
+    Done:
     clv
     rts
 
-;; Returns an upper-case letter with overflow set and carry set.
-;; Also: UGETVS (BB13)
-Letter:
+    ;; Returns an upper-case letter with overflow set and carry set.
+    ;; Also: UGETVS (BB13)
+    Letter:
     bit Compare+1                           ; the $40 of the CMP sets overflow
-Compare:
+    Compare:
     cmp #$40
     rts
 .endproc
@@ -938,9 +939,9 @@ Compare:
     sty MaskIndex
     rts
 
-;; Ends the statement with a syntax error.
-;; Also: USYERR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: USYERR (BB13)
+    ToSyntaxError:
     jmp PrintUsing::ToSyntaxError
 .endproc
 
@@ -967,14 +968,14 @@ ToSyntaxError:
     lda FloatingSymbols
     bne AddToMask::ToSyntaxError
 
-;; Counts the digits before the point.
-;; Also: UNOTZ (BB13)
-BeforePoint:
+    ;; Counts the digits before the point.
+    ;; Also: UNOTZ (BB13)
+    BeforePoint:
     dex
 
-;; Sets the count, and checks the room for commas.
-;; Also: UAFDPT (BB13)
-CountDigits:
+    ;; Sets the count, and checks the room for commas.
+    ;; Also: UAFDPT (BB13)
+    CountDigits:
     tya
     sta DigitsBeforePoint,X
     ldx DigitClass
@@ -984,14 +985,14 @@ CountDigits:
     cmp #COMMA_MIN_PLACES                   ; room for #,###
     bcc AddToMask::ToSyntaxError
 
-;; Puts the digits into the mask.
-;; Also: UANYSIZ (BB13)
-AddZeros:
+    ;; Puts the digits into the mask.
+    ;; Also: UANYSIZ (BB13)
+    AddZeros:
     lda #0
 
-;; Puts the next digit into the mask.
-;; Also: UDOMSKL (BB13)
-ZeroLoop:
+    ;; Puts the next digit into the mask.
+    ;; Also: UDOMSKL (BB13)
+    ZeroLoop:
     jsr AddToMask
     dec DigitCounter
     bne ZeroLoop
@@ -999,9 +1000,9 @@ ZeroLoop:
     bne Done
     sty UnitsIndex
 
-;; Returns.
-;; Also: UDONT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: UDONT (BB13)
+    Done:
     ldy #FLOAT_RUN
     lda #0
     sta DigitClass
@@ -1059,15 +1060,15 @@ Done:
     bcc Store
     iny
     jsr Memory::WrapPage
-Store:
+    Store:
     sta SourceStart
     sty SourceStart+1
     stx SourceStartXByte
     ldx #<(0-1)
 
-;; Counts the literal's characters up to its closing quote; with none, it is a syntax error.
-;; Also: UQSCAN (BB13)
-QuoteLoop:
+    ;; Counts the literal's characters up to its closing quote; with none, it is a syntax error.
+    ;; Also: UQSCAN (BB13)
+    QuoteLoop:
     inx
     jsr ReadNext
     cmp #0
@@ -1088,9 +1089,9 @@ QuoteLoop:
     bne ToSyntaxError
     rts
 
-;; Ends the statement with a syntax error.
-;; Also: USNERRL (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: USNERRL (BB13)
+    ToSyntaxError:
     jmp PrintUsing::ToSyntaxError
 .endproc
 
@@ -1105,12 +1106,12 @@ ToSyntaxError:
     lda #CHARACTER_RETURN
     bne Store
 
-;; Makes X a literal of a space.
-;; Also: USPLIT (BB13)
-SpaceLiteral:
+    ;; Makes X a literal of a space.
+    ;; Also: USPLIT (BB13)
+    SpaceLiteral:
     lda #' '
     ldy #1
-Store:
+    Store:
     sta LiteralText
     ldx #>(LiteralText)
     lda #LiteralText
@@ -1147,7 +1148,7 @@ Store:
     cmp #FIELD_DOLLAR
     beq IsDollar
     rts
-IsDollar:
+    IsDollar:
     bit SpecParts
     bne TakeLeadingSign::ToSyntaxError
     ora SpecParts
@@ -1158,39 +1159,39 @@ IsDollar:
     bne TakeLeadingSign::ToSyntaxError
     beq Floating
 
-;; Takes a single $.
-;; Also: UCK1DL (BB13)
-Single:
+    ;; Takes a single $.
+    ;; Also: UCK1DL (BB13)
+    Single:
     dey
     cpy RepeatCount
     bne TakeLeadingSign::ToSyntaxError
     lda FloatingSymbols
     beq Fixed
 
-;; Marks a floating $, after a floating sign or not, and reserves its place in the mask.
-;; Also: UDLFLT (BB13)
-Floating:
+    ;; Marks a floating $, after a floating sign or not, and reserves its place in the mask.
+    ;; Also: UDLFLT (BB13)
+    Floating:
     cmp #FLOAT_SIGN                         ; after a floating sign?
     lda #FLOAT_DOLLAR
     bcc Mark
     .assert FLOAT_DOLLAR << 2 = FLOAT_DOLLAR_AFTER_SIGN, "Two shifts take a floating $ to after the sign."
     asl
     asl
-Mark:
+    Mark:
     ora FloatingSymbols
     sta FloatingSymbols
     inc MaskIndex
     jmp Next
 
-;; Puts a fixed $ into the mask.
-;; Also: USTDLR (BB13)
-Fixed:
+    ;; Puts a fixed $ into the mask.
+    ;; Also: USTDLR (BB13)
+    Fixed:
     lda SpecCharacter
     jsr AddToMask
 
-;; Reads the spec's next character, which must be there.
-;; Also: UXDLR (BB13)
-Next:
+    ;; Reads the spec's next character, which must be there.
+    ;; Also: UXDLR (BB13)
+    Next:
     jmp RequireSpecCharacter
 .endproc
 
@@ -1213,43 +1214,43 @@ Next:
     bne ToSyntaxError
     beq Floating
 
-;; Takes a single sign.
-;; Also: UCK1SIN (BB13)
-Single:
+    ;; Takes a single sign.
+    ;; Also: UCK1SIN (BB13)
+    Single:
     dey
     cpy RepeatCount
     bne ToSyntaxError
     lda FloatingSymbols
     beq Fixed
 
-;; Marks a floating sign and reserves its place in the mask.
-;; Also: UFLTSIN (BB13)
-Floating:
+    ;; Marks a floating sign and reserves its place in the mask.
+    ;; Also: UFLTSIN (BB13)
+    Floating:
     lda #FLOAT_SIGN
     ora FloatingSymbols
     sta FloatingSymbols
     inc MaskIndex
     jmp Next
 
-;; Ends the statement with a syntax error.
-;; Also: UNSERR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: UNSERR (BB13)
+    ToSyntaxError:
     jmp PrintUsing::ToSyntaxError
 
-;; Puts a fixed leading sign into the mask.
-;; Also: USETSIN (BB13)
-Fixed:
+    ;; Puts a fixed leading sign into the mask.
+    ;; Also: USETSIN (BB13)
+    Fixed:
     lda SpecCharacter
     jsr AddToMask
 
-;; Reads the spec's next character, which must be there.
-;; Also: UXSIN (BB13)
-Next:
+    ;; Reads the spec's next character, which must be there.
+    ;; Also: UXSIN (BB13)
+    Next:
     jsr RequireSpecCharacter
 
-;; Takes a $ after the sign.
-;; Also: UTRYDL2 (BB13)
-DollarAfterSign:
+    ;; Takes a $ after the sign.
+    ;; Also: UTRYDL2 (BB13)
+    DollarAfterSign:
     jsr TakeDollar
     ; Falls into TakeDigits.
 .endproc
@@ -1277,36 +1278,36 @@ DollarAfterSign:
     cpx DigitClass
     bcs Highest
     ldx DigitClass
-Highest:
+    Highest:
     lda #FIELD_POINT
     bit SpecParts
     beq BeforePoint
     ldx #FIELD_ZERO_FILLED                  ; after the point
     bne SetClass
 
-;; Sets the fill for leading zeros from the class, or keeps **'s asterisk, with the comma bit for &.
-;; Also: UB4DPT (BB13)
-BeforePoint:
+    ;; Sets the fill for leading zeros from the class, or keeps **'s asterisk, with the comma bit for &.
+    ;; Also: UB4DPT (BB13)
+    BeforePoint:
     lda FillCharacter
     and #$FF ^ FILL_COMMAS
     cmp #'*'
     beq SetFill
     lda a:FillCharacters-FIELD_ZERO_FILLED,X
 
-;; Adds the comma bit and sets the fill.
-;; Also: USETCMA (BB13)
-SetFill:
+    ;; Adds the comma bit and sets the fill.
+    ;; Also: USETCMA (BB13)
+    SetFill:
     ora a:CommaFlags-FIELD_ZERO_FILLED,X
     sta FillCharacter
 
-;; Sets the class.
-;; Also: UXNMASK (BB13)
-SetClass:
+    ;; Sets the class.
+    ;; Also: UXNMASK (BB13)
+    SetClass:
     stx DigitClass
 
-;; Reads the spec's next character, or finishes the spec at its end.
-;; Also: UXMORE (BB13)
-More:
+    ;; Reads the spec's next character, or finishes the spec at its end.
+    ;; Also: UXMORE (BB13)
+    More:
     jsr NextSpecCharacter
     jmp TakeDigits
 .endproc
@@ -1367,16 +1368,16 @@ More:
     cpy RepeatCount
     bne FreeMaskThenSyntaxError
 
-;; Marks the exponent and puts its E's into the mask.
-;; Also: UEEE (BB13)
-Mark:
+    ;; Marks the exponent and puts its E's into the mask.
+    ;; Also: UEEE (BB13)
+    Mark:
     ora SpecParts
     sta SpecParts
     lda SpecCharacter
 
-;; Puts the next E into the mask.
-;; Also: UEEELP (BB13)
-MaskLoop:
+    ;; Puts the next E into the mask.
+    ;; Also: UEEELP (BB13)
+    MaskLoop:
     jsr AddToMask
     dec RepeatCount
     bne MaskLoop
@@ -1389,9 +1390,9 @@ MaskLoop:
     bne FreeMaskThenSyntaxError
     lda #FLOAT_ASTERISKS | FLOAT_DOLLAR | FLOAT_DOLLAR_AFTER_SIGN ; only a floating sign
 
-;; Checks the floating symbols the count allows.
-;; Also: UENOFLT (BB13)
-CheckFloating:
+    ;; Checks the floating symbols the count allows.
+    ;; Also: UENOFLT (BB13)
+    CheckFloating:
     and FloatingSymbols
     bne FreeMaskThenSyntaxError
     jsr CheckSpecEnd
@@ -1416,9 +1417,9 @@ CheckFloating:
     jsr ClassifyCharacter
     beq FinishNumberSpec
 
-;; Reads the spec's next character.
-;; Also: UNXTGET (BB13)
-Read:
+    ;; Reads the spec's next character.
+    ;; Also: UNXTGET (BB13)
+    Read:
     jsr ReadFormatCharacter
     ldy #FLOAT_RUN
     rts
@@ -1438,9 +1439,9 @@ Read:
     lda DigitsBeforePoint
     beq FreeMaskThenSyntaxError
 
-;; Marks the spec a number's and returns past the caller.
-;; Also: UCKXIT (BB13)
-Accept:
+    ;; Marks the spec a number's and returns past the caller.
+    ;; Also: UCKXIT (BB13)
+    Accept:
     lda #SPEC_NUMBER
     sta SpecType
     pla

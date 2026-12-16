@@ -9,15 +9,35 @@ namespace Retrocore.Isa;
 /// </summary>
 public sealed class IsaDescription
 {
+    private readonly int _addressBits = 16;
+
     /// <summary>
     ///  Gets the byte order.
     /// </summary>
     public Endianness Endianness { get; init; }
 
     /// <summary>
-    ///  Gets the width of an address, in bits.
+    ///  Gets the width of an address, in bits, from 8 to 32.
     /// </summary>
-    public int AddressBits { get; init; } = 16;
+    /// <exception cref="ArgumentOutOfRangeException">The width is outside 8 to 32.</exception>
+    public int AddressBits
+    {
+        get => _addressBits;
+        init => _addressBits = value is >= 8 and <= 32
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "An address is 8 to 32 bits wide.");
+    }
+
+    /// <summary>
+    ///  Gets the mask of an address's bits, where an address computed past the top wraps, such as <c>$FFFF</c> for
+    ///  a 16-bit bus or <c>$FFFFFF</c> for the 68000's 24-bit bus.
+    /// </summary>
+    public uint AddressMask => uint.MaxValue >> (32 - AddressBits);
+
+    /// <summary>
+    ///  Gets the number of hex digits that show any address, such as 4 for a 16-bit bus or 6 for a 24-bit bus.
+    /// </summary>
+    public int AddressDigits => (AddressBits + 3) / 4;
 
     /// <summary>
     ///  Gets the registers.
@@ -59,12 +79,12 @@ public sealed class IsaDescription
     ///  Gets the addresses of the hardware vectors, pointers to code such as the 6502's reset vector, in the
     ///  order analysis follows them.
     /// </summary>
-    public IReadOnlyList<ushort> Vectors { get; init; } = [];
+    public IReadOnlyList<uint> Vectors { get; init; } = [];
 
     /// <summary>
     ///  Gets the fixed addresses where the hardware starts code, such as the Z80's reset, restarts and NMI.
     /// </summary>
-    public IReadOnlyList<ushort> EntryPoints { get; init; } = [];
+    public IReadOnlyList<uint> EntryPoints { get; init; } = [];
 
     /// <summary>
     ///  Gets whether leading <c>&lt;</c> and <c>&gt;</c> prefixes on address operands force narrow and wide modes.

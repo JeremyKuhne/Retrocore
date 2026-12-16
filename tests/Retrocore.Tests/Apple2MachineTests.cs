@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 
@@ -365,7 +365,7 @@ public class Apple2MachineTests
     ///  Verifies block reads fill memory and a read-only disk returns the ProDOS write-protection status.
     /// </summary>
     [TestMethod]
-    public void SlotSevenReadsBlocksAndReportsWriteProtection()
+    public void BlockControllerReadsBlocksAndReportsWriteProtection()
     {
         byte[] image = new byte[1024];
         Array.Fill(image, (byte)0x5A, startIndex: 512, count: 512);

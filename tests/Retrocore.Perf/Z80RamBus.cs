@@ -8,7 +8,7 @@ namespace Retrocore.Perf;
 ///  Flat RAM and an idle I/O space for Z80 and 8080 throughput measurements.
 /// </summary>
 /// <param name="memory">The 64 KiB backing store.</param>
-internal readonly struct Z80RamBus(byte[] memory) : IProcessorBus, IIoBus
+internal readonly struct Z80RamBus(byte[] memory) : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     /// <summary>
     ///  Gets the memory.

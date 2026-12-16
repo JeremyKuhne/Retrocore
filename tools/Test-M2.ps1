@@ -16,7 +16,7 @@ $root = Split-Path $PSScriptRoot
 Push-Location $root
 try {
     & .\tools\Build-IIeSample.ps1
-    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~DebugCallStackTests|FullyQualifiedName~Slot7RomTests' --verbosity minimal -warnaserror
+    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~DebugCallStackTests|FullyQualifiedName~BlockControllerRomTests' --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'Video, beam or related IIe tests failed.' }
     dotnet build .\src\Retrocore.Debug\Retrocore.Debug.csproj -c Release --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'DAP host build failed.' }

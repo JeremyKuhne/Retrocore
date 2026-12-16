@@ -44,6 +44,17 @@ internal sealed class DefinitionHandler
         }
 
         string path = LanguageHost.PathOf(request.TextDocument.Uri);
+        if (AlsoCitations.SourceAt(_workspace, path, request.Position) is { Source.Path: { } bibliography } cited)
+        {
+            LspLocation row = new()
+            {
+                Uri = DocumentUri.FromFileSystemPath(bibliography),
+                Range = new LspRange(cited.Source.Line, 0, cited.Source.Line, 0)
+            };
+
+            return Task.FromResult<IEnumerable<LspLocation>>([row]);
+        }
+
         IReadOnlyList<SymbolSite> sites = LanguageHost.SitesAt(_workspace, path, request.Position);
         return Task.FromResult(sites.Select(site => new LspLocation
         {

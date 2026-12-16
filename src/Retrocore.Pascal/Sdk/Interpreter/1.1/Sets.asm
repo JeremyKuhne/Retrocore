@@ -66,17 +66,17 @@ WORD_BIT_MASK = $0F
 ;; Also: FIXSET (WK11)
 .proc PopSetOperands
 
-;; The return address, less 1, as JSR pushed it.
-Return = Work4
+    ;; The return address, less 1, as JSR pushed it.
+    Return = Work4
 
-;; The top set's size in bytes.
-TopSize = Procedure
+    ;; The top set's size in bytes.
+    TopSize = Procedure
 
-;; The stack index of the lower set's length word.
-LowerLength = Mark
+    ;; The stack index of the lower set's length word.
+    LowerLength = Mark
 
-;; The stack index of the lower set's first byte.
-LowerSet = Pointer
+    ;; The stack index of the lower set's first byte.
+    LowerSet = Pointer
 
     ; Pull the return address.
     pla
@@ -110,7 +110,7 @@ LowerSet = Pointer
     inc Return
     bne Jump
     inc Return+1
-Jump:
+    Jump:
     jmp (Return)
 .endproc
 
@@ -121,8 +121,8 @@ Jump:
 ;; Also: INT (A2POSRM, UCSD20, WK11)
 .proc SetIntersection
 
-;; How many of the lower set's bytes are past the top set's, which become 0.
-Excess = Dictionary
+    ;; How many of the lower set's bytes are past the top set's, which become 0.
+    Excess = Dictionary
 
     jsr PopSetOperands
 
@@ -137,13 +137,13 @@ Excess = Dictionary
     adc PopSetOperands::TopSize
     tax
     lda #0
-SetExcess:
+    SetExcess:
     sta Excess
 
     ; AND the top set's bytes into the lower set's.
     cpx #0
     beq ClearExcess
-AndByte:
+    AndByte:
     pla
     and Stack,y
     sta Stack,y
@@ -152,19 +152,19 @@ AndByte:
     bne AndByte
 
     ; Clear the lower set's bytes past the top set's.
-ClearExcess:
+    ClearExcess:
     ldx Excess
     beq Done
     bmi Done
     lda #0
-ClearByte:
+    ClearByte:
     sta Stack,y
     iny
     dex
     bne ClearByte
 
     ; Drop the rest of the top set, leaving the lower set and its length.
-Done:
+    Done:
     ldx PopSetOperands::LowerLength
     dex
     txs
@@ -182,10 +182,10 @@ Done:
     cmp PopSetOperands::TopSize
     bpl Clear
     tax
-Clear:
+    Clear:
     cpx #0
     beq Done
-ClearBits:
+    ClearBits:
     pla
     eor #$FF
     and Stack,y
@@ -195,7 +195,7 @@ ClearBits:
     bne ClearBits
 
     ; Drop the rest of the top set, leaving the lower set and its length.
-Done:
+    Done:
     ldx PopSetOperands::LowerLength
     dex
     txs
@@ -206,11 +206,11 @@ Done:
 ;; Also: UNI (A2POSRM, UCSD20, WK11)
 .proc SetUnion
 
-;; The lower set's size in bytes, when it is the shorter.
-LowerSize = Buffer
+    ;; The lower set's size in bytes, when it is the shorter.
+    LowerSize = Buffer
 
-;; A count of bytes.
-Count = ProcedureNumber
+    ;; A count of bytes.
+    Count = ProcedureNumber
 
     jsr PopSetOperands
 
@@ -222,7 +222,7 @@ Count = ProcedureNumber
     ldx PopSetOperands::TopSize
     cpx #0
     beq Done
-OrIntoLower:
+    OrIntoLower:
     pla
     ora Stack,y
     sta Stack,y
@@ -231,19 +231,19 @@ OrIntoLower:
     bne OrIntoLower
 
     ; Drop the rest of the top set, leaving the lower set and its length.
-Done:
+    Done:
     ldx PopSetOperands::LowerLength
     dex
     txs
     jmp Fetch::Skip1
 
     ; Yes: OR the lower set's bytes into the top set's.
-TopLonger:
+    TopLonger:
     sta LowerSize
     cmp #0
     bne OrIntoTop
     beq MoveTop
-OrIntoTop:
+    OrIntoTop:
     tsx
     inx
     ldy PopSetOperands::LowerSet
@@ -251,7 +251,7 @@ OrIntoTop:
     sta Count
     lda LowerSize+1
     sta Count+1
-OrByte:
+    OrByte:
     lda Stack,y
     ora Stack,x
     sta Stack,x
@@ -261,7 +261,7 @@ OrByte:
     bne OrByte
 
     ; Move the top set up, last byte first, to end where the lower set ended.
-MoveTop:
+    MoveTop:
     lda PopSetOperands::LowerSet
     clc
     adc LowerSize
@@ -273,7 +273,7 @@ MoveTop:
     sta Count+1
     ldy PopSetOperands::LowerLength
     dey
-MoveByte:
+    MoveByte:
     lda Stack,y
     sta Stack,x
     dey
@@ -296,14 +296,14 @@ MoveByte:
 ;; Also: ADJ (A2POSRM, UCSD20, WK11)
 .proc AdjustSet
 
-;; The set's size in bytes.
-SetSize = Result+2
+    ;; The set's size in bytes.
+    SetSize = Result+2
 
-;; The size it must have, in bytes.
-WantedSize = Result+4
+    ;; The size it must have, in bytes.
+    WantedSize = Result+4
 
-;; How many bytes of zeros it needs.
-Extra = Work1
+    ;; How many bytes of zeros it needs.
+    Extra = Work1
 
     ; Read the wanted size, and pop the set's size, as bytes. Are they the same?
     ldy #1
@@ -322,7 +322,7 @@ Extra = Work1
     jmp Fetch::Skip2
 
     ; Too long: move the first bytes it keeps up, last byte first, to end where the set ended.
-Change:
+    Change:
     bmi Extend
     tsx
     txa
@@ -333,7 +333,7 @@ Change:
     clc
     adc SetSize
     tax
-MoveUp:
+    MoveUp:
     lda Stack,y
     sta Stack,x
     dey
@@ -345,7 +345,7 @@ MoveUp:
 
     ; Too short: an empty set only needs room for the zeros. X would be 0 only if the stack had wrapped, so the
     ; BNE always branches.
-Extend:
+    Extend:
     lda WantedSize
     sec
     sbc SetSize
@@ -362,7 +362,7 @@ Extend:
     bne Zeros
 
     ; Make room for the zeros, and move the set's bytes down into it, first byte first.
-MoveDown:
+    MoveDown:
     tsx
     txa
     tay
@@ -372,7 +372,7 @@ MoveDown:
     tax
     txs
     inx
-MoveByte:
+    MoveByte:
     lda Stack,y
     sta Stack,x
     iny
@@ -381,10 +381,10 @@ MoveByte:
     bne MoveByte
 
     ; Add the zeros after the set's bytes.
-Zeros:
+    Zeros:
     ldy Extra
     lda #0
-StoreZero:
+    StoreZero:
     sta Stack,x
     inx
     dey
@@ -396,21 +396,21 @@ StoreZero:
 ;; Also: INN (A2POSRM, UCSD20, WK11)
 .proc InSet
 
-;; The set's size in bytes.
-SetSize = Result+2
+    ;; The set's size in bytes.
+    SetSize = Result+2
 
-;; The element.
-Element = Procedure
+    ;; The element.
+    Element = Procedure
 
-;; The stack pointer once the set and the element are popped.
-;; Also: SPTEMP (WK11)
-SavedStack = Scratch
+    ;; The stack pointer once the set and the element are popped.
+    ;; Also: SPTEMP (WK11)
+    SavedStack = Scratch
 
-;; The element's byte in the set.
-ByteIndex = Pointer
+    ;; The element's byte in the set.
+    ByteIndex = Pointer
 
-;; The element's bit in its byte.
-BitIndex = Pointer+1
+    ;; The element's bit in its byte.
+    BitIndex = Pointer+1
 
     ; Pop the set's size, as bytes, and read the element past the set.
     pla
@@ -471,7 +471,7 @@ BitIndex = Pointer+1
     jmp Fetch::Skip1
 
     ; Drop the set and the element, and push false.
-NotIn:
+    NotIn:
     ldx SavedStack
     txs
     lda #BOOLEAN_FALSE
@@ -501,8 +501,8 @@ BitMasks:
 ;; Also: SGS (A2POSRM, UCSD20, WK11)
 .proc SingletonSet
 
-;; The element.
-Element = Result
+    ;; The element.
+    Element = Result
 
     ; Push the element as both bounds.
     pla
@@ -525,29 +525,29 @@ Element = Result
 ;; Also: SRS (A2POSRM, UCSD20, WK11)
 .proc SubrangeSet
 
-;; The upper bound, which was on top.
-Upper = Buffer
+    ;; The upper bound, which was on top.
+    Upper = Buffer
 
-;; The lower bound.
-Lower = Procedure
+    ;; The lower bound.
+    Lower = Procedure
 
-;; The upper bound less the lower, for its sign.
-Span = Mark
+    ;; The upper bound less the lower, for its sign.
+    Span = Mark
 
-;; The lower bound's word in the set.
-LowerWord = Pointer
+    ;; The lower bound's word in the set.
+    LowerWord = Pointer
 
-;; The lower bound's bit in its word, times 2, to index <HighMasks>.
-LowerBit = Pointer+1
+    ;; The lower bound's bit in its word, times 2, to index <HighMasks>.
+    LowerBit = Pointer+1
 
-;; The upper bound's word in the set.
-UpperWord = Pointer2
+    ;; The upper bound's word in the set.
+    UpperWord = Pointer2
 
-;; The upper bound's bit in its word, times 2, to index <LowMasks>.
-UpperBit = Pointer2+1
+    ;; The upper bound's bit in its word, times 2, to index <LowMasks>.
+    UpperBit = Pointer2+1
 
-;; The word being pushed.
-Bits = ProcedureNumber
+    ;; The word being pushed.
+    Bits = ProcedureNumber
 
     ; Pop the bounds. The lower must not be negative, and the upper not above 511.
     pla
@@ -561,14 +561,14 @@ Bits = ProcedureNumber
     lda Lower+1
     bpl CheckUpper
     jmp OutOfRange
-CheckUpper:
+    CheckUpper:
     lda Upper+1
     and #SET_ELEMENT_HIGH_MASK
     beq CheckOrder
     jmp OutOfRange
 
     ; If the lower is the greater, the set is empty.
-CheckOrder:
+    CheckOrder:
     sec
     lda Upper
     sbc Lower
@@ -581,14 +581,14 @@ CheckOrder:
     jmp Empty
 
     ; Find the lower bound's word and bit.
-FindLower:
+    FindLower:
     lda Lower
     and #WORD_BIT_MASK
     asl a
     sta LowerBit
     lda Lower
     ldx #4
-ShiftLower:
+    ShiftLower:
     ror Lower+1
     ror a
     dex
@@ -602,7 +602,7 @@ ShiftLower:
     sta UpperBit
     lda Upper
     ldx #4
-ShiftUpper:
+    ShiftUpper:
     ror Upper+1
     ror a
     dex
@@ -631,17 +631,17 @@ ShiftUpper:
     sta Bits
     sta Bits+1
     bne CountWord
-PushFull:
+    PushFull:
     lda Bits+1
     pha
     lda Bits
     pha
-CountWord:
+    CountWord:
     dex
     bne PushFull
 
     ; Push the lower bound's word, without the bits below the lower bound.
-PushLowerWord:
+    PushLowerWord:
     lda Bits
     ldy LowerBit
     and HighMasks,y
@@ -660,7 +660,7 @@ PushLowerWord:
     sta Bits+1
     ldx LowerWord
     beq PushLength
-PushEmpty:
+    PushEmpty:
     lda Bits+1
     pha
     lda Bits
@@ -669,7 +669,7 @@ PushEmpty:
     bne PushEmpty
 
     ; Push the length: up to the upper bound's word.
-PushLength:
+    PushLength:
     lda #0
     pha
     clc
@@ -679,13 +679,13 @@ PushLength:
     jmp Fetch::Skip1
 
     ; Push the empty set: a length of 0.
-Empty:
+    Empty:
     lda #0
     pha
     pha
     jmp Fetch::Skip1
 
-OutOfRange:
+    OutOfRange:
     lda #0
     pha
     pha

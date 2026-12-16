@@ -8,7 +8,7 @@ using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags
 using Outcome = (
     Retrocore.Cpu.M6502.ProcessorRegisters Registers,
     System.Collections.Generic.List<(ushort Address, byte Value, Retrocore.Cpu.BusOperation Operation)> Accesses,
-    Retrocore.Cpu.ProcessorExecutionStatus Status);
+    Retrocore.Cpu.StepStop Stop);
 
 namespace Retrocore.Tests;
 
@@ -342,8 +342,8 @@ public class InstructionEffectsTests
     public void M6502EffectsMatchExecution(ProcessorVariant variant)
     {
         InstructionSet set = M6502Isa.Get(variant);
-        RecordingBus bus = new();
-        Processor<RecordingBus> cpu = new(bus, variant);
+        RecordingBus<ushort, byte> bus = new();
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         ProcessorSnapshot baseline = cpu.CaptureState();
         Random random = new(6502 + (int)variant);
         byte[] template = new byte[65536];
@@ -424,7 +424,7 @@ public class InstructionEffectsTests
                         cycle[2].GetString() == "read" ? BusOperation.Read : BusOperation.Write));
                 }
 
-                Outcome outcome = (Registers(test.GetProperty("final")), accesses, ProcessorExecutionStatus.InstructionComplete);
+                Outcome outcome = (Registers(test.GetProperty("final")), accesses, StepStop.InstructionRetired);
                 int before = failures.Count;
                 CheckOutcome(effects, start, outcome, $"{directory}/{opcode:x2} case {index}", failures, ref observed);
                 if (failures.Count > before) { break; }
@@ -500,7 +500,7 @@ public class InstructionEffectsTests
             }
         }
 
-        if (outcome.Status == ProcessorExecutionStatus.InstructionComplete && (effects.Pushed | effects.Pulled) != 0)
+        if (outcome.Stop == StepStop.InstructionRetired && (effects.Pushed | effects.Pulled) != 0)
         {
             int stackWrites = 0;
             foreach ((ushort address, _, BusOperation operation) in outcome.Accesses)
@@ -519,8 +519,8 @@ public class InstructionEffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        Processor<RecordingBus> cpu,
-        RecordingBus bus,
+        Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         ProcessorSnapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -613,7 +613,7 @@ public class InstructionEffectsTests
             || expected.Y != actual.Y
             || expected.StackPointer != actual.StackPointer
             || expected.Status != actual.Status
-            || first.Status != second.Status
+            || first.Stop != second.Stop
             || first.Accesses.Count != second.Accesses.Count)
         {
             return false;
@@ -627,7 +627,7 @@ public class InstructionEffectsTests
         return true;
     }
 
-    private static Outcome Run(Processor<RecordingBus> cpu, RecordingBus bus, ProcessorSnapshot baseline, byte[] template, ProcessorRegisters start)
+    private static Outcome Run(Processor<RecordingBus<ushort, byte>> cpu, RecordingBus<ushort, byte> bus, ProcessorSnapshot baseline, byte[] template, ProcessorRegisters start)
     {
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();
@@ -639,7 +639,7 @@ public class InstructionEffectsTests
             if (operation == BusOperation.Write) { bus.Memory[address] = template[address]; }
         }
 
-        return (cpu.Registers, accesses, result.Status);
+        return (cpu.Registers, accesses, result.Stop);
     }
 
     private static IEnumerable<(int Register, byte Before, byte After)> RegisterPairs(ProcessorRegisters before, ProcessorRegisters after) =>

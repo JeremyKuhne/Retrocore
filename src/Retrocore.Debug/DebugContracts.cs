@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Retrocore.Debug;
 
@@ -12,19 +14,22 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A call is the JSR to a documented routine; it returns when the PC reaches the JSR's address + 3 with the
-///   stack back at its depth, as for call cycle counts. A stack reset abandons the calls it discards.
+///   A call is the JSR (or the 68000's BSR) to a documented routine; it returns when the PC reaches the address after
+///   the call with the stack back at its depth, as for call cycle counts. A stack reset abandons the calls it
+///   discards. Addresses are the CPU's, up to the 68000's 24 bits.
 ///  </para>
 /// </remarks>
-internal sealed class DebugContracts
+internal sealed partial class DebugContracts
 {
     private const int MaximumPending = 256;
 
-    private readonly Func<ushort, DebugContract?> _lookup;
+    private readonly Func<uint, DebugContract?> _lookup;
+    private readonly uint _addressMask;
     private readonly bool _checkChanges;
     private readonly DebugRegisters _registers;
     private readonly IReadOnlyList<string> _used;
-    private readonly List<(DebugContract Contract, ushort Return, int Stack, DebugFrame Registers, byte[] Memory)> _pending = [];
+    private readonly List<(DebugContract Contract, uint Return, int Stack, DebugFrame Registers, byte[] Memory)>
+        _pending = [];
 
     /// <summary>
     ///  Creates the checker.
@@ -33,8 +38,15 @@ internal sealed class DebugContracts
     /// <param name="checkChanges">Whether to report registers changed that <c>Uses:</c> does not list.</param>
     /// <param name="registers">The CPU's registers and flags by name.</param>
     /// <param name="used">The registers <c>Uses:</c> accounts for.</param>
-    internal DebugContracts(Func<ushort, DebugContract?> lookup, bool checkChanges, DebugRegisters registers, IReadOnlyList<string> used)
+    /// <param name="addressMask">The CPU's addresses: $FFFF, or $FFFFFF for the 68000.</param>
+    internal DebugContracts(
+        Func<uint, DebugContract?> lookup,
+        bool checkChanges,
+        DebugRegisters registers,
+        IReadOnlyList<string> used,
+        uint addressMask = 0xFFFF)
     {
+        _addressMask = addressMask;
         _registers = registers;
         _used = used;
         _lookup = lookup;
@@ -62,15 +74,18 @@ internal sealed class DebugContracts
     /// <param name="call">The call the instruction makes, or null.</param>
     /// <param name="peek">Reads memory without side effects.</param>
     /// <returns>The broken promises of a call that returned here, or none.</returns>
-    internal IReadOnlyList<string> Observe(in DebugFrame registers, (ushort Target, int Length)? call, Func<ushort, byte> peek)
+    internal IReadOnlyList<string> Observe(
+        in DebugFrame registers,
+        (uint Target, int Length)? call,
+        Func<uint, byte> peek)
     {
         // Most instructions return no call, so they share the empty list rather than each allocating one.
         IReadOnlyList<string> broken = [];
-        ushort pc = registers.ProgramCounter;
+        uint pc = registers.ProgramCounter & _addressMask;
         int stack = registers.StackPointer;
         while (_pending.Count != 0 && stack >= _pending[^1].Stack)
         {
-            (DebugContract contract, ushort returnAddress, int callStack, DebugFrame entry, byte[] memory) = _pending[^1];
+            (DebugContract contract, uint returnAddress, int callStack, DebugFrame entry, byte[] memory) = _pending[^1];
             _pending.RemoveAt(_pending.Count - 1);
             if (stack == callStack && pc == returnAddress)
             {
@@ -81,15 +96,18 @@ internal sealed class DebugContracts
 
         if (call is ({ } target, int callLength) && _pending.Count < MaximumPending)
         {
-            if (_lookup(target) is { } contract)
+            if (_lookup(target & _addressMask) is { } contract)
             {
                 List<byte> memory = [];
-                foreach ((_, ushort address, int length) in contract.Memory)
+                foreach ((_, uint address, int length) in contract.Memory)
                 {
-                    for (int offset = 0; offset < length; offset++) { memory.Add(peek((ushort)(address + offset))); }
+                    for (int offset = 0; offset < length; offset++)
+                    {
+                        memory.Add(peek((uint)((address + offset) & _addressMask)));
+                    }
                 }
 
-                _pending.Add((contract, (ushort)(pc + callLength), stack, registers, [.. memory]));
+                _pending.Add((contract, (uint)((pc + callLength) & _addressMask), stack, registers, [.. memory]));
             }
         }
 
@@ -102,7 +120,7 @@ internal sealed class DebugContracts
         in DebugFrame entry,
         in DebugFrame exit,
         byte[] memory,
-        Func<ushort, byte> peek)
+        Func<uint, byte> peek)
     {
         List<string>? broken = null;
         void Report(string item, long before, long after) =>
@@ -117,11 +135,11 @@ internal sealed class DebugContracts
         }
 
         int offset = 0;
-        foreach ((string name, ushort address, int length) in contract.Memory)
+        foreach ((string name, uint address, int length) in contract.Memory)
         {
             for (int index = 0; index < length; index++)
             {
-                byte now = peek((ushort)(address + index));
+                byte now = peek((uint)((address + index) & _addressMask));
                 if (now != memory[offset + index])
                 {
                     Report(length == 1 ? name : $"{name}+{index}", memory[offset + index], now);
@@ -161,27 +179,30 @@ internal sealed class DebugContracts
     ///  The module's value of a symbol, or null when it does not define it, for sections under conditions such as
     ///  <c>MODEL = 1</c>.
     /// </param>
+    /// <param name="addressMask">The CPU's addresses: $FFFF, or $FFFFFF for the 68000.</param>
     /// <returns>Contracts by routine and entry address.</returns>
-    internal static Dictionary<ushort, DebugContract> Build(
+    internal static Dictionary<uint, DebugContract> Build(
         DocumentationResolver resolver,
         string model,
         DebugRegisters registers,
-        Func<string, long?>? symbol = null)
+        Func<string, long?>? symbol = null,
+        uint addressMask = 0xFFFF)
     {
-        Dictionary<ushort, DebugContract> contracts = [];
+        Dictionary<uint, DebugContract> contracts = [];
+        uint At(long value) => (uint)value & addressMask;
         DocumentationSet set = resolver.Current;
 
         // Each routine's contract at its start first, then entries' keeps clauses, then other entries' contracts,
         // each where nothing came before, in source order.
-        List<(ushort At, DebugContract Contract)> entered = [];
-        List<(ushort At, DebugContract Contract)> plain = [];
+        List<(uint At, DebugContract Contract)> entered = [];
+        List<(uint At, DebugContract Contract)> plain = [];
         foreach (DocumentationTopic documented in set.Topics)
         {
             if (documented.Kind != DocumentationKind.Routine || documented.Value is not { } value) { continue; }
             DocumentationTopic topic = resolver.Effective(documented);
             bool Applies(DocumentationSection section) => DocumentationResolver.Applies(section.Condition, model, symbol);
 
-            (List<string> kept, List<(string, ushort, int)> memory) = Kept(
+            (List<string> kept, List<(string, uint, int)> memory) = Kept(
                 topic.SectionsNamed("Keeps").Where(Applies).SelectMany(section => section.Items).Select(WithoutNote));
 
             HashSet<string>? changes = null;
@@ -189,32 +210,33 @@ internal sealed class DebugContracts
             {
                 changes = [with(StringComparer.OrdinalIgnoreCase)];
                 IEnumerable<string> uses = topic.SectionsNamed("Uses").Where(Applies).SelectMany(section => section.Items).Select(WithoutNote);
-                changes.UnionWith(uses);
+                changes.UnionWith(uses.SelectMany(Each));
                 foreach (DocumentationEntry entry in topic.SectionsNamed("Out").Where(Applies).SelectMany(section => section.Entries))
                 {
-                    changes.UnionWith(entry.Name.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries).Select(part => part.Trim()));
+                    string[] parts = entry.Name.Split(['/', ','], StringSplitOptions.RemoveEmptyEntries);
+                    changes.UnionWith(parts.Select(part => part.Trim()).SelectMany(Each));
                 }
             }
 
             // An Entry: whose meaning ends in "; keeps ..." promises that instead, and no Uses:, at a call there,
             // unless the label is a routine of its own with a contract; a label at the same address takes the clause
             // too.
-            Dictionary<ushort, IReadOnlyList<string>> clauses = [];
+            Dictionary<uint, IReadOnlyList<string>> clauses = [];
             foreach (DocumentationEntry entry in topic.SectionsNamed("Entry").Where(Applies).SelectMany(section => section.Entries))
             {
                 string label = set.EntrySymbol(documented, entry.Name);
                 if (entry.Keeps is { } keeps
                     && set.Symbols.TryGetValue(label, out long at)
-                    && (ushort)at != (ushort)value
+                    && At(at) != At(value)
                     && !(set.Find(label) is { } found && resolver.Effective(found).HasContract(Applies)))
                 {
-                    clauses.TryAdd((ushort)at, keeps);
+                    clauses.TryAdd(At(at), keeps);
                 }
             }
 
-            foreach ((ushort at, IReadOnlyList<string> keeps) in clauses)
+            foreach ((uint at, IReadOnlyList<string> keeps) in clauses)
             {
-                (List<string> entryKept, List<(string, ushort, int)> entryMemory) = Kept(keeps);
+                (List<string> entryKept, List<(string, uint, int)> entryMemory) = Kept(keeps);
                 entered.Add((at, new(topic.Name, entryKept, entryMemory, Changes: null)));
             }
 
@@ -224,25 +246,25 @@ internal sealed class DebugContracts
             if (topic.HasContract(Applies))
             {
                 routine = new(topic.Name, kept, memory, changes);
-                contracts.TryAdd((ushort)value, routine);
+                contracts.TryAdd(At(value), routine);
             }
 
             foreach (string label in topic.EntryLabels.Select(entry => set.EntrySymbol(documented, entry)))
             {
                 if (routine is not null
                     && set.Symbols.TryGetValue(label, out long entry)
-                    && (ushort)entry != (ushort)value
-                    && !clauses.ContainsKey((ushort)entry)
+                    && At(entry) != At(value)
+                    && !clauses.ContainsKey(At(entry))
                     && set.Find(label) is null)
                 {
-                    plain.Add(((ushort)entry, routine));
+                    plain.Add((At(entry), routine));
                 }
             }
         }
 
         // A clause that keeps nothing holds its address, so no other contract is checked there, but checks nothing.
-        foreach ((ushort at, DebugContract contract) in entered.Concat(plain)) { contracts.TryAdd(at, contract); }
-        foreach ((ushort at, DebugContract contract) in contracts.ToArray())
+        foreach ((uint at, DebugContract contract) in entered.Concat(plain)) { contracts.TryAdd(at, contract); }
+        foreach ((uint at, DebugContract contract) in contracts.ToArray())
         {
             if (contract.Registers.Count == 0 && contract.Memory.Count == 0 && contract.Changes is null)
             {
@@ -253,10 +275,10 @@ internal sealed class DebugContracts
         return contracts;
 
         // The registers, flags and memory a Keeps: list names.
-        (List<string> Kept, List<(string, ushort, int)> Memory) Kept(IEnumerable<string> items)
+        (List<string> Kept, List<(string, uint, int)> Memory) Kept(IEnumerable<string> items)
         {
             List<string> kept = [];
-            List<(string, ushort, int)> memory = [];
+            List<(string, uint, int)> memory = [];
             foreach (string item in items)
             {
                 string upper = item.ToUpperInvariant();
@@ -265,7 +287,12 @@ internal sealed class DebugContracts
                     // Registers read in capitals; flags keep their words, as in "kept carry".
                     kept.Add(registers.IndexOf(item) >= 0 ? upper : item.ToLowerInvariant());
                 }
-                else if (Memory(set, item) is { } location)
+                else if (RegisterRange(upper) is { } range && range.All(registers.Knows))
+                {
+                    // A 68000 range of registers, such as d0-d2, keeps each.
+                    kept.AddRange(range);
+                }
+                else if (Memory(set, item, addressMask) is { } location)
                 {
                     memory.Add((item, location.Address, location.Length));
                 }
@@ -284,13 +311,31 @@ internal sealed class DebugContracts
         return note > 0 && item.EndsWith(')') ? item[..note] : item;
     }
 
-    private static (ushort Address, int Length)? Memory(DocumentationSet set, string item)
+    private static (uint Address, int Length)? Memory(DocumentationSet set, string item, uint addressMask)
     {
         string[] range = item.Split("..");
         if (Address(set, range[0]) is not { } start) { return null; }
-        if (range.Length == 1) { return ((ushort)start, 1); }
-        return Address(set, range[1]) is { } end && end >= start ? ((ushort)start, (int)(end - start + 1)) : null;
+        if (range.Length == 1) { return ((uint)start & addressMask, 1); }
+        if (Address(set, range[1]) is not { } end || end < start) { return null; }
+        return ((uint)start & addressMask, (int)(end - start + 1));
     }
+
+    // A Uses: or Out: name, or each register of a range such as d0-d2 in it.
+    private static IEnumerable<string> Each(string name) => RegisterRange(name.ToUpperInvariant()) ?? [name];
+
+    // The registers a range such as D0-D2 or A1-A4 names, in capitals, or null when the item is no such range.
+    private static List<string>? RegisterRange(string item)
+    {
+        Match match = RangePattern().Match(item);
+        if (!match.Success) { return null; }
+        string bank = match.Groups["bank"].Value;
+        int first = int.Parse(match.Groups["first"].Value, CultureInfo.InvariantCulture);
+        int last = int.Parse(match.Groups["last"].Value, CultureInfo.InvariantCulture);
+        return first < last ? [.. Enumerable.Range(first, last - first + 1).Select(number => $"{bank}{number}")] : null;
+    }
+
+    [GeneratedRegex(@"^(?<bank>[A-Z]+)(?<first>[0-9])-\k<bank>(?<last>[0-9])$")]
+    private static partial Regex RangePattern();
 
     private static long? Address(DocumentationSet set, string text)
     {

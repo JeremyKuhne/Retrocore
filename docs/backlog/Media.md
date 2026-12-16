@@ -8,7 +8,7 @@ it.
 
 | Type | For |
 | --- | --- |
-| `IBlockDevice`, `MemoryBlockDevice` | The Apple II's slot-7 ProDOS block device. |
+| `IBlockDevice`, `MemoryBlockDevice` | The Apple II's slot 7 ProDOS block device, the Retrocore Block Controller. |
 | `WozDisk`, `DiskTrack`, `DiskBitWriter`, `SectorDiskConverter` | Disk II bit-level tracks, from WOZ or from DOS-order, ProDOS-order and 13-sector (`.d13`) sector images. |
 | `DosDisk`, `DosFile`, `DosFileType` | Building bootable DOS 3.3 and 3.2 disk images and files. |
 | `FloppyDisk`, `FloppySector`, `Jv1Format`, `Jv3Format` | Model I floppies as sectors with their IDs, density and marks. |
@@ -23,11 +23,10 @@ Three layers, each usable without the ones above it:
 
 1. **Images.** A format reads and writes a container: WOZ, 2MG, DSK/DO/PO, NIB, JV1, JV3, DMK, IMD, CAS, WAV. Formats
    are found by content first and extension second, report what they could not represent, and keep unknown chunks so
-   a round trip loses nothing. Teledisk (`.td0`) is still to read: MAME's software list provides TRSDOS-II 4.2 for
-   the TRS-80 Model 16 only as a single Teledisk image (see [the Model II's DOSes](Trs80Model3AndModel2.md#stages),
-   stage 2). Its sectors may be run-length encoded, and an image whose signature is `td` rather than `TD` is packed
-   whole with Teledisk's "advanced compression", LZSS with adaptive Huffman coding, as the TRSDOS-II image is
-   (version 2.1). Reading is enough, as images it reads can be saved as IMD.
+   a round trip loses nothing. Teledisk (`.td0`) is read, not written (`TelediskFormat`): normal images and those
+   packed with Teledisk 2's "advanced compression" (`td`, LZSS with adaptive Huffman coding, `TelediskLzhuf`), with
+   every CRC checked; a disk read from one saves as another format, such as IMD. Still open: Teledisk 1.x's
+   compression, another scheme, which no image here uses; and the TRS-80 drives alone take Teledisk, not the Kaypro's.
 2. **Physical media.** What a drive sees:
    - flux or bit tracks (`DiskTrack`);
    - sectored tracks with IDs, density, deleted marks and errors (`FloppyDisk`);
@@ -72,7 +71,7 @@ All four share one model and differ only in presentation:
 - **VS Code view.** A tree of mounted and workspace images beside the debugger. You can open a BASIC file as
   detokenized text, drag a file in or out, and mount an image into the running machine's slot.
 - **Avalonia app.** A desktop browser for people who do not use VS Code: open, browse, extract, add and
-  convert, sharing AppleSharp's packaging.
+  convert, sharing Retrocore Desktop's packaging.
 
 ## Order of work
 

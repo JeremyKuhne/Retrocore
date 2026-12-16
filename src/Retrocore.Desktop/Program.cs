@@ -3,14 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Retrocore.Hosting;
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Retrocore.Debug;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Starts Retrocore Desktop: <c>retrocore-desktop [--machine json] [--smoke-seconds n]</c>.
+///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--smoke-seconds n]</c>.
 /// </summary>
 internal static class Program
 {
@@ -18,8 +18,10 @@ internal static class Program
     ///  Runs the app.
     /// </summary>
     /// <param name="args">
-    ///  <c>--machine</c>, a launch configuration as JSON (the Apple IIe by default), and <c>--smoke-seconds</c>, to run
-    ///  for that long, report and exit.
+    ///  A machine file to open, as the file association gives it; <c>--machine</c>, a launch configuration as JSON,
+    ///  started as a new quick start when no file is given or the file cannot be shown; and <c>--smoke-seconds</c>, to
+    ///  run for that long, report and exit. Without either, the machine shown last is shown, or a new quick start of the
+    ///  Apple IIe.
     /// </param>
     /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>
     [STAThread]
@@ -27,6 +29,7 @@ internal static class Program
     {
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
+        string? open = null;
         double? smokeSeconds = null;
         string? tour = null;
         string? tourDisk = null;
@@ -82,8 +85,11 @@ internal static class Program
                     zoom = level;
                     index++;
                     break;
+                case { } file when open is null && !file.StartsWith("--", StringComparison.Ordinal):
+                    open = file;
+                    break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [--machine json] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--tour folder [--tour-disk image]]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--tour folder [--tour-disk image]]");
                     return 1;
             }
         }
@@ -107,13 +113,21 @@ internal static class Program
             settings.Zoom = Math.Clamp(steps, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
         }
 
-        // The machine last shown, with its cards and media, unless the command line names one.
-        JsonObject? kept = named ? null : settings.Machine;
-        using MachineSession session = new(
-            kept ?? configuration,
-            kept is null ? null : settings.MachineState,
-            settings,
-            keep: !trial);
+        if (!trial) { FileAssociation.RegisterPublished(); }
+
+        // The media history's settings are the ones the hosts share, in settings.json, as VS Code keeps its own in step.
+        if (!trial && SharedSettings.Describe(RetrocorePlaces.Current.Settings)["media"]?["history"] is JsonObject history)
+        {
+            MediaHistory.Configure(history);
+        }
+
+        // A smoke run or tour shows the configuration, kept nowhere. Otherwise the machine is a machine file: the one the
+        // command line opens, a new quick start of the configuration it names, or the one shown last; the one shown
+        // before another is set aside with its journal, which is offered as the app starts until the person decides for
+        // what it keeps.
+        using MachineSession session = trial
+            ? new(configuration, settings)
+            : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
 
         if (speed is { } times) { session.Host.Speed = times; }
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(session, settings, smokeSeconds, tour is null ? null : (tour, tourDisk))).UsePlatformDetect();

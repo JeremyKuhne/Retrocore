@@ -81,14 +81,14 @@ RULE_NUMBER = $1F
     tax
 
     ; Count the keywords' last characters up to the top of the page.
-CountKeyword:
+    CountKeyword:
     lsr a
     eor #Syntax::ITEM_LAST
     ora (SyntaxPage),y
     cmp #SYNTAX_LAST_CHARACTER
     bcc NextPlace
     inx
-NextPlace:
+    NextPlace:
     iny
     bne CountKeyword
     pla
@@ -110,7 +110,7 @@ NextPlace:
     ldx TokenIndex
     beq TooLongError
     sta InputBuffer,x
-Done:
+    Done:
     rts
 .endproc
 
@@ -124,12 +124,12 @@ Done:
 .proc CharacterItem
     ldx TextIndex
 
-;; Continues a keyword, with X already at the last character matched.
-;; In: X = the index of the last character matched, Y = the item
-;; Also: NEXTKEYCHAR (UNKN)
-NextKeyCharacter:
+    ;; Continues a keyword, with X already at the last character matched.
+    ;; In: X = the index of the last character matched, Y = the item
+    ;; Also: NEXTKEYCHAR (UNKN)
+    NextKeyCharacter:
     lda #BLANK | $80
-SkipBlank:
+    SkipBlank:
     inx
     cmp InputBuffer,x
     bcs SkipBlank
@@ -145,11 +145,12 @@ SkipBlank:
     cmp #'Z' - 'A' + 1
     bcc CopyCharacter
 
-;; Tests for a digit: for $81 or $C1 the carry is set and A holds the character, so adding $4F leaves 0-9 for $B0-$B9.
-;;
-;; After a failed letter test, A holds the character plus $3F and carry is set, and the sum is never below 10 for a
-;; character with bit 7 set.
-IsDigit:
+    ;; Tests for a digit: for $81 or $C1 the carry is set and A holds the character, so adding $4F leaves 0-9 for
+    ;; $B0-$B9.
+    ;;
+    ;; After a failed letter test, A holds the character plus $3F and carry is set, and the sum is never below 10 for a
+    ;; character with bit 7 set.
+    IsDigit:
     adc #$100 - '0' - 1
     cmp #10
     bcc CopyCharacter
@@ -164,7 +165,7 @@ IsDigit:
     ldx SyntaxStackIndex
 
     ; The item before it: a call with bits 7-5 = 001 makes the rest of the rule optional.
-TryOptional:
+    TryOptional:
     iny
     lda (SyntaxPage),y
     and #CALL_KIND
@@ -178,7 +179,7 @@ TryOptional:
     sta TokenIndex
 
     ; Skip to the alternative's last item (bit 6 set).
-SkipAlternative:
+    SkipAlternative:
     dey
     lda (SyntaxPage),y
     asl a
@@ -259,7 +260,7 @@ SkipAlternative:
 .proc RepeatItem
     bne UpOne
     iny
-UpOne:
+    UpOne:
     iny
     ; Falls into MatchItem.
 .endproc
@@ -276,14 +277,14 @@ UpOne:
     bne NotError
     ldy #<Messages::SyntaxError                  ; $00: the SYNTAX error
 
-;; Reports the error whose message's offset is in Y, for the branches nearby.
-;; In: Y = the message's offset from <Messages::GreaterThan32767>
-;; Also: TOKERROR (UNKN)
-ToReportError:
+    ;; Reports the error whose message's offset is in Y, for the branches nearby.
+    ;; In: Y = the message's offset from <Messages::GreaterThan32767>
+    ;; Also: TOKERROR (UNKN)
+    ToReportError:
     jmp ReportError
 
     ; An item from $01 to $7F: $01 and $02 copy text; the rest go to RuleItem.
-NotError:
+    NotError:
     cmp #Syntax::ITEM_LINE_MATCHED
     bcs RuleItem
     lsr a                           ; carry set for $01: stop at a quote too
@@ -304,7 +305,7 @@ NotError:
     bcc NotQuote
     cmp #DOUBLE_QUOTE | $80
     beq NextItem
-NotQuote:
+    NotQuote:
     cmp #LINE_END_MARK
     beq NextItem
     stx TextIndex                   ; matched: it is consumed
@@ -330,10 +331,10 @@ NotQuote:
     dey
     ldx SyntaxStackIndex
 
-;; Goes on after the item at Y, with X already the frame.
-;; In: X = the frame, Y = the item just matched
-;; Also: NEXTITEMX (UNKN)
-WithFrame:
+    ;; Goes on after the item at Y, with X already the frame.
+    ;; In: X = the frame, Y = the item just matched
+    ;; Also: NEXTITEMX (UNKN)
+    WithFrame:
     lda (SyntaxPage),y
     dey
     asl a
@@ -349,8 +350,8 @@ WithFrame:
 ;; Errors: >32767 if the value does not fit in 15 bits
 ;; Also: RULEMATCHED (UNKN)
 .proc RuleMatched
-;; The bits of a digit's character that hold its value.
-DIGIT_VALUE = $0F
+    ;; The bits of a digit's character that hold its value.
+    DIGIT_VALUE = $0F
 
     ; Back to the calling item.
     ldy SyntaxStackHigh,x
@@ -372,14 +373,14 @@ DIGIT_VALUE = $0F
     clc
 
     ; Multiply by 10 by adding the value ten times to the next digit.
-NextDigit:
+    NextDigit:
     lda #10
     sta DigitCharacter
     ldx #0
     iny
     lda InputBuffer,y
     and #DIGIT_VALUE
-AddValue:
+    AddValue:
     adc DecimalNumber
     pha
     txa
@@ -404,8 +405,8 @@ AddValue:
     lda DecimalNumber+1
     bcs PutTokenAndNext             ; always: the CPY above set carry
 
-;; The >32767 error.
-TooBig:
+    ;; The >32767 error.
+    TooBig:
     ldy #<Messages::GreaterThan32767
     bpl MatchItem::ToReportError    ; always
 .endproc

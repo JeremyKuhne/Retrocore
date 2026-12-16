@@ -244,7 +244,7 @@ public class I8080AssemblerTests
         DisassemblyResult result = Disassembler.Analyze(new AnalysisProject(image, 0, I8080Isa.InstructionSet));
         result.Diagnostics.Where(diagnostic => diagnostic.IsError).Should().BeEmpty();
         ushort[] starts = [0x0000, 0x0003, 0x0006, 0x0007, 0x0008, 0x000B, 0x0010];
-        result.Instructions.Select(instruction => instruction.Address).Should().Contain(starts);
+        result.Instructions.Select(instruction => (ushort)instruction.Address).Should().Contain(starts);
         result.References.Should().Contain(reference => reference.Target == 0x0008 && reference.Kind == DisassemblyReferenceKind.Branch);
         result.References.Should().Contain(reference => reference.Target == 0x0010 && reference.Kind == DisassemblyReferenceKind.Call);
         result.References.Should().Contain(reference => reference.Target == 0x0020 && reference.Kind == DisassemblyReferenceKind.Write);
@@ -268,7 +268,7 @@ public class I8080AssemblerTests
         project.Calls.Add(0x0020, AnalysisCall.NoReturn);
 
         DisassemblyResult result = Disassembler.Analyze(project);
-        ushort[] addresses = [.. result.Instructions.Select(instruction => instruction.Address)];
+        ushort[] addresses = [.. result.Instructions.Select(instruction => (ushort)instruction.Address)];
         addresses.Should().Contain([0x0000, 0x0003, 0x0005, 0x0020], "CNZ falls through to MVI A,1 and the CALL");
         addresses.Should().NotContain(0x0008, "the unconditional CALL never returns");
     }
@@ -291,7 +291,7 @@ public class I8080AssemblerTests
 
         DisassemblyResult result = Disassembler.Analyze(project);
         result.Diagnostics.Where(diagnostic => diagnostic.IsError).Should().BeEmpty();
-        ushort[] addresses = [.. result.Instructions.Select(instruction => instruction.Address)];
+        ushort[] addresses = [.. result.Instructions.Select(instruction => (ushort)instruction.Address)];
         addresses.Should().Contain([0x0003, 0x0004, 0x0006], "RET when not taken, MVI A,1 past the inline byte when taken");
     }
 
@@ -310,7 +310,7 @@ public class I8080AssemblerTests
 
         DisassemblyResult i8085 = Disassembler.Analyze(new AnalysisProject(image, 0, I8080Isa.InstructionSet8085));
         i8085.References.Should().Contain(reference => reference.Target == 0x0040 && reference.Kind == DisassemblyReferenceKind.Call);
-        ushort[] traced = [.. i8085.Instructions.Select(instruction => instruction.Address)];
+        ushort[] traced = [.. i8085.Instructions.Select(instruction => (ushort)instruction.Address)];
         traced.Should().Contain([0x0001, 0x0024, 0x002C, 0x0034, 0x003C, 0x0040]);
 
         I8080Isa.InstructionSet.EntryPoints.Should().NotContain((ushort)0x0024);

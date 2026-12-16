@@ -21,7 +21,7 @@ namespace Retrocore.Machines.Altair;
 ///   front panel's high 8 switches.
 ///  </para>
 /// </remarks>
-public sealed class AltairBus : IProcessorBus, IIoBus
+public sealed class AltairBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     /// <summary>
     ///  The 88-2SIO's first port, as its address jumpers come.

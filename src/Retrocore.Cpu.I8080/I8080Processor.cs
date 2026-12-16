@@ -21,7 +21,7 @@ namespace Retrocore.Cpu.I8080;
 ///   memory. HOLD is not modelled.
 ///  </para>
 /// </remarks>
-public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIoBus
+public sealed partial class I8080Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a state that READY stretched; LastCycle reports it as no operation, stalled.
     private const BusOperation StalledActivity = (BusOperation)0xFF;
@@ -36,15 +36,15 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     /// <param name="variant">The CPU: the 8080 or the 8085.</param>
     /// <exception cref="ArgumentOutOfRangeException">The variant is undefined.</exception>
     /// <exception cref="ArgumentException">
-    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
     public I8080Processor(TBus bus, I8080Variant variant = I8080Variant.I8080)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
-                $"The 8080 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                $"The 8080 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus<ushort, byte>)}.",
                 nameof(bus));
         }
 
@@ -100,6 +100,9 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     ///  <c>POP PSW</c> does: on the 8080 bit 1 reads 1 and bits 3 and 5 read 0, and on the 8085 bit 3 reads 0.
     /// </summary>
     /// <exception cref="InvalidOperationException">An instruction is in progress.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  On the 8085, an interrupt mask above 7; on the 8080, which has neither, a nonzero mask or SOD.
+    /// </exception>
     public I8080Registers Registers
     {
         get => _state.Registers;
@@ -110,8 +113,33 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
                 throw new InvalidOperationException("Registers can only be replaced at an instruction boundary.");
             }
 
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value.InterruptMask, Is8085 ? (byte)7 : (byte)0, nameof(value));
+            if (!Is8085 && value.SerialOutput)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "The 8080 has no SOD output.");
+            }
+
             value.F = NormalizeFlags(value.F);
             _state.Registers = value;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the internal latch the next instruction sees, which no instruction names: whether the last
+    ///  instruction was <c>EI</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An instruction is in progress.</exception>
+    public I8080Latches Latches
+    {
+        get => new() { AfterEnable = _state.AfterEnable };
+        set
+        {
+            if (!IsInstructionBoundary)
+            {
+                throw new InvalidOperationException("Latches can only be replaced at an instruction boundary.");
+            }
+
+            _state.AfterEnable = value.AfterEnable;
         }
     }
 
@@ -157,9 +185,14 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
             || (_state.Operation == I8080Operation.Restart && _state.Cycle == I8080MachineCycle.Internal && _state.Step == 1);
 
     /// <summary>
-    ///  Gets whether <c>HLT</c> holds the processor until an interrupt or reset.
+    ///  Gets whether the processor waits in <c>HLT</c> (also <c>HALT</c>) for an interrupt or reset.
     /// </summary>
-    public bool IsHalted => _state.Halted;
+    public bool IsWaiting => _state.Halted;
+
+    /// <summary>
+    ///  Gets whether READY, low (<see cref="I8080Signals.Wait"/>), held the last state's access.
+    /// </summary>
+    public bool IsHeld => _state.Activity == StalledActivity;
 
     /// <summary>
     ///  Gets the elapsed states.
@@ -167,7 +200,8 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> while halted.
+    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in <c>HLT</c>. The 8080 never
+    ///  stops.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
 
@@ -179,15 +213,21 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
 
     /// <summary>
     ///  Resets the processor: PC clears, interrupts are disabled, and on the 8085 the RST 5.5, 6.5 and 7.5 masks
-    ///  are set, the RST 7.5 latch and SOD clear. Other registers keep their values. Any instruction in progress is
-    ///  abandoned.
+    ///  are set, the RST 7.5 latch and SOD clear. Other registers keep their values. Any instruction in progress, or
+    ///  a halt, is abandoned. It takes effect at once, with no sequence of cycles, so the next state fetches from 0.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="I8080Signals.Reset"/>) resets on its asserting edge; holding it doesn't hold the
+    ///   processor.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         ref I8080Registers r = ref _state.Registers;
         r.PC = 0;
         r.InterruptEnable = false;
-        r.AfterEnable = false;
+        _state.AfterEnable = false;
         r.InterruptMask = Is8085 ? (byte)7 : (byte)0;
         r.SerialOutput = false;
         _state.PendingTrap = false;
@@ -255,50 +295,61 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     }
 
     /// <summary>
-    ///  Finishes the current instruction, or runs one at a boundary, within a state limit. A halted processor returns
-    ///  at once unless an interrupt will end the halt.
+    ///  Finishes the current instruction or interrupt response, or runs one at a boundary, within a state limit. A
+    ///  processor waiting in <c>HLT</c> returns at once unless an interrupt will end the wait.
     /// </summary>
     /// <param name="maximumCycles">The most states to run.</param>
-    /// <returns>Why it stopped and the states it ran.</returns>
+    /// <returns>
+    ///  What reached the boundary (<see cref="StepStop.InstructionRetired"/> or
+    ///  <see cref="StepStop.InterruptEntered"/>, which includes the device's or the restart's opcode),
+    ///  <see cref="StepStop.Waiting"/>, or <see cref="StepStop.BudgetExhausted"/>; and the states it ran.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.CycleCount;
+        // Only the first state after a boundary tells a response from an RST, whose internal cycle looks the same.
+        bool fromBoundary = IsInstructionBoundary;
+        bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
             // A TRAP, RST 7.5 or RESET edge while halted must latch before deciding whether the CPU still waits.
             if (_state.Halted && _state.Signals != _state.PreviousSignals) { SampleSignals(); }
             if (_state.Halted && IsInstructionBoundary && !InterruptReady())
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = _state.CycleCount - start };
+                return new() { Stop = StepStop.Waiting, Cycles = _state.CycleCount - start };
             }
 
             StepCycle();
+            if (fromBoundary && index == 0) { tookInterrupt = IsTakingInterrupt; }
             if (IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = _state.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = _state.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _state.CycleCount - start };
     }
 
     /// <summary>
     ///  Runs exactly the requested states, including halted ones.
     /// </summary>
     /// <param name="cycleBudget">The states to run.</param>
-    /// <returns>The status and the states run.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> if it ends in <c>HLT</c>, otherwise <see cref="StepStop.BudgetExhausted"/>; and
+    ///  the states run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong index = 0; index < cycleBudget; index++) { StepCycle(); }
         return new()
         {
-            Status = _state.Halted ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.CycleBudgetExhausted,
+            Stop = _state.Halted ? StepStop.Waiting : StepStop.BudgetExhausted,
             Cycles = cycleBudget
         };
     }
@@ -318,7 +369,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     {
         if (_state.PendingTrap) { return true; }
         ref I8080Registers r = ref _state.Registers;
-        if (!r.InterruptEnable || r.AfterEnable) { return false; }
+        if (!r.InterruptEnable || _state.AfterEnable) { return false; }
         if ((_state.Signals & I8080Signals.InterruptRequest) != 0) { return true; }
         return Is8085 && PendingVector() != 0;
     }

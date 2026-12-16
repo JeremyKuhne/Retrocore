@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Tests;
@@ -106,8 +106,8 @@ public sealed class CardFirmwareSourceTests
         string source = Path.GetFullPath(Path.Join(s_inputs, "ProFile.rom.asm"));
         string[] lines = File.ReadAllLines(source);
         int line = Array.FindIndex(lines, Array.IndexOf(lines, ".proc ProFileDriver") + 1, IsCode) + 1;
-        List<ushort> entries = [.. debug.Modules.SelectMany(module => module.Entries(source, line))];
-        entries.Order().Should().Equal(Enumerable.Range(1, 7).Select(slot => (ushort)((0xC0 | slot) << 8 | (ProFileRom.ProFileDriver & 0xFF))));
+        List<uint> entries = [.. debug.Modules.SelectMany(module => module.Entries(source, line))];
+        entries.Order().Should().Equal(Enumerable.Range(1, 7).Select(slot => (uint)((0xC0 | slot) << 8 | (ProFileRom.ProFileDriver & 0xFF))));
     }
 
     private static bool MouseInSlotTwo(SourceMapModule module) =>

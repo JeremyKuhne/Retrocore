@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore PET BASIC through the debug adapter, from the SDK's sources, on BASIC 2, 1 and 4: a file launched on
-// the BASIC thread, stopping on its first statement; stepping statement by statement through colons; a breakpoint
-// inside a GOSUB, with the GOSUB's frame below it; the variables and the FOR loop in Microsoft's layout, which the
-// BASICs keep in different places; the program in memory read and written as text; an error with BASIC's message;
-// Step Into on SYS stopping in the machine code; and a statement started once though an interrupt returns to GONE.
+// Commodore PET BASIC through the debug adapter, on the ROMs the debug host chooses, on BASIC 2, 1 and 4: a file
+// launched on the BASIC thread, stopping on its first statement; stepping statement by statement through colons; a
+// breakpoint inside a GOSUB, with the GOSUB's frame below it; the variables and the FOR loop in Microsoft's layout,
+// which the BASICs keep in different places; the program in memory read and written as text; an error with BASIC's
+// message; Step Into on SYS stopping in the machine code; and a statement started once though an interrupt returns to
+// GONE.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -35,7 +36,7 @@ async function session(model) {
     const stopped = async reason => assert.equal((await event("stopped")).reason, reason);
     try {
         await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-        await request("launch", { machine: "pet", model, sdkRoms, basic: file, stopOnEntry: true, speed: "max" });
+        await request("launch", { machine: "pet", model, sdkRoms, diskUnits: [], basic: file, stopOnEntry: true, speed: "max" });
         await request("configurationDone");
 
         // The BASIC thread, stopped on the first statement, in the file's own line.

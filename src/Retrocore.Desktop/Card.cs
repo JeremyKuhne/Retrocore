@@ -61,7 +61,7 @@ internal sealed record Card(
             "Commodore's single drive on the serial bus; insert .d64 or .g64 disks",
             "add1541",
             Slots: ["serial8", "serial9", "serial10", "serial11"],
-            Machines: ["vic20"]),
+            Machines: ["vic20", "c64"]),
         new(
             "1540 disk drive",
             "The 1541's forerunner, timed for the VIC-20's serial bus alone; insert .d64 or .g64 disks",

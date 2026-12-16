@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -28,7 +29,7 @@ public class Z80CallStackTests
         memory.Set(0x7000, 0xCD, 0x00, 0x71);
         Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
         stack.Depth().Should().Be(1);
-        stack.ReturnTarget().Should().Be(((ushort)0x7003, 0x8000));
+        stack.ReturnTarget().Should().Be(((uint)0x7003, 0x8000));
 
         // $7100: PUSH HL, then RST $08.
         memory.Set(0x7100, 0xE5, 0xCF);
@@ -45,20 +46,61 @@ public class Z80CallStackTests
     }
 
     /// <summary>
-    ///  An interrupt pushes the address of the instruction it interrupted, and loading SP starts over.
+    ///  An interrupt pushes the address of the instruction it interrupted. Loading SP ends no frame: one whose return
+    ///  address's last byte to be pulled is then off the stack is suspended until SP comes back, and a return then pops
+    ///  it.
     /// </summary>
     [TestMethod]
-    public void InterruptsPushFramesAndLoadingStackPointerResets()
+    public void InterruptsPushFramesThatLoadingStackPointerSuspends()
     {
         DebugTestMemory memory = new();
         Z80CallStack stack = new(memory);
         memory.Set(0x7000, 0x00);
-        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), push: 0x7000);
+        memory.Set(0x7FFE, 0x00, 0x70);
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
         stack.Depth().Should().Be(1);
 
+        // LD SP,$6000 lowers SP, as an allocation would: the frame stays active.
         memory.Set(0x0038, 0x31, 0x00, 0x60);
         Step(stack, memory, Frame(0x0038, 0x7FFE), Frame(0x003B, 0x6000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeFalse();
+
+        // LD SP,$9000 moves above it, as a switch to another stack would: suspended, not gone.
+        memory.Set(0x003B, 0x31, 0x00, 0x90);
+        Step(stack, memory, Frame(0x003B, 0x6000), Frame(0x003E, 0x9000), push: null);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeTrue();
+
+        // LD SP,HL back to the frame, and RETI pops it.
+        memory.Set(0x003E, 0xF9, 0xED, 0x4D);
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFE), push: null);
+        stack.IsSuspended(1).Should().BeFalse();
+        Step(stack, memory, Frame(0x003F, 0x7FFE), Frame(0x7000, 0x8000), push: null);
         stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Only SP going up pops: a push half the address space from a frame, on a stack loaded far above it, ends
+    ///  nothing.
+    /// </summary>
+    [TestMethod]
+    public void PushingFarFromAFrameDoesNotPopIt()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+
+        // $0100: CALL $0110, from SP = $0200.
+        memory.Set(0x0100, 0xCD, 0x10, 0x01);
+        Step(stack, memory, Frame(0x0100, 0x0200), Frame(0x0110, 0x01FE), push: 0x0103);
+
+        // LD SP,$8200 is more than half the range above the frame, which looks lowered past it; PUSH HL then takes SP
+        // exactly half the range from it.
+        memory.Set(0x0110, 0x31, 0x00, 0x82, 0xE5);
+        Step(stack, memory, Frame(0x0110, 0x01FE), Frame(0x0113, 0x8200), push: null);
+        Step(stack, memory, Frame(0x0113, 0x8200), Frame(0x0114, 0x81FE), push: 0x1234);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((uint)0x0103, 0x0200));
     }
 
     /// <summary>
@@ -107,6 +149,85 @@ public class Z80CallStackTests
         s_registers.Kept(frame, "C").Should().Be(0, "C reads the register, not the carry");
         s_registers.Kept(frame, "carry").Should().Be(1);
         s_registers.Kept(frame, "parity").Should().Be(4);
+    }
+
+    /// <summary>
+    ///  An interrupt taken before a PUSH is the interrupt's frame, not the PUSH, which has not run.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforePushHasItsOwnFrame()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x7000, 0xE5); // PUSH HL
+        memory.Set(0x7FFE, 0x00, 0x70);
+        Z80CallStack stack = new(memory);
+
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), Z80Instruction.Response);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((uint)0x7000, 0x8000));
+    }
+
+    /// <summary>
+    ///  <see cref="IDebugCallStack.InInterrupt"/> counts an interrupt's response, not a CALL or a program's RST: it
+    ///  stays true through a call the handler makes, is false while a load has moved SP above the frame, and ends with
+    ///  the RETI that pops it.
+    /// </summary>
+    [TestMethod]
+    public void InInterruptCountsResponsesNotCallsOrRestarts()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+
+        // $7000: CALL $7100, then RST $08 there: calls, not interrupts.
+        memory.Set(0x7000, 0xCD, 0x00, 0x71);
+        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
+        memory.Set(0x7100, 0xCF);
+        Step(stack, memory, Frame(0x7100, 0x7FFE), Frame(0x0008, 0x7FFC), push: 0x7101);
+        stack.Depth().Should().Be(2);
+        stack.InInterrupt().Should().BeFalse("RST from the program is a call");
+
+        // An interrupt before the routine's RET: the handler at $0038.
+        memory.Set(0x0008, 0xC9);
+        memory.Set(0x7FFA, 0x08, 0x00);
+        stack.Complete(Frame(0x0008, 0x7FFC), Frame(0x0038, 0x7FFA), Z80Instruction.Response);
+        stack.InInterrupt().Should().BeTrue();
+
+        // The handler calls a routine: still in the interrupt.
+        memory.Set(0x0038, 0xCD, 0x00, 0x02);
+        Step(stack, memory, Frame(0x0038, 0x7FFA), Frame(0x0200, 0x7FF8), push: 0x003B);
+        stack.Depth().Should().Be(4, "the handler's call is a frame of its own");
+        stack.InInterrupt().Should().BeTrue("a call within the handler");
+        memory.Set(0x0200, 0xC9);
+        Step(stack, memory, Frame(0x0200, 0x7FF8), Frame(0x003B, 0x7FFA), push: null);
+
+        // LD SP,$9000 moves above the frame, suspending it; LD SP,HL back makes it active again.
+        memory.Set(0x003B, 0x31, 0x00, 0x90, 0xF9, 0xED, 0x4D);
+        Step(stack, memory, Frame(0x003B, 0x7FFA), Frame(0x003E, 0x9000), push: null);
+        stack.InInterrupt().Should().BeFalse("its frame is suspended");
+        Step(stack, memory, Frame(0x003E, 0x9000), Frame(0x003F, 0x7FFA), push: null);
+        stack.InInterrupt().Should().BeTrue();
+
+        // RETI pops it, back to the RST's routine.
+        Step(stack, memory, Frame(0x003F, 0x7FFA), Frame(0x0008, 0x7FFC), push: null);
+        stack.InInterrupt().Should().BeFalse();
+        stack.Depth().Should().Be(2);
+    }
+
+    /// <summary>
+    ///  One <c>INC SP</c> leaves the return address's last byte on the stack, which keeps the call; a second pops it.
+    /// </summary>
+    [TestMethod]
+    public void IncrementingSpEndsTheCallAtItsAddressLastByte()
+    {
+        DebugTestMemory memory = new();
+        Z80CallStack stack = new(memory);
+        memory.Set(0x7000, 0xCD, 0x00, 0x71);
+        Step(stack, memory, Frame(0x7000, 0x8000), Frame(0x7100, 0x7FFE), push: 0x7003);
+        memory.Set(0x7100, 0x33, 0x33);
+        Step(stack, memory, Frame(0x7100, 0x7FFE), Frame(0x7101, 0x7FFF), push: null);
+        stack.Depth().Should().Be(1);
+        Step(stack, memory, Frame(0x7101, 0x7FFF), Frame(0x7102, 0x8000), push: null);
+        stack.Depth().Should().Be(0);
     }
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };

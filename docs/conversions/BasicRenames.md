@@ -5,7 +5,9 @@ review. The decisions, the documents, the inventory's method and counts, and eve
 this table raises are in the log, [Basic.md](Basic.md); a note such as "see A-Q4" points at a part's question
 there, and the cross-cutting ones are X1 to X16, which the owner settled as recommended on 2026-11-23. The table follows
 them: statement names keep their keyword split at its words (X13), every local is written by its full path
-(X16), and the kernal routines BASIC calls have the `Kernal` prefix (X14).
+(X16), and the kernal routines BASIC calls have the `Kernal` prefix, apart from the two vectors shared code calls,
+`CheckStop` and `GetCharacter`, rows 2251 and 2252 (X14). Row 2253, `$FFE7`, was a third until 2026-12-06 and is now
+`KernalCloseAll` (C64.md's clean-up).
 
 One row per name per file (but for three pairs of same-named macro parameters): 2,411 rows, grouped by module (the shared Microsoft modules first, then AppleSoft's,
 then Commodore's), in the module's source order within each. The columns:
@@ -1315,7 +1317,7 @@ to K12, R1 to R10).
 | 1017 | `CQCSIN` | `ReadCassette` | alias | AS | M6502 | vendor | Microsoft's name for the Monitor's READ ($FEFD); unused — unused; same address as MREAD (see D-Q1) |
 | 1018 | `BUF` | `InputBuffer` | location | AS | M6502, ASTIL [AS] | vendor | the line input and tokenizing buffer at $0200 — IIeEquates already defines InputBuffer = $0200 (IN); with that include, BUF joins its Also (see D-Q1) |
 | 1019 | `OUTCH` | `CharacterOut` | routine | AS | M6502 | vendor | the Monitor's COUT ($FDED): OUTDO prints through it — Monitor name; same name as the PET kernal's $FFD2 vector (same job) |
-| 1020 | `CZGETL` | `GetCharacter` | alias | AS | M6502 | vendor | shared GET code calls it; on the Apple it is the Monitor's RDKEY ($FD0C) — shared name so MsBasic.VariableInput reads one name in both vendors: GetCharacter = ReadKey here; see D-Q5 |
+| 1020 | `CZGETL` | `GetCharacter` | alias | AS | M6502 | vendor | shared GET code calls it; on the Apple it is the Monitor's RDKEY ($FD0C) — shared name so MsBasic.VariableInput reads one name in both vendors: GetCharacter = ReadKey here; see D-Q5. Converted: an equate of its own, `GetCharacter = $FD0C`, at ReadKey's address (AppleSoft.Equates.asm), not an alias of ReadKey (Basic.md D-Q5). |
 | 1021 | `NUMLEV` | `STACK_LEVELS` | constant | AS | M6502 | vendor | Microsoft's stack reserve (23 levels); AppleSoft's GETSTK uses its own — unused in AppleSoft (see D-Q4) |
 | 1022 | `STRSIZ` | `DESCRIPTOR_SIZE` | constant | AS | M6502 | vendor | a string descriptor's size: length and two-byte address — could become StringDescriptor .sizeof (see D-Q9) |
 | 1023 | `NUMTMP` | `TEMPORARY_COUNT` | constant | AS | M6502 | vendor | number of temporary string descriptors (3) |
@@ -2681,7 +2683,7 @@ to K12, R1 to R10).
 | 2250 | `CQSYS` | `KernalSys` | routine | PET | M6502; other names here: CSYS (HV1, HV1R, HV2, HV4, HV4R) | vendor | kernal jump-table entry: SYS's dispatch entry — Microsoft's CQ name; the HV reconstructions give the Commodore name (Documents column); a statement handler in the kernal, so not Statements:: (see D-Q5) |
 | 2251 | `ISCNTC` | `CheckStop` | routine | PET | M6502, HV1, HV1R, HV2, HV4, HV4R; spelling only: CBM4S79 [P4 P4R] | vendor | kernal jump-table entry: NEWSTT and LIST call it to test the STOP key — Microsoft's CQ name; no Commodore name documented; shared code calls it, so the name is vendor-neutral and matches AppleSoft's (AppleSoft's own ISCNTC routine, another part, must take the same name) |
 | 2252 | `CZGETL` | `GetCharacter` | routine | PET | M6502; other names here: CGETL (HV1, HV1R, HV2, HV4, HV4R) | vendor | kernal jump-table entry: GET reads one character without waiting — Microsoft's CQ name; the HV reconstructions give the Commodore name (Documents column); shared code calls it, so the name is vendor-neutral and matches AppleSoft's |
-| 2253 | `CQCALL` | `CloseAllFiles` | routine | PET | M6502; other names here: CCALL (HV1, HV1R, HV2, HV4, HV4R) | vendor | kernal jump-table entry: CLR and RUN close every file through it — Microsoft's CQ name; the HV reconstructions give the Commodore name (Documents column); shared code calls it, so the name is vendor-neutral and matches AppleSoft's |
+| 2253 | `CQCALL` | `CloseAllFiles` | routine | PET | M6502; other names here: CCALL (HV1, HV1R, HV2, HV4, HV4R) | vendor | kernal jump-table entry: CLR and RUN close every file through it — Microsoft's CQ name; the HV reconstructions give the Commodore name (Documents column); shared code calls it, so the name is vendor-neutral, though AppleSoft defines no such name. Converted: `KernalCloseAll`, the kernals' name, since C64.md's clean-up (2026-12-06; Basic.md X14); `CloseAllFiles` is not kept (dropped from `Also:` 2026-12-07). |
 | 2254 | `CQCONC` | `KernalConcat` | routine | P4 P4R | none found | vendor | BASIC 4 disk jump-table entry: the dispatch entry of CONCAT — named for the keyword; jumps into BASIC 4's own disk commands (see D-Q5) |
 | 2255 | `CQDOPN` | `KernalDiskOpen` | routine | P4 P4R | none found | vendor | BASIC 4 disk jump-table entry: the dispatch entry of DOPEN — named for the keyword; jumps into BASIC 4's own disk commands (see D-Q5) |
 | 2256 | `CQDCLS` | `KernalDiskClose` | routine | P4 P4R | none found | vendor | BASIC 4 disk jump-table entry: the dispatch entry of DCLOSE — named for the keyword; jumps into BASIC 4's own disk commands (see D-Q5) |

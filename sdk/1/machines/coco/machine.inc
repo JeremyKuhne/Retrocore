@@ -7,6 +7,7 @@
 ;; inherits Color BASIC's documentation and keeps the name it is known by.
 
 .assert .defined(RC_MACHINE_COCO), "machine.inc for the Color Computer is for targets whose machine is a CoCo."
+.include <ascii.inc>
 
 ; The screen.
 
@@ -53,4 +54,4 @@ WriteLeaderVector = $A00C
 ; Characters.
 
 ;; The character <CharacterOutVector>'s routine takes as Return, which ends a line.
-RETURN = $0D
+RETURN = Ascii::CR

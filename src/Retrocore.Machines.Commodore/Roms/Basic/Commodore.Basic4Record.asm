@@ -25,60 +25,60 @@ ToSyntaxError:
     ;; Also: RECORD (K4S79, HVK4)
     .proc Record
 
-    ; The position defaults to the record's first byte.
-    lda #1
-    sta RecordPosition
+        ; The position defaults to the record's first byte.
+        lda #1
+        sta RecordPosition
 
-    ; The file number, after `#`.
-    jsr GetCurrentCharacter
-    lda #'#'
-    jsr CheckCharacter
-    jsr Disk::ReadValue
-    cpx #0
-    beq ToQuantityError
-    stx LogicalFile
+        ; The file number, after `#`.
+        jsr GetCurrentCharacter
+        lda #'#'
+        jsr CheckCharacter
+        jsr Disk::ReadValue
+        cpx #0
+        beq ToQuantityError
+        stx LogicalFile
 
-    ; The record: a number, or an expression in parentheses.
-    jsr CheckComma
-    beq ToSyntaxError
-    bcc Number
-    jsr CheckOpenParenthesis
-    jsr EvaluateExpression
-    jsr ConvertToAddress
-    jsr CheckCloseParenthesis
-    jmp Position
+        ; The record: a number, or an expression in parentheses.
+        jsr CheckComma
+        beq ToSyntaxError
+        bcc Number
+        jsr CheckOpenParenthesis
+        jsr EvaluateExpression
+        jsr ConvertToAddress
+        jsr CheckCloseParenthesis
+        jmp Position
 
-;; A record given as a number.
-;; Also: NUMADR (K4S79, HVK4)
-Number:
-    jsr EvaluateExpression
-    jsr ConvertToAddress
+        ;; A record given as a number.
+        ;; Also: NUMADR (K4S79, HVK4)
+        Number:
+        jsr EvaluateExpression
+        jsr ConvertToAddress
 
-;; Reads the optional position, 1 to 254, after a comma; nothing may follow it.
-;; Also: REXNEX (K4S79, HVK4)
-Position:
-    jsr GetCurrentCharacter
-    beq ToPositionRecord
-    jsr CheckComma
-    beq ToSyntaxError
-    jsr Disk::ReadValue
-    cpx #0
-    beq ToQuantityError
-    cpx #255
-    beq ToQuantityError
-    stx RecordPosition
-    jsr GetCurrentCharacter
-    bne ToSyntaxError
+        ;; Reads the optional position, 1 to 254, after a comma; nothing may follow it.
+        ;; Also: REXNEX (K4S79, HVK4)
+        Position:
+        jsr GetCurrentCharacter
+        beq ToPositionRecord
+        jsr CheckComma
+        beq ToSyntaxError
+        jsr Disk::ReadValue
+        cpx #0
+        beq ToQuantityError
+        cpx #255
+        beq ToQuantityError
+        stx RecordPosition
+        jsr GetCurrentCharacter
+        bne ToSyntaxError
 
-;; Jumps on to <Disk::PositionRecord>, which sends the position to the drive.
-;; Also: DONER (K4S79, HVK4)
-ToPositionRecord:
-    jmp Disk::PositionRecord
+        ;; Jumps on to <Disk::PositionRecord>, which sends the position to the drive.
+        ;; Also: DONER (K4S79, HVK4)
+        ToPositionRecord:
+        jmp Disk::PositionRecord
 
-;; Jumps on to <Disk::QuantityError>.
-;; Also: QTYER1 (K4S79, HVK4)
-ToQuantityError:
-    jmp Disk::QuantityError
+        ;; Jumps on to <Disk::QuantityError>.
+        ;; Also: QTYER1 (K4S79, HVK4)
+        ToQuantityError:
+        jmp Disk::QuantityError
     .endproc
 
     .endscope
@@ -96,9 +96,9 @@ ToQuantityError:
     ;; Errors: SYNTAX for another parameter or a missing name
     ;; Also: CHK1 (K4S79, HVK4)
     .proc CheckSingleName
-    and #PARSED_SECOND_NAME | PARSED_FILE | PARSED_SECOND_DRIVE | PARSED_RECORD | PARSED_REPLACE
-    beq RequireFirstName
-    ; Falls into ToSyntaxError.
+        and #PARSED_SECOND_NAME | PARSED_FILE | PARSED_SECOND_DRIVE | PARSED_RECORD | PARSED_REPLACE
+        beq RequireFirstName
+        ; Falls into ToSyntaxError.
     .endproc
 
 ;; Jumps on to <SyntaxError>; every check branches here.
@@ -111,12 +111,12 @@ ToSyntaxError:
     ;; Errors: SYNTAX for a missing name
     ;; Also: CHK2 (K4S79, HVK4)
     .proc RequireFirstName
-    lda ParsedParameters
-    and #PARSED_FIRST_NAME
-    cmp #PARSED_FIRST_NAME
-    bne ToSyntaxError
-    lda ParsedParameters
-    rts
+        lda ParsedParameters
+        and #PARSED_FIRST_NAME
+        cmp #PARSED_FIRST_NAME
+        bne ToSyntaxError
+        lda ParsedParameters
+        rts
     .endproc
 
     ;; `COLLECT` and `CATALOG`: rejects all but a unit and a first drive.
@@ -125,9 +125,9 @@ ToSyntaxError:
     ;; Errors: SYNTAX for another parameter
     ;; Also: CHK3 (K4S79, HVK4)
     .proc CheckDriveOnly
-    and #PARSED_FIRST_NAME | PARSED_SECOND_NAME | PARSED_FILE | PARSED_SECOND_DRIVE | PARSED_RECORD | PARSED_REPLACE
-    bne ToSyntaxError
-    rts
+        and #PARSED_FIRST_NAME | PARSED_SECOND_NAME | PARSED_FILE | PARSED_SECOND_DRIVE | PARSED_RECORD | PARSED_REPLACE
+        bne ToSyntaxError
+        rts
     .endproc
 
     ;; `COPY` and `CONCAT`: rejects a file number, a record and a replacement, then falls into
@@ -137,10 +137,10 @@ ToSyntaxError:
     ;; Errors: SYNTAX for another parameter or a missing name
     ;; Also: CHK4 (K4S79, HVK4)
     .proc CheckTwoNames
-    and #PARSED_FILE | PARSED_RECORD | PARSED_REPLACE
-    bne ToSyntaxError
-    lda ParsedParameters
-    ; Falls into RequireTwoNames.
+        and #PARSED_FILE | PARSED_RECORD | PARSED_REPLACE
+        bne ToSyntaxError
+        lda ParsedParameters
+        ; Falls into RequireTwoNames.
     .endproc
 
     ;; Requires both filenames; `RENAME` calls it first.
@@ -149,11 +149,11 @@ ToSyntaxError:
     ;; Errors: SYNTAX for a missing name
     ;; Also: CHK5 (K4S79, HVK4)
     .proc RequireTwoNames
-    and #PARSED_FIRST_NAME | PARSED_SECOND_NAME
-    cmp #PARSED_FIRST_NAME | PARSED_SECOND_NAME
-    bne ToSyntaxError
-    lda ParsedParameters
-    rts
+        and #PARSED_FIRST_NAME | PARSED_SECOND_NAME
+        cmp #PARSED_FIRST_NAME | PARSED_SECOND_NAME
+        bne ToSyntaxError
+        lda ParsedParameters
+        rts
     .endproc
 
     ;; `DOPEN` and `APPEND`: requires a first filename and a file number.
@@ -162,11 +162,11 @@ ToSyntaxError:
     ;; Errors: SYNTAX for a missing name or file number
     ;; Also: CHK6 (K4S79, HVK4)
     .proc RequireNameAndFile
-    and #PARSED_FIRST_NAME | PARSED_FILE
-    cmp #PARSED_FIRST_NAME | PARSED_FILE
-    bne ToSyntaxError
-    lda ParsedParameters
-    rts
+        and #PARSED_FIRST_NAME | PARSED_FILE
+        cmp #PARSED_FIRST_NAME | PARSED_FILE
+        bne ToSyntaxError
+        lda ParsedParameters
+        rts
     .endproc
 
     .endscope

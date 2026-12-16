@@ -38,16 +38,16 @@ SEG_PROCEDURE_COUNT = 1
 ;; Out: Procedure = the word below the list, the next list's count
 .proc Relocate
 
-;; What <Relocate> adds to each word.
-Amount = Work2
+    ;; What <Relocate> adds to each word.
+    Amount = Work2
 
-;; The count's high byte, counted down.
-;; Also: LCNTH (WK11)
-CountHigh = Result + 4
+    ;; The count's high byte, counted down.
+    ;; Also: LCNTH (WK11)
+    CountHigh = Result + 4
 
-;; The word being relocated.
-;; Also: NB8 (WK11)
-Word = Pointer
+    ;; The word being relocated.
+    ;; Also: NB8 (WK11)
+    Word = Pointer
 
     ; The count: its low byte in X, plus 1 for the DEX that ends each pass.
     ldy #0
@@ -60,7 +60,7 @@ Word = Pointer
     jmp NextEntry
 
     ; Follow the entry to its word, and add Amount.
-RelocateWord:
+    RelocateWord:
     ldy #0
     sec
     lda Procedure
@@ -81,14 +81,14 @@ RelocateWord:
     sta (Word),y
 
     ; Down to the next entry, while the count lasts.
-NextEntry:
+    NextEntry:
     lda Procedure
     sec
     sbc #2
     sta Procedure
     bcs CountEntry
     dec Procedure+1
-CountEntry:
+    CountEntry:
     dex
     bne RelocateWord
     dec CountHigh
@@ -106,12 +106,12 @@ CountEntry:
 ;; Also: RDSEG (WK11)
 .proc ReadSegment
 
-;; The segment, while A is worked into its <Syscom::SegmentTable> offset; then the segment's size.
-;; Also: PCDSIZ (WK11)
-Size = Pointer
+    ;; The segment, while A is worked into its <Syscom::SegmentTable> offset; then the segment's size.
+    ;; Also: PCDSIZ (WK11)
+    Size = Pointer
 
-;; Where the code is read, for <LoadSegment>.
-SegmentBase = ReturnAddress
+    ;; Where the code is read, for <LoadSegment>.
+    SegmentBase = ReturnAddress
 
     ; X = the segment's Syscom::SegmentTable offset, the segment times 6.
     sta Size
@@ -139,9 +139,9 @@ SegmentBase = ReturnAddress
     ; Another unit: its number, unless bit 7 is set, when it is its UnitTable entry's low byte as for a disk drive.
     lda Syscom::SegmentTable + SegmentEntry::UNIT,x
     bpl PushDrive
-DiskUnit:
+    DiskUnit:
     lda UnitTable,y
-PushDrive:
+    PushDrive:
     pha
 
     ; Take the segment's size below ProgramStackTop, if need be once the heap's directory is given back.
@@ -170,13 +170,13 @@ PushDrive:
     sbc HeapTop+1
     bcs Room
 
-;; Reports a stack overflow: the segment would reach the heap.
-;; Also: JOOME2 (WK11)
-Overflow:
+    ;; Reports a stack overflow: the segment would reach the heap.
+    ;; Also: JOOME2 (WK11)
+    Overflow:
     jmp ExecutionError::ResetForOverflow
 
     ; Push the buffer, ProgramStackTop, the byte count and the first block.
-Room:
+    Room:
     lda ProgramStackTop+1
     sta SegmentBase+1
     pha
@@ -199,18 +199,18 @@ Room:
     ldx #0
     jsr BiosUnitDriver
     jmp CheckResult
-ReadDisk:
+    ReadDisk:
     jsr BiosDiskRead
 
     ; X = 0, or the I/O error.
-CheckResult:
+    CheckResult:
     cpx #0
     beq Done
     stx Syscom::IoResult
-SystemIo:
+    SystemIo:
     jmp ExecutionError::SystemIo
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -226,23 +226,23 @@ Done:
 ;; Also: LODSEG (WK11)
 .proc LoadSegment
 
-;; The segment.
-Segment = Work1
+    ;; The segment.
+    Segment = Work1
 
-;; The dictionary word being worked on, from the segment's last word down.
-DictionaryWord = Dictionary
+    ;; The dictionary word being worked on, from the segment's last word down.
+    DictionaryWord = Dictionary
 
-;; Where <ReadSegment> read the segment.
-SegmentBase = ReturnAddress
+    ;; Where <ReadSegment> read the segment.
+    SegmentBase = ReturnAddress
 
-;; Where the globals are: the frame a call to the segment's outer block will build, or else <GlobalFrame>.
-Globals = Work4
+    ;; Where the globals are: the frame a call to the segment's outer block will build, or else <GlobalFrame>.
+    Globals = Work4
 
-;; Where the assembled procedure being relocated starts.
-ProcedureStart = Work3
+    ;; Where the assembled procedure being relocated starts.
+    ProcedureStart = Work3
 
-;; The procedures still to look at.
-ProceduresLeft = Buffer
+    ;; The procedures still to look at.
+    ProceduresLeft = Buffer
 
     ; Is it in memory already?
     sta Segment
@@ -252,17 +252,17 @@ ProceduresLeft = Buffer
     bne CountUse
     lda SegmentUses+1,y
     beq Load
-CountUse:
+    CountUse:
     tya
     tax
     inc SegmentUses,x
     bne Counted
     inc SegmentUses+1,x
-Counted:
+    Counted:
     rts
 
     ; Keep ProgramStackTop for ReleaseSegmentUse, and count the use.
-Load:
+    Load:
     lda ProgramStackTop
     sta SegmentKp,y
     lda ProgramStackTop+1
@@ -301,7 +301,7 @@ Load:
     rts
 
     ; A code segment: its dictionary will be its last word, just below ProgramStackTop. Read it.
-ReadCode:
+    ReadCode:
     sec
     lda ProgramStackTop
     sbc #2
@@ -327,7 +327,7 @@ ReadCode:
 
     ; When procedure 1 is at lexical level 0, the segment's outer block, the globals will be the frame a call to it
     ; builds below ProgramStackTop, as FindProcedure places it. Otherwise they are GlobalFrame's.
-FindGlobals:
+    FindGlobals:
     jsr FollowSelfRelative
     ldy #ATTR_LEXICAL_LEVEL
     lda (Procedure),y
@@ -339,7 +339,7 @@ FindGlobals:
     sta Procedure
     bcs BelowData
     dec Procedure+1
-BelowData:
+    BelowData:
     sec
     ldy #0
     lda ProgramStackTop
@@ -356,23 +356,23 @@ BelowData:
     sta Globals
     bcs BelowParameters
     dec Globals+1
-BelowParameters:
+    BelowParameters:
     lda Globals
     sec
     sbc #.sizeof(MarkStack)
     sta Globals
     bcs NextProcedure
     dec Globals+1
-NextProcedure:
+    NextProcedure:
     jmp Procedures
-UseBase:
+    UseBase:
     lda GlobalFrame
     sta Globals
     lda GlobalFrame+1
     sta Globals+1
 
     ; Each procedure: only an assembled one, numbered 0, is relocated.
-Procedures:
+    Procedures:
     jsr FollowSelfRelative
     ldy #ATTR_PROCEDURE_NUMBER
     lda (Procedure),y
@@ -385,7 +385,7 @@ Procedures:
     sta Procedure
     bcs FollowEntry
     dec Procedure+1
-FollowEntry:
+    FollowEntry:
     sec
     lda Procedure
     sbc (Procedure),y
@@ -405,7 +405,7 @@ FollowEntry:
 
     ; The globals: a data segment's, 2 bytes past the address its SegmentAddresses entry holds, when the procedure names
     ; one.
-FindDataSegment:
+    FindDataSegment:
     ldy #ATTR_LEXICAL_LEVEL - ATTR_RELOCATION
     lda (Procedure),y
     beq FrameGlobals
@@ -419,12 +419,12 @@ FindDataSegment:
     adc #0
     sta Relocate::Amount+1
     jmp RelocateGlobals
-FrameGlobals:
+    FrameGlobals:
     lda Globals
     sta Relocate::Amount
     lda Globals+1
     sta Relocate::Amount+1
-RelocateGlobals:
+    RelocateGlobals:
     jsr Relocate
 
     ; The segment.
@@ -449,18 +449,18 @@ RelocateGlobals:
     jsr Relocate
 
     ; Down to the next procedure's word.
-Relocated:
+    Relocated:
     lda DictionaryWord
     sec
     sbc #2
     sta DictionaryWord
     bcs CountProcedure
     dec DictionaryWord+1
-CountProcedure:
+    CountProcedure:
     dec ProceduresLeft
     beq Done
     jmp Procedures
-Done:
+    Done:
     rts
 .endproc
 
@@ -483,7 +483,7 @@ Done:
     rts
 
     ; None left? Give the memory back.
-CheckUnused:
+    CheckUnused:
     bne Done
     lda SegmentUses+1,x
     bne Done
@@ -491,7 +491,7 @@ CheckUnused:
     sta ProgramStackTop
     lda SegmentKp+1,x
     sta ProgramStackTop+1
-Done:
+    Done:
     rts
 .endproc
 

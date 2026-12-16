@@ -532,7 +532,7 @@ PROMPT_RECORD_TAPE:
 PROMPT_RECORD_WAIT:
     jsr CHECK_ESCAPE
     jsr OSRDCH
-    cmp #$0D
+    cmp #Ascii::CR
     bne PROMPT_RECORD_WAIT
     jmp OSNEWL
 
@@ -625,7 +625,7 @@ LOAD_BLOCK:
     tya
     beq LOAD_BLOCK_CHECK
     jsr PRINT_CFS_MESSAGE
-    .byte $0D, "Loading", $0D, 0
+    .byte Ascii::CR, "Loading", Ascii::CR, 0
 LOAD_BLOCK_CHECK:
     sta CFS_ERRORS                  ; 0
     ldx #$FF
@@ -792,19 +792,19 @@ COMPARE_NAMES_DONE:
 ;; See: <BLOCK_ERROR>
 DATA_ERROR:
     brk
-    .byte ERROR_DATA, $0D, "Data?", 0
+    .byte ERROR_DATA, Ascii::CR, "Data?", 0
     bne BLOCK_ERROR_RETRY
 ;; The "File?" error: a block of a file other than the one being read.
 ;; See: <BLOCK_ERROR>
 FILE_ERROR:
     brk
-    .byte ERROR_FILE, $0D, "File?", 0
+    .byte ERROR_FILE, Ascii::CR, "File?", 0
     bne BLOCK_ERROR_RETRY
 ;; The "Block?" error: a block other than the one expected next.
 ;; See: <BLOCK_ERROR>
 BLOCK_NUMBER_ERROR:
     brk
-    .byte ERROR_BLOCK, $0D, "Block?", 0
+    .byte ERROR_BLOCK, Ascii::CR, "Block?", 0
 ;; Finishes a block error that was not an abort: asks to rewind the tape for a retry, or carries on.
 ;;
 ;; With retries on, X = &FF and <CFS_ERRORS> nonzero (as <BLOCK_ERROR> leaves it), it resets the 6850, prints
@@ -825,7 +825,7 @@ BLOCK_ERROR_RETRY:
     jsr RESET_ACIA
     tay                             ; nonzero: print
     jsr PRINT_INLINE
-    .byte $0D, $07, "Rewind tape", $0D, $0D, 0
+    .byte Ascii::CR, $07, "Rewind tape", Ascii::CR, Ascii::CR, 0
 WAIT_BLOCK_END_DONE:
     rts
 BLOCK_ERROR_CONTINUE:

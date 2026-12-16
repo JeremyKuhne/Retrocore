@@ -292,7 +292,7 @@ InterpreterCodeStart:
 ;; It doesn't return: it ends in BASIC.
 ;; Also: DBINIT (DOS33, DOS31)
 .proc ColdStart
-.assert MASTER || * = $9D84, "ColdStart is at $9D84 where DOS runs."
+    .assert MASTER || * = $9D84, "ColdStart is at $9D84 where DOS runs."
 
     ; The boot's slot (the IOB holds it times 16) and drive become the defaults.
     lda a:DosIob::SlotTimes16
@@ -311,29 +311,29 @@ InterpreterCodeStart:
     sta a:ActiveBasic                    ; A = 0: BASIC_INTEGER
     ldx #INTEGER_VECTOR_SIZE
 
-;; Also: IIB1 (DOS33, DOS31)
-CopyIntegerVector:
+    ;; Also: IIB1 (DOS33, DOS31)
+    CopyIntegerVector:
     lda IntegerVector-1,x
     sta BasicVector-1,x
     dex
     bne CopyIntegerVector
     jmp Cold
 
-;; Also: IAS1 (DOS33, DOS31)
-AppleSoftInRom:
+    ;; Also: IAS1 (DOS33, DOS31)
+    AppleSoftInRom:
     lda #BASIC_APPLESOFT_IN_ROM
     sta a:ActiveBasic
     ldx #ROM_APPLESOFT_VECTOR_SIZE
 
-;; Also: IAS1A (DOS33, DOS31)
-CopyRomVector:
+    ;; Also: IAS1A (DOS33, DOS31)
+    CopyRomVector:
     lda RomAppleSoftVector-1,x
     sta BasicVector-1,x
     dex
     bne CopyRomVector
 
-;; Also: INITAA (DOS33, DOS31)
-Cold:
+    ;; Also: INITAA (DOS33, DOS31)
+    Cold:
     sec                             ; carry set: a cold start
     bcs WarmStart::Enter
 .endproc
@@ -349,28 +349,28 @@ Cold:
 ;;   Enter = with the carry set for a cold start, clear for a warm one; <ColdStart> comes here
 ;; Also: DBRST (DOS33, DOS31)
 .proc WarmStart
-.assert MASTER || * = $9DBF, "WarmStart is at $9DBF where DOS runs."
+    .assert MASTER || * = $9DBF, "WarmStart is at $9DBF where DOS runs."
     lda a:ActiveBasic
     bne AppleSoft
     lda #INTEGER_BASIC_ID
     bne SelectRom
 
-;; Also: INITA1 (DOS33, DOS31)
-AppleSoft:
+    ;; Also: INITA1 (DOS33, DOS31)
+    AppleSoft:
     asl a
     bpl Warm                        ; BASIC_APPLESOFT_IN_RAM: no ROM to select
     lda #APPLESOFT_ID
 
-;; Also: INITA2 (DOS33, DOS31)
-SelectRom:
+    ;; Also: INITA2 (DOS33, DOS31)
+    SelectRom:
     jsr Commands::FindBasic
 
-;; Also: INITA3 (DOS33, DOS31)
-Warm:
+    ;; Also: INITA3 (DOS33, DOS31)
+    Warm:
     clc                             ; carry clear: a warm start
 
-;; Also: INITA (DOS33, DOS31)
-Enter:
+    ;; Also: INITA (DOS33, DOS31)
+    Enter:
     php
     jsr ConnectDos
     lda #0
@@ -382,8 +382,8 @@ Enter:
     bmi ToColdBasic
     jmp (BasicWarmStart)
 
-;; Also: INITB (DOS33, DOS31)
-ToColdBasic:
+    ;; Also: INITB (DOS33, DOS31)
+    ToColdBasic:
     jmp (BasicColdStart)
 .endproc
 
@@ -405,23 +405,23 @@ ToColdBasic:
     sta a:ActiveBasic                    ; $C0 becomes BASIC_APPLESOFT_IN_RAM
     ldx #RAM_APPLESOFT_VECTOR_SIZE
 
-;; Also: IAS2A (DOS33, DOS31)
-CopyRamVector:
+    ;; Also: IAS2A (DOS33, DOS31)
+    CopyRamVector:
     lda RamAppleSoftVector-1,x
     sta BasicVector-1,x
     dex
     bne CopyRamVector
     ldx #CATALOG_NAME_LENGTH-1
 
-;; Also: IAS2B (DOS33, DOS31)
-CopyName:
+    ;; Also: IAS2B (DOS33, DOS31)
+    CopyName:
     lda a:SecondFileName,x
     sta a:FileName,x
     dex
     bpl CopyName
 
-;; Also: INITD (DOS33, DOS31)
-BuildBuffers:
+    ;; Also: INITD (DOS33, DOS31)
+    BuildBuffers:
     lda a:DefaultFileBufferCount
     sta a:FileBufferCount
     jsr FileBuffers::Build
@@ -436,8 +436,8 @@ BuildBuffers:
     ldy #0
     sta (WorkPointer),y
 
-;; Also: INITZ (DOS33, DOS31)
-ClearAndResume:
+    ;; Also: INITZ (DOS33, DOS31)
+    ClearAndResume:
     jsr ClearStates
     lda a:CommandOffset
     bne ResumeCommand               ; not just booted
@@ -446,8 +446,8 @@ ClearAndResume:
     ; SoftEntryVector only while SoftEntryCheck holds its high byte exclusive-ored with SOFT_ENTRY_CHECK.
     ldx #VECTOR_IMAGE_LAST
 
-;; Also: INITE (DOS33, DOS31)
-CopyVectors:
+    ;; Also: INITE (DOS33, DOS31)
+    CopyVectors:
     lda a:VectorImage,x
     sta DosWarmStartJump,x
     dex
@@ -461,18 +461,18 @@ CopyVectors:
     lda #COMMAND_RUN*2              ; RUN the greeting program
     bne StartCommand
 
-;; Also: INITF (DOS33, DOS31)
-ResumeCommand:
+    ;; Also: INITF (DOS33, DOS31)
+    ResumeCommand:
     lda a:PendingCommand
     beq Done
 
-;; Also: INITF1 (DOS33)
-StartCommand:
+    ;; Also: INITF1 (DOS33)
+    StartCommand:
     sta a:CommandOffset
     jmp RunCommand
 
-;; Also: INITG (DOS33, DOS31)
-Done:
+    ;; Also: INITG (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -500,7 +500,7 @@ VectorImage:
 ;; Keeps: X
 ;; Also: CCBLDR (DOS33, DOS31)
 .proc LocateParameterList
-.assert * - VectorImage = LocateParameterListJump - DosWarmStartJump, "LocateParameterList is copied to $3DC."
+    .assert * - VectorImage = LocateParameterListJump - DosWarmStartJump, "LocateParameterList is copied to $3DC."
     lda ParameterListAddress+1
     ldy ParameterListAddress
     rts
@@ -511,7 +511,7 @@ VectorImage:
 ;; Keeps: X
 ;; Also: IOBLDR (DOS33, DOS31)
 .proc LocateIob
-.assert * - VectorImage = LocateIobJump - DosWarmStartJump, "LocateIob is copied to $3E3."
+    .assert * - VectorImage = LocateIobJump - DosWarmStartJump, "LocateIob is copied to $3E3."
     lda a:FileManager::IobAddress+1
     ldy a:FileManager::IobAddress
     rts

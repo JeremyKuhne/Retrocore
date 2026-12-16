@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
+
 namespace Retrocore.Debug.Project;
 
 /// <summary>
@@ -69,17 +72,24 @@ internal static class TargetDefines
         ["pet4032"] = 32,
         ["pet4032-business"] = 32,
         ["vic20"] = 5,
+        ["c64"] = 64,
         ["bbcb"] = 32,
         ["bbca"] = 16,
         ["atari800"] = 48,
         ["atari400"] = 16,
         ["altair"] = 64,
-        ["kaypro2"] = 64
+        ["osi400-6502"] = 1,
+        ["osi400-6800"] = 1,
+        ["kaypro2"] = 64,
+        ["lisa"] = 1024,
+        ["colecovision"] = 1,
+        ["adam"] = 64
     };
 
     // Each family's text screen as its ROM starts it, columns by rows: the Model 4 and 4P start in the Model III's
-    // 64 by 16, the Model II, 12 and 16 in 80 by 24, the Altair's and Kaypro's terminals are 80 by 24, and the
-    // Model 100's LCD is 40 by 8.
+    // 64 by 16, the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24,
+    // and the Model 100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30
+    // rows of 12 of its 720 by 364 bitmap's lines. The ColecoVision's is the video chip's 32 by 24 pattern names.
     private static readonly Dictionary<string, (int Columns, int Rows)> s_screens = new()
     {
         ["apple1"] = (40, 24),
@@ -89,11 +99,15 @@ internal static class TargetDefines
         ["coco"] = (32, 16),
         ["pet"] = (40, 25),
         ["vic20"] = (22, 23),
+        ["c64"] = (40, 25),
         ["bbc"] = (40, 25),
         ["atari"] = (40, 24),
         ["altair"] = (80, 24),
+        ["osi"] = (80, 24),
         ["kaypro"] = (80, 24),
-        ["trs80-model100"] = (40, 8)
+        ["trs80-model100"] = (40, 8),
+        ["lisa"] = (90, 30),
+        ["coleco"] = (32, 24)
     };
 
     private static readonly HashSet<string> s_eightyColumns = ["trs80-model2", "trs80-model12", "trs80-model16"];
@@ -159,6 +173,37 @@ internal static class TargetDefines
         ];
 
         return [.. folders.Distinct(StringComparer.Ordinal).Where(Directory.Exists), version, sdk];
+    }
+
+    /// <summary>
+    ///  Gets the target marker needed to browse a stock SDK header outside a build.
+    /// </summary>
+    /// <param name="path">The full path to check.</param>
+    /// <param name="sdk">The SDK directory.</param>
+    /// <returns>The marker, or null if the path does not name a target-specific header in this SDK.</returns>
+    internal static string? HeaderMarker(string path, string sdk)
+    {
+        string[] parts = Path.GetRelativePath(sdk, path).Split(Path.DirectorySeparatorChar);
+        if (parts.Length != 4 || !RetrocoreProject.SdkVersions.Contains(parts[0], StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        StringComparison comparison = LaunchMedia.PathComparison;
+        string id = Part(parts[2]);
+        if (string.Equals(parts[1], "cpus", comparison) && string.Equals(parts[3], "cpu.inc", comparison))
+        {
+            return $"RC_CPU_{id}";
+        }
+
+        if (string.Equals(parts[1], "machines", comparison) && string.Equals(parts[3], "machine.inc", comparison))
+        {
+            // The TRS-80 header requires a Level II ROM model, not just the machine family.
+            return id == "TRS80" ? "RC_MODEL_TRS80_MODEL1_LEVEL2" : $"RC_MACHINE_{id}";
+        }
+
+        return string.Equals(parts[1], "environments", comparison) && string.Equals(parts[3], "environment.inc", comparison)
+            ? $"RC_ENV_{id}" : null;
     }
 
     /// <summary>

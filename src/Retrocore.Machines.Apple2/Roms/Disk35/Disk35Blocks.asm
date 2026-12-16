@@ -43,14 +43,14 @@ SPAN_FAILED = $A7
     inc ResultA
     bne CountDown
     inc ResultX
-CountDown:
+    CountDown:
     dec Retries
     bpl Again
     lda #ERROR_IO
     sta ErrorCode
     sec
     rts
-Again:
+    Again:
     lda DiskErrors
     stz DiskErrors
     clc
@@ -70,17 +70,17 @@ Again:
     lda #ERROR_BAD_UNIT
     ldx Drive
     bpl CheckDisk
-Fail:
+    Fail:
     jmp SetError
 
     ; A 400K or 800K disk, its format found again if it was switched. The check reads MediaKind at Y, which
     ; Drives::CheckDisk leaves 0 and Drives::IdentifyMedia leaves a media kind, so it reads drive 1's kind, or a byte
     ; past it, whatever the drive.
-CheckDisk:
+    CheckDisk:
     jsr Drives::CheckDisk
     bpl Known
     jsr Drives::IdentifyMedia
-Known:
+    Known:
     bcs Fail
     lda MediaKind,Y
     cmp #MEDIA_800K
@@ -89,13 +89,13 @@ Known:
     beq CheckCount
     lda #ERROR_IO
     jmp SetError
-CheckCount:
+    CheckCount:
     lda CountHigh
     cmp #>TAGGED_BLOCK_SIZE
     beq CheckCountLow
-BadCount:
+    BadCount:
     jmp FailBadParameter
-CheckCountLow:
+    CheckCountLow:
     lda Count
     cmp #<TAGGED_BLOCK_SIZE
     bne BadCount
@@ -116,17 +116,17 @@ CheckCountLow:
     jmp WriteBlock
 
     ; The tags, then the data after them.
-Read:
+    Read:
     jsr ReadTaggedBlock
     bcs Done
     ldy #TAG_SIZE - 1
-CopyTags:
+    CopyTags:
     lda TagBytes,Y
     sta TransferBuffer,Y
     dey
     bpl CopyTags
     ldy #0
-CopyData:
+    CopyData:
     lda TransferBuffer+$200,Y
     sta TransferBuffer+TAG_SIZE,Y
     lda TransferBuffer+$300,Y
@@ -136,7 +136,7 @@ CopyData:
     lda BufferCode
     stz ErrorCode
     sta CardData
-Done:
+    Done:
     clc
     rts
 .endproc
@@ -159,14 +159,14 @@ Done:
     asl a
     asl a
     sta SectorCount
-Seek:
+    Seek:
     jsr Drives::Seek
     bcs IoError
-ReadAgain:
+    ReadAgain:
     lda BufferCode
     jsr Cache::PointAtBuffer
     jsr Drives::WaitReadyForever
-NextField:
+    NextField:
     jsr ReadAddressField
     bcc Found
     jsr CountRetry
@@ -177,21 +177,21 @@ NextField:
     beq BadField
     jsr Drives::Recalibrate
     bcc Seek
-BadField:
+    BadField:
     bit #DISK_ERROR_BAD_FIELD
     beq IoError
-NotThisOne:
+    NotThisOne:
     dec SectorCount
     bne NextField
-IoError:
+    IoError:
     lda #ERROR_IO
-Fail:
+    Fail:
     jsr SetError
     sec
     rts
 
     ; The sector wanted: its data field.
-Found:
+    Found:
     lda AddressSector
     cmp Sector
     bne NotThisOne
@@ -200,7 +200,7 @@ Found:
     jsr CountRetry
     bcc ReadAgain
     bra IoError
-Done:
+    Done:
     clc
     rts
 .endproc
@@ -217,15 +217,15 @@ Done:
     lda #ERROR_BAD_UNIT
     ldx Drive
     bpl CheckDisk
-Fail:
+    Fail:
     jmp SetError
 
     ; A disk, its format found again if it was switched, with the block on it.
-CheckDisk:
+    CheckDisk:
     jsr Drives::CheckDisk
     bpl Known
     jsr Drives::IdentifyMedia
-Known:
+    Known:
     bcs Fail
     jsr CheckBlock
     bcs Fail
@@ -242,11 +242,11 @@ Known:
     lda #ERROR_BAD_CONTROL
     sta TagError
     rts
-Mfm:
+    Mfm:
     jsr Swim::UseMfm
 
     ; Where the block is; the address fields to look at, $60 on a GCR disk and $80 on an 18-sector MFM one.
-Locate:
+    Locate:
     jsr BlockMap::Locate
     bcs Fail
     sta SectorsPerTrack
@@ -262,7 +262,7 @@ Locate:
 
     ; Not in the cache: read the track. ResultStatus counts the seeks and ResultY the sectors besides the block
     ; that may fail.
-ReadTrack:
+    ReadTrack:
     lda #BLOCK_RETRIES
     sta Retries
     lda #4
@@ -280,35 +280,35 @@ ReadTrack:
     sta SectorCount
     lda #SECTOR_NOT_WANTED
     ldx SectorsPerTrack
-MarkSectors:
+    MarkSectors:
     sta SectorFlags,X
     cpx SpanStart
     bcc NextMark
     cpx SpanEnd
     bcs NextMark
     stz SectorFlags,X
-NextMark:
+    NextMark:
     dex
     bpl MarkSectors
     lda CacheOption
     sta ReadState
     bra Seek
-Recalibrate:
+    Recalibrate:
     jsr Drives::Recalibrate
     bcs IoError
-Seek:
+    Seek:
     dec ResultStatus
     bmi IoError
     jsr Drives::Seek
     bcs IoError
     jsr Drives::WaitReady
     bcc NextField
-Offline:
+    Offline:
     lda #ERROR_OFFLINE
     bra Error
 
     ; The next address field.
-NextField:
+    NextField:
     stz DiskErrors
     jsr ReadAddressField
     bcc Found
@@ -330,16 +330,16 @@ NextField:
     bit #$08
     beq NextField
     bra Seek
-TrackOfBadFields:
+    TrackOfBadFields:
     bit ReadState
     bvc Recalibrate
-HandedOver:
+    HandedOver:
     jsr Swim::EnsureIwm
     sec
     rts
 
     ; No field: the disk may be gone, or the head lost.
-NoField:
+    NoField:
     bit #DISK_ERROR_NO_FIELD
     beq IoError
     bit ReadState
@@ -355,15 +355,15 @@ NoField:
     bcc Seek
     ldx Drive
     jsr Drives::ForgetDisk
-IoError:
+    IoError:
     lda #ERROR_IO
-Error:
+    Error:
     bit ReadState
     bvs HandedOver
     jmp SetError
 
     ; A field read: the block's sector is handed over as soon as its data is read.
-Found:
+    Found:
     ldx AddressSector
     cpx Sector
     bne OtherSector
@@ -376,7 +376,7 @@ Found:
     jsr CountRetry
     bcs IoError
     bra TryNext
-HandOver:
+    HandOver:
     lda BufferCode
     sta CardData
     lda SectorCount
@@ -387,7 +387,7 @@ HandOver:
     bra Cached
 
     ; Another sector of the track: into the cache, unless it is there already.
-OtherSector:
+    OtherSector:
     bit ReadState
     bmi TryNext
     bit SectorFlags,X
@@ -408,13 +408,13 @@ OtherSector:
     bra CheckDone
 
     ; A sector read already: once the block is handed over, wait a little for the host's next command.
-AlreadyDone:
+    AlreadyDone:
     bit ReadState
     bvc TryNext
     ldx #8
-Wait:
+    Wait:
     lda #$CC
-WaitInner:
+    WaitInner:
     bit CardState
     bpl Finish
     dec a
@@ -424,7 +424,7 @@ WaitInner:
     bra TryNext
 
     ; Too many sectors besides the block that fail stop the filling.
-ReadOther:
+    ReadOther:
     jsr Cache::ClaimSlot
     jsr ReadDataField
     bcc Cached
@@ -433,18 +433,18 @@ ReadOther:
     lda #READ_STATE_BLOCK_ONLY
     tsb ReadState
     bra CheckDone
-Cached:
+    Cached:
     ldx AddressSector
     lda #SECTOR_DONE
     sta SectorFlags,X
     lda AddressSector
     jsr Cache::Record
     bcc CheckDone
-ToIoError:
+    ToIoError:
     jmp IoError
 
     ; Done once the block is handed over and the track is read, or the host has sent a command.
-CheckDone:
+    CheckDone:
     bit ReadState
     bvc TryNext
     bmi Finish
@@ -452,18 +452,18 @@ CheckDone:
     beq Finish
     lda CardState
     bpl Finish
-TryNext:
+    TryNext:
     jsr Swim::EnsureIwm
     dec SectorTries
     beq ToIoError
     jmp NextField
-Finish:
+    Finish:
     jsr Swim::EnsureIwm
     bit ReadState
     bvs Continued
     clc
     rts
-Continued:
+    Continued:
     sec
     rts
 .endproc
@@ -480,13 +480,13 @@ Continued:
     jsr Drives::CheckDisk
     bpl Known
     jsr Drives::IdentifyMedia
-Known:
+    Known:
     bcc Writable
-Fail:
+    Fail:
     jmp SetError
 
     ; A disk that is not write-protected, with the block on it.
-Writable:
+    Writable:
     bne Fail
     jsr CheckBlock
     bcs Fail
@@ -501,12 +501,12 @@ Writable:
     lda #ERROR_BAD_CONTROL
     sta TagError
     rts
-Mfm:
+    Mfm:
     jsr Swim::UseMfm
 
     ; Where the block is: ResultStatus counts the seeks; the address fields to look at are $70 on a GCR disk
     ; with 8 to 12 sectors and $80 on an 18-sector MFM one.
-Locate:
+    Locate:
     lda #BLOCK_RETRIES
     sta Retries
     lda #3
@@ -535,7 +535,7 @@ Locate:
     dec WriteProgress
 
     ; Asks the host for the data while the head moves.
-AskHost:
+    AskHost:
     lda BufferCode
     sta CardData
     jsr Drives::MotorOn
@@ -545,25 +545,25 @@ AskHost:
     bmi Prepare
     bit WriteProgress
     bmi PrepareData
-WaitForHost:
+    WaitForHost:
     lda CardData
     bpl WaitForHost
-PrepareData:
+    PrepareData:
     bit TagCall
     bpl Prepare
     jsr NibblizeSectorWithTags
     bra WaitReady
-Prepare:
+    Prepare:
     jsr NibblizeSector
-WaitReady:
+    WaitReady:
     jsr Drives::WaitReady
     bcc NextField
-Offline:
+    Offline:
     lda #ERROR_OFFLINE
     bra Error
 
     ; The next address field.
-NextField:
+    NextField:
     jsr ReadAddressField
     bcc Found
     lda DiskErrors
@@ -584,10 +584,10 @@ NextField:
     bit #$08
     beq NextField
     bra Seek
-Recalibrate:
+    Recalibrate:
     jsr Drives::Recalibrate
     bcs IoError
-Seek:
+    Seek:
     dec ResultStatus
     bmi IoError
     jsr Drives::Seek
@@ -595,7 +595,7 @@ Seek:
     bra IoError
 
     ; No field: the disk may be gone, or the head lost.
-NoField:
+    NoField:
     bit #DISK_ERROR_NO_FIELD
     beq IoError
     lda #SENSE_NO_DISK
@@ -604,7 +604,7 @@ NoField:
     bra Recalibrate
 
     ; The block's sector: write its data field, and keep the sector in the cache.
-Found:
+    Found:
     lda AddressSector
     cmp Sector
     beq Write
@@ -612,19 +612,19 @@ Found:
     beq IoError
     jsr Swim::EnsureIwm
     bra NextField
-Write:
+    Write:
     jsr WriteDataField
     bcs IoError
     bit TestCall
     bmi Done
     lda Sector
     jsr Cache::Record
-Done:
+    Done:
     clc
     rts
-IoError:
+    IoError:
     lda #ERROR_IO
-Error:
+    Error:
     sta ErrorCode
     clc
     rts
@@ -657,11 +657,11 @@ Error:
     bmi BusDevice
     jsr Drives::ForgetDisk
     jmp RunCommand::CallHandler
-BusDevice:
+    BusDevice:
     lda #$FF
     jsr DelayMillisecondPairs
     jmp RunCommand::PassToBus
-NoDrive:
+    NoDrive:
     lda #ERROR_NO_DRIVE
     sta ErrorCode
     stz CardData
@@ -703,13 +703,13 @@ GcrHighBits3:
     lda #ERROR_BAD_UNIT
     ldx Drive
     bpl CheckDisk
-Fail:
+    Fail:
     jmp SetError
-CheckDisk:
+    CheckDisk:
     jsr Drives::CheckDisk
     bpl Known
     jsr Drives::IdentifyMedia
-Known:
+    Known:
     bcs Fail
     jsr CheckBlock
     bcs Fail
@@ -722,7 +722,7 @@ Known:
     jsr Swim::UseMfm
 
     ; The run's end must be on the disk.
-CheckEnd:
+    CheckEnd:
     lda ParameterMiddle
     pha
     lda ParameterLow
@@ -755,7 +755,7 @@ CheckEnd:
     beq SetCount
     bcc SetCount
     lda Parameter4
-SetCount:
+    SetCount:
     sta Count
     stz CardData
 
@@ -765,15 +765,15 @@ SetCount:
     lda #5
     sta WorkPointer+1
     stz WorkPointer
-Wait:
+    Wait:
     dec WorkPointer
     bne Check
     dec WorkPointer+1
     bmi Done
-Check:
+    Check:
     lda CardState
     bmi Wait
-Done:
+    Done:
     sec
     rts
 .endproc
@@ -787,13 +787,13 @@ Done:
     lda #ERROR_BAD_UNIT
     ldx Drive
     bpl CheckDisk
-Fail:
+    Fail:
     jmp SetError
-CheckDisk:
+    CheckDisk:
     jsr Drives::CheckDisk
     bpl Known
     jsr Drives::IdentifyMedia
-Known:
+    Known:
     bcs Fail
     jsr CheckBlock
     bcs Fail
@@ -806,7 +806,7 @@ Known:
     jsr Swim::UseMfm
 
     ; The first block's place, then the last block's, which must be on the same cylinder.
-Locate:
+    Locate:
     jsr BlockMap::Locate
     bcs Fail
     sta SectorsPerTrack
@@ -824,7 +824,7 @@ Locate:
     lda ParameterLow
     bne LastBlock
     dec ParameterMiddle
-LastBlock:
+    LastBlock:
     dec ParameterLow
     jsr CheckBlock
     bcs Fail
@@ -837,11 +837,11 @@ LastBlock:
     jmp SetError
 
     ; The list empty, the sectors of the span wanted, four tries each.
-ClearList:
+    ClearList:
     stz InterleaveMap
     stz InterleaveMap+1
     ldx SectorsPerTrack
-Clear:
+    Clear:
     dex
     stz InterleaveMap+2,X
     bne Clear
@@ -859,14 +859,14 @@ Clear:
     lda #SECTOR_DONE
     ldx SectorsPerTrack
     stx AddressSector
-MarkSectors:
+    MarkSectors:
     sta SectorFlags,X
     cpx SpanStart
     bcc NextMark
     cpx SpanEnd
     bcs NextMark
     stz SectorFlags,X
-NextMark:
+    NextMark:
     dex
     bpl MarkSectors
     lda #SPAN_LIST_CODE
@@ -882,24 +882,24 @@ NextMark:
     sta ResultStatus
     jsr Drives::MotorOn
     bra Seek
-Recalibrate:
+    Recalibrate:
     jsr Drives::Recalibrate
     bcs ToIoError
-Seek:
+    Seek:
     dec ResultStatus
     bmi ToIoError
     jsr Drives::Seek
     bcs ToIoError
     jsr Drives::WaitReady
     bcc NextField
-Offline:
+    Offline:
     lda #ERROR_OFFLINE
     bra Error
-LeaveIsm:
+    LeaveIsm:
     jsr Swim::EnsureIwm
 
     ; The next address field.
-NextField:
+    NextField:
     stz DiskErrors
     jsr ReadAddressField
     bcc Found
@@ -910,25 +910,25 @@ NextField:
     bne BadField
     bit #DISK_ERROR_NO_FIELD
     bne Offline
-ToIoError:
+    ToIoError:
     bra IoError
 
     ; A bad field: recalibrate once the tries left (which good fields also count down) equal the track's sectors;
     ; otherwise read on, or seek again while bit 3 of the tries left is set.
-BadField:
+    BadField:
     dec SectorTries
     beq IoError
     lda SectorTries
     cmp SectorsPerTrack
     bne SeekOrNext
     bra Recalibrate
-SeekOrNext:
+    SeekOrNext:
     bit #$08
     beq NextField
     bra Seek
 
     ; A sector of the span: read it and list its buffer.
-Found:
+    Found:
     ldx AddressSector
     bit SectorFlags,X
     bvs Skip
@@ -950,26 +950,26 @@ Found:
     bra Next
 
     ; Another sector: a pause whose test of Scratch, just cleared, changes nothing.
-Skip:
+    Skip:
     stz Scratch
     ldx #8
-Pause:
+    Pause:
     lda #$CC
-PauseInner:
+    PauseInner:
     bit Scratch
     bpl PauseNext
-PauseNext:
+    PauseNext:
     dec a
     bne PauseInner
     dex
     bne Pause
-Next:
+    Next:
     dec SectorTries
     bne LeaveIsm
     bra IoError
 
     ; A data field that failed: retried until the tries are used up, then listed as failed.
-DataFailed:
+    DataFailed:
     dec Retries
     bpl LeaveIsm
     lda AddressSector
@@ -978,9 +978,9 @@ DataFailed:
     tax
     lda #SPAN_FAILED
     sta InterleaveMap+2,X
-IoError:
+    IoError:
     lda #ERROR_IO
-Error:
+    Error:
     sta ErrorCode
     lda #1
     sta InterleaveMap+1
@@ -988,21 +988,21 @@ Error:
     rts
 
     ; All read: ready for the next command, which runs at once if it comes within about 1,500 passes.
-Read:
+    Read:
     lda #$FF
     sta CardState
     lda #5
     sta WorkPointer+1
     stz WorkPointer
-Wait:
+    Wait:
     dec WorkPointer
     bne Check
     dec WorkPointer+1
     bmi Done
-Check:
+    Check:
     lda CardState
     bmi Wait
-Done:
+    Done:
     sec
     rts
 .endproc

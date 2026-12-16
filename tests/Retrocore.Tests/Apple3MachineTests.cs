@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
@@ -71,7 +72,7 @@ public class Apple3MachineTests
 
         machine.Bus.QueueKey((byte)'\r');
         machine.Bus.Peek(0xC000).Should().Be(0x8D);
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         machine.Bus.Peek(0xC000).Should().Be(0x0D, "the ROM cleared the strobe");
     }
 
@@ -84,7 +85,7 @@ public class Apple3MachineTests
         for (int tenth = 0; tenth < 300; tenth++)
         {
             if (machine.ReadTextScreen()[0].StartsWith("RETRY", StringComparison.Ordinal)) { return; }
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
         }
     }
 }

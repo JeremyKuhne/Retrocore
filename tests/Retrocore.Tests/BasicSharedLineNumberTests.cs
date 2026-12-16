@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 
@@ -74,7 +74,7 @@ public sealed class BasicSharedLineNumberTests
         AssemblyResult legacy = PetLegacyBasic.Assemble(Path.Join(Inputs, "Pet"), PetModel.Pet2001Basic2);
         const ushort reader = 0x5000;
         AssemblyResult native = AssembleShared(legacy, reader);
-        RecordingBus bus = new();
+        RecordingBus<ushort, byte> bus = new();
         native.Sections[0].Bytes.Span.CopyTo(bus.Memory);
         int text = checked((int)legacy.Symbol("TXTPTR"));
         int line = checked((int)native.Symbol("LINNUM"));
@@ -96,7 +96,7 @@ public sealed class BasicSharedLineNumberTests
         characterReader.CopyTo(bus.Memory, reader);
         ushort syntax = checked((ushort)native.Symbol("SNERR3"));
         ushort done = checked((ushort)native.Symbol("ONGRTS"));
-        Processor<RecordingBus> cpu = new(bus)
+        Processor<RecordingBus<ushort, byte>> cpu = new(bus)
         {
             Registers = new()
             {

@@ -132,13 +132,13 @@ public class Cia6526LazyTimerTests
         cia.Write(5, 0xEA);
         cia.Write(14, 0x11);
         for (int i = 0; i < 4; i++) { clock.Advance(); }
-        cia.Peek(4).Should().Be(0x5E, "timer A started two cycles after its write and has counted twice");
+        cia.Peek(4).Should().Be(0x5F, "timer A's load holds two cycles, and it has counted once");
 
         // The look a machine makes: put the next event off, look, wake it with the CIA's.
         clock.Rest();
         cia.InterruptRequested.Should().BeFalse();
         clock.Wake(cia.NextEventCycle);
-        cia.NextEventCycle.Should().Be(clock.Cycles + 0xEA5E + 1, "the counter underflows on its count after 0");
+        cia.NextEventCycle.Should().Be(clock.Cycles + 0xEA5F, "the counter underflows on its count from 1");
         while (clock.Cycles < cia.NextEventCycle)
         {
             clock.Due.Should().BeFalse($"nothing changes at {clock.Cycles}");

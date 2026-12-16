@@ -3,9 +3,9 @@ THIRD-PARTY NOTICES
 Retrocore incorporates, derives from, or distributes material from the projects and works below.
 Individual packaged outputs and assets in the repository also retain their adjacent license files
 (extension/ThirdPartyNotices.txt, extension/media/codicons/LICENSE, extension/media/codicons/LICENSE-CODE,
-src/Retrocore.Desktop/Assets/codicon-LICENSE.txt, src/AppleSharp/ThirdPartyNotices.txt, and
-src/Retrocore.Basic/Roms/Microsoft6502Basic/LICENSE). External ROM dumps and disk or tape images belong to
-their respective copyright holders and are not distributed in this repository.
+src/Retrocore.Desktop/Assets/codicon-LICENSE.txt, and src/Retrocore.Basic/Roms/Microsoft6502Basic/LICENSE).
+External ROM dumps and disk or tape images belong to their respective copyright holders and are not distributed
+in this repository.
 
 -------------------------------------------------------------------------------
 
@@ -183,8 +183,8 @@ their respective copyright holders and are not distributed in this repository.
 
 6. SDL3-CS (https://github.com/edwardgushchin/SDL3-CS)
 
-   Used by Retrocore.Input, Retrocore.Debug, Retrocore.Desktop, and AppleSharp for SDL3 audio and game
-   controller support.
+   Used by Retrocore.Input, Retrocore.Debug, and Retrocore.Desktop for SDL3 audio and game controller
+   support.
 
    Copyright (C) 2024-2026 Eduard Gushchin <eduardgushchin@yandex.ru>
 
@@ -208,8 +208,8 @@ their respective copyright holders and are not distributed in this repository.
 
 7. SDL / Simple DirectMedia Layer 3 (https://github.com/libsdl-org/SDL)
 
-   Native SDL3 library used by Retrocore.Debug (and the VS Code extension), Retrocore.Desktop, and AppleSharp for
-   audio output and game controller input.
+   Native SDL3 library used by Retrocore.Debug (and the VS Code extension) and Retrocore.Desktop for audio output
+   and game controller input.
 
    Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 
@@ -235,7 +235,7 @@ their respective copyright holders and are not distributed in this repository.
 
    Character glyph patterns in src/Retrocore.Machines.Coco/CocoCharacterSet.cs (MC6847/MC6847T1),
    src/Retrocore.Machines.Coco/GimeCharacterSet.cs (CoCo 3 GIME), and
-   src/Retrocore.Machines.Altair/AltairTerminalFont.cs follow MAME 0.289's mc6847.cpp and gime.cpp.
+   src/Retrocore.Machines.Chips/SerialTerminalFont.cs follow MAME 0.289's mc6847.cpp and gime.cpp.
 
    BSD-3-Clause License
 
@@ -444,7 +444,7 @@ their respective copyright holders and are not distributed in this repository.
 
 13. ConsoleAppFramework (https://github.com/Cysharp/ConsoleAppFramework)
 
-   Build-time command-line source generator used by AppleSharp and tools/DosDisk.
+   Build-time command-line source generator used by tools/DosDisk.
 
    MIT License
 
@@ -480,3 +480,274 @@ their respective copyright holders and are not distributed in this repository.
    "These Scott Adams original text Adventure games are still copyrighted by Scott Adams and are not Public Domain.
    They may be freely downloaded and enjoyed though. They are shareware but the contribution is strictly voluntary
    and the amount left to your own discretion."
+
+-------------------------------------------------------------------------------
+
+15. MAME — tms9928a.cpp and tms9928a.h, the TMS9918A/9928A/9929A video display processors
+    (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Chips/Tms9918.cs follows MAME 0.289's src/devices/video/tms9928a.cpp and tms9928a.h: their
+   register masks, colour palette, mode, sprite and status logic, and frame timing.
+
+   BSD-3-Clause License
+
+   Copyright (c) Sean Young, Nathan Woods, Aaron Giles, Wilbert Pol, hap
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+16. MAME — mos6560.cpp, the MOS 6560/6561 VIC (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Chips/Vic6560.cs follows the rewrite of src/devices/sound/mos6560.cpp on MAME's master
+   branch (commit 3fbae46d1d23997cb20a4b57f711b56149fda172, after 0.289): its 6560 and 6561 colour palettes, the
+   voices' periods and the noise generator, and where the window's columns and rows are taken.
+
+   BSD-3-Clause License
+
+   Copyright (c) Curt Coder
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+17. MAME — z80scc.cpp, the Z8530 SCC (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Chips/Scc8530.cs follows MAME 0.289's src/devices/machine/z80scc.cpp: its registers'
+   reset values and the interrupt vector it gives on each channel.
+
+   BSD-3-Clause License
+
+   Copyright (c) Joakim Larsson Edstrom
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+18. MAME — sn76496.cpp, the SN76489 family (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Chips/Sn76489.cs takes its noise register (its width, taps and restart value) from the
+   SN76489 settings in MAME 0.289's src/devices/sound/sn76496.cpp.
+
+   BSD-3-Clause License
+
+   Copyright (c) Nicola Salmoria
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+19. MAME — coleco.cpp, coleco_m.cpp, the ColecoVision cartridge slot and expansion port
+    (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Coleco follows MAME 0.289's src/mame/coleco/coleco.cpp and coleco_m.cpp (the
+   ColecoVision's memory and I/O maps, the controllers' halves and keypad codes, the Super Action Controller's
+   buttons, the spinners' pulses on INT, the M1 wait, the sound chip's READY on WAIT and the video display
+   processor's interrupt on NMI), src/devices/bus/coleco/cartridge/std.cpp and
+   exp.cpp (a cartridge reads $FF past its end and with none, and an image's size picks its board), megacart.cpp
+   and xin1.cpp (the MegaCart's and X-in-1's bank switching), and src/devices/bus/coleco/expansion/sgm.cpp (the
+   Super Game Module's ports and RAM). READY's 32 clocks are sn76496.cpp's (entry 18).
+
+   BSD-3-Clause License
+
+   Copyright (c) Mike Balfour, Ben Bruscella, Sean Young, Frank Palazzolo (coleco.cpp); Mike Balfour, Ben
+   Bruscella, Sean Young (coleco_m.cpp); Curt Coder (std.cpp, exp.cpp); Mark/Space Inc. (megacart.cpp); Wilbert
+   Pol (xin1.cpp); Dirk Best (sgm.cpp)
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+20. MAME — m6801.cpp, the MC6801 family's on-chip peripherals (https://github.com/mamedev/mame)
+
+   src/Retrocore.Cpu.M6800/M6801Microcomputer.cs follows MAME 0.289's src/devices/cpu/m6800/m6801.cpp where the
+   MC6801 Reference Manual gives no value: the RAM control register's unused bits, which read as 1s.
+
+   BSD-3-Clause License
+
+   Copyright (c) Aaron Giles
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+21. MAME — adam.cpp, adamnet.cpp, kb.cpp, ddp.cpp, adam_cas.cpp, fdc.cpp and printer.cpp, the Coleco Adam, its
+    ADAMnet keyboard, its Digital Data Pack, its disk drive and its printer
+    (https://github.com/mamedev/mame)
+
+   src/Retrocore.Machines.Coleco's Adam (AdamMachine, AdamBus, AdamMasterPins, AdamNet, AdamKeyboard and
+   AdamKeyboardPins) follows MAME 0.289's src/mame/coleco/adam.cpp (the MIOC's memory and I/O maps, the ADAMnet
+   port's network reset and EOS enable, the master 6801's ports and its DMA strobes, game and computer reset),
+   src/devices/bus/adamnet/adamnet.cpp (the network's wired-AND line and reset) and src/devices/bus/adamnet/kb.cpp
+   (the keyboard 6801's ports, its matrix and the keys' names and characters, in AdamKey and AdamTyping). The Digital
+   Data Pack (AdamDataPackController, AdamDataPackPins and AdamDataPackBus; AdamDataPackDrive takes only its lines)
+   follows src/devices/bus/adamnet/ddp.cpp (the controller 6801's mode, memory map and ports' wiring), and its tracks
+   (AdamDataPack, AdamTapeTrack and AdamTapeEncoder) follow src/lib/formats/adam_cas.cpp (the bit cells, the blocks'
+   layout and their places on the two tracks). The disk drive (AdamDiskController, AdamDiskPins and AdamDiskBus)
+   follows src/devices/bus/adamnet/fdc.cpp (the drive 6801's mode, memory map, ports' wiring and the WD2793's clock
+   and interrupt). The printer (AdamPrinter and AdamPrinterPins; AdamPrinterMechanism is worked out from the
+   firmware, as MAME leaves the mechanism out) follows src/devices/bus/adamnet/printer.cpp (the printer 6801's mode
+   and ports' wiring).
+
+   BSD-3-Clause License
+
+   Copyright (c) Curt Coder
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.
+
+-------------------------------------------------------------------------------
+
+22. MAME — adam_dsk.cpp, the Coleco Adam's disk images (https://github.com/mamedev/mame)
+
+   src/Retrocore.Media's AdamDiskFormat follows MAME 0.289's src/lib/formats/adam_dsk.cpp (the images' geometry and
+   sides' order, and the track layout that places the sectors under the head).
+
+   BSD-3-Clause License
+
+   Copyright (c) AJR
+   All rights reserved.
+
+   Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+   the following conditions are met:
+
+   1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+      following disclaimer.
+   2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+      following disclaimer in the documentation and/or other materials provided with the distribution.
+   3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+      products derived from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+   DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+   DAMAGE.

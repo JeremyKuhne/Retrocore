@@ -41,7 +41,9 @@ public class VicIITests
 
     /// <summary>
     ///  A raster interrupt comes in the first cycle of the compare line, once the mask enables it, and writing the
-    ///  line being drawn as the compare value raises it at once; writing the flag back clears it.
+    ///  line being drawn as the compare value raises it in the next cycle, while that line lasts; writing the flag back
+    ///  clears it. The comparison is made once a cycle and raises the interrupt only as it starts to match, so a
+    ///  compare value written as the next line in a line's last cycle never stops matching and raises none.
     /// </summary>
     [TestMethod]
     public void RasterInterruptsAtTheCompareLine()
@@ -66,15 +68,27 @@ public class VicIITests
 
         Advance(vic, 30);
         vic.Write(0x12, 100);
+        vic.Tick();
         vic.InterruptRequested.Should().BeFalse("the line already matched");
         vic.Write(0x12, 101);
+        vic.Tick();
         vic.Write(0x12, 100);
+        vic.InterruptRequested.Should().BeFalse("the comparison is made in the next cycle");
+        vic.Tick();
         vic.InterruptRequested.Should().BeTrue("writing the line being drawn matches it");
+        vic.Write(0x19, 1);
+
+        // Written as the next line in the line's last cycle, the compare value matches through the line's change.
+        AdvanceTo(vic, 100, 63);
+        vic.Write(0x12, 101);
+        vic.Tick();
+        vic.Line.Should().Be(101);
+        vic.InterruptRequested.Should().BeFalse("the comparison never stopped matching");
     }
 
     /// <summary>
     ///  On a bad line BA falls for cycles 12-54 and the chip takes the bus for cycles 15-54, and bad lines need DEN
-    ///  set during line <c>$30</c>.
+    ///  set during line <c>$30</c> or the first cycle of line <c>$31</c>.
     /// </summary>
     [TestMethod]
     public void BadLinesTakeTheBus()
@@ -101,7 +115,7 @@ public class VicIITests
         held.Should().Equal(Enumerable.Range(12, 43));
         off.Should().Equal(Enumerable.Range(15, 40));
 
-        // In the next frame DEN is set only after line $30, so it has no bad lines.
+        // In the next frame DEN is set only after the first cycle of line $31, so it has no bad lines.
         vic.Write(0x11, 0x0B);
         AdvanceTo(vic, 0x31, 1);
         vic.Write(0x11, 0x1B);
@@ -113,6 +127,18 @@ public class VicIITests
         }
 
         stolen.Should().BeFalse();
+
+        // In the next, DEN reaches the chip in the first cycle of line $31, which still enables them.
+        vic.Write(0x11, 0x0B);
+        AdvanceTo(vic, 0x30, 63);
+        vic.Write(0x11, 0x1B);
+        while (vic.Line < 0xF8)
+        {
+            vic.Tick();
+            stolen |= vic.BusUnavailable;
+        }
+
+        stolen.Should().BeTrue();
     }
 
     /// <summary>
@@ -254,17 +280,17 @@ public class VicIITests
     }
 
     /// <summary>
-    ///  A bad line that begins late in a line, in idle state, turns display state on there: each g-access then reads the
-    ///  line buffer at VMLI and steps VC, and each c-access fills the next slot, so the row's characters start where its
-    ///  first full g-access falls, shifted right. The first three c-accesses, before the chip has the bus, read $FF in
-    ///  light grey.
+    ///  A bad line that begins late in a line, in idle state, turns display state on after its first cycle's g-access:
+    ///  each g-access then reads the line buffer at VMLI and steps VC, and each c-access fills the next slot, so the
+    ///  row's characters start where its first full g-access falls, shifted right. The first three c-accesses, before
+    ///  the chip has the bus, read $FF, coloured from the processor's byte, which this memory gives as $FF: light grey.
     /// </summary>
     [TestMethod]
     public void LateBadLineShiftsTheRow()
     {
         VicIITestMemory memory = new();
-        memory.Bytes[0x0404] = 2;
-        memory.Colours[4] = 7;
+        memory.Bytes[0x0403] = 2;
+        memory.Colours[3] = 7;
         for (int row = 0; row < 8; row++)
         {
             memory.Bytes[0x1010 + row] = 0xFF;
@@ -285,9 +311,10 @@ public class VicIITests
         vic.Write(0x11, 0x1B);
         AdvanceTo(vic, 0x33, 63);
 
-        // The c-access of cycle c fills slot c - 29, which the g-access of cycle c + 1 draws at column c - 15.
-        int[] columns = [.. Enumerable.Range(15, 4).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
-        columns.Should().Equal(15, 15, 15, 7);
+        // Cycle 30's g-access is idle; the c-access of cycle c fills slot c - 30, from VC c - 30, which the g-access of
+        // cycle c + 1 draws at column c - 15.
+        int[] columns = [.. Enumerable.Range(14, 5).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
+        columns.Should().Equal(6, 15, 15, 15, 7);
         vic.ScannedColour(32, 35).Should().Be(6, "the columns before are idle");
     }
 
@@ -317,6 +344,66 @@ public class VicIITests
         // Line $20 is above the bad lines, so the chip is idle and its g-access in cycle 20 reads $39FF.
         AdvanceTo(vic, 0x20, 20);
         vic.LastFetch.Should().Be(0x81);
+    }
+
+    /// <summary>
+    ///  Leaving the invalid ECM and BMM mode by clearing BMM shows the new mode a dot sooner than clearing BMM alone
+    ///  does, as modesplit's and vicii_reg_timing's references have it.
+    /// </summary>
+    [TestMethod]
+    public void LeavingTheInvalidBitmapModeShowsTheNewModeADotSooner()
+    {
+        int FirstNewDot(byte before)
+        {
+            VicIITestMemory memory = new();
+            Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 0x2000);
+            Array.Fill(memory.Bytes, (byte)0x25, 0x0400, 0x400);
+            Array.Fill(memory.Colours, (byte)7);
+            VicII vic = new(memory, VicIIModel.Mos6569);
+            vic.Write(0x11, before);
+            vic.Write(0x16, 0x08);
+            vic.Write(0x18, 0x1C);
+            vic.Write(0x21, 6);
+            Advance(vic, vic.CyclesPerFrame);
+            AdvanceTo(vic, 0x3C, 30);
+            vic.Write(0x11, 0x1B);
+            AdvanceTo(vic, 0x3D, 1);
+
+            // Text draws its set dots in colour RAM's 7; the bitmap in its matrix byte's 2, and the invalid mode black.
+            return Enumerable.Range(0, 320).First(x => vic.ScannedColour(32 + x, 35 + 9) == 7);
+        }
+
+        int fromBitmap = FirstNewDot(0x3B);
+        FirstNewDot(0x7B).Should().Be(fromBitmap - 1);
+    }
+
+    /// <summary>
+    ///  A g-access in the cycle BMM sets while ECM clears still takes ECM's clearing of address bits 9 and 10, as
+    ///  videomode-v's and modesplit's references have it; the next cycle's does not.
+    /// </summary>
+    [TestMethod]
+    public void BitmapTurnedOnKeepsTheExtendedColourAddressACycle()
+    {
+        VicIITestMemory memory = new();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 0x2000);
+        VicII vic = new(memory, VicIIModel.Mos6569);
+        vic.Write(0x11, 0x5B);
+        vic.Write(0x16, 0x08);
+        vic.Write(0x18, 0x1C);
+        Advance(vic, vic.CyclesPerFrame);
+
+        // Line $3C is row 1's second line: column 24's matrix index is 64, so its bitmap byte is at $2201, $2001 with
+        // ECM's mask.
+        memory.Bytes[0x2201] = 0x55;
+        memory.Bytes[0x2001] = 0xAA;
+        memory.Bytes[0x2209] = 0x66;
+        memory.Bytes[0x2009] = 0x99;
+        AdvanceTo(vic, 0x3C, 39);
+        vic.Write(0x11, 0x3B);
+        AdvanceTo(vic, 0x3C, 40);
+        vic.LastFetch.Should().Be(0xAA);
+        AdvanceTo(vic, 0x3C, 41);
+        vic.LastFetch.Should().Be(0x66);
     }
 
     /// <summary>

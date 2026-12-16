@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Trs80;
 /// <summary>
 ///  A caller-clocked TRS-80 Model I, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed partial class Trs80Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection, IMachineState
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80MemoryArea>();
 
@@ -70,7 +71,7 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
             Trs80Doubler.Both => "FD1771 with a WD1791 doubler (Percom or Radio Shack), in the Expansion Interface",
             _ => "FD1771 in the Expansion Interface"
         },
-        Formats = ["dsk", "jv1", "jv3", "dmk", "imd"],
+        Formats = ["dsk", "jv1", "jv3", "dmk", "imd", "td0"],
         SaveFormats = ["jv3", "dmk", "imd", "dsk", "jv1"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
         Tracks = 40,
@@ -164,15 +165,16 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary)
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
                 // Let the core decide from both the next pins and its latched edges, without spending idle cycles.
                 UpdateSignals();
-                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
                 }
 
                 CompleteCycle();
@@ -186,13 +188,15 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <inheritdoc/>
@@ -208,10 +212,10 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Trs80MemoryArea)area);
@@ -260,13 +264,13 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Trs80MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -275,7 +279,7 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     bool IMemoryInspection.IsVideo(Enum area) => area is Trs80MemoryArea.Video;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -283,15 +287,15 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     ///   Video memory is written directly, so the poke makes no snow on the screen as the CPU's write would.
     ///  </para>
     /// </remarks>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        switch (Bus.Area(address))
+        switch (Bus.Area((ushort)address))
         {
             case Trs80MemoryArea.Ram:
-                Bus.Write(address, value);
+                Bus.Write((ushort)address, value);
                 break;
             case Trs80MemoryArea.Video:
-                Bus.Video.Write(address & 0x3FF, value);
+                Bus.Video.Write((int)(address & 0x3FF), value);
                 break;
             default:
                 throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
@@ -301,7 +305,7 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     private MemoryKind Kind(Trs80MemoryArea area) => area switch
     {
         Trs80MemoryArea.Rom => MemoryKind.Rom,
-        Trs80MemoryArea.Unmapped => MemoryKind.None,
+        Trs80MemoryArea.None => MemoryKind.None,
         Trs80MemoryArea.ExpansionInterface or Trs80MemoryArea.Keyboard => MemoryKind.Io,
 
         // Without the lowercase modification video memory keeps seven bits, so a byte stored does not read back.

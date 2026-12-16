@@ -12,7 +12,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
 
@@ -264,11 +266,42 @@ internal sealed class MainWindow : Window
     internal Task<string?> Ask(string message, IReadOnlyList<string> buttons) => Dialog.Ask(_overlay, message, buttons);
 
     /// <summary>
+    ///  Asks for a line of text in an input box, as VS Code's <c>showInputBox</c> does.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="prompt">What to type.</param>
+    /// <param name="value">The text it starts with.</param>
+    /// <param name="validate">Why a text will not do, or null when it will.</param>
+    /// <returns>The text, or null when dismissed.</returns>
+    internal Task<string?> Input(string title, string prompt, string value, Func<string, string?> validate) =>
+        InputBox.Show(_overlay, title, prompt, value, validate);
+
+    /// <summary>
     ///  Shows a notification at the bottom right, as VS Code's error, warning and information messages show.
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
-    internal void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+    /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
+    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
+        Notification.Show(_notifications, message, icon, actions);
+
+    /// <summary>
+    ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
+    /// </summary>
+    internal void ShowDrives()
+    {
+        if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
+    }
+
+    /// <summary>
+    ///  Offers the disks and tapes kept by the machine's last session, which did not end cleanly, as the app starts.
+    /// </summary>
+    internal void OfferRecovery() => _machinePane.OfferRecovery();
+
+    /// <summary>
+    ///  Offers the disks and tapes the machines set aside for another keep, as the app starts.
+    /// </summary>
+    internal void OfferSetAside() => _machinePane.OfferSetAside();
 
     /// <summary>
     ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
@@ -519,9 +552,50 @@ internal sealed class MainWindow : Window
 
         return new ScrollViewer
         {
-            Content = new StackPanel { Children = { new ViewSection("Appearance", appearance, first: true) } },
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    new ViewSection("Appearance", appearance, first: true),
+                    new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
+                }
+            },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // The media history's settings, which the hosts share in the roaming settings.json, as VS Code's are: whether disks
+    // and tapes keep a history, and how large it may grow. A trial run's window does not show them.
+    private StackPanel MediaSettings()
+    {
+        StackPanel media = new() { Margin = new Thickness(0, 2, 0, 8) };
+        ComboBox history = Options.Choice(["On", "Off"], MediaHistory.Enabled ? 0 : 1);
+        history.SelectionChanged += (_, _) => SetHistory("enabled", JsonValue.Create(history.SelectedIndex == 0));
+        media.Children.Add(Options.Row("History", history, "Whether disks and tapes keep earlier versions to go back to"));
+
+        int[] sizes = [.. new[] { 256, 512, 1024, 2048, 4096, 8192, MediaHistory.TargetMegabytes }.Distinct().Order()];
+        ComboBox size = Options.Choice(
+            [.. sizes.Select(megabytes => megabytes % 1024 == 0 ? $"{megabytes / 1024} GB" : $"{megabytes} MB")],
+            Array.IndexOf(sizes, MediaHistory.TargetMegabytes));
+
+        size.SelectionChanged += (_, _) => SetHistory("size", JsonValue.Create(sizes[size.SelectedIndex]));
+        media.Children.Add(Options.Row("History size", size, "How large the history may grow before its oldest versions go"));
+        return media;
+
+        void SetHistory(string setting, JsonNode value)
+        {
+            JsonObject change = new() { [setting] = value };
+            try
+            {
+                JsonObject shared = new() { ["history"] = change.DeepClone() };
+                SharedSettings.Set(RetrocorePlaces.Current.Settings, new JsonObject { ["media"] = shared });
+                MediaHistory.Configure(change);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+            {
+                Notify($"Retrocore: the media history's setting cannot be written: {exception.Message}");
+            }
+        }
     }
 
     // An off machine's screen: what it is, and how to start it or set up another, as the panel shows a session that
@@ -597,6 +671,9 @@ internal sealed class MainWindow : Window
         Text = label
     }, tip, press);
 
+    // The 64's Joystick button's label: the port the numeric keypad drives, or off.
+    private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
+
     // The machine's own keys, as the display panel's key bar has them for each machine.
     private void BuildKeys(MachineHost host)
     {
@@ -661,11 +738,24 @@ internal sealed class MainWindow : Window
                 Code("Paste", 138, "PASTE: types the paste buffer");
                 Code("Pause", 139, "PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program");
                 Code("Break", 140, "BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program");
+                Code("Grph", 141, "GRPH: held with the next key typed, for its graphics character");
+                Code("Code", 142, "CODE: held with the next key typed, for its accented or foreign character");
+                Code("Num", 143, "NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6");
                 Reset("Reset", "The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF");
                 break;
             case "kaypro2":
                 Code("Esc", 27, "ESC (or Esc)");
                 Reset("Reset", "The reset button (or Ctrl+F12 or Ctrl+Break): the monitor ROM boots CP/M from drive A again");
+                break;
+            case "lisa":
+                Reset("Reset", "The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory");
+                break;
+            case "colecovision":
+                Reset("Reset", "The reset switch (or Ctrl+F12 or Ctrl+Break): OS7 starts again, keeping RAM");
+                break;
+            case "adam":
+                Code("Esc", 27, "ESCAPE/WP (or Esc)");
+                Reset("Reset", "The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in a disk drive or a Data Pack in drive 1, or else SmartWriter starts again");
                 break;
             case "apple1":
                 Code("Esc", 27, "ESC (or Esc): drops the line being typed");
@@ -675,6 +765,11 @@ internal sealed class MainWindow : Window
             case "altair":
                 Code("Esc", 27, "ESC (or Esc)");
                 Reset("Reset", "The front panel's RESET (or Ctrl+F12 or Ctrl+Break): the 8080 starts again at $0000, keeping memory");
+                Clear();
+                break;
+            case "osi400":
+                Code("Esc", 27, "ESC (or Esc)");
+                Reset("Reset", "The board's RESET (or Ctrl+F12 or Ctrl+Break): the monitor starts again, keeping memory");
                 Clear();
                 break;
             case "pet":
@@ -689,6 +784,24 @@ internal sealed class MainWindow : Window
                 Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
                 Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
                 Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory");
+                break;
+            case "c64":
+                Code("Run/Stop", 3, "RUN/STOP (or Esc)");
+                Code("Restore", 256, "RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down");
+                Code("Stop+Restore", 257, "RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept");
+                Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
+                Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
+                TextBlock joystick = new() { Text = JoystickLabel() };
+                string tip = "The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and "
+                    + "0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1.";
+
+                _keys.Children.Add(StatusItem(joystick, tip, () =>
+                {
+                    _screen.JoystickPort = _screen.JoystickPort switch { 0 => 2, 2 => 1, _ => 0 };
+                    joystick.Text = JoystickLabel();
+                }));
+
+                Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory");
                 break;
             case "atari800":
                 Code("Start", 0xF0, "START (or F2)");
@@ -720,11 +833,15 @@ internal sealed class MainWindow : Window
                 "trs80-model2" => "Esc: BREAK · Ctrl+letter: control character · arrows: the arrow keys · Ctrl+F12: reset",
                 "pet" => "Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset",
                 "kaypro2" => "Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset",
-                "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · Ctrl+F12: RESET",
+                "lisa" => "Letters, digits, symbols, Return, Backspace and Tab type on its keyboard · Ctrl+F12: reset",
+                "adam" => "F1-F6: smart keys I-VI · F7: WILD CARD · F8: UNDO · F9: HOME · Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · arrows: the arrow keys · game controllers: the two controllers · Ctrl+F12: reset",
+                "colecovision" => "Arrows: the joystick · Space or Z: left fire · X: right fire · 0-9, * and #: the keypad · game controllers: the two controllers · Ctrl+F12: reset",
+                "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · the Grph, Code and Num buttons: held with the next key · Ctrl+F12: RESET",
                 "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
-                "altair" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
+                "altair" or "osi400" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
                 "vic20" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Ctrl+F12: reset",
+                "c64" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset",
                 "bbc" => "Esc: ESCAPE · End: COPY · arrows: the cursor keys · F1-F9 and F10: f1-f9 and f0 · Ctrl+F12: BREAK",
                 "atari800" => "Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · F2-F4: START, SELECT, OPTION · Pause: BREAK · Ctrl+F12: power",
                 _ => "",
@@ -788,6 +905,10 @@ internal sealed class MainWindow : Window
             {
                 parts.Add($"mouse card in slot {slot} · the pointer over the screen is its mouse");
             }
+            else if (host.HasSteppingMouse)
+            {
+                parts.Add("the pointer over the screen moves the Lisa's mouse");
+            }
         }
 
         _status.Text = string.Join(" · ", parts);
@@ -796,8 +917,9 @@ internal sealed class MainWindow : Window
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine holds still first, so it cannot change a disk as the window closes. A disk with changes not
-    ///   saved to its image then asks, as closing would lose them; the window closes once each is saved or let go.
+    ///   The machine holds still first, so it cannot change a disk as the window closes. Its recovery journal keeps
+    ///   its changed disks and tapes for the next time it starts; one the journal cannot keep, or every one when the
+    ///   machine keeps no journal, then asks, as closing would lose it; the window closes once each is saved or let go.
     ///   One close asks at a time, and not while Stop, Restart or another change asks: a close request then waits on
     ///   its answer.
     ///  </para>
@@ -813,7 +935,7 @@ internal sealed class MainWindow : Window
         }
 
         _machinePane.Hold();
-        if (!_machinePane.HasUnsaved) { return; }
+        if (!_machinePane.HasUnsavedToLose) { return; }
         e.Cancel = true;
         _ = CloseAfterAsking();
     }
@@ -823,7 +945,7 @@ internal sealed class MainWindow : Window
         _closing = true;
         try
         {
-            if (!await _machinePane.ReleaseMedia("closing")) { return; }
+            if (!await _machinePane.ReleaseMedia("closing", keeping: true)) { return; }
             _mayClose = true;
         }
         finally

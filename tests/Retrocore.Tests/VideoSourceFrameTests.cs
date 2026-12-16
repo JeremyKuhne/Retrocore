@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Altair;
@@ -15,6 +15,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Kaypro;
+using Retrocore.Machines.Lisa;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 
@@ -34,7 +35,9 @@ public class VideoSourceFrameTests
         [typeof(Vic6560)] = () => new Vic6560(new BlankVicMemory(), VicVideoStandard.Ntsc),
         [typeof(BbcVideo)] = () => new BbcVideo(new byte[0x8000], new byte[BbcRoms.CharacterRomSize]),
         [typeof(AltairTerminal)] = () => new AltairTerminal(new AltairSio(0x10, 1)),
-        [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Machines.Apple1.Pia6821()),
+        [typeof(Tms9918)] = () => new Tms9918(Tms9918Model.Tms9928A),
+        [typeof(SerialTerminal)] = () => new SerialTerminal(new Acia6850(), cyclesPerFrame: 60),
+        [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),
         [typeof(Apple2Video)] = () =>
             new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs)).Video,
         [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),
@@ -47,6 +50,7 @@ public class VideoSourceFrameTests
         [typeof(VicII)] = () => new VicII(new VicIITestMemory(), VicIIModel.Mos6567R8),
         [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
+        [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
         [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),

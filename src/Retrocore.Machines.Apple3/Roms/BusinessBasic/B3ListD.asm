@@ -88,15 +88,15 @@ StackTop = $0101
     plp
     bne CheckRange
 
-;; Lists to the end of the program: sets the last line's number to $FFxx.
-;; Also: LXZYQ (BB13)
-ToProgramEnd:
+    ;; Lists to the end of the program: sets the last line's number to $FFxx.
+    ;; Also: LXZYQ (BB13)
+    ToProgramEnd:
     lda #LAST_LINE_HIGH
     sta LineNumber+1
 
-;; Reads the rest of the range: a terminator lists the one line, a dash, comma or `TO` reads the last line's number.
-;; Also: GOLS1 (BB13)
-CheckRange:
+    ;; Reads the rest of the range: a terminator lists the one line, a dash, comma or `TO` reads the last line's number.
+    ;; Also: GOLS1 (BB13)
+    CheckRange:
     jsr GetCurrentCharacter
     beq StartListing                        ; only one number: the last is the first
     cmp #'-'
@@ -108,18 +108,18 @@ CheckRange:
     beq ReadLastLine
     jmp SyntaxError
 
-;; Reads the last line's number after the dash, comma or `TO`; nothing there lists to the end.
-;; Also: LSTOK (BB13)
-ReadLastLine:
+    ;; Reads the last line's number after the dash, comma or `TO`; nothing there lists to the end.
+    ;; Also: LSTOK (BB13)
+    ReadLastLine:
     jsr GetNextCharacter
     beq ToProgramEnd
     jsr ReadLineNumber
     jsr GetCurrentCharacter
     bne Done                                ; more after it: NextStatement gives the syntax error
 
-;; Starts the listing at the line <FindLine> found, through <VariableSizes>.
-;; Also: LSTEND (BB13)
-StartListing:
+    ;; Starts the listing at the line <FindLine> found, through <VariableSizes>.
+    ;; Also: LSTEND (BB13)
+    StartListing:
     lda SourceStart
     sta VariableSizes
     lda SourceStart+1
@@ -127,10 +127,10 @@ StartListing:
     lda SourceStartXByte
     sta VariableSizesXByte
 
-;; Lists the line at <VariableSizes>, unless it is past the last line asked for or the program has ended.
-;; In: VariableSizes = the line's link byte, LineNumber = the last line to list
-;; Also: LIST4 (BB13)
-NextLine:
+    ;; Lists the line at <VariableSizes>, unless it is past the last line asked for or the program has ended.
+    ;; In: VariableSizes = the line's link byte, LineNumber = the last line to list
+    ;; Also: LIST4 (BB13)
+    NextLine:
     ldy #ProgramLine::LINK
     lda (VariableSizes),y                   ; a zero link ends the program
     beq Finish
@@ -138,8 +138,8 @@ NextLine:
     bvc NoBreak
     jmp HandleBreak
 
-;; Starts the line on a new output line and reads its number.
-NoBreak:
+    ;; Starts the line on a new output line and reads its number.
+    NoBreak:
     jsr PrintNewline
     iny
     lda (VariableSizes),y                   ; the line number's low byte
@@ -151,16 +151,16 @@ NoBreak:
     cpx LineNumber
     beq ListLine
 
-;; Ends the listing when the line's number is past the last one's.
-;; In: carry = set when the line is past the last
-;; Also: TSTDUN (BB13)
-CheckPastEnd:
+    ;; Ends the listing when the line's number is past the last one's.
+    ;; In: carry = set when the line is past the last
+    ;; Also: TSTDUN (BB13)
+    CheckPastEnd:
     bcs Done
 
-;; Prints the line number and the indentation, then the text.
-;; In: X, A = the line number (low, high), Y = 2
-;; Also: TYPLIN (BB13)
-ListLine:
+    ;; Prints the line number and the indentation, then the text.
+    ;; In: X, A = the line number (low, high), Y = 2
+    ;; Also: TYPLIN (BB13)
+    ListLine:
     sty ListOffset
     pha
     jsr Lister::WrapSpace                   ; a space before the number
@@ -169,53 +169,53 @@ ListLine:
     ldx ListIndent
     beq SetMargin
 
-;; Prints <MoveDistance>+1 spaces, once for each of <ListIndent>'s spaces per level.
-;; Also: PLOOP1 (BB13)
-IndentLevel:
+    ;; Prints <MoveDistance>+1 spaces, once for each of <ListIndent>'s spaces per level.
+    ;; Also: PLOOP1 (BB13)
+    IndentLevel:
     ldy MoveDistance
 
-;; Prints one space of the level's indentation.
-;; Also: PLOOP0 (BB13)
-IndentSpace:
+    ;; Prints one space of the level's indentation.
+    ;; Also: PLOOP0 (BB13)
+    IndentSpace:
     jsr PrintSpace
     dey
     bpl IndentSpace
     dex
     bne IndentLevel
 
-;; Notes the column the text starts in, as the margin for wrapped text.
-;;
-;; A still holds what the output left, which <Statements::List::CheckQuote> prints: a space after the indentation, or,
-;; with no indentation, the 0 that SOS's `WRITE` left after the line number.
-;; Also: PLOOP3 (BB13)
-SetMargin:
+    ;; Notes the column the text starts in, as the margin for wrapped text.
+    ;;
+    ;; A still holds what the output left, which <Statements::List::CheckQuote> prints: a space after the indentation,
+    ;; or, with no indentation, the 0 that SOS's `WRITE` left after the line number.
+    ;; Also: PLOOP3 (BB13)
+    SetMargin:
     ldy TerminalPosition                    ; the margin for Lister::WrapCharacter's wrap
     sty MoveDistance+1
     ldy ListOffset
 
-;; Prints a character of the line, or starts a quoted string at a quote.
-;; In: A = the character, Y = its index in the line
-;; Also: PLOOP5 (BB13)
-CheckQuote:
+    ;; Prints a character of the line, or starts a quoted string at a quote.
+    ;; In: A = the character, Y = its index in the line
+    ;; Also: PLOOP5 (BB13)
+    CheckQuote:
     cmp #'"'
     beq QuotedString
 
-;; Prints a character of the line.
-;; Also: PLOOP (BB13)
-ListCharacter:
+    ;; Prints a character of the line.
+    ;; Also: PLOOP (BB13)
+    ListCharacter:
     jsr Lister::WrapCharacter
 
-;; Takes the line's next byte: a zero ends the line.
-;; Also: PLOOP2 (BB13)
-NextByte:
+    ;; Takes the line's next byte: a zero ends the line.
+    ;; Also: PLOOP2 (BB13)
+    NextByte:
     iny
     lda (VariableSizes),y
     bne CheckToken                          ; not the end: a character or a token
 
-;; Moves <VariableSizes> past the line's zero to the next line's link, into the next bank past <POINTER_PAGE_LIMIT>, and
-;; lists it.
-;; Also: PLOOP8 (BB13)
-NextLineLink:
+    ;; Moves <VariableSizes> past the line's zero to the next line's link, into the next bank past <POINTER_PAGE_LIMIT>,
+    ;; and lists it.
+    ;; Also: PLOOP8 (BB13)
+    NextLineLink:
     sec                                     ; the zero's index, plus one
     tya
     adc VariableSizes
@@ -228,39 +228,39 @@ NextLineLink:
     ldx #POINTER_PAGE_FIRST                 ; page $82 is the next bank's page $02
     inc VariableSizesXByte
 
-;; Stores the link's page and lists the line.
-StorePage:
+    ;; Stores the link's page and lists the line.
+    StorePage:
     stx VariableSizes+1
     jmp NextLine
 
-;; Reads the next byte of a reserved-word list, through the pointer in <Fac>.
-;;
-;; The lists lie in BASIC's own bank, so the page can go up without the bank.
-;; In: Y = the index of the byte before
-;; Out: A = the byte, negative = set for a word's last character
-;; Also: GETNXTW (BB13)
-NextTableByte:
+    ;; Reads the next byte of a reserved-word list, through the pointer in <Fac>.
+    ;;
+    ;; The lists lie in BASIC's own bank, so the page can go up without the bank.
+    ;; In: Y = the index of the byte before
+    ;; Out: A = the byte, negative = set for a word's last character
+    ;; Also: GETNXTW (BB13)
+    NextTableByte:
     iny
     bne ReadTableByte
     inc Fac+1
 
-;; Reads the byte at Y.
-ReadTableByte:
+    ;; Reads the byte at Y.
+    ReadTableByte:
     lda (Fac),y
 
-;; Returns, for the listing's branches.
-;; Also: LSTRTS (BB13)
-Done:
+    ;; Returns, for the listing's branches.
+    ;; Also: LSTRTS (BB13)
+    Done:
     rts
 
-;; Ends the listing with a RETURN.
-;; Also: GREEDY (BB13)
-Finish:
+    ;; Ends the listing with a RETURN.
+    ;; Also: GREEDY (BB13)
+    Finish:
     jmp PrintNewline
 
-;; Prints a quoted string as it is, up to its closing quote or the end of the line.
-;; Also: PLOOP7 (BB13)
-QuotedString:
+    ;; Prints a quoted string as it is, up to its closing quote or the end of the line.
+    ;; Also: PLOOP7 (BB13)
+    QuotedString:
     jsr Lister::WrapCharacter
     iny
     lda (VariableSizes),y
@@ -269,38 +269,38 @@ QuotedString:
     bne QuotedString
     beq ListCharacter
 
-;; Prints a character, or a token as its reserved word.
-;;
-;; A token is one byte, $80-$FE, for a word of <ReservedWords>, or <TOKEN_ESCAPE> and a second byte for a word of
-;; <ExtendedReservedWords>. A space goes before the word unless it starts the line or follows a token or a colon (or,
-;; for an escape token, unless it is a function); a space goes after a word that ends in a letter when a token, a
-;; letter, a digit or a period follows. `FOR` and `NEXT` change the indentation of the lines after them in
-;; <MoveDistance>.
-;; In: A = the byte, negative = set for a token, Y = its index in the line
-;; See: <Statements::List::NextTableByte>, <Tokenizer::IsSeparator>
-;; Also: QPLOP (BB13)
-CheckToken:
+    ;; Prints a character, or a token as its reserved word.
+    ;;
+    ;; A token is one byte, $80-$FE, for a word of <ReservedWords>, or <TOKEN_ESCAPE> and a second byte for a word of
+    ;; <ExtendedReservedWords>. A space goes before the word unless it starts the line or follows a token or a colon
+    ;; (or, for an escape token, unless it is a function); a space goes after a word that ends in a letter when a token,
+    ;; a letter, a digit or a period follows. `FOR` and `NEXT` change the indentation of the lines after them in
+    ;; <MoveDistance>.
+    ;; In: A = the byte, negative = set for a token, Y = its index in the line
+    ;; See: <Statements::List::NextTableByte>, <Tokenizer::IsSeparator>
+    ;; Also: QPLOP (BB13)
+    CheckToken:
     bpl CheckQuote                          ; a character
     cmp #TOKEN_FOR
     bne CheckNext
     inc MoveDistance                        ; FOR: one level more
 
-;; Checks for `NEXT`'s token.
-CheckNext:
+    ;; Checks for `NEXT`'s token.
+    CheckNext:
     cmp #TOKEN_FOR+1                        ; NEXT?
     bne PointAtWords
     sty SavedY
 
-;; Takes a level away for each of `NEXT`'s variables, never below zero.
-;; Also: NOTSPEC0 (BB13)
-Outdent:
+    ;; Takes a level away for each of `NEXT`'s variables, never below zero.
+    ;; Also: NOTSPEC0 (BB13)
+    Outdent:
     dec MoveDistance
     bpl FindComma
     inc MoveDistance
 
-;; Looks for another of `NEXT`'s variables, after a comma, up to the end of the statement.
-;; Also: NOTSPEC2 (BB13)
-FindComma:
+    ;; Looks for another of `NEXT`'s variables, after a comma, up to the end of the statement.
+    ;; Also: NOTSPEC2 (BB13)
+    FindComma:
     iny
     lda (VariableSizes),y
     beq ReloadToken
@@ -310,19 +310,19 @@ FindComma:
     beq Outdent
     bne FindComma
 
-;; Takes `NEXT`'s token back.
-;; Also: NOTSPEC3 (BB13)
-ReloadToken:
+    ;; Takes `NEXT`'s token back.
+    ;; Also: NOTSPEC3 (BB13)
+    ReloadToken:
     ldy SavedY
     lda (VariableSizes),y
 
-;; Points <Fac> at the reserved words: <ReservedWords> for a one-byte token, <ExtendedReservedWords> for an escape
-;; token's second byte.
-;;
-;; <Fac> is set a page below the list, as <Statements::List::NextTableByte>'s first INY takes Y from $FF to 0 and
-;; carries into the page.
-;; Also: NOTSPEC4 (BB13)
-PointAtWords:
+    ;; Points <Fac> at the reserved words: <ReservedWords> for a one-byte token, <ExtendedReservedWords> for an escape
+    ;; token's second byte.
+    ;;
+    ;; <Fac> is set a page below the list, as <Statements::List::NextTableByte>'s first INY takes Y from $FF to 0 and
+    ;; carries into the page.
+    ;; Also: NOTSPEC4 (BB13)
+    PointAtWords:
     ldx #<(ReservedWords)
     stx Fac
     ldx #>(ReservedWords-256)
@@ -343,10 +343,10 @@ PointAtWords:
     ldx #RESERVED_WORDS_X_BYTE
     stx FacXByte
 
-;; Finds the token's word in the list: the token's number, less <FIRST_TOKEN>, counts the words to pass.
-;; In: A = the token, Y = the index of its last byte in the line
-;; Also: NRMTKN (BB13)
-CountWords:
+    ;; Finds the token's word in the list: the token's number, less <FIRST_TOKEN>, counts the words to pass.
+    ;; In: A = the token, Y = the index of its last byte in the line
+    ;; Also: NRMTKN (BB13)
+    CountWords:
     sec
     sbc #FIRST_TOKEN
     tax
@@ -354,25 +354,25 @@ CountWords:
     sty ListOffset
     ldy #255                                ; NextTableByte's first INY makes it 0
 
-;; Counts down the words to pass; at zero, the word is found.
-;; Also: RESRCH (BB13)
-FindWord:
+    ;; Counts down the words to pass; at zero, the word is found.
+    ;; Also: RESRCH (BB13)
+    FindWord:
     dex
     bmi SpaceBefore
 
-;; Passes one word, up to its last character's set bit 7.
-;; Also: RESCR1 (BB13)
-SkipWord:
+    ;; Passes one word, up to its last character's set bit 7.
+    ;; Also: RESCR1 (BB13)
+    SkipWord:
     jsr NextTableByte
     bpl SkipWord
     bmi FindWord
 
-;; Decides whether a space goes before the word, from what comes before the token.
-;;
-;; A token at the line's start (<ProgramLine::TEXT>) takes none; nor does one after a colon or a token, nor an escape
-;; token for a function (`SGN(` on, in <ExtendedReservedWords>).
-;; Also: PRIT25 (BB13)
-SpaceBefore:
+    ;; Decides whether a space goes before the word, from what comes before the token.
+    ;;
+    ;; A token at the line's start (<ProgramLine::TEXT>) takes none; nor does one after a colon or a token, nor an
+    ;; escape token for a function (`SGN(` on, in <ExtendedReservedWords>).
+    ;; Also: PRIT25 (BB13)
+    SpaceBefore:
     lda ListOffset
     cmp #ProgramLine::TEXT                  ; the first byte of the line's text
     beq ListWord
@@ -387,35 +387,35 @@ SpaceBefore:
     cmp #TOKEN_FIRST_FUNCTION-FIRST_TOKEN   ; a function: no space
     bcs SpaceUnlessCarry
 
-;; Looks at the byte before the token: carry is set for a colon or a token.
-;; Also: PRIT26 (BB13)
-CheckPrevious:
+    ;; Looks at the byte before the token: carry is set for a colon or a token.
+    ;; Also: PRIT26 (BB13)
+    CheckPrevious:
     lda (VariableSizes),y
     cmp #':'
     beq SpaceUnlessCarry
     asl a                                   ; bit 7 into carry: a token
 
-;; Prints the space before the word unless carry says not to.
-;; In: carry = set for no space
-;; Also: PRIT27 (BB13)
-SpaceUnlessCarry:
+    ;; Prints the space before the word unless carry says not to.
+    ;; In: carry = set for no space
+    ;; Also: PRIT27 (BB13)
+    SpaceUnlessCarry:
     pla
     tay
     bcs ListWord
     jsr Lister::WrapSpace
 
-;; Prints the word, then its last character without bit 7.
-;; Also: PRIT3 (BB13)
-ListWord:
+    ;; Prints the word, then its last character without bit 7.
+    ;; Also: PRIT3 (BB13)
+    ListWord:
     jsr NextTableByte
     bmi LastCharacter
     jsr Lister::WrapCharacter
     jmp ListWord
 
-;; Prints the word's last character, then a space when the word ends in a letter and a token, a letter, a digit or a
-;; period follows.
-;; Also: PRFINIS (BB13)
-LastCharacter:
+    ;; Prints the word's last character, then a space when the word ends in a letter and a token, a letter, a digit or a
+    ;; period follows.
+    ;; Also: PRFINIS (BB13)
+    LastCharacter:
     and #CHARACTER_BITS
     jsr Lister::WrapCharacter
     ldy ListOffset
@@ -427,22 +427,22 @@ LastCharacter:
     jsr Tokenizer::IsSeparator
     bcc AfterToken                          ; a separator follows
 
-;; Prints the space after the word.
-;; Also: PRF2 (BB13)
-SpaceAfter:
+    ;; Prints the space after the word.
+    ;; Also: PRF2 (BB13)
+    SpaceAfter:
     jsr Lister::WrapSpace
 
-;; Goes on with the byte after the token.
-;; Also: JPL2 (BB13)
-AfterToken:
+    ;; Goes on with the byte after the token.
+    ;; Also: JPL2 (BB13)
+    AfterToken:
     dey
     jmp NextByte
 
-;; The high byte of the last line's number when `LIST` lists to the end of the program.
-LAST_LINE_HIGH = $FF
+    ;; The high byte of the last line's number when `LIST` lists to the end of the program.
+    LAST_LINE_HIGH = $FF
 
-;; The bits of a reserved word's character, without the bit 7 its last character has.
-CHARACTER_BITS = $7F
+    ;; The bits of a reserved word's character, without the bit 7 its last character has.
+    CHARACTER_BITS = $7F
 .endproc
 
 .endscope
@@ -471,10 +471,10 @@ CHARACTER_BITS = $7F
     stx KeptY
     ldx #AssignedVariable
 
-;; Takes the pointer at the zero-page address in X, and returns with X = <KeptY>.
-;; In: X = the zero-page address of the pointer
-;; Also: PNTRL1 (BB13)
-OfPointerAtX:
+    ;; Takes the pointer at the zero-page address in X, and returns with X = <KeptY>.
+    ;; In: X = the zero-page address of the pointer
+    ;; Also: PNTRL1 (BB13)
+    OfPointerAtX:
     lda VariablesStart
     sec
     sbc 0,x
@@ -511,8 +511,8 @@ OfPointerAtX:
     beq IsNumber
     jmp TypeMismatchError                   ; only a real or an integer
 
-;; Notes the variable's type and turns its address into an offset.
-IsNumber:
+    ;; Notes the variable's type and turns its address into an offset.
+    IsNumber:
     lda ArrayElementFound
     rol a
     lda IntegerType
@@ -527,8 +527,8 @@ IsNumber:
     bcs Fits
     jmp Float::OverflowError
 
-;; Takes out an entry for the same variable: moves the stack above it up <FOR_FRAME_SIZE> bytes.
-Fits:
+    ;; Takes out an entry for the same variable: moves the stack above it up <FOR_FRAME_SIZE> bytes.
+    Fits:
     jsr FindForFrame
     bne BuildFrame                          ; no loop on this variable yet
     lda #>StackTop                          ; page 1, in each pointer's high byte and X-byte
@@ -554,10 +554,10 @@ Fits:
     tax
     txs
 
-;; Builds the new entry, starting with the text pointer and line number <PushGoSubEntryHere> pushes, then reads `TO`
-;; and the limit.
-;; Also: NOTOL (BB13)
-BuildFrame:
+    ;; Builds the new entry, starting with the text pointer and line number <PushGoSubEntryHere> pushes, then reads `TO`
+    ;; and the limit.
+    ;; Also: NOTOL (BB13)
+    BuildFrame:
     pla                                     ; NextStatement's return address: FOR falls into NextStatement instead
     pla
     lda #FOR_FRAME_SIZE / 2
@@ -581,10 +581,10 @@ BuildFrame:
     sty Pointer1+1
     jmp PushFac                             ; push the limit and go on at ReadStep
 
-;; Pushes the rest of the entry: the step (1 when there is no `STEP`) and its sign, the variable's offset, its type and
-;; <TOKEN_FOR>, then falls into <NextStatement>.
-;; Also: LDFONE (BB13)
-ReadStep:
+    ;; Pushes the rest of the entry: the step (1 when there is no `STEP`) and its sign, the variable's offset, its type
+    ;; and <TOKEN_FOR>, then falls into <NextStatement>.
+    ;; Also: LDFONE (BB13)
+    ReadStep:
     lda #<(Float::One)
     ldy #>(Float::One)
     ldx #0
@@ -595,9 +595,9 @@ ReadStep:
     jsr GetNextCharacter
     jsr EvaluateNumber                      ; the step
 
-;; Pushes the step and its sign, then the variable's offset, type and <TOKEN_FOR>.
-;; Also: ONEON (BB13)
-PushStep:
+    ;; Pushes the step and its sign, then the variable's offset, type and <TOKEN_FOR>.
+    ;; Also: ONEON (BB13)
+    PushStep:
     jsr Float::GetSign
     jsr PushSignedFac
     lda AssignedVariable+1
@@ -639,9 +639,9 @@ PushStep:
 .proc NextStatement
     lda #0
     sta ProgramLoading                      ; no RUN or CHAIN pending
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: BASIC's own prefix again
-.endif
+    .endif
     tsx
     stx StatementStack                      ; the stack to go back to on an error
     lda OutputFileNumber+1                  ; output back to its usual place
@@ -652,9 +652,9 @@ PushStep:
     inx
     beq CheckEvents                         ; a direct line: no CONT
 
-;; Keeps <TextPointer> in <StoppedText> for `CONT`, without checking for a terminator.
-;; Also: NWSTT (BB13)
-SavePlace:
+    ;; Keeps <TextPointer> in <StoppedText> for `CONT`, without checking for a terminator.
+    ;; Also: NWSTT (BB13)
+    SavePlace:
     lda TextPointer
     ldy TextPointer+1
     sta StoppedText
@@ -662,9 +662,9 @@ SavePlace:
     lda TextPointerXByte
     sta StoppedTextXByte
 
-;; Takes a pending `CONTROL-C` or key, then moves to the next statement, or the next line's at the end of a line.
-;; Also: DIRCON (BB13)
-CheckEvents:
+    ;; Takes a pending `CONTROL-C` or key, then moves to the next statement, or the next line's at the end of a line.
+    ;; Also: DIRCON (BB13)
+    CheckEvents:
     bit PendingEvents
     bvs ExecuteStatement::ToBreak           ; bit 6: CONTROL-C
     bmi ExecuteStatement::ToKeyHandler      ; bit 7: a key for ON KBD
@@ -687,9 +687,9 @@ CheckEvents:
     bcc KeepPageInRange
     inc TextPointer+1
 
-;; Brings <TextPointer>'s page back below <POINTER_PAGE_LIMIT>, moving it into the next bank.
-;; Also: CHKPGE (BB13)
-KeepPageInRange:
+    ;; Brings <TextPointer>'s page back below <POINTER_PAGE_LIMIT>, moving it into the next bank.
+    ;; Also: CHKPGE (BB13)
+    KeepPageInRange:
     lda TextPointer+1
     cmp #POINTER_PAGE_LIMIT
     bcc ExecuteStatement
@@ -722,30 +722,30 @@ KeepPageInRange:
     jsr Float::PrintDecimalAX
     jsr PrintSpace
 
-;; Reads the statement's first byte and runs it.
-;; Also: GOFORIT (BB13)
-Dispatch:
+    ;; Reads the statement's first byte and runs it.
+    ;; Also: GOFORIT (BB13)
+    Dispatch:
     jsr GetNextCharacter
     jsr DispatchStatement
 
-;; The return address <ExecuteStatement::Dispatch>'s JSR pushes, the byte before the JMP back to <NextStatement>.
-;; Also: NEWRET (BB13)
-StatementReturn = * - 1
+    ;; The return address <ExecuteStatement::Dispatch>'s JSR pushes, the byte before the JMP back to <NextStatement>.
+    ;; Also: NEWRET (BB13)
+    StatementReturn = * - 1
     jmp NextStatement
 
-;; Ends the statement with a syntax error.
-;; Also: SNERR1 (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: SNERR1 (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Runs the `ON KBD` line for a key.
-;; Also: ISAKEY (BB13)
-ToKeyHandler:
+    ;; Runs the `ON KBD` line for a key.
+    ;; Also: ISAKEY (BB13)
+    ToKeyHandler:
     jmp Handlers::KeyPressed
 
-;; Stops the program for `CONTROL-C`, through <HandleBreak>, which does not come back.
-;; Also: ISCTRLC (BB13)
-ToBreak:
+    ;; Stops the program for `CONTROL-C`, through <HandleBreak>, which does not come back.
+    ;; Also: ISCTRLC (BB13)
+    ToBreak:
     jsr HandleBreak
 .endproc
 
@@ -776,15 +776,15 @@ ToBreak:
     pha                                     ; the handler's address, less one
     jmp GetNextCharacter
 
-;; Ends the program at a zero link, as `END` does.
-;; In: carry = clear
-;; Also: INTERM (BB13)
-ToEndOfProgram:
+    ;; Ends the program at a zero link, as `END` does.
+    ;; In: carry = clear
+    ;; Also: INTERM (BB13)
+    ToEndOfProgram:
     beq Statements::StopOrEnd::Finish
 
-;; Runs a statement without a keyword as `LET`.
-;; Also: GLET (BB13)
-ToLet:
+    ;; Runs a statement without a keyword as `LET`.
+    ;; Also: GLET (BB13)
+    ToLet:
     jmp Statements::Let
 .endproc
 
@@ -815,17 +815,17 @@ ToLet:
     dey
     jsr Memory::WrapPage
 
-;; Sets <DataPointer>; `READ` comes here with where its data ended.
-;; In: A, Y, X = the pointer (low, high, bank)
-;; Also: RESFIN (BB13)
-SetDataPointer:
+    ;; Sets <DataPointer>; `READ` comes here with where its data ended.
+    ;; In: A, Y, X = the pointer (low, high, bank)
+    ;; Also: RESFIN (BB13)
+    SetDataPointer:
     sta DataPointer
     stx DataPointerXByte
     sty DataPointer+1
 
-;; Returns, for branches.
-;; Also: ISCRTS (BB13)
-Done:
+    ;; Returns, for branches.
+    ;; Also: ISCRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -842,10 +842,10 @@ Done:
 .proc HandleBreak
     lda PendingEvents
 
-;; Takes the flags in A; `INPUT` comes here with <CONTROL_C> for a `CONTROL-C` typed at its prompt.
-;; In: A = <PendingEvents>'s flags
-;; Also: ISCNTC2 (BB13)
-WithFlags:
+    ;; Takes the flags in A; `INPUT` comes here with <CONTROL_C> for a `CONTROL-C` typed at its prompt.
+    ;; In: A = <PendingEvents>'s flags
+    ;; Also: ISCNTC2 (BB13)
+    WithFlags:
     and #<(~KEY_CONTROL_C)
     sta PendingEvents                       ; CONTROL-C taken
     ldx #ERROR_BREAK
@@ -863,9 +863,9 @@ WithFlags:
     bpl Stop
     jmp TrapError
 
-;; Stops with BREAK, printing to the console.
-;; Also: ISRESET (BB13)
-Stop:
+    ;; Stops with BREAK, printing to the console.
+    ;; Also: ISRESET (BB13)
+    Stop:
     stx OutputFileNumber
     sec
     bcs Statements::StopOrEnd               ; always
@@ -926,16 +926,16 @@ ERROR_BREAK = $FF
     sta StoppedLine
     sty StoppedLine+1
 
-;; Drops the return address to <NextStatement>.
-;; Also: DIRIS (BB13)
-DiscardReturn:
+    ;; Drops the return address to <NextStatement>.
+    ;; Also: DIRIS (BB13)
+    DiscardReturn:
     pla
     pla
 
-;; Goes to <ReadyForCommand>, through BREAK's message when carry is set.
-;; In: carry = set to print BREAK
-;; Also: ENDCON (BB13)
-Finish:
+    ;; Goes to <ReadyForCommand>, through BREAK's message when carry is set.
+    ;; In: carry = set to print BREAK
+    ;; Also: ENDCON (BB13)
+    Finish:
     bcc ToReady
     brk                                     ; empty the type-ahead buffer
     .byte SOS_DEVICE_CONTROL
@@ -946,9 +946,9 @@ Finish:
     ldy #>(BreakMessage)
     jmp ReportMessage
 
-;; Goes to <ReadyForCommand>.
-;; Also: GORDY (BB13)
-ToReady:
+    ;; Goes to <ReadyForCommand>.
+    ;; Also: GORDY (BB13)
+    ToReady:
     jmp ReadyForCommand
 .endproc
 
@@ -976,8 +976,8 @@ ToReady:
     bne Resume
     jmp ReportError                         ; nothing to continue
 
-;; Goes on from the place kept.
-Resume:
+    ;; Goes on from the place kept.
+    Resume:
     lda StoppedText
     sta TextPointer
     sty TextPointerXByte
@@ -991,9 +991,9 @@ Resume:
     pla
     jmp NextStatement::SavePlace
 
-;; Returns, for the statements' checks.
-;; Also: CONTRT (BB13)
-Done:
+    ;; Returns, for the statements' checks.
+    ;; Also: CONTRT (BB13)
+    Done:
     rts
 .endproc
 
@@ -1010,9 +1010,9 @@ Done:
     beq CloseAndTerminate
     jmp SyntaxError
 
-;; Closes the files and terminates.
-;; Also: COLD1 (BB13)
-CloseAndTerminate:
+    ;; Closes the files and terminates.
+    ;; Also: COLD1 (BB13)
+    CloseAndTerminate:
     jsr Files::CloseAll
     brk
     .byte SOS_CLOSE
@@ -1037,8 +1037,8 @@ CloseAndTerminate:
     bne WithArgument
     jmp ResetProgramState                   ; RUN alone: from the start
 
-;; Takes a line number, a comma and a line number, or a pathname.
-WithArgument:
+    ;; Takes a line number, a comma and a line number, or a pathname.
+    WithArgument:
     bcc FromLine                            ; a digit: from that line
     cmp #','
     beq AfterComma
@@ -1047,21 +1047,21 @@ WithArgument:
     sta StartupDone
     jsr Files::LoadProgram
     jsr ClearVariables
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::ToVolumeName         ; 1.3: name the program's prefix by its volume
-.endif
+    .endif
     lsr TraceMode                           ; TRACE off
     jmp Files::StartProgram
 
-;; Runs from the line after the comma.
-;; Also: RUNL2 (BB13)
-AfterComma:
+    ;; Runs from the line after the comma.
+    ;; Also: RUNL2 (BB13)
+    AfterComma:
     jsr CheckComma
 
-;; Clears the variables and the stack (<ClearVariables> resets it, taking <NextStatement>'s return address), then goes
-;; to the line.
-;; Also: RUNL (BB13)
-FromLine:
+    ;; Clears the variables and the stack (<ClearVariables> resets it, taking <NextStatement>'s return address), then
+    ;; goes to the line.
+    ;; Also: RUNL (BB13)
+    FromLine:
     jsr ClearVariables
     jsr Statements::GoSub::Transfer
     jmp NextStatement
@@ -1085,9 +1085,9 @@ FromLine:
     lda #4
     jsr CheckStack                          ; room for 8 bytes
 
-;; Does not check for room.
-;; Also: PSHTXT2 (BB13)
-WithoutRoomCheck:
+    ;; Does not check for room.
+    ;; Also: PSHTXT2 (BB13)
+    WithoutRoomCheck:
     pla                                     ; the return address
     sta ListSavedPointer
     pla
@@ -1123,9 +1123,9 @@ WithoutRoomCheck:
     lda ListSavedPointer
     pha
 
-;; Returns, for branches.
-;; Also: PSHTRT (BB13)
-Done:
+    ;; Returns, for branches.
+    ;; Also: PSHTRT (BB13)
+    Done:
     rts
 .endproc
 

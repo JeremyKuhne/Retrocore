@@ -141,15 +141,16 @@ CONSTANT_SIZE = 5
     ldx #Fac                                ; and the Fac is the one to shift
     bne Align                               ; always
 
-;; <Arg> is the smaller: clears <FacExtension>, so that the bits shifted out of <Arg> are the only rounding bits.
-;; Also: FADDA (BB13)
-ArgSmaller:
+    ;; <Arg> is the smaller: clears <FacExtension>, so that the bits shifted out of <Arg> are the only rounding bits.
+    ;; Also: FADDA (BB13)
+    ArgSmaller:
     ldy #0
     sty FacExtension
 
-;; Shifts the smaller operand, at X, right by minus A bits: more than seven through <Float::ShiftAndAdd>, fewer here.
-;; Also: FADD1 (BB13)
-Align:
+    ;; Shifts the smaller operand, at X, right by minus A bits: more than seven through <Float::ShiftAndAdd>, fewer
+    ;; here.
+    ;; Also: FADD1 (BB13)
+    Align:
     cmp #$100-7                             ; more than 7 bits: shift bytes first
     bmi ShiftAndAdd
     tay
@@ -157,10 +158,10 @@ Align:
     lsr 1,x                                 ; the top bit becomes 0
     jsr ShiftRightByCount::ShiftLow
 
-;; Adds the mantissas when the signs match, and subtracts the smaller from the larger when they differ.
-;; In: A = the shifted operand's rounding bits
-;; Also: FADD4 (BB13)
-Combine:
+    ;; Adds the mantissas when the signs match, and subtracts the smaller from the larger when they differ.
+    ;; In: A = the shifted operand's rounding bits
+    ;; Also: FADD4 (BB13)
+    Combine:
     bit ResultSign
     bpl AddMantissas                        ; the same signs: add
     ldy #FacExponent
@@ -168,10 +169,10 @@ Combine:
     beq Subtract
     ldy #ArgExponent
 
-;; Subtracts the shifted operand, at X, from the other, at Y, into <Fac>; <Float::NormalizeSigned> then negates a
-;; difference that came out negative.
-;; Also: SUBIT (BB13)
-Subtract:
+    ;; Subtracts the shifted operand, at X, from the other, at Y, into <Fac>; <Float::NormalizeSigned> then negates a
+    ;; difference that came out negative.
+    ;; Also: SUBIT (BB13)
+    Subtract:
     sec
     eor #$FF
     adc UnshiftedExtension
@@ -210,10 +211,10 @@ Subtract:
     tya
     clc
 
-;; Shifts the mantissa left a byte while its high byte is zero, counting the bits in A; four zero bytes make the <Fac>
-;; zero.
-;; Also: NORM3 (BB13)
-ShiftBytes:
+    ;; Shifts the mantissa left a byte while its high byte is zero, counting the bits in A; four zero bytes make the
+    ;; <Fac> zero.
+    ;; Also: NORM3 (BB13)
+    ShiftBytes:
     ldx FacMantissa1
     bne NormalizeBits::Test
     ldx FacMantissa1+1
@@ -291,9 +292,9 @@ ShiftBytes:
     rol FacMantissa2
     rol FacMantissa1
 
-;; Shifts left until the top bit is set, then takes the count of bits from the exponent.
-;; Also: NORM1 (BB13)
-Test:
+    ;; Shifts left until the top bit is set, then takes the count of bits from the exponent.
+    ;; Also: NORM1 (BB13)
+    Test:
     bpl NormalizeBits
     sec
     sbc FacExponent
@@ -302,10 +303,10 @@ Test:
     adc #1
     sta FacExponent
 
-;; Takes a carry out of the mantissa's top: shifts it back in from the left and adds one to the exponent.
-;; In: carry = set for a carry
-;; Also: SQUEEZ (BB13)
-CheckCarry:
+    ;; Takes a carry out of the mantissa's top: shifts it back in from the left and adds one to the exponent.
+    ;; In: carry = set for a carry
+    ;; Also: SQUEEZ (BB13)
+    CheckCarry:
     bcc ShiftInCarry::Done
     ; Falls into ShiftInCarry.
 .endproc
@@ -325,9 +326,9 @@ CheckCarry:
     ror FacMantissa4
     ror FacExtension
 
-;; Returns.
-;; Also: RNDRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: RNDRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -350,15 +351,15 @@ Done:
 ;; Also: NEGFCH (BB13)
 .proc ComplementMantissa
 
-;; Where the routine keeps X while it counts the mantissa's bytes in X.
-KeptX = DecimalPointSeen
+    ;; Where the routine keeps X while it counts the mantissa's bytes in X.
+    KeptX = DecimalPointSeen
 
     stx KeptX
     ldx #3                                  ; FacMantissa1's offset to FacMantissa4
 
-;; Complements a byte of the mantissa, from the lowest.
-;; Also: NEGFCH1 (BB13)
-Loop:
+    ;; Complements a byte of the mantissa, from the lowest.
+    ;; Also: NEGFCH1 (BB13)
+    Loop:
     lda FacMantissa1,x
     eor #$FF
     sta FacMantissa1,x
@@ -388,9 +389,9 @@ Loop:
     bne Done
     inc FacMantissa1
 
-;; Returns.
-;; Also: INCFRT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: INCFRT (BB13)
+    Done:
     rts
 .endproc
 
@@ -460,22 +461,22 @@ Done:
     lda FacExtension
     bcs Done                                ; no bits left
 
-;; Shifts the high byte right a bit, copying its top bit.
-;; Also: SHFTR3 (BB13)
-NextBit:
+    ;; Shifts the high byte right a bit, copying its top bit.
+    ;; Also: SHFTR3 (BB13)
+    NextBit:
     asl 1,x
     bcc ShiftHigh
     inc 1,x
 
-;; Rotates the high byte right twice: the first puts back the bit the shift took, the second shifts with the copy.
-;; Also: SHFTR4 (BB13)
-ShiftHigh:
+    ;; Rotates the high byte right twice: the first puts back the bit the shift took, the second shifts with the copy.
+    ;; Also: SHFTR4 (BB13)
+    ShiftHigh:
     ror 1,x
     ror 1,x
 
-;; Shifts the rest of the mantissa at X+2 right a bit, into the rounding bits in A, and loops for each count in Y.
-;; Also: ROLSHF (BB13)
-ShiftLow:
+    ;; Shifts the rest of the mantissa at X+2 right a bit, into the rounding bits in A, and loops for each count in Y.
+    ;; Also: ROLSHF (BB13)
+    ShiftLow:
     ror 2,x
     ror 3,x
     ror 4,x
@@ -483,9 +484,9 @@ ShiftLow:
     iny
     bne NextBit
 
-;; Ends the shift with the carry clear.
-;; Also: SHFTRT (BB13)
-Done:
+    ;; Ends the shift with the carry clear.
+    ;; Also: SHFTRT (BB13)
+    Done:
     clc
     rts
 .endproc

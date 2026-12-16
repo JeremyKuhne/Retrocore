@@ -68,7 +68,7 @@ OperandHigh = $55
 ;; See: <Arithmetic::SignedDivide>
 ;; Also: MULPM (A2RM78, A2RM79)
 .proc SignedMultiply
-.assert * = $FB60, "Arithmetic::SignedMultiply must stay at $FB60."
+    .assert * = $FB60, "Arithmetic::SignedMultiply must stay at $FB60."
     jsr MakePositive
     ; Falls into Multiply.
 .endproc
@@ -86,12 +86,12 @@ OperandHigh = $55
 ;; Uses: A
 ;; Also: MUL (A2RM78, A2RM79)
 .proc Multiply
-.assert * = $FB63, "Arithmetic::Multiply must stay at $FB63."
+    .assert * = $FB63, "Arithmetic::Multiply must stay at $FB63."
     ldy #WORD_BITS
 
-;; One pass: adds the multiplicand when the multiplier's low bit is set.
-;; Also: MUL2 (A2RM78, A2RM79)
-NextBit:
+    ;; One pass: adds the multiplicand when the multiplier's low bit is set.
+    ;; Also: MUL2 (A2RM78, A2RM79)
+    NextBit:
     lda Accumulator
     lsr a
     bcc Shift
@@ -100,24 +100,24 @@ NextBit:
     ; X = -2, then -1: the low byte, then the high byte.
     ldx #$100 - 2
 
-;; Adds a byte of <Operand>/<OperandHigh> to <Extension>/<ExtensionHigh>; in page zero <Extension> + 2,X wraps
-;; round to <Extension>.
-;; Also: MUL3 (A2RM78, A2RM79)
-AddByte:
+    ;; Adds a byte of <Operand>/<OperandHigh> to <Extension>/<ExtensionHigh>; in page zero <Extension> + 2,X wraps
+    ;; round to <Extension>.
+    ;; Also: MUL3 (A2RM78, A2RM79)
+    AddByte:
     lda Extension + 2,x
     adc Operand + 2,x
     sta Extension + 2,x
     inx
     bne AddByte
 
-;; Shifts the 32-bit result right, the carry coming in at the top.
-;; Also: MUL4 (A2RM78, A2RM79)
-Shift:
+    ;; Shifts the 32-bit result right, the carry coming in at the top.
+    ;; Also: MUL4 (A2RM78, A2RM79)
+    Shift:
     ldx #PRODUCT_BYTES - 1
 
-;; Shifts a byte: <ExtensionHigh>, <Extension>, <AccumulatorHigh>, then <Accumulator>.
-;; Also: MUL5 (A2RM78, A2RM79)
-ShiftByte:
+    ;; Shifts a byte: <ExtensionHigh>, <Extension>, <AccumulatorHigh>, then <Accumulator>.
+    ;; Also: MUL5 (A2RM78, A2RM79)
+    ShiftByte:
     ror Accumulator,x
     dex
     bpl ShiftByte
@@ -138,7 +138,7 @@ ShiftByte:
 ;; See: <Arithmetic::SignedMultiply>
 ;; Also: DIVPM (A2RM78, A2RM79)
 .proc SignedDivide
-.assert * = $FB81, "Arithmetic::SignedDivide must stay at $FB81."
+    .assert * = $FB81, "Arithmetic::SignedDivide must stay at $FB81."
     jsr MakePositive
     ; Falls into Divide.
 .endproc
@@ -155,12 +155,12 @@ ShiftByte:
 ;; Uses: A, X
 ;; Also: DIV (A2RM78)
 .proc Divide
-.assert * = $FB84, "Arithmetic::Divide must stay at $FB84."
+    .assert * = $FB84, "Arithmetic::Divide must stay at $FB84."
     ldy #WORD_BITS
 
-;; One pass: shifts the 32 bits left, then subtracts the divisor from the top half if it fits.
-;; Also: DIV2 (A2RM78, A2RM79)
-NextBit:
+    ;; One pass: shifts the 32 bits left, then subtracts the divisor from the top half if it fits.
+    ;; Also: DIV2 (A2RM78, A2RM79)
+    NextBit:
     asl Accumulator
     rol AccumulatorHigh
     rol Extension
@@ -178,9 +178,9 @@ NextBit:
     sta ExtensionHigh
     inc Accumulator
 
-;; Counts the passes; when the divisor did not fit, the quotient bit stays 0.
-;; Also: DIV3 (A2RM78, A2RM79)
-Count:
+    ;; Counts the passes; when the divisor did not fit, the quotient bit stays 0.
+    ;; Also: DIV3 (A2RM78, A2RM79)
+    Count:
     dey
     bne NextBit
     rts
@@ -203,18 +203,18 @@ Count:
     jsr Number
     ldx #Accumulator
 
-;; Negates the number at X, X+1 in page zero if it is negative; needs Y = 0.
-;; Also: MD2 (A2RM78, A2RM79)
-Number:
+    ;; Negates the number at X, X+1 in page zero if it is negative; needs Y = 0.
+    ;; Also: MD2 (A2RM78, A2RM79)
+    Number:
     lda LOC1,x
     bpl Done
     ; The IIe's ModelId is at this byte's address, and programs read this SEC's $38 there.
     sec
 
-;; Negates the number at X, X+1 (with Y = 0 and the carry set): 0 minus it, low byte first, and counts it in
-;; <Arithmetic::SignCount>.
-;; Also: MD3 (A2RM78)
-Negate:
+    ;; Negates the number at X, X+1 (with Y = 0 and the carry set): 0 minus it, low byte first, and counts it in
+    ;; <Arithmetic::SignCount>.
+    ;; Also: MD3 (A2RM78)
+    Negate:
     tya
     sbc SlotPointer,x
     sta SlotPointer,x
@@ -223,9 +223,9 @@ Negate:
     sta LOC1,x
     inc SignCount
 
-;; Returns.
-;; Also: MDRTS (A2RM78)
-Done:
+    ;; Returns.
+    ;; Also: MDRTS (A2RM78)
+    Done:
     rts
 .endproc
 
@@ -268,18 +268,18 @@ TITLE_COLUMN = 15
 ;; Out: Y = 0
 ;; Also: APPLEII (A2RM79, IIEROM82, IIETRM85)
 .proc ShowTitle
-.assert * = $FB60, "Startup::ShowTitle must stay at $FB60."
+    .assert * = $FB60, "Startup::ShowTitle must stay at $FB60."
     jsr Home
     ldy #TITLE_LENGTH
 
-;; Copies a character of the title to the top line, from the last.
-;; Also: STITLE (A2RM79, IIEROM82, IIETRM85)
-Loop:
-.if ENHANCED
+    ;; Copies a character of the title to the top line, from the last.
+    ;; Also: STITLE (A2RM79, IIEROM82, IIETRM85)
+    Loop:
+    .if ENHANCED
     lda Startup::TitleEnhanced - 1,y
-.else
+    .else
     lda Title - 1,y
-.endif
+    .endif
     sta TextPage1 + TITLE_COLUMN - 1,y
     dey
     bne Loop
@@ -297,7 +297,7 @@ Loop:
 ;; Keeps: X, Y, carry
 ;; Also: SETPWRC (A2RM79, IIEROM82, IIETRM85)
 .proc ValidateSoftEntry
-.assert * = $FB6F, "ValidateSoftEntry must stay at $FB6F."
+    .assert * = $FB6F, "ValidateSoftEntry must stay at $FB6F."
     lda SoftEntryVector+1
     eor #SOFT_ENTRY_CHECK
     sta SoftEntryCheck
@@ -312,7 +312,7 @@ Loop:
 ;; Uses: A, Y
 ;; Also: VIDWAIT (A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOutPausing
-.assert * = $FB78, "ScreenOutPausing must stay at $FB78."
+    .assert * = $FB78, "ScreenOutPausing must stay at $FB78."
 
     ; Only a carriage return with Control-S waiting pauses.
     cmp #KEY_RETURN
@@ -323,20 +323,20 @@ Loop:
     bne Print
     bit KeyboardStrobe
 
-;; Waits for a key and clears the strobe, except for Control-C, which stays in the keyboard latch for the program
-;; to see. Then prints A. At $FB88.
-;; Also: KBDWAIT (A2RM79, IIEROM82, IIETRM85)
-WaitForKey:
-.assert * = $FB88, "WaitForKey must stay at $FB88."
+    ;; Waits for a key and clears the strobe, except for Control-C, which stays in the keyboard latch for the program
+    ;; to see. Then prints A. At $FB88.
+    ;; Also: KBDWAIT (A2RM79, IIEROM82, IIETRM85)
+    WaitForKey:
+    .assert * = $FB88, "WaitForKey must stay at $FB88."
     ldy Keyboard
     bpl WaitForKey
     cpy #KEY_CONTROL_C
     beq Print
     bit KeyboardStrobe
 
-;; Prints the character.
-;; Also: NOWAIT (A2RM79, IIEROM82, IIETRM85)
-Print:
+    ;; Prints the character.
+    ;; Also: NOWAIT (A2RM79, IIEROM82, IIETRM85)
+    Print:
     jmp ScreenOutDirect
 .endproc
 
@@ -364,15 +364,15 @@ Print:
     tay
     lda CursorKeyCommands - 'I',y
     jsr Perform
-.if MONITOR = MONITOR_IIE
+    .if MONITOR = MONITOR_IIE
 
     ; The next key; then falls into NextKey.
     jsr Escape::ReadEscapeKey
-.else
+    .else
 
     ; The next key; then falls into NextKey.
     jsr ReadKey
-.endif
+    .endif
 .endproc
 
 ;; Handles a key in escape mode: I, J, K and M move the cursor and keep escape mode on (<Escape::CursorKey>); any
@@ -413,27 +413,27 @@ ModelId:
 ;; In: Y = the function number; other registers as the function needs
 ;; Also: GOTOCX (IIEROM82, IIETRM85)
 .proc CallFirmware
-.assert * = $FBB4, "CallFirmware must stay at $FBB4."
-.if .not ENHANCED
+    .assert * = $FBB4, "CallFirmware must stay at $FBB4."
+    .if .not ENHANCED
     php
     sei
-.endif
+    .endif
 
     ; InternalCxRomState's bit 7 into the pushed status, then internal ROM.
     bit InternalCxRomState
     php
     sta InternalCxRomOn
     jmp DispatchFunction
-.if ENHANCED
+    .if ENHANCED
 
     ; Two unused bytes, then the byte at $FBC0 that tells the Enhanced IIe from the original.
     .byte $00, $00
     .byte MODEL_ID_ENHANCED
-.else
+    .else
 
     ; The byte at $FBC0 that tells the original IIe from the Enhanced.
     .byte MODEL_ID_ORIGINAL
-.endif
+    .endif
 .endproc
 .endif
 .endif

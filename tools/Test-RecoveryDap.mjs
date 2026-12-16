@@ -18,21 +18,17 @@ import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
 const host = join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll");
-const romDirectory = process.env.RETROCORE_COCO_ROMS
-    ?? join(process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore"), "coco-roms", "extract");
-const roms = existsSync(romDirectory) ? romDirectory : "";
 
 // Every host here keeps its journals in the test's own local data, checkpointing every second.
 const localData = mkdtempSync(join(tmpdir(), "retrocore-recovery-"));
 process.env.RETROCORE_LOCAL_DATA = localData;
 process.env.RETROCORE_CHECKPOINT_SECONDS = "1";
-delete process.env.RETROCORE_COCO_ROMS;
 
 const recoveryId = `test-recovery-${process.pid}`;
 const journal = join(localData, "Recovery", recoveryId, "journal.json");
 const disk = join(localData, "coco.dsk");
 writeFileSync(disk, Buffer.alloc(35 * 18 * 256, 0xFF));
-const configuration = { machine: "coco", model: "coco2", romDirectory: roms, disks: [disk], recoveryId, name: "CoCo for Recovery" };
+const configuration = { machine: "coco", model: "coco2", disks: [disk], recoveryId, name: "CoCo for Recovery" };
 
 // A Model I on the SDK's ROM, whose CSAVE records to a file of its own.
 const tapeId = `test-recovery-tape-${process.pid}`;

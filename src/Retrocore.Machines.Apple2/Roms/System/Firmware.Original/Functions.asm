@@ -16,22 +16,22 @@
 ;; In: Y = the function number, A = the character under the cursor (function 6) or the key (function 7)
 ;; Also: B_FUNC (IIEROM82, IIETRM85)
 .proc DispatchFunction
-.assert * = $C100, "DispatchFunction must stay at $C100."
+    .assert * = $C100, "DispatchFunction must stay at $C100."
     cpy #FIRMWARE_KEYBOARD_IN
     bne NotGetKey
     jmp Functions::GetKey
 
-;; Y is not the key wait's number: tests for the escape-key function's.
-;; Also: B_FUNCNK (IIEROM82)
-NotGetKey:
+    ;; Y is not the key wait's number: tests for the escape-key function's.
+    ;; Also: B_FUNCNK (IIEROM82)
+    NotGetKey:
     cpy #FIRMWARE_ESCAPE_KEY
     bne ChooseWidth
     jmp Functions::EscapeKey
 
-;; A screen function: the 80-column version with an 80-column card and the firmware ready for it, else the 40-column
-;; one.
-;; Also: B_FUNCNE (IIEROM82)
-ChooseWidth:
+    ;; A screen function: the 80-column version with an 80-column card and the firmware ready for it, else the 40-column
+    ;; one.
+    ;; Also: B_FUNCNE (IIEROM82)
+    ChooseWidth:
     ; The function number is kept on the stack, since <TestAuxMemory> uses Y.
     tya
     pha
@@ -142,9 +142,9 @@ PassedColumn = $1F
     ldy CursorColumn
     lda CV
 
-;; Clears from column Y of line A to the end of the window.
-;; Also: CLEOP1 (IIEROM82, IIETRM85)
-FromLine:
+    ;; Clears from column Y of line A to the end of the window.
+    ;; Also: CLEOP1 (IIEROM82, IIETRM85)
+    FromLine:
     pha
     jsr SetLineBase
     jsr ClearColumns40
@@ -180,9 +180,9 @@ FromLine:
     pha
     jsr SetLineBase
 
-;; Makes the line just copied the destination, and the next line the source.
-;; Also: SCRL1 (IIEROM82, IIETRM85)
-NextLine:
+    ;; Makes the line just copied the destination, and the next line the source.
+    ;; Also: SCRL1 (IIEROM82, IIETRM85)
+    NextLine:
     lda TextBase
     sta ScrollBase
     lda TextBaseHigh
@@ -197,18 +197,18 @@ NextLine:
     pha
     jsr SetLineBase
 
-;; Copies the line, right to left.
-;; Also: SCRL2 (IIEROM82, IIETRM85)
-CopyByte:
+    ;; Copies the line, right to left.
+    ;; Also: SCRL2 (IIEROM82, IIETRM85)
+    CopyByte:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bpl CopyByte
     bmi NextLine
 
-;; Clears the bottom line, then sets the cursor line's base again.
-;; Also: SCRL3 (IIEROM82, IIETRM85)
-ClearBottom:
+    ;; Clears the bottom line, then sets the cursor line's base again.
+    ;; Also: SCRL3 (IIEROM82, IIETRM85)
+    ClearBottom:
     ldy #0
     jsr ClearColumns40
     jsr VerticalTab
@@ -221,9 +221,9 @@ ClearBottom:
     ldy CursorColumn
     lda #' '
 
-;; Stores a space in each column up to the window's right edge.
-;; Also: CLEOL2 (IIEROM82)
-NextColumn:
+    ;; Stores a space in each column up to the window's right edge.
+    ;; Also: CLEOL2 (IIEROM82)
+    NextColumn:
     sta (TextBase),y
     iny
     cpy WindowWidth
@@ -269,8 +269,8 @@ ClearDone:
 ;; Also: B_FUNC0 (IIEROM82)
 .proc Prepare80
 
-;; The status that says whether internal ROM was in before the call, set aside while the caller's status is read.
-SavedStatus = FirmwareScratch
+    ;; The status that says whether internal ROM was in before the call, set aside while the caller's status is read.
+    SavedStatus = FirmwareScratch
 
     ; The function number back, then mode bit 0 clear.
     pla
@@ -294,9 +294,9 @@ SavedStatus = FirmwareScratch
     ora #MODE_INTERRUPTS
     sta EightyColumns::Mode
 
-;; The cursor line, then the dispatch.
-;; Also: NOI (IIEROM82)
-CopyLine:
+    ;; The cursor line, then the dispatch.
+    ;; Also: NOI (IIEROM82)
+    CopyLine:
     lda CV
     sta EightyColumns::CursorLine
     jmp Dispatch80
@@ -376,14 +376,14 @@ CopyLine:
     cmp EightyColumns::LastCursorColumn
     beq ByTable
 
-;; Takes <CursorColumn> as the firmware's column.
-;; Also: B_GETCH (IIEROM82)
-AdoptColumn:
+    ;; Takes <CursorColumn> as the firmware's column.
+    ;; Also: B_GETCH (IIEROM82)
+    AdoptColumn:
     sta EightyColumns::CursorColumn
 
-;; Runs the handler: the table holds its address minus one, so the RTS lands on it.
-;; Also: B_FUNC1 (IIEROM82)
-ByTable:
+    ;; Runs the handler: the table holds its address minus one, so the RTS lands on it.
+    ;; Also: B_FUNC1 (IIEROM82)
+    ByTable:
     lda #HANDLER_PAGE
     pha
     lda Handlers80,y
@@ -402,9 +402,9 @@ ByTable:
     ; Half: 40.
     lsr a
 
-;; Stores the width, the bottom and the cursor line.
-;; Also: B_SETWND2 (IIEROM82)
-StoreWidth:
+    ;; Stores the width, the bottom and the cursor line.
+    ;; Also: B_SETWND2 (IIEROM82)
+    StoreWidth:
     sta WindowWidth
     lda #FULL_WINDOW_BOTTOM
     sta WindowBottom
@@ -445,9 +445,9 @@ BaseAndReturn:
     lda #SPOIL_FIRST_PAGE
     sec
 
-;; Stores the page's number in two bytes of it, the second one lower.
-;; Also: BLAST (IIEROM82, IIETRM85)
-SpoilPage:
+    ;; Stores the page's number in two bytes of it, the second one lower.
+    ;; Also: BLAST (IIEROM82, IIETRM85)
+    SpoilPage:
     sta Address1High
     sta (Address1),y
     dey
@@ -457,14 +457,14 @@ SpoilPage:
     bne SpoilPage
     beq ChooseSlot3Rom
 
-;; Solid-Apple: the self-test.
-;; Also: DIAGS (IIEROM82)
-ToSelfTest:
+    ;; Solid-Apple: the self-test.
+    ;; Also: DIAGS (IIEROM82)
+    ToSelfTest:
     jmp SelfTest::Run
 
-;; Switches slot 3's own ROM in when <TestAuxMemory> finds no auxiliary memory, then returns.
-;; Also: RESETRET (IIEROM82, IIETRM85)
-ChooseSlot3Rom:
+    ;; Switches slot 3's own ROM in when <TestAuxMemory> finds no auxiliary memory, then returns.
+    ;; Also: RESETRET (IIEROM82, IIETRM85)
+    ChooseSlot3Rom:
     jsr TestAuxMemory
     beq ToReturn
     sta SlotC3RomOn
@@ -484,16 +484,16 @@ ChooseSlot3Rom:
     and #<~LOWERCASE_BIT
     ldy #ARROW_COUNT - 1
 
-;; Compares the key with an arrow key, and takes its letter when they match.
-;; Also: B_ESCFIX2 (IIEROM82, IIETRM85)
-Compare:
+    ;; Compares the key with an arrow key, and takes its letter when they match.
+    ;; Also: B_ESCFIX2 (IIEROM82, IIETRM85)
+    Compare:
     cmp ArrowKeys,y
     bne Next
     lda ArrowLetters,y
 
-;; The next arrow key, down to the first.
-;; Also: B_ESCFIX3 (IIEROM82, IIETRM85)
-Next:
+    ;; The next arrow key, down to the first.
+    ;; Also: B_ESCFIX3 (IIEROM82, IIETRM85)
+    Next:
     dey
     bpl Compare
     ; Falls into ToReturn.
@@ -532,8 +532,8 @@ ArrowLetters:
 ;; Also: B_KEYIN (IIEROM82, IIETRM85), CXKEYIN (UNKN)
 .proc GetKey
 
-;; The character under the cursor.
-Character = FirmwareScratch
+    ;; The character under the cursor.
+    Character = FirmwareScratch
 
     ; The caller's status, put back under the other: three shifts move its interrupt flag into the carry.
     sta Character
@@ -554,9 +554,9 @@ Character = FirmwareScratch
     bcs Blink
     bit Screen::OverflowByte
 
-;; Shows the block and waits, then the character and waits, until a key comes.
-;; Also: B_KEYIN2 (IIEROM82)
-Blink:
+    ;; Shows the block and waits, then the character and waits, until a key comes.
+    ;; Also: B_KEYIN2 (IIEROM82)
+    Blink:
     lda #CURSOR_BLOCK
     ldy CursorColumn
     sta (TextBase),y
@@ -569,9 +569,9 @@ Blink:
     bcs GotKey
     bcc Blink
 
-;; Puts the character back, then reads the key and clears the strobe.
-;; Also: GOTKEY (IIEROM82)
-GotKey:
+    ;; Puts the character back, then reads the key and clears the strobe.
+    ;; Also: GOTKEY (IIEROM82)
+    GotKey:
     lda Character
     ldy CursorColumn
     sta (TextBase),y
@@ -597,29 +597,29 @@ GotKey:
     bvs Outer
     ldx #POLLS_WITHOUT_INTERRUPTS
 
-;; 256 polls.
-;; Also: IK1 (IIEROM82)
-Outer:
+    ;; 256 polls.
+    ;; Also: IK1 (IIEROM82)
+    Outer:
     ldy #0
 
-;; One poll, letting interrupts in first with overflow set.
-;; Also: IK2 (IIEROM82)
-Inner:
+    ;; One poll, letting interrupts in first with overflow set.
+    ;; Also: IK2 (IIEROM82)
+    Inner:
     bvc StirSeed
     php
     jsr RestoreAfterFirmware
     plp
 
-;; Counts the random seed.
-;; Also: IK2A (IIEROM82)
-StirSeed:
+    ;; Counts the random seed.
+    ;; Also: IK2A (IIEROM82)
+    StirSeed:
     inc RandomSeed
     bne ReadKeyboard
     inc RandomSeedHigh
 
-;; Reads the keyboard.
-;; Also: IK3 (IIEROM82)
-ReadKeyboard:
+    ;; Reads the keyboard.
+    ;; Also: IK3 (IIEROM82)
+    ReadKeyboard:
     lda Keyboard
     bmi KeyWaiting
     dey
@@ -627,20 +627,20 @@ ReadKeyboard:
     dex
     bne Outer
 
-;; No key: carry clear. Nothing branches here.
-;; Also: KDRETN (IIEROM82)
-NoKey:
+    ;; No key: carry clear. Nothing branches here.
+    ;; Also: KDRETN (IIEROM82)
+    NoKey:
     clc
     bcc Done
 
-;; A key: carry set.
-;; Also: KDRETY (IIEROM82)
-KeyWaiting:
+    ;; A key: carry set.
+    ;; Also: KDRETY (IIEROM82)
+    KeyWaiting:
     sec
 
-;; Returns.
-;; Also: KDRET (IIEROM82)
-Done:
+    ;; Returns.
+    ;; Also: KDRET (IIEROM82)
+    Done:
     rts
 .endproc
 
@@ -668,9 +668,9 @@ ReturnInternal:
 .proc ClearColumns40
     lda #' '
 
-;; Stores a space in each column.
-;; Also: X_CLEOL2 (IIEROM82)
-NextColumn:
+    ;; Stores a space in each column.
+    ;; Also: X_CLEOL2 (IIEROM82)
+    NextColumn:
     sta (TextBase),y
     iny
     cpy WindowWidth

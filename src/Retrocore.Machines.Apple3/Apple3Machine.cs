@@ -337,17 +337,6 @@ public sealed class Apple3Machine
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    public void Run(TimeSpan duration)
-    {
-        // 14.318181 MHz, in thousandths of a dot per tick of 100 ns.
-        long end = Time + (long)(duration.Ticks * 1_431.8181);
-        while (Time < end) { StepCycle(); }
-    }
-
-    /// <summary>
     ///  Completes an instruction within an explicit cycle budget.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of cycles.</param>
@@ -365,16 +354,20 @@ public sealed class Apple3Machine
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = cycles };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = cycles
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.InstructionComplete, Cycles = cycles };
+                return new() { Stop = StepStop.InstructionRetired, Cycles = cycles };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = cycles };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
     /// <summary>
@@ -437,10 +430,10 @@ public sealed class Apple3Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.ReadArea(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Apple3MemoryArea)area);
@@ -558,13 +551,13 @@ public sealed class Apple3Machine
     int? IKeyboard.Pending => Bus.KeysWaiting;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.ReadArea(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.ReadArea(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.ReadArea(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.ReadArea((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple3MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -573,13 +566,13 @@ public sealed class Apple3Machine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Kind(Bus.ReadArea(address)) == MemoryKind.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Kind(Bus.ReadArea((ushort)address)) == MemoryKind.Ram;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Ram[Bus.RamOffset(address)] = value;
+        Bus.Ram[Bus.RamOffset((ushort)address)] = value;
     }
 
     // The 6502's rate in its 1.4 MHz mode, for budgets and typing; time is the slot clock's.

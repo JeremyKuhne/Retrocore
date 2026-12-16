@@ -220,9 +220,9 @@ REPEAT_JIFFIES = 4
     sty Column
     jsr PlaceCursor
 
-;; Reads the cursor's place back.
-;; Also: PLOT10 (KV20)
-Read:
+    ;; Reads the cursor's place back.
+    ;; Also: PLOT10 (KV20)
+    Read:
     ldx Row
     ldy Column
     rts
@@ -253,9 +253,9 @@ Read:
     ora VicColumns
     sta VicColumns
 
-;; The editor's variables; a screen on a kilobyte's boundary comes straight here, with bit 9 left clear.
-;; Also: NOHALF (KV20)
-WholeKilobyte:
+    ;; The editor's variables; a screen on a kilobyte's boundary comes straight here, with bit 9 left clear.
+    ;; Also: NOHALF (KV20)
+    WholeKilobyte:
     lda #0
     sta CaseSwitchLock
     sta CursorShown
@@ -294,19 +294,19 @@ WholeKilobyte:
     lda #0
     tax
 
-;; Each row's link: a line's start, in the page the row starts in. 24 links, the last for a row just below the
-;; screen, where the cursor may be for a moment before the screen scrolls.
-;; Also: LPS1 (KV20)
-NextLink:
+    ;; Each row's link: a line's start, in the page the row starts in. 24 links, the last for a row just below the
+    ;; screen, where the cursor may be for a moment before the screen scrolls.
+    ;; Also: LPS1 (KV20)
+    NextLink:
     sty LineLinks,x
     clc
     adc #SCREEN_COLUMNS
     bcc SamePage
     iny
 
-;; The next row starts in the same page as this one.
-;; Also: LPS2 (KV20)
-SamePage:
+    ;; The next row starts in the same page as this one.
+    ;; Also: LPS2 (KV20)
+    SamePage:
     inx
     cpx #SCREEN_ROWS+1
     bne NextLink
@@ -314,9 +314,9 @@ SamePage:
     sta LineLinks,x
     ldx #SCREEN_ROWS-1
 
-;; Clears the rows, from the bottom one up.
-;; Also: CLEAR1 (KV20)
-NextRow:
+    ;; Clears the rows, from the bottom one up.
+    ;; Also: CLEAR1 (KV20)
+    NextRow:
     jsr ClearRow
     dex
     bpl NextRow
@@ -343,9 +343,9 @@ NextRow:
     ldx Row
     lda Column
 
-;; Back up to the line's first row, adding 22 to the column for each row above the cursor's.
-;; Also: FNDSTR (KV20)
-FindLineStart:
+    ;; Back up to the line's first row, adding 22 to the column for each row above the cursor's.
+    ;; Also: FNDSTR (KV20)
+    FindLineStart:
     ldy LineLinks,x
     bmi LineStartFound
     clc
@@ -354,9 +354,9 @@ FindLineStart:
     dex
     bpl FindLineStart
 
-;; The line's first row is row X: <Line> = its address, from the page in its link and the low byte in <RowStarts>.
-;; Also: STOK (KV20)
-LineStartFound:
+    ;; The line's first row is row X: <Line> = its address, from the page in its link and the low byte in <RowStarts>.
+    ;; Also: STOK (KV20)
+    LineStartFound:
     lda LineLinks,x
     and #LINK_PAGE
     ora ScreenPage
@@ -366,9 +366,9 @@ LineStartFound:
     lda #SCREEN_COLUMNS-1
     inx
 
-;; On down the rows that continue the line, adding 22 to its length for each.
-;; Also: FNDEND (KV20)
-FindLineEnd:
+    ;; On down the rows that continue the line, adding 22 to its length for each.
+    ;; Also: FNDEND (KV20)
+    FindLineEnd:
     ldy LineLinks,x
     bmi Done
     clc
@@ -376,9 +376,9 @@ FindLineEnd:
     inx
     bpl FindLineEnd
 
-;; <LineLength> = the line's last column.
-;; Also: STDONE (KV20)
-Done:
+    ;; <LineLength> = the line's last column.
+    ;; Also: STDONE (KV20)
+    Done:
     sta LineLength
     rts
 .endproc
@@ -411,9 +411,9 @@ Done:
 .proc InitializeVic
     ldx #VIC_REGISTER_COUNT
 
-;; Each register, from the last.
-;; Also: PX4 (KV20)
-Next:
+    ;; Each register, from the last.
+    ;; Also: PX4 (KV20)
+    Next:
     lda VicSetup-1,x
     sta VicRegisters-1,x
     dex
@@ -432,9 +432,9 @@ Next:
     ldy KeyboardBuffer
     ldx #0
 
-;; Moves each key up one.
-;; Also: LP1 (KV20)
-Shift:
+    ;; Moves each key up one.
+    ;; Also: LP1 (KV20)
+    Shift:
     lda KeyboardBuffer+1,x
     sta KeyboardBuffer,x
     inx
@@ -465,10 +465,10 @@ Shift:
 .proc Input
     jsr ScreenOut
 
-;; Waits for a key in the buffer, with the cursor blinking; while it waits <ScrollDownOff> is 0, and with a key it is
-;; non-zero, so a line typed past a row's end opens a new row below.
-;; Also: LOOP3 (KV20)
-WaitForKey:
+    ;; Waits for a key in the buffer, with the cursor blinking; while it waits <ScrollDownOff> is 0, and with a key it
+    ;; is non-zero, so a line typed past a row's end opens a new row below.
+    ;; Also: LOOP3 (KV20)
+    WaitForKey:
     lda KeyboardBufferCount
     sta BlinkOff
     sta ScrollDownOff
@@ -484,9 +484,9 @@ WaitForKey:
     sty CursorShown
     jsr Display
 
-;; The cursor is off: takes the key.
-;; Also: LP21 (KV20)
-CursorRestored:
+    ;; The cursor is off: takes the key.
+    ;; Also: LP21 (KV20)
+    CursorRestored:
     jsr TakeKey
     cmp #RUN_KEY
     bne NotRun
@@ -496,36 +496,36 @@ CursorRestored:
     sei
     stx KeyboardBufferCount
 
-;; Copies <RunKeyText> into the buffer, from its last character, and waits again.
-;; Also: LP23 (KV20)
-TypeRun:
+    ;; Copies <RunKeyText> into the buffer, from its last character, and waits again.
+    ;; Also: LP23 (KV20)
+    TypeRun:
     lda RunKeyText-1,x
     sta KeyboardBuffer-1,x
     dex
     bne TypeRun
     beq WaitForKey
 
-;; Any key but RETURN is printed, and the wait goes on.
-;; Also: LP22 (KV20)
-NotRun:
+    ;; Any key but RETURN is printed, and the wait goes on.
+    ;; Also: LP22 (KV20)
+    NotRun:
     cmp #CARRIAGE_RETURN
     bne Input
     ldy LineLength
     sty InputFromScreen
 
-;; RETURN: back from the line's last column past the trailing spaces. Column 0 is not looked at.
-;; Also: CLP5 (KV20)
-FindLineEnd:
+    ;; RETURN: back from the line's last column past the trailing spaces. Column 0 is not looked at.
+    ;; Also: CLP5 (KV20)
+    FindLineEnd:
     lda (Line),y
     cmp #SPACE_CHARACTER
     bne LineEndFound
     dey
     bne FindLineEnd
 
-;; <LineEnd> = the column after the last character. The line is then read from its start, or from <InputColumn> if
-;; it is the line input started on.
-;; Also: CLP6 (KV20)
-LineEndFound:
+    ;; <LineEnd> = the column after the last character. The line is then read from its start, or from <InputColumn> if
+    ;; it is the line input started on.
+    ;; Also: CLP6 (KV20)
+    LineEndFound:
     iny
     sty LineEnd
     ldy #0
@@ -547,9 +547,9 @@ LineEndFound:
     bcc ReadScreen
     bcs LineDone
 
-;; CHRIN's entry: saves Y and X, then waits for a line unless one is being read.
-;; Also: LOOP5 (KV20)
-NextCharacter:
+    ;; CHRIN's entry: saves Y and X, then waits for a line unless one is being read.
+    ;; Also: LOOP5 (KV20)
+    NextCharacter:
     tya
     pha
     txa
@@ -557,9 +557,9 @@ NextCharacter:
     lda InputFromScreen
     beq WaitForKey
 
-;; Reads the screen code at <Column> and converts it to a character code.
-;; Also: LOP5 (KV20)
-ReadScreen:
+    ;; Reads the screen code at <Column> and converts it to a character code.
+    ;; Also: LOP5 (KV20)
+    ReadScreen:
     ldy Column
     lda (Line),y
 
@@ -585,33 +585,34 @@ ReadScreen:
     bpl CheckShift
     ora #SHIFTED_BIT
 
-;; Inside quotes, a reversed screen code skips the letters' bit: $00-$1F come back as the control codes $00-$1F,
-;; and $40-$5F as $80-$9F.
-;; Also: LOP54 (KV20)
-CheckShift:
+    ;; Inside quotes, a reversed screen code skips the letters' bit: $00-$1F come back as the control codes $00-$1F,
+    ;; and $40-$5F as $80-$9F.
+    ;; Also: LOP54 (KV20)
+    CheckShift:
     bcc CheckGraphic
     ldx QuoteMode
     bne Converted
 
-;; Screen codes with bit 5 clear are the letters: $00-$1F become $40-$5F, and the shifted $40-$5F become $C0-$DF.
-;; Codes with bit 5 set, $20-$3F and $60-$7F, become $20-$3F and $A0-$BF.
-;; Also: LOP52 (KV20)
-CheckGraphic:
+    ;; Screen codes with bit 5 clear are the letters: $00-$1F become $40-$5F, and the shifted $40-$5F become $C0-$DF.
+    ;; Codes with bit 5 set, $20-$3F and $60-$7F, become $20-$3F and $A0-$BF.
+    ;; Also: LOP52 (KV20)
+    CheckGraphic:
     bvs Converted
     ora #LETTER_GROUP
 
-;; The cursor moves on a column, and a quote turns quote mode on or off. The column at <LineEnd> comes back as RETURN.
-;; Also: LOP53 (KV20)
-Converted:
+    ;; The cursor moves on a column, and a quote turns quote mode on or off. The column at <LineEnd> comes back as
+    ;; RETURN.
+    ;; Also: LOP53 (KV20)
+    Converted:
     inc Column
     jsr ToggleQuote
     cpy LineEnd
     bne Return
 
-;; The line's end: reading from the screen is over. RETURN is printed if the screen is the input device, or if the
-;; output goes elsewhere: not when the keyboard is the input and the screen the output.
-;; Also: CLP2 (KV20)
-LineDone:
+    ;; The line's end: reading from the screen is over. RETURN is printed if the screen is the input device, or if the
+    ;; output goes elsewhere: not when the keyboard is the input and the screen the output.
+    ;; Also: CLP2 (KV20)
+    LineDone:
     lda #0
     sta InputFromScreen
     lda #CARRIAGE_RETURN
@@ -622,19 +623,19 @@ LineDone:
     cpx #DEVICE_SCREEN
     beq EndOfLine
 
-;; Prints RETURN.
-;; Also: CLP2A (KV20)
-EchoReturn:
+    ;; Prints RETURN.
+    ;; Also: CLP2A (KV20)
+    EchoReturn:
     jsr ScreenOut
 
-;; A = RETURN, to return.
-;; Also: CLP21 (KV20)
-EndOfLine:
+    ;; A = RETURN, to return.
+    ;; Also: CLP21 (KV20)
+    EndOfLine:
     lda #CARRIAGE_RETURN
 
-;; Restores X and Y and returns the character, with pi as <PI_CHARACTER>.
-;; Also: CLP1 (KV20)
-Return:
+    ;; Restores X and Y and returns the character, with pi as <PI_CHARACTER>.
+    ;; Also: CLP1 (KV20)
+    Return:
     sta Character
     pla
     tax
@@ -645,9 +646,9 @@ Return:
     bne NotPi
     lda #PI_CHARACTER
 
-;; Carry clear, and returns.
-;; Also: CLP7 (KV20)
-NotPi:
+    ;; Carry clear, and returns.
+    ;; Also: CLP7 (KV20)
+    NotPi:
     clc
     rts
 .endproc
@@ -666,9 +667,9 @@ NotPi:
     sta QuoteMode
     lda #QUOTE_CHARACTER
 
-;; Returns.
-;; Also: QTSWL (KV20)
-Done:
+    ;; Returns.
+    ;; Also: QTSWL (KV20)
+    Done:
     rts
 .endproc
 
@@ -689,44 +690,44 @@ Done:
 .proc ShowCharacter
     ora #SCREEN_SHIFTED
 
-;; Shows the screen code as it is, reversed after RVS ON.
-;; Also: NXT3 (KV20)
-Unshifted:
+    ;; Shows the screen code as it is, reversed after RVS ON.
+    ;; Also: NXT3 (KV20)
+    Unshifted:
     ldx Reverse
     beq UseInsert
 
-;; Shows the screen code reversed: a control code in quote mode or in an insert.
-;; Also: NC3 (KV20)
-Reversed:
+    ;; Shows the screen code reversed: a control code in quote mode or in an insert.
+    ;; Also: NC3 (KV20)
+    Reversed:
     ora #SCREEN_REVERSED
 
-;; A character typed into an insert uses one of the spaces it opened.
-;; Also: NVS (KV20)
-UseInsert:
+    ;; A character typed into an insert uses one of the spaces it opened.
+    ;; Also: NVS (KV20)
+    UseInsert:
     ldx Inserts
     beq Show
     dec Inserts
 
-;; Puts it at the cursor in <TextColour>, and moves the cursor on.
-;; Also: NVS1 (KV20)
-Show:
+    ;; Puts it at the cursor in <TextColour>, and moves the cursor on.
+    ;; Also: NVS1 (KV20)
+    Show:
     ldx TextColour
     jsr Display
     jsr AdvanceCursor
 
-;; <ScreenOut>'s return: restores Y, X and A, with carry clear and interrupts enabled; while inserts are open, quote
-;; mode is turned off. <ScreenOut> and the routines it jumps to end here.
-;; Also: LOOP2 (KV20)
-Finish:
+    ;; <ScreenOut>'s return: restores Y, X and A, with carry clear and interrupts enabled; while inserts are open, quote
+    ;; mode is turned off. <ScreenOut> and the routines it jumps to end here.
+    ;; Also: LOOP2 (KV20)
+    Finish:
     pla
     tay
     lda Inserts
     beq RestoreRegisters
     lsr QuoteMode
 
-;; Restores X and A.
-;; Also: LOP2 (KV20)
-RestoreRegisters:
+    ;; Restores X and A.
+    ;; Also: LOP2 (KV20)
+    RestoreRegisters:
     pla
     tax
     pla
@@ -760,10 +761,10 @@ RestoreRegisters:
     beq GrowLine
     jmp InsertLine::FindLastRow
 
-;; The line takes the row below as it is; if the cursor has gone below the bottom row (to row 23), the screen
-;; scrolls up first.
-;; Also: WLOG20 (KV20)
-GrowLine:
+    ;; The line takes the row below as it is; if the cursor has gone below the bottom row (to row 23), the screen
+    ;; scrolls up first.
+    ;; Also: WLOG20 (KV20)
+    GrowLine:
     ldx Row
     cpx #SCREEN_ROWS
     bcc JoinRow
@@ -771,44 +772,44 @@ GrowLine:
     dec Row
     ldx Row
 
-;; Joins row X to the line above and makes the row below a line's start (<InsertLine> enters here).
-;; Also: WLOG30 (KV20)
-JoinRow:
+    ;; Joins row X to the line above and makes the row below a line's start (<InsertLine> enters here).
+    ;; Also: WLOG30 (KV20)
+    JoinRow:
     asl LineLinks,x
     lsr LineLinks,x
     jmp EndRowPatch
 
-;; <EndRowPatch>'s return: adds a row to <LineLength>.
-;; Also: PATOUT (KV20)
-PatchReturn:
+    ;; <EndRowPatch>'s return: adds a row to <LineLength>.
+    ;; Also: PATOUT (KV20)
+    PatchReturn:
     adc #SCREEN_COLUMNS
     sta LineLength
 
-;; Back to the first row of row X's line, which <SetLinePointer> points <Line> at (<Input> calls it). Row 0 is taken
-;; as a start without looking at its link.
-;; Also: FINDST (KV20)
-FindLineStart:
+    ;; Back to the first row of row X's line, which <SetLinePointer> points <Line> at (<Input> calls it). Row 0 is taken
+    ;; as a start without looking at its link.
+    ;; Also: FINDST (KV20)
+    FindLineStart:
     lda LineLinks,x
     bmi LineStartFound
     dex
     bne FindLineStart
 
-;; <Line> = that row's address.
-;; Also: FINX (KV20)
-LineStartFound:
+    ;; <Line> = that row's address.
+    ;; Also: FINX (KV20)
+    LineStartFound:
     jmp SetLinePointer
 
-;; The line is already 88 characters: the cursor goes to the next line's start.
-;; Also: WLOG10 (KV20)
-LineFull:
+    ;; The line is already 88 characters: the cursor goes to the next line's start.
+    ;; Also: WLOG10 (KV20)
+    LineFull:
     dec Row
     jsr NextLine
     lda #0
     sta Column
 
-;; Returns.
-;; Also: WLGRTS (KV20)
-Done:
+    ;; Returns.
+    ;; Also: WLGRTS (KV20)
+    Done:
     rts
 .endproc
 
@@ -827,9 +828,9 @@ Done:
     pla
     bne ShowCharacter::Finish       ; always: the return's high byte is not 0
 
-;; The row above, at its line's last column.
-;; Also: BKLN1 (KV20)
-Previous:
+    ;; The row above, at its line's last column.
+    ;; Also: BKLN1 (KV20)
+    Previous:
     dex
     stx Row
     jsr PlaceCursor
@@ -852,7 +853,7 @@ Previous:
 ;; Keeps: A, X, Y
 ;; Also: PRT (KV20)
 .proc ScreenOut
-.using Editor
+    .using Editor
     pha
     sta Character
     txa
@@ -869,9 +870,9 @@ Previous:
     bne NotReturn
     jmp CarriageReturn
 
-;; Not RETURN: a code below a space is a control code; the others print.
-;; Also: NJT1 (KV20)
-NotReturn:
+    ;; Not RETURN: a code below a space is a control code; the others print.
+    ;; Also: NJT1 (KV20)
+    NotReturn:
     cmp #SPACE_CHARACTER
     bcc Control
     cmp #FIRST_DUPLICATE
@@ -879,31 +880,31 @@ NotReturn:
     and #DUPLICATE_MASK
     bne Show                        ; always
 
-;; $20-$5F become the screen codes $20-$3F and $00-$1F.
-;; Also: NJT8 (KV20)
-ToScreenCode:
+    ;; $20-$5F become the screen codes $20-$3F and $00-$1F.
+    ;; Also: NJT8 (KV20)
+    ToScreenCode:
     and #CHARACTER_BITS
 
-;; A quote turns quote mode on or off, and the character is shown.
-;; Also: NJT9 (KV20)
-Show:
+    ;; A quote turns quote mode on or off, and the character is shown.
+    ;; Also: NJT9 (KV20)
+    Show:
     jsr ToggleQuote
     jmp Editor::ShowCharacter::Unshifted
 
-;; A control code: with an insert open it prints reversed.
-;; Also: NTCN (KV20)
-Control:
+    ;; A control code: with an insert open it prints reversed.
+    ;; Also: NTCN (KV20)
+    Control:
     ldx Inserts
     beq NoInserts
     jmp Editor::ShowCharacter::Reversed
 
-;; DEL, or another control code. DEL from the line's first column goes to the end of the line above.
-;;
-;; There the space goes in that line's last column, but its colour goes through <Editor::ColourLine>, which
-;; <Editor::BackUpRow> does not move: it still points where it last did, normally at the line the cursor left, so
-;; the colour lands in that line. This looks like a slip in the original.
-;; Also: CNC3X (KV20)
-NoInserts:
+    ;; DEL, or another control code. DEL from the line's first column goes to the end of the line above.
+    ;;
+    ;; There the space goes in that line's last column, but its colour goes through <Editor::ColourLine>, which
+    ;; <Editor::BackUpRow> does not move: it still points where it last did, normally at the line the cursor left, so
+    ;; the colour lands in that line. This looks like a slip in the original.
+    ;; Also: CNC3X (KV20)
+    NoInserts:
     cmp #DELETE_CHARACTER
     bne NotDelete
     tya
@@ -911,17 +912,17 @@ NoInserts:
     jsr BackUpRow
     jmp BlankLast
 
-;; DEL: the cursor goes back one, up a row from a row's first column, and the rest of the line closes up.
-;; Also: BAK1UP (KV20)
-Delete:
+    ;; DEL: the cursor goes back one, up a row from a row's first column, and the rest of the line closes up.
+    ;; Also: BAK1UP (KV20)
+    Delete:
     jsr CheckRowBack
     dey
     sty Column
     jsr SetColourPointer
 
-;; Moves each character and its colour one left, to the line's end.
-;; Also: BK15 (KV20)
-CloseUp:
+    ;; Moves each character and its colour one left, to the line's end.
+    ;; Also: BK15 (KV20)
+    CloseUp:
     iny
     lda (Line),y
     dey
@@ -934,39 +935,39 @@ CloseUp:
     cpy LineLength
     bne CloseUp
 
-;; A space in <TextColour> at the line's end.
-;; Also: BK2 (KV20)
-BlankLast:
+    ;; A space in <TextColour> at the line's end.
+    ;; Also: BK2 (KV20)
+    BlankLast:
     lda #SPACE_CHARACTER
     sta (Line),y
     lda TextColour
     sta (ColourLine),y
     bpl DownDone                    ; always: a colour is below $80
 
-;; Any other control code, in quote mode, prints reversed.
-;; Also: NTCN1 (KV20)
-NotDelete:
+    ;; Any other control code, in quote mode, prints reversed.
+    ;; Also: NTCN1 (KV20)
+    NotDelete:
     ldx QuoteMode
     beq NotQuoted
     jmp Editor::ShowCharacter::Reversed
 
-;; RVS ON turns <Editor::Reverse> on. Each test below fails for a code that one before it carried out.
-;; Also: NC3W (KV20)
-NotQuoted:
+    ;; RVS ON turns <Editor::Reverse> on. Each test below fails for a code that one before it carried out.
+    ;; Also: NC3W (KV20)
+    NotQuoted:
     cmp #REVERSE_ON
     bne NotReverseOn
     sta Reverse
 
-;; HOME. <Editor::Home> leaves A = the line's length, which none of the codes tested after it is.
-;; Also: NC1 (KV20)
-NotReverseOn:
+    ;; HOME. <Editor::Home> leaves A = the line's length, which none of the codes tested after it is.
+    ;; Also: NC1 (KV20)
+    NotReverseOn:
     cmp #CURSOR_HOME
     bne NotHome
     jsr Home
 
-;; Cursor right: a column on, or past the line's end to the next line's start.
-;; Also: NC2 (KV20)
-NotHome:
+    ;; Cursor right: a column on, or past the line's end to the next line's start.
+    ;; Also: NC2 (KV20)
+    NotHome:
     cmp #CURSOR_RIGHT
     bne NotRight
     iny
@@ -979,19 +980,19 @@ NotHome:
     jsr NextLine
     ldy #0
 
-;; <Editor::Column> = Y.
-;; Also: JPL4 (KV20)
-SetColumn:
+    ;; <Editor::Column> = Y.
+    ;; Also: JPL4 (KV20)
+    SetColumn:
     sty Column
 
-;; Cursor right is done.
-;; Also: NCZ2 (KV20)
-RightDone:
+    ;; Cursor right is done.
+    ;; Also: NCZ2 (KV20)
+    RightDone:
     jmp Editor::ShowCharacter::Finish
 
-;; Cursor down: a row on in the line, or from its last row to the same column of the next line's first row.
-;; Also: NCX2 (KV20)
-NotRight:
+    ;; Cursor down: a row on in the line, or from its last row to the same column of the next line's first row.
+    ;; Also: NCX2 (KV20)
+    NotRight:
     cmp #CURSOR_DOWN
     bne Colour
     clc
@@ -1004,33 +1005,33 @@ NotRight:
     beq SetColumn
     dec Row
 
-;; The column in its row: the column less 22 until it would go below 0.
-;; Also: CURS10 (KV20)
-DownColumn:
+    ;; The column in its row: the column less 22 until it would go below 0.
+    ;; Also: CURS10 (KV20)
+    DownColumn:
     sbc #SCREEN_COLUMNS
     bcc DownToNextLine
     sta Column
     bne DownColumn
 
-;; To the next logical line.
-;; Also: GOTDWN (KV20)
-DownToNextLine:
+    ;; To the next logical line.
+    ;; Also: GOTDWN (KV20)
+    DownToNextLine:
     jsr NextLine
 
-;; Cursor down is done.
-;; Also: JPL3 (KV20)
-DownDone:
+    ;; Cursor down is done.
+    ;; Also: JPL3 (KV20)
+    DownDone:
     jmp Editor::ShowCharacter::Finish
 
-;; A colour code sets the colour; any code, through <Editor::CaseCodes>, may be one of the character set's.
-;; Also: COLR1 (KV20)
-Colour:
+    ;; A colour code sets the colour; any code, through <Editor::CaseCodes>, may be one of the character set's.
+    ;; Also: COLR1 (KV20)
+    Colour:
     jsr CheckColour
     jmp CaseCodes
 
-;; A character with bit 7 set: a shifted character, or a shifted control code.
-;; Also: NXTX (KV20)
-Shifted:
+    ;; A character with bit 7 set: a shifted character, or a shifted control code.
+    ;; Also: NXTX (KV20)
+    Shifted:
     ; The Japanese version's kana codes were here: NOPs now, in their instructions' sizes.
     .byte $EA, $EA, $EA
     .byte $EA, $EA
@@ -1047,10 +1048,10 @@ Shifted:
     bne NotPi
     lda #PI_SCREEN_CODE
 
-;; <PI_CHARACTER> prints as its screen code. $A0-$FE print as the shifted screen codes, $40-$7F; $80-$9F are
-;; control codes.
-;; Also: NXTX1 (KV20)
-NotPi:
+    ;; <PI_CHARACTER> prints as its screen code. $A0-$FE print as the shifted screen codes, $40-$7F; $80-$9F are
+    ;; control codes.
+    ;; Also: NXTX1 (KV20)
+    NotPi:
     ; More of the kana code's NOPs.
     .byte $EA, $EA
     .byte $EA, $EA
@@ -1059,16 +1060,16 @@ NotPi:
     bcc ShiftedControl
     jmp ShowCharacter
 
-;; Shifted RETURN goes to the next line too, as RETURN does, even in quote mode.
-;; Also: UHUH (KV20)
-ShiftedControl:
+    ;; Shifted RETURN goes to the next line too, as RETURN does, even in quote mode.
+    ;; Also: UHUH (KV20)
+    ShiftedControl:
     cmp #CARRIAGE_RETURN
     bne ShiftedNotReturn
     jmp CarriageReturn
 
-;; In quote mode a shifted control code prints reversed. INST opens a space at the cursor.
-;; Also: UP5 (KV20)
-ShiftedNotReturn:
+    ;; In quote mode a shifted control code prints reversed. INST opens a space at the cursor.
+    ;; Also: UP5 (KV20)
+    ShiftedNotReturn:
     ldx QuoteMode
     bne ShowShifted
     cmp #DELETE_CHARACTER
@@ -1080,23 +1081,23 @@ ShiftedNotReturn:
     cpy Column
     bne OpenGap
 
-;; The line's last column holds a character, or the cursor is on it: the line grows a row first, unless it already
-;; has four, when INST does nothing.
-;; Also: INS3 (KV20)
-InsertRow:
+    ;; The line's last column holds a character, or the cursor is on it: the line grows a row first, unless it already
+    ;; has four, when INST does nothing.
+    ;; Also: INS3 (KV20)
+    InsertRow:
     cpy #LONGEST_LINE-1
     beq InsertDone
     jsr InsertLine
 
-;; Moves the rest of the line one right, from its end.
-;; Also: INS1 (KV20)
-OpenGap:
+    ;; Moves the rest of the line one right, from its end.
+    ;; Also: INS1 (KV20)
+    OpenGap:
     ldy LineLength
     jsr SetColourPointer
 
-;; Each character and its colour, from the line's end back to the cursor.
-;; Also: INS2 (KV20)
-MoveRight:
+    ;; Each character and its colour, from the line's end back to the cursor.
+    ;; Also: INS2 (KV20)
+    MoveRight:
     dey
     lda (Line),y
     iny
@@ -1116,26 +1117,26 @@ MoveRight:
     sta (ColourLine),y
     inc Inserts
 
-;; INST is done.
-;; Also: INSEXT (KV20)
-InsertDone:
+    ;; INST is done.
+    ;; Also: INSEXT (KV20)
+    InsertDone:
     jmp Editor::ShowCharacter::Finish
 
-;; With inserts open, a shifted control code prints reversed too.
-;; Also: UP9 (KV20)
-NotInsert:
+    ;; With inserts open, a shifted control code prints reversed too.
+    ;; Also: UP9 (KV20)
+    NotInsert:
     ldx Inserts
     beq NotInsertMode
 
-;; Prints it reversed, as the shifted screen code it is under.
-;; Also: UP6 (KV20)
-ShowShifted:
+    ;; Prints it reversed, as the shifted screen code it is under.
+    ;; Also: UP6 (KV20)
+    ShowShifted:
     ora #SCREEN_SHIFTED
     jmp Editor::ShowCharacter::Reversed
 
-;; Cursor up: a row up in the line, or from its first row to the line above. Nothing on the top row.
-;; Also: UP2 (KV20)
-NotInsertMode:
+    ;; Cursor up: a row up in the line, or from its first row to the line above. Nothing on the top row.
+    ;; Also: UP2 (KV20)
+    NotInsertMode:
     cmp #CURSOR_DOWN
     bne NotUp
     ldx Row
@@ -1148,24 +1149,24 @@ NotInsertMode:
     sta Column
     bpl ShiftedDone                 ; always
 
-;; Up past the line's first row: <Editor::PlaceCursor> finds the line above and the column in it.
-;; Also: UPALIN (KV20)
-UpToPreviousLine:
+    ;; Up past the line's first row: <Editor::PlaceCursor> finds the line above and the column in it.
+    ;; Also: UPALIN (KV20)
+    UpToPreviousLine:
     jsr PlaceCursor
     bne ShiftedDone                 ; always: PlaceCursor returns zero clear
 
-;; RVS OFF.
-;; Also: NXT2 (KV20)
-NotUp:
+    ;; RVS OFF.
+    ;; Also: NXT2 (KV20)
+    NotUp:
     cmp #REVERSE_ON
     bne NotReverseOff
     lda #0
     sta Reverse
 
-;; Cursor left: a column back, up a row from a row's first column, or from the line's first column to the line
-;; above's end.
-;; Also: NXT6 (KV20)
-NotReverseOff:
+    ;; Cursor left: a column back, up a row from a row's first column, or from the line's first column to the line
+    ;; above's end.
+    ;; Also: NXT6 (KV20)
+    NotReverseOff:
     cmp #CURSOR_RIGHT
     bne NotLeft
     tya
@@ -1175,28 +1176,28 @@ NotReverseOff:
     sty Column
     jmp Editor::ShowCharacter::Finish
 
-;; From the line's first column, to the end of the line above.
-;; Also: BAKBAK (KV20)
-LeftToPreviousRow:
+    ;; From the line's first column, to the end of the line above.
+    ;; Also: BAKBAK (KV20)
+    LeftToPreviousRow:
     jsr BackUpRow
     jmp Editor::ShowCharacter::Finish
 
-;; CLR clears the screen.
-;; Also: NXT61 (KV20)
-NotLeft:
+    ;; CLR clears the screen.
+    ;; Also: NXT61 (KV20)
+    NotLeft:
     cmp #CURSOR_HOME
     bne ShiftedColour
     jsr ClearScreen
 
-;; The shifted code is done.
-;; Also: JPL2 (KV20)
-ShiftedDone:
+    ;; The shifted code is done.
+    ;; Also: JPL2 (KV20)
+    ShiftedDone:
     jmp Editor::ShowCharacter::Finish
 
-;; With bit 7 back, a colour code sets the colour; any code, through <Editor::CaseCodes::Shifted>, may be one of the
-;; character set's.
-;; Also: SCCL (KV20)
-ShiftedColour:
+    ;; With bit 7 back, a colour code sets the colour; any code, through <Editor::CaseCodes::Shifted>, may be one of the
+    ;; character set's.
+    ;; Also: SCCL (KV20)
+    ShiftedColour:
     ora #SHIFTED_BIT
     jsr CheckColour
     jmp Editor::CaseCodes::Shifted
@@ -1217,17 +1218,17 @@ ShiftedColour:
     lsr InputRow
     ldx Row
 
-;; The next row; past the bottom, the screen scrolls up and X is the row after the cursor's line.
-;; Also: NXLN2 (KV20)
-NextRow:
+    ;; The next row; past the bottom, the screen scrolls up and X is the row after the cursor's line.
+    ;; Also: NXLN2 (KV20)
+    NextRow:
     inx
     cpx #SCREEN_ROWS
     bne CheckRow
     jsr ScrollUp
 
-;; On until a row that starts a line.
-;; Also: NXLN1 (KV20)
-CheckRow:
+    ;; On until a row that starts a line.
+    ;; Also: NXLN1 (KV20)
+    CheckRow:
     lda LineLinks,x
     bpl NextRow
     stx Row
@@ -1258,9 +1259,9 @@ CheckRow:
     ldx #ROWS_PER_LINE
     lda #0
 
-;; Each row's first column.
-;; Also: CHKLUP (KV20)
-Next:
+    ;; Each row's first column.
+    ;; Also: CHKLUP (KV20)
+    Next:
     cmp Column
     beq Back
     clc
@@ -1269,9 +1270,9 @@ Next:
     bne Next
     rts
 
-;; Up a row.
-;; Also: BACK (KV20)
-Back:
+    ;; Up a row.
+    ;; Also: BACK (KV20)
+    Back:
     dec Row
     rts
 .endproc
@@ -1289,9 +1290,9 @@ Back:
     ldx #ROWS_PER_LINE
     lda #SCREEN_COLUMNS-1
 
-;; Each row's last column.
-;; Also: DWNCHK (KV20)
-Next:
+    ;; Each row's last column.
+    ;; Also: DWNCHK (KV20)
+    Next:
     cmp Column
     beq Down
     clc
@@ -1300,17 +1301,17 @@ Next:
     bne Next
     rts
 
-;; Down a row, unless already below the screen.
-;; Also: DNLINE (KV20)
-Down:
+    ;; Down a row, unless already below the screen.
+    ;; Also: DNLINE (KV20)
+    Down:
     ldx Row
     cpx #SCREEN_ROWS
     beq Done
     inc Row
 
-;; Returns.
-;; Also: DWNBYE (KV20)
-Done:
+    ;; Returns.
+    ;; Also: DWNBYE (KV20)
+    Done:
     rts
 .endproc
 
@@ -1322,18 +1323,18 @@ Done:
 .proc CheckColour
     ldx #COLOUR_CODE_COUNT-1
 
-;; Each of the eight codes, from yellow's.
-;; Also: CHK1A (KV20)
-Next:
+    ;; Each of the eight codes, from yellow's.
+    ;; Also: CHK1A (KV20)
+    Next:
     cmp ColourCodes,x
     beq Found
     dex
     bpl Next
     rts
 
-;; <TextColour> = the code's place in the table, which is its colour.
-;; Also: CHK1B (KV20)
-Found:
+    ;; <TextColour> = the code's place in the table, which is its colour.
+    ;; Also: CHK1B (KV20)
+    Found:
     stx TextColour
     rts
 .endproc
@@ -1405,17 +1406,17 @@ ColourCodes:
     lda EndAddressHigh
     pha
 
-;; Up one row; again while the new top row continues a line.
-;; Also: SCRO0 (KV20)
-Again:
+    ;; Up one row; again while the new top row continues a line.
+    ;; Also: SCRO0 (KV20)
+    Again:
     ldx #$FF                        ; the first INX makes it row 0
     dec Row
     dec InputRow
     dec LinkSave
 
-;; Copies each row from the row below it.
-;; Also: SCR10 (KV20)
-NextRow:
+    ;; Copies each row from the row below it.
+    ;; Also: SCR10 (KV20)
+    NextRow:
     inx
     jsr SetLinePointer
     cpx #SCREEN_ROWS-1
@@ -1426,24 +1427,24 @@ NextRow:
     jsr CopyRow
     bmi NextRow                     ; always: CopyRow returns Y = $FF
 
-;; Clears the bottom row.
-;; Also: SCR41 (KV20)
-ClearBottom:
+    ;; Clears the bottom row.
+    ;; Also: SCR41 (KV20)
+    ClearBottom:
     jsr ClearRow
     ldx #0
 
-;; Moves each row's line start bit up a row; its page bits stay.
-;; Also: SCRL5 (KV20)
-NextLink:
+    ;; Moves each row's line start bit up a row; its page bits stay.
+    ;; Also: SCRL5 (KV20)
+    NextLink:
     lda LineLinks,x
     and #<~LINE_START
     ldy LineLinks+1,x
     bpl StoreLink
     ora #LINE_START
 
-;; Stores the link.
-;; Also: SCRL3 (KV20)
-StoreLink:
+    ;; Stores the link.
+    ;; Also: SCRL3 (KV20)
+    StoreLink:
     sta LineLinks,x
     inx
     cpx #SCREEN_ROWS-1
@@ -1470,9 +1471,9 @@ StoreLink:
     bne Done
     ldy #0
 
-;; CTRL is down: a delay of about 256 by 256 loops, and the keyboard buffer emptied.
-;; Also: MLP4 (KV20)
-Delay:
+    ;; CTRL is down: a delay of about 256 by 256 loops, and the keyboard buffer emptied.
+    ;; Also: MLP4 (KV20)
+    Delay:
     nop
     dex
     bne Delay
@@ -1480,9 +1481,9 @@ Delay:
     bne Delay
     sty KeyboardBufferCount
 
-;; Restores the pointers the copies used.
-;; Also: MLP42 (KV20)
-Done:
+    ;; Restores the pointers the copies used.
+    ;; Also: MLP42 (KV20)
+    Done:
     ldx Row
     pla
     sta EndAddressHigh
@@ -1509,9 +1510,9 @@ Done:
 .proc InsertLine
     ldx Row
 
-;; Down to the row after the line's last: the row to open, in <LinkSave> (<AdvanceCursor> enters here).
-;; Also: BMT1 (KV20)
-FindLastRow:
+    ;; Down to the row after the line's last: the row to open, in <LinkSave> (<AdvanceCursor> enters here).
+    ;; Also: BMT1 (KV20)
+    FindLastRow:
     inx
     lda LineLinks,x
     bpl FindLastRow
@@ -1527,9 +1528,9 @@ FindLastRow:
     dec Row
     jmp AdvanceCursor::JoinRow
 
-;; Saves the pointers the copies use, then moves the rows below down.
-;; Also: NEWLX (KV20)
-ScrollDown:
+    ;; Saves the pointers the copies use, then moves the rows below down.
+    ;; Also: NEWLX (KV20)
+    ScrollDown:
     lda StartAddress
     pha
     lda StartAddressHigh
@@ -1540,9 +1541,9 @@ ScrollDown:
     pha
     ldx #SCREEN_ROWS
 
-;; Each row from the row above it, from the bottom up to the row to open.
-;; Also: SCD10 (KV20)
-NextRow:
+    ;; Each row from the row above it, from the bottom up to the row to open.
+    ;; Also: SCD10 (KV20)
+    NextRow:
     dex
     jsr SetLinePointer
     cpx LinkSave
@@ -1554,15 +1555,15 @@ NextRow:
     jsr CopyRow
     bmi NextRow                     ; always: CopyRow returns Y = $FF
 
-;; Clears the opened row.
-;; Also: SCR40 (KV20)
-ClearOpenedRow:
+    ;; Clears the opened row.
+    ;; Also: SCR40 (KV20)
+    ClearOpenedRow:
     jsr ClearRow
     ldx #SCREEN_ROWS-2
 
-;; Moves each row's line start bit down a row, from the bottom, to the opened row; its page bits stay.
-;; Also: SCRD21 (KV20)
-NextLink:
+    ;; Moves each row's line start bit down a row, from the bottom, to the opened row; its page bits stay.
+    ;; Also: SCRD21 (KV20)
+    NextLink:
     cpx LinkSave
     bcc Done
     lda LineLinks+1,x
@@ -1571,16 +1572,16 @@ NextLink:
     bpl StoreLink
     ora #LINE_START
 
-;; Stores the link.
-;; Also: SCRD19 (KV20)
-StoreLink:
+    ;; Stores the link.
+    ;; Also: SCRD19 (KV20)
+    StoreLink:
     sta LineLinks+1,x
     dex
     bne NextLink
 
-;; Joins the opened row to the line, and restores the pointers.
-;; Also: SCRD22 (KV20)
-Done:
+    ;; Joins the opened row to the line, and restores the pointers.
+    ;; Also: SCRD22 (KV20)
+    Done:
     ldx LinkSave
     jsr AdvanceCursor::JoinRow
     pla
@@ -1607,9 +1608,9 @@ Done:
     jsr ColourPointers
     ldy #SCREEN_COLUMNS-1
 
-;; Each column, from the last.
-;; Also: SCD20 (KV20)
-Next:
+    ;; Each column, from the last.
+    ;; Also: SCD20 (KV20)
+    Next:
     lda (StartAddress),y
     sta (Line),y
     lda (EndAddress),y
@@ -1660,9 +1661,9 @@ Next:
     jsr SetLinePointer
     jsr SetColourPointer
 
-;; Each column, from the last.
-;; Also: CLR10 (KV20)
-Next:
+    ;; Each column, from the last.
+    ;; Also: CLR10 (KV20)
+    Next:
     lda #SPACE_CHARACTER
     sta (Line),y
     lda #COLOUR_WHITE
@@ -1688,10 +1689,10 @@ Next:
     jsr SetColourPointer
     tya
 
-;; Puts it there without touching the blink, with <ColourLine> already set (<Interrupts::Jiffy> blinks the cursor
-;; through it).
-;; Also: DSPP2 (KV20)
-AtCursor:
+    ;; Puts it there without touching the blink, with <ColourLine> already set (<Interrupts::Jiffy> blinks the cursor
+    ;; through it).
+    ;; Also: DSPP2 (KV20)
+    AtCursor:
     ldy Column
     sta (Line),y
     txa
@@ -1758,15 +1759,15 @@ CASSETTE_MOTOR_OFF = $02
     ldx TextColour
     lda Editor::CharacterUnderCursor
 
-;; Reverses the character under the cursor: reversed to show the cursor, or back, in its own colour, to hide it.
-;; Also: KEY5 (KV20)
-Blink:
+    ;; Reverses the character under the cursor: reversed to show the cursor, or back, in its own colour, to hide it.
+    ;; Also: KEY5 (KV20)
+    Blink:
     eor #Editor::SCREEN_REVERSED
     jsr Editor::Display::AtCursor
 
-;; The cassette: with none of its keys down, <CassetteMotorMode> is cleared and the motor turned off.
-;; Also: KEY4 (KV20)
-Cassette:
+    ;; The cassette: with none of its keys down, <CassetteMotorMode> is cleared and the motor turned off.
+    ;; Also: KEY4 (KV20)
+    Cassette:
     lda Via1PortA
     and #Tape::CASSETTE_SENSE
     beq PlayDown
@@ -1776,26 +1777,26 @@ Cassette:
     ora #CASSETTE_MOTOR_OFF
     bne SetMotor                    ; always
 
-;; A key is down: the motor runs, unless a tape routine has it (<CassetteMotorMode> non-zero).
-;; Also: KEY3 (KV20)
-PlayDown:
+    ;; A key is down: the motor runs, unless a tape routine has it (<CassetteMotorMode> non-zero).
+    ;; Also: KEY3 (KV20)
+    PlayDown:
     lda CassetteMotorMode
     bne Scan
     lda Via1PeripheralControl
     and #<~CASSETTE_MOTOR_OFF
 
-;; Not while RS-232 is sending (VIA 1's timer 1 interrupt enabled): its NMI rewrites this register for each bit, as
-;; CB2 is its send line, and a write here could put back an old bit.
-;; Also: KL24 (KV20)
-SetMotor:
+    ;; Not while RS-232 is sending (VIA 1's timer 1 interrupt enabled): its NMI rewrites this register for each bit, as
+    ;; CB2 is its send line, and a write here could put back an old bit.
+    ;; Also: KL24 (KV20)
+    SetMotor:
     bit Via1InterruptEnable
     bvs Scan
     sta Via1PeripheralControl
 
-;; Scans the keyboard, clears the timer's interrupt by reading its low byte, restores the registers and returns from
-;; the interrupt.
-;; Also: KL2 (KV20)
-Scan:
+    ;; Scans the keyboard, clears the timer's interrupt by reading its low byte, restores the registers and returns from
+    ;; the interrupt.
+    ;; Also: KL2 (KV20)
+    Scan:
     jsr Editor::ScanKeyboard
     bit Via2Timer1
     pla
@@ -1852,18 +1853,18 @@ Scan:
     lda #>UnshiftedKeys
     sta KeyTable+1
 
-;; Reads a column's rows, until two reads agree.
-;; Also: SCN20 (KV20)
-NextColumn:
+    ;; Reads a column's rows, until two reads agree.
+    ;; Also: SCN20 (KV20)
+    NextColumn:
     ldx #MATRIX_ROWS
     lda KeyboardRows
     cmp KeyboardRows
     bne NextColumn
 
-;; Each row, from row 0: a bit low is a key down. A shift key adds its bit to <ShiftKeys>; the STOP key and the
-;; codes above CTRL's are keys.
-;; Also: SCN30 (KV20)
-NextRow:
+    ;; Each row, from row 0: a bit low is a key down. A shift key adds its bit to <ShiftKeys>; the STOP key and the
+    ;; codes above CTRL's are keys.
+    ;; Also: SCN30 (KV20)
+    NextRow:
     lsr a
     bcs NextKey
     pha
@@ -1876,20 +1877,20 @@ NextRow:
     sta ShiftKeys
     bpl RowDone                     ; always
 
-;; A key that isn't a shift key: <KeyDown> = its code; the last found wins.
-;; Also: SPCK2 (KV20)
-KeyFound:
+    ;; A key that isn't a shift key: <KeyDown> = its code; the last found wins.
+    ;; Also: SPCK2 (KV20)
+    KeyFound:
     sty KeyDown
 
-;; Takes the rows back.
-;; Also: CKUT (KV20)
-RowDone:
+    ;; Takes the rows back.
+    ;; Also: CKUT (KV20)
+    RowDone:
     pla
 
-;; The next of the 64 keys, and the next column after a column's eighth row. The scan stops at code 65, a row into
-;; a ninth pass that drives no column.
-;; Also: CKIT (KV20)
-NextKey:
+    ;; The next of the 64 keys, and the next column after a column's eighth row. The scan stops at code 65, a row into
+    ;; a ninth pass that drives no column.
+    ;; Also: CKIT (KV20)
+    NextKey:
     iny
     cpy #NO_KEY+1
     bcs Shifts
@@ -1899,14 +1900,14 @@ NextKey:
     rol KeyboardColumns
     bne NextColumn                  ; always: a 1 shifts in
 
-;; Through <KeyTableSetup>, to pick the table for the shift keys.
-;; Also: CKIT1 (KV20)
-Shifts:
+    ;; Through <KeyTableSetup>, to pick the table for the shift keys.
+    ;; Also: CKIT1 (KV20)
+    Shifts:
     jmp (KeyTableSetup)
 
-;; The key's character from <KeyTable>. A new key starts the delay before it repeats, and goes in the buffer.
-;; Also: REKEY (KV20)
-Decode:
+    ;; The key's character from <KeyTable>. A new key starts the delay before it repeats, and goes in the buffer.
+    ;; Also: REKEY (KV20)
+    Decode:
     ldy KeyDown
     lda (KeyTable),y
     tax
@@ -1916,19 +1917,19 @@ Decode:
     sty RepeatDelay
     bne StoreKey                    ; always
 
-;; The same key as at the last scan: it repeats if <KeyRepeat> says every key does, never if it says none do.
-;; Also: RPT10 (KV20)
-SameKey:
+    ;; The same key as at the last scan: it repeats if <KeyRepeat> says every key does, never if it says none do.
+    ;; Also: RPT10 (KV20)
+    SameKey:
     and #<~SHIFTED_BIT
     bit KeyRepeat
     bmi Repeat
     bvs Done
     cmp #NO_CHARACTER & <~SHIFTED_BIT
 
-;; No key at all, still: on to <StoreKey>, which forgets the last key. Otherwise only the space, DEL and INST, and
-;; the cursor keys repeat, shifted or not.
-;; Also: SCNOUT (KV20)
-ToStoreKey:
+    ;; No key at all, still: on to <StoreKey>, which forgets the last key. Otherwise only the space, DEL and INST, and
+    ;; the cursor keys repeat, shifted or not.
+    ;; Also: SCNOUT (KV20)
+    ToStoreKey:
     beq StoreKey
     cmp #DELETE_CHARACTER
     beq Repeat
@@ -1939,17 +1940,17 @@ ToStoreKey:
     cmp #CURSOR_DOWN
     bne Done
 
-;; A held key that repeats: first the delay counts down.
-;; Also: RPT20 (KV20)
-Repeat:
+    ;; A held key that repeats: first the delay counts down.
+    ;; Also: RPT20 (KV20)
+    Repeat:
     ldy RepeatDelay
     beq CountInterval
     dec RepeatDelay
     bne Done
 
-;; Then <RepeatInterval> counts down, and at 0 the key goes in again, if the buffer is empty.
-;; Also: RPT40 (KV20)
-CountInterval:
+    ;; Then <RepeatInterval> counts down, and at 0 the key goes in again, if the buffer is empty.
+    ;; Also: RPT40 (KV20)
+    CountInterval:
     dec RepeatInterval
     bne Done
     ldy #REPEAT_JIFFIES
@@ -1958,9 +1959,9 @@ CountInterval:
     dey
     bpl Done
 
-;; Remembers the key and the shift keys, and puts the character in the buffer, if it is one and there is room.
-;; Also: CKIT2 (KV20)
-StoreKey:
+    ;; Remembers the key and the shift keys, and puts the character in the buffer, if it is one and there is room.
+    ;; Also: CKIT2 (KV20)
+    StoreKey:
     ldy KeyDown
     sty LastKey
     ldy ShiftKeys
@@ -1975,9 +1976,9 @@ StoreKey:
     inx
     stx KeyboardBufferCount
 
-;; Drives the STOP key's column, for <KernalTickClock>'s test, and returns.
-;; Also: SCNRTS (KV20)
-Done:
+    ;; Drives the STOP key's column, for <KernalTickClock>'s test, and returns.
+    ;; Also: SCNRTS (KV20)
+    Done:
     lda #STOP_COLUMN
     sta KeyboardColumns
     rts
@@ -2019,18 +2020,18 @@ Done:
     .byte $EA, $EA
     jmp Done
 
-;; The table's entry is the shift keys times 2; with CTRL down, it is CTRL's, the fourth.
-;; Also: KEYLG2 (KV20)
-NotCaseSwitch:
+    ;; The table's entry is the shift keys times 2; with CTRL down, it is CTRL's, the fourth.
+    ;; Also: KEYLG2 (KV20)
+    NotCaseSwitch:
     asl a
     cmp #CONTROL_DOWN * 2
     bcc NotControl
     lda #CONTROL_TABLE * 2
     .byte $EA, $EA
 
-;; The Japanese version's kana modes were here, NOPs now; then the table's address goes in <KeyTable>.
-;; Also: NCTRL (KV20)
-NotControl:
+    ;; The Japanese version's kana modes were here, NOPs now; then the table's address goes in <KeyTable>.
+    ;; Also: NCTRL (KV20)
+    NotControl:
     .byte $EA, $EA, $EA
     .byte $EA, $EA
     .byte $EA, $EA, $EA
@@ -2050,9 +2051,9 @@ NotControl:
     lda KeyTables+1,x
     sta KeyTable+1
 
-;; Back to <ScanKeyboard::Decode>.
-;; Also: SHFOUT (KV20)
-Done:
+    ;; Back to <ScanKeyboard::Decode>.
+    ;; Also: SHFOUT (KV20)
+    Done:
     jmp ScanKeyboard::Decode
 .endproc
 
@@ -2137,24 +2138,24 @@ CommodoreKeys:
     sta VicScreenAndCharacters
     jmp ShowCharacter::Finish
 
-;; CHR$(142) switches back to the set with upper case and graphics; CHR$(8) locks the switch and CHR$(9) unlocks it
-;; (<ScreenOut> enters here with a shifted code).
-;; Also: UPPER (KV20)
-Shifted:
+    ;; CHR$(142) switches back to the set with upper case and graphics; CHR$(8) locks the switch and CHR$(9) unlocks it
+    ;; (<ScreenOut> enters here with a shifted code).
+    ;; Also: UPPER (KV20)
+    Shifted:
     cmp #UPPER_CASE
     bne Lock
     lda #<~LOWER_CASE_SET
     and VicScreenAndCharacters
     sta VicScreenAndCharacters
 
-;; Ends <ScreenOut>, through <ShowCharacter::Finish>.
-;; Also: OUTHRE (KV20)
-Done:
+    ;; Ends <ScreenOut>, through <ShowCharacter::Finish>.
+    ;; Also: OUTHRE (KV20)
+    Done:
     jmp ShowCharacter::Finish
 
-;; CHR$(8): <CaseSwitchLock>'s bit 7 set, locking the switch.
-;; Also: LOCK (KV20)
-Lock:
+    ;; CHR$(8): <CaseSwitchLock>'s bit 7 set, locking the switch.
+    ;; Also: LOCK (KV20)
+    Lock:
     cmp #LOCK_CASE
     bne Unlock
     lda #CASE_LOCKED
@@ -2162,9 +2163,9 @@ Lock:
     sta CaseSwitchLock
     bmi Done                        ; always
 
-;; CHR$(9): its bit 7 cleared.
-;; Also: UNLOCK (KV20)
-Unlock:
+    ;; CHR$(9): its bit 7 cleared.
+    ;; Also: UNLOCK (KV20)
+    Unlock:
     cmp #UNLOCK_CASE
     bne Done
     lda #<~CASE_LOCKED

@@ -5,7 +5,8 @@
 namespace Retrocore.Cpu.I8080;
 
 /// <summary>
-///  The 8080's and 8085's registers, and the interrupt state instructions see.
+///  The 8080's and 8085's registers, and the interrupt state instructions set and read. The internal latch, whether
+///  the last instruction was <c>EI</c>, is <see cref="I8080Latches"/>.
 /// </summary>
 public struct I8080Registers
 {
@@ -63,11 +64,6 @@ public struct I8080Registers
     ///  Gets or sets INTE (the 8085's IE): whether maskable interrupts are taken.
     /// </summary>
     public bool InterruptEnable { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the last instruction was <c>EI</c>, which holds off interrupts for one instruction.
-    /// </summary>
-    public bool AfterEnable { get; set; }
 
     /// <summary>
     ///  Gets or sets the 8085's interrupt masks, which <c>SIM</c> sets: bit 0 masks RST 5.5, bit 1 RST 6.5 and bit 2

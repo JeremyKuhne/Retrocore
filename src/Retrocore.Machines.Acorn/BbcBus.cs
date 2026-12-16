@@ -34,7 +34,7 @@ namespace Retrocore.Machines.Acorn;
 ///   lights. CA1 is the 6845's vertical sync, CA2 the keyboard, CB1 the ADC's end of conversion, CB2 the light pen.
 ///  </para>
 /// </remarks>
-public sealed class BbcBus : IProcessorBus
+public sealed class BbcBus : IBus<ushort, byte>
 {
     private readonly byte[] _ram;
     private readonly byte[] _mos;

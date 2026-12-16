@@ -39,7 +39,7 @@ not use, so it never stops the processor.
 registers' size, 22 columns by 23 rows at power-on, of 8 × 8 or 8 × 16 characters, from the character ROM or RAM, with
 multicolour and reversed characters, the border and background, and MAME's palettes. The window's columns are taken at
 each line and its rows at each frame, as MAME takes them.
-[`Vic6560`](../src/Retrocore.Core/Machines/Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
+[`Vic6560`](../src/Retrocore.Machines.Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
 
 **Sound.** Three square-wave voices and noise, with MAME's periods and noise generator, mixed in stereo.
 
@@ -80,7 +80,9 @@ are present, which they match byte for byte. [The conversion log](conversions/Vi
 table](conversions/Vic20KernalRenames.md) record how the computer's sources were written, and
 [Dos1541.md](conversions/Dos1541.md) and [its rename table](conversions/Dos1541Renames.md) the DOS's. Dumps from
 `romDirectory` or `RETROCORE_VIC20_ROMS`, MAME's `vic20` and `vic20p` chips, in the folder or its folder for the set,
-replace the sources' builds when given.
+replace the sources' builds when given, and without either, those in the cache's `vic20-roms/extract` folder when they
+load. The launch's `roms` chooses: `auto` (the default), `sdk` to build from the sources whatever dumps there are, or
+`dumps` to refuse the launch without them.
 
 ## Debugging
 

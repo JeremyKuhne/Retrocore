@@ -30,7 +30,7 @@ namespace Retrocore.Cpu.M6809;
 ///   exception is indexed mode <c>1RRI1010</c>, which runs as <c>,R</c>.
 ///  </para>
 /// </remarks>
-public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
+public sealed partial class M6809Processor<TBus> where TBus : IBus<ushort, byte>
 {
     private TBus _bus;
     private M6809ExecutionState _state;
@@ -40,15 +40,15 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     /// </summary>
     /// <param name="bus">The caller-owned memory bus. A struct bus is stored by value.</param>
     /// <exception cref="ArgumentException">
-    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    ///  The bus implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which only the 6502 calls.
     /// </exception>
     public M6809Processor(TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
-        if (bus is IOpcodeFetchBus)
+        if (bus is IOpcodeFetchBus<ushort, byte>)
         {
             throw new ArgumentException(
-                $"The 6809 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                $"The 6809 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus<ushort, byte>)}.",
                 nameof(bus));
         }
 
@@ -106,6 +106,26 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
+    ///  Gets or sets the internal latch later instructions see, which no instruction names: whether NMI is armed.
+    ///  Setting <see cref="Registers"/> doesn't arm it; an instruction that writes S, PSHS, PULS or
+    ///  the debugger's edit of S does.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Execution is not at a running instruction boundary.</exception>
+    public M6809Latches Latches
+    {
+        get => new() { NmiArmed = _state.NmiArmed };
+        set
+        {
+            if (!IsInstructionBoundary || _state.Status != ProcessorExecutionStatus.Running)
+            {
+                throw new InvalidOperationException("Latches can only be replaced at a running instruction boundary.");
+            }
+
+            _state.NmiArmed = value.NmiArmed;
+        }
+    }
+
+    /// <summary>
     ///  Gets or sets asserted input lines, sampled on the next cycle.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">An undefined signal bit is set.</exception>
@@ -142,14 +162,14 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public bool IsTakingInterrupt => _state.Sequence == M6809Sequence.Interrupt;
 
     /// <summary>
-    ///  Gets whether HALT holds the processor between instructions: it was asserted as the last cycle began and
-    ///  still is, so the next cycle leaves the bus idle.
+    ///  Gets whether the HALT line holds the processor between instructions: it was asserted as the last cycle began
+    ///  and still is, so the next cycle leaves the bus idle.
     /// </summary>
-    public bool IsHalted =>
+    public bool IsHeld =>
         IsInstructionBoundary && _state.HaltSampled && (_state.Signals & M6809Signals.Halt) != 0;
 
     /// <summary>
-    ///  Gets whether the processor is waiting in <c>SYNC</c> or <c>CWAI</c>.
+    ///  Gets whether the processor waits in <c>SYNC</c> or <c>CWAI</c> for an interrupt or reset.
     /// </summary>
     public bool IsWaiting => _state.Wait != M6809WaitState.None;
 
@@ -159,9 +179,15 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the execution status.
+    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in <c>SYNC</c> or <c>CWAI</c>.
+    ///  The 6809 never stops, and the HALT line leaves it <see cref="ProcessorExecutionStatus.Running"/>.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
+
+    /// <summary>
+    ///  Gets whether the seven-cycle reset sequence is in flight.
+    /// </summary>
+    public bool IsResetting => _state.Sequence == M6809Sequence.Reset;
 
     /// <summary>
     ///  Gets the bus activity of the most recently completed clock, built on request.
@@ -181,8 +207,16 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public bool FetchedOpcode => _state.OpcodeFetch;
 
     /// <summary>
-    ///  Starts a seven-cycle reset sequence and abandons any in-flight instruction or wait state.
+    ///  Pulses reset: starts the seven-cycle reset sequence, abandoning any instruction in flight or a wait. The
+    ///  program counter keeps its value until the caller advances the clock; the sequence's last cycles load it from
+    ///  the vector at <c>$FFFE</c>.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="M6809Signals.Reset"/>) starts the same sequence, and while it is held the
+    ///   sequence holds before the vector's read, so the processor stays in reset until it is released.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         _state.Sequence = M6809Sequence.Reset;
@@ -191,7 +225,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
         _state.Step = 0;
         _state.Wait = M6809WaitState.None;
         _state.PendingNmi = false;
-        _state.Registers.NmiArmed = false;
+        _state.NmiArmed = false;
         _state.Status = ProcessorExecutionStatus.Running;
     }
 
@@ -293,21 +327,29 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
-    ///  Finishes the current instruction or sequence, or runs one from a boundary, within a clock budget.
+    ///  Finishes the current instruction or sequence, or runs one from a boundary, within a clock budget. A
+    ///  processor waiting in <c>SYNC</c> or <c>CWAI</c> returns at once unless its inputs will end the wait.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of clocks to execute.</param>
-    /// <returns>The completion reason and clocks run.</returns>
+    /// <returns>
+    ///  What reached the boundary (<see cref="StepStop.InstructionRetired"/>, <see cref="StepStop.InterruptEntered"/>
+    ///  or <see cref="StepStop.ResetCompleted"/>), <see cref="StepStop.Waiting"/> when the processor waits, including
+    ///  when the instruction was <c>SYNC</c> or <c>CWAI</c>, or <see cref="StepStop.BudgetExhausted"/>; and the
+    ///  clocks run.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.CycleCount;
         bool started = !IsInstructionBoundary;
+        bool tookInterrupt = IsTakingInterrupt;
+        bool reset = IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
             if (IsWaiting && IsInstructionBoundary && !CanResumeFromSignals())
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = _state.CycleCount - start };
+                return new() { Stop = StepStop.Waiting, Cycles = _state.CycleCount - start };
             }
 
             StepCycle();
@@ -316,22 +358,28 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
             {
                 return new()
                 {
-                    Status = _state.Status == ProcessorExecutionStatus.Running
-                        ? ProcessorExecutionStatus.InstructionComplete
-                        : _state.Status,
+                    Stop = ProcessorExecutionResult.StopFor(
+                        _state.Status,
+                        ProcessorExecutionResult.SequenceStop(tookInterrupt, reset)),
                     Cycles = _state.CycleCount - start
                 };
             }
+
+            tookInterrupt |= IsTakingInterrupt;
+            reset |= IsResetting;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = _state.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _state.CycleCount - start };
     }
 
     /// <summary>
     ///  Runs exactly the requested number of CPU clocks, including waiting ones.
     /// </summary>
     /// <param name="cycleBudget">The number of clocks.</param>
-    /// <returns>The status and clocks run.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> if it ends waiting, otherwise <see cref="StepStop.BudgetExhausted"/>; and the
+    ///  clocks run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong index = 0; index < cycleBudget; index++)
@@ -341,7 +389,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
 
         return new()
         {
-            Status = IsWaiting ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.CycleBudgetExhausted,
+            Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted,
             Cycles = cycleBudget
         };
     }
@@ -349,7 +397,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     private void SampleSignals()
     {
         M6809Signals rising = _state.Signals & ~_state.PreviousSignals;
-        if (_state.Registers.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0)
+        if (_state.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0)
         {
             _state.PendingNmi = true;
         }
@@ -380,7 +428,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
         }
 
         M6809Signals rising = _state.Signals & ~_state.PreviousSignals;
-        bool pendingNmi = _state.PendingNmi || (_state.Registers.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0);
+        bool pendingNmi = _state.PendingNmi || (_state.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0);
         return _state.Wait == M6809WaitState.Sync
             ? pendingNmi || (_state.Signals & (M6809Signals.InterruptRequest | M6809Signals.FastInterruptRequest)) != 0
             : UnmaskedInterruptReady(pendingNmi);

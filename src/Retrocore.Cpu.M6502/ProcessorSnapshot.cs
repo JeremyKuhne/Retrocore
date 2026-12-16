@@ -54,7 +54,7 @@ public readonly struct ProcessorSnapshot
     public ProcessorSignals Signals => State.Signals;
 
     /// <summary>
-    ///  Gets the current execution or halt status.
+    ///  Gets whether the processor was running, waiting or stopped.
     /// </summary>
     public ProcessorExecutionStatus Status => State.Status;
 }

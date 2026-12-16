@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Chips;
 ///  the Z80 acknowledges one, and holds off the devices after it in the chain until the routine returns with
 ///  <c>RETI</c>.
 /// </summary>
-internal interface IZ80DaisyDevice
+public interface IZ80DaisyDevice
 {
     /// <summary>
     ///  Gets the vector of the device's highest-priority interrupt that no interrupt of its own being serviced

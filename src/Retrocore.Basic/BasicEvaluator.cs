@@ -339,7 +339,7 @@ public sealed partial class BasicEvaluator
 
     // A result of + - * / or ^. The Model 100's math package works in double precision: a single operand is made a
     // double and the result is one, and only an integer by an integer, for + - and *, stays an integer unless it
-    // overflows (Math2.asm's single routines through L_35C2; INTDIV makes / single, so double).
+    // overflows (Math2.asm's single routines widen through CONDS; INTDIV makes / single, so double).
     private BasicResult Arithmetic(double value, BasicResult left, BasicResult right, bool integers = true)
     {
         if (!Model100) { return new(new(value), left.Double || right.Double); }
@@ -457,7 +457,7 @@ public sealed partial class BasicEvaluator
 
         // The Model 100's FIN makes a whole number in an integer's range an integer, as % does (truncating), and one
         // whose mantissa has seven digits or more a double, as a D exponent or # does. A zero before the point does
-        // not count while no other digit has (L_3940); zeros after the point do.
+        // not count while no other digit has (FINDIG); zeros after the point do.
         bool whole = literal.AsSpan().IndexOfAny('.', 'E') < 0;
         bool integer = suffix == '%' || (suffix == '\0' && !precise && whole && number <= short.MaxValue);
         int mantissa = literal.AsSpan().IndexOfAny('E', 'D') is >= 0 and int end ? end : literal.Length;
@@ -603,7 +603,7 @@ public sealed partial class BasicEvaluator
             "ATN" => Transcendental(Math.Atan(First())),
             "FIX" => Like(arguments[0], Math.Truncate(First())),
 
-            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through L_35DE).
+            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through FACINT).
             "CINT" => Whole(ToInteger(Model100
                 ? Math.Truncate(First())
                 : Math.Round(First(), MidpointRounding.AwayFromZero))),

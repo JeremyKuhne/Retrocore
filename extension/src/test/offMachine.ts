@@ -47,7 +47,7 @@ async function testRomAndMemory(): Promise<void> {
     const model1 = { type: "retrocore", request: "launch", name, machine: "trs80-model1", cassette: tape };
     try {
         await vscode.commands.executeCommand("retrocore.machine.switch", { configuration: model1, source: { kind: "configuration" } });
-        await offRow(name, "rom", row => row.value === "Level II BASIC 1.3", "the Model I, off, with Level II");
+        await offRow(name, "rom", row => row.value?.startsWith("Level II BASIC 1.3") === true, "the Model I, off, with Level II");
         const flagged = await until("the Level I tape flagged", async () => {
             const row = await cassetteRow();
             return row?.mark === "unreadable" ? row : undefined;
@@ -56,7 +56,7 @@ async function testRomAndMemory(): Promise<void> {
         assert.match(flagged.tooltip, /Level II can't read it\. Switch the ROM to Level I\./);
 
         await vscode.commands.executeCommand("retrocore.machine.setting", "rom", "level1");
-        await offRow(name, "rom", row => row.value === "Level I BASIC", "Level I, off");
+        await offRow(name, "rom", row => row.value?.startsWith("Level I BASIC") === true, "Level I, off");
         assert.equal((await rows()).find(row => row.id === "memory")?.value, "4 KB", "Level I's own memory");
         const level1 = await until("the tape read by Level I", async () => {
             const row = await cassetteRow();
@@ -67,7 +67,7 @@ async function testRomAndMemory(): Promise<void> {
         await vscode.commands.executeCommand("retrocore.machine.setting", "ramKilobytes", 16);
         await offRow(name, "memory", row => row.value === "16 KB", "Level I with 16 KB");
         await vscode.commands.executeCommand("retrocore.machine.setting", "rom", "level2");
-        await offRow(name, "rom", row => row.value === "Level II BASIC 1.3", "Level II again");
+        await offRow(name, "rom", row => row.value?.startsWith("Level II BASIC 1.3") === true, "Level II again");
         assert.equal((await rows()).find(row => row.id === "memory")?.value, "16 KB", "the size chosen stays");
         await vscode.commands.executeCommand("retrocore.machine.setting", "ramKilobytes", 48);
         await offRow(name, "memory", row => row.value === "48 KB", "48 KB");
@@ -83,7 +83,7 @@ async function testRomAndMemory(): Promise<void> {
         if (running?.type !== "retrocore") throw new Error("Start This Machine did not start a Retrocore session.");
         await until("the running machine in the views", async () => {
             if (vscode.debug.activeDebugSession?.id !== running.id || await offName() !== undefined) return undefined;
-            return (await rows()).find(row => row.id === "rom")?.value === "Level II BASIC 1.3" ? true : undefined;
+            return (await rows()).find(row => row.id === "rom")?.value?.startsWith("Level II BASIC 1.3") ? true : undefined;
         });
         await vscode.commands.executeCommand("retrocore.machine.setting", "rom", "level1", true);
         const restarted = await until("the machine started again with Level I", () => {
@@ -92,12 +92,12 @@ async function testRomAndMemory(): Promise<void> {
         }, 60000);
         try {
             const body = await restarted.customRequest("retro/devices") as { hardware: Row[]; devices: { id: string; media: { label: string } | null }[] };
-            assert.equal(body.hardware.find(row => row.id === "rom")?.value, "Level I BASIC");
+            assert.match(body.hardware.find(row => row.id === "rom")?.value ?? "", /^Level I BASIC/);
             assert.equal(body.devices.find(device => device.id === "cassette")?.media?.label, tape, "the tape stays in");
         } finally {
             await vscode.debug.stopDebugging(restarted);
         }
-        await offRow(name, "rom", row => row.value === "Level I BASIC", "Level I, off, after the restart");
+        await offRow(name, "rom", row => row.value?.startsWith("Level I BASIC") === true, "Level I, off, after the restart");
     } finally {
         unlinkSync(tape);
     }
@@ -111,7 +111,8 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     // The views describe the off machine only while they are in sight.
     await vscode.commands.executeCommand("workbench.view.extension.retrocore");
 
-    // The machine menu's test ended with Start Last Machine's II Plus with 32 KB.
+    // The machine menu's test ended with Start Last Machine's II Plus with 32 KB, a recent quick start: its machine
+    // file keeps what is changed off.
     const plus = "Apple II Plus (Retrocore)";
     await offRow(plus, "memory", row => row.value === "32 KB", "the II Plus, off, with its 32 KB");
     const slot5 = (await rows()).find(row => row.id === "slot5");
@@ -145,12 +146,12 @@ export async function testOffMachine(workspace: vscode.WorkspaceFolder): Promise
     const changed = vscode.debug.activeDebugSession;
     if (changed?.type !== "retrocore") throw new Error("Start This Machine did not start a Retrocore session.");
     try {
-        assert.equal(changed.configuration.slot0, "firmwareCard", "the setup has the setting");
         const hardware = (await changed.customRequest("retro/devices") as { hardware: Row[] }).hardware;
         assert.match(hardware.find(row => row.id === "slot0")?.value ?? "", /Firmware/i, "the launch has the setting");
         assert.match(hardware.find(row => row.id === "slot5")?.value ?? "", /Disk II/, "and the card added off");
         await vscode.commands.executeCommand("retrocore.machine.setting", "slot0", "languageCard");
-        assert.equal(changed.configuration.slot0, "firmwareCard", "a running machine's settings do not change");
+        const after = (await changed.customRequest("retro/devices") as { hardware: Row[] }).hardware;
+        assert.match(after.find(row => row.id === "slot0")?.value ?? "", /Firmware/i, "a running machine's settings do not change");
     } finally {
         await vscode.debug.stopDebugging(changed);
     }

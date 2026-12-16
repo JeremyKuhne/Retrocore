@@ -85,35 +85,35 @@ REALS_REVERSED = $F4
 ;;   EQUSTR (A2POSRM), EQUWORD (A2POSRM)
 .proc Equal
 
-;; The top operand's address, or the character a string is.
-Top = Pointer2
+    ;; The top operand's address, or the character a string is.
+    Top = Pointer2
 
-;; The lower operand's address, or the character a string is.
-Lower = Pointer
+    ;; The lower operand's address, or the character a string is.
+    Lower = Pointer
 
-;; The bytes of an array still to compare: X counts the low byte, and the high byte counts runs of 256.
-Count = Offset
+    ;; The bytes of an array still to compare: X counts the low byte, and the high byte counts runs of 256.
+    Count = Offset
 
-;; A string of one character, made from a top operand that is a character.
-TopCharString = Mark
+    ;; A string of one character, made from a top operand that is a character.
+    TopCharString = Mark
 
-;; A string of one character, made from a lower operand that is a character.
-LowerCharString = Result
+    ;; A string of one character, made from a lower operand that is a character.
+    LowerCharString = Result
 
-;; The two reals, 8 bytes, most significant first: the lower one, then the top one at <TopReal>.
-Reals = Pointer
+    ;; The two reals, 8 bytes, most significant first: the lower one, then the top one at <TopReal>.
+    Reals = Pointer
 
-;; The top real, in <Reals>.
-TopReal = Reals + REAL_SIZE
+    ;; The top real, in <Reals>.
+    TopReal = Reals + REAL_SIZE
 
-;; The top boolean's bit 0.
-TopBoolean = Pointer
+    ;; The top boolean's bit 0.
+    TopBoolean = Pointer
 
     lda #COMPARISON_EQUAL
 
-;; Makes the comparison in A.
-;; In: A = the kind
-Compare:
+    ;; Makes the comparison in A.
+    ;; In: A = the kind
+    Compare:
     sta Comparison
 
     ; Go to the comparison for the type.
@@ -122,39 +122,39 @@ Compare:
     cmp #COMPARE_REAL
     bne NotReal
     jmp CompareReals
-NotReal:
+    NotReal:
     cmp #COMPARE_STRING
     bne NotString
     jmp CompareStrings
-NotString:
+    NotString:
     cmp #COMPARE_BOOLEAN
     bne NotBoolean
     jmp CompareBooleans
-NotBoolean:
+    NotBoolean:
     cmp #COMPARE_SET
     bne NotSet
     jmp CompareSets
 
     ; Arrays: read their size, in bytes.
-NotSet:
+    NotSet:
     cmp #COMPARE_BYTES
     beq Bytes
     bne Words
 
-;; Compares two byte arrays, whose size in bytes follows the opcode and its type byte, as a big operand.
-;; Also: CMPBAR (WK11)
-Bytes:
+    ;; Compares two byte arrays, whose size in bytes follows the opcode and its type byte, as a big operand.
+    ;; Also: CMPBAR (WK11)
+    Bytes:
     ldy #2
     jsr GetBig
     lsr Count+1
     ror Count
     jmp CompareArrays
-Words:
+    Words:
     ldy #2
     jsr GetBig
 
     ; Pop the addresses, and step InstructionPointer past the type. Fetch::Skip2 steps past the opcode and the size.
-CompareArrays:
+    CompareArrays:
     pla
     sta Top
     pla
@@ -166,47 +166,47 @@ CompareArrays:
     inc InstructionPointer
     bne CountBytes
     inc InstructionPointer+1
-CountBytes:
+    CountBytes:
     ldy #0
     ldx Count
     jmp CountByte
 
     ; Compare a byte at a time, until two differ.
-CompareByte:
+    CompareByte:
     lda (Lower),y
     cmp (Top),y
     bne Differ
     inc Lower
     bne StepTop
     inc Lower+1
-StepTop:
+    StepTop:
     inc Top
     bne NextByte
     inc Top+1
-NextByte:
+    NextByte:
     dex
-CountByte:
+    CountByte:
     bne CompareByte
     dec Count+1
     bpl CompareByte
     jmp Equal
 
     ; The first that differ decide it.
-Differ:
+    Differ:
     bcs DifferGreater
     jmp Less
-DifferGreater:
+    DifferGreater:
     jmp Greater
 
-;; The addresses of <TopCharString> and <LowerCharString>, for the strings' pointers.
-;; Also: ADRA7E (WK11)
-CharStrings:
+    ;; The addresses of <TopCharString> and <LowerCharString>, for the strings' pointers.
+    ;; Also: ADRA7E (WK11)
+    CharStrings:
     .word TopCharString
     .word LowerCharString
 
-;; Compares two strings; a character, whose high byte is 0, is a string of 1.
-;; Also: CMPSTR (WK11)
-CompareStrings:
+    ;; Compares two strings; a character, whose high byte is 0, is a string of 1.
+    ;; Also: CMPSTR (WK11)
+    CompareStrings:
     pla
     sta Top
     pla
@@ -220,7 +220,7 @@ CompareStrings:
     sta Top
     lda CharStrings+1
     sta Top+1
-PopLower:
+    PopLower:
     pla
     sta Lower
     pla
@@ -236,16 +236,16 @@ PopLower:
     sta Lower+1
 
     ; Compare as many characters as the shorter string has, until two differ.
-CompareLengths:
+    CompareLengths:
     ldy #0
     lda (Lower),y
     cmp (Top),y
     bcc CountCharacters
     lda (Top),y
-CountCharacters:
+    CountCharacters:
     tax
     inx
-NextCharacter:
+    NextCharacter:
     dex
     beq SameStart
     iny
@@ -256,7 +256,7 @@ NextCharacter:
     bcc Less
 
     ; They match as far as the shorter goes: the shorter is the less.
-SameStart:
+    SameStart:
     ldy #0
     lda (Lower),y
     cmp (Top),y
@@ -264,23 +264,23 @@ SameStart:
     beq Equal
     bne Greater
 
-;; Tests for a greater outcome: pushes true when the outcome is one the comparison asks for.
-;; Also: ISHIGH (WK11)
-Greater:
+    ;; Tests for a greater outcome: pushes true when the outcome is one the comparison asks for.
+    ;; Also: ISHIGH (WK11)
+    Greater:
     lda #COMPARISON_GREATER
     bpl Test
 
-;; Tests for an equal outcome.
-;; Also: ISEQ (WK11)
-Equal:
+    ;; Tests for an equal outcome.
+    ;; Also: ISEQ (WK11)
+    Equal:
     lda #COMPARISON_EQUAL
     bpl Test
 
-;; Tests for a less outcome.
-;; Also: ISLOW (WK11)
-Less:
+    ;; Tests for a less outcome.
+    ;; Also: ISLOW (WK11)
+    Less:
     lda #COMPARISON_LESS
-Test:
+    Test:
     and Comparison
     beq PushFalse
     lda #0
@@ -289,19 +289,19 @@ Test:
     pha
     jmp Fetch::Skip2
 
-;; Pushes false and goes on after the opcode's two bytes.
-;; Also: FALSE1 (WK11)
-PushFalse:
+    ;; Pushes false and goes on after the opcode's two bytes.
+    ;; Also: FALSE1 (WK11)
+    PushFalse:
     lda #BOOLEAN_FALSE
     pha
     pha
     jmp Fetch::Skip2
 
-;; Compares two reals, popping both, and comparing them from their most significant byte.
-;; Also: CMPR (WK11)
-CompareReals:
+    ;; Compares two reals, popping both, and comparing them from their most significant byte.
+    ;; Also: CMPR (WK11)
+    CompareReals:
     ldx #2 * REAL_SIZE - 1
-PopReal:
+    PopReal:
     pla
     sta Reals,x
     dex
@@ -317,14 +317,14 @@ PopReal:
     lda Reals
     bpl FlipLower
     ldy #REALS_REVERSED
-FlipLower:
+    FlipLower:
     lda #REAL_NEGATIVE
     eor Reals
     sta Reals
 
     ; Compare the bytes until two differ.
     ldx #0
-CompareRealByte:
+    CompareRealByte:
     lda Reals,x
     cmp TopReal,x
     bne RealsDiffer
@@ -332,18 +332,18 @@ CompareRealByte:
     cpx #REAL_SIZE
     bne CompareRealByte
     beq Equal
-RealsDiffer:
+    RealsDiffer:
     tya
     bmi Reversed
     bcs Greater
     jmp Less
-Reversed:
+    Reversed:
     bcc Greater
     jmp Less
 
-;; Compares two booleans by their bit 0, false being the less.
-;; Also: CMPB (WK11)
-CompareBooleans:
+    ;; Compares two booleans by their bit 0, false being the less.
+    ;; Also: CMPB (WK11)
+    CompareBooleans:
     pla
     and #1
     sta TopBoolean
@@ -394,17 +394,17 @@ CompareBooleans:
 ;; Also: NEQI (A2POSRM, WK11)
 .proc NotEqualIntegers
 
-;; The top integer.
-Top = Pointer2
+    ;; The top integer.
+    Top = Pointer2
 
-;; The lower integer.
-Lower = Pointer
+    ;; The lower integer.
+    Lower = Pointer
 
     lda #COMPARISON_NOT_EQUAL
 
-;; Makes the comparison in A, and pushes the boolean through <Pcodes::EqualIntegers>'s outcomes.
-;; In: A = the kind
-Compare:
+    ;; Makes the comparison in A, and pushes the boolean through <Pcodes::EqualIntegers>'s outcomes.
+    ;; In: A = the kind
+    Compare:
     sta Comparison
 
     ; Pop the integers. Do their signs differ?
@@ -426,12 +426,12 @@ Compare:
     lda Lower
     cmp Top
     beq Pcodes::EqualIntegers::Equal
-Differ:
+    Differ:
     bcc Pcodes::EqualIntegers::Less
     bcs Pcodes::EqualIntegers::Greater
 
     ; Yes: the negative one is the less.
-SignsDiffer:
+    SignsDiffer:
     lda Lower+1
     bmi Pcodes::EqualIntegers::Less
     bpl Pcodes::EqualIntegers::Greater
@@ -445,8 +445,8 @@ SignsDiffer:
 ;; Also: EQUI (A2POSRM, WK11)
 .proc EqualIntegers
 
-;; The top integer.
-Top = Pointer
+    ;; The top integer.
+    Top = Pointer
 
     ; Pop the top integer, and compare the lower one's low byte.
     pla
@@ -462,9 +462,9 @@ Top = Pointer
     cmp Top+1
     bne PushFalse
 
-;; Pushes true.
-;; Also: TRUE (WK11)
-PushTrue:
+    ;; Pushes true.
+    ;; Also: TRUE (WK11)
+    PushTrue:
     lda #0
     pha
     lda #BOOLEAN_TRUE
@@ -472,35 +472,35 @@ PushTrue:
     jmp Fetch::Skip1
 
     ; Pop the lower one's high byte, and push false.
-LowDiffers:
+    LowDiffers:
     pla
     lda #BOOLEAN_FALSE
     pha
     pha
     jmp Fetch::Skip1
 
-;; Pushes true when <Comparison> includes <COMPARISON_GREATER>.
-Greater:
+    ;; Pushes true when <Comparison> includes <COMPARISON_GREATER>.
+    Greater:
     lda #COMPARISON_GREATER
     bpl Test
 
-;; Pushes true when <Comparison> includes <COMPARISON_EQUAL>.
-Equal:
+    ;; Pushes true when <Comparison> includes <COMPARISON_EQUAL>.
+    Equal:
     lda #COMPARISON_EQUAL
     bpl Test
 
-;; Pushes true when <Comparison> includes <COMPARISON_LESS>.
-Less:
+    ;; Pushes true when <Comparison> includes <COMPARISON_LESS>.
+    Less:
     lda #COMPARISON_LESS
 
     ; Push true when the outcome is in the kind.
-Test:
+    Test:
     and Comparison
     bne PushTrue
 
-;; Pushes false.
-;; Also: FALSE2 (WK11)
-PushFalse:
+    ;; Pushes false.
+    ;; Also: FALSE2 (WK11)
+    PushFalse:
     lda #BOOLEAN_FALSE
     pha
     pha

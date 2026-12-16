@@ -102,6 +102,7 @@ internal sealed class AnalysisRoutineCache
                 && first.ChangesCallerStack == second.ChangesCallerStack
                 && first.StackAddresses == second.StackAddresses
                 && first.WritesThroughPointers == second.WritesThroughPointers
+                && first.MayChangeCode == second.MayChangeCode
                 && first.Returns == second.Returns
                 && first.Breaks == second.Breaks
                 && (first.Incomplete is null) == (second.Incomplete is null)

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using System.Diagnostics;
@@ -112,7 +112,7 @@ public class Apple2SoftCardOracleTests
         List<ushort> rows = [];
         card.InstructionBoundary = z80 =>
         {
-            if (z80.Processor.IsWaiting && rows.Count != 0)
+            if (z80.Processor.IsHeld && rows.Count != 0)
             {
                 rows[^1] = z80.Processor.Registers.PC;
             }

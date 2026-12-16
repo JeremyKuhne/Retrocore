@@ -20,12 +20,11 @@ test("a new panel gets the last picture when its first frame has none; an open o
     assert.deepEqual(still, frame(), "the frame itself is not changed");
 });
 
-test("a new picture replaces the kept one, and a new session forgets it", () => {
+test("a new picture replaces the kept one, and a cache with none adds none", () => {
     const cache = new PictureCache();
     cache.frame(frame("AAAA"), false);
     cache.frame(frame("BBBB"), false);
     assert.deepEqual(cache.frame(frame(), true), frame("BBBB"));
-    cache.reset();
-    assert.deepEqual(cache.frame(frame(), true), frame());
+    assert.deepEqual(new PictureCache().frame(frame(), true), frame(), "a session's own cache starts empty");
     assert.equal(cache.frame(undefined, true), undefined, "a body that is not a frame passes as it is");
 });

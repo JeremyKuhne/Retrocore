@@ -45,8 +45,8 @@ StashedStatus = $59
 ;; Also: Save_Registers (UNKN)
 .proc Stash
 
-;; The 6502's stack page.
-Stack = $0100
+    ;; The 6502's stack page.
+    Stack = $0100
 
     sty Registers::StashedY
     stx Registers::StashedX
@@ -159,20 +159,20 @@ Register15High = $1F
 ;; See: <Sweet16::Step>, <Sweet16::Exit>
 ;; Also: SW16 (A2RM78)
 .proc Run
-.assert * = $F689, "Sweet16::Run must stay at $F689, where programs and the Programmer's Aid ROM call SW16."
+    .assert * = $F689, "Sweet16::Run must stay at $F689, where programs and the Programmer's Aid ROM call SW16."
     jsr SaveRegisters
 
-;; Runs without saving the 6502's registers.
-WithoutSaving:
-.assert * = $F68C, "Sweet16::Run::WithoutSaving must stay at $F68C, where the Programmer's Aid ROM calls SW16+3."
+    ;; Runs without saving the 6502's registers.
+    WithoutSaving:
+    .assert * = $F68C, "Sweet16::Run::WithoutSaving must stay at $F68C, where the Programmer's Aid ROM calls SW16+3."
     pla
     sta Register15
     pla
     sta Register15High
 
-;; The interpreter's loop: one instruction at a time.
-;; Also: SW16B (A2RM78)
-Loop:
+    ;; The interpreter's loop: one instruction at a time.
+    ;; Also: SW16B (A2RM78)
+    Loop:
     jsr Step
     jmp Loop
 .endproc
@@ -195,9 +195,9 @@ Loop:
     bne Fetch
     inc Register15High
 
-;; Pushes the routine's page and reads the opcode.
-;; Also: SW16D (A2RM78)
-Fetch:
+    ;; Pushes the routine's page and reads the opcode.
+    ;; Also: SW16D (A2RM78)
+    Fetch:
     lda #ROUTINE_PAGE
     pha
     ldy #0
@@ -219,19 +219,19 @@ Fetch:
     pha
     rts
 
-;; An instruction without a register: steps R15 to the byte after the opcode, its offset, and returns into the routine
-;; from <Sweet16::NonRegisterRoutines>.
-;;
-;; The routine starts with A = the number of the register that got the last result, the carry as that instruction
-;; left it, and Y = 0.
-;; Also: TOBR (A2RM78)
-NonRegister:
+    ;; An instruction without a register: steps R15 to the byte after the opcode, its offset, and returns into the
+    ;; routine from <Sweet16::NonRegisterRoutines>.
+    ;;
+    ;; The routine starts with A = the number of the register that got the last result, the carry as that instruction
+    ;; left it, and Y = 0.
+    ;; Also: TOBR (A2RM78)
+    NonRegister:
     inc Register15
     bne PushRoutine
     inc Register15High
 
-;; Also: TOBR2 (A2RM78)
-PushRoutine:
+    ;; Also: TOBR2 (A2RM78)
+    PushRoutine:
     lda NonRegisterRoutines,x
     pha
     lda Register14High
@@ -269,8 +269,8 @@ PushRoutine:
     bcc Done
     inc Register15High
 
-;; Also: SET2 (A2RM78)
-Done:
+    ;; Also: SET2 (A2RM78)
+    Done:
     rts
 .endproc
 
@@ -376,15 +376,15 @@ NonRegisterRoutines:
 .proc StoreIndirect
     lda Register0
 
-;; Stores A at the address in Rn, then steps Rn up.
-;; Also: STAT2 (A2RM78)
-FromA:
+    ;; Stores A at the address in Rn, then steps Rn up.
+    ;; Also: STAT2 (A2RM78)
+    FromA:
     sta (Register0,x)
     ldy #0
 
-;; Records Y's register as the last result, then steps Rn up.
-;; Also: STAT3 (A2RM78)
-SetResult:
+    ;; Records Y's register as the last result, then steps Rn up.
+    ;; Also: STAT3 (A2RM78)
+    SetResult:
     sty Register14High
     ; Falls into Increment.
 .endproc
@@ -398,8 +398,8 @@ SetResult:
     bne Done
     inc Register0High,x
 
-;; Also: INR2 (A2RM78)
-Done:
+    ;; Also: INR2 (A2RM78)
+    Done:
     rts
 .endproc
 
@@ -437,17 +437,17 @@ Done:
     lda (Register0,x)
     tay
 
-;; Steps Rn down and loads R0's low byte from there, and its high byte from Y.
-;; Also: POP2 (A2RM78)
-PopByte:
+    ;; Steps Rn down and loads R0's low byte from there, and its high byte from Y.
+    ;; Also: POP2 (A2RM78)
+    PopByte:
     jsr Decrement
     lda (Register0,x)
     sta Register0
     sty Register0High
 
-;; Records R0 as the last result.
-;; Also: POP3 (A2RM78)
-ResultInR0:
+    ;; Records R0 as the last result.
+    ;; Also: POP3 (A2RM78)
+    ResultInR0:
     ldy #0
     sty Register14High
     rts
@@ -495,8 +495,8 @@ ResultInR0:
     bne LowByte
     dec Register0High,x
 
-;; Also: DCR2 (A2RM78)
-LowByte:
+    ;; Also: DCR2 (A2RM78)
+    LowByte:
     dec Register0,x
     rts
 .endproc
@@ -525,9 +525,9 @@ LowByte:
     lda Register0High
     sbc Register0High,x
 
-;; Stores the high byte of the result, then records its register, Y, and the carry in <Sweet16::Register14High>.
-;; Also: SUB2 (A2RM78)
-StoreHigh:
+    ;; Stores the high byte of the result, then records its register, Y, and the carry in <Sweet16::Register14High>.
+    ;; Also: SUB2 (A2RM78)
+    StoreHigh:
     sta a:Register0High,y
     tya
     adc #0
@@ -581,24 +581,24 @@ StoreHigh:
 .proc BranchIfNoCarry
     bcs Done
 
-;; Adds the offset to R15.
-;; Also: BR1 (A2RM78)
-Take:
+    ;; Adds the offset to R15.
+    ;; Also: BR1 (A2RM78)
+    Take:
     lda (Register15),y
     bpl AddOffset
     dey                             ; a negative offset: Y = $FF, the high byte
 
-;; Also: BR2 (A2RM78)
-AddOffset:
+    ;; Also: BR2 (A2RM78)
+    AddOffset:
     adc Register15
     sta Register15
     tya
     adc Register15High
     sta Register15High
 
-;; No branch.
-;; Also: BNC2 (A2RM78)
-Done:
+    ;; No branch.
+    ;; Also: BNC2 (A2RM78)
+    Done:
     rts
 .endproc
 

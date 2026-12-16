@@ -29,11 +29,15 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="controller">The disk controller.</param>
     /// <param name="drive">The drive, 0-3.</param>
     /// <param name="info">The drive's description.</param>
-    internal FloppyDrive(WesternDigitalFloppyDiskController controller, int drive, DeviceInfo info)
+    /// <param name="id">
+    ///  The device id, or null for <c>disk</c> and the drive's number; a machine with a controller for each drive names
+    ///  them apart.
+    /// </param>
+    public FloppyDrive(WesternDigitalFloppyDiskController controller, int drive, DeviceInfo info, string? id = null)
     {
         _controller = controller;
         Drive = drive;
-        Id = $"disk{drive}";
+        Id = id ?? $"disk{drive}";
         Info = info;
     }
 

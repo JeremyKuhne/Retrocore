@@ -216,17 +216,6 @@ public sealed class Vic20Machine
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The duration is negative.</exception>
-    public void Run(TimeSpan duration)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
-        Run((ulong)(duration.TotalSeconds * CpuHertz));
-    }
-
-    /// <summary>
     ///  Finishes the current instruction, or runs one, within a cycle limit.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>
@@ -242,20 +231,24 @@ public sealed class Vic20Machine
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = Processor.CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = Processor.CycleCount - start
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = StepStop.InstructionRetired,
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <summary>
@@ -354,10 +347,10 @@ public sealed class Vic20Machine
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Vic20MemoryArea)area);
@@ -429,13 +422,13 @@ public sealed class Vic20Machine
     void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Vic20MemoryArea vic ? Kind(vic) : MemoryKind.None;
@@ -449,14 +442,14 @@ public sealed class Vic20Machine
     ///   Colour RAM holds four bits; the high four of a byte written there are lost.
     ///  </para>
     /// </remarks>
-    bool IMemoryInspection.CanPoke(ushort address) =>
-        Bus.Area(address) is Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam or Vic20MemoryArea.ColourRam;
+    bool IMemoryInspection.CanPoke(uint address) =>
+        Bus.Area((ushort)address) is Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam or Vic20MemoryArea.ColourRam;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write(address, value);
+        Bus.Write((ushort)address, value);
     }
 
     // The CPU's cycles a second, to the nearest, as budgets and typing count them.

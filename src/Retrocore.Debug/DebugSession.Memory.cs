@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -101,7 +102,7 @@ internal sealed partial class DebugSession
     /// </remarks>
     /// <param name="reference">The reference.</param>
     /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
-    /// <returns>The address, which may be outside the CPU's 64K.</returns>
+    /// <returns>The address, which may be outside the CPU's addresses.</returns>
     private long MemoryReference(string reference, out DebugMemoryBank? bank)
     {
         string address = ExpressionEvaluator.SplitBank(Target, reference.Trim(), out bank).Trim();
@@ -113,24 +114,57 @@ internal sealed partial class DebugSession
         return new ExpressionEvaluator(Target, _debug, address, bank: bank).Evaluate();
     }
 
+    /// <summary>
+    ///  The bytes a Retrocore Memory view shows: a 64K window of its space, the whole of a 16-bit one.
+    /// </summary>
+    private const int ViewSize = 0x10000;
+
+    /// <summary>
+    ///  Gets where a Retrocore Memory request's window starts: the 64K window that holds its reference's address,
+    ///  $0000 in a 16-bit space and such as $FE0000 for the Lisa's boot ROM.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The addresses Retrocore Memory's requests give and answer (other than retro/memory/read's and
+    ///   retro/memory/freeze's offsets, which count from the reference) are offsets in the window, so its page shows
+    ///   any window of a wider CPU's space as it does a 16-bit one.
+    ///  </para>
+    /// </remarks>
+    /// <param name="args">The request, with its <c>memoryReference</c>.</param>
+    /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
+    /// <returns>The window's first address.</returns>
+    private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank)
+    {
+        long address = MemoryReference(Required(args, "memoryReference"), out bank);
+        return CheckedAddress(address, bank) & ~(long)(ViewSize - 1);
+    }
+
     // The reference that names an address, in a bank or as the CPU maps it.
     // The prefix an instruction address carries in its own address space: a coprocessor's bank, which has its own
     // instruction set, such as z80:; none for the machine CPU's, whose banks are views of its own addresses.
     private static string SpaceOf(DebugMemoryBank? bank) => bank?.InstructionSet is null ? "" : $"{bank.Name}:";
 
-    private static string Reference(DebugMemoryBank? bank, int address) =>
-        bank is null ? $"0x{address:X4}" : $"{bank.Name}:0x{address:X4}";
+    private string Reference(DebugMemoryBank? bank, long address) =>
+        bank is null ? $"0x{Hex(address)}" : $"{bank.Name}:0x{HexIn(bank, address)}";
 
-    // A byte of a bank, or of memory as the CPU maps it; null where there is none.
+    // An address in hex with as many digits as its space's: a bank's four, or the CPU's.
+    private string HexIn(DebugMemoryBank? bank, long address) =>
+        bank is null ? Hex(address) : address.ToString("X4", CultureInfo.InvariantCulture);
+
+    // The reference to a value as an address in a bank or the CPU's memory, or null where it is none.
+    private string? MemoryReferenceTo(long value, DebugMemoryBank? bank) =>
+        value >= 0 && value <= AddressMask(bank) ? Reference(bank, value) : null;
+
+    // A byte of a bank, or of memory as the CPU maps it; null where there is none, such as past the CPU's addresses.
     private byte? MemoryByte(DebugMemoryBank? bank, long address)
     {
-        if (address is < 0 or > 0xFFFF) { return null; }
-        return bank is null ? Target.Peek((ushort)address) : bank.Peek((ushort)address);
+        if (address < 0 || address > AddressMask(bank)) { return null; }
+        return bank is null ? Target.Peek((uint)address) : bank.Peek((ushort)address);
     }
 
     /// <summary>
     ///  Answers readMemory: the bytes from a reference without side effects, up to the first that cannot be read,
-    ///  such as one outside a bank or the CPU's 64K, with the rest of the request as unreadable bytes.
+    ///  such as one outside a bank or past the CPU's addresses, with the rest of the request as unreadable bytes.
     /// </summary>
     private JsonObject ReadMemory(JsonObject args)
     {
@@ -153,7 +187,7 @@ internal sealed partial class DebugSession
 
         JsonObject response = new JsonObject
         {
-            ["address"] = $"0x{Math.Clamp(start, 0, 0xFFFF):X4}",
+            ["address"] = $"0x{HexIn(bank, Math.Clamp(start, 0, AddressMask(bank)))}",
             ["data"] = Convert.ToBase64String([.. data])
         };
 
@@ -191,13 +225,13 @@ internal sealed partial class DebugSession
             byte? value = MemoryByte(bank, at);
             data[index] = value ?? 0;
             unreadable.Add(index, value is null);
-            readOnly.Add(index, value is not null && !Writable(bank, (ushort)at));
+            readOnly.Add(index, value is not null && !Writable(bank, (uint)at));
         }
 
         Track(reference, bank, address, offset, count, args.String("subscriber"));
         return new JsonObject
         {
-            ["address"] = $"0x{address + offset:X4}",
+            ["address"] = $"0x{HexIn(bank, address + offset)}",
             ["data"] = Convert.ToBase64String(data),
             ["unreadable"] = unreadable.End(count),
             ["readOnly"] = readOnly.End(count)
@@ -205,7 +239,7 @@ internal sealed partial class DebugSession
     }
 
     /// <summary>
-    ///  Answers retro/memory/labels: the labels in a memory view's space, from the debug modules that apply at each
+    ///  Answers retro/memory/labels: the labels in a memory view's window, from the debug modules that apply at each
     ///  address now, for Retrocore Memory's gutter and inspector.
     /// </summary>
     /// <remarks>
@@ -227,7 +261,8 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryLabels(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        long end = origin + ViewSize;
         IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
         (SortedDictionary<int, string> labels, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         IReadOnlyList<(int Start, int Length)> marked = MarkHints.Data(HintSpace(bank));
@@ -236,16 +271,17 @@ internal sealed partial class DebugSession
         JsonArray list = [];
         foreach ((int address, string name) in names)
         {
-            DebugPosition? position = _debug.Position(memory, (ushort)address);
+            if (address < origin || address >= end) { continue; }
+            DebugPosition? position = _debug.Position(memory, (uint)address);
             bool data = position is { Data: true } || Marked(address);
             string? statement = position is not null ? "code" : labels.ContainsKey(address) ? null : "constant";
             string? kind = DocumentedKind(name, address) ?? (data ? "data" : statement);
             list.Add((JsonNode)new JsonObject
             {
-                ["address"] = address,
+                ["address"] = address - origin,
                 ["name"] = name,
                 ["kind"] = kind,
-                ["size"] = data ? DataSize(memory, names, address, Marked) : null
+                ["size"] = data ? DataSize(memory, names, address, Marked, end) : null
             });
         }
 
@@ -267,17 +303,22 @@ internal sealed partial class DebugSession
         return null;
     }
 
-    // How many bytes of data run from a name: its data statements and marked bytes, to the next name or the first
-    // byte that is neither.
-    private int DataSize(IDebugMemory memory, SortedDictionary<int, string> names, int address, Func<int, bool> marked)
+    // How many bytes of data run from a name: its data statements and marked bytes, to the next name, the first byte
+    // that is neither or the end of the window.
+    private int DataSize(
+        IDebugMemory memory,
+        SortedDictionary<int, string> names,
+        int address,
+        Func<int, bool> marked,
+        long end)
     {
         int at = address;
-        while (at <= 0xFFFF && (at == address || !names.ContainsKey(at)))
+        while (at < end && (at == address || !names.ContainsKey(at)))
         {
-            DebugPosition? position = _debug.Position(memory, (ushort)at);
+            DebugPosition? position = _debug.Position(memory, (uint)at);
             if (position is { Data: true, Start: { } start, Size: > 0 } && start + position.Size > at)
             {
-                at = start + position.Size;
+                at = (int)start + position.Size;
             }
             else if (marked(at))
             {
@@ -290,8 +331,8 @@ internal sealed partial class DebugSession
         }
 
         // A statement can run past the next name, which then starts its own.
-        int next = names.Keys.FirstOrDefault(key => key > address, 0x10000);
-        return Math.Min(at, next) - address;
+        int next = names.Keys.FirstOrDefault(key => key > address, (int)end);
+        return (int)Math.Min(Math.Min(at, next), end) - address;
     }
 
     // Whether a module's code is installed: in the bank that holds its area, such as the system ROM while the language
@@ -374,12 +415,12 @@ internal sealed partial class DebugSession
         {
             foreach ((string name, long value) in module.Labels)
             {
-                if (value is < 0 or > 0xFFFF || skip((int)value)) { continue; }
-                ushort address = (ushort)value;
-                if (bank is not null && bank.AreaOf(address) is null) { continue; }
+                if (value < 0 || value > AddressMask(bank) || skip((int)value)) { continue; }
+                uint address = (uint)value;
+                if (bank is not null && bank.AreaOf((ushort)address) is null) { continue; }
                 if (DebugInfo.Active(module, memory, address) && module.LabelApplies(memory, address))
                 {
-                    yield return (address, name, false);
+                    yield return ((int)address, name, false);
                 }
             }
         }
@@ -394,7 +435,7 @@ internal sealed partial class DebugSession
             if (!module.AddressConstants.Any() || !Installed(module)) { continue; }
             foreach ((string name, long value, IsaDescription constantCpu, string? path) in module.AddressConstants)
             {
-                if (!ReferenceEquals(constantCpu, cpu) || value is < 0 or > 0xFFFF) { continue; }
+                if (!ReferenceEquals(constantCpu, cpu) || value < 0 || value > AddressMask(bank)) { continue; }
                 if (bank is not null && bank.AreaOf((ushort)value) is null) { continue; }
                 constants.Add((name, value, path, Ranked: index >= _firstSdkModule));
             }
@@ -468,7 +509,7 @@ internal sealed partial class DebugSession
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Long("offset") ?? 0);
         byte[] bytes = Convert.FromBase64String(Required(args, "data"));
         bool partial = args.Bool("allowPartial") ?? false;
-        List<(ushort Address, byte Old)> written = [];
+        List<(uint Address, byte Old)> written = [];
         string? failure = null;
         for (int index = 0; index < bytes.Length && failure is null; index++)
         {
@@ -476,15 +517,15 @@ internal sealed partial class DebugSession
             if (MemoryByte(bank, address) is not { } old)
             {
                 failure = bank is null
-                    ? "The bytes must be within the CPU's 64K."
+                    ? $"The bytes must be within the CPU's addresses, $0-${AddressMask(bank: null):X}."
                     : $"{bank.Label} has no byte at ${address:X4}.";
             }
             else if (bank is null)
             {
                 try
                 {
-                    Target.Poke((ushort)address, bytes[index]);
-                    written.Add(((ushort)address, old));
+                    Target.Poke((uint)address, bytes[index]);
+                    written.Add(((uint)address, old));
                 }
                 catch (ArgumentException exception)
                 {
@@ -497,7 +538,7 @@ internal sealed partial class DebugSession
             }
             else if (bank.Poke((ushort)address, bytes[index]))
             {
-                written.Add(((ushort)address, old));
+                written.Add(((uint)address, old));
             }
             else
             {
@@ -508,10 +549,10 @@ internal sealed partial class DebugSession
         if (failure is not null && (!partial || written.Count == 0))
         {
             // Put back what was written, so the write changes nothing.
-            foreach ((ushort address, byte old) in written)
+            foreach ((uint address, byte old) in written)
             {
                 if (bank is null) { Target.Poke(address, old); }
-                else { bank.Poke?.Invoke(address, old); }
+                else { bank.Poke?.Invoke((ushort)address, old); }
             }
 
             throw new ArgumentException(failure);
@@ -618,7 +659,8 @@ internal sealed partial class DebugSession
     private IEnumerable<(string? Name, string Label, string Reference, bool ReadOnly, string Reads, string Writes, bool Coprocessor, bool BigEndian)> MemoryBanks()
     {
         bool big = Target.InstructionSet.Endianness == Endianness.Big;
-        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, "$0000-$FFFF", "$0000-$FFFF", false, big);
+        string all = $"${Hex(0)}-${Hex(Target.InstructionSet.AddressMask)}";
+        yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, all, all, false, big);
         foreach (DebugMemoryBank bank in Target.Banks)
         {
             yield return (
@@ -672,7 +714,8 @@ internal sealed partial class DebugSession
             ["reads"] = bank.Reads,
             ["writes"] = bank.ReadOnly ? null : bank.Writes,
             ["coprocessor"] = bank.Coprocessor,
-            ["bigEndian"] = bank.BigEndian
+            ["bigEndian"] = bank.BigEndian,
+            ["addressDigits"] = bank.Name is null ? Target.InstructionSet.Description.AddressDigits : 4
 }).ToJsonArray()
     };
 

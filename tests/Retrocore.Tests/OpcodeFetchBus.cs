@@ -7,7 +7,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  A class bus of NOPs, with ports, that records the opcode fetches it is told of.
 /// </summary>
-internal sealed class OpcodeFetchBus : IOpcodeFetchBus, IIoBus
+internal sealed class OpcodeFetchBus : IOpcodeFetchBus<ushort, byte>, IPortBus<ushort, byte>
 {
     /// <summary>
     ///  Gets the addresses of the opcode fetches, in order.

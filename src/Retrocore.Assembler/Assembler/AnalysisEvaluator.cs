@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.I8080;
 using Retrocore.Cpu.M6502;
+using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -99,6 +100,10 @@ internal sealed class AnalysisEvaluator
                 Z80Processor<AnalysisEvaluationBus> z80 = new(bus);
                 Z80Snapshot z80Start = z80.CaptureState();
                 return new(z80, () => z80.StepInstruction(), () => z80.RestoreState(z80Start), bus, set.Description);
+            case "M6800":
+                M6800Processor<AnalysisEvaluationBus> m6800 = new(bus);
+                M6800Snapshot m6800Start = m6800.CaptureState();
+                return new(m6800, () => m6800.StepInstruction(), () => m6800.RestoreState(m6800Start), bus, set.Description);
             case "M6809":
                 M6809Processor<AnalysisEvaluationBus> m6809 = new(bus);
                 M6809Snapshot m6809Start = m6809.CaptureState();
@@ -171,17 +176,17 @@ internal sealed class AnalysisEvaluator
             {
                 if ((read & (1u << bit)) != 0 && _names[bit] is { } name && name != _flagsRegister && name != _programCounter)
                 {
-                    _view.TrySetRegister(name, registers[bit]);
+                    _view.TrySetRegister(name, unchecked((uint)registers[bit]));
                 }
             }
 
             foreach ((string name, int high, int low) in _pairs)
             {
                 if ((read & ((1u << high) | (1u << low))) == 0) { continue; }
-                _view.TrySetRegister(name, ((registers[high] & 0xFF) << 8) | (registers[low] & 0xFF));
+                _view.TrySetRegister(name, (uint)(((registers[high] & 0xFF) << 8) | (registers[low] & 0xFF)));
             }
 
-            if (_flagsRegister.Length != 0) { _view.TrySetRegister(_flagsRegister, flags); }
+            if (_flagsRegister.Length != 0) { _view.TrySetRegister(_flagsRegister, unchecked((uint)flags)); }
             _view.TrySetRegister(_programCounter, pc);
         }
         catch (Exception exception) when (exception is ArgumentOutOfRangeException or InvalidOperationException)
@@ -191,26 +196,27 @@ internal sealed class AnalysisEvaluator
 
         ProcessorExecutionResult result = _step();
         readCount = _bus.ReadCount;
-        if (_bus.Failed || result.Status != ProcessorExecutionStatus.InstructionComplete) { return false; }
+        if (_bus.Failed || result.Stop != StepStop.InstructionRetired) { return false; }
 
         for (int bit = 0; bit < _names.Length; bit++)
         {
-            if ((written & (1u << bit)) != 0 && _names[bit] is { } name && _view.TryGetRegister(name, out int value))
+            if ((written & (1u << bit)) != 0 && _names[bit] is { } name && _view.TryGetRegister(name, out uint value))
             {
-                registers[bit] = value;
+                registers[bit] = (int)value;
             }
         }
 
         foreach ((string name, int high, int low) in _pairs)
         {
             if ((written & ((1u << high) | (1u << low))) == 0) { continue; }
-            _view.TryGetRegister(name, out int value);
-            registers[high] = value >> 8;
-            registers[low] = value & 0xFF;
+            _view.TryGetRegister(name, out uint value);
+            registers[high] = (int)(value >> 8);
+            registers[low] = (int)(value & 0xFF);
         }
 
-        if (_flagsRegister.Length != 0 && _view.TryGetRegister(_flagsRegister, out int after)) { flags = after; }
-        next = _view.ProgramCounter;
+        if (_flagsRegister.Length != 0 && _view.TryGetRegister(_flagsRegister, out uint after)) { flags = (int)after; }
+        // The contracts' evaluator models 16-bit address spaces.
+        next = (ushort)_view.ProgramCounter;
         return true;
     }
 

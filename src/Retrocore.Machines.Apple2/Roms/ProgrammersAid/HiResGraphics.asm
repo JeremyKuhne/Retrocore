@@ -2,12 +2,13 @@
 ;; Programmer's Aid #1: high-resolution graphics ($D000-$D3FF)
 ;;
 ;; Steve Wozniak's hi-res graphics routines (1977), which Integer BASIC programs CALL: INIT clears page 1 and shows
-;; hi-res graphics with four lines of text below, and then PLOT, LINE, DRAW (a shape from a shape table, scaled and
-;; rotated) and FIND (where the last point plotted is) draw on it. The screen is 280 dots across (`X0`, 0 to 279) by 192
-;; down (`Y0`, 0 to 191).
+;; hi-res graphics with four lines of text below. PLOT, <LINE at HiResGraphics::BasicLine>, DRAW (a shape from a shape
+;; table, scaled and rotated) and FIND (where the last point plotted is) then draw on it. The screen is 280 dots
+;; across (`X0`, 0 to 279) by 192 down (`Y0`, 0 to 191).
 ;;
-;; The routines BASIC calls, from $D2F9 on (POSN, PLOT, LINE, DRAW and the others), take their parameters from BASIC's
-;; first variables, in the order a program must define them: `X0`, `Y0`, `COLR`, `SHAPE`, `ROT` and `SCALE`. They read
+;; The routines BASIC calls, from $D2F9 on (POSN, PLOT, <LINE at HiResGraphics::BasicLine>, DRAW and the others),
+;; take their parameters from BASIC's first variables, in the order a program must define them: `X0`, `Y0`, `COLR`,
+;; `SHAPE`, `ROT` and `SCALE`. They read
 ;; each variable's value at a fixed offset from <LowMemory>, so a program starts with a line such as
 ;; `0 X0 = Y0 = COLR = SHAPE = ROT = SCALE`. The routines under them take theirs in the 6502's registers, for
 ;; machine-language programs: <HiResGraphics::Position>, <HiResGraphics::Plot>, <HiResGraphics::Line>,
@@ -19,9 +20,9 @@
 ;; default, or $40 for $4000-$5FFF.
 ;;
 ;; The listing's names are those of Apple's listing in the Programmer's Aid #1 manual (1978,
-;; https://archive.org/details/programmers-aid-1); its UP, DOWN and RTS1 are given in prose, as here they would clash
-;; with the Monitor's UP and with Music's and the RAM test's names. Part of ProgrammersAid.asm, which includes it
-;; first.
+;; https://archive.org/details/programmers-aid-1); its `UP`, `DOWN` and `RTS1` are given in prose because they would
+;; clash with the Monitor's UP and with Music's and the RAM test's names. Part of ProgrammersAid.asm, which includes
+;; it first.
 
 .scope HiResGraphics
 
@@ -180,7 +181,7 @@ SCALE_VALUE_HIGH = $32
 ;; Keeps: X
 ;; Also: SETHRL (PA1)
 .proc ShowAndClear
-.assert * = $D000, "HiResGraphics::ShowAndClear must stay at $D000, CALL -12288."
+    .assert * = $D000, "HiResGraphics::ShowAndClear must stay at $D000, CALL -12288."
     lda #PAGE_1
     sta Page
     lda HiResOn
@@ -193,7 +194,7 @@ SCALE_VALUE_HIGH = $32
 ;; Keeps: X
 ;; Also: HCLR (PA1)
 .proc Clear
-.assert * = $D00E, "HiResGraphics::Clear must stay at $D00E, CALL -12274."
+    .assert * = $D00E, "HiResGraphics::Clear must stay at $D00E, CALL -12274."
     lda #0
     ; Falls into Fill.
 .endproc
@@ -206,15 +207,15 @@ SCALE_VALUE_HIGH = $32
 .proc Fill
     sta ShiftedColor
 
-;; Also: BKGND (PA1)
-FillPage:
+    ;; Also: BKGND (PA1)
+    FillPage:
     lda Page
     sta ShapePointerHigh
     ldy #0
     sty ShapePointer
 
-;; Also: BKGND1 (PA1)
-NextFillByte:
+    ;; Also: BKGND1 (PA1)
+    NextFillByte:
     lda ShiftedColor
     sta (ShapePointer),y
     jsr StepHorizontal::AlternateColor
@@ -274,12 +275,12 @@ NextFillByte:
     ldy #36 - 1
     adc #4
 
-;; Also: HPOSN1 (PA1)
-NextByte:
+    ;; Also: HPOSN1 (PA1)
+    NextByte:
     iny
 
-;; Also: HPOSN2 (PA1)
-Divide:
+    ;; Also: HPOSN2 (PA1)
+    Divide:
     sbc #DOTS_PER_BYTE
     bcs NextByte
     sty ByteIndex
@@ -292,9 +293,9 @@ Divide:
     lsr
     lda Color
 
-;; Sets <ShiftedColor> to A, flipped when carry is set.
-;; Also: HPOSN3 (PA1)
-SetColor:
+    ;; Sets <ShiftedColor> to A, flipped when carry is set.
+    ;; Also: HPOSN3 (PA1)
+    SetColor:
     sta ShiftedColor
     bcs StepHorizontal::AlternateColor
     rts
@@ -308,9 +309,9 @@ SetColor:
 .proc Plot
     jsr Position
 
-;; Sets the dot's bit in the screen byte to <ShiftedColor>'s.
-;; Also: HPLOT1 (PA1)
-AtPosition:
+    ;; Sets the dot's bit in the screen byte to <ShiftedColor>'s.
+    ;; Also: HPLOT1 (PA1)
+    AtPosition:
     lda ShiftedColor
     eor (LineBase),y
     and DotMask
@@ -332,41 +333,41 @@ AtPosition:
 .proc StepHorizontal
     bpl Right
 
-;; Also: LEFT (PA1)
-Left:
+    ;; Also: LEFT (PA1)
+    Left:
     lda DotMask
     lsr
     bcs PreviousByte
     eor #$C0
 
-;; Also: LR1 (PA1)
-StoreMask:
+    ;; Also: LR1 (PA1)
+    StoreMask:
     sta DotMask
     rts
 
-;; Also: LEFT1 (PA1)
-PreviousByte:
+    ;; Also: LEFT1 (PA1)
+    PreviousByte:
     dey
     bpl LastDot
     ldy #BYTES_PER_LINE - 1
 
-;; The byte's last dot, bit 6, with bit 7 set.
-;; Also: LEFT2 (PA1)
-LastDot:
+    ;; The byte's last dot, bit 6, with bit 7 set.
+    ;; Also: LEFT2 (PA1)
+    LastDot:
     lda #$C0
 
-;; Also: NEWNDX (PA1)
-NewByte:
+    ;; Also: NEWNDX (PA1)
+    NewByte:
     sta DotMask
     sty ByteIndex
 
-;; Also: CSHIFT (PA1)
-ShiftColor:
+    ;; Also: CSHIFT (PA1)
+    ShiftColor:
     lda ShiftedColor
 
-;; Flips <ShiftedColor> for the next byte when the color's dots alternate: then A shifted left is $40 to $BF.
-;; Also: CSHFT2 (PA1)
-AlternateColor:
+    ;; Flips <ShiftedColor> for the next byte when the color's dots alternate: then A shifted left is $40 to $BF.
+    ;; Also: CSHFT2 (PA1)
+    AlternateColor:
     asl
     cmp #$C0
     bpl Done
@@ -374,11 +375,11 @@ AlternateColor:
     eor #$7F
     sta ShiftedColor
 
-Done:
+    Done:
     rts
 
-;; Also: RIGHT (PA1)
-Right:
+    ;; Also: RIGHT (PA1)
+    Right:
     lda DotMask
     asl
     eor #$80
@@ -399,8 +400,8 @@ Right:
 ;;
 ;; A shape's vectors are 3 bits each: bit 2 says to plot, and bits 0 and 1 are the direction, 0 up, 1 right, 2 down
 ;; and 3 left, to which <Direction>'s quadrant and the carry add. The carry is clear for the step along the
-;; direction, and set for the step at right angles to it. Apple's listing calls the move up UP, and the move down DOWN;
-;; nothing in Programmer's Aid enters DOWN.
+;; direction, and set for the step at right angles to it. Apple's listing calls the moves `UP` and `DOWN`;
+;; nothing in Programmer's Aid enters `DOWN`.
 ;; In: ShapeBits = the vector in bits 0 to 2, Y = the byte index
 ;; Out: Y = the byte index
 ;; Keeps: X
@@ -414,8 +415,8 @@ Right:
 .proc Step
     clc
 
-;; Also: LRUDX2 (PA1)
-Invert:
+    ;; Also: LRUDX2 (PA1)
+    Invert:
     lda ShapeBits
     and #4
     beq Move
@@ -428,14 +429,14 @@ Invert:
     and DotMask
     bpl StoreDot
 
-;; Clears the carry for <Draw>'s step along the direction.
-;; Also: LRUD1 (PA1)
-Draw:
+    ;; Clears the carry for <Draw>'s step along the direction.
+    ;; Also: LRUD1 (PA1)
+    Draw:
     clc
 
-;; Plots the dot in <ShiftedColor> when the vector plots.
-;; Also: LRUD2 (PA1)
-DrawTurned:
+    ;; Plots the dot in <ShiftedColor> when the vector plots.
+    ;; Also: LRUD2 (PA1)
+    DrawTurned:
     lda ShapeBits
     and #4
     beq Move
@@ -445,36 +446,36 @@ DrawTurned:
     bne StoreDot
     inc Collisions
 
-;; Also: LRUD3 (PA1)
-StoreDot:
+    ;; Also: LRUD3 (PA1)
+    StoreDot:
     eor (LineBase),y
     sta (LineBase),y
 
-;; Moves the point in the vector's direction plus the quadrant and the carry: bit 0 picks left and right or up and
-;; down, bit 1 which way.
-;; Also: LRUD4 (PA1)
-Move:
+    ;; Moves the point in the vector's direction plus the quadrant and the carry: bit 0 picks left and right or up and
+    ;; down, bit 1 which way.
+    ;; Also: LRUD4 (PA1)
+    Move:
     lda ShapeBits
     adc Direction
     and #3
 
-;; The byte 3, the operand above, which BIT tests for bits 0 and 1 of a line's high byte, its $100 block.
-;; Also: EQ3 (PA1)
-MaskBits0And1 = * - 1
+    ;; The byte 3, the operand above, which BIT tests for bits 0 and 1 of a line's high byte, its $100 block.
+    ;; Also: EQ3 (PA1)
+    MaskBits0And1 = * - 1
     cmp #2
     ror
 
-;; Also: LRUD (PA1)
-MoveLeftOrRight:
+    ;; Also: LRUD (PA1)
+    MoveLeftOrRight:
     bcs StepHorizontal
 
-;; Moves up, or down when negative is set.
-;; Also: UPDWN (PA1)
-UpOrDown:
+    ;; Moves up, or down when negative is set.
+    ;; Also: UPDWN (PA1)
+    UpOrDown:
     bmi DownFromA
 
-;; Moves up a line. Apple's listing calls it UP.
-Up:
+    ;; Moves up a line. Apple's listing calls it UP.
+    Up:
     clc
     lda LineBaseHigh
     bit MaskBits2To4
@@ -487,8 +488,8 @@ Up:
     sec
     bcs UpRotate
 
-;; Also: UP1 (PA1)
-UpInGroup:
+    ;; Also: UP1 (PA1)
+    UpInGroup:
     adc #$23
     pha
     lda LineBase
@@ -496,42 +497,42 @@ UpInGroup:
     bcs StoreUpLow
     adc #$F0
 
-;; Also: UP5 (PA1)
-StoreUpLow:
+    ;; Also: UP5 (PA1)
+    StoreUpLow:
     sta LineBase
     pla
     bcs UpRotate
 
-;; Also: UP2 (PA1)
-UpWrap:
+    ;; Also: UP2 (PA1)
+    UpWrap:
     adc #$1F
 
-;; Also: UP3 (PA1)
-UpRotate:
+    ;; Also: UP3 (PA1)
+    UpRotate:
     ror LineBase
 
-;; Also: UP4 (PA1)
-UpPlain:
+    ;; Also: UP4 (PA1)
+    UpPlain:
     adc #$FC
 
-;; Also: UPDWN1 (PA1)
-StoreHigh:
+    ;; Also: UPDWN1 (PA1)
+    StoreHigh:
     sta LineBaseHigh
     rts
 
-;; Moves down a line. Apple's listing calls it DOWN.
-Down:
+    ;; Moves down a line. Apple's listing calls it `DOWN`.
+    Down:
     clc
 
-;; Moves down a line, with the carry clear.
-;; Also: DOWN4 (PA1)
-DownFromA:
+    ;; Moves down a line, with the carry clear.
+    ;; Also: DOWN4 (PA1)
+    DownFromA:
     lda LineBaseHigh
     adc #4
 
-;; The byte 4, the operand above, which BIT tests for bit 2.
-;; Also: EQ4 (PA1)
-MaskBit2 = * - 1
+    ;; The byte 4, the operand above, which BIT tests for bit 2.
+    ;; Also: EQ4 (PA1)
+    MaskBit2 = * - 1
     bit MaskBits2To4
     bne StoreHigh
     asl LineBase
@@ -546,18 +547,18 @@ MaskBit2 = * - 1
     beq StoreDownLow
     eor #$F0
 
-;; Also: DOWN3 (PA1)
-StoreDownLow:
+    ;; Also: DOWN3 (PA1)
+    StoreDownLow:
     sta LineBase
     lda Page
     bcc DownRotate
 
-;; Also: DOWN1 (PA1)
-DownWrap:
+    ;; Also: DOWN1 (PA1)
+    DownWrap:
     adc #$E0
 
-;; Also: DOWN2 (PA1)
-DownRotate:
+    ;; Also: DOWN2 (PA1)
+    DownRotate:
     ror LineBase
     ; Always taken: the ASL above left bit 0 clear, and nothing since sets it.
     bcc StoreHigh
@@ -602,8 +603,8 @@ DownRotate:
     lda #0
     sbc Direction
 
-;; Also: HLIN2 (PA1)
-StoreDistanceX:
+    ;; Also: HLIN2 (PA1)
+    StoreDistanceX:
     sta DistanceXHigh
     sta ErrorTermHigh
     pla
@@ -619,9 +620,9 @@ StoreDistanceX:
     eor #$FF
     adc #$FE
 
-;; DistanceY = -|the change in Y| - 1.
-;; Also: HLIN3 (PA1)
-StoreDistanceY:
+    ;; DistanceY = -|the change in Y| - 1.
+    ;; Also: HLIN3 (PA1)
+    StoreDistanceY:
     sta DistanceY
     sty LastY
     ror Direction
@@ -634,22 +635,22 @@ StoreDistanceY:
     ldy ByteIndex
     bcs StepY
 
-;; Also: MOVEX (PA1)
-MoveX:
+    ;; Also: MOVEX (PA1)
+    MoveX:
     asl
     jsr StepHorizontal
     sec
 
-;; Also: MOVEX2 (PA1)
-StepY:
+    ;; Also: MOVEX2 (PA1)
+    StepY:
     lda ErrorTerm
     adc DistanceY
     sta ErrorTerm
     lda ErrorTermHigh
     sbc #0
 
-;; Also: HCOUNT (PA1)
-PlotDot:
+    ;; Also: HCOUNT (PA1)
+    PlotDot:
     sta ErrorTermHigh
     lda (LineBase),y
     eor ShiftedColor
@@ -661,8 +662,8 @@ PlotDot:
     inc CountHigh
     beq FindCoordinates::Return
 
-;; Also: HLIN4 (PA1)
-NextDot:
+    ;; Also: HLIN4 (PA1)
+    NextDot:
     lda Direction
     bcs MoveX
     jsr Step::UpOrDown
@@ -702,7 +703,7 @@ Cosines:
 ;; Keeps: Y
 ;; Also: HFIND (PA1)
 .proc FindCoordinates
-.assert * = $D1FC, "HiResGraphics::FindCoordinates must stay at $D1FC, CALL -11780."
+    .assert * = $D1FC, "HiResGraphics::FindCoordinates must stay at $D1FC, CALL -11780."
 
     ; Y from the line's address, undoing <Position>'s interleave.
     lda LineBase
@@ -732,8 +733,8 @@ Cosines:
     lda DotMask
     and #$7F
 
-;; Also: HFIND1 (PA1)
-CountBit:
+    ;; Also: HFIND1 (PA1)
+    CountBit:
     inx
     lsr
     bne CountBit
@@ -744,12 +745,12 @@ CountBit:
     bcc StoreX
     inc LastXHigh
 
-;; Also: HFIND2 (PA1)
-StoreX:
+    ;; Also: HFIND2 (PA1)
+    StoreX:
     sta LastX
 
-;; Also: RTS2 (PA1)
-Return:
+    ;; Also: RTS2 (PA1)
+    Return:
     rts
 .endproc
 
@@ -763,9 +764,9 @@ Return:
     stx ShapePointer
     sty ShapePointerHigh
 
-;; Splits the rotation into its quadrant and the steps for its 16th of a quarter turn.
-;; Also: DRAW1 (PA1)
-Rotate:
+    ;; Splits the rotation into its quadrant and the steps for its 16th of a quarter turn.
+    ;; Also: DRAW1 (PA1)
+    Rotate:
     tax
     lsr
     lsr
@@ -783,25 +784,25 @@ Rotate:
     iny
     sty DistanceY
 
-;; Also: DRAW2 (PA1)
-Start:
+    ;; Also: DRAW2 (PA1)
+    Start:
     ldy ByteIndex
     ldx #0
     stx Collisions
     lda (ShapePointer,x)
 
-;; Also: DRAW3 (PA1)
-NextVector:
+    ;; Also: DRAW3 (PA1)
+    NextVector:
     sta ShapeBits
     ldx #$80
     stx ErrorTerm
     stx ErrorTermHigh
     ldx Scale
 
-;; Takes the vector's steps, <Scale> times: along the direction when <ErrorTerm> carries, and at right angles when its
-;; high byte does.
-;; Also: DRAW4 (PA1)
-Repeat:
+    ;; Takes the vector's steps, <Scale> times: along the direction when <ErrorTerm> carries, and at right angles when
+    ;; its high byte does.
+    ;; Also: DRAW4 (PA1)
+    Repeat:
     lda ErrorTerm
     sec
     adc DistanceX
@@ -810,16 +811,16 @@ Repeat:
     jsr Step::Draw
     clc
 
-;; Also: DRAW5 (PA1)
-TurnedStep:
+    ;; Also: DRAW5 (PA1)
+    TurnedStep:
     lda ErrorTermHigh
     adc DistanceY
     sta ErrorTermHigh
     bcc NextRepeat
     jsr Step::DrawTurned
 
-;; Also: DRAW6 (PA1)
-NextRepeat:
+    ;; Also: DRAW6 (PA1)
+    NextRepeat:
     dex
     bne Repeat
     lda ShapeBits
@@ -831,8 +832,8 @@ NextRepeat:
     bne NextShapeByte
     inc ShapePointerHigh
 
-;; Also: DRAW7 (PA1)
-NextShapeByte:
+    ;; Also: DRAW7 (PA1)
+    NextShapeByte:
     lda (ShapePointer,x)
     bne NextVector
     rts
@@ -846,8 +847,8 @@ NextShapeByte:
     stx ShapePointer
     sty ShapePointerHigh
 
-;; Also: XDRAW1 (PA1)
-Rotate:
+    ;; Also: XDRAW1 (PA1)
+    Rotate:
     tax
     lsr
     lsr
@@ -865,23 +866,23 @@ Rotate:
     iny
     sty DistanceY
 
-;; Also: XDRAW2 (PA1)
-Start:
+    ;; Also: XDRAW2 (PA1)
+    Start:
     ldy ByteIndex
     ldx #0
     stx Collisions
     lda (ShapePointer,x)
 
-;; Also: XDRAW3 (PA1)
-NextVector:
+    ;; Also: XDRAW3 (PA1)
+    NextVector:
     sta ShapeBits
     ldx #$80
     stx ErrorTerm
     stx ErrorTermHigh
     ldx Scale
 
-;; Also: XDRAW4 (PA1)
-Repeat:
+    ;; Also: XDRAW4 (PA1)
+    Repeat:
     lda ErrorTerm
     sec
     adc DistanceX
@@ -890,16 +891,16 @@ Repeat:
     jsr Step
     clc
 
-;; Also: XDRAW5 (PA1)
-TurnedStep:
+    ;; Also: XDRAW5 (PA1)
+    TurnedStep:
     lda ErrorTermHigh
     adc DistanceY
     sta ErrorTermHigh
     bcc NextRepeat
     jsr Step::DrawTurned
 
-;; Also: XDRAW6 (PA1)
-NextRepeat:
+    ;; Also: XDRAW6 (PA1)
+    NextRepeat:
     dex
     bne Repeat
     lda ShapeBits
@@ -911,8 +912,8 @@ NextRepeat:
     bne NextShapeByte
     inc ShapePointerHigh
 
-;; Also: XDRAW7 (PA1)
-NextShapeByte:
+    ;; Also: XDRAW7 (PA1)
+    NextShapeByte:
     lda (ShapePointer,x)
     bne NextVector
     rts
@@ -924,7 +925,7 @@ NextShapeByte:
 ;; Keeps: X
 ;; Also: BPOSN (PA1)
 .proc BasicPosition
-.assert * = $D2F9, "HiResGraphics::BasicPosition must stay at $D2F9, CALL -11527."
+    .assert * = $D2F9, "HiResGraphics::BasicPosition must stay at $D2F9, CALL -11527."
     jsr ReadColor
     sta Color
     jsr ReadY
@@ -940,17 +941,17 @@ NextShapeByte:
 ;; Keeps: X
 ;; Also: BPLOT (PA1)
 .proc BasicPlot
-.assert * = $D30E, "HiResGraphics::BasicPlot must stay at $D30E, CALL -11506."
+    .assert * = $D30E, "HiResGraphics::BasicPlot must stay at $D30E, CALL -11506."
     jsr BasicPosition
     jmp Plot::AtPosition
 .endproc
 
 ; retrocore: ignore=keeps:X -- ReadX stores X in KeptX, and the end loads it back
-;; LINE (CALL -11500): draws a line in the color `COLR` from the last point to (`X0`, `Y0`).
+;; `LINE` (CALL -11500): draws a line in the color `COLR` from the last point to (`X0`, `Y0`).
 ;; Keeps: X
 ;; Also: BLIN1 (PA1)
 .proc BasicLine
-.assert * = $D314, "HiResGraphics::BasicLine must stay at $D314, CALL -11500."
+    .assert * = $D314, "HiResGraphics::BasicLine must stay at $D314, CALL -11500."
 
     ; The color, flipped for the last point's byte when it is odd.
     lda ByteIndex
@@ -958,8 +959,8 @@ NextShapeByte:
     jsr ReadColor
     jsr Position::SetColor
 
-;; Also: BLINE (PA1)
-ToPoint:
+    ;; Also: BLINE (PA1)
+    ToPoint:
     jsr ReadX
     txa
     pha
@@ -977,7 +978,7 @@ ToPoint:
 ;; Keeps: X
 ;; Also: BGND (PA1)
 .proc BasicFill
-.assert * = $D331, "HiResGraphics::BasicFill must stay at $D331, CALL -11471."
+    .assert * = $D331, "HiResGraphics::BasicFill must stay at $D331, CALL -11471."
     jsr ReadColor
     jmp Fill
 .endproc
@@ -986,7 +987,7 @@ ToPoint:
 ;; Keeps: X
 ;; Also: BDRAW1 (PA1)
 .proc BasicMoveAndDraw
-.assert * = $D337, "HiResGraphics::BasicMoveAndDraw must stay at $D337, CALL -11465."
+    .assert * = $D337, "HiResGraphics::BasicMoveAndDraw must stay at $D337, CALL -11465."
     jsr BasicPosition
     ; Falls into BasicDraw.
 .endproc
@@ -996,7 +997,7 @@ ToPoint:
 ;; Keeps: X
 ;; Also: BDRAW (PA1)
 .proc BasicDraw
-.assert * = $D33A, "HiResGraphics::BasicDraw must stay at $D33A, CALL -11462."
+    .assert * = $D33A, "HiResGraphics::BasicDraw must stay at $D33A, CALL -11462."
     jsr ShapeParameters
     jsr Draw
     ldx KeptX
@@ -1049,16 +1050,16 @@ ToPoint:
     beq FindShape
     bcs ReadX::OutOfRange
 
-;; The shape's offset is the table's word at 2 x its number.
-;; Also: BDRWX1 (PA1)
-FindShape:
+    ;; The shape's offset is the table's word at 2 x its number.
+    ;; Also: BDRWX1 (PA1)
+    FindShape:
     asl
     bcc ShapeAddress
     inc ShapePointerHigh
     clc
 
-;; Also: BDRWX2 (PA1)
-ShapeAddress:
+    ;; Also: BDRWX2 (PA1)
+    ShapeAddress:
     tay
     lda (ShapePointer),y
     adc ShapePointer
@@ -1091,8 +1092,8 @@ ShapeAddress:
     dey
     lda (LowMemory),y
 
-;; Also: RTSB (PA1)
-Return:
+    ;; Also: RTSB (PA1)
+    Return:
     rts
 .endproc
 
@@ -1116,8 +1117,8 @@ Return:
     sbc #>SCREEN_WIDTH
     bcc ReadByteVariable::Return
 
-;; Also: RERR1 (PA1)
-OutOfRange:
+    ;; Also: RERR1 (PA1)
+    OutOfRange:
     jmp RangeError
 .endproc
 
@@ -1139,13 +1140,13 @@ OutOfRange:
 ;; Keeps: X
 ;; Also: SHLOAD (PA1)
 .proc LoadShapes
-.assert * = $D3B9, "HiResGraphics::LoadShapes must stay at $D3B9, CALL -11335."
+    .assert * = $D3B9, "HiResGraphics::LoadShapes must stay at $D3B9, CALL -11335."
 
-;; The page the shape table loads at.
-SHAPE_TABLE_PAGE = $08
+    ;; The page the shape table loads at.
+    SHAPE_TABLE_PAGE = $08
 
-;; The header wait for the table, which follows the length on the tape: 3, where <ReadCassette> waits $16.
-SHAPE_HEADER_DELAY = $03
+    ;; The header wait for the table, which follows the length on the tape: 3, where <ReadCassette> waits $16.
+    SHAPE_HEADER_DELAY = $03
 
     stx KeptX
 
@@ -1178,8 +1179,8 @@ SHAPE_HEADER_DELAY = $03
     bne SetLomem
     adc #1
 
-;; Also: SHLOD1 (PA1)
-SetLomem:
+    ;; Also: SHLOD1 (PA1)
+    SetLomem:
     sty LowMemory
     sta LowMemoryHigh
     sty VariablesEnd
@@ -1190,8 +1191,8 @@ SetLomem:
     ldx KeptX
     rts
 
-;; Also: MFULL1 (PA1)
-MemoryFull:
+    ;; Also: MFULL1 (PA1)
+    MemoryFull:
     jmp MemoryFullError
 .endproc
 

@@ -19,7 +19,7 @@
 ;; warm start.
 ;; Also: BASIC (IBSM)
 .proc ColdEntry
-.assert * = $E000, "ColdEntry must stay at $E000."
+    .assert * = $E000, "ColdEntry must stay at $E000."
     jsr ColdStart
     ; Falls into WarmEntry.
 .endproc
@@ -30,7 +30,7 @@
 ;; At $E003. Typing Control-C in a line that INPUT reads also comes here (<Break::CheckLine>).
 ;; Also: BASIC2 (IBSM)
 .proc WarmEntry
-.assert * = $E003, "WarmEntry must stay at $E003."
+    .assert * = $E003, "WarmEntry must stay at $E003."
     jmp WarmStart
 .endproc
 
@@ -80,9 +80,9 @@ FIRST_PAGE_BASE = $50
     and #SYNTAX_LETTER_BIT
     beq FetchByte::Done
 
-;; Prints a blank whatever X holds, and remembers it in <Pointer2>, so a keyword that follows gets no other.
-;; Also: LISTBLANK (UNKN)
-Blank:
+    ;; Prints a blank whatever X holds, and remembers it in <Pointer2>, so a keyword that follows gets no other.
+    ;; Also: LISTBLANK (UNKN)
+    Blank:
     lda #BLANK | $80
     sta Pointer2
     jmp CharacterOut
@@ -99,18 +99,18 @@ Blank:
 .proc NextByteWrapping
     lda #WRAP_COLUMN
 
-;; Fetches the next byte to list, first starting a new line if the cursor is past the column in A.
-;; In: A = the column, Pointer1 = the byte
-;; Out: A = the byte, Y = 0, Pointer1 = the byte after it
-;; Also: LISTBYTECOL (UNKN)
-PastColumn:
+    ;; Fetches the next byte to list, first starting a new line if the cursor is past the column in A.
+    ;; In: A = the column, Pointer1 = the byte
+    ;; Out: A = the byte, Y = 0, Pointer1 = the byte after it
+    ;; Also: LISTBYTECOL (UNKN)
+    PastColumn:
     cmp CursorColumn
     bcs FetchByte                   ; still room on this line
 
     ; A Return, then the blanks.
     lda #CARRIAGE_RETURN | $80
     ldy #INDENT + 1
-Indent:
+    Indent:
     jsr CharacterOut
     lda #BLANK | $80
     dey
@@ -131,7 +131,7 @@ Indent:
     inc Pointer1
     bne Done
     inc Pointer1+1
-Done:
+    Done:
     rts
 .endproc
 
@@ -242,19 +242,19 @@ Done:
     tya                             ; A = 0: nothing printed yet
     ; Falls into PrintConstant, which prints the line number first.
 
-;; Prints a constant: its value follows the digit that marks it.
-;;
-;; A holds the marker shifted left, which is not 0, so <Pointer2> no longer asks for a blank before a name; for the
-;; line number, which <PrintLine> falls in with, A is 0.
-PrintConstant:
+    ;; Prints a constant: its value follows the digit that marks it.
+    ;;
+    ;; A holds the marker shifted left, which is not 0, so <Pointer2> no longer asks for a blank before a name; for the
+    ;; line number, which <PrintLine> falls in with, A is 0.
+    PrintConstant:
     sta Pointer2
     jsr FetchByte
     tax
     jsr FetchByte
     jsr PrintDecimal                       ; the value, or the line number the first time through
 
-;; The loop over the line's bytes: fetches the next one and decides what it starts.
-NextItem:
+    ;; The loop over the line's bytes: fetches the next one and decides what it starts.
+    NextItem:
     jsr NextByteWrapping
     sty LeadingZero                 ; no padding for constants after the line number
     tax
@@ -266,42 +266,42 @@ NextItem:
     lda Pointer2
     bne PrintName
     jsr BlankAfterLetter::Blank
-PrintName:
+    PrintName:
     txa
 
-;; Prints a name or text: the character in A, then every following byte with bit 7 set.
-;;
-;; Text breaks onto a new line past column 37, later than tokens do.
-;; Also: LISTTEXT (UNKN)
-PrintText:
+    ;; Prints a name or text: the character in A, then every following byte with bit 7 set.
+    ;;
+    ;; Text breaks onto a new line past column 37, later than tokens do.
+    ;; Also: LISTTEXT (UNKN)
+    PrintText:
     jsr CharacterOut
 
-;; Prints the text after REM or an opening quote: every byte with bit 7 set, up to the token that ends it.
-;; Also: LISTTEXTNXT (UNKN)
-CopyText:
+    ;; Prints the text after REM or an opening quote: every byte with bit 7 set, up to the token that ends it.
+    ;; Also: LISTTEXTNXT (UNKN)
+    CopyText:
     lda #TEXT_WRAP_COLUMN
     jsr NextByteWrapping::PastColumn
     tax
     bmi PrintText
     sta Pointer2                    ; the token that ended the text
 
-;; Lists a token: ends the line at the end-of-line token; otherwise finds the token's text in the syntax table and
-;; prints it.
-;;
-;; Tokens below $51 are counted in the page at <Syntax::SecondPage> ($ED00), the rest in the page at <Syntax::Table>
-;; ($EC00), whose count starts at $50. Each keyword is stored with its last character lowest, and the count goes down
-;; from the top of the page: a keyword's first character is a character byte whose neighbor above is either not a
-;; character or the last character of another keyword (bit 6 set). The X-th such character from the top starts token X's
-;; text.
-;; Also: LISTTOKEN (UNKN)
-PrintToken:
+    ;; Lists a token: ends the line at the end-of-line token; otherwise finds the token's text in the syntax table and
+    ;; prints it.
+    ;;
+    ;; Tokens below $51 are counted in the page at <Syntax::SecondPage> ($ED00), the rest in the page at <Syntax::Table>
+    ;; ($EC00), whose count starts at $50. Each keyword is stored with its last character lowest, and the count goes
+    ;; down from the top of the page: a keyword's first character is a character byte whose neighbor above is either not
+    ;; a character or the last character of another keyword (bit 6 set). The X-th such character from the top starts
+    ;; token X's text.
+    ;; Also: LISTTOKEN (UNKN)
+    PrintToken:
     cmp #TOKEN_END_OF_LINE
     bne FindKeyword
     ldx SavedX
     jmp PrintReturn
 
     ; Y = 0, so the first byte read is the page's first, which is not a character: as if it were above the top.
-FindKeyword:
+    FindKeyword:
     pha
     sty Accumulator
     ldx #>Syntax::SecondPage
@@ -311,11 +311,11 @@ FindKeyword:
     dec Accumulator+1
     sbc #FIRST_PAGE_BASE            ; carry is set: the count in the first page starts at $50
 
-;; Counts keywords down the page until the count in A reaches 0.
-CountKeywords:
+    ;; Counts keywords down the page until the count in A reaches 0.
+    CountKeywords:
     pha
     lda (Accumulator),y
-SkipToCharacter:
+    SkipToCharacter:
     tax                             ; X = the byte above the one read next
     dey
     lda (Accumulator),y
@@ -325,8 +325,8 @@ SkipToCharacter:
     cpx #0
     bmi SkipToCharacter             ; a character below another character: not a start
 
-;; Found the start of a keyword: Y indexes its first character, A holds it.
-KeywordStart:
+    ;; Found the start of a keyword: Y indexes its first character, A holds it.
+    KeywordStart:
     tax
     pla
     sbc #1                          ; carry is set
@@ -336,7 +336,7 @@ KeywordStart:
     jsr Lister::BlankBeforeKeyword  ; a blank before a keyword starting with a letter
 
     ; Print the keyword's characters, down the page, through the one with bit 6 set.
-PrintKeyword:
+    PrintKeyword:
     lda (Accumulator),y
     bpl AfterKeyword                ; a byte that is not a character ends the keyword
     tax
@@ -349,8 +349,8 @@ PrintKeyword:
     cpx #SYNTAX_LAST_CHARACTER      ; bit 6 clear: more characters
     bcc PrintKeyword
 
-;; After the keyword: a blank if it ends with a letter, then the text that follows REM or an opening quote.
-AfterKeyword:
+    ;; After the keyword: a blank if it ends with a letter, then the text that follows REM or an opening quote.
+    AfterKeyword:
     jsr BlankAfterLetter
     pla
     cmp #TOKEN_REM

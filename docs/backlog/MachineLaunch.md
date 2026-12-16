@@ -8,14 +8,38 @@ the next round:
 
 - **Better starter configurations and snippets**, generated from the catalog: one per machine, without this
   repository's paths, so a new launch.json is useful. Today's `initialConfigurations` point at
-  `${workspaceFolder}\artifacts\...` and the `RETROCORE_IIE_ROMS` variable, and there is one snippet, for a BASIC
-  file.
+  `${workspaceFolder}\artifacts\...`, and there is one snippet, for a BASIC file.
 - **Choosing the machine from the file being debugged**: a Z80 source to the Model I, an AppleSoft or Integer BASIC
   file to a matching Apple II, a quick pick when it cannot tell.
 - **A machine setup panel**: a webview form for the whole machine, sharing the catalog and the start flow
   ([startFlow.ts](../../extension/src/startFlow.ts)).
 - **Named machine profiles**, chosen from the dropdown or a status bar item. Agreed below, as favorites.
 - **Configuring from the Retro Devices view** before a session starts. Agreed below, as the powered-off machine.
+
+## Agreed: one ROM rule for every machine
+
+Status: **done.**
+
+Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
+[`LaunchRoms`](../../src/Retrocore.Hosting/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
+else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the machine's folder in the cache, the
+one its tests use (such as `c64-roms/extract`), used when the dumps load from it; else the SDK's build, which `dumps`
+refuses. A chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build under `auto`,
+so a folder holding some of a machine's sets and not others serves the ones it holds.
+
+- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)); the Apple II family, each
+  model in its own folder in the cache (`apple2-roms/APPLE II`, `APPLE II+` and `APPLE IIe`); the Color Computer, from
+  `coco-roms/extract`, with its disk controller's and RS-232 Pak's ROMs found beside the machine's whatever `roms` says,
+  as the Commodores' drives are; the Kaypro II, from the `kaypro` folder its tests use; the Altair 8800's PROMs, with
+  `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; the Apple III and the Apple-1; the TRS-80 Model I, III, 4 and
+  II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100 and Tandy 102, on
+  `RETROCORE_TRS80M100_ROMS` and the cache's `trs80m100-roms` (it took `roms` only as `dumps` until its ROM's source
+  built it, 2026-12-13); and the BBC Micro
+  and the Atari 400 and 800.
+
+Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each
+machine keeps its own variable and folder.
 
 ## Agreed: the powered-off machine and favorites
 
@@ -26,6 +50,10 @@ workspace's saved machine for one launch configuration's name. This round lets a
 off, and keeps setups as favorites.
 
 ### The powered-off machine
+
+(Since 2026-12-14 the machine started last is a recent quick start, a machine file, which **Start Last Machine**
+starts, and Switch Machine picks starred and recent machine files in place of favorites:
+[machine files' phase 3](MachineFiles.md#phases).)
 
 With no Retrocore session running, the Machine and Drives views show a machine marked as off: the last one
 started (the setup **Start Last Machine** boots, `retrocore.lastSetup`), or the favorite last loaded. Its header
@@ -64,6 +92,8 @@ The extension keeps the off machine's saved machine where it keeps a launch conf
 
 ### Favorites
 
+(Replaced on 2026-12-14 by machine files and the Machines view, with stars: [machine files' phase 3](MachineFiles.md#phases).)
+
 A favorite is a whole machine kept under a name, with a description: the catalog machine and its settings, what
 it runs (a source, a program, a disk, a tape or nothing), and its cards and media (the saved machine).
 
@@ -87,7 +117,7 @@ it runs (a source, a program, a disk, a tape or nothing), and its cards and medi
 
 Each step is usable on its own:
 
-1. **Done.** The language server's `describe` and `change` requests ([OffMachine.cs](../../src/Retrocore.Debug/OffMachine.cs),
+1. **Done.** The language server's `describe` and `change` requests ([OffMachine.cs](../../src/Retrocore.Hosting/OffMachine.cs),
    described in [Devices.md](../Devices.md#a-machine-that-is-off)), tested against the debug host's own rows by
    `tools/Test-OffMachine.mjs`. Building the machine for each request takes about 40 to 200 ms (the first, cold,
    about 500), so the fallback is not needed.
@@ -99,6 +129,7 @@ Each step is usable on its own:
    the saved machine is cut down to what differs from what the old settings give (`changesFrom` in
    [hardware.ts](../../extension/src/hardware.ts)), so the new setting takes effect under the cards and media added.
    A launch.json machine's setting is written to its entry, so its next F5 matches.
-4. **Done.** The `retrocore.favorites` setting and the Favorites view ([favorites.ts](../../extension/src/favorites.ts)),
-   with Start Machine and Switch Machine listing favorites first. The editor tests' `favorites.ts` keeps, loads,
-   starts, describes, renames, shares and removes one.
+4. **Done.** The `retrocore.favorites` setting and the Favorites view (`favorites.ts`), with Start Machine and Switch
+   Machine listing favorites first. The editor tests' `favorites.ts` keeps, loads, starts, describes, renames, shares
+   and removes one. (Replaced on 2026-12-14 by machine files and the Machines view, with stars:
+   [machine files' phase 3](MachineFiles.md#phases).)

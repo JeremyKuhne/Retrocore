@@ -15,8 +15,22 @@
 -- RETRO_CPU:    the CPU's tag, ":maincpu" unless set.
 -- RETRO_FIRED:  optional; a file to log, a line per entry, "seconds=fired": the entry's time and the emulated
 --               second it fired.
+-- RETRO_FLIP:   optional; "port,bits", both hexadecimal, such as "E0,06": the CPU reads the I/O port with those bits
+--               inverted. It corrects MAME's trs80m2, which reads the drive's active-low two-sided and disk change
+--               signals into the PIO's port A uninverted, where the Model II's Technical Reference Manual (Table 7)
+--               gives 1 for a two-sided diskette and for a door opened since the last select.
 
-local space = manager.machine.devices[os.getenv("RETRO_CPU") or ":maincpu"].spaces["program"]
+local cpu = manager.machine.devices[os.getenv("RETRO_CPU") or ":maincpu"]
+local space = cpu.spaces["program"]
+local flip = os.getenv("RETRO_FLIP")
+if flip and flip ~= "" then
+  local port, bits = string.match(flip, "^(%x+),(%x+)$")
+  if not port then error("RETRO_FLIP is not port,bits: " .. flip) end
+  port, bits = tonumber(port, 16), tonumber(bits, 16)
+  flip_tap = cpu.spaces["io"]:install_read_tap(port, port, "flip", function(offset, data, mask)
+    if (offset & 0xFF) == port then return data ~ bits end
+  end)
+end
 local schedule = {}
 for entry in string.gmatch(os.getenv("RETRO_SCRIPT") or "", "[^|]+") do
   local at, text = string.match(entry, "^([%d%.]+)=(.*)$")

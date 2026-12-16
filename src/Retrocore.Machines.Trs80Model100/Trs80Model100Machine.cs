@@ -15,8 +15,9 @@ namespace Retrocore.Machines.Trs80Model100;
 /// <remarks>
 ///  <para>
 ///   The clock's TP output, which the ROM sets to 256 Hz, drives RST 7.5; the ROM's handler scans the keyboard,
-///   blinks the cursor and counts down to the automatic power-off. TRAP (power failing), RST 6.5 (the UART) and
-///   RST 5.5 (the bar-code wand) are not driven yet. SOD and SID are the cassette's output and input (see
+///   blinks the cursor and counts down to the automatic power-off. RST 6.5 is the UART's received data (see
+///   <see cref="Trs80Model100Serial"/>). TRAP (power failing) and RST 5.5 (the bar-code wand) are not driven yet. SOD
+///   and SID are the cassette's output and input (see
 ///   <see cref="Trs80Model100Cassette"/>). The battery never runs low.
 ///  </para>
 ///  <para>
@@ -25,8 +26,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   still valid and carries on where it was.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection, IPortInspection
+public sealed partial class Trs80Model100Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IMachineState, IAudioSource, IKeyboard, IMemoryInspection, IPortInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model100MemoryArea>();
 
@@ -49,7 +50,7 @@ public sealed class Trs80Model100Machine
         Bus = new(configuration, roms) { PowerOff = TurnOff };
         Processor = new(Bus, I8080Variant.I8085);
         Processor.Signals = I8080Signals.SerialInput;
-        Devices = [Bus.CassetteDrive];
+        Devices = [Bus.CassetteDrive, Bus.Serial.DiskDrive, Bus.Printer, Bus.Serial.Device];
     }
 
     /// <summary>
@@ -114,6 +115,7 @@ public sealed class Trs80Model100Machine
         Bus.Lcd.Blank = false;
         Bus.Reset();
         Processor.Reset();
+        Keyboard.ForgetPrefix();
     }
 
     /// <summary>
@@ -125,12 +127,13 @@ public sealed class Trs80Model100Machine
     public void StepCycle()
     {
         if (!IsPoweredOff) { Processor.StepCycle(); }
-        Bus.Tick();
+        Bus.Tick(IsPoweredOff);
         ElapsedCycles++;
         Bus.Cassette.Tick(Bus.CassetteMotor && !IsPoweredOff, Processor.Registers.SerialOutput);
         I8080Signals signals = Processor.Signals;
         I8080Signals next = Bus.Clock.TimingPulse ? signals | I8080Signals.Restart75 : signals & ~I8080Signals.Restart75;
         next = Bus.Cassette.SerialInput ? next | I8080Signals.SerialInput : next & ~I8080Signals.SerialInput;
+        next = Bus.Serial.Uart.HasData ? next | I8080Signals.Restart65 : next & ~I8080Signals.Restart65;
         if (next != signals) { Processor.Signals = next; }
     }
 
@@ -154,23 +157,28 @@ public sealed class Trs80Model100Machine
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
-        if (IsPoweredOff) { return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = 0 }; }
+        if (IsPoweredOff) { return new() { Stop = StepStop.Waiting, Cycles = 0 }; }
+        // Only the 8080's first state after a boundary tells a response from an RST, whose internal cycle looks the
+        // same.
+        bool fromBoundary = Processor.IsInstructionBoundary;
+        bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
+            if (fromBoundary && index == 0) { tookInterrupt = Processor.IsTakingInterrupt; }
             if (IsPoweredOff || Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = Processor.IsHalted || IsPoweredOff
-                        ? ProcessorExecutionStatus.Waiting
-                        : ProcessorExecutionStatus.InstructionComplete,
+                    Stop = Processor.IsWaiting || IsPoweredOff
+                        ? StepStop.Waiting
+                        : ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <summary>
@@ -233,9 +241,9 @@ public sealed class Trs80Model100Machine
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((Trs80Model100MemoryArea)area);
@@ -280,22 +288,22 @@ public sealed class Trs80Model100Machine
     void IAudioSource.Flush() => Bus.Audio.Flush();
 
     /// <inheritdoc/>
-    int IKeyboard.MaximumCode => 140;
+    int IKeyboard.MaximumCode => 143;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => code is >= 0 and <= 140 && Keyboard.Type((byte)code);
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 255 && Keyboard.Type((byte)code);
 
     /// <inheritdoc/>
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) =>
@@ -305,13 +313,13 @@ public sealed class Trs80Model100Machine
     bool IMemoryInspection.IsVideo(Enum area) => false;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == Trs80Model100MemoryArea.Ram;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) == Trs80Model100MemoryArea.Ram;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        Bus.Write(address, value);
+        Bus.Write((ushort)address, value);
     }
 
     /// <inheritdoc/>

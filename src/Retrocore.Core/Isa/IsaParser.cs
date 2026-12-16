@@ -18,9 +18,17 @@ namespace Retrocore.Isa;
 ///   the opcodes it lists, and inherits its entry points. <c>#</c> starts a comment outside quotes.
 ///  </para>
 ///  <para>
-///   An opcode is one to four hex bytes. A <c>*</c> among them marks where the operand bytes go when the rest
-///   of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With <c>literal-forms</c> set, an opcode
-///   line may name an undeclared form, which becomes a literal form whose pattern is its name.
+///   An opcode is one to four hex bytes, or a bit pattern (below). A <c>*</c> among the bytes marks where the
+///   operand bytes go when the rest of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With
+///   <c>literal-forms</c> set, an opcode line may name an undeclared form, which becomes a literal form whose
+///   pattern is its name.
+///  </para>
+///  <para>
+///   A set whose opcodes are 16-bit words with operand fields in their bits gives each as a bit pattern instead,
+///   such as <c>0111_DDD_0_iiiiiiii MOVEQ Quick $1=i $2=D</c>: <c>0</c> and <c>1</c> are fixed bits, letters are
+///   field bits, and <c>$n=letters</c> binds the form's field <c>n</c> to them, with <c>:class</c> after an
+///   <c>ext</c> field's letters for the set's <see cref="ExtensionWordCodec"/>. A word two patterns match
+///   decodes as the one that fixes more bits.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser
@@ -33,9 +41,16 @@ public static partial class IsaParser
     ///  Supplies each instruction set's <see cref="PostbyteCodec"/> by set name, for a description whose forms
     ///  have postbyte fields; without one, those forms do not decode.
     /// </param>
+    /// <param name="extensions">
+    ///  Supplies each instruction set's <see cref="ExtensionWordCodec"/> by set name, for a description whose
+    ///  bit patterns have ext fields; without one, the patterns with ext fields do not decode.
+    /// </param>
     /// <returns>The description, with its instruction sets.</returns>
     /// <exception cref="FormatException">The text is malformed; the message names the line.</exception>
-    public static IsaDescription Parse(string text, Func<string, PostbyteCodec?>? postbytes = null)
+    public static IsaDescription Parse(
+        string text,
+        Func<string, PostbyteCodec?>? postbytes = null,
+        Func<string, ExtensionWordCodec?>? extensions = null)
     {
         Endianness endianness = Endianness.Little;
         int addressBits = 16;
@@ -93,18 +108,21 @@ public static partial class IsaParser
                 case "":
                     throw Error(number, "Expected a section.");
                 default:
+                    if (IsPattern(tokens[0]))
+                    {
+                        if (tokens.Count < 3) { throw Error(number, "Expected 'pattern Mnemonic Form'."); }
+                        LiteralForm(tokens[2], number, rules, formNames, forms);
+                        PatternLine(tokens, number, section, sets[section].Entries, listed, forms);
+                        break;
+                    }
+
                     (uint opcode, byte length, byte splitAt, int next) = Opcode(tokens, number);
                     (bool undocumented, byte cycles, byte taken) = Options(tokens, next + 2, number);
                     string formName = tokens[next + 1];
-                    if (rules.LiteralForms && !formNames.Contains(formName))
+                    LiteralForm(formName, number, rules, formNames, forms);
+                    if (forms.Find(form => form.Name == formName) is { } declared && HasPatternField(declared))
                     {
-                        if (formName.Contains("{}"))
-                        {
-                            throw Error(number, $"Form '{formName}' has an expression; declare it in [forms].");
-                        }
-
-                        formNames.Add(formName);
-                        forms.Add(new((ushort)forms.Count, formName, [formName], []));
+                        throw Error(number, $"Form '{formName}' holds fields in opcode bits; give the opcode as a bit pattern.");
                     }
 
                     // The length is part of the key, so a prefix byte and a longer opcode starting with it differ.
@@ -118,6 +136,16 @@ public static partial class IsaParser
                     };
 
                     break;
+            }
+        }
+
+        // address-bits can follow the lines that give addresses, so they are checked once all are read.
+        uint mask = uint.MaxValue >> (32 - addressBits);
+        foreach ((uint address, int line) in rules.AddressLines)
+        {
+            if (address > mask)
+            {
+                throw Error(line, $"The address {address:X} is wider than address-bits {addressBits}.");
             }
         }
 
@@ -160,6 +188,7 @@ public static partial class IsaParser
                 excluded: null,
                 message: null,
                 postbytes?.Invoke(name),
+                extensions?.Invoke(name),
                 EntryPointsOf(name, sets[name].Base),
                 ScopesOf(name, sets[name].Base));
         }
@@ -179,6 +208,7 @@ public static partial class IsaParser
                 excluded,
                 message,
                 postbytes?.Invoke(name),
+                extensions?.Invoke(name),
                 EntryPointsOf(name, baseName),
                 ScopesOf(name, baseName));
         }
@@ -201,14 +231,14 @@ public static partial class IsaParser
         }
 
         // The description's entry points, then the set's own and those of the sets it is built on.
-        List<ushort> EntryPointsOf(string name, string? baseName)
+        List<uint> EntryPointsOf(string name, string? baseName)
         {
-            List<ushort> points = [.. rules.EntryPoints];
+            List<uint> points = [.. rules.EntryPoints];
             for (string? current = name; current is not null; )
             {
-                if (rules.SetEntryPoints.TryGetValue(current, out List<ushort>? own))
+                if (rules.SetEntryPoints.TryGetValue(current, out List<uint>? own))
                 {
-                    foreach (ushort point in own)
+                    foreach (uint point in own)
                     {
                         if (!points.Contains(point)) { points.Add(point); }
                     }
@@ -219,6 +249,19 @@ public static partial class IsaParser
 
             return points;
         }
+    }
+
+    // With literal-forms set, an undeclared form becomes a literal form whose pattern is its name.
+    private static void LiteralForm(string formName, int number, IsaRules rules, HashSet<string> formNames, List<OperandForm> forms)
+    {
+        if (!rules.LiteralForms || formNames.Contains(formName)) { return; }
+        if (formName.Contains("{}"))
+        {
+            throw Error(number, $"Form '{formName}' has an expression; declare it in [forms].");
+        }
+
+        formNames.Add(formName);
+        forms.Add(new((ushort)forms.Count, formName, [formName], []));
     }
 
     private static void Setting(
@@ -242,9 +285,11 @@ public static partial class IsaParser
                 endianness = tokens[1] == "big" ? Endianness.Big : Endianness.Little;
                 break;
             case "address-bits":
-                addressBits = tokens.Count == 2 && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
-                    ? bits
-                    : throw Error(number, "Expected 'address-bits n'.");
+                addressBits = tokens.Count == 2
+                    && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
+                    && bits is >= 8 and <= 32
+                        ? bits
+                        : throw Error(number, "Expected 'address-bits n', with n from 8 to 32.");
 
                 break;
             case "registers":
@@ -361,24 +406,24 @@ public static partial class IsaParser
                 rules.LiteralForms = tokens.Count == 1 ? true : throw Error(number, "Expected 'literal-forms'.");
                 break;
             case "vectors":
-                Addresses(tokens, number, rules.Vectors);
+                Addresses(tokens, number, rules.Vectors, rules.AddressLines);
                 break;
             case "entry-points":
                 // entry-points a b ...: every set's; entry-points in Name a b ...: one set's, and those built on it.
                 if (tokens.Count > 1 && tokens[1] == "in")
                 {
                     if (tokens.Count < 4) { throw Error(number, "Expected 'entry-points in Name address ...'."); }
-                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out List<ushort>? own))
+                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out List<uint>? own))
                     {
                         own = [];
                         rules.SetEntryPoints[tokens[2]] = own;
                     }
 
-                    Addresses(tokens.GetRange(2, tokens.Count - 2), number, own);
+                    Addresses(tokens.GetRange(2, tokens.Count - 2), number, own, rules.AddressLines);
                     break;
                 }
 
-                Addresses(tokens, number, rules.EntryPoints);
+                Addresses(tokens, number, rules.EntryPoints, rules.AddressLines);
                 break;
             case "conditional":
                 // conditional Mnemonic[:Form] ...: calls (and returns) that run only when a condition holds.
@@ -388,12 +433,13 @@ public static partial class IsaParser
             case "target":
                 // target Mnemonic[:Form] address: a fixed target the opcode implies, such as the 8085's RSTV to $40.
                 if (tokens.Count != 3
-                    || !ushort.TryParse(tokens[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort target))
+                    || !uint.TryParse(tokens[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint target))
                 {
                     throw Error(number, "Expected 'target Mnemonic hex-address'.");
                 }
 
                 rules.Targets[tokens[1]] = target;
+                rules.AddressLines.Add((target, number));
                 break;
             case "indirect-page-wrap":
                 for (int index = 1; index < tokens.Count; index++) { rules.IndirectPageWrap.Add(tokens[index]); }
@@ -420,13 +466,16 @@ public static partial class IsaParser
         }
     }
 
-    private static void Addresses(List<string> tokens, int number, List<ushort> addresses)
+    private static void Addresses(List<string> tokens, int number, List<uint> addresses, List<(uint, int)> lines)
     {
         for (int index = 1; index < tokens.Count; index++)
         {
-            addresses.Add(ushort.TryParse(tokens[index], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ushort address)
-                ? address
-                : throw Error(number, $"Expected a hex address, not '{tokens[index]}'."));
+            uint address = uint.TryParse(tokens[index], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint parsed)
+                ? parsed
+                : throw Error(number, $"Expected a hex address, not '{tokens[index]}'.");
+
+            addresses.Add(address);
+            lines.Add((address, number));
         }
     }
 
@@ -437,9 +486,11 @@ public static partial class IsaParser
         bool exclusive = false;
         bool narrow = false;
         bool indexed = false;
+        bool registerRelative = false;
         OperandRole role = OperandRole.None;
         int narrowOf = -1;
         string? message = null;
+        List<int> order = [];
         for (int index = 1; index < tokens.Count; index++)
         {
             string token = tokens[index];
@@ -458,6 +509,10 @@ public static partial class IsaParser
             else if (token == "indexed")
             {
                 indexed = true;
+            }
+            else if (token == "register-relative")
+            {
+                registerRelative = true;
             }
             else if (token is "memory" or "pointer")
             {
@@ -481,6 +536,10 @@ public static partial class IsaParser
                         "pair" => OperandFieldKind.RegisterPair,
                         "sysmask" => OperandFieldKind.SystemStackMask,
                         "usermask" => OperandFieldKind.UserStackMask,
+                        "bits" => OperandFieldKind.OpcodeBits,
+                        "sbits" => OperandFieldKind.SignedOpcodeBits,
+                        "quick" => OperandFieldKind.QuickOpcodeBits,
+                        "ext" => OperandFieldKind.Extended,
                         _ => throw Error(number, $"Unknown field kind '{field}'.")
                     });
                 }
@@ -490,6 +549,15 @@ public static partial class IsaParser
                 string wide = token[10..];
                 narrowOf = forms.FindIndex(form => form.Name == wide);
                 if (narrowOf < 0) { throw Error(number, $"'{wide}' must be a form declared earlier."); }
+            }
+            else if (token.StartsWith("extension-order=", StringComparison.Ordinal))
+            {
+                foreach (string field in token[16..].Split(','))
+                {
+                    order.Add(int.TryParse(field, NumberStyles.None, CultureInfo.InvariantCulture, out int position)
+                        ? position - 1
+                        : throw Error(number, "Expected 'extension-order=n,n,...'."));
+                }
             }
             else if (token.StartsWith("message=", StringComparison.Ordinal))
             {
@@ -502,6 +570,11 @@ public static partial class IsaParser
         }
 
         if (patterns.Count == 0) { throw Error(number, $"Form '{tokens[0]}' needs a quoted pattern."); }
+        if (registerRelative && (!indexed || fields.Count != 1))
+        {
+            throw Error(number, "A register-relative form needs one indexed field.");
+        }
+
         foreach (string pattern in patterns)
         {
             int holes = OperandForm.HoleCount(pattern);
@@ -517,7 +590,27 @@ public static partial class IsaParser
             if (OperandForm.IsOpcodeField(field)) { opcodeFields++; }
         }
 
+        // Bits 3-5 of an opcode byte hold one field; a bit pattern's letters hold as many as it binds.
         if (opcodeFields > 1) { throw Error(number, $"Form '{tokens[0]}' can hold only one field in the opcode."); }
+
+        // An extension order names every field once and moves only extension words, so no field has operand bytes:
+        // each is held in opcode bits or is an ext field.
+        if (order.Count != 0)
+        {
+            bool[] seen = new bool[fields.Count];
+            bool valid = order.Count == fields.Count && fields.TrueForAll(OperandForm.IsPatternField);
+            foreach (int field in order)
+            {
+                valid &= field >= 0 && field < seen.Length && !seen[field];
+                if (valid) { seen[field] = true; }
+            }
+
+            if (!valid)
+            {
+                throw Error(number, "An extension order names each field once, and only opcode-bit and ext fields.");
+            }
+        }
+
         OperandForm result = new(id, tokens[0], patterns, fields)
         {
             Exclusive = exclusive,
@@ -525,7 +618,9 @@ public static partial class IsaParser
             IsNarrow = narrow || narrowOf >= 0,
             Role = role,
             IsIndexed = indexed,
-            FieldMessage = message
+            IsRegisterRelative = registerRelative,
+            FieldMessage = message,
+            ExtensionOrder = order
         };
 
         if (narrowOf >= 0) { forms[narrowOf].Narrow = id; }

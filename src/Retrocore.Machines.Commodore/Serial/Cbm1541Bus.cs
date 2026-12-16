@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   16K of DOS is at <c>$C000</c> and again at <c>$8000</c>. Nothing answers the rest, which reads 0, as in MAME.
 ///  </para>
 /// </remarks>
-public sealed class Cbm1541Bus : IProcessorBus
+public sealed class Cbm1541Bus : IBus<ushort, byte>
 {
     private readonly Cbm1541 _drive;
 

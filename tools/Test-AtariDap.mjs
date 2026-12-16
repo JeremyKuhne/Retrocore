@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Atari 800 DAP integration, with nothing external: the OS, the floating point package, Atari BASIC and the 810's
-// firmware all built from the SDK's sources. An Atari BASIC file launched on the BASIC thread stops on its first
+// Atari 800 DAP integration, with nothing external: the OS, the floating point package and Atari BASIC built from the
+// SDK's sources (roms sdk). An Atari BASIC file launched on the BASIC thread stops on its first
 // statement, steps through its statements, stops at a breakpoint in a GOSUB with the GOSUB's frame below it, and shows
 // its variables and FOR loop from BASIC's own tables; the program in memory reads and writes as text, and an error
 // stops at its statement. A breakpoint in BASIC's cartridge (AtariBasic/Execution.asm) and one in the OS (Os/Editor.asm)
-// stop as BASIC runs a typed line. Then the machine starts from a binary load file (.xex) and from a disk, booted by the 810, and the
-// 6502 sample runs.
+// stop as BASIC runs a typed line. Then, on the ROMs the debug host chooses (MAME's dumps from RETROCORE_ATARI_ROMS or
+// the cache's atari8-roms/extract, never committed, or the SDK's build of the same chips), the machine starts from a
+// binary load file (.xex) and from a disk, booted by the 810, and the 6502 sample runs.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -19,8 +20,6 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Atari", "Roms");
 const hello = join(root, "sample", "atari", "hello.asm");
 
-// The host takes RETROCORE_ATARI_ROMS when a launch names no dumps, so the sources' parts must not see it.
-delete process.env.RETROCORE_ATARI_ROMS;
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
 const timeout = setTimeout(() => fail(new Error(`Atari DAP integration timed out; the screen was:
@@ -108,7 +107,7 @@ try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
 
     // An Atari BASIC file on the BASIC thread, stopped on its first statement, in the file's own line.
-    await request("launch", { machine: "atari800", sdkRoms, basic: file, stopOnEntry: true });
+    await request("launch", { machine: "atari800", sdkRoms, roms: "sdk", basic: file, stopOnEntry: true });
     await request("configurationDone");
     await stopped("entry");
     assert.equal((await request("threads")).threads[1].name, "BASIC");
@@ -238,7 +237,7 @@ try {
     await request("configurationDone");
     await screen(text => text.includes("HELLO FROM THE 6502"), "the sample's line");
 
-    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, boots a disk through the 810 and runs the 6502 sample, all from the SDK's sources.");
+    console.log("Atari DAP passed: an Atari BASIC file stops on entry, steps, stops in a GOSUB with its caller below, shows its variables, FOR loop and memory, reads and writes its program and stops on an error and at STOP; breakpoints in AtariBasic/Execution.asm and Os/Editor.asm stop; and the machine runs an .xex with a raw ROM in the right slot, works the recorder's keys, saves its tape and disk, boots a disk through the 810 and runs the 6502 sample, the BASIC parts from the SDK's sources and the rest on the ROMs the debug host chose.");
 } catch (error) {
     fail(error);
 } finally {

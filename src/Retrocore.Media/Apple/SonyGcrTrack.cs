@@ -1,0 +1,331 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Media;
+
+/// <summary>
+///  Lays out a track of an Apple 3.5-inch GCR disk, a 400K or 800K Sony disk as the Lisa and the Macintosh write
+///  it, as the bits a drive reads: a 1 is a flux transition, a 0 none, one each 2-microsecond bit cell.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The fields are MAME's (<c>build_mac_track_gcr</c> in <c>src/lib/formats/flopimg.cpp</c>, BSD-3-Clause), and the
+///   Lisa hardware manual (6.3.3-6.3.4) gives the same fields: self-sync bytes (eight 1s and two 0s); an address field
+///   <c>D5 AA 96</c>, the track's low 6 bits, the sector, the side and the track's 7th bit, the format byte and their
+///   exclusive or, <c>DE AA</c>; more self-sync; and a data field <c>D5 AA AD</c>, the sector, the 12 tag and 512 data
+///   bytes three at a time as four nibbles each (699 nibbles), a 3-byte checksum as four, <c>DE AA</c>. Each byte of a
+///   group is folded into running checksums before it is written, as MAME does.
+///  </para>
+///  <para>
+///   A track is as long as the drive makes a revolution, which the caller gives. Each sector starts with 20 self-sync
+///   bytes, where MAME's start with 384 bits of sync (32 self-sync bytes and eight bytes of 1s), so that a sector fits
+///   the Lisa's shorter tracks (<c>LisaSonyDrive.BitCount</c>); the rest of the track is self-sync before the first
+///   sector. Its sectors are interleaved 2:1, as MAME's are.
+///  </para>
+/// </remarks>
+public static class SonyGcrTrack
+{
+    // A sector: 20 self-sync bytes, then its fields.
+    private const int SectorSyncBytes = 20;
+    private const int SectorBits = (SectorSyncBytes * 10) + 5_824;
+
+    // Four self-sync bytes and a byte of 1s.
+    private const ulong SyncPattern = 0xFF3FCF_F3FCFF;
+
+    /// <summary>
+    ///  Lays out one side of a track.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="track">The track, 0-79.</param>
+    /// <param name="side">The side, 0 or 1.</param>
+    /// <param name="bits">The bits in a revolution, enough for the track's sectors.</param>
+    /// <returns>The track's bits, most significant bit of each byte first.</returns>
+    public static byte[] Build(DiskCopyImage disk, int track, int side, int bits)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        ArgumentOutOfRangeException.ThrowIfNegative(side);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(side, disk.Sides);
+        int sectors = DiskCopyImage.SectorsOnTrack(track);
+        ArgumentOutOfRangeException.ThrowIfLessThan(bits, SectorBits * sectors);
+        byte[] data = new byte[(bits + 7) / 8];
+        DiskBitWriter writer = new(data);
+
+        int gap = bits - (SectorBits * sectors);
+        int partial = gap % 48;
+        if (partial >= 24)
+        {
+            Write(ref writer, partial - 24, 0xFF3FCF);
+            Write(ref writer, 24, 0xF3FCFF);
+        }
+        else
+        {
+            Write(ref writer, partial, 0xF3FCFF);
+        }
+
+        for (int i = 0; i < gap / 48; i++)
+        {
+            Write(ref writer, 48, SyncPattern);
+        }
+
+        // Physical slot n holds the sector whose 2:1 interleave places it there.
+        Span<int> order = stackalloc int[sectors];
+        for (int sector = 0, slot = 0; sector < sectors; sector++)
+        {
+            order[slot] = sector;
+            slot = (slot + 2) % sectors;
+            if (slot == 0)
+            {
+                slot = 1;
+            }
+        }
+
+        for (int slot = 0; slot < sectors; slot++)
+        {
+            WriteSector(ref writer, disk, track, side, order[slot]);
+        }
+
+        Debug.Assert(writer.Position == bits, "A track's sectors and gap fill a revolution.");
+        return data;
+    }
+
+    /// <summary>
+    ///  Reads the sectors on a track's bits back into a disk, as a controller reading the track would find them.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="disk">The disk to write the sectors to.</param>
+    /// <param name="track">The track the bits are on, 0-79.</param>
+    /// <param name="side">The side the bits are on, 0 or 1.</param>
+    /// <returns>
+    ///  The sectors read: those whose address field names this track and side and whose fields check out.
+    /// </returns>
+    /// <remarks>
+    ///  <para>
+    ///   The bits are read twice around, so that a sector across the track's start is found, into bytes as the
+    ///   Lisa's state machine and the Macintosh's IWM read them: a byte starts at a 1 and ends after 8 bits. A
+    ///   sector's address field must be followed, within 64 bytes, by its data field, and both checksums must match.
+    ///  </para>
+    /// </remarks>
+    public static int ReadSectors(ReadOnlySpan<byte> bits, int bitCount, DiskCopyImage disk, int track, int side)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bitCount);
+        ArgumentOutOfRangeException.ThrowIfLessThan(bits.Length, (bitCount + 7) / 8, nameof(bits));
+        int sectors = DiskCopyImage.SectorsOnTrack(track);
+        ArgumentOutOfRangeException.ThrowIfNegative(side);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(side, disk.Sides);
+
+        // Two revolutions, at most a byte each 8 bits.
+        byte[] bytes = new byte[(2 * bitCount / 8) + 1];
+        int count = 0;
+        int register = 0;
+        for (int i = 0; i < 2 * bitCount; i++)
+        {
+            int position = i < bitCount ? i : i - bitCount;
+            int bit = (bits[position >> 3] >> (7 - (position & 7))) & 1;
+            if (register == 0 && bit == 0)
+            {
+                continue;
+            }
+
+            register = (register << 1) | bit;
+            if ((register & 0x80) != 0)
+            {
+                bytes[count++] = (byte)register;
+                register = 0;
+            }
+        }
+
+        int found = 0;
+        uint seen = 0;
+        Span<byte> sector = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize];
+        ReadOnlySpan<byte> stream = bytes.AsSpan(0, count);
+        for (int i = 0; i + 10 <= stream.Length; i++)
+        {
+            if (stream[i] != 0xD5 || stream[i + 1] != 0xAA || stream[i + 2] != 0x96)
+            {
+                continue;
+            }
+
+            if (!TryReadAddress(stream.Slice(i + 3, 5), out int addressTrack, out int number, out int addressSide))
+            {
+                continue;
+            }
+
+            bool wanted = addressTrack == track && addressSide == side && number < sectors;
+            if (!wanted || (seen & (1u << number)) != 0)
+            {
+                continue;
+            }
+
+            int data = FindDataField(stream, i + 8, number);
+            if (data < 0 || !TryReadData(stream[data..], sector))
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> tags = sector[..DiskCopyImage.TagSize];
+            disk.WriteSector(track, side, number, tags, sector[DiskCopyImage.TagSize..]);
+            seen |= 1u << number;
+            found++;
+        }
+
+        return found;
+    }
+
+    // The data field's first nibble after D5 AA AD and the sector, within 64 bytes of the address field's end.
+    private static int FindDataField(ReadOnlySpan<byte> stream, int start, int sector)
+    {
+        int end = Math.Min(stream.Length - 4, start + 64);
+        for (int i = start; i < end; i++)
+        {
+            if (stream[i] == 0xD5 && stream[i + 1] == 0xAA && stream[i + 2] == 0xAD)
+            {
+                return Decode(stream[i + 3]) == sector ? i + 4 : -1;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool TryReadAddress(ReadOnlySpan<byte> field, out int track, out int sector, out int side)
+    {
+        int low = Decode(field[0]);
+        sector = Decode(field[1]);
+        int high = Decode(field[2]);
+        int format = Decode(field[3]);
+        int sum = Decode(field[4]);
+        track = low | ((high & 1) << 6);
+        side = (high & 0x20) != 0 ? 1 : 0;
+        return (low | sector | high | format | sum) >= 0 && ((low ^ sector ^ high ^ format) & 0x3F) == sum;
+    }
+
+    // Undoes WriteSector's groups and checks their checksum: 699 nibbles of 524 bytes, then four of the checksum.
+    private static bool TryReadData(ReadOnlySpan<byte> stream, Span<byte> sector)
+    {
+        if (stream.Length < 703)
+        {
+            return false;
+        }
+
+        int ca = 0, cb = 0, cc = 0;
+        for (int i = 0; i < 175; i++)
+        {
+            ReadOnlySpan<byte> group = stream.Slice(4 * i, i != 174 ? 4 : 3);
+            if (!TryDecodeGroup(group, out int va, out int vb, out int vc))
+            {
+                return false;
+            }
+
+            cc = ((cc << 1) | (cc >> 7)) & 0xFF;
+            va ^= cc;
+            int sumA = ca + va + (cc & 1);
+            ca = sumA & 0xFF;
+            vb ^= ca;
+            int sumB = cb + vb + (sumA >> 8);
+            cb = sumB & 0xFF;
+            sector[3 * i] = (byte)va;
+            sector[(3 * i) + 1] = (byte)vb;
+            if (i != 174)
+            {
+                vc ^= cb;
+                cc = (cc + vc + (sumB >> 8)) & 0xFF;
+                sector[(3 * i) + 2] = (byte)vc;
+            }
+        }
+
+        return TryDecodeGroup(stream.Slice(699, 4), out int a, out int b, out int c) && a == ca && b == cb && c == cc;
+    }
+
+    // Four nibbles as three bytes (three as two): the first holds their top two bits.
+    private static bool TryDecodeGroup(ReadOnlySpan<byte> group, out int a, out int b, out int c)
+    {
+        int high = Decode(group[0]);
+        a = Decode(group[1]) | ((high << 2) & 0xC0);
+        b = Decode(group[2]) | ((high << 4) & 0xC0);
+        c = group.Length > 3 ? Decode(group[3]) | ((high << 6) & 0xC0) : 0;
+        return (high | a | b | c) >= 0;
+    }
+
+    // A nibble's 6-bit value, or -1 for a byte that isn't one.
+    private static int Decode(byte nibble) => SectorDiskConverter.Gcr.IndexOf(nibble);
+
+    private static void WriteSector(ref DiskBitWriter writer, DiskCopyImage disk, int track, int side, int sector)
+    {
+        ReadOnlySpan<byte> gcr = SectorDiskConverter.Gcr;
+        for (int i = 0; i < SectorSyncBytes; i++)
+        {
+            Write(ref writer, 10, 0x3FC);
+        }
+
+        int high = ((track & 0x40) != 0 ? 1 : 0) | (side != 0 ? 0x20 : 0);
+        Write(ref writer, 24, 0xD5AA96);
+        Write(ref writer, 8, gcr[track & 0x3F]);
+        Write(ref writer, 8, gcr[sector & 0x3F]);
+        Write(ref writer, 8, gcr[high]);
+        Write(ref writer, 8, gcr[disk.FormatByte & 0x3F]);
+        Write(ref writer, 8, gcr[(track ^ sector ^ high ^ disk.FormatByte) & 0x3F]);
+        Write(ref writer, 24, 0xDEAAFF);
+        Write(ref writer, 48, SyncPattern);
+        Write(ref writer, 24, 0xD5AAAD);
+        Write(ref writer, 8, gcr[sector & 0x3F]);
+
+        Span<byte> bytes = stackalloc byte[DiskCopyImage.TagSize + DiskCopyImage.SectorSize + 1];
+        disk.SectorTags(track, side, sector).CopyTo(bytes);
+        disk.SectorData(track, side, sector).CopyTo(bytes[DiskCopyImage.TagSize..]);
+
+        int ca = 0, cb = 0, cc = 0;
+        for (int i = 0; i < 175; i++)
+        {
+            int va = bytes[3 * i];
+            int vb = bytes[(3 * i) + 1];
+            int vc = i != 174 ? bytes[(3 * i) + 2] : 0;
+
+            cc = ((cc << 1) | (cc >> 7)) & 0xFF;
+            int sumA = ca + va + (cc & 1);
+            ca = sumA & 0xFF;
+            va ^= cc;
+            int sumB = cb + vb + (sumA >> 8);
+            cb = sumB & 0xFF;
+            vb ^= ca;
+            if (i != 174)
+            {
+                cc = (cc + vc + (sumB >> 8)) & 0xFF;
+            }
+
+            vc ^= cb;
+            uint nibbles = Encode(va, vb, vc);
+            if (i != 174)
+            {
+                Write(ref writer, 32, nibbles);
+            }
+            else
+            {
+                Write(ref writer, 24, nibbles >> 8);
+            }
+        }
+
+        Write(ref writer, 32, Encode(ca, cb, cc));
+        Write(ref writer, 32, 0xDEAAFFFF);
+    }
+
+    // Three bytes as four nibbles: their top two bits each, then their low six bits each.
+    private static uint Encode(int a, int b, int c)
+    {
+        ReadOnlySpan<byte> gcr = SectorDiskConverter.Gcr;
+        return ((uint)gcr[((a >> 2) & 0x30) | ((b >> 4) & 0x0C) | ((c >> 6) & 0x03)] << 24)
+            | ((uint)gcr[a & 0x3F] << 16)
+            | ((uint)gcr[b & 0x3F] << 8)
+            | gcr[c & 0x3F];
+    }
+
+    // Writes the low count bits of value, most significant first.
+    private static void Write(ref DiskBitWriter writer, int count, ulong value)
+    {
+        for (int bit = count - 1; bit >= 0; bit--)
+        {
+            writer.Bit(((value >> bit) & 1) != 0);
+        }
+    }
+}

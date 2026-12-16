@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.M68000;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
 
@@ -11,9 +13,17 @@ namespace Retrocore.Debug;
 // The disassemble request, which VS Code's Disassembly view reads, and where instruction breakpoints are set.
 internal sealed partial class DebugSession
 {
-    // The longest instruction of any CPU the debugger runs: a 6809 page 2 or 3 instruction with an extended indirect
-    // postbyte, such as CMPD [$1234].
+    // The longest instruction of any 16-bit CPU the debugger runs: a 6809 page 2 or 3 instruction with an extended
+    // indirect postbyte, such as CMPD [$1234].
     private const int LongestInstruction = 5;
+
+    // The longest instruction of a CPU: a wider one's, such as the 68000's ten-byte MOVE.L #imm,abs.l, as long as an
+    // instruction can be.
+    private static int LongestOf(InstructionSet set) =>
+        set.AddressBits > 16 ? DisassembledInstruction.MaximumSize : LongestInstruction;
+
+    // The bytes a CPU's instructions are aligned to: the 68000's start on even addresses, as words.
+    private static int AlignmentOf(InstructionSet set) => set.Name == M68000Isa.Name ? 2 : 1;
 
     private JsonObject Disassemble(JsonObject args)
     {
@@ -30,16 +40,19 @@ internal sealed partial class DebugSession
         int skip = args.Int("instructionOffset") ?? 0;
         int count = (args.Int("instructionCount") ?? 0);
         bool symbols = args.Bool("resolveSymbols") ?? true;
-        if (count is < 0 or > 0x10000 || start is < 0 or > 0xFFFF)
+        // A start past the top of the CPU's addresses, or a bank's 64K, is refused, and instructions the listing runs
+        // into past it are shown as invalid rather than wrapped.
+        long end = (long)AddressMask(bank) + 1;
+        if (count is < 0 or > 0x10000 || start < 0 || start >= end)
         {
             throw new ArgumentOutOfRangeException(nameof(args));
         }
 
         List<JsonNode?> instructions = [];
-        int address = (int)start;
+        long address = start;
         if (skip < 0)
         {
-            address = Before(memory, address, -skip, out int missing);
+            address = Before(memory, address, end, -skip, out int missing);
             for (int index = 0; index < missing && instructions.Count < count; index++)
             {
                 instructions.Add(new JsonObject
@@ -52,15 +65,15 @@ internal sealed partial class DebugSession
         }
         else
         {
-            for (int index = 0; index < skip && address <= 0xFFFF; index++)
+            for (int index = 0; index < skip && address < end; index++)
             {
-                address += Decode(memory, address).Size;
+                address += Decode(memory, address, end).Size;
             }
         }
 
         while (instructions.Count < count)
         {
-            if (address > 0xFFFF)
+            if (address >= end)
             {
                 instructions.Add(new JsonObject
                 {
@@ -73,15 +86,16 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            (int size, string text) = Decode(memory, address);
-            string bytes = string.Join(" ", Enumerable.Range(0, size).Select(index => $"{memory.Peek((ushort)(address + index)):X2}"));
-            SourceLine? line = _debug.Position(memory, (ushort)address)?.Chain[^1];
+            (int size, string text) = Decode(memory, address, end);
+            uint at = (uint)address;
+            string bytes = string.Join(" ", Enumerable.Range(0, size).Select(index => $"{memory.Peek(at + (uint)index):X2}"));
+            SourceLine? line = _debug.Position(memory, at)?.Chain[^1];
             instructions.Add(new JsonObject
             {
-                ["address"] = $"{prefix}0x{address:X4}",
+                ["address"] = $"{prefix}0x{HexIn(bank, at)}",
                 ["instructionBytes"] = bytes,
                 ["instruction"] = text,
-                ["symbol"] = symbols ? Symbol(memory, (ushort)address) : null,
+                ["symbol"] = symbols ? Symbol(memory, at) : null,
                 ["location"] = line is { } source ? new JsonObject
                 {
                     ["name"] = Path.GetFileName(source.Path),
@@ -102,19 +116,23 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="memory">The memory to decode: the CPU's, or a bank's.</param>
     /// <param name="address">The address the instructions end at.</param>
+    /// <param name="end">The address past the memory's last.</param>
     /// <param name="count">The instructions wanted before it.</param>
     /// <param name="missing">How many fewer than that there are, such as near $0000.</param>
     /// <returns>The address of the first instruction.</returns>
-    private int Before(IDebugMemory memory, int address, int count, out int missing)
+    private long Before(IDebugMemory memory, long address, long end, int count, out int missing)
     {
-        for (int from = Math.Max(0, address - count * LongestInstruction); from < address; from++)
+        InstructionSet set = SetOf(memory);
+        int alignment = AlignmentOf(set);
+        long earliest = Math.Max(0, address - count * LongestOf(set));
+        for (long from = earliest + ((address - earliest) % alignment); from < address; from += alignment)
         {
-            List<int> starts = [];
-            int at = from;
+            List<long> starts = [];
+            long at = from;
             while (at < address)
             {
                 starts.Add(at);
-                at += Decode(memory, at).Size;
+                at += Decode(memory, at, end).Size;
             }
 
             if (at != address) { continue; }
@@ -126,20 +144,30 @@ internal sealed partial class DebugSession
         return address;
     }
 
-    // Decodes the instruction at an address, or a byte that does not start one.
-    private (int Size, string Text) Decode(IDebugMemory memory, int address)
+    // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
+    private InstructionSet SetOf(IDebugMemory memory) =>
+        memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.InstructionSet;
+
+    // Decodes the instruction at an address, or a byte that does not start one, or a word on a CPU whose instructions
+    // are words; it reads no further than the end.
+    private (int Size, string Text) Decode(IDebugMemory memory, long address, long end)
     {
-        Span<byte> bytes = stackalloc byte[LongestInstruction];
-        int available = Math.Min(LongestInstruction, 0x10000 - address);
-        for (int index = 0; index < available; index++) { bytes[index] = memory.Peek((ushort)(address + index)); }
-        InstructionSet set = memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.InstructionSet;
-        return Disassembler.TryDecode(bytes[..available], (ushort)address, set, out DisassembledInstruction instruction)
-            ? (instruction.Size, instruction.ToString())
+        InstructionSet set = SetOf(memory);
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        int available = (int)Math.Min(LongestOf(set), end - address);
+        for (int index = 0; index < available; index++) { bytes[index] = memory.Peek((uint)(address + index)); }
+        if (Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction))
+        {
+            return (instruction.Size, instruction.ToString());
+        }
+
+        return AlignmentOf(set) == 2 && available >= 2
+            ? (2, $".dbyt ${bytes[0]:X2}{bytes[1]:X2}")
             : (1, $".byte ${bytes[0]:X2}");
     }
 
     // The label at exactly an address, from the module that applies there.
-    private string? Symbol(IDebugMemory memory, ushort address)
+    private string? Symbol(IDebugMemory memory, uint address)
     {
         foreach (IDebugModule module in _debug.Modules)
         {

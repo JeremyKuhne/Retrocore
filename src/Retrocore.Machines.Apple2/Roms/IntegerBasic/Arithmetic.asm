@@ -22,7 +22,7 @@
     inc TokenPointer
     bne Read
     inc TokenPointer+1
-Read:
+    Read:
     lda (TokenPointer),y
     rts
 .endproc
@@ -43,21 +43,21 @@ Read:
 .proc PushNoun
     sty NounStackHigh-1,x
 
-;; Pushes A as an entry's low byte, leaving its address high byte as it was.
-;; Also: PUSHNOUNLO (UNKN)
-LowOnly:
+    ;; Pushes A as an entry's low byte, leaving its address high byte as it was.
+    ;; Also: PUSHNOUNLO (UNKN)
+    LowOnly:
     dex
     bmi Full
     sta NounStackLow,x
     rts
 
     ; The stack is full: its error's message starts three characters into STOPPED AT.
-Full:
+    Full:
     ldy #<(Messages::StoppedAt+3)
 
-;; Reports the error whose message is at offset Y (<ReportError>).
-;; Also: GOERRMESS (UNKN)
-ToReportError:
+    ;; Reports the error whose message is at offset Y (<ReportError>).
+    ;; Also: GOERRMESS (UNKN)
+    ToReportError:
     jmp ReportError
 .endproc
 
@@ -90,7 +90,7 @@ ToReportError:
     pla
     sta Accumulator
     dey
-Pop:
+    Pop:
     inx
     rts
 .endproc
@@ -128,7 +128,7 @@ Pop:
     cmp Accumulator+1
     bne Done
     inc NounStackLow,x              ; the low byte becomes 1
-Done:
+    Done:
     rts
 .endproc
 
@@ -171,11 +171,11 @@ Done:
     bit Accumulator+1
     bmi Operators::Negate::FromAccumulator
 
-;; Pushes back the entry <GetNumber> has just popped, as it was.
-;; Also: REPUSHNOUN (UNKN)
-Repush:
+    ;; Pushes back the entry <GetNumber> has just popped, as it was.
+    ;; Also: REPUSHNOUN (UNKN)
+    Repush:
     dex
-Done:
+    Done:
     rts
 .endproc
 
@@ -197,7 +197,7 @@ Done:
     beq Abs::Repush
 
     ; -1, which stays for a negative number.
-NotZero:
+    NotZero:
     lda #$FF
     jsr PushNoun
     sta NounStackNumberHigh,x
@@ -224,12 +224,12 @@ NotZero:
 .proc Negate
     jsr GetNumber
 
-;; Negates the value in <Accumulator> and pushes the result.
-;; In: Accumulator = the value, Y = 0, X = the noun stack
-;; Out: X = the noun stack, one entry lower, its top entry the result
-;; Errors: >32767 for -32768
-;; Also: NEGATEACC (UNKN)
-FromAccumulator:
+    ;; Negates the value in <Accumulator> and pushes the result.
+    ;; In: Accumulator = the value, Y = 0, X = the noun stack
+    ;; Out: X = the noun stack, one entry lower, its top entry the result
+    ;; Errors: >32767 for -32768
+    ;; Also: NEGATEACC (UNKN)
+    FromAccumulator:
     tya                             ; A = 0
     sec
     sbc Accumulator
@@ -238,9 +238,9 @@ FromAccumulator:
     sbc Accumulator+1
     bvc Add::StoreHigh
 
-;; The >32767 error: a result that does not fit in 16 bits, or the negative of -32768.
-;; Also: Err32767 (IBSM)
-OverflowError:
+    ;; The >32767 error: a result that does not fit in 16 bits, or the negative of -32768.
+    ;; Also: Err32767 (IBSM)
+    OverflowError:
     ldy #<Messages::GreaterThan32767
     bpl PushNoun::ToReportError     ; always: the message's offset is 0
 .endproc
@@ -273,12 +273,12 @@ OverflowError:
     sta Auxiliary+1
     jsr GetNumber
 
-;; Adds <Auxiliary> to <Accumulator> and pushes the sum.
-;; In: Accumulator, Auxiliary = the numbers, Y = 0, X = the noun stack
-;; Out: X = the noun stack, one entry lower, its top entry the sum
-;; Errors: >32767 if the sum overflows
-;; Also: ADDAUX (UNKN)
-AddAuxiliary:
+    ;; Adds <Auxiliary> to <Accumulator> and pushes the sum.
+    ;; In: Accumulator, Auxiliary = the numbers, Y = 0, X = the noun stack
+    ;; Out: X = the noun stack, one entry lower, its top entry the sum
+    ;; Errors: >32767 if the sum overflows
+    ;; Also: ADDAUX (UNKN)
+    AddAuxiliary:
     clc
     lda Accumulator
     adc Auxiliary
@@ -287,9 +287,9 @@ AddAuxiliary:
     adc Auxiliary+1
     bvs Negate::OverflowError
 
-;; Stores A as the high byte of the number just pushed: the end of addition and negation.
-;; Also: SETNOUNHI (UNKN)
-StoreHigh:
+    ;; Stores A as the high byte of the number just pushed: the end of addition and negation.
+    ;; Also: SETNOUNHI (UNKN)
+    StoreHigh:
     sta NounStackNumberHigh,x
     ; Falls into Plus.
 .endproc
@@ -326,12 +326,12 @@ StoreHigh:
     jmp Statements::VLinAt::RangeErrorIfCarry
 
     ; Counts the column from 0, then sets it.
-CountFromZero:
+    CountFromZero:
     dey
 
-;; Sets the cursor's column to Y, from 0 (<TabToColumn>).
-;; Also: TOCOLUMN (UNKN)
-ToSetColumn:
+    ;; Sets the cursor's column to Y, from 0 (<TabToColumn>).
+    ;; Also: TOCOLUMN (UNKN)
+    ToSetColumn:
     jmp TabToColumn
 .endproc
 
@@ -347,21 +347,21 @@ ToSetColumn:
 ;; Also: NEXTTAB (UNKN)
 .proc NextTabStop
 
-;; The columns between tab stops.
-TAB_WIDTH = 8
+    ;; The columns between tab stops.
+    TAB_WIDTH = 8
 
     lda CursorColumn
     ora #TAB_WIDTH - 1
     tay
     iny
-SetUnlessZero:
+    SetUnlessZero:
     bne Statements::Tab::ToSetColumn
     iny
     bne NextTabStop
 
-;; Unused code, a branch back and a return; nothing in the ROM reaches it.
-;; Also: UNUSED_BCSTAB (UNKN)
-Unused:
+    ;; Unused code, a branch back and a return; nothing in the ROM reaches it.
+    ;; Also: UNUSED_BCSTAB (UNKN)
+    Unused:
     bcs SetUnlessZero
     rts
     .byte $00, $00                  ; unused bytes

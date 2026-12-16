@@ -15,20 +15,28 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { cardsFor, group, type HardwareRow, type HardwareSetting } from "./hardware";
 import type { BasicPrograms, BasicSummary } from "./basic";
 import { catalogMachine, defaultValue, isLevel1, settingValue, withSetting, type MachineChoice } from "./machines";
-import { favoriteChoices, type Favorites } from "./favorites";
+import { listMachines, samePath, sessionConfiguration, type MachineFiles } from "./machineFiles";
 import type { OffMachine, OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
+import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
+import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
+import {
+    historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
+    versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
+    type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
+} from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
-    lockState, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
     tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
 /** What retro/device and retro/hardware say back about media, beside the devices, to a client that speaks it. */
 interface MediaAnswer {
-    outcome?: "saved" | "changed" | "conflict" | "losses" | "readOnly" | "reverted" | "discarded" | "undone" | "inserted" | "differences";
+    outcome?: "saved" | "changed" | "conflict" | "losses" | "readOnly" | "reverted" | "discarded" | "undone" | "inserted" | "differences"
+        | "restored" | "pinned" | "deleted" | "history" | "cleared";
     undo?: string | null;
     ejected?: string;
     differences?: Differences | null;
@@ -40,7 +48,7 @@ interface MediaAnswer {
     losses?: string[];
     notes?: string[];
     backup?: string;
-    reason?: "noImage" | "format" | "file" | "cache" | "access";
+    reason?: "noImage" | "format" | "file" | "cache" | "library" | "access";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -58,6 +66,10 @@ interface Target {
     devices(): Device[];
     /** Whether a disk it lets go can be put back with Undo: a running machine's can, an off one's cannot. */
     undoes: boolean;
+    /** Asks retro/mediaHistory: a drive's disk's versions or a comparison, the settings, or clearing it all. */
+    history(args: Record<string, unknown>): Promise<Record<string, unknown>>;
+    /** The machine file it runs or describes, if any. */
+    machineFile?: string;
 }
 
 /** The retro/devices body. */
@@ -77,17 +89,23 @@ type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settin
     | { hardware: HardwareRow; devices: Device[] } | { switch: HardwareSetting; row: HardwareRow }
     | { controller: HardwareRow; devices: Device[] } | { device: Device } | { detail: string; value: string; parent: string }
     | { kept: KeptDisk; device: Device }
+    | { history: Device } | { version: MediaVersion; device: Device; previous: boolean } | { damaged: DamagedVersion; drive: Device }
     | { basic: BasicSummary } | { memory: MemoryBank[] } | { bank: MemoryBank };
 
 /** The machines whose screens the media folder draws, by the launch's machine option. */
-// As the display panel picks them: the Model III, 4 and the Altair's terminal glow white like the Model I, and the
-// Model II and the Kaypro II green like the IIe.
+// As the display panel picks them: the Model III, 4 and the Altair's and Model 400's terminals glow white like the
+// Model I, the Lisa's black on white borrows the Model I's, and the Model II and the Kaypro II glow green like the IIe.
 const screens: Record<string, string> = {
     apple2: "apple2", apple3: "apple2", apple1: "apple1", coco: "coco", "trs80-model1": "trs80-model1",
     "trs80-model3": "trs80-model1", "trs80-model4": "trs80-model1", altair: "trs80-model1", "trs80-model2": "apple2",
+    osi400: "trs80-model1",
     pet: "trs80-model1",
     vic20: "coco",
+    c64: "coco",
     kaypro2: "apple2",
+    lisa: "trs80-model1",
+    colecovision: "coco",
+    adam: "coco",
     bbc: "coco",
     atari800: "coco"
 };
@@ -98,17 +116,72 @@ export function mediumOf(device: Device): "tape" | "disk" {
 }
 
 /**
- * The files a device's Insert offers: its formats, and on a PET or VIC-20 a .prg too, which goes in as the tape SAVE
- * writes.
+ * The files a device's Insert offers: its formats, and on a PET, VIC-20 or 64 a .prg too, which goes in as the tape
+ * SAVE writes.
  */
 export function insertFormats(device: Device, machine: unknown): string[] {
-    return (machine === "pet" || machine === "vic20") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
+    return (machine === "pet" || machine === "vic20" || machine === "c64") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
+}
+
+/**
+ * The picks a drive's Insert offers from the libraries: their images in its formats that the machine runs, from the
+ * language server, with the open dialog's entry first; none when there are none, or no language server to ask.
+ */
+async function libraryPicksFor(formats: string[], machine: string | undefined): Promise<LibraryPick[]> {
+    try {
+        const answer = await languageRequest<{ images?: LibraryImage[] }>("retrocore/libraries/images", { formats, machine });
+        return libraryPicks(answer.images ?? []);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * Shows a drive's Insert pick at once, busy with Open File... in it until the libraries' picks come; with none, it
+ * gives Open File... as though it were chosen.
+ */
+function pickFromLibraries(title: string, coming: Promise<LibraryPick[]>): Promise<LibraryPick | undefined> {
+    const pick = vscode.window.createQuickPick<LibraryPick>();
+    pick.title = title;
+    pick.placeholder = "Reading the libraries...";
+    pick.matchOnDescription = true;
+    pick.matchOnDetail = true;
+    pick.items = [openFilePick];
+    pick.busy = true;
+    // Set once the pick is accepted or hidden, which disposes it, so a late answer leaves it alone.
+    let done = false;
+    return new Promise<LibraryPick | undefined>(resolve => {
+        pick.onDidAccept(() => {
+            // Enter with nothing matching the filter leaves the pick open for another try.
+            if (pick.selectedItems.length === 0) return;
+            done = true;
+            resolve(pick.selectedItems[0]);
+            pick.hide();
+        });
+        pick.onDidHide(() => {
+            done = true;
+            resolve(undefined);
+            pick.dispose();
+        });
+        pick.show();
+        void coming.then(picks => {
+            if (done) return;
+            if (picks.length === 0) {
+                resolve(openFilePick);
+                pick.hide();
+                return;
+            }
+            pick.items = picks;
+            pick.busy = false;
+            pick.placeholder = "Type a title, tag or folder, or choose Open File...";
+        });
+    });
 }
 
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
-    cassette: "record-keys", auxiliary: "extensions"
+    joysticks: "game", cassette: "record-keys", auxiliary: "extensions"
 };
 
 /** Escapes Markdown in a value shown in a tooltip. */
@@ -133,6 +206,7 @@ export function details(device: Device): [string, string][] {
         else if (source?.readOnly === "file") rows.push(["Image", "a read-only file"]);
         else if (source?.readOnly === "format") rows.push(["Image", `${device.media.format}, which can only be read`]);
         else if (source?.readOnly === "cache") rows.push(["Image", "in Retrocore's cache, which saves only as another file"]);
+        else if (source?.readOnly === "library") rows.push(["Image", "in a read-only library, which saves only as another file"]);
     }
     if (device.head) {
         rows.push(["Motor", device.head.motor ? "on" : "off"]);
@@ -200,7 +274,7 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
-    constructor(private readonly state: MachineState, private readonly extension: vscode.Uri, private readonly favorites: Favorites) {
+    constructor(private readonly state: MachineState, private readonly extension: vscode.Uri, private readonly files: MachineFiles) {
         state.onDidChange(() => this.changed.fire(undefined));
     }
 
@@ -233,7 +307,7 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
 
     // The configuration the machine shown was launched with, or will be.
     private configuration(): Record<string, unknown> {
-        return (this.state.session?.configuration as Record<string, unknown> | undefined) ?? this.state.off ?? {};
+        return (this.state.session === undefined ? undefined : sessionConfiguration(this.state.session)) ?? this.state.off ?? {};
     }
 
     // Revealing a row, as bringing the views back does, needs its parent: the machine for a piece of hardware.
@@ -328,7 +402,7 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
     private machineItem(model: HardwareRow | undefined): vscode.TreeItem {
         const session = this.state.session;
         const off = session === undefined ? this.state.off : undefined;
-        const configuration = session?.configuration ?? off ?? {};
+        const configuration = (session === undefined ? undefined : sessionConfiguration(session)) ?? off ?? {};
         const name = String(configuration.name ?? "Machine");
         const paused = session !== undefined && this.state.paused.has(session.id);
         const status = off !== undefined ? "off" : paused ? "paused" : "running";
@@ -345,17 +419,16 @@ class MachineTree implements vscode.TreeDataProvider<Node> {
             ? `*${escape(name)}*, off. Cards and media changed now are there when it starts.`
             : `Launched by *${escape(name)}*, ${paused ? "stopped in the debugger" : "running"}.`);
 
-        // The heart beside it: empty when it is not a favorite, filled when it is one as saved, broken when it has
-        // changed since.
-        const mark = this.favorites.mark();
-        const favorite = mark.kept === undefined ? "" : escape(mark.kept.favorite.name);
-        tooltip.appendMarkdown(mark.state === "none"
-            ? "\n\nNot in your favorites: the empty heart saves it, with its settings, cards and disks."
-            : mark.state === "saved"
-                ? `\n\nSaved in your favorites as *${favorite}*.`
-                : `\n\nSaved in your favorites as *${favorite}*, but ${(mark.differences ?? []).join(", ")} changed since: the broken heart updates it.`);
+        // The star beside it: filled when its machine file is starred, empty when not, or when it is no machine file
+        // yet, which starring saves as one.
+        const mark = this.files.mark();
+        tooltip.appendMarkdown(mark.file === undefined
+            ? "\n\nNot a machine file: the star saves it as one, with its settings, cards and disks, and stars it."
+            : mark.starred
+                ? `\n\nStarred: the star unstars it. Its file is ${escape(mark.file.path)}.`
+                : `\n\nThe star stars it, which lists it first in Start Machine. Its file is ${escape(mark.file.path)}.`);
         item.tooltip = tooltip;
-        item.contextValue = [off !== undefined ? "machine off" : "machine", `heart-${mark.state}`].join(" ");
+        item.contextValue = [off !== undefined ? "machine off" : "machine", mark.starred ? "star-on" : "star-off"].join(" ");
         return item;
     }
 }
@@ -373,24 +446,26 @@ function switchItem(setting: HardwareSetting, row: HardwareRow): vscode.TreeItem
 
 /**
  * The Memory row: with banks, they are listed under it, each opened with a click; without, a click on it opens the
- * CPU's 64K.
+ * CPU's memory, 64K or, for the Lisa's 68000, 16M.
  */
 function memoryItem(banks: MemoryBank[]): vscode.TreeItem {
     const single = banks.length === 1;
+    const cpu = banks.find(bank => bank.name === null) ?? banks[0];
+    const space = (cpu.addressDigits ?? 4) > 4 ? "the CPU's 16M" : "the CPU's 64K";
     const item = new vscode.TreeItem("Memory", single ? vscode.TreeItemCollapsibleState.None : vscode.TreeItemCollapsibleState.Collapsed);
     item.id = "memory";
     item.iconPath = new vscode.ThemeIcon("file-binary");
-    item.description = single ? "$0000-$FFFF" : `the CPU's 64K and ${banks.length - 1} bank${banks.length === 2 ? "" : "s"}`;
+    item.description = single ? cpu.reads : `${space} and ${banks.length - 1} bank${banks.length === 2 ? "" : "s"}`;
     item.tooltip = new vscode.MarkdownString(single
-        ? "**Memory**: the CPU's 64K. Open it in Retrocore Memory to read, edit, search and freeze bytes."
-        : "**Memory**: the CPU's 64K as it maps it now, and each bank of RAM and ROM, mapped or not. Open one in "
+        ? `**Memory**: ${space}. Open it in Retrocore Memory to read, edit, search and freeze bytes.`
+        : `**Memory**: ${space} as it maps it now, and each bank of RAM and ROM, mapped or not. Open one in `
             + "Retrocore Memory to read, edit, search and freeze bytes.");
     item.contextValue = "memory";
     if (single) item.command = { command: "retrocore.memory.openReference", title: "Open in Retrocore Memory", arguments: [banks[0].memoryReference] };
     return item;
 }
 
-/** A bank under the Memory row, or the CPU's 64K: where the memory map reads and writes it now. */
+/** A bank under the Memory row, or the CPU's memory: where the memory map reads and writes it now. */
 function bankItem(bank: MemoryBank): vscode.TreeItem {
     const item = new vscode.TreeItem(bank.name === null ? "CPU" : bank.label, vscode.TreeItemCollapsibleState.None);
     item.id = `memory/${bank.name ?? "cpu"}`;
@@ -421,12 +496,33 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
+    /** Each drive's disk's history as last listed, by the drive's id, for its row's count and its gear. */
+    readonly histories = new Map<string, HistoryList>();
+
     constructor(private readonly state: MachineState, private readonly icons: (name: string) => { light: vscode.Uri; dark: vscode.Uri },
-        private readonly changes: (device: Device) => Promise<string | undefined>) {
+        private readonly changes: (device: Device) => Promise<string | undefined>,
+        private readonly listHistory: (device: Device) => Promise<HistoryList | undefined>) {
         state.onDidChange(() => this.changed.fire(undefined));
     }
 
-    getChildren(node?: Node): Node[] {
+    // A row's parent, so Show History can reveal a drive's History row.
+    getParent(node: Node): Node | undefined {
+        if ("history" in node) return { device: node.history };
+        if ("version" in node) return { history: node.device };
+        if ("damaged" in node) return { history: node.drive };
+        if ("kept" in node) return { device: node.device };
+        if (!("device" in node)) return undefined;
+        const id = node.device.id;
+        const row = group(this.state.hardware, this.state.devices).rows.find(({ devices }) => devices.some(device => device.id === id));
+        return row === undefined ? undefined : { controller: row.row, devices: row.devices };
+    }
+
+    /** Lists the histories again, as a version was added, restored, pinned or deleted. */
+    refresh(): void {
+        this.changed.fire(undefined);
+    }
+
+    getChildren(node?: Node): Node[] | Promise<Node[]> {
         if (node === undefined) {
             if (this.state.session === undefined && this.state.off === undefined) return [];
             const grouped = group(this.state.hardware, this.state.devices);
@@ -437,9 +533,11 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         }
         if ("controller" in node) return node.devices.map(device => ({ device }));
         // The disks the machine ejected come first under their drive, then its details.
-        if ("device" in node) {
+        if ("history" in node) return this.versions(node.history);
+        if ("device" in node && !("version" in node)) {
             return [
                 ...(node.device.ejected ?? []).map(kept => ({ kept, device: node.device })),
+                ...(node.device.media?.history ? [{ history: node.device }] : []),
                 ...details(node.device).map(([detail, value]) => ({ detail, value, parent: node.device.id }))
             ];
         }
@@ -449,7 +547,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
     // A changed disk's tooltip says what changed, which the host works out only when the pointer is on the row; VS Code
     // asks for it here only for a row whose tooltip was left undefined.
     async resolveTreeItem(item: vscode.TreeItem, node: Node): Promise<vscode.TreeItem> {
-        if (!("device" in node) || item.tooltip !== undefined) return item;
+        if (!("device" in node) || "version" in node || item.tooltip !== undefined) return item;
         item.tooltip = driveTooltip(node.device, await this.changes(node.device));
         return item;
     }
@@ -473,6 +571,9 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
             return item;
         }
         if ("kept" in node) return keptItem(node.kept, node.device);
+        if ("history" in node) return this.historyItem(node.history);
+        if ("version" in node) return versionItem(node.version, node.device, node.previous);
+        if ("damaged" in node) return damagedItem(node.damaged, node.drive);
         if (!("device" in node)) return new vscode.TreeItem("");
 
         // The drive's own picture with its lock as a badge, in the colour of what it is doing; the mark at the row's
@@ -489,6 +590,75 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         item.contextValue = contextWords(device, this.state.session !== undefined).join(" ");
         return item;
     }
+
+    // A drive's History row: the clock, lit while its disk keeps a history, how many versions it has, and its clock and
+    // gear inline.
+    private historyItem(device: Device): vscode.TreeItem {
+        const state = device.media?.history;
+        const item = new vscode.TreeItem("History", vscode.TreeItemCollapsibleState.Collapsed);
+        item.id = `${device.id}/history`;
+        const known = this.listed(device);
+        item.description = historyDescription(state, known?.versions.length);
+        item.iconPath = new vscode.ThemeIcon(state?.enabled === false ? "circle-slash" : "history");
+        const total = totalWords(known?.total);
+        item.tooltip = `${state?.enabled === false ? historyDescription(state) : "Versions of this disk, any of which can come back"}`
+            + (total === undefined ? "" : `\n\nThe media history holds ${total}.`);
+        item.contextValue = historyContext(state);
+        return item;
+    }
+
+    /** The versions last listed for a drive's disk, or none when they were listed for another disk in that drive. */
+    listed(device: Device): HistoryList | undefined {
+        const list = this.histories.get(device.id);
+        return list !== undefined && list.history === device.media?.history?.id ? list : undefined;
+    }
+
+    // A drive's disk's versions, newest first, as the host lists them.
+    private async versions(device: Device): Promise<Node[]> {
+        const list = await this.listHistory(device);
+        if (list === undefined) return [];
+        const had = this.histories.get(device.id);
+        this.histories.set(device.id, list);
+        // The row's count comes from the list, so the view is drawn again once it is known or has changed, and only
+        // then, so a redraw that lists the same versions again draws nothing more.
+        if (had === undefined || had.history !== list.history || had.versions.length !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
+        return historyRows(list).map(row => "version" in row ? { ...row, device } : { damaged: row.damaged, drive: device });
+    }
+}
+
+/** A version of a drive's disk whose manifest cannot be read: its time and why, with Delete alone in its menu. */
+function damagedItem(damaged: DamagedVersion, device: Device): vscode.TreeItem {
+    const item = new vscode.TreeItem(versionLabel(damaged), vscode.TreeItemCollapsibleState.None);
+    item.id = `${device.id}/history/${damaged.id}`;
+    item.description = damagedDescription;
+    item.iconPath = new vscode.ThemeIcon("error");
+    item.tooltip = damagedTooltip(damaged).join("\n");
+    item.contextValue = damagedContext;
+    return item;
+}
+
+/** A version of a drive's disk: its time, what took it and what changed, with Restore and Compare inline. */
+function versionItem(version: MediaVersion, device: Device, previous: boolean): vscode.TreeItem {
+    const item = new vscode.TreeItem(versionLabel(version), vscode.TreeItemCollapsibleState.None);
+    item.id = `${device.id}/history/${version.id}`;
+    item.description = versionDescription(version);
+    item.iconPath = new vscode.ThemeIcon(version.pinned ? "pinned" : (version.missing ?? 0) > 0 ? "warning" : "circle-small");
+    item.tooltip = versionTooltip(version).join("\n");
+    item.contextValue = versionContext(version, previous, device.media?.source?.kind === "image");
+    return item;
+}
+
+/**
+ * Asks how Send File... sends a file: as text, its line endings as CR as a terminal's RETURN sends, or as its bytes,
+ * with what the file's name suggests first. Undefined when the person cancels.
+ */
+async function sendAsText(file: string): Promise<boolean | undefined> {
+    const text = { label: "As text", description: "Line endings as CR, as a terminal sends them", text: true };
+    const raw = { label: "As bytes", description: "Every byte as it is in the file", text: false };
+    const pick = await vscode.window.showQuickPick(looksLikeText(file) ? [text, raw] : [raw, text], {
+        title: `Send ${path.basename(file)}`
+    });
+    return pick?.text;
 }
 
 /** A drive's tooltip: its name and kind, then the disk, its image, the lock and the head; with what changed, once known. */
@@ -571,7 +741,7 @@ function icon(folder: vscode.Uri, name: string, dark: boolean): vscode.Uri {
 const resumes = new Set(["continue", "next", "stepIn", "stepOut", "stepBack", "reverseContinue", "goto"]);
 
 /** Registers the Retrocore activity bar's Machine and Drives views and their actions. */
-export function registerDevices(context: vscode.ExtensionContext, basic: BasicPrograms, saved: SavedMachines, off: OffMachine, favorites: Favorites): void {
+export function registerDevices(context: vscode.ExtensionContext, basic: BasicPrograms, saved: SavedMachines, off: OffMachine, files: MachineFiles): void {
     const tree = new MachineState();
     const showBasic = (): void => {
         tree.basic = basic.summary(vscode.debug.activeDebugSession);
@@ -637,7 +807,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     };
     const showOff = (): void => {
         if (tree.session !== undefined) return;
-        tree.off = off.body === undefined ? undefined : off.target?.configuration;
+        tree.off = off.body === undefined ? undefined : off.shownConfiguration;
         void vscode.commands.executeCommand("setContext", "retrocore.machineOff", tree.off !== undefined);
         machineView.message = off.error === undefined ? undefined : `${off.name ?? "The machine"} could not be set up: ${off.error}`;
         show((off.body as Devices | undefined) ?? { devices: [] });
@@ -647,11 +817,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         await off.describe();
     };
     context.subscriptions.push(off.onDidChange(showOff));
-    // A favorite saved, updated or removed changes the heart.
-    context.subscriptions.push(favorites.onDidChange(() => tree.redraw()));
+    // A machine starred, unstarred or saved changes the star.
+    context.subscriptions.push(files.onDidChange(() => tree.redraw()));
 
-    const machineView = vscode.window.createTreeView("retrocore.machine", { treeDataProvider: new MachineTree(tree, context.extensionUri, favorites) });
-    const drives = new DriveTree(tree, driveIcons(context.globalStorageUri), device => changesOf(device));
+    const machineView = vscode.window.createTreeView("retrocore.machine", { treeDataProvider: new MachineTree(tree, context.extensionUri, files) });
+    const drives = new DriveTree(tree, driveIcons(context.globalStorageUri), device => changesOf(device), device => historyOf(device));
     const drivesView = vscode.window.createTreeView("retrocore.drives", { treeDataProvider: drives });
     context.subscriptions.push(machineView, drivesView, vscode.window.registerFileDecorationProvider(new DriveDecorations()));
 
@@ -749,24 +919,54 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const { kept, lost } = unsavedDisks(devices, last?.recovery === true);
         const machine = String(ended.configuration.name ?? "The machine");
         const recoveryId = typeof ended.configuration.recoveryId === "string" ? ended.configuration.recoveryId : undefined;
+        const machineFile = machineFileOf(ended.configuration, ended.workspaceFolder?.uri.fsPath);
+        const saveAs = "Save as Machine…";
+        // A machine file's unsaved media are copied beside it, once its session lets go of its journal; why they
+        // could not be, for a reason the person can act on, is said. With the language server turned off
+        // (retrocore.languageServer.enabled), none are.
+        if (machineFile !== undefined && vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true)) {
+            void mirrorAfterStop(machineFile, languageRequest)
+                .then(problem => problem === undefined ? undefined : vscode.window.showWarningMessage(`Retrocore: ${problem}`));
+        }
         if (kept.length + lost.length > 0) {
             const message = stoppedMessage(machine, kept, lost, unsavedTapes(devices));
-            // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go.
-            const buttons = kept.length !== 0 && recoveryId !== undefined ? ["Save All", "Review", "Discard"] : [];
-            void (lost.length === 0 ? vscode.window.showInformationMessage(message, ...buttons) : vscode.window.showWarningMessage(message, ...buttons))
-                .then(choice => recoveryId === undefined ? undefined
-                    : onKeptDisks(choice, recoveryId, machine, mediaKind(kept.length, unsavedTapes(devices, true)), ended.id));
+            // The kept disks are the off machine's now: saved there, shown in its Drives view, or let go. A recent quick
+            // start can be kept from here too, as Save as Machine... keeps it.
+            const showNotice = (quickStart: boolean): void => {
+                const buttons = [...kept.length !== 0 && recoveryId !== undefined ? ["Save All", "Review", "Discard"] : [], ...quickStart ? [saveAs] : []];
+                void (lost.length === 0 ? vscode.window.showInformationMessage(message, ...buttons) : vscode.window.showWarningMessage(message, ...buttons))
+                    .then(choice => choice === saveAs ? vscode.commands.executeCommand("retrocore.machines.saveAs", machineFile)
+                        : recoveryId === undefined ? undefined
+                            : onKeptDisks(choice, recoveryId, machine, mediaKind(kept.length, unsavedTapes(devices, true)), ended.id, machineFile));
+            };
+            if (machineFile === undefined) showNotice(false);
+            else void listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)),
+                () => false).then(showNotice);
         }
         const active = vscode.debug.activeDebugSession;
         void refresh(active?.id === ended.id ? undefined : active);
     }));
+
+    // A recovery decision's answer, its problem said: why the machine's unsaved media were not copied beside it.
+    const said = <T extends { problem?: string }>(answer: T): T => {
+        if (answer.problem !== undefined) void vscode.window.showWarningMessage(`Retrocore: ${answer.problem}`);
+        return answer;
+    };
+    // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
+    // a recent quick start, whose folder is in local data, out of the person's sight.
+    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape"): Promise<string | undefined> => {
+        // A relative one, a launch's with no folder to be of, has no folder of its own to start in.
+        if (machineFile === undefined || !path.isAbsolute(machineFile)) return undefined;
+        const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
+        return quick ? undefined : mediaFolder(machineFile, medium);
+    };
 
     // What a person chose for a machine's kept disks, from its stop notice or its crash notice. Save All saves each
     // through the off machine, asking only as Save does; Review shows them in the Drives view; Discard asks once, as
     // nothing can put them back. It asks about the disks the journal keeps now, as the machine may have run again
     // since the notice, and asks again if it keeps others by the time the answer comes. What they are is what the
     // notice called them: disks, tapes, or disks and tapes.
-    const onKeptDisks = async (choice: string | undefined, recoveryId: string, machine: string, what: string, ended?: string): Promise<void> => {
+    const onKeptDisks = async (choice: string | undefined, recoveryId: string, machine: string, what: string, ended?: string, machineFile?: string): Promise<void> => {
         if (choice === undefined) return;
         if (choice === "Discard") {
             try {
@@ -774,8 +974,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     async () => (await languageRequest<{ journals: { disks: string[]; tapes?: number; revision: string }[] }>(
                         "retrocore/recovery/list", { id: recoveryId })).journals[0],
                     async (disks, tapes) => await ask(discardKeptQuestion(machine, disks, tapes)) === "Discard",
-                    async revision => await languageRequest<{ outcome?: string }>("retrocore/recovery/resolve",
-                        { id: recoveryId, action: "discard", revision }));
+                    async revision => said(await languageRequest<{ outcome?: string; problem?: string }>("retrocore/recovery/resolve",
+                        { id: recoveryId, action: "discard", revision })));
                 if (outcome === "kept") return;
                 if (outcome === "none") void vscode.window.showInformationMessage(`Retrocore: ${machine} keeps no ${what} to discard now, or is running.`);
             } catch (error) {
@@ -784,7 +984,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             if (off.recoveryId === recoveryId) await off.describe();
             return;
         }
-        if (!await off.showRecovery(recoveryId)) {
+        if (!await off.showRecovery(recoveryId, machineFile)) {
             void vscode.window.showInformationMessage(`Retrocore: start ${machine} to see the ${what} it kept.`);
             return;
         }
@@ -813,7 +1013,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // keeps them for the machine's next launch, Review shows them too, and Discard lets them go. A journal of another
     // workspace's machine is that workspace's to offer.
     const offerRecovery = async (): Promise<void> => {
-        let journals: { id: string; name?: string | null; kept?: string | null; disks: string[]; tapes?: number }[] | undefined;
+        let journals: { id: string; name?: string | null; machineFile?: string | null; kept?: string | null; disks: string[]; tapes?: number }[] | undefined;
         // The language server may still be starting, so a failed look is tried again a few times before giving up
         // until the next start; nothing is marked, so the journals are offered then.
         for (let tries = 0; journals === undefined; tries++) {
@@ -825,9 +1025,13 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             }
         }
         for (const journal of journals) {
+            // A machine file's journal is offered by its file, whichever workspace launched it; another by the launch
+            // configuration or setup of this workspace it was made for.
+            const machineFile = journal.machineFile ?? undefined;
             const owner = saved.recoveryOf(journal.id);
-            if (owner === undefined) continue;
-            const machine = journal.name ?? (owner.target === undefined ? owner.name : `${owner.name} · ${owner.target}`);
+            if (owner === undefined && (machineFile === undefined || !off.launchesWith(journal.id, machineFile))) continue;
+            const machine = journal.name ?? (owner === undefined ? path.basename(machineFile ?? "").replace(/\.machine\.retrocore$/i, "")
+                : owner.target === undefined ? owner.name : `${owner.name} · ${owner.target}`);
             const what = mediaKind(journal.disks.length, journal.tapes ?? 0);
             void vscode.window.showWarningMessage(crashedMessage(machine, journal.disks, journal.kept ?? undefined, undefined, journal.tapes ?? 0),
                 "Recover", "Review", "Discard")
@@ -835,19 +1039,19 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     if (choice === undefined) return;
                     // A machine that launches with another recovery id now would never put these disks back, so they
                     // stay offered rather than being marked recovered; Discard still lets them go.
-                    if (choice !== "Discard" && !off.launchesWith(journal.id)) {
+                    if (choice !== "Discard" && !off.launchesWith(journal.id, machineFile)) {
                         void vscode.window.showWarningMessage(`Retrocore: ${machine} now launches with another recovery id, `
                             + `so its next launch cannot put these ${what} back. They stay offered; Discard lets them go.`);
                         return;
                     }
                     // Review marks the disks recovered only once they can be shown, so they are offered again if not.
-                    if (choice === "Review" && !await off.showRecovery(journal.id)) {
+                    if (choice === "Review" && !await off.showRecovery(journal.id, machineFile)) {
                         void vscode.window.showInformationMessage(`Retrocore: start ${machine} to see the ${what} it kept.`);
                         return;
                     }
                     if (choice !== "Discard") {
                         try {
-                            await languageRequest("retrocore/recovery/resolve", { id: journal.id, action: "recover" });
+                            said(await languageRequest<{ problem?: string }>("retrocore/recovery/resolve", { id: journal.id, action: "recover" }));
                         } catch (error) {
                             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
                             return;
@@ -857,7 +1061,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         void vscode.window.showInformationMessage(`Retrocore: ${machine}'s next launch puts back the ${what} it kept, still changed.`);
                         return;
                     }
-                    await onKeptDisks(choice, journal.id, machine, what);
+                    await onKeptDisks(choice, journal.id, machine, what, undefined, machineFile);
                 });
         }
     };
@@ -876,7 +1080,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         still: () => still(session),
         show,
         devices: () => sessionDevices.get(session.id)?.devices ?? (tree.session?.id === session.id ? tree.devices : []),
-        undoes: true
+        undoes: true,
+        history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>,
+        machineFile: machineFileOf(session.configuration, session.workspaceFolder?.uri.fsPath)
     });
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
     // or, for a stopped machine's kept disks saved from its notice, while it is still the one shown. Its views follow
@@ -888,7 +1094,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             still: () => (alongside || vscode.debug.activeDebugSession?.type !== "retrocore") && (off.recoveryId ?? off.name) === shown,
             show: () => undefined,
             devices: () => off.devices,
-            undoes: false
+            undoes: false,
+            history: async args => await off.history({ settings: historySettings(), ...args }),
+            // Its own, or its launch configuration's or project target's, resolved against the launch's folder.
+            machineFile: off.filePath()
         };
     };
     // The machine the views show: the active session's, or the off one.
@@ -964,6 +1173,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 case "conflict": {
                     // An image changed on disk since the disk was read can also be read again in its place.
                     const own = body.baseline && body.current && current.ejected === undefined && typeof current.path !== "string"
+                        && current.action !== "saveVersion"
                         && device?.operations.includes("insert") === true;
                     const question = conflictQuestion(body.path ? path.basename(body.path) : file, name, body.baseline, body.current, undefined, medium);
                     const choice = await ask(own ? { ...question, buttons: [...question.buttons, "Revert to Image"] } : question);
@@ -972,6 +1182,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         continue;
                     }
                     if (choice === "Revert to Image") return revert(on, id, generation);
+                    if (current.action === "saveVersion") return choice === "Save As..." && await saveVersionAs(on, id, String(current.version));
                     return choice === "Save As..." && await saveAsNew(on, id, generation, current);
                 }
                 case "losses": {
@@ -983,6 +1194,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         current = { ...current, acceptLosses: true, generation };
                         continue;
                     }
+                    if (current.action === "saveVersion") {
+                        return offered !== undefined && choice === `Save as ${offered.toUpperCase()}...` && await saveVersionAs(on, id, String(current.version), offered);
+                    }
                     return offered !== undefined && choice === `Save as ${offered.toUpperCase()}...` && await saveAsNew(on, id, generation, current, offered);
                 }
                 case "readOnly": {
@@ -993,6 +1207,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         current = { ...current, makeWritable: true, generation };
                         continue;
                     }
+                    if (current.action === "saveVersion") return choice === "Save As..." && await saveVersionAs(on, id, String(current.version));
                     return choice === "Save As..." && await saveAsNew(on, id, generation, current);
                 }
                 // A disk let go of, or replaced by Undo or Insert Again while changed, can be put back.
@@ -1000,6 +1215,18 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 case "undone":
                 case "inserted":
                     if (body.undo) offerUndo(on, id, body.undo, discardedMessage(name, labels.get(id) ?? file));
+                    return true;
+                // A restore keeps the disk it replaced in the history, and for Undo.
+                case "restored":
+                    drives.refresh();
+                    if (body.undo) offerUndo(on, id, body.undo, `Restored the ${medium} in ${name} to an earlier version.`);
+                    else vscode.window.setStatusBarMessage(`$(history) Restored the ${medium} in ${name} to an earlier version`, 5000);
+                    return true;
+                case "pinned":
+                case "deleted":
+                case "history":
+                case "cleared":
+                    drives.refresh();
                     return true;
                 default:
                     return true;
@@ -1012,6 +1239,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             : args.action === "record" ? `recording a new tape in ${name}`
             : args.action === "undo" ? `putting back the ${medium} ${name} had`
             : args.action === "insertAgain" ? `putting the ejected disk back in ${name}`
+            : args.action === "restoreVersion" ? `restoring an earlier version in ${name}`
             : args.action === "removeCard" ? `removing the card ${name} is on`
             : `ejecting it from ${name}`;
     // What a drive's disk changed against its image, which the host works out on request; undefined when it cannot.
@@ -1063,15 +1291,34 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // Record offers the formats the deck saves its tapes as, or, on a deck that writes the recording itself, the ones
     // it takes. An Atari's .xex goes in but is not written.
     const recordFilters = (device: Device): Record<string, string[]> =>
-        ({ [`${device.name} images`]: device.saveFormats?.length ? device.saveFormats : device.formats });
+        ({ [`${device.name} images`]: device.recordFormats?.length ? device.recordFormats : device.saveFormats?.length ? device.saveFormats : device.formats });
 
+    // Insert offers the libraries' images the drive takes and a catalog machine runs, found by title, tag or folder,
+    // beside the open dialog. The pick shows at once, with Open File... in it, while the libraries are read; the open
+    // dialog opens instead when no library has an image, or there is no language server to ask.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
-        const formats = insertFormats(node.device, (tree.session?.configuration ?? tree.off)?.machine);
+        const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
+        const formats = insertFormats(node.device, configuration?.machine);
+        const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
+        const picked = await pickFromLibraries(`Insert in ${node.device.name}`, libraryPicksFor(formats, machine));
+        if (picked === undefined) return;
+        if (picked.file !== undefined) {
+            await act(node, "insert", { path: picked.file });
+            return;
+        }
         const file = (await vscode.window.showOpenDialog({
             title: `Insert in ${node.device.name}`, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
         }))?.[0];
         if (file) await act(node, "insert", { path: file.fsPath });
+    }));
+    // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insertFolder", async (node?: Node) => {
+        if (node === undefined || !("device" in node)) return;
+        const folder = (await vscode.window.showOpenDialog({
+            title: `Insert a folder in ${node.device.name}`, canSelectMany: false, canSelectFiles: false, canSelectFolders: true
+        }))?.[0];
+        if (folder) await act(node, "insert", { path: folder.fsPath });
     }));
     // A Datasette's keys, pressed on the tape in it. RECORD with none in it puts in a blank tape, which is saved later
     // with Save As, as a changed disk is.
@@ -1084,10 +1331,25 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const output = isOutput(node.device);
         const title = output ? `Send what ${node.device.name} gets to` : `Record from ${node.device.name} to`;
         const filters = output ? { [`${node.device.name} output`]: node.device.saveFormats ?? [] } : recordFilters(node.device);
-        const file = await vscode.window.showSaveDialog({ title, filters });
+        // A recording starts in the machine's Tapes folder.
+        const folder = output || mediumOf(node.device) !== "tape" ? undefined : await ownFolder(targetNow()?.machineFile, "tape");
+        const file = await inMediaFolder(folder,
+            async () => await vscode.window.showSaveDialog({ title, filters, defaultUri: folder === undefined ? undefined : vscode.Uri.file(folder) }),
+            answer => answer?.fsPath);
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
+    // Send File... sends a file into a serial port, as the line's far end would, at the port's rate: a text file with
+    // its line endings as CR, or any other as its bytes, as the person picks. Stop Sending forgets what waits.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.sendFile", async (node?: Node) => {
+        if (node === undefined || !("device" in node)) return;
+        const name = node.device.name;
+        const file = (await vscode.window.showOpenDialog({ title: `Send to ${name}`, canSelectMany: false }))?.[0];
+        if (file === undefined) return;
+        const asText = await sendAsText(file.fsPath);
+        if (asText !== undefined) await act(node, "send", { path: file.fsPath, asText });
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.stopSending", (node?: Node) => act(node, "stopSending")));
     // The lock: Lock and Unlock in the menu, and the row's toggle, which shows the lock as it is.
     const lock = (node?: Node): Promise<void> => act(node, "writeProtect", { writeProtected: true });
     const unlock = (node?: Node): Promise<void> => act(node, "writeProtect", { writeProtected: false });
@@ -1129,11 +1391,13 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         kept?: KeptDisk): Promise<boolean> => {
         if (!device.media && kept === undefined) return false;
         const own = kept?.label ?? device.media?.source?.path ?? device.media?.label ?? "";
-        const file = await vscode.window.showSaveDialog({
+        // A machine file's Save As starts in its Disks or Tapes folder.
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
             title: kept === undefined ? `Save the ${mediumOf(device)} in ${device.name} as` : `Save the disk ejected from ${device.name} as`,
-            defaultUri: vscode.Uri.file(format === undefined ? own : path.join(path.dirname(own), `${path.parse(own).name}.${format}`)),
+            defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
-        });
+        }), answer => answer?.fsPath);
         if (file === undefined || (on !== undefined && !on.still())) return false;
         const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
         const args: Record<string, unknown> = kept !== undefined
@@ -1154,6 +1418,206 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }
         return device !== undefined && await saveAs(on, device, generation, format, kept);
     };
+    // The media history's settings, as the launch and each history request carry them.
+    const historySettings = (): { enabled: boolean; size: number } => {
+        const media = vscode.workspace.getConfiguration("retrocore.media.history");
+        return { enabled: media.get<boolean>("enabled", true), size: media.get<number>("size", 1024) };
+    };
+    // A drive's disk's versions, from the machine the views show.
+    const historyOf = async (device: Device): Promise<HistoryList | undefined> => {
+        const on = targetNow();
+        if (on === undefined) return undefined;
+        try {
+            return await on.history({ id: device.id }) as unknown as HistoryList;
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+            return undefined;
+        }
+    };
+    // The whole history's own requests, with no drive: its size, and clearing all of it.
+    const historyAll = async (args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const on = targetNow();
+        return on !== undefined
+            ? await on.history(args)
+            : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: { settings: historySettings(), ...args } });
+    };
+    // A version written to another image: Save As... from its menu, or from a question about writing it over the image.
+    const saveVersionAs = async (on: Target | undefined, id: string, version: string, format?: string, suggested?: string): Promise<boolean> => {
+        const device = on?.devices().find(candidate => candidate.id === id) ?? tree.devices.find(candidate => candidate.id === id);
+        if (device === undefined) return false;
+        const own = suggested ?? device.media?.source?.path ?? device.media?.label ?? "";
+        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
+            title: `Save this version of the ${mediumOf(device)} in ${device.name} as`,
+            defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
+            filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
+        }), answer => answer?.fsPath);
+        if (file === undefined || (on !== undefined && !on.still())) return false;
+        const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
+        const args: Record<string, unknown> = { id, action: "saveVersion", version, path: file.fsPath };
+        const saving = chosen === undefined ? args : { ...args, overwrite: { sha256: chosen } };
+        return on === undefined ? send("device", saving) : sendTo(on, "device", saving);
+    };
+    // A version's own action, through media's answers.
+    const onVersion = async (node: Node | undefined, args: Record<string, unknown>): Promise<void> => {
+        if (node === undefined || !("version" in node)) return;
+        await send("device", { id: node.device.id, version: node.version.id, ...args });
+    };
+    // Compare opens a read-only document listing what differs, by track, block or byte.
+    const compare = async (node: Node | undefined, other: "disk" | "previous"): Promise<void> => {
+        const on = targetNow();
+        if (node === undefined || !("version" in node) || on === undefined) return;
+        try {
+            const body = await on.history({ id: node.device.id, compare: { version: node.version.id, with: other } });
+            const document = await vscode.workspace.openTextDocument({ content: String(body.text ?? ""), language: "plaintext" });
+            await vscode.window.showTextDocument(document, { preview: true });
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.restore", (node?: Node) => onVersion(node, { action: "restoreVersion" })));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.restoreImage", async (node?: Node) => {
+        if (node === undefined || !("version" in node)) return;
+        const file = path.basename(node.device.media?.source?.path ?? node.device.media?.label ?? "its image");
+        const write = "Restore to Image";
+        const choice = await vscode.window.showWarningMessage(`Write the ${versionLabel(node.version)} version over ${file}?`,
+            { modal: true, detail: "The image as it is now is kept as a backup, and the disk in the drive stays as it is, changed against the image." }, write);
+        if (choice === write) await onVersion(node, { action: "saveVersion" });
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.saveAs", async (node?: Node) => {
+        if (node !== undefined && "version" in node) await saveVersionAs(targetNow(), node.device.id, node.version.id);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.compareDisk", (node?: Node) => compare(node, "disk")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.comparePrevious", (node?: Node) => compare(node, "previous")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.pin", (node?: Node) => onVersion(node, { action: "pinVersion", pinned: true })));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.unpin", (node?: Node) => onVersion(node, { action: "pinVersion", pinned: false })));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.label", async (node?: Node) => {
+        if (node === undefined || !("version" in node)) return;
+        const label = await vscode.window.showInputBox({
+            title: "Label this version", value: node.version.label ?? "", prompt: "Such as before FORMAT; leave it empty to remove the label."
+        });
+        if (label !== undefined) await onVersion(node, { action: "pinVersion", label: label.trim() });
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.version.delete", async (node?: Node) => {
+        if (node === undefined) return;
+        const remove = "Delete";
+        if ("damaged" in node) {
+            const choice = await vscode.window.showWarningMessage(`Delete the damaged ${versionLabel(node.damaged)} version from the history?`, { modal: true }, remove);
+            if (choice === remove) await send("device", { id: node.drive.id, version: node.damaged.id, action: "deleteVersion" });
+            return;
+        }
+        if (!("version" in node)) return;
+        const choice = await vscode.window.showWarningMessage(`Delete the ${versionLabel(node.version)} version from the history?`, { modal: true }, remove);
+        if (choice === remove) await onVersion(node, { action: "deleteVersion" });
+    }));
+    // A disk's own history: off (asking whether to keep or clear what it has), on, or following the setting.
+    const diskHistory = async (device: Device, enabled: boolean | null): Promise<void> => {
+        let clear = false;
+        if (enabled === false) {
+            const keep = "Keep Versions";
+            const drop = "Clear Versions";
+            const choice = await vscode.window.showWarningMessage(`Turn off the history of ${path.basename(device.media?.label ?? device.name)}?`,
+                { modal: true, detail: "Its versions already there can be kept or cleared. The recovery journal still keeps the disk." }, keep, drop);
+            if (choice === undefined) return;
+            clear = choice === drop;
+        }
+        await send("device", { id: device.id, action: "history", enabled, clear });
+    };
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historyOff", async (node?: Node) => {
+        if (node !== undefined && "history" in node) await diskHistory(node.history, false);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historyOn", async (node?: Node) => {
+        if (node !== undefined && "history" in node) await diskHistory(node.history, true);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historySettings", async (node?: Node) => {
+        if (node === undefined || !("history" in node)) return;
+        const device = node.history;
+        const list = drives.listed(device) ?? await historyOf(device);
+        if (list === undefined) return;
+        const disk = path.basename(device.media?.label ?? device.name);
+        const choice = await vscode.window.showQuickPick(historyChoices(list, historySettings().enabled), { title: `History of ${disk}` });
+        switch (choice?.action) {
+            case "off": await diskHistory(device, false); break;
+            case "on": await diskHistory(device, true); break;
+            case "follow": await diskHistory(device, null); break;
+            case "clear": {
+                const remove = "Clear";
+                const answer = await vscode.window.showWarningMessage(`Clear all ${list.versions.length} versions of ${disk} from the history?`, { modal: true }, remove);
+                if (answer === remove) await send("device", { id: device.id, action: "clearHistory" });
+                break;
+            }
+            case "settings": await vscode.commands.executeCommand("workbench.action.openSettings", "retrocore.media"); break;
+        }
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.history", async (node?: Node) => {
+        if (node === undefined || !("device" in node)) return;
+        await drivesView.reveal({ history: node.device }, { expand: true, focus: true }).then(undefined, () => undefined);
+    }));
+    // A launch that built its disk afresh while the last run's had changes, which the history keeps as rebuilt: Save
+    // Disk As... writes that version to an image, beside the source it was built from; Show reveals its drive's History.
+    context.subscriptions.push(vscode.debug.onDidReceiveDebugSessionCustomEvent(event => {
+        if (event.event !== "retro/rebuilt" || event.session.type !== "retrocore") return;
+        const rebuilt = event.body as RebuiltDisk;
+        const session = event.session;
+        void vscode.window.showInformationMessage(rebuiltMessage(rebuilt), ...rebuiltButtons).then(async choice => {
+            if (choice === undefined || !still(session)) return;
+            const on = onSession(session);
+            const device = on.devices().find(candidate => candidate.id === rebuilt.id);
+            if (device === undefined) return;
+            if (choice === "Save Disk As...") await saveVersionAs(on, rebuilt.id, rebuilt.version, undefined, rebuiltSavePath(rebuilt, device.saveFormats));
+            else await vscode.commands.executeCommand("retrocore.device.history", { device });
+        });
+    }));
+    // The media history for all media: the clock in the Drives view's title, written at the scope its value comes from;
+    // turning it off asks once whether to keep or clear the versions already there.
+    const mediaHistory = async (enabled: boolean): Promise<void> => {
+        const setting = vscode.workspace.getConfiguration("retrocore.media.history");
+        if (!enabled) {
+            const keep = "Keep Versions";
+            const drop = "Clear Versions";
+            const choice = await vscode.window.showWarningMessage("Turn off the media history?",
+                { modal: true, detail: "The versions already there can be kept or cleared. The recovery journal still keeps changed disks, and a save still keeps one backup." },
+                keep, drop);
+            if (choice === undefined) return;
+            if (choice === drop) await historyAll({ clearAll: true, settings: { enabled: false } });
+        }
+        const inspected = setting.inspect<boolean>("enabled");
+        const scope = inspected?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.WorkspaceFolder
+            : inspected?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await setting.update("enabled", enabled, scope);
+    };
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.toggle", () => mediaHistory(false)));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.toggleOn", () => mediaHistory(true)));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.turnOff", () => mediaHistory(false)));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.turnOn", () => mediaHistory(true)));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.settings",
+        () => vscode.commands.executeCommand("workbench.action.openSettings", "retrocore.media")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.clear", async () => {
+        let size = "";
+        try {
+            const body = await historyAll({});
+            const total = totalWords(body.total as HistoryList["total"]);
+            if (total !== undefined) size = ` It holds ${total}.`;
+        } catch {
+            // Its size is only said when known.
+        }
+        const remove = "Clear";
+        const choice = await vscode.window.showWarningMessage(`Clear the history of every disk and tape?${size}`, { modal: true }, remove);
+        if (choice !== remove) return;
+        try {
+            await historyAll({ clearAll: true });
+            drives.refresh();
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }));
+    // A change of the settings applies to the running machine at once.
+    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
+        if (!event.affectsConfiguration("retrocore.media.history")) return;
+        const session = vscode.debug.activeDebugSession;
+        if (session?.type === "retrocore") void Promise.resolve(session.customRequest("retro/mediaHistory", { settings: historySettings() })).catch(() => undefined);
+        void refresh(session);
+    }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.saveAs", async (node?: Node) => {
         if (node !== undefined && "device" in node) await saveAs(targetNow(), node.device);
     }));
@@ -1172,7 +1636,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.hardware.addCard", async (node?: Node) => {
         if (node === undefined || !("hardware" in node)) return;
-        const machine = (tree.session?.configuration ?? tree.off)?.machine as string | undefined;
+        const machine = (tree.session === undefined ? tree.off : sessionConfiguration(tree.session))?.machine as string | undefined;
         const card = await vscode.window.showQuickPick(cardsFor(node.hardware.id, machine),
             { title: `Add a card to ${node.hardware.name}` });
         if (card) await change(node, card.args);
@@ -1190,14 +1654,21 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.refresh", () => refresh(vscode.debug.activeDebugSession)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.boot", () => off.boot()));
-    // Switch Machine… picks the off machine, or takes it given, as the tests and favorites do.
+    // Switch Machine… picks the off machine, or takes it given, as the tests do.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.switch", async (given?: unknown) => {
         // The machine row's button passes its row; only the tests give a machine.
         const target = typeof given === "object" && given !== null && "configuration" in given && "source" in given ? given as OffTarget : undefined;
-        const picked = target === undefined ? await off.pick(favoriteChoices()) : { target };
+        let picked: { target: OffTarget } | undefined = target === undefined ? undefined : { target };
+        if (picked === undefined) {
+            // The machine files are offered when they can be listed; the catalog always is.
+            const list = await listMachines().catch(() => undefined);
+            const every = list === undefined ? [] : [...list.dataFolders.flatMap(data => data.machines), ...list.files, ...list.recent];
+            picked = await off.pick(every.filter(entry => entry.starred === true && entry.problem === undefined),
+                (list?.recent ?? []).filter(entry => entry.starred !== true && entry.problem === undefined).slice(0, 5));
+        }
         if (picked === undefined) return;
         stale = false;
-        await off.select(picked.target, picked.machineState);
+        await off.select(picked.target);
     }));
     // A value for one of the machine's settings, from a quick pick.
     const pickSetting = async (choice: MachineChoice, configuration: Record<string, unknown>, title: string, placeHolder: string):
@@ -1218,13 +1689,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // what is only in its memory is lost. The session stops, the ROM is set as it would be while off, keeping its
     // tape (and disks, where the new ROM has drives), and it starts again as it was started.
     const changeRunningRom = async (session: vscode.DebugSession, choice: MachineChoice, value: string | number | boolean, confirmed: boolean): Promise<void> => {
-        const configuration = session.configuration as Record<string, unknown>;
+        const configuration = sessionConfiguration(session);
         // The machine its start noted, which becomes the off one once it stops; with another started since, the
         // setting would go to that one, so nothing is stopped. What the new ROM cannot run is refused first too.
-        const matches = (): boolean => {
-            const shown = off.target?.configuration;
-            return shown?.name === configuration.name && shown?.recoveryId === configuration.recoveryId;
-        };
+        const matches = (): boolean => off.name === configuration.name && off.recoveryId === configuration.recoveryId;
         if (!matches()) throw new Error(`${session.name} is not the machine started last, so its ROM can be changed only once it stops.`);
         const refused = off.refusal(choice.option, value);
         if (refused !== undefined) throw new Error(refused);
@@ -1263,7 +1731,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             try {
                 const session = tree.session;
                 if (session !== undefined && option === "rom") {
-                    const configuration = session.configuration as Record<string, unknown>;
+                    const configuration = sessionConfiguration(session);
                     const choice = catalogMachine(configuration)?.choices.find(candidate => candidate.option === option);
                     if (choice === undefined) return;
                     const value = given ?? await pickSetting(choice, configuration, `${session.name}: ${choice.label}`,
@@ -1300,7 +1768,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // The drive rows as the Drives view draws them, for the tests: each drive's name, summary, menu words, icon file,
     // the mark at its end and its tooltip.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.driveRows", () => Promise.all(
-        drives.getChildren().flatMap(node => "controller" in node ? drives.getChildren(node) : [node])
+        (drives.getChildren() as Node[]).flatMap(node => "controller" in node ? drives.getChildren(node) as Node[] : [node])
             .filter(node => "device" in node)
             .map(async node => {
                 // As hovering would, a tooltip left for hover is worked out.
@@ -1312,9 +1780,22 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip
                 };
             }))));
+    // A drive's History rows as the view draws them, listed afresh, with the history's id, for the tests.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historyRows", async (id: string) => {
+        const device = tree.devices.find(candidate => candidate.id === id);
+        if (device === undefined) return undefined;
+        const rows = await drives.getChildren({ history: device });
+        return {
+            history: device.media?.history?.id,
+            rows: rows.map(node => {
+                const item = drives.getTreeItem(node);
+                return { id: item.id, label: item.label, description: item.description, contextValue: item.contextValue, tooltip: item.tooltip };
+            })
+        };
+    }));
     // The Memory rows' labels, descriptions and the references they open, for the tests.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machine.memoryRows", () => {
-        const provider = new MachineTree(tree, context.extensionUri, favorites);
+        const provider = new MachineTree(tree, context.extensionUri, files);
         const memory = provider.getChildren().find(node => "memory" in node);
         if (memory === undefined) return [];
         return [memory, ...provider.getChildren(memory)].map(node => {

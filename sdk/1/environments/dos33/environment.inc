@@ -3,17 +3,17 @@
 ;;
 ;; A project includes it as <environment.inc>. The build writes a DOS 3.3 disk with HELLO, the program as a B file
 ;; named for the project, and the target's files; HELLO BRUNs the program, or BLOADs it and CALLs its entry. The
-;; program has the Monitor's routines, which the Apple II's <machine.inc> names, and DOS 3.3, through the vectors DOS
-;; keeps at $03D0. DOS watches what the Monitor's <CharacterOut> writes: a line that starts with <DOS_COMMAND>, Ctrl-D,
-;; is a command for it, such as BLOAD, which DOS carries out before <CharacterOut> returns. DOS is in the output hook
-;; only until the program sets its own, as the Monitor's <SetScreen> does, so a program gives DOS its commands before
-;; that, or puts DOS back in the hooks with <HookDosJump>.
+;; program has the Monitor routines from the Apple II's <machine.inc at doc:../../machines/apple2/machine.inc> and
+;; DOS 3.3 through the vectors at $03D0. DOS watches what <Monitor:CharacterOut> writes: a line that starts with
+;; <DOS_COMMAND> (Ctrl-D) is a command, such as BLOAD, which DOS carries out before the output call returns. DOS
+;; is in the output hook only until the program sets its own, as <Monitor:SetScreen> does. Give DOS its commands
+;; before that, or put DOS back in the hooks with <HookDosJump>.
 
 .assert .defined(RC_ENV_DOS33), "environment.inc for dos33 is for targets whose environment is dos33."
+.include <ascii.inc>
 
-;; The character that starts a line DOS takes as a command, Ctrl-D with its high bit set, as <CharacterOut> takes
-;; characters.
-DOS_COMMAND = $84
+;; The character that starts a DOS command line: Ctrl-D with its high bit set, as <Monitor:CharacterOut> expects.
+DOS_COMMAND = Ascii::EOT | $80
 
 ; DOS's vector in page 3.
 

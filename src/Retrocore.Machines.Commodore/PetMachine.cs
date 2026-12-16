@@ -46,6 +46,7 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
         // The 2001's board shows snow; the later boards do not.
         Bus.Video.Snow = model == PetModel.Pet2001;
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        Bus.Pia1.CycleCount = Bus.Pia2.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
 
         _disks = [];
@@ -181,17 +182,6 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The duration is negative.</exception>
-    public void Run(TimeSpan duration)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
-        Run((ulong)(duration.Ticks / (TimeSpan.TicksPerSecond / PetTiming.CpuHertz)));
-    }
-
-    /// <summary>
     ///  Finishes the current instruction, or runs one, within a cycle limit.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>
@@ -207,20 +197,24 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = Processor.CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = Processor.CycleCount - start
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = StepStop.InstructionRetired,
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <summary>
@@ -242,10 +236,10 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
 
     /// <inheritdoc/>
-    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
 
     /// <inheritdoc/>
-    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+    int IMachine.MemoryArea(uint address) => (int)Bus.Area((ushort)address);
 
     /// <inheritdoc/>
     MemoryKind IMachine.AreaKind(int area) => Kind((PetMemoryArea)area);
@@ -301,13 +295,13 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     int? IKeyboard.Pending => Keyboard.Pending;
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.Area((ushort)address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Bus.Area((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is PetMemoryArea pet ? Kind(pet) : MemoryKind.None;
@@ -316,7 +310,7 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     bool IMemoryInspection.IsVideo(Enum area) => area is PetMemoryArea.VideoRam;
 
     /// <inheritdoc/>
-    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is PetMemoryArea.Ram or PetMemoryArea.VideoRam;
+    bool IMemoryInspection.CanPoke(uint address) => Bus.Area((ushort)address) is PetMemoryArea.Ram or PetMemoryArea.VideoRam;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -324,15 +318,15 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     ///   Video RAM is written directly, so the poke makes no snow on the screen as the CPU's write would.
     ///  </para>
     /// </remarks>
-    void IMemoryInspection.Poke(ushort address, byte value)
+    void IMemoryInspection.Poke(uint address, byte value)
     {
-        switch (Bus.Area(address))
+        switch (Bus.Area((ushort)address))
         {
             case PetMemoryArea.Ram:
-                Bus.Write(address, value);
+                Bus.Write((ushort)address, value);
                 break;
             case PetMemoryArea.VideoRam:
-                Bus.VideoRam[address & 0x3FF] = value;
+                Bus.VideoRam[(int)(address & 0x3FF)] = value;
                 break;
             default:
                 throw new ArgumentException($"${address:X4} is not RAM.");

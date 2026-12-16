@@ -1,0 +1,265 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Isa;
+
+namespace Retrocore.Assembler;
+
+// Instructions of a set whose opcodes are 16-bit words given as bit patterns, as the 68000's are: operands go into
+// the opcode word's bits and into extension words the set's codec parses and encodes.
+internal static partial class AssemblyCompiler
+{
+    private const int OpcodeWordSize = 2;
+
+    /// <summary>
+    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    /// </summary>
+    /// <param name="codes">A set with opcode patterns.</param>
+    /// <param name="matcher">The set's operand syntax.</param>
+    /// <param name="statement">The instruction, whose <see cref="LayoutStatement.Form"/> is set.</param>
+    private static void ClassifyPattern(InstructionSet codes, OperandFormMatcher matcher, ref LayoutStatement statement)
+    {
+        // SP is A7, and forms that take an address register by number write it as A{}.
+        statement.EncodingOperand = StackPointerAsA7(statement.EncodingOperand);
+        statement.Form = TryMatchPattern(codes, matcher, statement.Mnemonic, statement.EncodingOperand, out int form, out _)
+            ? (ushort)form
+            : OperandFormMatcher.NoForm;
+    }
+
+    /// <summary>
+    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    /// </summary>
+    /// <param name="codes">A set with opcode patterns.</param>
+    /// <param name="matcher">The set's operand syntax.</param>
+    /// <param name="mnemonic">The mnemonic.</param>
+    /// <param name="operand">The compact operand.</param>
+    /// <param name="form">Receives the form.</param>
+    /// <param name="error">Receives the codec's diagnostic for the first form whose syntax matched, if any.</param>
+    /// <returns>Whether a form matched.</returns>
+    private static bool TryMatchPattern(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int mnemonic,
+        ReadOnlyMemory<char> operand,
+        out int form,
+        out string? error)
+    {
+        error = null;
+        Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
+        for (form = 0; form < codes.Forms.Count; form++)
+        {
+            if (!codes.TryGet(mnemonic, form, out int encoding)) { continue; }
+            OperandForm candidate = codes.Forms[form];
+            if (!PatternHoles(matcher, operand, candidate, holes)) { continue; }
+            bool parsed = true;
+            for (int field = 0; field < candidate.FieldCount && parsed; field++)
+            {
+                if (candidate.Field(field) != OperandFieldKind.Extended) { continue; }
+                parsed = Codec(codes).TryParse(
+                    codes.ExtendedFieldClass(encoding, field),
+                    holes[field],
+                    out _,
+                    out string? fieldError);
+
+                error ??= fieldError;
+            }
+
+            if (parsed) { return true; }
+        }
+
+        form = OperandFormMatcher.NoForm;
+        return false;
+    }
+
+    // Rewrites each SP that stands alone, outside quotes, as A7.
+    private static ReadOnlyMemory<char> StackPointerAsA7(ReadOnlyMemory<char> operand)
+    {
+        ReadOnlySpan<char> text = operand.Span;
+        char[]? rewritten = null;
+        char quote = '\0';
+        for (int index = 0; index + 1 < text.Length; index++)
+        {
+            if (AssemblySyntax.TogglesQuote(text, index, quote)) { quote = quote == '\0' ? text[index] : '\0'; }
+            if (quote != '\0'
+                || text[index] is not ('S' or 's')
+                || text[index + 1] is not ('P' or 'p')
+                || (index > 0 && AssemblySyntax.IsWord(text[index - 1]))
+                || (index + 2 < text.Length && AssemblySyntax.IsWord(text[index + 2])))
+            {
+                continue;
+            }
+
+            rewritten ??= text.ToArray();
+            rewritten[index] = 'A';
+            rewritten[index + 1] = '7';
+        }
+
+        return rewritten is null ? operand : rewritten;
+    }
+
+    // Splits an operand into a form's fields, one hole each.
+    private static bool PatternHoles(
+        OperandFormMatcher matcher,
+        ReadOnlyMemory<char> operand,
+        OperandForm form,
+        Span<ReadOnlyMemory<char>> holes)
+    {
+        return form.FieldCount == 0
+            ? operand.IsEmpty
+            : !operand.IsEmpty && matcher.Expressions(operand, form.Id, holes) == form.FieldCount;
+    }
+
+    private static ExtensionWordCodec Codec(InstructionSet codes) =>
+        codes.Extensions ?? throw new InvalidOperationException($"{codes.Name} has ext fields but no codec.");
+
+    /// <summary>
+    ///  Gets a pattern instruction's encoding and length, which its operand's syntax fixes.
+    /// </summary>
+    /// <param name="codes">A set with opcode patterns.</param>
+    /// <param name="matcher">The set's operand syntax.</param>
+    /// <param name="statement">A classified instruction.</param>
+    /// <param name="project">The project, for the instruction's text in diagnostics.</param>
+    /// <param name="length">Receives the instruction's length in bytes.</param>
+    /// <returns>The encoding.</returns>
+    /// <exception cref="AssemblyError">No form of the mnemonic takes the operand.</exception>
+    private static int LayoutPattern(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        ref LayoutStatement statement,
+        AssemblyProject project,
+        out int length)
+    {
+        if (!codes.TryGet(statement.Mnemonic, statement.Form, out int encoding))
+        {
+            if (statement.Mnemonic == InstructionSet.UnknownMnemonic)
+            {
+                string operation = project.Statements[statement.Line].Operation.ToUpperInvariant();
+                throw new AssemblyError(statement.Line, $"Unknown instruction: {operation} {statement.EncodingOperand}.");
+            }
+
+            TryMatchPattern(codes, matcher, statement.Mnemonic, statement.EncodingOperand, out _, out string? error);
+            throw new AssemblyError(
+                statement.Line,
+                error ?? $"{codes.MnemonicName(statement.Mnemonic)} has no form that takes '{statement.EncodingOperand}'.");
+        }
+
+        if (statement.LiteralValue is { } known)
+        {
+            length = (int)known;
+            return encoding;
+        }
+
+        OperandForm form = codes.Forms[statement.Form];
+        Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
+        PatternHoles(matcher, statement.EncodingOperand, form, holes);
+        length = codes.Size(encoding);
+        for (int field = 0; field < form.FieldCount; field++)
+        {
+            if (form.Field(field) != OperandFieldKind.Extended) { continue; }
+            ExtensionWordCodec codec = Codec(codes);
+            codec.TryParse(codes.ExtendedFieldClass(encoding, field), holes[field], out ExtensionOperand parsed, out _);
+            length += codec.GetSize(parsed);
+        }
+
+        statement.LiteralValue = length;
+        return encoding;
+    }
+
+    /// <summary>
+    ///  Emits a pattern instruction: its opcode word with each field's bits, then each field's extension words and
+    ///  operand bytes in the form's extension order.
+    /// </summary>
+    /// <param name="statement">The laid-out instruction.</param>
+    /// <param name="codes">A set with opcode patterns.</param>
+    /// <param name="matcher">The set's operand syntax.</param>
+    /// <param name="symbols">Final symbol values.</param>
+    /// <param name="destination">The instruction's bytes.</param>
+    private static void EmitPattern(
+        in LayoutStatement statement,
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        AssemblySymbols symbols,
+        Span<byte> destination)
+    {
+        int encoding = statement.Encoding
+            ?? throw new InvalidOperationException("An instruction must have a stabilized encoding before emission.");
+
+        IsaEncoding opcode = codes.Encodings[encoding];
+        OperandForm form = codes.Forms[opcode.Form];
+        bool big = codes.Endianness == Endianness.Big;
+        uint word = big
+            ? (uint)(opcode.OpcodeByte(0) << 8 | opcode.OpcodeByte(1))
+            : (uint)(opcode.OpcodeByte(0) | opcode.OpcodeByte(1) << 8);
+
+        Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
+        PatternHoles(matcher, statement.EncodingOperand, form, holes);
+        int line = statement.Line;
+        int position = OpcodeWordSize;
+        IReadOnlyList<int> order = form.ExtensionOrder;
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            int field = order.Count == 0 ? index : order[index];
+            OperandFieldKind kind = form.Field(field);
+            ReadOnlyMemory<char> hole = holes[field];
+            switch (kind)
+            {
+                case OperandFieldKind.Extended:
+                    ExtensionWordCodec codec = Codec(codes);
+                    codec.TryParse(codes.ExtendedFieldClass(encoding, field), hole, out ExtensionOperand parsed, out _);
+                    int size = codec.GetSize(parsed);
+                    long value = parsed.Expression.IsEmpty ? 0 : Value(parsed.Expression, symbols, statement.Address, line);
+                    uint extensionAddress = (uint)(statement.Address + position);
+                    if (!codec.TryEncode(parsed, value, extensionAddress, out uint bits, destination.Slice(position, size), out string? error))
+                    {
+                        throw new AssemblyError(line, error);
+                    }
+
+                    // The codec's class checked the mode's bits, so a field that doesn't fit is a codec defect.
+                    if (codes.HasOpcodeField(encoding, field)
+                        && !codes.TryPutOpcodeField(encoding, field, word, (int)bits, out word))
+                    {
+                        throw new InvalidOperationException($"Field {field} of encoding {encoding} does not fit ${bits:X}.");
+                    }
+
+                    position += size;
+                    break;
+                case OperandFieldKind.OpcodeBits or OperandFieldKind.SignedOpcodeBits or OperandFieldKind.QuickOpcodeBits:
+                    long number = Value(hole, symbols, statement.Address, line);
+                    if (number is < int.MinValue or > int.MaxValue
+                        || !codes.TryPutOpcodeField(encoding, field, word, (int)number, out word))
+                    {
+                        throw new AssemblyError(line, $"'{hole}' does not fit {codes.MnemonicName(statement.Mnemonic)}'s operand.");
+                    }
+
+                    break;
+                case OperandFieldKind.Word:
+                    long operandWord = Value(hole, symbols, statement.Address, line);
+                    if (operandWord is < short.MinValue or > ushort.MaxValue)
+                    {
+                        throw new AssemblyError(line, $"'{hole}' must fit 16 bits.");
+                    }
+
+                    PutPatternWord(destination[position..], (uint)operandWord, big);
+                    position += sizeof(ushort);
+                    break;
+                default:
+                    throw new AssemblyError(line, $"{form.Name}'s {kind} field cannot be assembled in a bit-pattern set.");
+            }
+        }
+
+        // Another pattern that fixes more of these bits would read the word back as a different instruction.
+        if (!codes.TryDecodeOpcodeWord(word, out int decoded) || decoded != encoding)
+        {
+            throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
+        }
+
+        PutPatternWord(destination, word, big);
+    }
+
+    private static void PutPatternWord(Span<byte> destination, uint value, bool big)
+    {
+        destination[big ? 0 : 1] = (byte)(value >> 8);
+        destination[big ? 1 : 0] = (byte)value;
+    }
+}

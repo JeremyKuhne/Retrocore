@@ -170,11 +170,11 @@ RestartAddress:
 ;; Also: MINITC (WK11)
 .proc Restart
 
-;; Where the copy reads from. Zero page's first bytes have no other use at this point.
-From = $00
+    ;; Where the copy reads from. Zero page's first bytes have no other use at this point.
+    From = $00
 
-;; Where the copy writes to.
-To = $02
+    ;; Where the copy writes to.
+    To = $02
 
     ; Copy from here to COPY_ADDRESS, a page at a time.
     .assert <COPY_ADDRESS = 0, "Restart's TAX and TAY take the 0 of COPY_ADDRESS's low byte."
@@ -188,7 +188,7 @@ To = $02
     sta To
     tax
     tay
-CopyByte:
+    CopyByte:
     lda (From),y
     sta (To),y
     iny
@@ -215,27 +215,28 @@ InitializeImage:
 ;; Also: RELOC (WK11)
 .proc Initialize
 
-;; The directory entry being checked: the buffer's start, then the entry's name, then the entry's start.
-Entry = Result
+    ;; The directory entry being checked: the buffer's start, then the entry's name, then the entry's start.
+    Entry = Result
 
-;; SYSTEM.PASCAL's first block, from its directory entry.
-;; Also: BLKNUM (WK11)
-FirstBlock = Buffer
+    ;; SYSTEM.PASCAL's first block, from its directory entry.
+    ;; Also: BLKNUM (WK11)
+    FirstBlock = Buffer
 
-;; The <Syscom::SegmentTable> entry being filled.
-TableEntry = Pointer
+    ;; The <Syscom::SegmentTable> entry being filled.
+    TableEntry = Pointer
 
-;; The segment dictionary entry being read.
-DictionaryEntry = Pointer2
+    ;; The segment dictionary entry being read.
+    DictionaryEntry = Pointer2
 
-;; <ProgramStackTop> below segment 15, kept while segment 0 is loaded elsewhere.
-SavedKp = Comparison
+    ;; <ProgramStackTop> below segment 15, kept while segment 0 is loaded elsewhere.
+    SavedKp = Comparison
 
-;; Where <CopiedTableImage>'s bytes are while <Initialize> runs: in the language card, where <Restart> copied them from.
-CopiedTableSource = CopiedTableImage - Initialize + InitializeImage
+    ;; Where <CopiedTableImage>'s bytes are while <Initialize> runs: in the language card, where <Restart> copied them
+    ;; from.
+    CopiedTableSource = CopiedTableImage - Initialize + InitializeImage
 
-;; <UnitTable>'s entry for the boot unit.
-BootUnitEntry = UnitTable + UNIT_ENTRY_SIZE * UNIT_BOOT_DISK
+    ;; <UnitTable>'s entry for the boot unit.
+    BootUnitEntry = UnitTable + UNIT_ENTRY_SIZE * UNIT_BOOT_DISK
 
     ; Empty the 6502's stack, and leave decimal mode.
     ldx #$FF
@@ -274,7 +275,7 @@ BootUnitEntry = UnitTable + UNIT_ENTRY_SIZE * UNIT_BOOT_DISK
 
     ; Copy CopiedTableImage to CopiedTable, and record where it is.
     ldy #COPIED_TABLE_SIZE - 1
-CopyTable:
+    CopyTable:
     lda CopiedTableSource,y
     sta CopiedTable,y
     dey
@@ -296,9 +297,9 @@ CopyTable:
     clc
     bcc ClearSyscom
 
-;; The bytes <Initialize> copies to <CopiedTable>, which it reads where they are in the language card,
-;; <CopiedTableSource>.
-CopiedTableImage:
+    ;; The bytes <Initialize> copies to <CopiedTable>, which it reads where they are in the language card,
+    ;; <CopiedTableSource>.
+    CopiedTableImage:
     .byte $C0, $D2, $5C, $D5, $7A, $D3, $0F, $D2, $20, $B3, $B3, $A5, $46, $85, $4C, $B3
     .byte $B3, $4C, $B3, $B3, $0E, $49, $AB, $45, $CD, $48, $4A, $68, $2A, $C9, $04, $2A
     .byte $85, $46, $60, $A4, $46, $24, $00, $4C, $10, $D3
@@ -306,19 +307,19 @@ CopiedTableImage:
 
     ; A Disk II drive. DiskInit only checks that the drive's slot holds a Disk II, and Initialize ignores what it
     ; finds. It passes UNIT_BOOT_DISK, not the unit's drive number, so slot 4 is the one checked.
-InitializeDisk:
+    InitializeDisk:
     lda #UNIT_BOOT_DISK
     jsr BiosDiskInit
 
     ; Clear SYSCOM: 256 bytes, then the SYSCOM_EXTRA_SIZE bytes after them.
-ClearSyscom:
+    ClearSyscom:
     ldx #0
     lda #0
-ClearSyscomByte:
+    ClearSyscomByte:
     sta Syscom::Start,x
     inx
     bne ClearSyscomByte
-ClearExtraByte:
+    ClearExtraByte:
     sta Syscom::Rest,x
     inx
     cpx #SYSCOM_EXTRA_SIZE
@@ -326,7 +327,7 @@ ClearExtraByte:
 
     ; Read the boot unit's directory into BOOT_BUFFER. Push the read's arguments, the last first: the control word
     ; and the drive's high byte, 0.
-ReadDirectory:
+    ReadDirectory:
     lda #0
     pha
     pha
@@ -339,9 +340,9 @@ ReadDirectory:
 
     ; UNIT_BOOT_DISK is positive, so this always branches.
     bpl PushDirectoryDrive
-DirectoryDriveNumber:
+    DirectoryDriveNumber:
     lda BootUnitEntry
-PushDirectoryDrive:
+    PushDirectoryDrive:
     pha
 
     ; The buffer, which Entry starts at.
@@ -373,11 +374,11 @@ PushDirectoryDrive:
     ; CLC leaves carry clear, so this always branches.
     clc
     bcc FindSystemFile
-ReadDirectoryDisk:
+    ReadDirectoryDisk:
     jsr BiosDiskRead
 
     ; Look through the directory for SystemFileName, from the volume's own entry: point Entry at its name.
-FindSystemFile:
+    FindSystemFile:
     ldx #DIRECTORY_ENTRIES_CHECKED + 1
     clc
     lda Entry
@@ -387,7 +388,7 @@ FindSystemFile:
     inc Entry+1
 
     ; Step to the next entry's name.
-NextEntry:
+    NextEntry:
     clc
     lda Entry
     adc #.sizeof(DirectoryEntry)
@@ -396,13 +397,13 @@ NextEntry:
     inc Entry+1
 
     ; Compare its name, unless every entry has been checked.
-CountEntry:
+    CountEntry:
     dex
     bne CompareName
 
     ; There is no SYSTEM.PASCAL. Initialize the console as UCLEAR does: clear units 1 and 2's DLE states, and give
     ; ConsoleInit the break key's address and SYSCOM's.
-NoSystemFile:
+    NoSystemFile:
     lda #0
     sta DleFlags+1
     sta DleFlags+2
@@ -419,7 +420,7 @@ NoSystemFile:
     ; Write NoSystemMessage, up to its MESSAGE_END.
     ldy #0
     sty MessageIndex
-NextCharacter:
+    NextCharacter:
     lda NoSystemMessage,y
     cmp #MESSAGE_END
     bne WriteCharacter
@@ -427,7 +428,7 @@ NextCharacter:
     ; At its end, wait for RESET. Unless it is done already, first point the reset vector at Boot, keeping the old
     ; one, so that RESET boots again.
     lda ResetPatched
-WaitPatched:
+    WaitPatched:
     bne WaitPatched
     lda ResetVector
     sta SavedResetVector
@@ -438,10 +439,10 @@ WaitPatched:
     lda BootVector+1
     sta ResetVector+1
     inc ResetPatched
-WaitForReset:
+    WaitForReset:
     bne WaitForReset
 
-WriteCharacter:
+    WriteCharacter:
     jsr BiosConsoleWrite
     inc MessageIndex
     ldy MessageIndex
@@ -451,9 +452,9 @@ WriteCharacter:
     bcc NextCharacter
 
     ; Compare the entry's name, its length byte included, with SystemFileName.
-CompareName:
+    CompareName:
     ldy SystemFileName
-CompareNameByte:
+    CompareNameByte:
     lda (Entry),y
     cmp SystemFileName,y
     bne NextEntry
@@ -462,14 +463,14 @@ CompareNameByte:
 
     ; Found. Read SYSTEM.PASCAL's first block, its segment dictionary, into BOOT_BUFFER: point Entry back at the
     ; entry's start, and take the file's first block.
-ReadSegmentDictionary:
+    ReadSegmentDictionary:
     lda Entry
     sec
     sbc #DirectoryEntry::NAME
     sta Entry
     bcs TakeFirstBlock
     dec Entry+1
-TakeFirstBlock:
+    TakeFirstBlock:
     ldy #DirectoryEntry::FIRST_BLOCK
     lda (Entry),y
     sta FirstBlock
@@ -490,9 +491,9 @@ TakeFirstBlock:
 
     ; UNIT_BOOT_DISK is positive, so this always branches.
     bpl PushDictionaryDrive
-DictionaryDriveNumber:
+    DictionaryDriveNumber:
     lda BootUnitEntry
-PushDictionaryDrive:
+    PushDictionaryDrive:
     pha
 
     ; The buffer, the byte count, and the block.
@@ -520,14 +521,14 @@ PushDictionaryDrive:
     ; CLC leaves carry clear, so this always branches.
     clc
     bcc BuildSegmentTable
-ReadDictionaryDisk:
+    ReadDictionaryDisk:
     jsr BiosDiskRead
 
     ; Clear SegmentUses: no segment is in use.
-BuildSegmentTable:
+    BuildSegmentTable:
     ldx #0
     lda #0
-ClearUses:
+    ClearUses:
     sta SegmentUses,x
     inx
     cpx #SegmentKp - SegmentUses
@@ -545,7 +546,7 @@ ClearUses:
     ldx #DICTIONARY_SEGMENTS
 
     ; The segment's unit, UNIT_BOOT_DISK.
-NextSegment:
+    NextSegment:
     ldy #0
     lda #<UNIT_BOOT_DISK
     sta (TableEntry),y
@@ -560,7 +561,7 @@ NextSegment:
     inc TableEntry+1
 
     ; Its first block, the file's first block plus the dictionary's, and its size, as the dictionary gives it.
-CopyBlockAndSize:
+    CopyBlockAndSize:
     ldy #0
     clc
     lda (DictionaryEntry),y
@@ -584,19 +585,19 @@ CopyBlockAndSize:
     sta TableEntry
     bcc StepDictionary
     inc TableEntry+1
-StepDictionary:
+    StepDictionary:
     lda DictionaryEntry
     clc
     adc #DICTIONARY_ENTRY_SIZE
     sta DictionaryEntry
     bcc CountSegment
     inc DictionaryEntry+1
-CountSegment:
+    CountSegment:
     dex
     bne NextSegment
 
     ; Start ProgramStackTop and LocalFrame at MemoryTop, and record it in SYSCOM.
-StartSystem:
+    StartSystem:
     lda BootMemoryTop
     sta ProgramStackTop
     sta LocalFrame
@@ -668,10 +669,10 @@ StartSystem:
 
     ; The page is positive, so this always branches.
     bpl HeapLowByte
-NoConsoleCard:
+    NoConsoleCard:
     lda #>HEAP_START
     sta HeapTop+1
-HeapLowByte:
+    HeapLowByte:
     lda #<HEAP_START
     sta HeapTop
 
@@ -680,7 +681,7 @@ HeapLowByte:
     sta UnreadFlag
     ldx #0
     lda #0
-ClearDleFlag:
+    ClearDleFlag:
     sta DleFlags,x
     inx
     cpx #UNIT_COUNT
@@ -709,7 +710,7 @@ ClearDleFlag:
     sta ResetVector+1
 
     ; Run the system, from procedure 1's first p-code.
-RunSystem:
+    RunSystem:
     jmp Fetch::Next
 
 .endproc

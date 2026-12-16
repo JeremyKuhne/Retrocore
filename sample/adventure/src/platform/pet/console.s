@@ -81,9 +81,9 @@ Loops:
     bne Character
     lda #RETURN
     bne Show
-Character:
+    Character:
     jsr Capital
-Show:
+    Show:
     jsr KernalCharacterOut
     lda SavedA
     ldx SavedX
@@ -95,7 +95,7 @@ Show:
 ;; the next line after it.
 .proc ReadLine
     ldy #0
-NextCharacter:
+    NextCharacter:
     sty SavedY
     jsr KernalCharacterIn
     ldy SavedY
@@ -110,7 +110,7 @@ NextCharacter:
     sta InputLine,y
     iny
     bne NextCharacter
-Done:
+    Done:
     lda #0
     sta InputLine,y
     rts
@@ -126,7 +126,7 @@ Done:
     cmp #'z' + 1
     bcs Done
     and #$FF - LOWERCASE_BIT
-Done:
+    Done:
     rts
 .endproc
 
@@ -142,7 +142,7 @@ Done:
     sta Loops
     ldx #0
     ldy #0
-NextLoop:
+    NextLoop:
     dey
     bne NextLoop
     dex

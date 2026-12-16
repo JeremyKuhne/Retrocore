@@ -167,8 +167,8 @@ DiskSavedIrq:
 ;;     the error <TransferTrack> leaves in <DiskError>
 .proc DiskTransfer
 
-;; The block number's low byte, while the track and the first sector are worked out from it.
-BlockLow = PartialBytes
+    ;; The block number's low byte, while the track and the first sector are worked out from it.
+    BlockLow = PartialBytes
 
     ; Keep the command, and the return address.
     sty DiskCommand
@@ -205,7 +205,7 @@ BlockLow = PartialBytes
     beq KeepPartial
     dey
     sty PartialBytes
-KeepPartial:
+    KeepPartial:
     sta PagesLeft
 
     ; The buffer, where a read's partial page is copied to as well.
@@ -247,10 +247,10 @@ KeepPartial:
     beq Success
 
     ; Mark every sector of the track as still to do.
-NextTrack:
+    NextTrack:
     ldy #SECTORS_PER_TRACK - 1
     lda #0
-ClearDone:
+    ClearDone:
     sta SectorDone,y
     dey
     bpl ClearDone
@@ -262,7 +262,7 @@ ClearDone:
     cmp PagesLeft
     bcc SetSectors
     lda PagesLeft
-SetSectors:
+    SetSectors:
     sta TrackSectors
     sta SectorsLeft
 
@@ -299,18 +299,18 @@ SetSectors:
     ; Copy a read's partial page from ScratchBuffer.
     ldy PartialBytes
     beq Success
-CopyPartial:
+    CopyPartial:
     dey
     lda ScratchBuffer,y
     sta (PartialDest),y
     tya
     bne CopyPartial
 
-Success:
+    Success:
     ldx #0
 
     ; Return to the caller.
-Return:
+    Return:
     lda DiskReturn+1
     pha
     lda DiskReturn
@@ -341,7 +341,7 @@ Return:
     cpx CurrentSlot
     beq SameSlot
     ldx CurrentSlot
-WaitForStop:
+    WaitForStop:
     jsr DiskPoll
     jsr CheckSpinning
     bne WaitForStop
@@ -349,7 +349,7 @@ WaitForStop:
     stx CurrentSlot
 
     ; Keep whether the disk is turning, and turn the motor on. A new drive counts as not turning.
-SameSlot:
+    SameSlot:
     jsr CheckSpinning
     php
     lda DiskMotorOn,x
@@ -362,7 +362,7 @@ SameSlot:
     php
 
     ; Select the drive.
-SelectDrive:
+    SelectDrive:
     and #1
     eor #1
     ora DiskSlot
@@ -390,14 +390,14 @@ SelectDrive:
     php
     bne Seek
     ldy #STOPPED_MOTOR_WAITS
-SpinUp:
+    SpinUp:
     jsr DiskWait
     dey
     bne SpinUp
     ldx DiskSlot
 
     ; Seek the track.
-Seek:
+    Seek:
     lda DiskTrack
     jsr SeekTrack
 
@@ -408,9 +408,9 @@ Seek:
     lda DiskCommand
     cmp #DISK_WRITE
     bne CheckTurning
-WaitForSpeed:
+    WaitForSpeed:
     ldy #MOTOR_LOOP_COUNT
-Delay:
+    Delay:
     dey
     bne Delay
     inc MotorTimer
@@ -420,14 +420,14 @@ Delay:
     bne WaitForSpeed
 
     ; Is the disk turning now?
-CheckTurning:
+    CheckTurning:
     jsr CheckSpinning
     bne FindSectors
     lda #DISK_ERROR_NO_DRIVE
     bne Fail
 
     ; Keep the command in carry on the stack, set for a read, for the rest of the track.
-FindSectors:
+    FindSectors:
     lda DiskCommand
     ror a
     php
@@ -435,12 +435,12 @@ FindSectors:
     sta PreparedSector
 
     ; Start a round of reading address fields.
-NewRound:
+    NewRound:
     ldy #ADDRESS_TRIES
     sty AddressTries
 
     ; Read the next address field, if the round has any left.
-NextAddress:
+    NextAddress:
     dec AddressTries
     bmi Recalibrate
     jsr DiskPoll
@@ -462,7 +462,7 @@ NextAddress:
     bne Reseek
 
     ; Recalibrate, if there is a round left: step the arm back to its stop at track 0, and seek the track again.
-Recalibrate:
+    Recalibrate:
     dec Recalibrations
     beq NotFound
     lda ArmPosition
@@ -475,23 +475,23 @@ Recalibrate:
     lda #0
     jsr SeekTrack
     pla
-Reseek:
+    Reseek:
     jsr SeekTrack
     jmp NewRound
 
     ; Give up with an error, dropping the command.
-NotFound:
+    NotFound:
     lda #DISK_ERROR_NOT_FOUND
-DropAndFail:
+    DropAndFail:
     plp
-Fail:
+    Fail:
     jmp Error
 
     ; Never reached: a JMP to the success exit.
     jmp Success
 
     ; The right track: check the volume, unless any will do.
-RightTrack:
+    RightTrack:
     lda WantedVolume
     pha
     lda AddressVolume
@@ -505,7 +505,7 @@ RightTrack:
 
     ; A write: write this sector if its data is ready, or else prepare the next sector's while it comes round,
     ; unless that one is ready already.
-VolumeChecked:
+    VolumeChecked:
     plp
     php
     bcs CheckSector
@@ -520,21 +520,21 @@ VolumeChecked:
     sta AddressSector
 
     ; Is the sector still to do?
-CheckSector:
+    CheckSector:
     ldy AddressSector
     lda SectorDone,y
     beq Interleave
     jmp NextAddress
 
     ; The sector's page in the track, by the interleave.
-Interleave:
+    Interleave:
     tya
     lsr a
     bcc InTransfer
     ora #SECTORS_PER_TRACK / 2
 
     ; Its page in the transfer, from FirstSector: skip a page before the transfer or after it.
-InTransfer:
+    InTransfer:
     sec
     sbc FirstSector
     bcc Continue
@@ -555,9 +555,9 @@ InTransfer:
     lda #>ScratchBuffer
     bcs SetPointer
 
-WholePage:
+    WholePage:
     ldy DiskBuffer
-SetPointer:
+    SetPointer:
     sty SectorPointer
     sta SectorPointer+1
 
@@ -569,15 +569,15 @@ SetPointer:
     ldx DiskSlot
     lda AddressSector
     sta PreparedSector
-Continue:
+    Continue:
     jmp NextAddress
 
-Read:
+    Read:
     jsr ReadSector
     bcs Continue
 
     ; Mark the sector done, and stop when the track's sectors are.
-Transferred:
+    Transferred:
     ldy AddressSector
     .assert SECTOR_DONE = NO_PREPARED_SECTOR, "TransferTrack stores one value as both marks."
     lda #SECTOR_DONE
@@ -587,24 +587,24 @@ Transferred:
     bne Continue
     plp
 
-;; Leaves with carry clear on success (or, entered at <Error>, set, with the error in <DiskError>), turning the motor
-;; off.
-;; Also: WROK (WK11)
-Success:
+    ;; Leaves with carry clear on success (or, entered at <Error>, set, with the error in <DiskError>), turning the
+    ;; motor off.
+    ;; Also: WROK (WK11)
+    Success:
     clc
     .byte $24                 ; BIT zero page: skips the next instruction for the code falling in
 
-;; Leaves with carry set and the error in <DiskError>, turning the motor off.
-;; Also: WRNG (WK11)
-Error:
+    ;; Leaves with carry set and the error in <DiskError>, turning the motor off.
+    ;; Also: WRNG (WK11)
+    Error:
     sec
     sta DiskError
     lda DiskMotorOff,x
     rts
 
-;; Writes the sector whose data is ready.
-;; Also: WRSEC (WK11)
-Write:
+    ;; Writes the sector whose data is ready.
+    ;; Also: WRSEC (WK11)
+    Write:
     jsr WriteSector
     bcc Transferred
 

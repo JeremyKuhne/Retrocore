@@ -1,0 +1,151 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The machines a launch configuration's <c>machine</c> can name.
+/// </summary>
+internal static class DebugMachines
+{
+    /// <summary>
+    ///  The Apple II family; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Apple2 = "apple2";
+
+    /// <summary>
+    ///  The Apple IIe's name before the family shared one, which launches may still use for <see cref="Apple2"/>.
+    /// </summary>
+    internal const string Apple2e = "apple2e";
+
+    /// <summary>
+    ///  The TRS-80 Model I, with Level II or Level I BASIC.
+    /// </summary>
+    internal const string Trs80Model1 = "trs80-model1";
+
+    /// <summary>
+    ///  The TRS-80 Model III, 4 or 4P; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Trs80Model3 = "trs80-model3";
+
+    /// <summary>
+    ///  The Model 4's own name, which launches may use for <see cref="Trs80Model3"/> with the Model 4 as its default.
+    /// </summary>
+    internal const string Trs80Model4 = "trs80-model4";
+
+    /// <summary>
+    ///  The TRS-80 Model II, 12 or 16; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Trs80Model2 = "trs80-model2";
+
+    /// <summary>
+    ///  The Apple III.
+    /// </summary>
+    internal const string Apple3 = "apple3";
+
+    /// <summary>
+    ///  The Apple-1, with the Woz Monitor and the Apple Cassette Interface.
+    /// </summary>
+    internal const string Apple1 = "apple1";
+
+    /// <summary>
+    ///  The TRS-80 Color Computer 1, 2 or 3; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Coco = "coco";
+
+    /// <summary>
+    ///  The Commodore PET 2001; the launch's <c>model</c> says which BASIC.
+    /// </summary>
+    internal const string Pet = "pet";
+
+    /// <summary>
+    ///  The Commodore VIC-20; the launch's <c>video</c> says NTSC or PAL.
+    /// </summary>
+    internal const string Vic20 = "vic20";
+
+    /// <summary>
+    ///  The Commodore 64; the launch's <c>video</c> says NTSC or PAL.
+    /// </summary>
+    internal const string C64 = "c64";
+
+    /// <summary>
+    ///  The MITS Altair 8800.
+    /// </summary>
+    internal const string Altair = "altair";
+
+    /// <summary>
+    ///  The Ohio Scientific Model 400 Superboard, with a 6502 or a 6800; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Osi400 = "osi400";
+
+    /// <summary>
+    ///  The BBC Micro, Model B or A; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Bbc = "bbc";
+
+    /// <summary>
+    ///  The Kaypro II, running CP/M.
+    /// </summary>
+    internal const string Kaypro2 = "kaypro2";
+
+    /// <summary>
+    ///  The TRS-80 Model 100 and Tandy 102.
+    /// </summary>
+    internal const string Trs80Model100 = "trs80-model100";
+
+    /// <summary>
+    ///  The Atari 800 or 400; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Atari = "atari800";
+
+    /// <summary>
+    ///  The Apple Lisa 2, with its 400K floppy drive (or Sun Remarketing's 800K one) and a ProFile.
+    /// </summary>
+    internal const string Lisa = "lisa";
+
+    /// <summary>
+    ///  The ColecoVision, with a cartridge; the launch's <c>video</c> chooses NTSC or PAL.
+    /// </summary>
+    internal const string ColecoVision = "colecovision";
+
+    /// <summary>
+    ///  The Coleco Adam, with its keyboard and, from the launch, a cartridge.
+    /// </summary>
+    internal const string Adam = "adam";
+
+    /// <summary>
+    ///  Gets the machine a launch names.
+    /// </summary>
+    /// <param name="machine">The launch's <c>machine</c> value.</param>
+    /// <returns>The machine's identifier.</returns>
+    /// <exception cref="ArgumentException">The value is missing or names no known machine.</exception>
+    internal static string Require(string? machine) => machine switch
+    {
+        Apple2 or Apple2e => Apple2,
+        Trs80Model1 => Trs80Model1,
+        Trs80Model3 or Trs80Model4 => Trs80Model3,
+        Trs80Model2 => Trs80Model2,
+        Apple3 => Apple3,
+        Apple1 => Apple1,
+        Coco => Coco,
+        Pet => Pet,
+        Vic20 => Vic20,
+        C64 => C64,
+        Altair => Altair,
+        Osi400 => Osi400,
+        Kaypro2 => Kaypro2,
+        Trs80Model100 => Trs80Model100,
+        Bbc => Bbc,
+        Atari => Atari,
+        Lisa => Lisa,
+        ColecoVision => ColecoVision,
+        Adam => Adam,
+        null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
+        _ => throw new ArgumentException(
+            $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
+                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
+                + $"\"{ColecoVision}\" and \"{Adam}\".")
+    };
+}

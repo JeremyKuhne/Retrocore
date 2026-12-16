@@ -51,7 +51,7 @@ public sealed partial class I8080Processor<TBus>
     {
         ref I8080Registers r = ref _state.Registers;
         _state.Opcode = opcode;
-        r.AfterEnable = false;
+        _state.AfterEnable = false;
         if (!Is8085) { opcode = Canonical8080(opcode); }
         int x = opcode >> 6;
         int y = (opcode >> 3) & 7;
@@ -287,7 +287,7 @@ public sealed partial class I8080Processor<TBus>
                         return;
                     default:
                         r.InterruptEnable = true;
-                        r.AfterEnable = true;
+                        _state.AfterEnable = true;
                         Finish();
                         return;
                 }

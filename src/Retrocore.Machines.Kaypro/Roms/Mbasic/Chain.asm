@@ -141,7 +141,7 @@ FNDWN3:
 
 ;; Gives a WEND without WHILE error.
 WEERR:
-    LD DE,ERR_WE                    ; WEND without WHILE
+    LD DE,ERROR_WEND_WITHOUT_WHILE                    ; WEND without WHILE
     JP ERROR
 
 ;; Runs CALL: calls the machine-language routine whose address is in a variable, passing its parameters.
@@ -740,7 +740,7 @@ NTMDLT:
     OR A
     JP NZ,OKGETM                    ; merge it
     LD A,[MAXFIL]
-    LD [MAXSAV],A                   ; kept while the loader closes the files
+    LD [SavedFileCount],A                   ; kept while the loader closes the files
     JP CHNENT                       ; load it
 
 ;; Moves the kept variables back down after the new program and runs it, the end of CHAIN.
@@ -819,7 +819,7 @@ WRTMLP:
     INC HL
     LD D,[HL]
     LD A,[DE]
-    CP $20                          ; the space of a positive number?
+    CP Ascii::SP                    ; the space of a positive number?
     JP NZ,WRTNEG
     INC DE                          ; drop it
     LD [HL],D

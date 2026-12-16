@@ -53,7 +53,8 @@ export function addressAt(line: string, character: number): string | undefined {
 
 /**
  * Splits a memory reference the debugger handed out, such as "0x0400", "aux:0x0400" or "0400", into its bank and
- * address; undefined when it is an expression the debugger must evaluate.
+ * address; undefined when it is an expression the debugger must evaluate. A bank's addresses are 16-bit; the CPU's
+ * memory reaches 24 bits, such as the Lisa's 68000's 0xFE0000, and the debugger refuses one past its own CPU's.
  */
 export function parseReference(reference: string): ParsedReference | undefined {
     const match = /^\s*(?:([A-Za-z][A-Za-z0-9]*):)?\s*(?:0[xX]([0-9A-Fa-f]+)|([0-9][0-9A-Fa-f]*))\s*$/.exec(reference);
@@ -61,7 +62,13 @@ export function parseReference(reference: string): ParsedReference | undefined {
     const address = parseInt(match[2] ?? match[3], 16);
     // cpu: names memory as the machine's own CPU maps it, as no bank does.
     const bank = match[1]?.toLowerCase();
-    return address > 0xFFFF ? undefined : { bank: bank === undefined || bank === "cpu" ? null : bank, address };
+    const named = bank === undefined || bank === "cpu" ? null : bank;
+    return address > (named === null ? 0xFFFFFF : 0xFFFF) ? undefined : { bank: named, address };
+}
+
+/** Whether an address is one a space with addresses of so many hex digits has: below $10000 for 4, $1000000 for 6. */
+export function inSpace(address: number, digits: number): boolean {
+    return address >= 0 && address < 16 ** digits;
 }
 
 /**
@@ -69,7 +76,7 @@ export function parseReference(reference: string): ParsedReference | undefined {
  * which the debugger stops at as an instruction breakpoint, in that bank's code only.
  */
 export function breakpointName(bank: string | null, address: number): string {
-    return (bank === null ? "" : `${bank}:`) + "$" + hex(address, 4);
+    return (bank === null ? "" : `${bank}:`) + "$" + hex(address, address > 0xFFFF ? 6 : 4);
 }
 
 /**
@@ -376,7 +383,7 @@ export const copyFormats = [
 /**
  * Bytes from an address written out as text in one of copyFormats' forms, eight bytes a line where it has lines.
  */
-export function copyAs(values: readonly number[], start: number, format: string): string {
+export function copyAs(values: readonly number[], start: number, format: string, digits = 4): string {
     const perLine = 8;
     const lines: string[] = [];
     const chunks: number[][] = [];
@@ -384,7 +391,7 @@ export function copyAs(values: readonly number[], start: number, format: string)
     const two = (value: number) => value.toString(16).toUpperCase().padStart(2, "0");
     switch (format) {
         case "monitor":
-            chunks.forEach((chunk, index) => lines.push((start + index * perLine).toString(16).toUpperCase().padStart(4, "0") + ": " + chunk.map(two).join(" ")));
+            chunks.forEach((chunk, index) => lines.push((start + index * perLine).toString(16).toUpperCase().padStart(digits, "0") + ": " + chunk.map(two).join(" ")));
             return lines.join("\n");
         case "byte":
             chunks.forEach(chunk => lines.push("    .byte " + chunk.map(value => "$" + two(value)).join(", ")));
@@ -395,7 +402,7 @@ export function copyAs(values: readonly number[], start: number, format: string)
             chunks.forEach((chunk, index) => lines.push((1000 + index * step) + " DATA " + chunk.join(",")));
             return lines.join("\n");
         case "c": {
-            lines.push("unsigned char memory_" + start.toString(16).toUpperCase().padStart(4, "0") + "[" + values.length + "] = {");
+            lines.push("unsigned char memory_" + start.toString(16).toUpperCase().padStart(digits, "0") + "[" + values.length + "] = {");
             chunks.forEach((chunk, index) => lines.push("    " + chunk.map(value => "0x" + two(value)).join(", ") + (index < chunks.length - 1 ? "," : "")));
             lines.push("};");
             return lines.join("\n");
@@ -424,7 +431,16 @@ export function intelHex(values: readonly number[], start: number): string {
         const sum = fields.reduce((total, value) => total + value, 0);
         return ":" + fields.concat([(0x100 - (sum & 0xFF)) & 0xFF]).map(value => hex(value, 2)).join("");
     };
-    for (let index = 0; index < values.length; index += 16) lines.push(record(start + index, 0, values.slice(index, index + 16)));
+    // An address past $FFFF, as in a 68000's window such as $FE0000, takes an extended linear address record first.
+    let upper = 0;
+    for (let index = 0; index < values.length; index += 16) {
+        const address = start + index;
+        if (Math.floor(address / 0x10000) !== upper) {
+            upper = Math.floor(address / 0x10000);
+            lines.push(record(0, 4, [(upper >> 8) & 0xFF, upper & 0xFF]));
+        }
+        lines.push(record(address & 0xFFFF, 0, values.slice(index, index + 16)));
+    }
     lines.push(record(0, 1, []));
     return lines.join("\r\n") + "\r\n";
 }
@@ -436,11 +452,12 @@ export interface LoadedRun {
 }
 
 /**
- * Reads Intel HEX into the runs of bytes it puts in a 64K space, in address order, each run's addresses one after
- * another. Start address records are ignored; an extended address that is not 0 puts bytes past $FFFF, which is a
- * message, as is a line that is no record or whose checksum is wrong.
+ * Reads Intel HEX into the runs of bytes it puts in a 64K window that starts at origin, such as $FE0000, in address
+ * order, each run's addresses offsets in the window one after another. Start address records are ignored; a byte
+ * outside the window, as past $FFFF in one at 0, is a message, as is a line that is no record or whose checksum is
+ * wrong.
  */
-export function parseIntelHex(text: string): LoadedRun[] | string {
+export function parseIntelHex(text: string, origin = 0): LoadedRun[] | string {
     const bytes = new Map<number, number>();
     let base = 0;
     let ended = false;
@@ -459,8 +476,12 @@ export function parseIntelHex(text: string): LoadedRun[] | string {
             case 0:
                 for (let index = 0; index < data.length; index++) {
                     const address = base + (high << 8) + low + index;
-                    if (address > 0xFFFF) return `Line ${number} puts bytes past $FFFF.`;
-                    bytes.set(address, data[index]);
+                    if (address < origin || address > origin + 0xFFFF) {
+                        return origin === 0
+                            ? `Line ${number} puts bytes past $FFFF.`
+                            : `Line ${number} puts bytes outside $${hex(origin, 6)}-$${hex(origin + 0xFFFF, 6)}.`;
+                    }
+                    bytes.set(address - origin, data[index]);
                 }
                 break;
             case 1:
@@ -471,7 +492,7 @@ export function parseIntelHex(text: string): LoadedRun[] | string {
                 const segment = length === 2 ? (data[0] << 8) | data[1] : -1;
                 if (segment < 0) return `Line ${number} is not an Intel HEX record.`;
                 // Multiplied, as a shift is of a signed 32-bit number: $8000 << 16 would go negative and slip past
-                // the check that the bytes stay in 64K.
+                // the check that the bytes stay in the window.
                 base = type === 2 ? segment * 16 : segment * 0x10000;
                 break;
             }

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
-using Retrocore.Debug.Project;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
@@ -140,6 +142,52 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
+    ///  An ATR keeps the lock in bit 0 of its header's flags (offset 15): a disk loads with it, a lock-only change is a
+    ///  change to save, which writes the flag; an XFD has no header, so its disk loads unlocked and locking it changes
+    ///  nothing to save.
+    /// </summary>
+    [TestMethod]
+    public void AnAtrKeepsTheLock()
+    {
+        AtariDiskDrive unlocked = AtariDrive(Atr("unlocked.atr", locked: false));
+        (unlocked.Media?.WriteProtected).Should().BeFalse("the ATR's flag is clear");
+
+        string path = Atr("locked.atr", locked: true);
+        File.ReadAllBytes(path)[15].Should().Be(0x01, "the flag is bit 0 of the header's flags");
+        AtariDiskDrive drive = AtariDrive(path);
+        (drive.Media?.WriteProtected).Should().BeTrue("the ATR's flag is set");
+        (drive.Media?.Changed).Should().BeFalse();
+
+        (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).IsWriteProtected = false;
+        (drive.Media?.Changed).Should().BeTrue("an ATR keeps the lock");
+        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        (drive.Media?.Changed).Should().BeFalse();
+        File.ReadAllBytes(path)[15].Should().Be(0, "the save cleared the flag");
+        AtariDisk.Load(File.ReadAllBytes(path)).IsWriteProtected.Should().BeFalse();
+
+        string xfd = Path.Join(s_root, $"disk-{Guid.NewGuid():N}.xfd");
+        File.WriteAllBytes(xfd, AtariDisk.Create().ToXfd());
+        AtariDiskDrive plain = AtariDrive(xfd);
+        (plain.Media?.WriteProtected).Should().BeFalse("an XFD keeps no lock");
+        (plain.Disk ?? throw new InvalidOperationException("The drive is empty.")).IsWriteProtected = true;
+        (plain.Media?.Changed).Should().BeFalse("an XFD keeps no lock");
+    }
+
+    /// <summary>
+    ///  Only bit 0 of an ATR's flags, APE's read-only flag, locks the disk: another bit, which atari800 would also take
+    ///  as read-only, as it tests the whole byte, does not.
+    /// </summary>
+    [TestMethod]
+    public void AnAtrsLockIsBitZero()
+    {
+        byte[] image = AtariDisk.Create().ToAtr();
+        image[15] = 0x02;
+        AtariDisk.Load(image).IsWriteProtected.Should().BeFalse();
+        image[15] = 0x03;
+        AtariDisk.Load(image).IsWriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A disk from an image under <c>RETROCORE_CACHE</c> loads locked, saves over its image only as another file, and
     ///  once saved as a <c>.dsk</c> elsewhere loads unlocked from there, so a drive's lock is a choice again.
     /// </summary>
@@ -178,6 +226,334 @@ public sealed class DefaultLockTests
         finally
         {
             Environment.SetEnvironmentVariable("RETROCORE_CACHE", before);
+        }
+    }
+
+    /// <summary>
+    ///  A disk from a read-only library loads locked, and saves neither over its image nor as a new file in the library,
+    ///  only somewhere else; nothing is recorded into the library; and the device list says why.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void ADiskFromAReadOnlyLibrarySavesOnlyElsewhere()
+    {
+        WithLibraries(
+            (dataFolder, mirror) =>
+            {
+                string master = Path.Join(mirror, "master.dsk");
+                File.Move(Sectors("master.dsk"), master);
+                byte[] original = File.ReadAllBytes(master);
+                MediaLibraries.IsReadOnly(master).Should().BeTrue();
+                MediaActions.IsReadOnlyImage(master).Should().BeTrue();
+                MediaLibraries.IsReadOnly(Path.Join(dataFolder, "Software", "a.dsk")).Should().BeFalse("the data folder's library is writable");
+
+                Apple2FloppyDrive drive = Drive(master);
+                (drive.Media?.WriteProtected).Should().BeTrue("an image in a read-only library is read-only");
+                WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+                MediaActions.DefaultLock(disk).Should().BeTrue();
+                (DeviceJson.Write(drive)["media"]?["source"]?["readOnly"]?.GetValue<string>()).Should().Be("library");
+
+                drive.SetWriteProtected(writeProtected: false);
+                Change(disk);
+                JsonObject refused = MediaActions.Save(drive, Speaking());
+                (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
+                File.ReadAllBytes(master).Should().Equal(original);
+
+                JsonObject inside = Speaking();
+                inside["path"] = Path.Join(mirror, "copy.dsk");
+                MediaActions.Save(drive, inside).String("reason").Should().Be("library", "nothing at all is written into it");
+                File.Exists(Path.Join(mirror, "copy.dsk")).Should().BeFalse();
+
+                JsonObject record = new() { ["path"] = Path.Join(mirror, "tape.wav") };
+                Action recording = () => MediaActions.Device(drive, "record", record);
+                recording.Should().Throw<ArgumentException>().WithMessage("*read-only library*");
+
+                string elsewhere = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.dsk");
+                JsonObject asNew = Speaking();
+                asNew["path"] = elsewhere;
+                asNew["overwrite"] = new JsonObject { ["sha256"] = null };
+                MediaActions.Save(drive, asNew).String("outcome").Should().Be("saved");
+                Directory.GetFiles(mirror).Should().Equal(master);
+            },
+            readOnly: true);
+    }
+
+    /// <summary>
+    ///  A disk from a library whose library.retrocore loads its disks locked loads locked, and the machine can unlock it;
+    ///  a save keeps the image's hash in the library's item for it; and marking the library read-only takes effect at once
+    ///  for a save, which the drive says once a save is refused.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void ALockedLibrarysDiskLoadsLocked()
+    {
+        WithLibraries(
+            (dataFolder, masters) =>
+            {
+                string master = Path.Join(masters, "master.dsk");
+                File.Move(Sectors("master.dsk"), master);
+                File.WriteAllText(Path.Join(masters, MediaLibrary.FileName), """
+                    { "format": 1, "name": "Masters", "loadLocked": true, "items": { "master.dsk": { "sha256": "old", "title": "Master" } } }
+                    """);
+
+                MediaLibraries.LoadsLocked(master).Should().BeTrue();
+                MediaActions.IsReadOnlyImage(master).Should().BeFalse("a locked library is not read-only");
+                Apple2FloppyDrive drive = Drive(master);
+                (drive.Media?.WriteProtected).Should().BeTrue("the library loads its disks locked");
+                WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+                MediaActions.DefaultLock(disk).Should().BeTrue();
+                (DeviceJson.Write(drive)["media"]?["source"]?.AsObject()).Should().NotBeNull();
+                DeviceJson.Write(drive)["media"]?["source"]?["readOnly"].Should().BeNull();
+
+                drive.SetWriteProtected(writeProtected: false);
+                (drive.Media?.WriteProtected).Should().BeFalse("the machine can unlock it");
+                MediaActions.DefaultLock(disk).Should().BeTrue("unlocked is the drive's choice, not the disk's default");
+
+                Change(disk);
+                MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+                string sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(master)));
+                LibraryFile kept = LibraryFile.Load(Path.Join(masters, MediaLibrary.FileName)) ?? throw new AssertFailedException("The library's file is gone.");
+                (kept.Items["master.dsk"]["sha256"]?.GetValue<string>()).Should().Be(sha256);
+                (kept.Items["master.dsk"]["title"]?.GetValue<string>()).Should().Be("Master");
+                kept.LoadLocked.Should().BeTrue();
+
+                // Marking the library read-only takes effect at once.
+                MediaLibraries.IsReadOnly(master).Should().BeFalse();
+                Locations locations = new();
+                locations.Libraries.Add(new LibraryLocation(masters, ReadOnly: true, Read: null));
+                locations.Save(RetrocorePlaces.Current.LocationsFile);
+                MediaLibraries.IsReadOnly(master).Should().BeTrue("a change to locations.json is read at once");
+
+                // The drive says what the disk's last save found, until a save is refused.
+                (DeviceJson.Write(drive)["media"]?["source"]?.AsObject()).Should().NotBeNull();
+                DeviceJson.Write(drive)["media"]?["source"]?["readOnly"].Should().BeNull();
+                Change(disk);
+                JsonObject refused = MediaActions.Save(drive, Speaking());
+                (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
+                (DeviceJson.Write(drive)["media"]?["source"]?["readOnly"]?.GetValue<string>()).Should().Be("library");
+            },
+            readOnly: false);
+    }
+
+    /// <summary>
+    ///  A write through a link that leads into a read-only library is a write into it, as an image write follows links:
+    ///  a folder's link (a junction where the system makes no other), through which a disk loads locked, its drive says
+    ///  why, and a save is refused; and a file's link, where the system makes one.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void ALinkIntoAReadOnlyLibraryWritesNothingThere()
+    {
+        WithLibraries(
+            (dataFolder, mirror) =>
+            {
+                string master = Path.Join(mirror, "master.dsk");
+                File.Move(Sectors("master.dsk"), master);
+                string folder = Path.Join(dataFolder, "Software", "linked");
+                string file = Path.Join(dataFolder, "Software", "master.dsk");
+                bool fileLinked = false;
+                try
+                {
+                    File.CreateSymbolicLink(file, master);
+                    fileLinked = true;
+                    Directory.CreateSymbolicLink(folder, mirror);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Without the right to make links, Windows still makes a junction, a folder's link.
+                    if (!OperatingSystem.IsWindows() || !Junction(folder, mirror))
+                    {
+                        Assert.Inconclusive($"This system will not make a link: {exception.Message}");
+                    }
+                }
+
+                MediaLibraries.IsReadOnly(Path.Join(folder, "master.dsk")).Should().BeFalse("the link is in the writable library");
+                MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "master.dsk")).Should().BeTrue();
+                if (fileLinked) { MediaLibraries.WritesIntoReadOnly(file).Should().BeTrue(); }
+
+                // Through the link, the disk loads locked, the drive says why, and a save is refused.
+                byte[] original = File.ReadAllBytes(master);
+                Apple2FloppyDrive drive = Drive(Path.Join(folder, "master.dsk"));
+                (drive.Media?.WriteProtected).Should().BeTrue();
+                (DeviceJson.Write(drive)["media"]?["source"]?["readOnly"]?.GetValue<string>()).Should().Be("library");
+                WozDisk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+                drive.SetWriteProtected(writeProtected: false);
+                Change(disk);
+                JsonObject refused = MediaActions.Save(drive, Speaking());
+                (refused.String("outcome"), refused.String("reason")).Should().Be(("readOnly", "library"));
+                File.ReadAllBytes(master).Should().Equal(original);
+                MediaLibraries.WritesIntoReadOnly(Path.Join(folder, "new.dsk")).Should().BeTrue("a new image there is in the library");
+                MediaLibraries.WritesIntoReadOnly(Path.Join(dataFolder, "Software", "other.dsk")).Should().BeFalse();
+            },
+            readOnly: true);
+    }
+
+    // Makes a junction, a link to a folder that Windows makes without the right to make links.
+    private static bool Junction(string link, string target)
+    {
+        using System.Diagnostics.Process? made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "cmd.exe",
+            ["/c", "mklink", "/J", link, target])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        });
+
+        if (made is null) { return false; }
+        made.StandardOutput.ReadToEnd();
+        made.StandardError.ReadToEnd();
+        made.WaitForExit();
+        return made.ExitCode == 0 && Directory.Exists(link);
+    }
+
+    /// <summary>
+    ///  An image in libraries one inside another is in the innermost; a read-only library stays read-only inside a
+    ///  writable one, even when it is not used because another has its name, and no save's hash is written into it;
+    ///  a save's new hash goes to the item with the hash the image had when the image moved from the item's path, not to
+    ///  one whose path names another image with the same bytes; and the language server gives an image once, in the
+    ///  innermost library.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void NestedLibrariesKeepTheirRules()
+    {
+        WithLibraries(
+            (dataFolder, archive) =>
+            {
+                string image = Path.Join(archive, "a.dsk");
+                File.Move(Sectors("a.dsk"), image);
+                string was = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(image)));
+                File.Copy(image, Path.Join(archive, "b.dsk"));
+                File.WriteAllText(Path.Join(archive, MediaLibrary.FileName), $$"""
+                    {
+                        "format": 1, "name": "Archive", "loadLocked": true,
+                        "items": { "b.dsk": { "sha256": "{{was}}" }, "old/a.dsk": { "sha256": "{{was}}", "title": "A" } }
+                    }
+                    """);
+
+                (MediaLibraries.Of(image)?.Name).Should().Be("Archive", "the innermost library holds it");
+                MediaLibraries.LoadsLocked(image).Should().BeTrue();
+                MediaLibraries.Saved(image, was, sha256: "new").Should().BeNull();
+                LibraryFile kept = LibraryFile.Load(Path.Join(archive, MediaLibrary.FileName)) ?? throw new AssertFailedException("The library's file is gone.");
+                (kept.Items["old/a.dsk"]["sha256"]?.GetValue<string>()).Should().Be("new");
+                (kept.Items["b.dsk"]["sha256"]?.GetValue<string>()).Should().Be(was, "b.dsk is still where its item says");
+
+                // The language server gives each image once, in the innermost library.
+                (MediaLibraries.Images([])["images"]?.AsArray().Select(image => $"{image?["library"]}:{image?["path"]}"))
+                    .Should().Equal("Archive:a.dsk", "Archive:b.dsk");
+            },
+            readOnly: false,
+            nested: true);
+
+        WithLibraries(
+            (dataFolder, archive) =>
+            {
+                string image = Path.Join(archive, "a.dsk");
+                File.Move(Sectors("a.dsk"), image);
+                File.WriteAllText(Path.Join(archive, MediaLibrary.FileName), """{ "format": 1, "name": "Software" }""");
+                string outer = Path.Join(dataFolder, "Software", MediaLibrary.FileName);
+                File.WriteAllText(outer, """{ "format": 1, "items": { "Archive/a.dsk": { "sha256": "old" } } }""");
+
+                (MediaLibraries.Of(image)?.Root).Should().Be(Path.Join(dataFolder, "Software"), "the archive is named as the data folder's library, so is not used");
+                MediaLibraries.IsReadOnly(image).Should().BeTrue("locations.json marks its folder read-only");
+                MediaLibraries.IsReadOnly(Path.Join(dataFolder, "Software", "b.dsk")).Should().BeFalse();
+                MediaLibraries.Saved(image, was: null, sha256: "new").Should().BeNull();
+                File.ReadAllText(outer).Should().NotContain("new", "nothing is written for an image in a read-only library");
+            },
+            readOnly: true,
+            nested: true);
+    }
+
+    /// <summary>
+    ///  The language server's libraries and their images: the images a drive takes, by its formats, that a machine runs,
+    ///  by the machines an image names (none, for an item's hardware that is not an object), with a library's own items'
+    ///  titles; and a library whose folder locations.json marks read-only is listed so.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void TheLanguageServerOffersTheImagesADriveTakes()
+    {
+        WithLibraries(
+            (dataFolder, masters) =>
+            {
+                string software = Path.Join(dataFolder, "Software");
+                Directory.CreateDirectory(Path.Join(software, "Games"));
+                File.Move(Sectors("lode.dsk"), Path.Join(software, "Games", "lode.dsk"));
+                File.Move(Sectors("gs.dsk"), Path.Join(software, "Games", "gs.dsk"));
+                File.Move(Sectors("tape.cas"), Path.Join(software, "tape.cas"));
+                File.Move(Sectors("odd.dsk"), Path.Join(software, "odd.dsk"));
+                File.Move(Sectors("dos.dsk"), Path.Join(masters, "dos.dsk"));
+                File.WriteAllText(Path.Join(software, MediaLibrary.FileName), """
+                    {
+                      "format": 1,
+                      "items": {
+                        "Games/lode.dsk": { "title": "Lode Runner", "tags": ["game"], "hardware": { "machines": ["apple2-iie"] } },
+                        "Games/gs.dsk": { "hardware": { "machines": ["apple2-iigs"] } },
+                        "odd.dsk": { "hardware": "IIe" }
+                      }
+                    }
+                    """);
+
+                JsonObject list = MediaLibraries.List([]);
+                (list["libraries"]?.AsArray().Select(library => library?["name"]?.GetValue<string>())).Should().Equal("Software", "masters");
+                (list["libraries"]?[1]?["readOnly"]?.GetValue<bool>()).Should().BeTrue();
+
+                JsonObject images = MediaLibraries.Images(new JsonObject
+                {
+                    ["formats"] = new JsonArray("dsk", "woz"),
+                    ["machine"] = "apple2-iie",
+                });
+
+                (images["images"]?.AsArray().Select(image => $"{image?["library"]}:{image?["path"]}:{image?["title"]}")).Should().Equal(
+                    "Software:Games/lode.dsk:Lode Runner",
+                    "Software:odd.dsk:odd",
+                    "masters:dos.dsk:" + Path.GetFileNameWithoutExtension("dos.dsk"));
+
+                JsonObject tapes = MediaLibraries.Images(new JsonObject
+                {
+                    ["formats"] = new JsonArray(".cas"),
+                    ["library"] = "software",
+                });
+
+                (tapes["images"]?.AsArray().Select(image => image?["path"]?.GetValue<string>())).Should().Equal("tape.cas");
+                (MediaLibraries.Images([])["images"]?.AsArray().Count).Should().Be(5);
+
+                // The data folder's own library, marked read-only, is listed so.
+                Locations marked = new();
+                marked.Libraries.Add(new LibraryLocation(masters, ReadOnly: true, Read: null));
+                marked.Libraries.Add(new LibraryLocation(software, ReadOnly: true, Read: null));
+                marked.Save(RetrocorePlaces.Current.LocationsFile);
+                (MediaLibraries.List([])["libraries"]?[0]?["readOnly"]?.GetValue<bool>()).Should().BeTrue();
+            },
+            readOnly: true);
+    }
+
+    // Runs a test with its own data folder and local data, and a library that locations.json names, read-only or not,
+    // as the libraries a host finds: outside them, or nested, inside the data folder's own library.
+    private static void WithLibraries(Action<string, string> test, bool readOnly, bool nested = false)
+    {
+        string root = Path.Join(s_root, $"libraries-{Guid.NewGuid():N}");
+        string dataFolder = Path.Join(root, "Data");
+        string localData = Path.Join(root, "Local");
+        string library = nested ? Path.Join(dataFolder, "Software", "Archive") : Path.Join(root, "masters");
+        Directory.CreateDirectory(Path.Join(dataFolder, "Software"));
+        Directory.CreateDirectory(localData);
+        Directory.CreateDirectory(library);
+        Locations locations = new();
+        locations.Libraries.Add(new LibraryLocation(library, readOnly, Read: null));
+        locations.Save(Path.Join(localData, "locations.json"));
+        string? data = Environment.GetEnvironmentVariable(RetrocorePlaces.DataFolderVariable);
+        string? local = Environment.GetEnvironmentVariable(RetrocorePlaces.LocalDataVariable);
+        Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, dataFolder);
+        Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, localData);
+        try
+        {
+            test(dataFolder, library);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(RetrocorePlaces.DataFolderVariable, data);
+            Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, local);
         }
     }
 
@@ -269,6 +645,24 @@ public sealed class DefaultLockTests
         string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.woz");
         File.WriteAllBytes(path, disk.Export());
         return path;
+    }
+
+    // An ATR with its lock flag set or clear.
+    private static string Atr(string name, bool locked)
+    {
+        AtariDisk disk = AtariDisk.Create();
+        disk.IsWriteProtected = locked;
+        string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.atr");
+        File.WriteAllBytes(path, disk.ToAtr());
+        return path;
+    }
+
+    // An Atari's drive 1 with an image inserted as the debug host inserts one.
+    private static AtariDiskDrive AtariDrive(string path)
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size], new byte[Atari810.RomSize]), diskDrives: 1);
+        new AtariDebugTarget(machine).DeviceAction(machine.Drives[0], "insert", new JsonObject { ["path"] = path });
+        return machine.Drives[0];
     }
 
     // A Disk II drive with an image inserted as the debug host inserts one.

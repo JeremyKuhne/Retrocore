@@ -24,6 +24,11 @@ namespace Retrocore.Machines.Chips;
 ///   Steps take the chip's step rate. A board either runs the motors while its control register says
 ///   so (<see cref="Control"/>) or starts them for 3 seconds at each select (<see cref="SelectTimed"/>).
 ///  </para>
+///  <para>
+///   While no command runs, a T-state only counts the motor down, turns the disk and counts the index pulses, so
+///   <see cref="Tick"/> only counts it; anything that reads what those change, or changes what they read, first
+///   runs the T-states counted, at once.
+///  </para>
 /// </remarks>
 public sealed partial class WesternDigitalFloppyDiskController
 {
@@ -55,8 +60,14 @@ public sealed partial class WesternDigitalFloppyDiskController
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
+
+    // A bit for each drive whose door has opened since it was last selected (see DiskChanged).
+    private int _doorsOpened;
     private int _motorCycles;
     private long _rotation;
+
+    // T-states ticked while no command ran, not yet run.
+    private long _idleTicks;
 
     private byte _status;
     private byte _command;
@@ -101,7 +112,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  the Atari 810's are, rather than the 2 MHz step rates (6-20 ms) and the 15 ms delay the controller otherwise
     ///  uses.
     /// </param>
-    internal WesternDigitalFloppyDiskController(
+    public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
         bool eightInch = false,
@@ -119,6 +130,14 @@ public sealed partial class WesternDigitalFloppyDiskController
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
         _indexPulseCycles = 4 * _cyclesPerMillisecond;
     }
+
+    /// <summary>
+    ///  Gets or sets where a search finds a track's ID fields, for drives whose disks have one format: the byte of the
+    ///  first ID field after the index hole and the bytes from one ID field to the next. Without it the sectors are
+    ///  spread evenly over the revolution after the index pulse. Read track lays the sectors out its own way either
+    ///  way.
+    /// </summary>
+    public (int FirstId, int Pitch)? SectorLayout { get; init; }
 
     /// <summary>
     ///  Gets the track register.
@@ -164,7 +183,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Selects single or double density without changing the drive, as a TRS-80 Model I doubler does.
     /// </summary>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void SetDensity(bool doubleDensity) => _doubleDensity = doubleDensity;
+    public void SetDensity(bool doubleDensity) => _doubleDensity = doubleDensity;
 
     /// <summary>
     ///  Gets whether a command is running.
@@ -180,13 +199,35 @@ public sealed partial class WesternDigitalFloppyDiskController
     {
         ArgumentOutOfRangeException.ThrowIfNegative(drive);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(drive, DriveCount);
+        Settle();
+
+        // Taking a disk out or putting one in opens the door; ejecting from an empty drive opens nothing.
+        if (_disks[drive] is not null || disk is not null) { _doorsOpened |= 1 << drive; }
         _disks[drive] = disk;
     }
 
     /// <summary>
+    ///  Gets whether the selected drive's door has opened since it was last selected, the disk change signal of the
+    ///  8-inch drives the Model II reads (port <c>$E0</c> bit 2).
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Each drive latches it as its disk is taken out or put in, and shows it only while selected; the drive clears
+    ///   it as it is deselected with a disk in, so the select after reports a door left shut. The Model II Technical
+    ///   Reference Manual (Table 7) says the bit "indicates that the selected drive has had its door opened since it
+    ///   was last selected", and Shugart's SA800/801 and SA850/851 OEM manuals (sections 7.10 and 7.8) reset the
+    ///   line "on the true to false transition of Drive Select if the drive has gone Ready". Writing the select
+    ///   again for the same drive is no deselect. A disk put into an empty drive, or swapped while its drive is
+    ///   selected, latches it, as the manual's door opened has it; Shugart's drives latch only a drive going from
+    ///   Ready to Not Ready while deselected, so would latch neither.
+    ///  </para>
+    /// </remarks>
+    public bool DiskChanged => _selected >= 0 && (_doorsOpened & (1 << _selected)) != 0;
+
+    /// <summary>
     ///  Gets whether the drives' motors are turning; they run together.
     /// </summary>
-    public bool MotorOn => _motorCycles > 0;
+    public bool MotorOn => _motorHeld ? _motorCycles > 0 : _motorCycles > _idleTicks;
 
     /// <summary>
     ///  Gets what a drive is doing: only the selected drive does anything.
@@ -232,9 +273,10 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="motor">Whether the motors run.</param>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void Control(int drive, int side, bool motor, bool doubleDensity)
+    public void Control(int drive, int side, bool motor, bool doubleDensity)
     {
-        _selected = drive;
+        Settle();
+        Select(drive);
         Side = side;
         _doubleDensity = doubleDensity;
         _motorHeld = motor;
@@ -248,9 +290,10 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <param name="drive">The drive, 0-3, or -1 for none.</param>
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void SelectTimed(int drive, int side, bool doubleDensity)
+    public void SelectTimed(int drive, int side, bool doubleDensity)
     {
-        _selected = drive;
+        Settle();
+        Select(drive);
         Side = side;
         _doubleDensity = doubleDensity;
         _motorHeld = false;
@@ -261,10 +304,20 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Gets or sets the index pulse input, for a controller whose sensors are not wired; the chip counts its rising
     ///  edges as revolutions.
     /// </summary>
-    internal bool IndexPulse
+    public bool IndexPulse
     {
         get => _externalIndex;
-        set => _externalIndex = value;
+        set
+        {
+            // An unchanged level changes nothing the idle T-states would see, as the 810 sets it every cycle.
+            if (value == _externalIndex)
+            {
+                return;
+            }
+
+            Settle();
+            _externalIndex = value;
+        }
     }
 
     /// <summary>
@@ -272,7 +325,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="drive">The drive, 0-3.</param>
     /// <param name="cylinder">The cylinder.</param>
-    internal void SetCylinder(int drive, int cylinder) => _cylinders[drive] = cylinder;
+    public void SetCylinder(int drive, int cylinder) => _cylinders[drive] = cylinder;
 
     /// <summary>
     ///  Gets whether the data register waits for the program (DRQ).
@@ -284,8 +337,9 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="register">0 status, 1 track, 2 sector, 3 data.</param>
     /// <returns>The value.</returns>
-    internal byte Read(int register)
+    public byte Read(int register)
     {
+        Settle();
         switch (register & 3)
         {
             case 0:
@@ -304,23 +358,34 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  Reads a register without the side effects of a read, for the debugger.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It runs the idle T-states counted, as every member that reads what they change does, so it belongs on the
+    ///   thread that ticks the controller, as all of a machine's members do.
+    ///  </para>
+    /// </remarks>
     /// <param name="register">0 status, 1 track, 2 sector, 3 data.</param>
     /// <returns>The value.</returns>
-    public byte Peek(int register) => (register & 3) switch
+    public byte Peek(int register)
     {
-        0 => Status(),
-        1 => Track,
-        2 => Sector,
-        _ => Data
-    };
+        Settle();
+        return (register & 3) switch
+        {
+            0 => Status(),
+            1 => Track,
+            2 => Sector,
+            _ => Data
+        };
+    }
 
     /// <summary>
     ///  Writes a register.
     /// </summary>
     /// <param name="register">0 command, 1 track, 2 sector, 3 data.</param>
     /// <param name="value">The value.</param>
-    internal void Write(int register, byte value)
+    public void Write(int register, byte value)
     {
+        Settle();
         switch (register & 3)
         {
             case 0:
@@ -342,7 +407,20 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  Advances the disks and the command one T-state.
     /// </summary>
-    internal void Tick()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Tick()
+    {
+        if (_phase == Phase.Idle && _rotationCycles > 0)
+        {
+            _idleTicks++;
+            return;
+        }
+
+        Step();
+    }
+
+    // Runs one T-state.
+    private void Step()
     {
         if (_motorCycles > 0 && !_motorHeld) { _motorCycles--; }
         if (_motorCycles > 0)
@@ -366,6 +444,78 @@ public sealed partial class WesternDigitalFloppyDiskController
     }
 
     private FloppyDisk? Current => _selected >= 0 ? _disks[_selected] : null;
+
+    // Selects a drive: the drive deselected, if it has a disk, clears its disk change latch.
+    private void Select(int drive)
+    {
+        if (_selected >= 0 && drive != _selected && _disks[_selected] is not null)
+        {
+            _doorsOpened &= ~(1 << _selected);
+        }
+
+        _selected = drive;
+    }
+
+    // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
+    // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first
+    // pulse's cycles of each turn while the drive is ready, so it rises on the first T-state if it shows then and was
+    // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A turn past
+    // one revolution, which only a restore could give, comes out within one.
+    private void Settle()
+    {
+        long ticks = _idleTicks;
+        if (ticks == 0)
+        {
+            return;
+        }
+
+        _idleTicks = 0;
+        long motor = _motorCycles;
+        long turning = _motorHeld ? (motor > 0 ? ticks : 0) : Math.Min(ticks, Math.Max(0, motor - 1));
+        if (!_motorHeld)
+        {
+            _motorCycles = (int)Math.Max(0, motor - ticks);
+        }
+
+        long start = _rotation;
+        long end = start + turning;
+        long revolution = _rotationCycles;
+
+        // The few T-states between a program's accesses turn the disk less than a revolution, through 0 at most once,
+        // so they need no division.
+        bool withinTurn = start >= 0 && start < revolution && turning < revolution;
+        _rotation = withinTurn ? (end >= revolution ? end - revolution : end) : end % revolution;
+        if (!_sensorsWired)
+        {
+            if (_externalIndex && !_wasIndex) { _indexPulses++; }
+            _wasIndex = _externalIndex;
+            return;
+        }
+
+        if (turning == 0 || Current is null)
+        {
+            // Not ready from the first T-state, so no index shows.
+            _wasIndex = false;
+            return;
+        }
+
+        int pulse = _indexPulseCycles;
+        long next = withinTurn ? (start + 1 == revolution ? 0 : start + 1) : (start + 1) % revolution;
+        bool first = !_wasIndex && next < pulse;
+        long wraps = 0;
+        if (pulse > 0 && pulse < revolution)
+        {
+            // The turn reaches 0 on the T-state revolution - start; the first T-state's is the first edge above.
+            wraps = withinTurn
+                ? (end >= revolution && revolution - start >= 2 ? 1 : 0)
+                : (end / revolution) - ((start + 1) / revolution);
+        }
+
+        _indexPulses += (first ? 1 : 0) + (int)wraps;
+
+        // Once the motor stops, the drive is not ready and no index shows.
+        _wasIndex = turning == ticks && _rotation < pulse;
+    }
 
     // The 810 ties READY true, so its controller searches an empty drive until the index pulses time it out.
     private bool Ready => !_sensorsWired || (Current is not null && _motorCycles > 0);

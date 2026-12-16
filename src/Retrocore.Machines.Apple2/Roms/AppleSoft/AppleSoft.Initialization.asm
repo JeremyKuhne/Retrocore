@@ -41,9 +41,9 @@ PROGRAM_ORIGIN = $0800
     sty UserVector+2
     ldx #<(RandomValue+4-GetNextCharacter)
 
-;; Copies the character reader and the random seed to page zero.
-;; Also: MOVCHG (M6502)
-CopyCharacterReader:
+    ;; Copies the character reader and the random seed to page zero.
+    ;; Also: MOVCHG (M6502)
+    CopyCharacterReader:
     lda CharacterReaderTemplate-1,x
     sta GetNextCharacter-1,x
     stx OutputDelay
@@ -68,9 +68,9 @@ CopyCharacterReader:
     sty LineNumber+1
     ldy #0
 
-;; Complements and restores a byte on each page until one fails.
-;; Also: LOOPMM (M6502)
-ProbeMemory:
+    ;; Complements and restores a byte on each page until one fails.
+    ;; Also: LOOPMM (M6502)
+    ProbeMemory:
     inc LineNumber+1
     lda (LineNumber),y
     eor #$FF
@@ -82,9 +82,9 @@ ProbeMemory:
     cmp (LineNumber),y
     beq ProbeMemory
 
-;; Rounds the failing page down to 4 KB and sets <MemoryTop> and <StringsBottom>, then starts the program at $0801.
-;; Also: USEDEC (M6502)
-FoundMemoryTop:
+    ;; Rounds the failing page down to 4 KB and sets <MemoryTop> and <StringsBottom>, then starts the program at $0801.
+    ;; Also: USEDEC (M6502)
+    FoundMemoryTop:
     ldy LineNumber
     lda LineNumber+1
     and #$F0
@@ -104,9 +104,9 @@ FoundMemoryTop:
     bne CheckRoom
     inc ProgramStart+1
 
-;; Checks room for the program, clears it and points the restart vector at <CommandLoop>.
-;; Also: QROOM (M6502)
-CheckRoom:
+    ;; Checks room for the program, clears it and points the restart vector at <CommandLoop>.
+    ;; Also: QROOM (M6502)
+    CheckRoom:
     lda ProgramStart
     ldy ProgramStart+1
     jsr CheckFreeMemory

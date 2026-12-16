@@ -1,0 +1,30 @@
+# Voice 3's pulse at $1234: high while the accumulator's bits 23-12 are above the width, at widths $800, $000, $FFF,
+# $123 and $F00 (its top four bits ignored), then held high by TEST and let go.
+w 0E 34
+w 0F 12
+w 10 00
+w 11 08
+w 12 40
+r 1B 5500
+= 00*1798 FF*1800 00*1801 FF*101
+w 11 00
+r 1B 3700
+= FF*1697 00 FF*2002
+w 10 FF
+w 11 0F
+r 1B 3700
+= 00*3700
+w 10 23
+w 11 01
+r 1B 3700
+= FF*1494 00*256 FF*1950
+w 10 00
+w 11 FF
+r 1B 3700
+= 00*1168 FF*224 00*2308
+w 12 48
+r 1B 100
+= FF*100
+w 12 40
+r 1B 2000
+= 00*2000

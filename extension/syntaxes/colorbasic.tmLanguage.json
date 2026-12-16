@@ -46,7 +46,7 @@
           "name": "entity.name.label.retrocore-colorbasic"
         },
         {
-          "match": "(?:(FOR)|(GO)|(ELSE)|(IF)|(PRINT)|(ON)|(INPUT)|(END)|(NEXT)|(DIM)|(READ)|(RUN)|(RESTORE)|(RETURN)|(STOP)|(POKE)|(CONT)|(LIST)|(CLEAR)|(NEW)|(CLOAD)|(CSAVE)|(OPEN)|(CLOSE)|(LLIST)|(SET)|(RESET)|(CLS)|(MOTOR)|(SOUND)|(AUDIO)|(EXEC)|(SKIPF)|(TAB\\()|(TO)|(SUB)|(THEN)|(NOT)|(STEP)|(OFF)|(\\+)|(-)|(\\*)|(/)|(\\^)|(AND)|(OR)|(>)|(=)|(<)|(DEL)|(EDIT)|(TRON)|(TROFF)|(DEF)|(LET)|(LINE)|(PCLS)|(PSET)|(PRESET)|(SCREEN)|(PCLEAR)|(COLOR)|(CIRCLE)|(PAINT)|(GET)|(PUT)|(DRAW)|(PCOPY)|(PMODE)|(PLAY)|(DLOAD)|(RENUM)|(FN)|(USING)|(DIR)|(DRIVE)|(FIELD)|(FILES)|(KILL)|(LOAD)|(LSET)|(MERGE)|(RENAME)|(RSET)|(SAVE)|(WRITE)|(VERIFY)|(UNLOAD)|(DSKINI)|(BACKUP)|(COPY)|(DSKI\\$)|(DSKO\\$)|(DOS)|(SGN)|(INT)|(ABS)|(USR)|(RND)|(SIN)|(PEEK)|(LEN)|(STR\\$)|(VAL)|(ASC)|(CHR\\$)|(EOF)|(JOYSTK)|(LEFT\\$)|(RIGHT\\$)|(MID\\$)|(POINT)|(INKEY\\$)|(MEM)|(ATN)|(COS)|(TAN)|(EXP)|(FIX)|(LOG)|(POS)|(SQR)|(HEX\\$)|(VARPTR)|(INSTR)|(TIMER)|(PPOINT)|(STRING\\$)|(CVN)|(FREE)|(LOC)|(LOF)|(MKN\\$)|(AS))",
+          "match": "(?:(FOR)|(GO)|(ELSE)|(IF)|(PRINT)|(ON)|(INPUT)|(END)|(NEXT)|(DIM)|(READ)|(RUN)|(RESTORE)|(RETURN)|(STOP)|(POKE)|(CONT)|(LIST)|(CLEAR)|(NEW)|(CLOAD)|(CSAVE)|(OPEN)|(CLOSE)|(LLIST)|(SET)|(RESET)|(CLS)|(MOTOR)|(SOUND)|(AUDIO)|(EXEC)|(SKIPF)|(TAB\\()|(TO)|(SUB)|(THEN)|(NOT)|(STEP)|(OFF)|(\\+)|(-)|(\\*)|(/)|(\\^)|(AND)|(OR)|(>)|(=)|(<)|(DEL)|(EDIT)|(TRON)|(TROFF)|(DEF)|(LET)|(LINE)|(PCLS)|(PSET)|(PRESET)|(SCREEN)|(PCLEAR)|(COLOR)|(CIRCLE)|(PAINT)|(GET)|(PUT)|(DRAW)|(PCOPY)|(PMODE)|(PLAY)|(DLOAD)|(RENUM)|(FN)|(USING)|(DIR)|(DRIVE)|(FIELD)|(FILES)|(KILL)|(LOAD)|(LSET)|(MERGE)|(RENAME)|(RSET)|(SAVE)|(WRITE)|(VERIFY)|(UNLOAD)|(DSKINI)|(BACKUP)|(COPY)|(DSKI\\$)|(DSKO\\$)|(DOS)|(WIDTH)|(PALETTE)|(HSCREEN)|(LPOKE)|(HCLS)|(HCOLOR)|(HPAINT)|(HCIRCLE)|(HLINE)|(HGET)|(HPUT)|(HBUFF)|(HPRINT)|(ERR)|(BRK)|(LOCATE)|(HSTAT)|(HSET)|(HRESET)|(HDRAW)|(CMP)|(RGB)|(ATTR)|(SGN)|(INT)|(ABS)|(USR)|(RND)|(SIN)|(PEEK)|(LEN)|(STR\\$)|(VAL)|(ASC)|(CHR\\$)|(EOF)|(JOYSTK)|(LEFT\\$)|(RIGHT\\$)|(MID\\$)|(POINT)|(INKEY\\$)|(MEM)|(ATN)|(COS)|(TAN)|(EXP)|(FIX)|(LOG)|(POS)|(SQR)|(HEX\\$)|(VARPTR)|(INSTR)|(TIMER)|(PPOINT)|(STRING\\$)|(CVN)|(FREE)|(LOC)|(LOF)|(MKN\\$)|(AS)|(LPEEK)|(BUTTON)|(HPOINT)|(ERNO)|(ERLIN))",
           "captures": {
             "1": {
               "name": "keyword.control.retrocore-colorbasic"
@@ -334,73 +334,73 @@
               "name": "keyword.other.retrocore-colorbasic"
             },
             "96": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "97": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "98": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "99": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "100": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "101": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "102": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "103": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "104": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "105": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "106": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "107": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "108": {
-              "name": "support.function.retrocore-colorbasic"
-            },
-            "109": {
               "name": "keyword.other.retrocore-colorbasic"
             },
+            "97": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "98": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "99": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "100": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "101": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "102": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "103": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "104": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "105": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "106": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "107": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "108": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "109": {
+              "name": "keyword.control.retrocore-colorbasic"
+            },
             "110": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.control.retrocore-colorbasic"
             },
             "111": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "112": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "113": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "114": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "115": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "116": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "117": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "118": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "119": {
               "name": "support.function.retrocore-colorbasic"
@@ -427,22 +427,22 @@
               "name": "support.function.retrocore-colorbasic"
             },
             "127": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "128": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "129": {
               "name": "support.function.retrocore-colorbasic"
             },
             "130": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "131": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "support.function.retrocore-colorbasic"
             },
             "132": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.other.retrocore-colorbasic"
             },
             "133": {
               "name": "support.function.retrocore-colorbasic"
@@ -451,7 +451,91 @@
               "name": "support.function.retrocore-colorbasic"
             },
             "135": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "136": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "137": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "138": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "139": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "140": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "141": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "142": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "143": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "144": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "145": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "146": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "147": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "148": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "149": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "150": {
               "name": "keyword.other.retrocore-colorbasic"
+            },
+            "151": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "152": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "153": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "154": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "155": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "156": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "157": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "158": {
+              "name": "keyword.other.retrocore-colorbasic"
+            },
+            "159": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "160": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "161": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "162": {
+              "name": "support.function.retrocore-colorbasic"
+            },
+            "163": {
+              "name": "support.function.retrocore-colorbasic"
             }
           }
         },

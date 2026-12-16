@@ -167,7 +167,7 @@ Hardware Manual instead.
   - `Retrocore.Machines.Atari` holds `AtariMachine` (also the `IVideoSource`), `AtariBus`, `Antic`, `Gtia`,
     `AtariPalette`, `AtariKeyboard` with `AtariKey` and `AtariConsoleKeys`, `AtariAudio`, `AtariRoms`,
     `AtariCartridge`, `AtariModel`, `AtariVideoStandard`, `AtariGraphicsChip`, `AtariMemoryArea` and `AtariTiming`.
-  - `Retrocore.Core` gains `Pokey`, built by a subagent from the Altirra manual's chapter 5: timers with their
+  - `Retrocore.Machines.Chips` gains `Pokey`, built by a subagent from the Altirra manual's chapter 5: timers with their
     `N+4` and `N+7` periods and borrow delays, the 64 kHz and 15 kHz clocks' phases, the 4-, 5-, 9- and 17-bit
     polynomial counters and `RANDOM`, the audio channels with distortion, volume-only, high-pass filters and two-tone,
     the keyboard scan with its debounce state machine, the pots, serial transmit and a byte-level receive, and the
@@ -387,8 +387,8 @@ the Atari project references the TRS-80's, as the Color Computer already does fo
 refactor of its own.
 
 - **What was added:**
-  - `Retrocore.Core`: `Riot6532` and `RiotBase`, copied unchanged from the PET branch, so whichever branch merges second
-    takes the same files.
+  - `Retrocore.Machines.Chips`: `Riot6532` and `RiotBase`, copied unchanged from the PET branch, so whichever branch
+    merges second takes the same files.
   - `Retrocore.Machines.Atari`:
     - `Atari810`, the drive, with `Atari810Bus` (its memory map) and `Atari810Disk` (an image laid out on tracks).
     - `Atari810Firmware`, which finds MAME's `atari810` chips (revision C, else B) and tells the revisions apart by
@@ -648,6 +648,13 @@ the debug target, then the extension, the Desktop and the docs. Two items are le
   `retro/sound`, which the host forwards to the machine; this also fixes the Color Computer's button, which sent
   `apple2/sound`.
 - **Docs:** `docs/Atari800.md` is the machine's guide, and the README lists the machine, its dumps and its DAP test.
+- **Saved machines and cartridges (2026-12-05):** a change of `rightCartridge` or `basicCartridge` now starts a saved
+  Atari afresh, as a change of `cartridge` has since Commodore's C4h; both are added options in
+  `extension/src/hardware.ts`, named in a fingerprint only when a launch gives them. `basicCartridge` counts only
+  where it differs from what the debug host gives without it (none beside a cartridge, otherwise C), so launches that
+  give neither, and Start Machine's cartridge launch, which gives `basicCartridge: "none"`, keep their fingerprints.
+  Machines saved under a launch that gives `rightCartridge` or another BASIC, such as the "run an executable"
+  snippet's `basicCartridge: "none"` without a cartridge, start afresh once.
 - **Left for later:**
   - The 810 as a second CPU in the debugger. The coprocessor model, as the SoftCard has it, hands the bus from one CPU
     to the other, while the 810's 6507 runs beside the computer's 6502 all the time. It needs a second thread.

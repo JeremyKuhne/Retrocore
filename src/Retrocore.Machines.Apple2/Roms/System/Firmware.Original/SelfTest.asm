@@ -144,7 +144,7 @@ IouFailed = $0A
 ;; after all the checks, any failure hangs the test, and otherwise <ChecksumLow> follows.
 ;; Also: SELFTEST (UNKN)
 .proc Run
-.assert * = $C401, "SelfTest::Run must stay at $C401."
+    .assert * = $C401, "SelfTest::Run must stay at $C401."
     ; Open-Apple, held with Solid-Apple, makes the RAM test click the speaker.
     lda Button0
     sta Clicks
@@ -167,12 +167,12 @@ IouFailed = $0A
     tax
 
     ; Flags 0-7: each MMU flag against its state in MmuStates.
-CheckMmuFlag:
+    CheckMmuFlag:
     lda LanguageCardBank2State,x
     eor MmuStates,x
     bpl NextMmuFlag
     jsr FlagError
-NextMmuFlag:
+    NextMmuFlag:
     inx
     cpx #MMU_STATES
     bne CheckMmuFlag
@@ -185,7 +185,7 @@ NextMmuFlag:
     jsr FlagError
 
     ; Flag 9: the language card's RAM read on, its flag must read on; then the ROM again.
-LanguageCardRam:
+    LanguageCardRam:
     inx
     sta LanguageCardBank2ReadOnly
     bit LanguageCardRamState
@@ -194,7 +194,7 @@ LanguageCardRam:
     jsr FlagError
 
     ; Flag 10: RAMRD.
-AuxRead:
+    AuxRead:
     inx
     sta AuxReadOn
     bit AuxReadState
@@ -203,7 +203,7 @@ AuxRead:
     jsr FlagError
 
     ; Flag 11: RAMWRT.
-AuxWrite:
+    AuxWrite:
     inx
     sta AuxWriteOn
     bit AuxWriteState
@@ -212,7 +212,7 @@ AuxWrite:
     jsr FlagError
 
     ; Flag 12: ALTZP.
-AuxZeroPage:
+    AuxZeroPage:
     inx
     sta AuxZeroPageOn
     bit AuxZeroPageState
@@ -221,7 +221,7 @@ AuxZeroPage:
     jsr FlagError
 
     ; Flag 13: SLOTC3ROM.
-SlotC3Rom:
+    SlotC3Rom:
     inx
     sta SlotC3RomOn
     bit SlotC3RomState
@@ -230,7 +230,7 @@ SlotC3Rom:
     jsr FlagError
 
     ; Flag 14: 80STORE.
-Store80:
+    Store80:
     inx
     sta Store80On
     bit Store80State
@@ -239,19 +239,19 @@ Store80:
     jsr FlagError
 
     ; The IOU's flags, on a new line, from flag 0.
-IouFlags:
+    IouFlags:
     jsr PrintReturn
     ldx #0
     lda #CHIP_IOU
     sta Chip
 
     ; Flags 0-5: each IOU flag against its state in IouStates.
-CheckIouFlag:
+    CheckIouFlag:
     lda TextState,x
     eor IouStates,x
     bpl NextIouFlag
     jsr FlagError
-NextIouFlag:
+    NextIouFlag:
     inx
     cpx #IOU_STATES
     bne CheckIouFlag
@@ -264,7 +264,7 @@ NextIouFlag:
     jsr FlagError
 
     ; Flag 7: ALTCHAR.
-AlternateCharacters:
+    AlternateCharacters:
     inx
     sta AlternateCharactersOn
     bit AlternateCharactersState
@@ -273,7 +273,7 @@ AlternateCharacters:
     jsr FlagError
 
     ; Flag 8: with graphics on, TEXT must read off.
-Text:
+    Text:
     inx
     sta TextOff
     bit TextState
@@ -282,7 +282,7 @@ Text:
     jsr FlagError
 
     ; Flag 9: PAGE2.
-Page2:
+    Page2:
     inx
     sta Page2On
     bit Page2State
@@ -291,7 +291,7 @@ Page2:
     jsr FlagError
 
     ; Flag 10: MIXED.
-Mixed:
+    Mixed:
     inx
     sta MixedOn
     bit MixedState
@@ -300,7 +300,7 @@ Mixed:
     jsr FlagError
 
     ; Flag 11: HIRES.
-HiRes:
+    HiRes:
     inx
     sta HiResOn
     bit HiResState
@@ -309,11 +309,11 @@ HiRes:
     jsr FlagError
 
     ; On to the checksums when no flag failed; otherwise the test stops here.
-CheckErrors:
+    CheckErrors:
     lda MmuFailed
     ora IouFailed
     beq ChecksumLow
-Hang:
+    Hang:
     jmp Hang
 .endproc
 
@@ -335,7 +335,7 @@ Hang:
     jsr PrintMessage
     inc MmuFailed
     bne PrintNumber
-Iou:
+    Iou:
     lda IouFailed
     bne PrintNumber
     ldx #IouFlagText - Messages
@@ -343,7 +343,7 @@ Iou:
     inc IouFailed
 
     ; The number and a space, and X back.
-PrintNumber:
+    PrintNumber:
     lda FlagNumber
     jsr PrintHexDigit
     lda #' '
@@ -367,7 +367,7 @@ PrintNumber:
     tay
 
     ; A page; page $C4 starts at its second byte, leaving RomChecksum out.
-AddPage:
+    AddPage:
     clc
     adc (Pointer),y
     iny
@@ -380,18 +380,18 @@ AddPage:
     bne AddPage
 
     ; Up to the end of $DFFF.
-CheckEnd:
+    CheckEnd:
     cpx #LOW_ROM_END_PAGE
     beq Compare
     bne AddPage
 
     ; The sum against RomChecksum.
-Compare:
+    Compare:
     cmp RomChecksum
     beq ChecksumHigh
     ldx #RomLowText - Messages
     jsr PrintMessage
-Hang:
+    Hang:
     jmp Hang
 .endproc
 
@@ -405,7 +405,7 @@ Hang:
     tya
 
     ; A byte, skipping the last byte of page $F7.
-AddByte:
+    AddByte:
     clc
     adc (Pointer),y
     iny
@@ -418,14 +418,14 @@ AddByte:
     iny
 
     ; The next page, up to the end of $FFFF; then the sum against HighRomChecksum.
-NextPage:
+    NextPage:
     inc PointerHigh
     bne AddByte
     cmp HighRomChecksum
     beq RamTest
     ldx #RomHighText - Messages
     jsr PrintMessage
-Hang:
+    Hang:
     jmp Hang
 .endproc
 
@@ -459,7 +459,7 @@ Hang:
     ldy #FIRST_RAM_BYTE
 
     ; A page, and a click.
-Fill:
+    Fill:
     sta (Pointer),y
     iny
     bne Fill
@@ -468,7 +468,7 @@ Fill:
     sta Speaker
 
     ; The next page: $C0 becomes $D0, and $E0 the first time becomes $D0 again in bank 1.
-NextFillPage:
+    NextFillPage:
     inc PointerHigh
     beq StartPasses
     lda PointerHigh
@@ -477,7 +477,7 @@ NextFillPage:
     lda #LANGUAGE_CARD_PAGE
     sta PointerHigh
     bmi FillMore
-FillLanguageCard:
+    FillLanguageCard:
     cmp #HIGH_RAM_PAGE
     bne FillMore
     bit LanguageCardBank2State
@@ -489,33 +489,33 @@ FillLanguageCard:
     bmi FillMore
 
     ; After bank 1's $D000-$DFFF, bank 2 again for $E000-$FFFF.
-FillBank2:
+    FillBank2:
     lda LanguageCardBank2ReadWrite
     lda LanguageCardBank2ReadWrite
-FillMore:
+    FillMore:
     txa
     beq Fill
 
     ; The first pass expects A, 0, and writes its complement.
-StartPasses:
+    StartPasses:
     sta Expected
     eor #$FF
     tax
 
     ; An upward pass, from $0006.
-UpPass:
+    UpPass:
     lda #0
     sta PointerHigh
     ldy #FIRST_RAM_BYTE
 
     ; A byte, and a click.
-UpByte:
+    UpByte:
     bit Clicks
     bpl CheckUp
     sta Speaker
 
     ; The byte must hold the value expected.
-CheckUp:
+    CheckUp:
     dec WriteCheck
     lda (Pointer),y
     cmp Expected
@@ -523,9 +523,9 @@ CheckUp:
     jmp RamFailed
 
     ; Then it must hold its complement, written.
-;; The upward pass's write of the complement, which it then checks.
-;; Also: RAMUP (UNKN)
-WriteUp:
+    ;; The upward pass's write of the complement, which it then checks.
+    ;; Also: RAMUP (UNKN)
+    WriteUp:
     inc WriteCheck
     txa
     sta (Pointer),y
@@ -534,9 +534,9 @@ WriteUp:
     jmp RamFailed
 
     ; The next byte or page, through the language card's banks as the fill went.
-;; The upward pass's next byte or page.
-;; Also: RAMUPNEXT (UNKN)
-NextUp:
+    ;; The upward pass's next byte or page.
+    ;; Also: RAMUPNEXT (UNKN)
+    NextUp:
     iny
     bne UpByte
     inc PointerHigh
@@ -547,7 +547,7 @@ NextUp:
     lda #LANGUAGE_CARD_PAGE
     sta PointerHigh
     bmi UpByte
-UpLanguageCard:
+    UpLanguageCard:
     cmp #HIGH_RAM_PAGE
     bne UpByte
     bit LanguageCardBank2State
@@ -557,35 +557,35 @@ UpLanguageCard:
     lda #LANGUAGE_CARD_PAGE
     sta PointerHigh
     bmi UpByte
-UpBank2:
+    UpBank2:
     lda LanguageCardBank2ReadWrite
     lda LanguageCardBank2ReadWrite
     jmp UpByte
 
     ; After an upward pass, A is the value it wrote, which the next pass expects. After the first, X is 0 and a
     ; second upward pass follows; after the second, the downward passes.
-;; The end of an upward pass: the value written becomes the value expected.
-;; Also: RAMDOWN (UNKN)
-Down:
+    ;; The end of an upward pass: the value written becomes the value expected.
+    ;; Also: RAMDOWN (UNKN)
+    Down:
     sta Expected
     eor #$FF
     tax
     beq UpPass
 
     ; A downward pass, from $FFFF.
-DownPass:
+    DownPass:
     lda #LAST_PAGE
     sta PointerHigh
     tay
 
     ; A byte, and a click.
-DownByte:
+    DownByte:
     bit Clicks
     bpl CheckDown
     sta Speaker
 
     ; The byte must hold the value expected, then its complement, written.
-CheckDown:
+    CheckDown:
     dec WriteCheck
     lda (Pointer),y
     cmp Expected
@@ -615,7 +615,7 @@ CheckDown:
     lda #HIGH_RAM_PAGE - 1
     sta PointerHigh
     bmi DownByte
-DownBank2:
+    DownBank2:
     lda LanguageCardBank2ReadWrite
     lda LanguageCardBank2ReadWrite
     lda #IO_PAGE - 1
@@ -623,18 +623,18 @@ DownBank2:
     bmi DownByte
 
     ; Page zero stops at FIRST_RAM_BYTE, which leaves $0006 itself unchecked.
-CheckPageZero:
+    CheckPageZero:
     cmp #0
     beq PageZeroLimit
     bne DownByte
-PageZeroLimit:
+    PageZeroLimit:
     lda #FIRST_RAM_BYTE
     sta LowerLimit
     bne DownByte
 
     ; After a downward pass that wrote 0, both are done; after the first, which wrote $FF, the second expects
     ; $FF, checking whole pages again.
-NextPattern:
+    NextPattern:
     txa
     beq Passed
     sta Expected
@@ -672,56 +672,56 @@ NextPattern:
     jmp PrintBits
 
     ; Or against the value expected.
-;; The bad bits when the byte failed as it was read.
-;; Also: RAMBITS (UNKN)
-BadBitsOnRead:
+    ;; The bad bits when the byte failed as it was read.
+    ;; Also: RAMBITS (UNKN)
+    BadBitsOnRead:
     lda Expected
     eor (Pointer),y
     sta BadBits
 
     ; A chip for each bad bit, from bit 7 down; PrintMessage keeps A.
-PrintBits:
+    PrintBits:
     lda BadBits
     asl a
     bcc Bit6
     ldx #ChipF13Text - Messages
     jsr PrintMessage
-Bit6:
+    Bit6:
     asl a
     bcc Bit5
     ldx #ChipF12Text - Messages
     jsr PrintMessage
-Bit5:
+    Bit5:
     asl a
     bcc Bit4
     ldx #ChipF11Text - Messages
     jsr PrintMessage
-Bit4:
+    Bit4:
     asl a
     bcc Bit3
     ldx #ChipF10Text - Messages
     jsr PrintMessage
-Bit3:
+    Bit3:
     asl a
     bcc Bit2
     ldx #ChipF9Text - Messages
     jsr PrintMessage
-Bit2:
+    Bit2:
     asl a
     bcc Bit1
     ldx #ChipF8Text - Messages
     jsr PrintMessage
-Bit1:
+    Bit1:
     asl a
     bcc Bit0
     ldx #ChipF7Text - Messages
     jsr PrintMessage
-Bit0:
+    Bit0:
     asl a
     bcc Hang
     ldx #ChipF6Text - Messages
     jsr PrintMessage
-Hang:
+    Hang:
     jmp Hang
 .endproc
 
@@ -740,7 +740,7 @@ Hang:
     bmi RunFromStack
     ldx #KernelOkText - Messages
     jsr PrintMessage
-Hang:
+    Hang:
     jmp Hang
 .endproc
 
@@ -748,7 +748,7 @@ Hang:
 ;; Also: TESTLOOP (UNKN)
 .proc RunFromStack
     ldx #0
-CopyByte:
+    CopyByte:
     lda StackLoop,x
     sta StackPage,x
     inx
@@ -764,13 +764,13 @@ CopyByte:
 ;; Also: TESTMSG (UNKN)
 .proc PrintMessage
     sta MessageSavedA
-NextCharacter:
+    NextCharacter:
     lda Messages,x
     beq Done
     jsr ScreenOut
     inx
     bne NextCharacter
-Done:
+    Done:
     lda MessageSavedA
     rts
 .endproc
@@ -868,7 +868,7 @@ IouFlagText:
     ldy #FIRST_SLOT_BYTE
 
     ; Each byte read and written back, to the end of $CFFF.
-TouchSlotRoms:
+    TouchSlotRoms:
     lda (Pointer),y
     sta (Pointer),y
     iny
@@ -882,7 +882,7 @@ TouchSlotRoms:
     lda #IO_PAGE
     sta PointerHigh
     ldy #LAST_SWITCH_READ
-ReadSwitches:
+    ReadSwitches:
     lda (Pointer),y
     dey
     bne ReadSwitches

@@ -1,518 +1,605 @@
-;; MBASIC 5.21: TABLES: STATEMENT AND FUNCTION DISPATCH, RESERVED WORDS, OPERATORS AND ERROR MESSAGES
+; retrocore: style=strict
+;; MBASIC 5.21: statement and function dispatch, reserved words, operators and error messages
 ;;
-;; The interpreter's constant tables, at $0103-$0773, after the jump to INIT at $0100. GW-BASIC keeps them in
-;; IBMRES.ASM (the dispatch tables and the reserved words) and GWDATA.ASM (the operator tables and the error
-;; messages).
+;; The interpreter's constant tables, at $0103-$0773, after the jump to <INIT>. GW-BASIC keeps the dispatch
+;; tables and the reserved words in IBMRES.ASM, and the operator tables and the error messages in GWDATA.ASM.
 ;;
-;; - USRCNV, at the fixed addresses $0103 and $0105, gives a USR routine the addresses of FRCINT and MAKINT.
-;; - STMDSP holds each statement's routine by its token, $81 on; GONE dispatches through it. FUNDSP holds each
-;;   function's routine by its number, which follows the $FF prefix in the crunched text.
-;; - ALPTAB points to each letter's list of reserved words, ATAB to ZTAB, each word written by the RESWORD
-;;   macro (Mbasic.asm). CRUNCH looks a word up by its first letter, and LIST finds a token's word by scanning
-;;   the whole list from RESLST. SPCTAB holds the operators that are single characters.
-;; - OPTAB holds each operator's precedence for FRMEVL. FRCTBL holds the routines that convert a value to a
-;;   type, for LET, and DBLDSP, SNGDSP and INTDSP the arithmetic routines that APPLOP calls once both operands
-;;   have the same type.
-;; - ERRTAB holds the error messages, which ERROR finds by counting zeros up to the error's code.
+;; <IntegerConversions>, at $0103 and $0105, gives a USR routine the addresses of <FN_CINT> and <MAKINT>.
+;; <StatementTable> holds each statement's routine by its token, and <FunctionTable> each function's by its
+;; number. <ReservedWordIndex> points to each letter's list in <ReservedWords>. <OperatorCharacters> holds the
+;; operators that are single characters, and <OperatorPrecedence> each operator's precedence. <TypeConversions>
+;; makes a value a variable's type. <DoubleOperators>, <SingleOperators> and <IntegerOperators> are the
+;; arithmetic for two operands of one type. <ErrorMessages> holds the texts <ERROR> counts through.
 
-;; The addresses of FRCINT and MAKINT, at the fixed addresses $0103 and $0105 that the MBASIC manual gives USR
-;; routines: FRCINT (CINT) converts the argument in FAC to an integer in HL, and MAKINT returns the integer in HL
-;; as the function's value.
-USRCNV:
+;; One statement's routine, at the offset of its token from `END`. A handler of zero is not a statement.
+;; Parameters: handler = the routine, or zero, token = the token
+.macro Statement handler, token
+    .assert * - StatementTable = (token - TOKEN_END) * 2, "The handler is at its token."
+    .word handler
+.endmacro
+
+;; One function's routine, at the offset of its number from `LEFT$`. A handler of zero is not a function.
+;; Parameters: handler = the routine, or zero, number = the function number
+.macro Function handler, number
+    .assert * - FunctionTable = ((number & $7F) - 1) * 2, "The function is at its number."
+    .word handler
+.endmacro
+
+;; One operator's precedence, at the offset of its token from `+`.
+;; Parameters: value = the precedence, token = the operator's token
+.macro Precedence value, token
+    .assert * - OperatorPrecedence = token - TOKEN_PLUS, "The precedence is at its token."
+    .byte value
+.endmacro
+
+;; The routine that converts <Fac> to a type, at twice the type's low three bits.
+;; Parameters: handler = the routine, or zero, type = the type, as in <ValueType>
+.macro TypeConversion handler, type
+    .assert * - TypeConversions = (type & 7) * 2, "The conversion is at its type."
+    .word handler
+.endmacro
+
+;; One arithmetic routine in an operator table: add, subtract, multiply, divide, then compare.
+;; Parameters: table = the table, handler = the routine, index = 0 to 4
+.macro Operator table, handler, index
+    .assert * - table = index * 2, "The operator is in its place."
+    .word handler
+.endmacro
+
+.assert * = $0103, "USR routines read the integer conversions at $0103."
+
+;; The addresses of <FN_CINT> and <MAKINT>, at $0103 and $0105, which the MBASIC manual gives USR routines.
+;; <FN_CINT> converts the number in the accumulator to an integer in HL. <MAKINT> stores HL into
+;; <AccumulatorLow> and sets the type to integer.
+IntegerConversions:
     .word FN_CINT, MAKINT
 
-;; Each statement's routine, by its token from END's, $81; a zero is a token that is not a statement.
-STMDSP:
-    .word ST_END                    ; $81 END
-    .word ST_FOR                    ; $82 FOR
-    .word ST_NEXT                   ; $83 NEXT
-    .word ST_DATA                   ; $84 DATA
-    .word ST_INPUT                  ; $85 INPUT
-    .word ST_DIM                    ; $86 DIM
-    .word ST_READ                   ; $87 READ
-    .word LET                       ; $88 LET
-    .word ST_GOTO                   ; $89 GOTO
-    .word ST_RUN                    ; $8A RUN
-    .word ST_IF                     ; $8B IF
-    .word ST_RESTORE                ; $8C RESTORE
-    .word ST_GOSUB                  ; $8D GOSUB
-    .word ST_RETURN                 ; $8E RETURN
-    .word ST_REM                    ; $8F REM
-    .word ST_STOP                   ; $90 STOP
-    .word ST_PRINT                  ; $91 PRINT
-    .word ST_CLEAR                  ; $92 CLEAR
-    .word ST_LIST                   ; $93 LIST
-    .word ST_NEW                    ; $94 NEW
-    .word ST_ON                     ; $95 ON
-    .word ST_NULL                   ; $96 NULL
-    .word ST_WAIT                   ; $97 WAIT
-    .word ST_DEF                    ; $98 DEF
-    .word ST_POKE                   ; $99 POKE
-    .word ST_CONT                   ; $9A CONT
-    .word SNERR                     ; $9B, no word: a syntax error
-    .word SNERR                     ; $9C, no word: a syntax error
-    .word ST_OUT                    ; $9D OUT
-    .word ST_LPRINT                 ; $9E LPRINT
-    .word ST_LLIST                  ; $9F LLIST
-    .word 0                         ; $A0, no word
-    .word ST_WIDTH                  ; $A1 WIDTH
-    .word ST_REM                    ; $A2 ELSE: reached after THEN's part has run, so skipped like REM
-    .word ST_TRON                   ; $A3 TRON
-    .word ST_TROFF                  ; $A4 TROFF
-    .word ST_SWAP                   ; $A5 SWAP
-    .word ST_ERASE                  ; $A6 ERASE
-    .word ST_EDIT                   ; $A7 EDIT
-    .word ST_ERROR                  ; $A8 ERROR
-    .word ST_RESUME                 ; $A9 RESUME
-    .word ST_DELETE                 ; $AA DELETE
-    .word ST_AUTO                   ; $AB AUTO
-    .word ST_RENUM                  ; $AC RENUM
-    .word ST_DEFSTR                 ; $AD DEFSTR
-    .word ST_DEFINT                 ; $AE DEFINT
-    .word ST_DEFSNG                 ; $AF DEFSNG
-    .word ST_DEFDBL                 ; $B0 DEFDBL
-    .word ST_LINE                   ; $B1 LINE
-    .word 0                         ; $B2, no word
-    .word 0                         ; $B3, no word
-    .word ST_WHILE                  ; $B4 WHILE
-    .word ST_WEND                   ; $B5 WEND
-    .word ST_CALL                   ; $B6 CALL
-    .word ST_WRITE                  ; $B7 WRITE
-    .word ST_DATA                   ; $B8 COMMON: skipped like DATA; CHAIN reads it
-    .word ST_CHAIN                  ; $B9 CHAIN
-    .word ST_OPTION                 ; $BA OPTION
-    .word ST_RANDOMIZE              ; $BB RANDOMIZE
-    .word 0                         ; $BC, no word
-    .word ST_SYSTEM                 ; $BD SYSTEM
-    .word 0                         ; $BE, no word
-    .word ST_OPEN                   ; $BF OPEN
-    .word ST_FIELD                  ; $C0 FIELD
-    .word ST_GET                    ; $C1 GET
-    .word ST_PUT                    ; $C2 PUT
-    .word ST_CLOSE                  ; $C3 CLOSE
-    .word ST_LOAD                   ; $C4 LOAD
-    .word ST_MERGE                  ; $C5 MERGE
-    .word ST_FILES                  ; $C6 FILES
-    .word ST_NAME                   ; $C7 NAME
-    .word ST_KILL                   ; $C8 KILL
-    .word ST_LSET                   ; $C9 LSET
-    .word ST_RSET                   ; $CA RSET
-    .word ST_SAVE                   ; $CB SAVE
-    .word ST_RESET                  ; $CC RESET
+;; Each statement's routine, by its token from `END`. <GONE> dispatches through it. A zero is not a statement.
+;; Also: STMDSP (GWBAS)
+StatementTable:
+    Statement ST_END, TOKEN_END
+    Statement ST_FOR, TOKEN_FOR
+    Statement ST_NEXT, TOKEN_NEXT
+    Statement ST_DATA, TOKEN_DATA
+    Statement ST_INPUT, TOKEN_INPUT
+    Statement ST_DIM, TOKEN_DIM
+    Statement ST_READ, TOKEN_READ
+    Statement LET, TOKEN_LET
+    Statement ST_GOTO, TOKEN_GOTO
+    Statement ST_RUN, TOKEN_RUN
+    Statement ST_IF, TOKEN_IF
+    Statement ST_RESTORE, TOKEN_RESTORE
+    Statement ST_GOSUB, TOKEN_GOSUB
+    Statement ST_RETURN, TOKEN_RETURN
+    Statement ST_REM, TOKEN_REM
+    Statement ST_STOP, TOKEN_STOP
+    Statement ST_PRINT, TOKEN_PRINT
+    Statement ST_CLEAR, TOKEN_CLEAR
+    Statement ST_LIST, TOKEN_LIST
+    Statement ST_NEW, TOKEN_NEW
+    Statement ST_ON, TOKEN_ON
+    Statement ST_NULL, TOKEN_NULL
+    Statement ST_WAIT, TOKEN_WAIT
+    Statement ST_DEF, TOKEN_DEF
+    Statement ST_POKE, TOKEN_POKE
+    Statement ST_CONT, TOKEN_CONT
+    Statement SNERR, $9B                 ; no reserved word
+    Statement SNERR, $9C                 ; no reserved word
+    Statement ST_OUT, TOKEN_OUT
+    Statement ST_LPRINT, TOKEN_LPRINT
+    Statement ST_LLIST, TOKEN_LLIST
+    Statement 0, $A0                     ; no reserved word
+    Statement ST_WIDTH, TOKEN_WIDTH
+    Statement ST_REM, TOKEN_ELSE         ; reached after THEN, so skipped like REM
+    Statement ST_TRON, TOKEN_TRON
+    Statement ST_TROFF, TOKEN_TROFF
+    Statement ST_SWAP, TOKEN_SWAP
+    Statement ST_ERASE, TOKEN_ERASE
+    Statement ST_EDIT, TOKEN_EDIT
+    Statement ST_ERROR, TOKEN_ERROR
+    Statement ST_RESUME, TOKEN_RESUME
+    Statement ST_DELETE, TOKEN_DELETE
+    Statement ST_AUTO, TOKEN_AUTO
+    Statement ST_RENUM, TOKEN_RENUM
+    Statement ST_DEFSTR, TOKEN_DEFSTR
+    Statement ST_DEFINT, TOKEN_DEFINT
+    Statement ST_DEFSNG, TOKEN_DEFSNG
+    Statement ST_DEFDBL, TOKEN_DEFDBL
+    Statement LineInputStatement, TOKEN_LINE
+    Statement 0, $B2                     ; no reserved word
+    Statement 0, $B3                     ; no reserved word
+    Statement ST_WHILE, TOKEN_WHILE
+    Statement ST_WEND, TOKEN_WEND
+    Statement ST_CALL, TOKEN_CALL
+    Statement ST_WRITE, TOKEN_WRITE
+    Statement ST_DATA, TOKEN_COMMON      ; skipped like DATA; CHAIN reads it
+    Statement ST_CHAIN, TOKEN_CHAIN
+    Statement ST_OPTION, TOKEN_OPTION
+    Statement ST_RANDOMIZE, TOKEN_RANDOMIZE
+    Statement 0, $BC                     ; no reserved word
+    Statement ST_SYSTEM, TOKEN_SYSTEM
+    Statement 0, $BE                     ; no reserved word
+    Statement ST_OPEN, TOKEN_OPEN
+    Statement ST_FIELD, TOKEN_FIELD
+    Statement ST_GET, TOKEN_GET
+    Statement ST_PUT, TOKEN_PUT
+    Statement ST_CLOSE, TOKEN_CLOSE
+    Statement ST_LOAD, TOKEN_LOAD
+    Statement ST_MERGE, TOKEN_MERGE
+    Statement ST_FILES, TOKEN_FILES
+    Statement ST_NAME, TOKEN_NAME
+    Statement ST_KILL, TOKEN_KILL
+    Statement ST_LSET, TOKEN_LSET
+    Statement ST_RSET, TOKEN_RSET
+    Statement ST_SAVE, TOKEN_SAVE
+    Statement ST_RESET, TOKEN_RESET
 
-;; Each function's routine, by its number from LEFT$'s, 1, which follows the $FF prefix in the program; a zero is
-;; a number that is not a function.
-FUNDSP:
-    .word FN_LEFT                   ; $01 LEFT$
-    .word FN_RIGHT                  ; $02 RIGHT$
-    .word FN_MID                    ; $03 MID$
-    .word FN_SGN                    ; $04 SGN
-    .word FN_INT                    ; $05 INT
-    .word FN_ABS                    ; $06 ABS
-    .word FN_SQR                    ; $07 SQR
-    .word FN_RND                    ; $08 RND
-    .word FN_SIN                    ; $09 SIN
-    .word FN_LOG                    ; $0A LOG
-    .word FN_EXP                    ; $0B EXP
-    .word FN_COS                    ; $0C COS
-    .word FN_TAN                    ; $0D TAN
-    .word FN_ATN                    ; $0E ATN
-    .word FN_FRE                    ; $0F FRE
-    .word FN_INP                    ; $10 INP
-    .word FN_POS                    ; $11 POS
-    .word FN_LEN                    ; $12 LEN
-    .word FN_STR                    ; $13 STR$
-    .word FN_VAL                    ; $14 VAL
-    .word FN_ASC                    ; $15 ASC
-    .word FN_CHR                    ; $16 CHR$
-    .word FN_PEEK                   ; $17 PEEK
-    .word FN_SPACE                  ; $18 SPACE$
-    .word FN_OCT                    ; $19 OCT$
-    .word FN_HEX                    ; $1A HEX$
-    .word FN_LPOS                   ; $1B LPOS
-    .word FN_CINT                   ; $1C CINT
-    .word FN_CSNG                   ; $1D CSNG
-    .word FN_CDBL                   ; $1E CDBL
-    .word FN_FIX                    ; $1F FIX
-    .word 0, 0, 0, 0, 0, 0          ; $20-$25, no word
-    .word 0, 0, 0, 0, 0             ; $26-$2A, no word
-    .word FN_CVI                    ; $2B CVI
-    .word FN_CVS                    ; $2C CVS
-    .word FN_CVD                    ; $2D CVD
-    .word 0                         ; $2E, no word
-    .word FN_EOF                    ; $2F EOF
-    .word FN_LOC                    ; $30 LOC
-    .word FN_LOF                    ; $31 LOF
-    .word FN_MKI                    ; $32 MKI$
-    .word FN_MKS                    ; $33 MKS$
-    .word FN_MKD                    ; $34 MKD$
+.assert * - StatementTable = (TOKEN_RESET - TOKEN_END + 1) * 2, "One handler for each token through RESET."
 
-;; Each letter's list of reserved words in RESLST, A to Z, which CRUNCH picks by a word's first letter.
-ALPTAB:
-    .word ATAB, BTAB, CTAB, DTAB, ETAB, FTAB, GTAB
-    .word HTAB, ITAB, JTAB, KTAB, LTAB, MTAB, NTAB
-    .word OTAB, PTAB, QTAB, RTAB, STAB, TTAB, UTAB
-    .word VTAB, WTAB, XTAB, YTAB, ZTAB
+;; Each function's routine, by its number from `LEFT$`, the byte after <TOKEN_FUNCTION>. A zero is not a function.
+;; Also: FUNDSP (GWBAS)
+FunctionTable:
+    Function FN_LEFT, FUNCTION_LEFT
+    Function FN_RIGHT, FUNCTION_RIGHT
+    Function FN_MID, FUNCTION_MID
+    Function FN_SGN, FUNCTION_SGN
+    Function FN_INT, FUNCTION_INT
+    Function FN_ABS, FUNCTION_ABS
+    Function FN_SQR, FUNCTION_SQR
+    Function FN_RND, FUNCTION_RND
+    Function FN_SIN, FUNCTION_SIN
+    Function FN_LOG, FUNCTION_LOG
+    Function FN_EXP, FUNCTION_EXP
+    Function FN_COS, FUNCTION_COS
+    Function FN_TAN, FUNCTION_TAN
+    Function FN_ATN, FUNCTION_ATN
+    Function FN_FRE, FUNCTION_FRE
+    Function FN_INP, FUNCTION_INP
+    Function FN_POS, FUNCTION_POS
+    Function FN_LEN, FUNCTION_LEN
+    Function FN_STR, FUNCTION_STR
+    Function FN_VAL, FUNCTION_VAL
+    Function FN_ASC, FUNCTION_ASC
+    Function FN_CHR, FUNCTION_CHR
+    Function FN_PEEK, FUNCTION_PEEK
+    Function FN_SPACE, FUNCTION_SPACE
+    Function FN_OCT, FUNCTION_OCT
+    Function FN_HEX, FUNCTION_HEX
+    Function FN_LPOS, FUNCTION_LPOS
+    Function FN_CINT, FUNCTION_CINT
+    Function FN_CSNG, FUNCTION_CSNG
+    Function FN_CDBL, FUNCTION_CDBL
+    Function FN_FIX, FUNCTION_FIX
+    Function 0, $A0                      ; $20, no reserved word
+    Function 0, $A1
+    Function 0, $A2
+    Function 0, $A3
+    Function 0, $A4
+    Function 0, $A5
+    Function 0, $A6
+    Function 0, $A7
+    Function 0, $A8
+    Function 0, $A9
+    Function 0, $AA                      ; $2A, no reserved word
+    Function FN_CVI, FUNCTION_CVI
+    Function FN_CVS, FUNCTION_CVS
+    Function FN_CVD, FUNCTION_CVD
+    Function 0, $AE                      ; $2E, no reserved word
+    Function FN_EOF, FUNCTION_EOF
+    Function FN_LOC, FUNCTION_LOC
+    Function FN_LOF, FUNCTION_LOF
+    Function FN_MKI, FUNCTION_MKI
+    Function FN_MKS, FUNCTION_MKS
+    Function FN_MKD, FUNCTION_MKD
 
-;; The reserved words, by their first letter, as ALPTAB points to them; RESLST starts the whole list.
-;; Each letter's list ends with a zero. ATAB is the first: the words that start with A.
-RESLST:
-ATAB:
-    RESWORD "UTO", TK_AUTO
-    RESWORD "ND", TK_AND
-    RESWORD "BS", TF_ABS & $7F
-    RESWORD "TN", TF_ATN & $7F
-    RESWORD "SC", TF_ASC & $7F
+.assert * - FunctionTable = (FUNCTION_MKD & $7F) * 2, "One handler for each number through MKD$."
+
+;; Each letter's list in <ReservedWords>, A to Z. <CRUNCH> picks a list by a word's first letter.
+;; Also: ALPTAB (GWBAS)
+ReservedWordIndex:
+    .word WordsA, WordsB, WordsC, WordsD, WordsE, WordsF, WordsG
+    .word WordsH, WordsI, WordsJ, WordsK, WordsL, WordsM, WordsN
+    .word WordsO, WordsP, WordsQ, WordsR, WordsS, WordsT, WordsU
+    .word WordsV, WordsW, WordsX, WordsY, WordsZ
+
+.assert * - ReservedWordIndex = 26 * 2, "One list for each letter."
+
+;; The reserved words, by their first letter. Each list ends with a zero. `LIST` scans from here for a token's word.
+;; Also: RESLST (GWBAS)
+ReservedWords:
+
+;; The reserved words that start with A.
+;; Also: ATAB (GWBAS)
+WordsA:
+    RESWORD "UTO", TOKEN_AUTO
+    RESWORD "ND", TOKEN_AND
+    RESWORD "BS", FUNCTION_ABS & $7F
+    RESWORD "TN", FUNCTION_ATN & $7F
+    RESWORD "SC", FUNCTION_ASC & $7F
     .byte 0
 
-;; No reserved word starts with B: an empty list.
-BTAB:
+;; No reserved word starts with B.
+;; Also: BTAB (GWBAS)
+WordsB:
     .byte 0
 
 ;; The reserved words that start with C.
-CTAB:
-    RESWORD "LOSE", TK_CLOSE
-    RESWORD "ONT", TK_CONT
-    RESWORD "LEAR", TK_CLEAR
-    RESWORD "INT", TF_CINT & $7F
-    RESWORD "SNG", TF_CSNG & $7F
-    RESWORD "DBL", TF_CDBL & $7F
-    RESWORD "VI", TF_CVI & $7F
-    RESWORD "VS", TF_CVS & $7F
-    RESWORD "VD", TF_CVD & $7F
-    RESWORD "OS", TF_COS & $7F
-    RESWORD "HR$", TF_CHR & $7F
-    RESWORD "ALL", TK_CALL
-    RESWORD "OMMON", TK_COMMON
-    RESWORD "HAIN", TK_CHAIN
+;; Also: CTAB (GWBAS)
+WordsC:
+    RESWORD "LOSE", TOKEN_CLOSE
+    RESWORD "ONT", TOKEN_CONT
+    RESWORD "LEAR", TOKEN_CLEAR
+    RESWORD "INT", FUNCTION_CINT & $7F
+    RESWORD "SNG", FUNCTION_CSNG & $7F
+    RESWORD "DBL", FUNCTION_CDBL & $7F
+    RESWORD "VI", FUNCTION_CVI & $7F
+    RESWORD "VS", FUNCTION_CVS & $7F
+    RESWORD "VD", FUNCTION_CVD & $7F
+    RESWORD "OS", FUNCTION_COS & $7F
+    RESWORD "HR$", FUNCTION_CHR & $7F
+    RESWORD "ALL", TOKEN_CALL
+    RESWORD "OMMON", TOKEN_COMMON
+    RESWORD "HAIN", TOKEN_CHAIN
     .byte 0
 
 ;; The reserved words that start with D.
-DTAB:
-    RESWORD "ELETE", TK_DELETE
-    RESWORD "ATA", TK_DATA
-    RESWORD "IM", TK_DIM
-    RESWORD "EFSTR", TK_DEFSTR
-    RESWORD "EFINT", TK_DEFINT
-    RESWORD "EFSNG", TK_DEFSNG
-    RESWORD "EFDBL", TK_DEFDBL
-    RESWORD "EF", TK_DEF
+;; Also: DTAB (GWBAS)
+WordsD:
+    RESWORD "ELETE", TOKEN_DELETE
+    RESWORD "ATA", TOKEN_DATA
+    RESWORD "IM", TOKEN_DIM
+    RESWORD "EFSTR", TOKEN_DEFSTR
+    RESWORD "EFINT", TOKEN_DEFINT
+    RESWORD "EFSNG", TOKEN_DEFSNG
+    RESWORD "EFDBL", TOKEN_DEFDBL
+    RESWORD "EF", TOKEN_DEF
     .byte 0
 
 ;; The reserved words that start with E.
-ETAB:
-    RESWORD "LSE", TK_ELSE
-    RESWORD "ND", TK_END
-    RESWORD "RASE", TK_ERASE
-    RESWORD "DIT", TK_EDIT
-    RESWORD "RROR", TK_ERROR
-    RESWORD "RL", TK_ERL
-    RESWORD "RR", TK_ERR
-    RESWORD "XP", TF_EXP & $7F
-    RESWORD "OF", TF_EOF & $7F
-    RESWORD "QV", TK_EQV
+;; Also: ETAB (GWBAS)
+WordsE:
+    RESWORD "LSE", TOKEN_ELSE
+    RESWORD "ND", TOKEN_END
+    RESWORD "RASE", TOKEN_ERASE
+    RESWORD "DIT", TOKEN_EDIT
+    RESWORD "RROR", TOKEN_ERROR
+    RESWORD "RL", TOKEN_ERL
+    RESWORD "RR", TOKEN_ERR
+    RESWORD "XP", FUNCTION_EXP & $7F
+    RESWORD "OF", FUNCTION_EOF & $7F
+    RESWORD "QV", TOKEN_EQV
     .byte 0
 
 ;; The reserved words that start with F.
-FTAB:
-    RESWORD "OR", TK_FOR
-    RESWORD "IELD", TK_FIELD
-    RESWORD "ILES", TK_FILES
-    RESWORD "N", TK_FN
-    RESWORD "RE", TF_FRE & $7F
-    RESWORD "IX", TF_FIX & $7F
+;; Also: FTAB (GWBAS)
+WordsF:
+    RESWORD "OR", TOKEN_FOR
+    RESWORD "IELD", TOKEN_FIELD
+    RESWORD "ILES", TOKEN_FILES
+    RESWORD "N", TOKEN_FN
+    RESWORD "RE", FUNCTION_FRE & $7F
+    RESWORD "IX", FUNCTION_FIX & $7F
     .byte 0
 
-;; The reserved words that start with G.
-GTAB:
-    RESWORD "OTO", TK_GOTO
-    RESWORD "O TO", TK_GOTO
-    RESWORD "OSUB", TK_GOSUB
-    RESWORD "ET", TK_GET
+;; The reserved words that start with G. `GO TO` is `GOTO` with a space.
+;; Also: GTAB (GWBAS)
+WordsG:
+    RESWORD "OTO", TOKEN_GOTO
+    RESWORD "O TO", TOKEN_GOTO
+    RESWORD "OSUB", TOKEN_GOSUB
+    RESWORD "ET", TOKEN_GET
     .byte 0
 
 ;; The reserved words that start with H.
-HTAB:
-    RESWORD "EX$", TF_HEX & $7F
+;; Also: HTAB (GWBAS)
+WordsH:
+    RESWORD "EX$", FUNCTION_HEX & $7F
     .byte 0
 
 ;; The reserved words that start with I.
-ITAB:
-    RESWORD "NPUT", TK_INPUT
-    RESWORD "F", TK_IF
-    RESWORD "NSTR", TK_INSTR
-    RESWORD "NT", TF_INT & $7F
-    RESWORD "NP", TF_INP & $7F
-    RESWORD "MP", TK_IMP
-    RESWORD "NKEY$", TK_INKEY
+;; Also: ITAB (GWBAS)
+WordsI:
+    RESWORD "NPUT", TOKEN_INPUT
+    RESWORD "F", TOKEN_IF
+    RESWORD "NSTR", TOKEN_INSTR
+    RESWORD "NT", FUNCTION_INT & $7F
+    RESWORD "NP", FUNCTION_INP & $7F
+    RESWORD "MP", TOKEN_IMP
+    RESWORD "NKEY$", TOKEN_INKEY
     .byte 0
 
-;; No reserved word starts with J: an empty list.
-JTAB:
+;; No reserved word starts with J.
+;; Also: JTAB (GWBAS)
+WordsJ:
     .byte 0
 
 ;; The reserved words that start with K.
-KTAB:
-    RESWORD "ILL", TK_KILL
+;; Also: KTAB (GWBAS)
+WordsK:
+    RESWORD "ILL", TOKEN_KILL
     .byte 0
 
 ;; The reserved words that start with L.
-LTAB:
-    RESWORD "PRINT", TK_LPRINT
-    RESWORD "LIST", TK_LLIST
-    RESWORD "POS", TF_LPOS & $7F
-    RESWORD "ET", TK_LET
-    RESWORD "INE", TK_LINE
-    RESWORD "OAD", TK_LOAD
-    RESWORD "SET", TK_LSET
-    RESWORD "IST", TK_LIST
-    RESWORD "OG", TF_LOG & $7F
-    RESWORD "OC", TF_LOC & $7F
-    RESWORD "EN", TF_LEN & $7F
-    RESWORD "EFT$", TF_LEFT & $7F
-    RESWORD "OF", TF_LOF & $7F
+;; Also: LTAB (GWBAS)
+WordsL:
+    RESWORD "PRINT", TOKEN_LPRINT
+    RESWORD "LIST", TOKEN_LLIST
+    RESWORD "POS", FUNCTION_LPOS & $7F
+    RESWORD "ET", TOKEN_LET
+    RESWORD "INE", TOKEN_LINE
+    RESWORD "OAD", TOKEN_LOAD
+    RESWORD "SET", TOKEN_LSET
+    RESWORD "IST", TOKEN_LIST
+    RESWORD "OG", FUNCTION_LOG & $7F
+    RESWORD "OC", FUNCTION_LOC & $7F
+    RESWORD "EN", FUNCTION_LEN & $7F
+    RESWORD "EFT$", FUNCTION_LEFT & $7F
+    RESWORD "OF", FUNCTION_LOF & $7F
     .byte 0
 
 ;; The reserved words that start with M.
-MTAB:
-    RESWORD "ERGE", TK_MERGE
-    RESWORD "OD", TK_MOD
-    RESWORD "KI$", TF_MKI & $7F
-    RESWORD "KS$", TF_MKS & $7F
-    RESWORD "KD$", TF_MKD & $7F
-    RESWORD "ID$", TF_MID & $7F
+;; Also: MTAB (GWBAS)
+WordsM:
+    RESWORD "ERGE", TOKEN_MERGE
+    RESWORD "OD", TOKEN_MOD
+    RESWORD "KI$", FUNCTION_MKI & $7F
+    RESWORD "KS$", FUNCTION_MKS & $7F
+    RESWORD "KD$", FUNCTION_MKD & $7F
+    RESWORD "ID$", FUNCTION_MID & $7F
     .byte 0
 
 ;; The reserved words that start with N.
-NTAB:
-    RESWORD "EXT", TK_NEXT
-    RESWORD "ULL", TK_NULL
-    RESWORD "AME", TK_NAME
-    RESWORD "EW", TK_NEW
-    RESWORD "OT", TK_NOT
+;; Also: NTAB (GWBAS)
+WordsN:
+    RESWORD "EXT", TOKEN_NEXT
+    RESWORD "ULL", TOKEN_NULL
+    RESWORD "AME", TOKEN_NAME
+    RESWORD "EW", TOKEN_NEW
+    RESWORD "OT", TOKEN_NOT
     .byte 0
 
 ;; The reserved words that start with O.
-OTAB:
-    RESWORD "PEN", TK_OPEN
-    RESWORD "UT", TK_OUT
-    RESWORD "N", TK_ON
-    RESWORD "R", TK_OR
-    RESWORD "CT$", TF_OCT & $7F
-    RESWORD "PTION", TK_OPTION
+;; Also: OTAB (GWBAS)
+WordsO:
+    RESWORD "PEN", TOKEN_OPEN
+    RESWORD "UT", TOKEN_OUT
+    RESWORD "N", TOKEN_ON
+    RESWORD "R", TOKEN_OR
+    RESWORD "CT$", FUNCTION_OCT & $7F
+    RESWORD "PTION", TOKEN_OPTION
     .byte 0
 
 ;; The reserved words that start with P.
-PTAB:
-    RESWORD "RINT", TK_PRINT
-    RESWORD "UT", TK_PUT
-    RESWORD "OKE", TK_POKE
-    RESWORD "OS", TF_POS & $7F
-    RESWORD "EEK", TF_PEEK & $7F
+;; Also: PTAB (GWBAS)
+WordsP:
+    RESWORD "RINT", TOKEN_PRINT
+    RESWORD "UT", TOKEN_PUT
+    RESWORD "OKE", TOKEN_POKE
+    RESWORD "OS", FUNCTION_POS & $7F
+    RESWORD "EEK", FUNCTION_PEEK & $7F
     .byte 0
 
-;; No reserved word starts with Q: an empty list.
-QTAB:
+;; No reserved word starts with Q.
+;; Also: QTAB (GWBAS)
+WordsQ:
     .byte 0
 
 ;; The reserved words that start with R.
-RTAB:
-    RESWORD "ETURN", TK_RETURN
-    RESWORD "EAD", TK_READ
-    RESWORD "UN", TK_RUN
-    RESWORD "ESTORE", TK_RESTORE
-    RESWORD "EM", TK_REM
-    RESWORD "ESUME", TK_RESUME
-    RESWORD "SET", TK_RSET
-    RESWORD "IGHT$", TF_RIGHT & $7F
-    RESWORD "ND", TF_RND & $7F
-    RESWORD "ENUM", TK_RENUM
-    RESWORD "ESET", TK_RESET
-    RESWORD "ANDOMIZE", TK_RANDOMIZE
+;; Also: RTAB (GWBAS)
+WordsR:
+    RESWORD "ETURN", TOKEN_RETURN
+    RESWORD "EAD", TOKEN_READ
+    RESWORD "UN", TOKEN_RUN
+    RESWORD "ESTORE", TOKEN_RESTORE
+    RESWORD "EM", TOKEN_REM
+    RESWORD "ESUME", TOKEN_RESUME
+    RESWORD "SET", TOKEN_RSET
+    RESWORD "IGHT$", FUNCTION_RIGHT & $7F
+    RESWORD "ND", FUNCTION_RND & $7F
+    RESWORD "ENUM", TOKEN_RENUM
+    RESWORD "ESET", TOKEN_RESET
+    RESWORD "ANDOMIZE", TOKEN_RANDOMIZE
     .byte 0
 
 ;; The reserved words that start with S.
-STAB:
-    RESWORD "TOP", TK_STOP
-    RESWORD "WAP", TK_SWAP
-    RESWORD "AVE", TK_SAVE
-    RESWORD "PC(", TK_SPC
-    RESWORD "TEP", TK_STEP
-    RESWORD "GN", TF_SGN & $7F
-    RESWORD "QR", TF_SQR & $7F
-    RESWORD "IN", TF_SIN & $7F
-    RESWORD "TR$", TF_STR & $7F
-    RESWORD "TRING$", TK_STRING
-    RESWORD "PACE$", TF_SPACE & $7F
-    RESWORD "YSTEM", TK_SYSTEM
+;; Also: STAB (GWBAS)
+WordsS:
+    RESWORD "TOP", TOKEN_STOP
+    RESWORD "WAP", TOKEN_SWAP
+    RESWORD "AVE", TOKEN_SAVE
+    RESWORD "PC(", TOKEN_SPC
+    RESWORD "TEP", TOKEN_STEP
+    RESWORD "GN", FUNCTION_SGN & $7F
+    RESWORD "QR", FUNCTION_SQR & $7F
+    RESWORD "IN", FUNCTION_SIN & $7F
+    RESWORD "TR$", FUNCTION_STR & $7F
+    RESWORD "TRING$", TOKEN_STRING
+    RESWORD "PACE$", FUNCTION_SPACE & $7F
+    RESWORD "YSTEM", TOKEN_SYSTEM
     .byte 0
 
 ;; The reserved words that start with T.
-TTAB:
-    RESWORD "HEN", TK_THEN
-    RESWORD "RON", TK_TRON
-    RESWORD "ROFF", TK_TROFF
-    RESWORD "AB(", TK_TAB
-    RESWORD "O", TK_TO
-    RESWORD "AN", TF_TAN & $7F
+;; Also: TTAB (GWBAS)
+WordsT:
+    RESWORD "HEN", TOKEN_THEN
+    RESWORD "RON", TOKEN_TRON
+    RESWORD "ROFF", TOKEN_TROFF
+    RESWORD "AB(", TOKEN_TAB
+    RESWORD "O", TOKEN_TO
+    RESWORD "AN", FUNCTION_TAN & $7F
     .byte 0
 
 ;; The reserved words that start with U.
-UTAB:
-    RESWORD "SING", TK_USING
-    RESWORD "SR", TK_USR
+;; Also: UTAB (GWBAS)
+WordsU:
+    RESWORD "SING", TOKEN_USING
+    RESWORD "SR", TOKEN_USR
     .byte 0
 
 ;; The reserved words that start with V.
-VTAB:
-    RESWORD "AL", TF_VAL & $7F
-    RESWORD "ARPTR", TK_VARPTR
+;; Also: VTAB (GWBAS)
+WordsV:
+    RESWORD "AL", FUNCTION_VAL & $7F
+    RESWORD "ARPTR", TOKEN_VARPTR
     .byte 0
 
 ;; The reserved words that start with W.
-WTAB:
-    RESWORD "IDTH", TK_WIDTH
-    RESWORD "AIT", TK_WAIT
-    RESWORD "HILE", TK_WHILE
-    RESWORD "END", TK_WEND
-    RESWORD "RITE", TK_WRITE
+;; Also: WTAB (GWBAS)
+WordsW:
+    RESWORD "IDTH", TOKEN_WIDTH
+    RESWORD "AIT", TOKEN_WAIT
+    RESWORD "HILE", TOKEN_WHILE
+    RESWORD "END", TOKEN_WEND
+    RESWORD "RITE", TOKEN_WRITE
     .byte 0
 
 ;; The reserved words that start with X.
-XTAB:
-    RESWORD "OR", TK_XOR
+;; Also: XTAB (GWBAS)
+WordsX:
+    RESWORD "OR", TOKEN_XOR
     .byte 0
 
-;; No reserved word starts with Y: an empty list.
-YTAB:
+;; No reserved word starts with Y.
+;; Also: YTAB (GWBAS)
+WordsY:
     .byte 0
 
-;; No reserved word starts with Z: an empty list.
-ZTAB:
+;; No reserved word starts with Z.
+;; Also: ZTAB (GWBAS)
+WordsZ:
     .byte 0
 
-;; The operators that are single characters, each with bit 7 set and then its token, ending with a zero. CRUNCH
-;; looks a character up here when no reserved word starts with it.
-SPCTAB:
-    .byte '+' | $80, TK_PLUS
-    .byte '-' | $80, TK_MINUS
-    .byte '*' | $80, TK_TIMES
-    .byte '/' | $80, TK_DIVIDE
-    .byte '^' | $80, TK_POWER
-    .byte $DC, TK_IDIV              ; the backslash | $80: integer division
-    .byte $A7, TK_APOSTROPHE        ; the apostrophe | $80: a remark
-    .byte '>' | $80, TK_GREATER
-    .byte '=' | $80, TK_EQUAL
-    .byte '<' | $80, TK_LESS
+;; The operators that are single characters, each with bit 7 set and then its token, ending with a zero.
+;; <CRUNCH> looks a character up here when no reserved word starts with it.
+;; Also: SPCTAB (GWBAS)
+OperatorCharacters:
+    .byte '+' | $80, TOKEN_PLUS
+    .byte '-' | $80, TOKEN_MINUS
+    .byte '*' | $80, TOKEN_TIMES
+    .byte '/' | $80, TOKEN_DIVIDE
+    .byte '^' | $80, TOKEN_POWER
+    .byte $DC, TOKEN_IDIV              ; '\' | $80, integer division
+    .byte $A7, TOKEN_APOSTROPHE        ; apostrophe with bit 7 set: a remark
+    .byte '>' | $80, TOKEN_GREATER
+    .byte '=' | $80, TOKEN_EQUAL
+    .byte '<' | $80, TOKEN_LESS
     .byte 0
 
-;; Each operator's precedence, by its token less TK_PLUS: + - * / ^ AND OR XOR EQV IMP MOD and the backslash. FRMEVL
-;; applies the operator on its left first when that one's precedence is at least as high.
-OPTAB:
-    .byte 121                       ; +
-    .byte 121                       ; -
-    .byte 124                       ; *
-    .byte 124                       ; /
-    .byte 127                       ; ^
-    .byte 80                        ; AND
-    .byte 70                        ; OR
-    .byte 60                        ; XOR
-    .byte 50                        ; EQV
-    .byte 40                        ; IMP
-    .byte 122                       ; MOD
-    .byte 123                       ; the backslash, integer division
+;; Each operator's precedence, by its token less `+`: `+` `-` `*` `/` `^` `AND` `OR` `XOR` `EQV` `IMP` `MOD`
+;; and `\`. <FRMEVL> applies the operator on its left first when that one's precedence is at least as high.
+;; Also: OPTAB (GWBAS)
+OperatorPrecedence:
+    Precedence 121, TOKEN_PLUS
+    Precedence 121, TOKEN_MINUS
+    Precedence 124, TOKEN_TIMES
+    Precedence 124, TOKEN_DIVIDE
+    Precedence 127, TOKEN_POWER
+    Precedence 80, TOKEN_AND
+    Precedence 70, TOKEN_OR
+    Precedence 60, TOKEN_XOR
+    Precedence 50, TOKEN_EQV
+    Precedence 40, TOKEN_IMP
+    Precedence 122, TOKEN_MOD
+    Precedence 123, TOKEN_IDIV
 
-;; The routines that convert FAC to a type, for LET to make a value its variable's type, by twice the type's low
-;; three bits: double (8) first, then integer (2), string (3) and single (4).
-FRCTBL:
-    .word FN_CDBL                   ; 8: FRCDBL
-    .word 0                         ; no type 1
-    .word FN_CINT                   ; 2: FRCINT
-    .word CHKSTR                    ; 3: CHKSTR, a type mismatch unless it is a string
-    .word FN_CSNG                   ; 4: FRCSNG
+;; The routines that convert <Fac> to a type, for `LET` to make a value its variable's type. The index is the
+;; type's low three bits: double (8), then none, integer (2), string (3) and single (4).
+;; Also: FRCTBL (GWBAS)
+TypeConversions:
+    TypeConversion FN_CDBL, 8
+    TypeConversion 0, 1
+    TypeConversion FN_CINT, 2
+    TypeConversion CHKSTR, 3            ; a type mismatch unless it is a string
+    TypeConversion FN_CSNG, 4
 
-;; The double precision operators, which APPLOP calls when both operands are double: add, subtract, multiply,
+;; The double precision operators <APPLOP> calls when both operands are double: add, subtract, multiply,
 ;; divide and compare.
-DBLDSP:
-    .word DADD
-    .word DSUB
-    .word DMULT
-    .word DDIV
-    .word DCOMP
+;; Also: DBLDSP (GWBAS)
+DoubleOperators:
+    Operator DoubleOperators, DADD, 0
+    Operator DoubleOperators, DSUB, 1
+    Operator DoubleOperators, DMULT, 2
+    Operator DoubleOperators, DDIV, 3
+    Operator DoubleOperators, DCOMP, 4
 
-;; The single precision operators, which APPLOP calls when both operands are single: add, subtract, multiply,
+;; The single precision operators <APPLOP> calls when both operands are single: add, subtract, multiply,
 ;; divide and compare.
-SNGDSP:
-    .word FADD
-    .word FSUB
-    .word FMULT
-    .word FDIV
-    .word FCOMP
+;; Also: SNGDSP (GWBAS)
+SingleOperators:
+    Operator SingleOperators, FADD, 0
+    Operator SingleOperators, FSUB, 1
+    Operator SingleOperators, FMULT, 2
+    Operator SingleOperators, FDIV, 3
+    Operator SingleOperators, FCOMP, 4
 
-;; The integer operators, which APPLOP calls when both operands are integers: add, subtract, multiply, divide (in
-;; single precision) and compare.
-INTDSP:
-    .word IADD
-    .word ISUB
-    .word IMULT
-    .word INTDIV
-    .word ICOMP
+;; The integer operators <APPLOP> calls when both operands are integers. Division is done in single precision.
+;; Also: INTDSP (GWBAS)
+IntegerOperators:
+    Operator IntegerOperators, IADD, 0
+    Operator IntegerOperators, ISUB, 1
+    Operator IntegerOperators, IMULT, 2
+    Operator IntegerOperators, INTDIV, 3
+    Operator IntegerOperators, ICOMP, 4
 
-;; The error messages, each ending with a zero, by their code: 1-30, then the disk errors from 50. ERROR counts
-;; the zeros from the first up to the code; "?" stands for a code with no message.
-ERRTAB:
+;; The error messages, each ending with a zero, packed in order. Codes 1 to 30 are the first 30 texts.
+;; <ERROR> counts zeros from the first. A disk code, 50 to 67, is reduced by 19 first, so those texts
+;; follow code 30 with no gap. "?" stands for a code with no message.
+;; Also: ERRTAB (GWBAS)
+ErrorMessages:
     .byte 0
-    .byte "NEXT without FOR", 0     ; 1 NF
-    .byte "Syntax error", 0         ; 2 SN
-    .byte "RETURN without GOSUB", 0 ; 3 RG
-    .byte "Out of DATA", 0          ; 4 OD
-    .byte "Illegal function call", 0 ; 5 FC
+    .byte "NEXT without FOR", 0
+    .byte "Syntax error", 0
+    .byte "RETURN without GOSUB", 0
+    .byte "Out of DATA", 0
+    .byte "Illegal function call", 0
 
-;; The overflow message, which OVERRI points to.
-OVRMSG:
-    .byte "Overflow", 0             ; 6 OV
-    .byte "Out of memory", 0        ; 7 OM
-    .byte "Undefined line number", 0 ; 8 UL
-    .byte "Subscript out of range", 0 ; 9 BS
-    .byte "Duplicate Definition", 0 ; 10 DD
+;; The overflow message. <MathErrorMessage> points here, or at <DivisionByZeroMessage> for a division by zero.
+;; Also: OVRMSG (GWBAS)
+OverflowMessage:
+    .byte "Overflow", 0
+    .byte "Out of memory", 0
+    .byte "Undefined line number", 0
+    .byte "Subscript out of range", 0
+    .byte "Duplicate Definition", 0
 
-;; The division by zero message, which the math package puts in OVERRI to print it.
-DIVMSG:
-    .byte "Division by zero", 0     ; 11 /0
-    .byte "Illegal direct", 0       ; 12 ID
-    .byte "Type mismatch", 0        ; 13 TM
-    .byte "Out of string space", 0  ; 14 OS
-    .byte "String too long", 0      ; 15 LS
-    .byte "String formula too complex", 0 ; 16 ST
-    .byte "Can't continue", 0       ; 17 CN
-    .byte "Undefined user function", 0 ; 18 UF
-    .byte "No RESUME", 0            ; 19 NR
-    .byte "RESUME without error", 0 ; 20 RW
-    .byte "Unprintable error", 0    ; 21 UE
-    .byte "Missing operand", 0      ; 22 MO
-    .byte "Line buffer overflow", 0 ; 23 BO
-    .byte "?", 0                    ; 24
-    .byte "?", 0                    ; 25
-    .byte "FOR Without NEXT", 0     ; 26 FN
-    .byte "?", 0                    ; 27
-    .byte "?", 0                    ; 28
-    .byte "WHILE without WEND", 0   ; 29 WH
-    .byte "WEND without WHILE", 0   ; 30 WE
-    .byte "FIELD overflow", 0       ; 50 FO
-    .byte "Internal error", 0       ; 51 IE
-    .byte "Bad file number", 0      ; 52 BN
-    .byte "File not found", 0       ; 53 FF
-    .byte "Bad file mode", 0        ; 54 BM
-    .byte "File already open", 0    ; 55 AO
-    .byte "?", 0                    ; 56
-    .byte "Disk I/O error", 0       ; 57 IO
-    .byte "File already exists", 0  ; 58 FE
-    .byte "?", 0                    ; 59
-    .byte "?", 0                    ; 60
-    .byte "Disk full", 0            ; 61 DF
-    .byte "Input past end", 0       ; 62 EF
-    .byte "Bad record number", 0    ; 63 RN
-    .byte "Bad file name", 0        ; 64 NM
-    .byte "?", 0                    ; 65
-    .byte "Direct statement in file", 0 ; 66 DS
-    .byte "Too many files", 0       ; 67 FL
+;; The division by zero message, which the math package stores in <MathErrorMessage> to print it.
+;; Also: DIVMSG (GWBAS)
+DivisionByZeroMessage:
+    .byte "Division by zero", 0
+    .byte "Illegal direct", 0
+    .byte "Type mismatch", 0
+    .byte "Out of string space", 0
+    .byte "String too long", 0
+    .byte "String formula too complex", 0
+    .byte "Can't continue", 0
+    .byte "Undefined user function", 0
+    .byte "No RESUME", 0
+    .byte "RESUME without error", 0
+    .byte "Unprintable error", 0
+    .byte "Missing operand", 0
+    .byte "Line buffer overflow", 0
+    .byte "?", 0
+    .byte "?", 0
+    .byte "FOR Without NEXT", 0
+    .byte "?", 0
+    .byte "?", 0
+    .byte "WHILE without WEND", 0
+    .byte "WEND without WHILE", 0
+    .byte "FIELD overflow", 0
+    .byte "Internal error", 0
+    .byte "Bad file number", 0
+    .byte "File not found", 0
+    .byte "Bad file mode", 0
+    .byte "File already open", 0
+    .byte "?", 0
+    .byte "Disk I/O error", 0
+    .byte "File already exists", 0
+    .byte "?", 0
+    .byte "?", 0
+    .byte "Disk full", 0
+    .byte "Input past end", 0
+    .byte "Bad record number", 0
+    .byte "Bad file name", 0
+    .byte "?", 0
+    .byte "Direct statement in file", 0
+    .byte "Too many files", 0

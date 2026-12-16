@@ -44,17 +44,17 @@ BITS_PER_BYTE = 8
 ;; Keeps: X, Y
 ;; Also: WAIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Delay
-.assert * = $FCA8, "Delay must stay at $FCA8."
+    .assert * = $FCA8, "Delay must stay at $FCA8."
     sec
 
-;; Counts A down once for each time the inner loop runs.
-;; Also: WAIT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Outer:
+    ;; Counts A down once for each time the inner loop runs.
+    ;; Also: WAIT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Outer:
     pha
 
-;; Counts down from the outer count.
-;; Also: WAIT3 (A2RM78, IIEROM82, IIETRM85)
-Inner:
+    ;; Counts down from the outer count.
+    ;; Also: WAIT3 (A2RM78, IIEROM82, IIETRM85)
+    Inner:
     sbc #1
     bne Inner
     pla
@@ -70,7 +70,7 @@ Inner:
 ;; Keeps: X, Y
 ;; Also: NXTA4 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc NextInRangeAndTarget
-.assert * = $FCB4, "NextInRangeAndTarget must stay at $FCB4."
+    .assert * = $FCB4, "NextInRangeAndTarget must stay at $FCB4."
     inc Address4
     bne NextInRange
     inc Address4High
@@ -84,7 +84,7 @@ Inner:
 ;; Keeps: X, Y
 ;; Also: NXTA1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc NextInRange
-.assert * = $FCBA, "NextInRange must stay at $FCBA."
+    .assert * = $FCBA, "NextInRange must stay at $FCBA."
     lda Address1
     cmp Address2
     lda Address1High
@@ -93,8 +93,8 @@ Inner:
     bne Done
     inc Address1High
 
-;; Also: RTS4B (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; Also: RTS4B (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 .if ENHANCED
@@ -109,7 +109,7 @@ Done:
 ;;   set, A rounds with carry clear but one for A = 0 or 1, X = the first round's half cycles (0 for 256)
 ;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc WriteHeader
-.assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
+    .assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
     sta InternalCxRomOn
     jsr WriteCassetteHeader
     jmp SelectSlotRom
@@ -126,7 +126,7 @@ Done:
 ;; At $FCD2.
 ;; In: X = how many blanks, to put the caret under the error
 .proc ShowError
-.assert * = $FCD2, "MiniAssembler::ShowError must stay at $FCD2."
+    .assert * = $FCD2, "MiniAssembler::ShowError must stay at $FCD2."
     sta InternalCxRomOff
     jsr PrintBlanks
     lda #'^'
@@ -140,7 +140,7 @@ Done:
 ;; At $FCE3.
 ;; Also: GETINST1 (IIETRM85)
 .proc ShowInstruction
-.assert * = $FCE3, "MiniAssembler::ShowInstruction must stay at $FCE3."
+    .assert * = $FCE3, "MiniAssembler::ShowInstruction must stay at $FCE3."
     sta InternalCxRomOff
     jsr Disassembler::PrintInstruction
     jsr NextInstruction
@@ -154,7 +154,7 @@ Done:
 ;; At $FCF0.
 ;; Also: MINI (IIETRM85)
 .proc ReadLine
-.assert * = $FCF0, "MiniAssembler::ReadLine must stay at $FCF0."
+    .assert * = $FCF0, "MiniAssembler::ReadLine must stay at $FCF0."
     lda #'!'
     sta PromptCharacter
     jsr GetLineAfterReturn
@@ -172,7 +172,7 @@ Done:
 ;; Keeps: X
 ;; Also: UPMON (IIETRM85)
 .proc NextInputCharacter
-.assert * = $FCFD, "NextInputCharacter must stay at $FCFD."
+    .assert * = $FCFD, "NextInputCharacter must stay at $FCFD."
     lda InputBuffer,y
     iny
 
@@ -182,7 +182,7 @@ Done:
     cmp #'z' + 1
     bcs Done
     and #UPPERCASE_MASK
-Done:
+    Done:
     rts
 .endproc
 .else
@@ -204,7 +204,7 @@ LastLevel = OperandLength
 ;;   one for A = 0 or 1, X = the first round's half cycles (0 for 256)
 ;; Also: HEADR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc WriteHeader
-.assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
+    .assert * = $FCC9, "Cassette::WriteHeader must stay at $FCC9."
     ; WriteHalfCycle counts X down: 256 half cycles a round.
     ldy #HEADER_DELAY
     jsr WriteHalfCycle
@@ -227,7 +227,7 @@ LastLevel = OperandLength
 ;; Keeps: A, carry
 ;; Also: WRBIT (A2RM78, A2RM79, IIEROM82)
 .proc WriteBit
-.assert * = $FCD6, "Cassette::WriteBit must stay at $FCD6."
+    .assert * = $FCD6, "Cassette::WriteBit must stay at $FCD6."
     jsr WriteHalfCycle
 
     ; The second half: a little longer, for the time this takes.
@@ -244,7 +244,7 @@ LastLevel = OperandLength
 ;; Keeps: A, carry
 ;; Also: ZERDLY (A2RM78, A2RM79, IIEROM82)
 .proc WriteHalfCycle
-.assert * = $FCDB, "Cassette::WriteHalfCycle must stay at $FCDB."
+    .assert * = $FCDB, "Cassette::WriteHalfCycle must stay at $FCDB."
     dey
     bne WriteHalfCycle
     bcc Toggle
@@ -252,15 +252,15 @@ LastLevel = OperandLength
     ; A 1 takes longer.
     ldy #ONE_DELAY
 
-;; The extra wait for a 1.
-;; Also: ONEDLY (A2RM78, A2RM79, IIEROM82)
-OneDelay:
+    ;; The extra wait for a 1.
+    ;; Also: ONEDLY (A2RM78, A2RM79, IIEROM82)
+    OneDelay:
     dey
     bne OneDelay
 
-;; Toggles the output by reading <CassetteOut>, and counts the half cycle in X.
-;; Also: WRTAPE (A2RM78, A2RM79, IIEROM82)
-Toggle:
+    ;; Toggles the output by reading <CassetteOut>, and counts the half cycle in X.
+    ;; Also: WRTAPE (A2RM78, A2RM79, IIEROM82)
+    Toggle:
     ldy CassetteOut
     ldy #NEXT_HALF_CYCLE_DELAY
     dex
@@ -274,12 +274,12 @@ Toggle:
 ;; Out: A = the byte, X = 0
 ;; Also: RDBYTE (A2RM78, A2RM79, IIEROM82)
 .proc ReadByte
-.assert * = $FCEC, "Cassette::ReadByte must stay at $FCEC."
+    .assert * = $FCEC, "Cassette::ReadByte must stay at $FCEC."
     ldx #BITS_PER_BYTE
 
-;; Reads a bit and shifts it in.
-;; Also: RDBYT2 (A2RM78, A2RM79, IIEROM82)
-NextBit:
+    ;; Reads a bit and shifts it in.
+    ;; Also: RDBYT2 (A2RM78, A2RM79, IIEROM82)
+    NextBit:
     pha
     jsr ReadBit
     pla
@@ -298,7 +298,7 @@ NextBit:
 ;; Keeps: X
 ;; Also: RD2BIT (A2RM78, A2RM79, IIEROM82)
 .proc ReadBit
-.assert * = $FCFA, "Cassette::ReadBit must stay at $FCFA."
+    .assert * = $FCFA, "Cassette::ReadBit must stay at $FCFA."
     jsr ReadHalfCycle
     ; Falls into ReadHalfCycle.
 .endproc
@@ -311,7 +311,7 @@ NextBit:
 ;; Keeps: X
 ;; Also: RDBIT (A2RM78, A2RM79, IIEROM82)
 .proc ReadHalfCycle
-.assert * = $FCFD, "Cassette::ReadHalfCycle must stay at $FCFD."
+    .assert * = $FCFD, "Cassette::ReadHalfCycle must stay at $FCFD."
     ; Until the input's level differs from the last one.
     dey
     lda CassetteIn

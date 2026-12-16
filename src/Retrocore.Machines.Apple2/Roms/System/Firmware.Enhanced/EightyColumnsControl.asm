@@ -115,9 +115,9 @@ BELL_TOGGLES = $C0
     bpl Store
     ora #TEXT_HIGH_BIT
 
-;; Stores the character and moves the cursor right, to the next line's start at the window's right edge.
-;; Also: PWRI (IIETRM85)
-Store:
+    ;; Stores the character and moves the cursor right, to the next line's start at the window's right edge.
+    ;; Also: PWRI (IIETRM85)
+    Store:
     jsr Screen::WriteCharacter
     iny
     sty EightyColumns::CursorColumn
@@ -127,23 +127,23 @@ Store:
     sta EightyColumns::CursorColumn
     jsr Control::LineFeed
 
-;; Saves <TextBase>/<TextBaseHigh> for the next call, then shows the cursor.
-;; Also: DOBASL (IIETRM85)
-SaveBase:
+    ;; Saves <TextBase>/<TextBaseHigh> for the next call, then shows the cursor.
+    ;; Also: DOBASL (IIETRM85)
+    SaveBase:
     lda TextBase
     sta EightyColumns::SavedTextBase
     lda TextBaseHigh
     sta EightyColumns::SavedTextBaseHigh
 
-;; Shows the cursor and returns X = 0.
-;; Also: PWRITERET (IIEROM82, IIETRM85)
-ShowCursor:
+    ;; Shows the cursor and returns X = 0.
+    ;; Also: PWRITERET (IIEROM82, IIETRM85)
+    ShowCursor:
     jsr Screen::FlipCursor
     ldx #0
 
-;; The return, whose opcode, $60, is the mask the control character test uses.
-;; Also: PRTS (IIETRM85)
-RangeMask:
+    ;; The return, whose opcode, $60, is the mask the control character test uses.
+    ;; Also: PRTS (IIETRM85)
+    RangeMask:
     rts
 .endproc
 
@@ -183,9 +183,9 @@ RangeMask:
     jsr Control::Perform
     jmp Write::SaveBase
 
-;; Control-^: sets <MODE_GOTOXY>, with the column not yet received.
-;; Also: STARTXY (IIEROM82, IIETRM85)
-StartGotoXY:
+    ;; Control-^: sets <MODE_GOTOXY>, with the column not yet received.
+    ;; Also: STARTXY (IIEROM82, IIETRM85)
+    StartGotoXY:
     lda #MODE_GOTOXY
     ora EightyColumns::Mode
     sta EightyColumns::Mode
@@ -215,25 +215,25 @@ StoreGotoColumn:
     cpx #TXA_GROUP
     beq HashNext
 
-;; One step of the mnemonic hash: shifts out the next of the opcode's bits 0-2, until one is 1.
-;; Also: MNNDX1 (IIETRM85)
-HashStep:
+    ;; One step of the mnemonic hash: shifts out the next of the opcode's bits 0-2, until one is 1.
+    ;; Also: MNNDX1 (IIETRM85)
+    HashStep:
     lsr a
     bcc HashNext
     lsr a
 
-;; Shifts A right, setting <HASH_GROUP_BIT>, once for this step and each step left, then ends the hash.
-;; Also: MNNDX2 (IIETRM85)
-HashShift:
+    ;; Shifts A right, setting <HASH_GROUP_BIT>, once for this step and each step left, then ends the hash.
+    ;; Also: MNNDX2 (IIETRM85)
+    HashShift:
     lsr a
     ora #HASH_GROUP_BIT
     dey
     bne HashShift
     iny
 
-;; Counts the steps down.
-;; Also: MNNDX3 (IIETRM85)
-HashNext:
+    ;; Counts the steps down.
+    ;; Also: MNNDX3 (IIETRM85)
+    HashNext:
     dey
     bne HashStep
     rts
@@ -279,15 +279,15 @@ HashNext:
     bcs Restore80Store
     sta Page2Off
 
-;; 80STORE off unless it was on.
-;; Also: STAY2 (IIEROM82, IIETRM85)
-Restore80Store:
+    ;; 80STORE off unless it was on.
+    ;; Also: STAY2 (IIEROM82, IIETRM85)
+    Restore80Store:
     bmi Compare
     sta Store80Off
 
-;; Compares the byte read back with the one written.
-;; Also: STAY80 (IIETRM85)
-Compare:
+    ;; Compares the byte read back with the one written.
+    ;; Also: STAY80 (IIETRM85)
+    Compare:
     cmp #AUX_TEST_BYTE
     rts
 .endproc
@@ -312,9 +312,9 @@ Compare:
     ; The carry is set, so this adds TEXT_ODD_LINE.
     adc #TEXT_ODD_LINE - 1
 
-;; Stores the low byte and multiplies its third by five.
-;; Also: BSCLC2 (IIEROM82, IIETRM85)
-StoreLow:
+    ;; Stores the low byte and multiplies its third by five.
+    ;; Also: BSCLC2 (IIEROM82, IIETRM85)
+    StoreLow:
     sta TextBase
     asl a
     asl a
@@ -369,8 +369,8 @@ RUNS_WHEN_DISABLED = $80
 ;; Also: CTLCHAR (IIEROM82, IIETRM85)
 .proc Perform
 
-;; The code, then the handler's page while the mode is checked: <EightyColumns::SavedTextBase>, borrowed.
-Code = EightyColumns::SavedTextBase
+    ;; The code, then the handler's page while the mode is checked: <EightyColumns::SavedTextBase>, borrowed.
+    Code = EightyColumns::SavedTextBase
 
     clv
     sta Code
@@ -391,30 +391,30 @@ Code = EightyColumns::SavedTextBase
     and #MODE_ESCAPES | MODE_CONTROLS_OFF
     beq Reload
 
-;; No handler, or the control characters are off: the carry set.
-;; Also: CTLCHARX (IIEROM82, IIETRM85)
-NotHandled:
+    ;; No handler, or the control characters are off: the carry set.
+    ;; Also: CTLCHARX (IIEROM82, IIETRM85)
+    NotHandled:
     sec
     bcs Done
 
     ; The page back.
-;; Also: CTLGO (IIETRM85)
-Reload:
+    ;; Also: CTLGO (IIETRM85)
+    Reload:
     lda Code
 
-;; Runs the handler, with its page's bit 7 back, then the carry clear.
-;;
-;; The original IIe's listing calls this CTLGO, which the Enhanced listing gives <Reload>, so the name is not among
-;; this one's historical names.
-;; Also: CTLGO0 (IIETRM85)
-Handle:
+    ;; Runs the handler, with its page's bit 7 back, then the carry clear.
+    ;;
+    ;; The original IIe's listing calls this CTLGO, which the Enhanced listing gives <Reload>, so the name is not among
+    ;; this one's historical names.
+    ;; Also: CTLGO0 (IIETRM85)
+    Handle:
     ora #RUNS_WHEN_DISABLED
     jsr Jump
     clc
 
-;; Y and A back.
-;; Also: CTLRET (IIEROM82, IIETRM85)
-Done:
+    ;; Y and A back.
+    ;; Also: CTLRET (IIEROM82, IIETRM85)
+    Done:
     pla
     tay
     pla
@@ -448,13 +448,13 @@ OverflowByte:
     bpl Done
     and #<~MODE_CURSOR_OFF
 
-;; Stores A as the mode.
-StoreMode:
+    ;; Stores A as the mode.
+    StoreMode:
     sta EightyColumns::Mode
 
-;; Returns.
-;; Also: CURON_X (IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: CURON_X (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -477,9 +477,9 @@ Done:
     jsr Pause
     ldy #BELL_TOGGLES
 
-;; Toggles the speaker once.
-;; Also: C8_BELL2 (UNKN), BELL2 (IIEROM82, IIETRM85)
-Click:
+    ;; Toggles the speaker once.
+    ;; Also: C8_BELL2 (UNKN), BELL2 (IIEROM82, IIETRM85)
+    Click:
     lda #BELL_HALF_CYCLE
     jsr Pause
     lda Speaker
@@ -498,14 +498,14 @@ Click:
 .proc Pause
     sec
 
-;; The outer count.
-;; Also: C8_WAIT2 (UNKN), WAIT2 (IIEROM82, IIETRM85)
-Outer:
+    ;; The outer count.
+    ;; Also: C8_WAIT2 (UNKN), WAIT2 (IIEROM82, IIETRM85)
+    Outer:
     pha
 
-;; The inner count.
-;; Also: C8_WAIT3 (UNKN), WAIT3 (IIEROM82, IIETRM85)
-Inner:
+    ;; The inner count.
+    ;; Also: C8_WAIT3 (UNKN), WAIT3 (IIEROM82, IIETRM85)
+    Inner:
     sbc #1
     bne Inner
     pla
@@ -525,9 +525,9 @@ Inner:
     dec EightyColumns::CursorColumn
     jsr Up
 
-;; Returns.
-;; Also: BSDONE (IIEROM82, IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: BSDONE (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -541,8 +541,8 @@ Done:
     jsr LineFeed
 
     ; Returns.
-;; Also: X_CRRET (IIEROM82, IIETRM85)
-Done:
+    ;; Also: X_CRRET (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -567,8 +567,8 @@ Done:
     jsr CarriageReturn
 
     ; Returns.
-;; Also: X_FSRET (IIEROM82, IIETRM85)
-Done:
+    ;; Also: X_FSRET (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -590,9 +590,9 @@ Done:
     bpl SetNormal
     and #<~MODE_INVERSE
 
-;; The normal mask.
-;; Also: X_SO1 (IIETRM85)
-SetNormal:
+    ;; The normal mask.
+    ;; Also: X_SO1 (IIETRM85)
+    SetNormal:
     ldy #TEXT_NORMAL
     ; Always: the mask is not 0.
     bne StoreVideo
@@ -606,9 +606,9 @@ SetNormal:
     bpl SetInverse
     ora #MODE_INVERSE
 
-;; The inverse mask.
-;; Also: X_SI1 (IIETRM85)
-SetInverse:
+    ;; The inverse mask.
+    ;; Also: X_SI1 (IIETRM85)
+    SetInverse:
     ldy #TEXT_INVERSE
     ; Falls into StoreVideo.
 .endproc
@@ -623,9 +623,9 @@ SetInverse:
     sta EightyColumns::Mode
     sty InverseMask
 
-;; Returns.
-;; Also: X_USRET (IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: X_USRET (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -697,9 +697,9 @@ HandlersHigh:
     bcs AtBottom
     jmp LineBase::Row
 
-;; Below the window: back to its bottom line, then the window scrolled up.
-;; Also: X_LF2 (IIEROM82, IIETRM85), SCROLL80 (UNKN)
-AtBottom:
+    ;; Below the window: back to its bottom line, then the window scrolled up.
+    ;; Also: X_LF2 (IIEROM82, IIETRM85), SCROLL80 (UNKN)
+    AtBottom:
     dec EightyColumns::CursorLine
     dec CV
     ; Falls into <Control::ScrollUp>, at the start of EightyColumnsScreen.asm.

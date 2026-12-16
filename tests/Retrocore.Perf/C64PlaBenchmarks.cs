@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using BenchmarkDotNet.Attributes;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Perf;
@@ -34,7 +35,7 @@ public class C64PlaBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _bus = new(new C64Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), VicIIModel.Mos6567R8);
+        _bus = new(new C64Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), VicIIModel.Mos6567R8, SidModel.Mos6581);
 
         // The port drives the banking lines, BASIC, the kernal and the I/O in, as the kernal sets them.
         _bus.Write(0, 0x2F);

@@ -4,9 +4,10 @@
 ;; The Apple-1 shows capitals only, so its targets leave `LOWERCASE` 0.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ;; A Return, with bit 7 set as the terminal takes characters.
-RETURN = $8D
+RETURN = Ascii::CR | $80
 
 ;; The high bit the terminal takes characters with.
 HIGH_BIT = $80

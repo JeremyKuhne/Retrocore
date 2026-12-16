@@ -24,7 +24,8 @@ names it with `"machine": "apple3"`:
 | --- | --- |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
 | `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or WOZ. Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
-| `romDirectory` | MAME's `apple3` set (`apple3.rom`, `341-0028-a.rom`), or `RETROCORE_APPLE3_ROMS`. Without it the ROM comes from the SDK. |
+| `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs without `BootRom.asm`'s source, and the Machine view's ROM row says so. |
+| `romDirectory` | MAME's `apple3` set (`apple3.rom`, and `341-0028-a.rom` where it is there), else `RETROCORE_APPLE3_ROMS`, else the cache's `apple3-roms/mame/apple3` when the set loads from it. Without it the ROM comes from the SDK, and the Machine view's ROM row says so. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `sound` | `speaker` (the default) or `off`. |
 | `screen` | The monitor: `color` (the default), or a monochrome `white`, `green` or `amber` one, which shows each pixel in the phosphor's color by its brightness. The display panel's **Screen** changes it. |
@@ -219,7 +220,8 @@ SOS's entry points, and beam breakpoints are not available on the Apple III.
 - `Apple3MachineTests`, `Apple3SosTests` and `Apple3EmulationTests` compare against external fixtures: MAME's `apple3`
   set (`RETROCORE_APPLE3_ROMS`, by default `<cache>\apple3-roms\mame\apple3`) and Apple's SOS disks
   (`RETROCORE_APPLE3_DISKS`); the emulation test also uses the DOS 3.3 System Master in `<cache>\iie-disks`. Without
-  them those tests report inconclusive, while normal Apple III sessions build the boot ROM from the SDK.
+  them those tests report inconclusive, while Apple III sessions build the boot ROM from the SDK (the debug host looks
+  in the same folder; `roms` chooses).
 - `Apple3OracleTests` runs MAME (`RETROCORE_MAME`). Every archived MAME set (to 0.279) has an older dump of the
   boot ROM (CRC `55e8eec9`), read from a running machine, so `$FFC0-$FFEF` holds RAM; the chip's contents (CRC
   `1af7ec42`) have the copyright string there, which the SDK's source builds.

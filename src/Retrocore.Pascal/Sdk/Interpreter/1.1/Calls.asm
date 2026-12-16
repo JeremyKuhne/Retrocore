@@ -52,23 +52,23 @@ NO_SEGMENT = $FF
 ;; Also: CALAXX (WK11)
 .proc FindProcedure
 
-;; The procedure's segment, or <NO_SEGMENT> for the current one.
-Segment = Work1
+    ;; The procedure's segment, or <NO_SEGMENT> for the current one.
+    Segment = Work1
 
-;; The dictionary of the procedure's segment, for <ProcedureDictionary> once the frame is built.
-NewSeg = Result + 2
+    ;; The dictionary of the procedure's segment, for <ProcedureDictionary> once the frame is built.
+    NewSeg = Result + 2
 
-;; The procedure's word in the dictionary, then the attributes' enter word: each a self-relative pointer.
-DictionaryWord = Pointer
+    ;; The procedure's word in the dictionary, then the attributes' enter word: each a self-relative pointer.
+    DictionaryWord = Pointer
 
-;; <ProgramStackTop>, where the frame goes below.
-FrameTop = Buffer
+    ;; <ProgramStackTop>, where the frame goes below.
+    FrameTop = Buffer
 
-;; Where an assembled procedure starts.
-NativeEntry = Dictionary
+    ;; Where an assembled procedure starts.
+    NativeEntry = Dictionary
 
-;; The word below the frame, which keeps the caller's <ProgramStackTop>.
-KpLink = Pointer2
+    ;; The word below the frame, which keeps the caller's <ProgramStackTop>.
+    KpLink = Pointer2
 
     .assert LocalFrame = GlobalFrame + MarkStack::DYNAMIC_LINK, "The frame keeps LocalFrame as zero page does."
     .assert JumpTable = GlobalFrame + MarkStack::JUMP_TABLE, "The frame keeps JumpTable as zero page does."
@@ -92,7 +92,7 @@ KpLink = Pointer2
     lda #NO_SEGMENT
     sta Segment
 
-Search:
+    Search:
     lda ProgramStackTop
     sta FrameTop
     lda ProgramStackTop+1
@@ -107,14 +107,14 @@ Search:
     inc InstructionPointer+1
 
     ; The procedure's word is 2 bytes a procedure below the dictionary's last word.
-FindWord:
+    FindWord:
     lda DictionaryWord
     sec
     sbc ProcedureNumber
     sta DictionaryWord
     bcs SecondTime
     dec DictionaryWord+1
-SecondTime:
+    SecondTime:
     lda DictionaryWord
     sec
     sbc ProcedureNumber
@@ -123,7 +123,7 @@ SecondTime:
     dec DictionaryWord+1
 
     ; Follow it to the procedure's JumpTable.
-FollowWord:
+    FollowWord:
     ldy #0
     sec
     lda DictionaryWord
@@ -152,14 +152,14 @@ FollowWord:
     dec SegmentUses+1,x
 
     ; Follow the enter word to its code.
-FindEntry:
+    FindEntry:
     lda Procedure
     sec
     sbc #ATTR_PROCEDURE_NUMBER - ATTR_ENTER
     sta Procedure
     bcs FollowEntry
     dec Procedure+1
-FollowEntry:
+    FollowEntry:
     sec
     lda Procedure
     sbc (Procedure),y
@@ -176,18 +176,18 @@ FollowEntry:
     pha
     jmp (NativeEntry)
 
-;; Where an assembled procedure's RTS returns to: runs the p-code after the call, as <InstructionPointer> already points
-;; there.
-;; Also: JXEM1 (WK11)
-NativeReturn:
+    ;; Where an assembled procedure's RTS returns to: runs the p-code after the call, as <InstructionPointer> already
+    ;; points there.
+    ;; Also: JXEM1 (WK11)
+    NativeReturn:
     jmp Fetch::Next
 
-;; <NativeReturn> less 1, as RTS takes it, which <FindProcedure> pushes before jumping into an assembled procedure.
-NativeReturnAddress:
+    ;; <NativeReturn> less 1, as RTS takes it, which <FindProcedure> pushes before jumping into an assembled procedure.
+    NativeReturnAddress:
     .word NativeReturn - 1
 
     ; Move Procedure down to the data size.
-BuildFrame:
+    BuildFrame:
     lda Procedure
     sec
     sbc #ATTR_PROCEDURE_NUMBER - ATTR_DATA_SIZE
@@ -196,7 +196,7 @@ BuildFrame:
     dec Procedure+1
 
     ; The frame goes below the data and the parameters: no more than 255 bytes of them.
-PlaceFrame:
+    PlaceFrame:
     sec
     ldy #0
     lda FrameTop
@@ -222,7 +222,7 @@ PlaceFrame:
     bcc Overflow
 
     ; Then the frame itself.
-BelowFrame:
+    BelowFrame:
     lda Mark
     sec
     sbc #.sizeof(MarkStack)
@@ -247,15 +247,15 @@ BelowFrame:
     sbc HeapTop+1
     bcs Room
 
-;; Reports a stack overflow: the new frame would reach the heap.
-;; Also: JOOME1 (WK11)
-Overflow:
+    ;; Reports a stack overflow: the new frame would reach the heap.
+    ;; Also: JOOME1 (WK11)
+    Overflow:
     jmp ExecutionError::ResetForOverflow
 
     ; Keep the caller's LocalFrame, JumpTable, ProcedureDictionary and InstructionPointer in the frame.
-Room:
+    Room:
     ldy #MarkStack::DYNAMIC_LINK
-KeepRegister:
+    KeepRegister:
     lda GlobalFrame,y
     sta (Mark),y
     iny
@@ -275,12 +275,12 @@ KeepRegister:
     ldy #0
     tax
     jmp CountParameter
-PullParameter:
+    PullParameter:
     pla
     sta (Target),y
     iny
     dex
-CountParameter:
+    CountParameter:
     bne PullParameter
 
     ; Keep the stack pointer they leave.
@@ -355,7 +355,7 @@ CountParameter:
     inc ReturnAddress
     bne Return
     inc ReturnAddress+1
-Return:
+    Return:
     jmp (ReturnAddress)
 .endproc
 
@@ -369,17 +369,17 @@ Return:
 ;; Also: CIP (A2POSRM, UCSD20, WK11)
 .proc CallIntermediateProcedure
 
-;; The lexical level of the procedure whose frame the static link must be.
-;; Also: MLEXLV (WK11)
-OuterLevel = Result + 4
+    ;; The lexical level of the procedure whose frame the static link must be.
+    ;; Also: MLEXLV (WK11)
+    OuterLevel = Result + 4
 
-;; A frame on the way back through the dynamic links, whose <JumpTable> and dynamic link are its caller's.
-;; Also: TMSPTR (WK11)
-CallerFrame = Work2
+    ;; A frame on the way back through the dynamic links, whose <JumpTable> and dynamic link are its caller's.
+    ;; Also: TMSPTR (WK11)
+    CallerFrame = Work2
 
-;; The <JumpTable> of <CallerFrame>'s caller.
-;; Also: TJTPTR (WK11)
-CallerJtab = Work4
+    ;; The <JumpTable> of <CallerFrame>'s caller.
+    ;; Also: TJTPTR (WK11)
+    CallerJtab = Work4
 
     ; Find the procedure and build its frame.
     ldy #1
@@ -387,10 +387,10 @@ CallerJtab = Work4
     sta ProcedureNumber
     jsr FindProcedure
 
-;; Where <Pcodes::CallExternalProcedure> goes for a procedure above lexical level 0.
-;; In: Procedure = the attributes, from <ATTR_DATA_SIZE>, LocalFrame = Mark = the new frame
-;; Also: CPCOMA (WK11)
-FindStaticLink:
+    ;; Where <Pcodes::CallExternalProcedure> goes for a procedure above lexical level 0.
+    ;; In: Procedure = the attributes, from <ATTR_DATA_SIZE>, LocalFrame = Mark = the new frame
+    ;; Also: CPCOMA (WK11)
+    FindStaticLink:
     ldy #ATTR_LEXICAL_LEVEL - ATTR_DATA_SIZE
     lda (Procedure),y
     sta OuterLevel
@@ -402,7 +402,7 @@ FindStaticLink:
     lda LocalFrame+1
     sta CallerFrame+1
     jmp CheckCaller
-NextFrame:
+    NextFrame:
     ldy #MarkStack::DYNAMIC_LINK
     lda (CallerFrame),y
     tax
@@ -412,7 +412,7 @@ NextFrame:
     stx CallerFrame
 
     ; Is this frame's caller at the outer level?
-CheckCaller:
+    CheckCaller:
     ldy #MarkStack::JUMP_TABLE
     lda (CallerFrame),y
     sta CallerJtab
@@ -483,8 +483,8 @@ CheckCaller:
 ;; Also: CXP (A2POSRM, UCSD20, WK11)
 .proc CallExternalProcedure
 
-;; The segment, for <LoadSegment> and <FindProcedureIn>.
-Segment = Work1
+    ;; The segment, for <LoadSegment> and <FindProcedureIn>.
+    Segment = Work1
 
     ; The procedure and the segment.
     ldy #2
@@ -497,11 +497,11 @@ Segment = Work1
     jsr LoadSegment
 
     ; Step InstructionPointer past the extra operand byte: FindProcedureIn steps it past the other two.
-StepIpc:
+    StepIpc:
     inc InstructionPointer
     bne Find
     inc InstructionPointer+1
-Find:
+    Find:
     jsr FindProcedureIn
 
     ; Which call is it?
@@ -523,10 +523,10 @@ Find:
     sta ProcedureNumber
     jsr FindProcedure
 
-;; Where <Pcodes::CallExternalProcedure> goes for a procedure at lexical level 0 or below.
-;; In: Mark = the new frame
-;; Also: CPCOMB (WK11)
-NewBase:
+    ;; Where <Pcodes::CallExternalProcedure> goes for a procedure at lexical level 0 or below.
+    ;; In: Mark = the new frame
+    ;; Also: CPCOMB (WK11)
+    NewBase:
     ; Push the old GlobalFrame, and keep the stack pointer that leaves.
     lda GlobalFrame+1
     pha
@@ -578,11 +578,11 @@ NewBase:
 ;; Also: RNP (A2POSRM, UCSD20, WK11)
 .proc ReturnFromProcedure
 
-;; The word below the frame, which keeps the caller's <ProgramStackTop>.
-KpLink = Pointer
+    ;; The word below the frame, which keeps the caller's <ProgramStackTop>.
+    KpLink = Pointer
 
-;; The caller's <ProcedureDictionary>, from the frame.
-CallerSeg = Pointer
+    ;; The caller's <ProcedureDictionary>, from the frame.
+    CallerSeg = Pointer
 
     ; Put the stack back as the call left it.
     ldy #MarkStack::STACK_POINTER
@@ -590,10 +590,10 @@ CallerSeg = Pointer
     tax
     txs
 
-;; Where <RBP at Pcodes::ReturnFromBaseProcedure> goes on, once it has put the stack back and pulled the old
-;; <GlobalFrame>.
-;; In: LocalFrame = the frame to return from
-Unwind:
+    ;; Where <RBP at Pcodes::ReturnFromBaseProcedure> goes on, once it has put the stack back and pulled the old
+    ;; <GlobalFrame>.
+    ;; In: LocalFrame = the frame to return from
+    Unwind:
     ; Give back the stack below the frame.
     lda LocalFrame
     sec
@@ -616,7 +616,7 @@ Unwind:
     clc
     adc #.sizeof(MarkStack) - 1
     tay
-PushByte:
+    PushByte:
     cpy #.sizeof(MarkStack) - 1
     beq CheckSegment
     lda (LocalFrame),y
@@ -625,7 +625,7 @@ PushByte:
     jmp PushByte
 
     ; Back to another segment? Then give back a use of this one.
-CheckSegment:
+    CheckSegment:
     ldy #MarkStack::PROCEDURE_DICTIONARY
     lda (LocalFrame),y
     sta CallerSeg
@@ -645,7 +645,7 @@ CheckSegment:
     sta Syscom::SavedProcedureDictionary+1
 
     ; Make the caller current again.
-RestoreCaller:
+    RestoreCaller:
     ldy #MarkStack::JUMP_TABLE
     lda (LocalFrame),y
     sta JumpTable

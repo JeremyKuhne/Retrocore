@@ -5,6 +5,7 @@
 ;; Stepping into OSASCI goes on into the MOS's source, Mos.asm, and the call stack shows SHOW called from PRINT.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 OSASCI = $FFE3                      ;; writes the character in A, a carriage return as a new line; keeps X and Y
 
@@ -29,4 +30,4 @@ SHOW:
     rts
 
 MESSAGE:
-    .byte "HELLO FROM THE 6502", $0D, 0
+    .byte "HELLO FROM THE 6502", Ascii::CR, Ascii::NUL

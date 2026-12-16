@@ -368,31 +368,31 @@ FileManagerCodeStart:
 ;;   ForDos = DOS's own entry, which keeps <CommandOffset>, the command being carried out
 ;; Also: USERENT (DOS33)
 .proc CallFileManager
-.assert MASTER || * = $AAFD, "CallFileManager is at $AAFD where DOS runs."
+    .assert MASTER || * = $AAFD, "CallFileManager is at $AAFD where DOS runs."
     .using FileManager
 
     ; The command whose create rule OpenFile follows: INIT's for X = 0, else LOAD's.
     cpx #0
 
-;; Apple's label, which nothing uses.
-;; Also: NOT (DOS33)
-TestCreate:
+    ;; Apple's label, which nothing uses.
+    ;; Also: NOT (DOS33)
+    TestCreate:
     beq SetCommand
     ldx #2
 
-;; Stores the command's offset.
-;; Also: USRCR (DOS33)
-SetCommand:
+    ;; Stores the command's offset.
+    ;; Also: USRCR (DOS33)
+    SetCommand:
     stx CommandOffset
 
-;; DOS's own entry: carries out the request in <DosFileParameters> for the command <CommandOffset> names.
-;;
-;; At $AB06 where DOS runs.
-;; In: DosFileParameters = the request, CommandOffset = the command
-;; Out: DosFileParameters::ReturnCode = 0, or an ERROR_ code, carry = set on an error
-;; Also: DOSENT (DOS33, DOS31)
-ForDos:
-.assert MASTER || * = $AB06, "CallFileManager::ForDos is at $AB06 where DOS runs."
+    ;; DOS's own entry: carries out the request in <DosFileParameters> for the command <CommandOffset> names.
+    ;;
+    ;; At $AB06 where DOS runs.
+    ;; In: DosFileParameters = the request, CommandOffset = the command
+    ;; Out: DosFileParameters::ReturnCode = 0, or an ERROR_ code, carry = set on an error
+    ;; Also: DOSENT (DOS33, DOS31)
+    ForDos:
+    .assert MASTER || * = $AB06, "CallFileManager::ForDos is at $AB06 where DOS runs."
 
     ; Every exit (Leave) sets S back to this and returns to the caller, however deep the request has gone.
     tsx
@@ -412,13 +412,13 @@ ForDos:
     lda RequestHandlers,x
     pha
 
-;; The RTS that goes to the request's routine.
-;; Also: DENRTS (DOS33, DOS31)
-Dispatch:
+    ;; The RTS that goes to the request's routine.
+    ;; Also: DENRTS (DOS33, DOS31)
+    Dispatch:
     rts
 
-;; Goes on to <FileManager::BadRequest>, out of a branch's range.
-;; Also: ERR2 (DOS33, DOS31)
-ToBadRequest:
+    ;; Goes on to <FileManager::BadRequest>, out of a branch's range.
+    ;; Also: ERR2 (DOS33, DOS31)
+    ToBadRequest:
     jmp BadRequest
 .endproc

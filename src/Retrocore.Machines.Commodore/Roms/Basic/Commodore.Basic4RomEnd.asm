@@ -31,10 +31,10 @@ ExtensionChecksum:
     ;; Keeps: A, X
     ;; Also: DSLINK (UNKN), PATCH5 (HVK4)
     .proc StoreStatusLink
-    sta IoStatus
-    sta (DiskStatusDescriptor+StringDescriptor::ADDRESS),y
-    dey
-    rts
+        sta IoStatus
+        sta (DiskStatusDescriptor+StringDescriptor::ADDRESS),y
+        dey
+        rts
     .endproc
 
     .endscope

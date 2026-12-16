@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
 
@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 ///  machine Retrocore emulates has.
 /// </summary>
 /// <param name="cpu">The 65C02.</param>
-internal readonly struct Wdc65C02TestCore(Processor<RecordingBus> cpu) : IMos6502Core
+internal readonly struct Wdc65C02TestCore(Processor<RecordingBus<ushort, byte>> cpu) : IMos6502Core
 {
     /// <inheritdoc/>
     public ProcessorRegisters Registers => cpu.Registers;
@@ -24,6 +24,9 @@ internal readonly struct Wdc65C02TestCore(Processor<RecordingBus> cpu) : IMos650
 
     /// <inheritdoc/>
     public ProcessorExecutionStatus Status => cpu.Status;
+
+    /// <inheritdoc/>
+    public bool IsJammed => cpu.IsJammed;
 
     /// <inheritdoc/>
     public ulong CycleCount => cpu.CycleCount;

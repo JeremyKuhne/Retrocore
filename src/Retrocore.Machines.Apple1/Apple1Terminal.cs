@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Apple1;
 
@@ -174,24 +175,24 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     internal void Tick()
     {
         // CB2's falling edge latches data available.
-        bool strobe = _pia.CB2;
+        bool strobe = _pia.CB2Output;
         if (_lastStrobe && !strobe) { Busy = true; }
         _lastStrobe = strobe;
 
-        if (_acknowledge > 0 && --_acknowledge == 0) { _pia.SetCB1(level: false); }
+        if (_acknowledge > 0 && --_acknowledge == 0) { _pia.CB1 = false; }
 
         if ((FastOutput && Busy) || (!FastOutput && CycleInFrame == CursorCycle))
         {
             if (Busy)
             {
                 Busy = false;
-                byte code = (byte)(_pia.PinsB & 0x7F);
+                byte code = (byte)(Pins(_pia) & 0x7F);
                 Take(code);
                 AcceptedByte?.Invoke(code);
             }
 
             // The one-shot acknowledges the write; fast output accepts it as soon as the falling edge is latched.
-            _pia.SetCB1(level: true);
+            _pia.CB1 = true;
             _acknowledge = AcknowledgeCycles;
         }
 
@@ -201,6 +202,10 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
             Frames++;
         }
     }
+
+    // Port B's pins: what the PIA drives on its outputs, and what the outside drives on its inputs.
+    private static byte Pins(Pia6821 pia) =>
+        (byte)((pia.PortBOutput & pia.PortBDirection) | (pia.PortBInput & ~pia.PortBDirection));
 
     /// <summary>
     ///  Resets the terminal's handshake, as the RESET button does through the PIA; the screen is kept.

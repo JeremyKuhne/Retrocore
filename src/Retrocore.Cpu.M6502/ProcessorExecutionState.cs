@@ -26,9 +26,17 @@ internal struct ProcessorExecutionState
     internal ProcessorSignals PreviousSignals;
 
     /// <summary>
-    ///  Whether an NMI edge is pending.
+    ///  Whether an NMI edge is pending: latched on the cycle it arrives, and taken once an instruction's poll has seen
+    ///  it (<see cref="NmiPolled"/>), or by BRK's or an interrupt's sequence, an NMI's included, when it arrives by
+    ///  the cycle that pushes P.
     /// </summary>
     internal bool PendingNmi;
+
+    /// <summary>
+    ///  Whether the last instruction's poll saw a pending NMI edge, which the next boundary takes. An edge that
+    ///  arrives after the poll waits for the next instruction's.
+    /// </summary>
+    internal bool NmiPolled;
 
     /// <summary>
     ///  Whether the active hardware interrupt uses the NMI vector.
@@ -77,7 +85,8 @@ internal struct ProcessorExecutionState
     internal bool IrqPending;
 
     /// <summary>
-    ///  Whether interrupt polling has occurred since registers were replaced.
+    ///  Whether interrupt polling has occurred since registers were replaced; until it has, the next boundary takes
+    ///  the lines as they are.
     /// </summary>
     internal bool IrqPolled;
 
@@ -92,9 +101,14 @@ internal struct ProcessorExecutionState
     internal byte Data;
 
     /// <summary>
-    ///  Current execution or halt status.
+    ///  Whether the processor runs, waits (WAI) or is stopped (STP, or JAM).
     /// </summary>
     internal ProcessorExecutionStatus Status;
+
+    /// <summary>
+    ///  Whether a JAM stopped the processor, which then reads the bus each cycle until reset; STP leaves the bus idle.
+    /// </summary>
+    internal bool Jammed;
 
     /// <summary>
     ///  Total elapsed CPU cycles.

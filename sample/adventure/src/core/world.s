@@ -90,14 +90,14 @@ Stored:
     ldx #Tables::ITEM_LOCATIONS
     jsr UseTable
     ldy #0
-NextItem:
+    NextItem:
     cpy Game + Header::ITEM_COUNT
     beq Placed
     lda (TablePointer),y
     sta Locations,y
     iny
     bne NextItem
-Placed:
+    Placed:
     lda Game + Header::START_ROOM
     sta Room
     lda Game + Header::LIGHT_TIME
@@ -121,7 +121,7 @@ Placed:
     beq Yes
     clc
     rts
-Yes:
+    Yes:
     sec
     rts
 .endproc
@@ -138,7 +138,7 @@ Yes:
     rol a
     eor #1
     lsr a
-Done:
+    Done:
     rts
 .endproc
 
@@ -147,17 +147,17 @@ Done:
 .proc CountCarried
     ldx #0
     ldy #0
-NextItem:
+    NextItem:
     cpx Game + Header::ITEM_COUNT
     beq Counted
     lda Locations,x
     cmp #CARRIED
     bne Next
     iny
-Next:
+    Next:
     inx
     bne NextItem
-Counted:
+    Counted:
     tya
     rts
 .endproc
@@ -170,7 +170,7 @@ Counted:
     bcc Lit
     Print Phrases::TooDark
     rts
-Lit:
+    Lit:
     lda Room
     ldx #Tables::ROOM_TEXTS
     jsr Printer::WriteString
@@ -182,7 +182,7 @@ Lit:
     lda #0
     sta Listed
     sta Direction
-NextExit:
+    NextExit:
     jsr UseExits
     ldy Direction
     lda (TablePointer),y
@@ -190,7 +190,7 @@ NextExit:
     lda Listed
     beq NamedFirst
     Print Phrases::Comma
-NamedFirst:
+    NamedFirst:
     lda #1
     sta Listed
     lda Direction
@@ -199,7 +199,7 @@ NamedFirst:
     lda DirectionNames,x
     ldy DirectionNames + 1,x
     jsr Printer::WriteText
-NoExit:
+    NoExit:
     inc Direction
     lda Direction
     cmp #DIRECTIONS
@@ -207,7 +207,7 @@ NoExit:
     lda Listed
     bne ExitsListed
     Print Phrases::NoExits
-ExitsListed:
+    ExitsListed:
     Print Phrases::LineEnd
 
     ; The items here.
@@ -220,10 +220,10 @@ ExitsListed:
     lda Room
     jmp ListItems
 
-;; Each direction's name, north to down.
-DirectionNames:
+    ;; Each direction's name, north to down.
+    DirectionNames:
     .word Phrases::North, Phrases::South, Phrases::East, Phrases::West, Phrases::Up, Phrases::Down
-.assert * - DirectionNames = DIRECTIONS * 2, "DirectionNames names each direction."
+    .assert * - DirectionNames = DIRECTIONS * 2, "DirectionNames names each direction."
 .endproc
 
 ;; Points <TablePointer> at the player's room's exits.
@@ -264,7 +264,7 @@ DirectionNames:
     lda #0
     sta Listed
     sta Item
-NextItem:
+    NextItem:
     ldx Item
     cpx Game + Header::ITEM_COUNT
     beq Finished
@@ -279,29 +279,29 @@ NextItem:
     ldy ListHeading + 1
     jsr Printer::WriteText
     jmp Name
-Comma:
+    Comma:
     Print Phrases::Comma
-Name:
+    Name:
     lda #1
     sta Listed
     lda Item
     ldx #Tables::ITEM_TEXTS
     jsr Printer::WriteString
-Next:
+    Next:
     inc Item
     jmp NextItem
-Finished:
+    Finished:
     lda Listed
     beq None
     Print Phrases::LineEnd
     rts
-None:
+    None:
     lda ListNone + 1
     beq Done
     lda ListNone
     ldy ListNone + 1
     jmp Printer::WriteText
-Done:
+    Done:
     rts
 .endproc
 
@@ -330,7 +330,7 @@ Done:
     sta Dark
     beq Lit
     Print Phrases::Dangerous
-Lit:
+    Lit:
     jsr UseExits
     ldy Direction
     lda (TablePointer),y
@@ -339,14 +339,14 @@ Lit:
     lda #1
     sta LookPending
     rts
-NoExit:
+    NoExit:
     lda Dark
     beq Blocked
     Print Phrases::BrokeNeck
     lda #1
     sta Ended
     rts
-Blocked:
+    Blocked:
     Print Phrases::NoWay
     rts
 .endproc
@@ -363,7 +363,7 @@ Blocked:
     ldx #Tables::ITEM_NOUNS
     jsr UseTable
     ldy #0
-NextItem:
+    NextItem:
     cpy Game + Header::ITEM_COUNT
     beq NotFound
     lda (TablePointer),y
@@ -372,13 +372,13 @@ NextItem:
     lda Locations,y
     cmp WantedLocation
     beq Found
-Next:
+    Next:
     iny
     bne NextItem
-NotFound:
+    NotFound:
     clc
     rts
-Found:
+    Found:
     tya
     tax
     sec
@@ -393,26 +393,26 @@ Found:
     bne Named
     Print Phrases::What
     rts
-Named:
+    Named:
     jsr IsDark
     bcc Lit
     Print Phrases::TooDark
     rts
-Lit:
+    Lit:
     lda WantedNoun
     ldy Room
     jsr FindItem
     bcs Found
     Print Phrases::NotHere
     rts
-Found:
+    Found:
     stx Item
     jsr CountCarried
     cmp Game + Header::CARRY_LIMIT
     bcc Take
     Print Phrases::TooMuch
     rts
-Take:
+    Take:
     ldx Item
     lda #CARRIED
     sta Locations,x
@@ -428,14 +428,14 @@ Take:
     bne Named
     Print Phrases::What
     rts
-Named:
+    Named:
     lda WantedNoun
     ldy #CARRIED
     jsr FindItem
     bcs Found
     Print Phrases::NotCarried
     rts
-Found:
+    Found:
     lda Room
     sta Locations,x
     Print Phrases::Done
@@ -454,7 +454,7 @@ Found:
     lda LightTime + 1
     cmp #>ENDLESS
     beq Done
-Burns:
+    Burns:
     lda LightTime
     ora LightTime + 1
     beq Done
@@ -463,7 +463,7 @@ Burns:
     lda LightTime
     bne LowOnly
     dec LightTime + 1
-LowOnly:
+    LowOnly:
     dec LightTime
     lda LightTime
     ora LightTime + 1
@@ -474,23 +474,23 @@ LowOnly:
     jsr IsHere
     bcc Done
     Print Phrases::LightOut
-Done:
+    Done:
     rts
 
     ; With fewer than DIM_WARNINGS turns left, a warning every DIM_INTERVAL.
-Burning:
+    Burning:
     lda LightTime + 1
     bne Done
     lda LightTime
     cmp #DIM_WARNINGS
     bcs Done
     sec
-Interval:
+    Interval:
     sbc #DIM_INTERVAL
     beq Warn
     bcs Interval
     rts
-Warn:
+    Warn:
     ldx Game + Header::LIGHT_ITEM
     jsr IsHere
     bcc Done
@@ -505,7 +505,7 @@ Warn:
     sta Item
     ldx #Tables::TREASURES
     jsr UseTable
-NextItem:
+    NextItem:
     ldx Item
     cpx Game + Header::ITEM_COUNT
     beq Counted
@@ -528,12 +528,12 @@ NextItem:
     cmp Game + Header::TREASURE_ROOM
     bne Next
     inc Stored
-Next:
+    Next:
     inc Item
     jmp NextItem
 
     ; The count, then the score: the count times 100, over the treasures there are.
-Counted:
+    Counted:
     Print Phrases::StoredStart
     lda Stored
     ldx #0
@@ -552,7 +552,7 @@ Counted:
     lda Numbers::Product
     sta Numbers::Dividend
     jsr Numbers::Divide
-Rated:
+    Rated:
     lda Numbers::Dividend
     ldx Numbers::Dividend + 1
     jsr Printer::WriteNumber
@@ -567,7 +567,7 @@ Rated:
     Print Phrases::WellDone
     lda #1
     sta Ended
-Done:
+    Done:
     rts
 .endproc
 

@@ -8,7 +8,7 @@ using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags
 using Outcome = (
     Retrocore.Cpu.I8080.I8080Registers Registers,
     System.Collections.Generic.List<(ushort Address, byte Value, Retrocore.Cpu.BusOperation Operation)> Accesses,
-    Retrocore.Cpu.ProcessorExecutionStatus Status);
+    Retrocore.Cpu.StepStop Stop);
 
 namespace Retrocore.Tests;
 
@@ -67,8 +67,8 @@ public class I8080EffectsTests
     public void I8080EffectsMatchExecution(I8080Variant variant)
     {
         InstructionSet set = I8080Isa.Get(variant);
-        Z80RecordingBus bus = new();
-        I8080Processor<Z80RecordingBus> cpu = new(bus, variant);
+        RecordingBus<ushort, byte> bus = new();
+        I8080Processor<RecordingBus<ushort, byte>> cpu = new(bus, variant);
         I8080Snapshot baseline = cpu.CaptureState();
         Random random = new(8080 + (int)variant);
         byte flagBits = variant == I8080Variant.I8085 ? (byte)(Kept | I8080Flags.K | I8080Flags.V) : Kept;
@@ -169,8 +169,8 @@ public class I8080EffectsTests
 
     // Changes each register and flag in turn: one not read must change nothing but itself.
     private static void Perturb(
-        I8080Processor<Z80RecordingBus> cpu,
-        Z80RecordingBus bus,
+        I8080Processor<RecordingBus<ushort, byte>> cpu,
+        RecordingBus<ushort, byte> bus,
         I8080Snapshot baseline,
         byte[] template,
         InstructionEffects effects,
@@ -265,7 +265,7 @@ public class I8080EffectsTests
             || expected.PC != actual.PC
             || expected.InterruptMask != actual.InterruptMask
             || expected.SerialOutput != actual.SerialOutput
-            || first.Status != second.Status
+            || first.Stop != second.Stop
             || first.Accesses.Count != second.Accesses.Count)
         {
             return false;
@@ -279,7 +279,7 @@ public class I8080EffectsTests
         return true;
     }
 
-    private static Outcome Run(I8080Processor<Z80RecordingBus> cpu, Z80RecordingBus bus, I8080Snapshot baseline, byte[] template, I8080Registers start)
+    private static Outcome Run(I8080Processor<RecordingBus<ushort, byte>> cpu, RecordingBus<ushort, byte> bus, I8080Snapshot baseline, byte[] template, I8080Registers start)
     {
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();
@@ -291,7 +291,7 @@ public class I8080EffectsTests
             if (operation == BusOperation.Write) { bus.Memory[address] = template[address]; }
         }
 
-        return (cpu.Registers, accesses, result.Status);
+        return (cpu.Registers, accesses, result.Stop);
     }
 
     // The encoding's bytes, with random operands, a displacement before the last opcode byte where it goes there,

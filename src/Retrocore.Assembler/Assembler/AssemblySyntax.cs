@@ -174,13 +174,18 @@ internal static class AssemblySyntax
     }
 
     /// <summary>
-    ///  Measures a <c>.w</c> mnemonic suffix that forces absolute addressing.
+    ///  Measures a size suffix on a mnemonic: <c>.w</c>, which forces absolute addressing on an 8-bit CPU, or
+    ///  <c>.b</c>, <c>.w</c> or <c>.l</c>, which a 68000 mnemonic such as <c>MOVE.L</c> names its size with.
     /// </summary>
     /// <param name="text">The text immediately after the mnemonic.</param>
     /// <returns>The suffix length, or zero when the text does not start with a complete suffix.</returns>
-    internal static int WideSuffixLength(ReadOnlySpan<char> text) =>
-        text.Length >= 2 && text[0] == '.' && text[1] is 'w' or 'W' && (text.Length == 2 || char.IsWhiteSpace(text[2]))
-            ? 2 : 0;
+    internal static int SizeSuffixLength(ReadOnlySpan<char> text) =>
+        text.Length >= 2
+            && text[0] == '.'
+            && text[1] is 'b' or 'B' or 'w' or 'W' or 'l' or 'L'
+            && (text.Length == 2 || char.IsWhiteSpace(text[2]))
+                ? 2
+                : 0;
 
     /// <summary>
     ///  Measures an <c>a:</c> or <c>!</c> operand prefix that forces absolute addressing.
@@ -255,20 +260,57 @@ internal static class AssemblySyntax
     ///  Removes a comment without copying quoted literals or line content.
     /// </summary>
     /// <param name="text">The source line.</param>
+    /// <param name="stringEscapes">Whether double-quoted strings can contain escaped characters.</param>
     /// <returns>The non-comment portion.</returns>
-    internal static ReadOnlySpan<char> WithoutComment(ReadOnlySpan<char> text)
+    internal static ReadOnlySpan<char> WithoutComment(ReadOnlySpan<char> text, bool stringEscapes = false)
     {
         char quote = '\0';
         for (int index = 0; index < text.Length; index++)
         {
             char value = text[index];
             if (quote == '\0' && value == ';') { return text[..index]; }
+            if (IsStringEscape(value, quote, stringEscapes)) { index++; continue; }
 
             // Only the active quote kind closes a literal; a semicolon inside either literal is data.
             if (TogglesQuote(text, index, quote)) { quote = quote == '\0' ? value : '\0'; }
         }
 
         return text;
+    }
+
+    /// <summary>
+    ///  Checks for the start of a backslash escape inside a double-quoted string.
+    /// </summary>
+    /// <param name="character">The current character.</param>
+    /// <param name="quote">The active quote, or zero outside a literal.</param>
+    /// <param name="stringEscapes">Whether escapes are enabled.</param>
+    /// <returns>Whether to skip the next character when scanning.</returns>
+    internal static bool IsStringEscape(char character, char quote, bool stringEscapes) =>
+        stringEscapes && quote == '"' && character == '\\';
+
+    /// <summary>
+    ///  Locates the end of a string or character literal.
+    /// </summary>
+    /// <param name="text">The text containing the literal.</param>
+    /// <param name="start">The first index after the opening quote.</param>
+    /// <param name="quote">The opening quote.</param>
+    /// <param name="stringEscapes">Whether to skip escapes in double-quoted strings.</param>
+    /// <returns>The index of the closing quote, or -1 if there is none.</returns>
+    internal static int ClosingQuote(ReadOnlySpan<char> text, int start, char quote, bool stringEscapes)
+    {
+        if (!stringEscapes || quote != '"')
+        {
+            int offset = text[start..].IndexOf(quote);
+            return offset < 0 ? -1 : start + offset;
+        }
+
+        for (int index = start; index < text.Length; index++)
+        {
+            if (text[index] == quote) { return index; }
+            if (text[index] == '\\') { index++; }
+        }
+
+        return -1;
     }
 
     /// <summary>

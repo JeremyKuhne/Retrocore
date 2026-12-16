@@ -33,88 +33,88 @@
 ;; Also: RDADR16 (DOS33), RDADR (DOS31)
 .proc ReadAddressField
 
-;; The count of nibbles left to search, high byte: counted up from <SEARCH_START> with Y as the low byte, failing
-;; when it reaches zero.
-;; Also: COUNT (DOS33, DOS31)
-SearchCount = LowResBase
+    ;; The count of nibbles left to search, high byte: counted up from <SEARCH_START> with Y as the low byte, failing
+    ;; when it reaches zero.
+    ;; Also: COUNT (DOS33, DOS31)
+    SearchCount = LowResBase
 
-;; The first, odd-bits nibble of a 4-and-4 pair, shifted into place, while the second is read.
-;; Also: LAST (DOS33, DOS31)
-OddBits = LowResBase
+    ;; The first, odd-bits nibble of a 4-and-4 pair, shifted into place, while the second is read.
+    ;; Also: LAST (DOS33, DOS31)
+    OddBits = LowResBase
 
-;; The running checksum of the field: its bytes so far exclusive-ored together.
-;; Also: CSUM (DOS33, DOS31)
-Checksum = LowResBaseHigh
+    ;; The running checksum of the field: its bytes so far exclusive-ored together.
+    ;; Also: CSUM (DOS33, DOS31)
+    Checksum = LowResBaseHigh
 
-.if DOS32
-;; Both bytes of the search count start here: $F8F8, $0708 nibbles before it reaches zero.
-SEARCH_START = $F8
-.else
-;; Both bytes of the search count start here: $FCFC, $0304 nibbles before it reaches zero.
-SEARCH_START = $FC
-.endif
+    .if DOS32
+    ;; Both bytes of the search count start here: $F8F8, $0708 nibbles before it reaches zero.
+    SEARCH_START = $F8
+    .else
+    ;; Both bytes of the search count start here: $FCFC, $0304 nibbles before it reaches zero.
+    SEARCH_START = $FC
+    .endif
 
-;; The bytes of an address field: the volume, the track, the sector and the checksum.
-FIELD_BYTES = 4
+    ;; The bytes of an address field: the volume, the track, the sector and the checksum.
+    FIELD_BYTES = 4
 
     ldy #SEARCH_START
     sty SearchCount
 
-;; Counts the nibbles looked through, failing when the count runs out.
-;; Also: RDASYN (DOS33, DOS31)
-Search:
+    ;; Counts the nibbles looked through, failing when the count runs out.
+    ;; Also: RDASYN (DOS33, DOS31)
+    Search:
     iny
     bne WaitD5
     inc SearchCount
     beq Fail                        ; the count ran out
 
-;; Waits for a nibble.
-;; Also: RDA1 (DOS33, DOS31)
-WaitD5:
+    ;; Waits for a nibble.
+    ;; Also: RDA1 (DOS33, DOS31)
+    WaitD5:
     lda DataLatch,x
     bpl WaitD5
 
-;; Is the nibble a D5? Also where a wrong second or third nibble is tested again.
-;; Also: RDASN1 (DOS33, DOS31)
-CheckD5:
+    ;; Is the nibble a D5? Also where a wrong second or third nibble is tested again.
+    ;; Also: RDASN1 (DOS33, DOS31)
+    CheckD5:
     cmp #PROLOGUE_FIRST
     bne Search
     nop                             ; timing: too soon, the next read would see the D5 again
 
-;; Waits for the prologue's AA.
-;; Also: RDA2 (DOS33, DOS31)
-WaitAA:
+    ;; Waits for the prologue's AA.
+    ;; Also: RDA2 (DOS33, DOS31)
+    WaitAA:
     lda DataLatch,x
     bpl WaitAA
     cmp #PROLOGUE_SECOND
     bne CheckD5                     ; not D5 AA, but this nibble may be a D5
     ldy #FIELD_BYTES - 1            ; four bytes, stored from AddressField+3 down; also the delay
 
-;; Waits for the address mark, <ADDRESS_MARK>.
-;; Also: RDA3 (DOS33, DOS31)
-WaitAddressMark:
+    ;; Waits for the address mark, <ADDRESS_MARK>.
+    ;; Also: RDA3 (DOS33, DOS31)
+    WaitAddressMark:
     lda DataLatch,x
     bpl WaitAddressMark
     cmp #ADDRESS_MARK
     bne CheckD5
     lda #0                          ; the checksum so far
 
-;; Notes the checksum so far and reads the next byte.
-;; Also: RDAFLD (DOS33, DOS31)
-NextByte:
+    ;; Notes the checksum so far and reads the next byte.
+    ;; Also: RDAFLD (DOS33, DOS31)
+    NextByte:
     sta Checksum
 
-;; Waits for the byte's odd bits.
-;; Also: RDA4 (DOS33, DOS31)
-WaitOdd:
+    ;; Waits for the byte's odd bits.
+    ;; Also: RDA4 (DOS33, DOS31)
+    WaitOdd:
     lda DataLatch,x
     bpl WaitOdd
     rol a                           ; the odd bits, in place, with 1s between them
     sta OddBits
 
-;; Waits for the byte's even bits.
-;; Also: RDA5 (DOS33, DOS31)
-WaitEven:
+    ;; Waits for the byte's even bits.
+    ;; Also: RDA5 (DOS33, DOS31)
+    WaitEven:
     lda DataLatch,x
     bpl WaitEven
     and OddBits                     ; and the even bits: the byte
@@ -126,18 +126,18 @@ WaitEven:
     bne Fail
 
     ; The epilogue: DE AA. The EB that ends it is not checked.
-;; Waits for the epilogue's DE.
-;; Also: RDA6 (DOS33, DOS31)
-WaitDE:
+    ;; Waits for the epilogue's DE.
+    ;; Also: RDA6 (DOS33, DOS31)
+    WaitDE:
     lda DataLatch,x
     bpl WaitDE
     cmp #EPILOGUE_FIRST
     bne Fail
     nop                             ; timing, as after the D5
 
-;; Waits for the epilogue's AA; it falls into <Succeed>.
-;; Also: RDA7 (DOS33, DOS31)
-WaitEpilogueAA:
+    ;; Waits for the epilogue's AA; it falls into <Succeed>.
+    ;; Also: RDA7 (DOS33, DOS31)
+    WaitEpilogueAA:
     lda DataLatch,x
     bpl WaitEpilogueAA
     cmp #EPILOGUE_SECOND

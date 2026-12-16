@@ -27,7 +27,9 @@ The editor's lint then reports, as warnings, what can be checked mechanically:
 - a trailing `;;` comment, except on a member of a `.struct`, `.union` or `.enum`;
 - a label sharing its line with code;
 - a name that is only an address (`L_F8C2`, `SUB_D253`);
-- definitions, labels and block directives not at column 0, and instructions and data not four spaces in;
+- definitions, labels and block directives not at column 0 (or, inside a `.proc`, not at the routine's level), and
+  instructions and data not four spaces in;
+- a routine's lines, labels included, not one level in from its `.proc` line;
 - a type's members not one level in, and a nested type's members not one more;
 - a comment not indented like the code it describes;
 - a macro body not indented one level in, with a `.repeat` or `.if` body one more;
@@ -134,7 +136,7 @@ CharacterOut = $FDED
 
     ; 10 to 15 are A to F.
     adc #LETTER_OFFSET - 1
-Print:
+    Print:
     jmp CharacterOut
 .endproc
 ```
@@ -142,6 +144,9 @@ Print:
 The rest of this guide is the rules this follows.
 
 ## Files
+
+Use the SDK's [ASCII header](../sdk/1/README.md#ascii-characters) for ASCII control codes. Keep platform-specific
+character names where they describe an interface; their values can refer to `Ascii::` when they really are ASCII.
 
 - **One subject per file**, a few hundred lines at most: the disk driver's sector code, the console, the heap. A
   program's main file holds its file comment, `.cpu`, its sections and the includes, in address order.
@@ -182,7 +187,7 @@ Column = $24
     sec
     sbc #1
     jmp Store
-Done:
+    Done:
     rts
 .endproc
 
@@ -204,7 +209,8 @@ Done:
 
 ## Labels and names
 
-- **Labels go on their own line**, at column 0.
+- **Labels go on their own line**, at the level of the code around them: column 0 outside a routine, and with the
+  routine's instructions inside a `.proc`.
 - **Every label has a name for what happens there**: `Loop`, `NextRow`, `NotFound`, `WriteProtected`. Never
   `ROUTINE_1`, and never a name that is only an address (`L_F8C2`, `SUB_D253`). A label nothing refers to is
   dropped, unless a document names it: then it stays as a local, with `Also:`.
@@ -303,9 +309,12 @@ Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and the
 ## Layout
 
 - **Indentation:** directives that open and close blocks (`.proc`, `.scope`, `.macro`), definitions and labels
-  are at column 0; instructions and data are four spaces in. The blocks show the nesting, so a `.proc` inside a
-  `.scope` is not indented further. A type's members are one level in, and a nested type's one more. Inside a
-  macro, a `.repeat` or `.if` body is one more level in.
+  are at column 0; instructions and data are four spaces in. Everything inside a `.proc` (its instructions, data,
+  labels, definitions and comments) is one level in from its `.proc` and `.endproc` lines, and a `.proc` inside it
+  one more; where a routine continues in another file, that file's lines up to its `.endproc` are one level in too.
+  A `.scope` doesn't indent, so a `.proc` inside a `.scope` is at the scope's level. A type's members are
+  one level in, and a nested type's one more. Inside a macro, the body is one level in from the `.macro` line, and
+  a `.repeat`, `.if` or `.proc` body one more.
 - **Mnemonics and registers are lowercase.**
 - **Steps:** inside a routine, each logical step starts with a blank line and a short `;` heading at the code's
   indentation, as in `PrintHex` above.

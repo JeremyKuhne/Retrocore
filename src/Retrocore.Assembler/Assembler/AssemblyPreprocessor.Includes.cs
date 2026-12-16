@@ -13,6 +13,15 @@ internal sealed partial class AssemblyPreprocessor
 
     private const string HexDigits = "0123456789ABCDEF";
 
+    private static readonly Lazy<AssemblySource> s_ascii = new(() =>
+    {
+        using Stream stream = typeof(AssemblyPreprocessor).Assembly.GetManifestResourceStream("Retrocore.Sdk.ascii.inc")
+            ?? throw new InvalidOperationException("The SDK ASCII header is missing from the assembler.");
+
+        using StreamReader reader = new(stream);
+        return new(reader.ReadToEnd(), "sdk/ascii.inc");
+    });
+
     private bool Include(string operand, Line line, int includeDepth, int macroDepth)
     {
         ReadOnlySpan<char> text = operand;
@@ -53,25 +62,30 @@ internal sealed partial class AssemblyPreprocessor
             return false;
         }
 
-        if (_options.SourceResolver is not { } resolver)
+        bool standardAscii = sdk && request == "ascii.inc";
+        AssemblySource? resolved = null;
+        if (_options.SourceResolver is { } resolver)
+        {
+            try
+            {
+                foreach ((string from, string candidate) in Candidates(request, sdk, line))
+                {
+                    if (resolver.TryResolve(from, candidate, out resolved)) { break; }
+                }
+            }
+            catch (Exception error) when (ReportResolution(error, line))
+            {
+                return false;
+            }
+        }
+        else if (!standardAscii)
         {
             Error("An include source resolver must be configured.", line.Location);
             return false;
         }
 
-        AssemblySource? resolved = null;
-        try
-        {
-            foreach ((string from, string candidate) in Candidates(request, sdk, line))
-            {
-                if (resolver.TryResolve(from, candidate, out resolved)) { break; }
-            }
-        }
-        catch (Exception error) when (ReportResolution(error, line))
-        {
-            return false;
-        }
-
+        // Standalone ROM builds can use the same SDK header without a target's SDK search paths.
+        if (standardAscii) { resolved ??= s_ascii.Value; }
         if (resolved is null)
         {
             Error($"Include source '{request}' was not found.", line.Location);

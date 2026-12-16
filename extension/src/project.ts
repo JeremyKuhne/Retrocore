@@ -196,11 +196,49 @@ export function withProjectMachine(configuration: Record<string, unknown>): Reco
     if (target === undefined) return configuration;
     const machine = machineById(target.machine);
     const { machine: _machine, model: _model, rom: _rom, ...rest } = configuration;
+    // The target's machine file, relative to its project's folder, unless the launch gives its own, so the off
+    // machine describes it, as the host does for the launch.
+    const machineFile = typeof target.definition.machineFile === "string" && rest.machineFile === undefined
+        ? { machineFile: path.resolve(path.dirname(target.file), target.definition.machineFile) }
+        : {};
     return {
         ...rest,
         ...(machine?.configuration ?? {}),
+        ...machineFile,
         [projectTargetKey]: { file: target.file, target: qualifiedName(target), definition: target.definition }
     };
+}
+
+/**
+ * Whether a launch runs on a machine file, its own machineFile or its project target's: the file keeps the machine's
+ * cards, media and recovery id, so the launch gets no saved machine or recovery id of its own.
+ */
+export function launchesMachineFile(configuration: Record<string, unknown>): boolean {
+    if (typeof configuration.machineFile === "string") return true;
+    const resolved = configuration[projectTargetKey];
+    const definition = typeof resolved === "object" && resolved !== null && "definition" in resolved ? resolved.definition : undefined;
+    if (typeof definition === "object" && definition !== null && "machineFile" in definition) return typeof definition.machineFile === "string";
+    return typeof configuration.project === "string" && typeof launchTarget(configuration)?.definition.machineFile === "string";
+}
+
+/**
+ * A machine-file launch's recovery id: the id its machine file gives, the file relative to the workspace folder when
+ * its path is not a full one; none when the launch gives no machine file, a relative one with no workspace folder,
+ * or one that cannot be read.
+ */
+export function machineFileId(configuration: Record<string, unknown>, workspaceFolder: string | undefined): string | undefined {
+    const given = configuration.machineFile;
+    if (typeof given !== "string") return undefined;
+    const folder = typeof configuration.workspaceFolder === "string" ? configuration.workspaceFolder : workspaceFolder;
+    if (!path.isAbsolute(given) && folder === undefined) return undefined;
+    const file = folder === undefined ? given : path.resolve(folder, given);
+    try {
+        const read: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+        const id = typeof read === "object" && read !== null && "id" in read ? read.id : undefined;
+        return typeof id === "string" ? id : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 /** What separates a project launch's name from its target's in the name its saved machine is kept under. */

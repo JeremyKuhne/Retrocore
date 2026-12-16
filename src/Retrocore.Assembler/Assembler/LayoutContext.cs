@@ -15,6 +15,11 @@ internal struct LayoutContext
     internal int Address { get; set; }
 
     /// <summary>
+    ///  Gets or sets the number of bytes the assembly's widest CPU addresses, which bounds every counter.
+    /// </summary>
+    internal int AddressSpace { get; set; }
+
+    /// <summary>
     ///  Gets or sets the output offset.
     /// </summary>
     internal int Offset { get; set; }

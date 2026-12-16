@@ -69,7 +69,7 @@ internal static class InstructionCycles
             int? most = null;
             foreach (byte flags in s_m6809Flags)
             {
-                if (Run6809(bytes, instruction.Address, flags) is not { } cycles) { return null; }
+                if (Run6809(bytes, (ushort)instruction.Address, flags) is not { } cycles) { return null; }
                 fewest = Math.Min(fewest ?? cycles, cycles);
                 most = Math.Max(most ?? cycles, cycles);
             }
@@ -84,22 +84,49 @@ internal static class InstructionCycles
             if (instruction.Mnemonic.StartsWith("BB", StringComparison.OrdinalIgnoreCase) && bytes.Length == 3)
             {
                 int zeroPage = bytes[1];
-                if ((ushort)(zeroPage - instruction.Address) >= bytes.Length) { tested = zeroPage; }
+                if ((ushort)(zeroPage - (ushort)instruction.Address) >= bytes.Length) { tested = zeroPage; }
             }
 
             ProcessorVariant variant = M6502Isa.VariantOf(set);
-            first = Run6502(bytes, instruction.Address, variant, flags: false, tested: null);
-            second = Run6502(bytes, instruction.Address, variant, flags: true, tested);
+            first = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
+            second = Run6502(bytes, (ushort)instruction.Address, variant, flags: true, tested);
         }
 
         if (first is not { } clear || second is not { } flagged) { return null; }
         return (Math.Min(clear, flagged), Math.Max(clear, flagged));
     }
 
-    // Memory of zeros holding the instruction at its address.
-    private static FlatBus Holding(byte[] bytes, ushort address)
+    /// <summary>
+    ///  Gets a 6502 family instruction's cycles when its index crosses a page, where that costs more: the
+    ///  absolute,X, absolute,Y and (zp),Y reads.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <returns>The cycles, or null where crossing a page costs nothing more or the instruction is no 6502's.</returns>
+    public static int? AcrossPage(in DisassembledInstruction instruction)
     {
-        FlatBus bus = new(new byte[0x10000]);
+        InstructionSet set = instruction.InstructionSet;
+        if (!ReferenceEquals(set.Description, M6502Isa.Description)
+            || instruction.OpCode.AddressMode is not (AddressMode.AbsoluteIndexedX or AddressMode.AbsoluteIndexedY or AddressMode.ZeroPageIndirectIndexedY))
+        {
+            return null;
+        }
+
+        // With every operand byte, every byte of memory and both index registers $FF, the address and the pointer
+        // are $FFFF and $FF more crosses into the next page.
+        byte[] bytes = new byte[instruction.Size];
+        bytes[0] = instruction.GetByte(0);
+        bytes.AsSpan(1).Fill(0xFF);
+        ProcessorVariant variant = M6502Isa.VariantOf(set);
+        int? straight = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null);
+        int? crossed = Run6502(bytes, (ushort)instruction.Address, variant, flags: false, tested: null, across: true);
+        return crossed > straight ? crossed : null;
+    }
+
+    // Memory of zeros, or of $FF, holding the instruction at its address.
+    private static FlatBus<ushort, byte> Holding(byte[] bytes, ushort address, byte fill = 0)
+    {
+        FlatBus<ushort, byte> bus = new(new byte[0x10000]);
+        if (fill != 0) { bus.Memory.AsSpan().Fill(fill); }
         for (int index = 0; index < bytes.Length; index++)
         {
             bus.Memory[(ushort)(address + index)] = bytes[index];
@@ -108,27 +135,29 @@ internal static class InstructionCycles
         return bus;
     }
 
-    // Runs a 6502 instruction once, giving its cycles, or null where it does not finish, as STP does not.
-    private static int? Run6502(byte[] bytes, ushort address, ProcessorVariant variant, bool flags, int? tested)
+    // Runs a 6502 instruction once, giving its cycles, or null where it does not finish, as STP does not; across, in
+    // memory of $FF with both index registers $FF.
+    private static int? Run6502(byte[] bytes, ushort address, ProcessorVariant variant, bool flags, int? tested, bool across = false)
     {
-        FlatBus bus = Holding(bytes, address);
+        FlatBus<ushort, byte> bus = Holding(bytes, address, across ? (byte)0xFF : (byte)0);
         if (tested is { } zeroPage) { bus.Memory[zeroPage] = 0xFF; }
-        Processor<FlatBus> processor = new(bus, variant);
+        Processor<FlatBus<ushort, byte>> processor = new(bus, variant);
         ProcessorRegisters registers = processor.Registers;
         registers.ProgramCounter = address;
+        if (across) { (registers.X, registers.Y) = (0xFF, 0xFF); }
         StatusRegister status = StatusRegister.Unused | StatusRegister.IRQBDisable;
         if (flags) { status |= Flags6502; }
         registers.Status = status;
         processor.Registers = registers;
         ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-        return result.Status == ProcessorExecutionStatus.InstructionComplete ? (int)result.Cycles : null;
+        return result.Stop == StepStop.InstructionRetired ? (int)result.Cycles : null;
     }
 
     // Runs a 6809 instruction once, with its stacks well away from it, giving its cycles, or null where it does not
     // finish, as SYNC and CWAI do not.
     private static int? Run6809(byte[] bytes, ushort address, byte flags)
     {
-        M6809Processor<FlatBus> processor = new(Holding(bytes, address));
+        M6809Processor<FlatBus<ushort, byte>> processor = new(Holding(bytes, address));
         M6809Registers registers = processor.Registers;
         registers.PC = address;
         registers.CC = (byte)(M6809Masked | flags);
@@ -136,6 +165,6 @@ internal static class InstructionCycles
         registers.U = (ushort)(address + 0xC000);
         processor.Registers = registers;
         ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-        return result.Status == ProcessorExecutionStatus.InstructionComplete ? (int)result.Cycles : null;
+        return result.Stop == StepStop.InstructionRetired ? (int)result.Cycles : null;
     }
 }

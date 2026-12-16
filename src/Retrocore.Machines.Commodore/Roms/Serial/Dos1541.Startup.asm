@@ -39,39 +39,39 @@ INITIAL_RETRIES = 5
     .byte OPCODE_BIT                ; skips Numbered's LDX, so zero page's count stays 0
     .assert * = Numbered, "BlinkFault's BIT must take Numbered's instruction as its operand."
 
-;; The other tests' entry: the count is the test's number in <Temporary>, and goes into the stack pointer.
-;; Also: PERR (D1541)
-Numbered:
+    ;; The other tests' entry: the count is the test's number in <Temporary>, and goes into the stack pointer.
+    ;; Also: PERR (D1541)
+    Numbered:
     ldx Temporary
     txs
 
-;; Starts the blinks again, with the whole count.
-;; Also: PE20 (D1541)
-Again:
+    ;; Starts the blinks again, with the whole count.
+    ;; Also: PE20 (D1541)
+    Again:
     tsx
 
-;; One blink: lights the activity LED (<LED_DRIVE0>; <LED_DRIVE1> is 0 and adds nothing), through <BlinkFaultPatch>,
-;; which also makes VIA 2's port B drive the LEDs.
-;; Also: PE30 (D1541)
-Blink:
+    ;; One blink: lights the activity LED (<LED_DRIVE0>; <LED_DRIVE1> is 0 and adds nothing), through <BlinkFaultPatch>,
+    ;; which also makes VIA 2's port B drive the LEDs.
+    ;; Also: PE30 (D1541)
+    Blink:
     lda #LED_DRIVE0 + LED_DRIVE1
     ora DriveControl
     jmp BlinkFaultPatch
 
-;; Where <BlinkFaultPatch> returns, the LEDs lit: waits with them on, a delay loop in which Y counts the outer passes
-;; down to 0 and A the inner ones up to 256.
-;; Also: REA7D (D1541)
-LedsLit:
+    ;; Where <BlinkFaultPatch> returns, the LEDs lit: waits with them on, a delay loop in which Y counts the outer
+    ;; passes down to 0 and A the inner ones up to 256.
+    ;; Also: REA7D (D1541)
+    LedsLit:
     tya
 
-;; The delay, LEDs on: the first outer pass starts the inner count from Y, the later ones from 0...
-;; Also: PD10 (D1541)
-OnOuter:
+    ;; The delay, LEDs on: the first outer pass starts the inner count from Y, the later ones from 0...
+    ;; Also: PD10 (D1541)
+    OnOuter:
     clc
 
-;; ...and counts to 256. When the passes are done the LEDs go off.
-;; Also: PD20 (D1541)
-OnInner:
+    ;; ...and counts to 256. When the passes are done the LEDs go off.
+    ;; Also: PD20 (D1541)
+    OnInner:
     adc #$01
     bne OnInner
     dey
@@ -80,20 +80,20 @@ OnInner:
     and #$FF - LED_DRIVE0 - LED_DRIVE1
     sta DriveControl
 
-;; The same delay, LEDs off. It counts the blinks down in X as well: another blink while X stays 0 or more, then it
-;; waits three more times (X down to $FC) before it starts over.
-;; Also: PE40 (D1541)
-Pause:
+    ;; The same delay, LEDs off. It counts the blinks down in X as well: another blink while X stays 0 or more, then it
+    ;; waits three more times (X down to $FC) before it starts over.
+    ;; Also: PE40 (D1541)
+    Pause:
     tya
 
-;; The delay, LEDs off: each outer pass...
-;; Also: PD11 (D1541)
-OffOuter:
+    ;; The delay, LEDs off: each outer pass...
+    ;; Also: PD11 (D1541)
+    OffOuter:
     clc
 
-;; ...counts to 256.
-;; Also: PD21 (D1541)
-OffInner:
+    ;; ...counts to 256.
+    ;; Also: PD21 (D1541)
+    OffInner:
     adc #$01
     bne OffInner
     dey
@@ -122,39 +122,39 @@ OffInner:
     sei
     cld
     ldx #$FF
-.if LATE_PATCHES
+    .if LATE_PATCHES
     ; -05 and -06: the patch sets the port and returns to SelfTest.
     jmp ResetPatch
-.else
+    .else
     ; Before -05: only the port's directions.
     stx Via1DirectionA
-.endif
+    .endif
 
-;; The self-test, after port A's set-up: X is $FF, so it wraps to 0.
-;; Also: DKIT10 (D1541)
-SelfTest:
+    ;; The self-test, after port A's set-up: X is $FF, so it wraps to 0.
+    ;; Also: DKIT10 (D1541)
+    SelfTest:
     inx
     ldy #$00
     ldx #$00
 
-;; Fills zero page, each byte with its own address.
-;; Also: PU10 (D1541)
-FillZeroPage:
+    ;; Fills zero page, each byte with its own address.
+    ;; Also: PU10 (D1541)
+    FillZeroPage:
     txa
     sta $00,x
     inx
     bne FillZeroPage
 
-;; Each byte: does it still hold its address? If not, the failure is zero page's, and blinks once.
-;; Also: PU20 (D1541)
-CheckZeroPageByte:
+    ;; Each byte: does it still hold its address? If not, the failure is zero page's, and blinks once.
+    ;; Also: PU20 (D1541)
+    CheckZeroPageByte:
     txa
     cmp $00,x
     bne BlinkFault
 
-;; Increments the byte 256 times, which must bring it back to the address; then zeroes it, and it must read 0.
-;; Also: PU30 (D1541)
-CountUp:
+    ;; Increments the byte 256 times, which must bring it back to the address; then zeroes it, and it must read 0.
+    ;; Also: PU30 (D1541)
+    CountUp:
     inc $00,x
     iny
     bne CountUp
@@ -166,12 +166,12 @@ CountUp:
     inx
     bne CheckZeroPageByte
 
-;; Tests an 8 KB ROM, first the upper one, then the lower: counts <Temporary> up for the failure blinks, then sums the
-;; ROM's bytes from the top page down, each carry added into the next byte. The sum, with the last carry, must equal the
-;; ROM's first page, $E0 or $C0; the <UpperRomChecksum> byte makes it so for the upper and <LowerRomChecksum> for the
-;; lower. After both it goes on.
-;; Also: RM10 (D1541)
-TestRom:
+    ;; Tests an 8 KB ROM, first the upper one, then the lower: counts <Temporary> up for the failure blinks, then sums
+    ;; the ROM's bytes from the top page down, each carry added into the next byte. The sum, with the last carry, must
+    ;; equal the ROM's first page, $E0 or $C0; the <UpperRomChecksum> byte makes it so for the upper and
+    ;; <LowerRomChecksum> for the lower. After both it goes on.
+    ;; Also: RM10 (D1541)
+    TestRom:
     inc Temporary
     stx Pointer+1
     lda #$00
@@ -180,14 +180,14 @@ TestRom:
     ldx #$20
     clc
 
-;; Each page, downwards.
-;; Also: RT10 (D1541)
-NextPage:
+    ;; Each page, downwards.
+    ;; Also: RT10 (D1541)
+    NextPage:
     dec Pointer+1
 
-;; Each byte of the page.
-;; Also: RT20 (D1541)
-AddByte:
+    ;; Each byte of the page.
+    ;; Also: RT20 (D1541)
+    AddByte:
     adc (Pointer),y
     iny
     bne AddByte
@@ -206,10 +206,10 @@ AddByte:
     inc Temporary
     ldx #$07
 
-;; Fills pages 1 to 7, each byte with its low address plus its page: a pattern in which no two bytes of a page share a
-;; value.
-;; Also: RA10 (D1541)
-FillRam:
+    ;; Fills pages 1 to 7, each byte with its low address plus its page: a pattern in which no two bytes of a page share
+    ;; a value.
+    ;; Also: RA10 (D1541)
+    FillRam:
     tya
     clc
     adc Pointer+1
@@ -221,15 +221,15 @@ FillRam:
     bne FillRam
     ldx #$07
 
-;; Checks each page, downwards...
-;; Also: RA30 (D1541)
-CheckRamPage:
+    ;; Checks each page, downwards...
+    ;; Also: RA30 (D1541)
+    CheckRamPage:
     dec Pointer+1
 
-;; ...each byte, from the top: it must hold the pattern; then it gets the pattern's inverse, which must read back; then
-;; it is left 0. Any difference blinks four times.
-;; Also: RA40 (D1541)
-CheckRamByte:
+    ;; ...each byte, from the top: it must hold the pattern; then it gets the pattern's inverse, which must read back;
+    ;; then it is left 0. Any difference blinks four times.
+    ;; Also: RA40 (D1541)
+    CheckRamByte:
     dey
     tya
     clc
@@ -247,27 +247,28 @@ CheckRamByte:
     bne CheckRamPage
     beq Initialize
 
-;; A ROM or RAM failure: on to <BlinkFault::Numbered>, with the test's number in <Temporary>.
-;; Also: PERR2 (D1541)
-ToBlinkFault:
+    ;; A ROM or RAM failure: on to <BlinkFault::Numbered>, with the test's number in <Temporary>.
+    ;; Also: PERR2 (D1541)
+    ToBlinkFault:
     jmp BlinkFault::Numbered
 
-;; The tests passed, and the NMI vector points here (<Reinitialize> jumps through it), so a reinitialization comes with
-;; no self-test. It sets up everything the DOS keeps in RAM, in this order:
-;;
-;; - the stack, the LEDs off, and the ATN interrupt on VIA 1's CA1;
-;; - the drive's talk and listen addresses, from the device jumpers: <DEFAULT_TALK_ADDRESS> with the jumpers' number;
-;; - the buffers' pointers, <BufferPositions>, from <BufferPages>, and those of the command and error buffers;
-;; - the channels and secondary addresses, free, with the command and error channels taken;
-;; - the buffers' use, the disk changed flags, the user commands' vectors and the use order of the channels;
-;; - the controller and its mechanism, the NMI vector, the sector interleave and the retries;
-;; - message 73, the DOS version, as the error channel's first message;
-;; - the bus lines: in -05 and -06 released and then driven, before -05 and in the 1540 driven and then released;
-;; - the boot loader, and then the idle loop.
-;;
-;; It does not return: it falls into the idle loop.
-;; Also: DIAGOK (D1541)
-Initialize:
+    ;; The tests passed, and the NMI vector points here (<Reinitialize> jumps through it), so a reinitialization comes
+    ;; with no self-test. It sets up everything the DOS keeps in RAM, in this order:
+    ;;
+    ;; - the stack, the LEDs off, and the ATN interrupt on VIA 1's CA1;
+    ;; - the drive's talk and listen addresses, from the device jumpers: <DEFAULT_TALK_ADDRESS> with the jumpers'
+    ;;   number;
+    ;; - the buffers' pointers, <BufferPositions>, from <BufferPages>, and those of the command and error buffers;
+    ;; - the channels and secondary addresses, free, with the command and error channels taken;
+    ;; - the buffers' use, the disk changed flags, the user commands' vectors and the use order of the channels;
+    ;; - the controller and its mechanism, the NMI vector, the sector interleave and the retries;
+    ;; - message 73, the DOS version, as the error channel's first message;
+    ;; - the bus lines: in -05 and -06 released and then driven, before -05 and in the 1540 driven and then released;
+    ;; - the boot loader, and then the idle loop.
+    ;;
+    ;; It does not return: it falls into the idle loop.
+    ;; Also: DIAGOK (D1541)
+    Initialize:
     ; The stack, and the LEDs off.
     ldx #Controller::OVERFLOW_SIZE
     txs
@@ -299,9 +300,9 @@ Initialize:
     ldx #$00
     ldy #$00
 
-;; Each data buffer's pointer, its page from <BufferPages>; then the command and error buffers' pointers.
-;; Also: INTT1 (D1541)
-NextBuffer:
+    ;; Each data buffer's pointer, its page from <BufferPages>; then the command and error buffers' pointers.
+    ;; Also: INTT1 (D1541)
+    NextBuffer:
     lda #$00
     sta BufferPositions,x
     inx
@@ -325,18 +326,18 @@ NextBuffer:
     lda #$FF
     ldx #LAST_SECONDARY
 
-;; Marks every secondary address as having no channel, $FF in <SecondaryChannels>.
-;; Also: DSKIN1 (D1541)
-ClearChannelTable:
+    ;; Marks every secondary address as having no channel, $FF in <SecondaryChannels>.
+    ;; Also: DSKIN1 (D1541)
+    ClearChannelTable:
     sta SecondaryChannels,x
     dex
     bpl ClearChannelTable
     ldx #CHANNEL_COUNT-1
 
-;; Frees each channel's buffers: $FF in <ChannelBuffer>, <ChannelSecondBuffer> and <ChannelSideSector>, for the six
-;; channels.
-;; Also: DSKIN2 (D1541)
-FreeBuffers:
+    ;; Frees each channel's buffers: $FF in <ChannelBuffer>, <ChannelSecondBuffer> and <ChannelSideSector>, for the six
+    ;; channels.
+    ;; Also: DSKIN2 (D1541)
+    FreeBuffers:
     sta ChannelBuffer,x
     sta ChannelSecondBuffer,x
     sta ChannelSideSector,x
@@ -396,20 +397,20 @@ FreeBuffers:
     lda #ERROR_DOS_VERSION
     jsr Errors::SetMessageWithoutBlock
 
-; The bus: CLK, DATA and ATNA released, and port B's ATNA, CLK and DATA bits made outputs.
-.if LATE_PATCHES
+    ; The bus: CLK, DATA and ATNA released, and port B's ATNA, CLK and DATA bits made outputs.
+    .if LATE_PATCHES
     ; -05 and -06 release the lines first, then set the directions, which `ResetPatch` has set already.
     lda #$00
     sta Via1PortB
     lda #Serial::ATN_ACKNOWLEDGE | Serial::CLOCK_OUT | Serial::DATA_OUT
     sta Via1DirectionB
-.else
+    .else
     ; Before -05 the directions come first, then the lines are released.
     lda #Serial::ATN_ACKNOWLEDGE | Serial::CLOCK_OUT | Serial::DATA_OUT
     sta Via1DirectionB
     lda #$00
     sta Via1PortB
-.endif
+    .endif
 
     ; The boot loader, which before -05 runs a utility if a clip is on the bus and in -05 and -06 returns at once.
     jsr Boot
@@ -440,18 +441,18 @@ FreeBuffers:
     sta NmiDebounce
     jsr Commands::Execute
 
-;; Each pass starts here: has ATN set <AtnPending>? Then the computer wants the bus.
-;; Also: IDL1 (D1541)
-NextPass:
+    ;; Each pass starts here: has ATN set <AtnPending>? Then the computer wants the bus.
+    ;; Also: IDL1 (D1541)
+    NextPass:
     cli
     lda AtnPending
     beq CountActive
     jmp Serial::HandleAtn
 
-;; Counts, for each drive, its open files and its running jobs: drive 0's in <Temporary>, drive 1's in <Temporary1>. The
-;; secondary addresses go first, 14 down to 0, counted in <Temporary3>.
-;; Also: IDL01 (D1541)
-CountActive:
+    ;; Counts, for each drive, its open files and its running jobs: drive 0's in <Temporary>, drive 1's in <Temporary1>.
+    ;; The secondary addresses go first, 14 down to 0, counted in <Temporary3>.
+    ;; Also: IDL01 (D1541)
+    CountActive:
     cli
     lda #COMMAND_SECONDARY-1
     sta Temporary3
@@ -459,10 +460,10 @@ CountActive:
     sta Temporary
     sta Temporary1
 
-;; Each <SecondaryChannels> entry that is not $FF is a file open: its channel's active buffer's last job (<LastJobs>)
-;; says which drive it is on.
-;; Also: IDL2 (D1541)
-NextChannel:
+    ;; Each <SecondaryChannels> entry that is not $FF is a file open: its channel's active buffer's last job
+    ;; (<LastJobs>) says which drive it is on.
+    ;; Also: IDL2 (D1541)
+    NextChannel:
     ldx Temporary3
     lda SecondaryChannels,x
     cmp #$FF
@@ -476,28 +477,28 @@ NextChannel:
     tax
     inc Temporary,x
 
-;; The next secondary address; then the jobs.
-;; Also: IDL3 (D1541)
-SkipChannel:
+    ;; The next secondary address; then the jobs.
+    ;; Also: IDL3 (D1541)
+    SkipChannel:
     dec Temporary3
     bpl NextChannel
     ldy #BUFFER_COUNT-1
 
-;; Each job in the queue with its top bit set is still running: its drive bit says which drive it is for.
-;; Also: IDL4 (D1541)
-NextJob:
+    ;; Each job in the queue with its top bit set is still running: its drive bit says which drive it is for.
+    ;; Also: IDL4 (D1541)
+    NextJob:
     lda a:JobQueue,y
     bpl SkipJob
     and #$01
     tax
     inc Temporary,x
 
-;; The next job. Then the LEDs, with interrupts off, since an interrupt changes <DriveControl>: the new value is built
-;; on the stack, from the current one less the drive's LED, and <DriveNumber> is kept in <Work0>. Drive 0 is busy if
-;; <Temporary> is nonzero; if its <DiskChanged> flag is also set, its channels are closed first
-;; (<Files::FreeDriveChannels>).
-;; Also: IDL5 (D1541)
-SkipJob:
+    ;; The next job. Then the LEDs, with interrupts off, since an interrupt changes <DriveControl>: the new value is
+    ;; built on the stack, from the current one less the drive's LED, and <DriveNumber> is kept in <Work0>. Drive 0 is
+    ;; busy if <Temporary> is nonzero; if its <DiskChanged> flag is also set, its channels are closed first
+    ;; (<Files::FreeDriveChannels>).
+    ;; Also: IDL5 (D1541)
+    SkipJob:
     dey
     bpl NextJob
     sei
@@ -514,16 +515,16 @@ SkipJob:
     beq LightDrive0
     jsr Files::FreeDriveChannels
 
-;; The busy drive's LED on.
-;; Also: IDL6 (D1541)
-LightDrive0:
+    ;; The busy drive's LED on.
+    ;; Also: IDL6 (D1541)
+    LightDrive0:
     pla
     ora #LED_DRIVE0
     pha
 
-;; Drive 1, the same with its own counter and flag; its LED bit is 0, since the 1541 has no second drive.
-;; Also: IDL7 (D1541)
-Drive1:
+    ;; Drive 1, the same with its own counter and flag; its LED bit is 0, since the 1541 has no second drive.
+    ;; Also: IDL7 (D1541)
+    Drive1:
     inc DriveNumber
     lda Temporary1
     beq CheckFlashing
@@ -531,19 +532,19 @@ Drive1:
     beq LightDrive1
     jsr Files::FreeDriveChannels
 
-;; The busy drive's LED on (a bit that is 0).
-;; Also: IDL8 (D1541)
-LightDrive1:
+    ;; The busy drive's LED on (a bit that is 0).
+    ;; Also: IDL8 (D1541)
+    LightDrive1:
     pla
     ora #LED_DRIVE1
     pha
 
-;; Puts <DriveNumber> back, and takes the LEDs from the stack. While <ErrorFlash> is nonzero the error LED is flashing,
-;; and the LEDs' current state is used instead, so the flash is not lost. The listing's special case, a count of $80,
-;; the flash's first pass, never happens: <Errors::StartFlashing> starts the count at $50, so the test always goes on to
-;; the timer.
-;; Also: IDL9 (D1541)
-CheckFlashing:
+    ;; Puts <DriveNumber> back, and takes the LEDs from the stack. While <ErrorFlash> is nonzero the error LED is
+    ;; flashing, and the LEDs' current state is used instead, so the flash is not lost. The listing's special case, a
+    ;; count of $80, the flash's first pass, never happens: <Errors::StartFlashing> starts the count at $50, so the test
+    ;; always goes on to the timer.
+    ;; Also: IDL9 (D1541)
+    CheckFlashing:
     lda Work0
     sta DriveNumber
     pla
@@ -554,28 +555,28 @@ CheckFlashing:
     bne Timing
     jmp CountDown
 
-;; Times one unit of the flash: VIA 1's timer 1, started at $A0xx, takes about 8 milliseconds to fall below $8000. While
-;; it is still above, nothing counts; once it has fallen, it is started again and one unit counts.
-;; Also: IDL10 (D1541)
-Timing:
+    ;; Times one unit of the flash: VIA 1's timer 1, started at $A0xx, takes about 8 milliseconds to fall below $8000.
+    ;; While it is still above, nothing counts; once it has fallen, it is started again and one unit counts.
+    ;; Also: IDL10 (D1541)
+    Timing:
     ldx Via1Timer1High
     bmi SetLeds
     ldx #$A0
     stx Via1Timer1High
 
-;; One unit counted off <ErrorFlash>. When it reaches 0 the error LED's bit (<ErrorLed>) is toggled, and the count
-;; starts again from 16 units.
-;; Also: IDL11 (D1541)
-CountDown:
+    ;; One unit counted off <ErrorFlash>. When it reaches 0 the error LED's bit (<ErrorLed>) is toggled, and the count
+    ;; starts again from 16 units.
+    ;; Also: IDL11 (D1541)
+    CountDown:
     dec ErrorFlash
     bne SetLeds
     eor ErrorLed
     ldx #$10
     stx ErrorFlash
 
-;; Sets the LEDs in <DriveControl>, and starts the next pass.
-;; Also: IDL12 (D1541)
-SetLeds:
+    ;; Sets the LEDs in <DriveControl>, and starts the next pass.
+    ;; Also: IDL12 (D1541)
+    SetLeds:
     sta DriveControl
     jmp NextPass
 .endproc

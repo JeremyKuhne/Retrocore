@@ -1,0 +1,143 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Hosting;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Desktop;
+
+/// <summary>
+///  The machines the app keeps track of on this PC: the machine file it shows, and the machines it set aside for
+///  another while their recovery journals keep anything, kept in local data's <c>desktop.json</c>, as paths are one
+///  PC's and roaming settings hold none.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Every machine the app shows is a machine file: one opened, or a recent quick start that Start Machine, Switch
+///   Machine or a <c>--machine</c> start made (<see cref="MachineLibrary"/>). A machine put aside for another keeps its
+///   journal, which nothing empties unasked, so what it keeps is offered as the app starts until the person shows it
+///   again or discards it. The file is written atomically; a file that cannot be read is read as none, so the app
+///   starts with a new quick start, and the machines are still listed where they are.
+///  </para>
+/// </remarks>
+internal sealed class DesktopMachines
+{
+    private readonly string? _path;
+
+    private DesktopMachines(string? path, RetrocorePlaces places)
+    {
+        _path = path;
+        Places = places;
+        Library = new MachineLibrary(places);
+    }
+
+    /// <summary>
+    ///  Gets the places the machines are in.
+    /// </summary>
+    internal RetrocorePlaces Places { get; }
+
+    /// <summary>
+    ///  Gets the data folders' machines and the recent quick starts.
+    /// </summary>
+    internal MachineLibrary Library { get; }
+
+    /// <summary>
+    ///  Gets or sets the machine file shown, or null for none yet.
+    /// </summary>
+    internal string? MachineFile { get; set; }
+
+    /// <summary>
+    ///  Gets the machine files set aside for another, by full path.
+    /// </summary>
+    internal List<string> SetAside { get; } = [];
+
+    /// <summary>
+    ///  Gets the file the machines are kept in: <c>desktop.json</c> in local data.
+    /// </summary>
+    /// <param name="places">The places.</param>
+    /// <returns>Its path.</returns>
+    internal static string FileFor(RetrocorePlaces places) => Path.Join(places.LocalData, "desktop.json");
+
+    /// <summary>
+    ///  Reads the machines kept, or none when there is no file or it cannot be read.
+    /// </summary>
+    /// <param name="places">The places, whose local data holds the file.</param>
+    /// <returns>The machines.</returns>
+    internal static DesktopMachines Load(RetrocorePlaces places)
+    {
+        string path = FileFor(places);
+        DesktopMachines machines = new(path, places);
+        JsonObject? root = null;
+        try
+        {
+            if (File.Exists(path)) { root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Read as none: a new quick start is shown, and the machines are still listed where they are.
+        }
+
+        if (root?["machineFile"] is JsonValue file && file.TryGetValue(out string? shown) && Path.IsPathFullyQualified(shown))
+        {
+            machines.MachineFile = shown;
+        }
+
+        foreach (JsonNode? node in root?["setAside"] as JsonArray ?? [])
+        {
+            if (node is JsonValue value
+                && value.TryGetValue(out string? aside)
+                && Path.IsPathFullyQualified(aside)
+                && !machines.SetAside.Contains(aside, PathComparer)
+                && !PathComparer.Equals(aside, machines.MachineFile))
+            {
+                machines.SetAside.Add(aside);
+            }
+        }
+
+        return machines;
+    }
+
+    /// <summary>
+    ///  Gets the machines of places kept only in memory, as a test's that writes nothing are.
+    /// </summary>
+    /// <param name="places">The places.</param>
+    /// <returns>The machines.</returns>
+    internal static DesktopMachines InMemory(RetrocorePlaces places) => new(path: null, places);
+
+    /// <summary>
+    ///  Writes the machines kept.
+    /// </summary>
+    /// <returns>
+    ///  Whether they were written: false when local data cannot be written, and they are kept in memory.
+    /// </returns>
+    internal bool Save()
+    {
+        if (_path is null) { return false; }
+        JsonObject root = new()
+        {
+            ["machineFile"] = MachineFile,
+            ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
+        };
+
+        try
+        {
+            AtomicFile.WriteAllText(_path, root.ToJsonString(s_indented));
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Kept in memory: the next change tries again.
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///  Gets how paths compare: as the system's file names do.
+    /// </summary>
+    internal static StringComparer PathComparer { get; } =
+        LaunchMedia.PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
+}

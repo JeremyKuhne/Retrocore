@@ -38,8 +38,10 @@ BREAK, and SYSTEM RESET, which is an NMI the OS takes as a warm start.
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
 The 410 Program Recorder plays and records `.cas` tapes at 600 baud. The disk drives are 810s at the hardware level,
 each its own 6507, 6532 and FD1771 running the 810's firmware on a 288 rpm disk, or drives that answer SIO commands at
-the command level. They read and write `.atr` and `.xfd` images. A binary load file (`.xex`) boots from a disk, or
-a tape, built for it.
+the command level. They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
+header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
+locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
+(`.xex`) boots from a disk, or a tape, built for it.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
 Williams, Express, Diamond, OSS, XEGS and Atarimax.
@@ -55,11 +57,19 @@ The ROMs are SDK sources, each assembling byte-identically to its chip, with `;;
 | [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm) | Atari BASIC, `$A000-$BFFF`: rev. C by default, rev. B and rev. A as `VERSION` builds. |
 | [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm) | The 810 disk drive's firmware: revision C by default, revision B as a `VERSION` build. |
 
-Without dumps, the debugger and the tests build the ROMs from these sources. With `romDirectory` (or
-`RETROCORE_ATARI_ROMS`), they load MAME's `a800` or `a800pal` chips instead (`co12399b.rom`, `co12499b.rom`,
-`co14599b.rom`, ...); the 810's firmware from an `atari810` folder beside them; and Atari BASIC as `basic-revc.rom` (or
-`-reva`, `-revb`) in the directory or its `basic` folder. The directory may be the set's own or the one holding `a800`
-and `a800pal`, which finds the chips for either video standard. A ROM the directory lacks is built from its source.
+Without dumps, the debugger and the tests build the ROMs from these sources. The debugger's launch chooses by `roms`, as
+for every machine: `auto` (the default) loads MAME's `a800` or `a800pal` chips (`co12399b.rom`, `co12499b.rom`,
+`co14599b.rom`, ...) from `romDirectory`, else `RETROCORE_ATARI_ROMS`, else the cache's `atari8-roms/extract` when they
+load from it, and otherwise builds them; `sdk` always builds them; `dumps` refuses the launch without them. The folder
+may be the one holding `a800` and `a800pal`, or either set's own, beside which the other is found, so one folder serves
+both video standards; a folder named by `romDirectory` or the variable must hold the chips, and a chip missing from the
+cache's folder, or the wrong size, builds them. Atari BASIC follows them: with the dumps, `basic-revc.rom` (or `-reva`,
+`-revb`) in their folder or its `basic` folder when it is there, else its source, which the Machine view's ROM row then
+says of BASIC alone; one that is not 8 KB or cannot be read refuses the launch from a folder the launch names and is
+passed over for the build in the cache's. The 810's firmware is the drive's: MAME's `atari810` set in an `atari810`
+folder beside the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A firmware chip
+that cannot be read, or is not 2 KB, refuses the launch from a folder the launch names and is passed over from the
+cache's.
 
 ## Debugging
 
@@ -80,6 +90,8 @@ Launch with `"machine": "atari800"`. The options:
 | `cassette` | A `.cas` tape, or an `.xex` on a tape that boots it. |
 | `sound` | `speaker` (the default) or `off`. |
 | `fastCassette` | Whether the machine runs flat out while the tape moves; on by default. |
+| `roms` | `auto` (the default), `sdk` or `dumps`: the ROMs' dumps or the SDK's build, as above. |
+| `romDirectory` | The dumps' folder, in place of `RETROCORE_ATARI_ROMS` and the cache's. |
 
 A 6502 `source` or `program` loads once the OS and BASIC have run for two seconds, so CIO and the screen are set up:
 [`sample/atari/hello.asm`](../sample/atari/hello.asm) prints through CIO.
@@ -109,6 +121,7 @@ and run the machine on their builds (the OS's with the floating point dump). `At
 dialect against the ROM running on the machine.
 `AtariOracleTests` compares traces with MAME's when it finds MAME (`RETROCORE_MAME`, or `<cache>\mame\mame.exe`).
 
-[`tools/Test-AtariDap.mjs`](../tools/Test-AtariDap.mjs) runs the debugger on the SDK's sources with nothing external: an
-Atari BASIC file on the BASIC thread, breakpoints in `AtariBasic/Execution.asm` and `Os/Editor.asm`, an `.xex`, a disk
-booted through the 810, and the 6502 sample.
+[`tools/Test-AtariDap.mjs`](../tools/Test-AtariDap.mjs) runs the debugger with nothing external: on the SDK's sources
+(`roms` `sdk`), an Atari BASIC file on the BASIC thread and breakpoints in `AtariBasic/Execution.asm` and
+`Os/Editor.asm`; then, on the ROMs the debug host chooses, an `.xex`, a disk booted through the 810, and the 6502
+sample.

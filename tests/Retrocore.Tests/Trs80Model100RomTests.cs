@@ -95,6 +95,21 @@ public sealed class Trs80Model100RomTests
     }
 
     /// <summary>
+    ///  GRPH, CODE and NUM, typed as 141, 142 and 143 before a key, are held with it, and the ROM reads its tables:
+    ///  GRPH with P is $80 (KBGRPH), CODE with P $AC (KBCODE), and NUM makes J and M 1 and 0 (KBNUM).
+    /// </summary>
+    [TestMethod]
+    public void GraphCodeAndNumType()
+    {
+        Trs80Model100Machine machine = Boot(Model100);
+        Type(machine, "\r");
+        machine.RunSeconds(2);
+        Type(machine, "print asc(\"\u008Dp\");asc(\"\u008Ep\");\u008Fj\u008Fm\r");
+        machine.RunSeconds(2);
+        machine.ScreenText()[5].Should().Be(" 128  172  10");
+    }
+
+    /// <summary>
     ///  TIME$ and DATE$ set the uPD1990AC through the 81C55, and its time counts on.
     /// </summary>
     [TestMethod]

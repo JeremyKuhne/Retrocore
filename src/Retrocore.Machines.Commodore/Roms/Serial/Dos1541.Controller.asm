@@ -139,14 +139,14 @@ STATE_TIMING_OUT = %00010000
     ora #$0E                        ; CA2 high: byte-ready sets V
     sta Via2PeripheralControl
 
-;; Scans the queue again from job 5 down; <FinishJob> comes back here after each job, with the stack reset.
-;; Also: TOP (D1541)
-Rescan:
+    ;; Scans the queue again from job 5 down; <FinishJob> comes back here after each job, with the stack reset.
+    ;; Also: TOP (D1541)
+    Rescan:
     ldy #JOB_COUNT-1
 
-;; Looks at job Y. A jump job runs its buffer at once, whatever the motor and the head are doing.
-;; Also: CONT10 (D1541)
-FindJob:
+    ;; Looks at job Y. A jump job runs its buffer at once, whatever the motor and the head are doing.
+    ;; Also: CONT10 (D1541)
+    FindJob:
     lda a:JobQueue,y
     bpl NextJob
     cmp #JOB_JUMP
@@ -154,18 +154,18 @@ FindJob:
     tya
     jmp JumpToBuffer
 
-;; A job for drive 1 ends with $0F, no drive (message 74).
-;; Also: CONT30 (D1541)
-CheckDrive:
+    ;; A job for drive 1 ends with $0F, no drive (message 74).
+    ;; Also: CONT30 (D1541)
+    CheckDrive:
     and #$01                        ; the drive
     beq CheckCurrentDrive
     sty JobIndex
     lda #$0F                        ; no drive
     jmp FinishJob
 
-;; With the motor not on for the job's drive (<ActiveDrive>), turns it on and ends the pass, leaving it to spin up.
-;; Also: CONT35 (D1541)
-CheckCurrentDrive:
+    ;; With the motor not on for the job's drive (<ActiveDrive>), turns it on and ends the pass, leaving it to spin up.
+    ;; Also: CONT35 (D1541)
+    CheckCurrentDrive:
     tax
     sta Drive
     cmp ActiveDrive
@@ -175,47 +175,48 @@ CheckCurrentDrive:
     sta ActiveDrive
     jmp EndPass
 
-;; Ends the pass while the motor is spinning up or the head is stepping (<DriveStatus>' bits 7 and 6).
-;; Also: CONT40 (D1541)
-CheckReady:
+    ;; Ends the pass while the motor is spinning up or the head is stepping (<DriveStatus>' bits 7 and 6).
+    ;; Also: CONT40 (D1541)
+    CheckReady:
     lda DriveStatus
     bmi ToEndPass
     asl
     bpl ScanTrack
 
-;; Ends the pass.
-;; Also: CONT50 (D1541)
-ToEndPass:
+    ;; Ends the pass.
+    ;; Also: CONT50 (D1541)
+    ToEndPass:
     jmp EndPass
 
-;; The next job down; with none pending, ends the pass.
-;; Also: CONT20 (D1541)
-NextJob:
+    ;; The next job down; with none pending, ends the pass.
+    ;; Also: CONT20 (D1541)
+    NextJob:
     dey
     bpl FindJob
     jmp EndPass
 
-;; The motor is up to speed and the head still: <DriveStatus> = on alone, which also ends a timeout under way. Looks at
-;; every job, from 5 down, for one on the head's track.
-;; Also: QUE (D1541)
-ScanTrack:
+    ;; The motor is up to speed and the head still: <DriveStatus> = on alone, which also ends a timeout under way. Looks
+    ;; at every job, from 5 down, for one on the head's track.
+    ;; Also: QUE (D1541)
+    ScanTrack:
     lda #STATE_ON
     sta DriveStatus
     ldy #JOB_COUNT-1
     sty JobIndex
 
-;; Loads job <JobIndex>; a pending one is checked.
-;; Also: QUE10 (D1541)
-ScanTrackNext:
+    ;; Loads job <JobIndex>; a pending one is checked.
+    ;; Also: QUE10 (D1541)
+    ScanTrackNext:
     jsr LoadJob
     bmi CheckTrack
 
-;; The next job down. With none on the head's track, sends the head toward the track of <SeekJob>, the last job found
-;; off it, which is the lowest-numbered: <Steps> = twice the distance, in half-tracks, positive inward; <DriveStatus> =
-;; stepping; and <HeadTrack> = that track already. The pass ends in <EndPass> (unless a jump job is found first), where
-;; <EndPass::CheckStepping> runs <EndPass::StepIdle> and takes the first step; the rest follow in the passes after.
-;; Also: QUE05 (D1541)
-ScanTrackLoop:
+    ;; The next job down. With none on the head's track, sends the head toward the track of <SeekJob>, the last job
+    ;; found off it, which is the lowest-numbered: <Steps> = twice the distance, in half-tracks, positive inward;
+    ;; <DriveStatus> = stepping; and <HeadTrack> = that track already. The pass ends in <EndPass> (unless a jump job is
+    ;; found first), where <EndPass::CheckStepping> runs <EndPass::StepIdle> and takes the first step; the rest follow
+    ;; in the passes after.
+    ;; Also: QUE05 (D1541)
+    ScanTrackLoop:
     dec JobIndex
     bpl ScanTrackNext
     ldy SeekJob
@@ -229,10 +230,10 @@ ScanTrackLoop:
     sta HeadTrack
     jmp EndPass
 
-;; A job for this drive is on track when the head's track is unknown (0) or is the job's. Otherwise its distance
-;; (<SeekDistance>, the job's track less the head's) and its number (<SeekJob>) are kept.
-;; Also: QUE20 (D1541)
-CheckTrack:
+    ;; A job for this drive is on track when the head's track is unknown (0) or is the job's. Otherwise its distance
+    ;; (<SeekDistance>, the job's track less the head's) and its number (<SeekJob>) are kept.
+    ;; Also: QUE20 (D1541)
+    CheckTrack:
     and #$01
     cmp Drive
     bne ScanTrackLoop
@@ -248,18 +249,18 @@ CheckTrack:
     sta SeekJob
     jmp ScanTrackLoop
 
-;; Serves the job: keeps its track (<JobTrack>), finds the track's zone, which gives <SectorCount> from
-;; <SectorsPerTrack> and the density bits, and goes by the job's type.
-;; Also: GOTU (D1541)
-OnTrack:
+    ;; Serves the job: keeps its track (<JobTrack>), finds the track's zone, which gives <SectorCount> from
+    ;; <SectorsPerTrack> and the density bits, and goes by the job's type.
+    ;; Also: GOTU (D1541)
+    OnTrack:
     ldx #$04
     lda (HeaderPointer),y
     sta JobTrack
 
-;; Counts X down past each zone limit in <ZoneLimits> the track reaches: X = 3 for tracks 1-17, 2 for 18-24, 1 for 25-30
-;; and 0 for 31-35.
-;; Also: GOTU10 (D1541)
-FindZone:
+    ;; Counts X down past each zone limit in <ZoneLimits> the track reaches: X = 3 for tracks 1-17, 2 for 18-24, 1 for
+    ;; 25-30 and 0 for 31-35.
+    ;; Also: GOTU10 (D1541)
+    FindZone:
     cmp ZoneLimits-1,x
     dex
     bcs FindZone
@@ -288,15 +289,15 @@ FindZone:
     beq Execute
     jmp Seek
 
-;; An execute job, on its track: runs its buffer's code.
-;; Also: EX (D1541)
-Execute:
+    ;; An execute job, on its track: runs its buffer's code.
+    ;; Also: EX (D1541)
+    Execute:
     lda JobIndex
 
-;; Jumps to the start of buffer A (<Buffers> + A x 256). The code there ends the job itself, through <FinishJob>, or
-;; ends the pass through <EndPass>.
-;; Also: EX2 (D1541)
-JumpToBuffer:
+    ;; Jumps to the start of buffer A (<Buffers> + A x 256). The code there ends the job itself, through <FinishJob>, or
+    ;; ends the pass through <EndPass>.
+    ;; Also: EX2 (D1541)
+    JumpToBuffer:
     clc
     adc #>Buffers
     sta DataPointer+1
@@ -304,12 +305,12 @@ JumpToBuffer:
     sta DataPointer
     jmp (DataPointer)
 
-;; A bump: sets the phase to 0 and the head stepping 92 half-tracks outward (<Steps> = -92), which brings it against the
-;; stop at track 1 from anywhere, with <HeadTrack> = 1, and finishes the job with 1 at once; the pass ends in <EndPass>
-;; (unless a jump job is found first), where <EndPass::CheckStepping> runs <EndPass::StepIdle> and takes the first step,
-;; and the rest follow in the passes after.
-;; Also: BMP (D1541)
-Bump:
+    ;; A bump: sets the phase to 0 and the head stepping 92 half-tracks outward (<Steps> = -92), which brings it against
+    ;; the stop at track 1 from anywhere, with <HeadTrack> = 1, and finishes the job with 1 at once; the pass ends in
+    ;; <EndPass> (unless a jump job is found first), where <EndPass::CheckStepping> runs <EndPass::StepIdle> and takes
+    ;; the first step, and the rest follow in the passes after.
+    ;; Also: BMP (D1541)
+    Bump:
     lda #STATE_ON | STATE_STEPPING
     sta DriveStatus
     lda DriveControl
@@ -337,9 +338,9 @@ Bump:
 .proc LoadJob
     ldy JobIndex
 
-;; The same for job Y.
-;; Also: SETJB1 (D1541)
-JobInY:
+    ;; The same for job Y.
+    ;; Also: SETJB1 (D1541)
+    JobInY:
     lda a:JobQueue,y
     pha
     bpl Finish
@@ -356,9 +357,9 @@ JobInY:
     adc #>Buffers
     sta DataPointer+1
 
-;; Clears <DataPointer>'s low byte and Y, and returns the queue byte.
-;; Also: SETJ10 (D1541)
-Finish:
+    ;; Clears <DataPointer>'s low byte and Y, and returns the queue byte.
+    ;; Also: SETJ10 (D1541)
+    Finish:
     ldy #$00
     sty DataPointer
     pla
@@ -383,9 +384,9 @@ Finish:
     lda #$52                        ; a header's first GCR byte
     sta HeaderGcr
 
-;; Waits for a sync and checks the byte after it for $52, the first GCR byte of a header (its block ID, $08).
-;; Also: SEEK10 (D1541)
-FindHeader:
+    ;; Waits for a sync and checks the byte after it for $52, the first GCR byte of a header (its block ID, $08).
+    ;; Also: SEEK10 (D1541)
+    FindHeader:
     jsr WaitForSync
     bvc *                           ; waits for byte-ready, which sets V
     clv
@@ -393,9 +394,10 @@ FindHeader:
     cmp HeaderGcr
     bne NotHeader
 
-;; Reads the header's next 7 GCR bytes into <HeaderGcr> and decodes them; the last two, the padding's, are not needed.
-;; Also: SEEK15 (D1541)
-ReadHeader:
+    ;; Reads the header's next 7 GCR bytes into <HeaderGcr> and decodes them; the last two, the padding's, are not
+    ;; needed.
+    ;; Also: SEEK15 (D1541)
+    ReadHeader:
     bvc *
     clv
     lda DiskData
@@ -407,9 +409,9 @@ ReadHeader:
     ldy #$04
     lda #$00
 
-;; The header's ID, track, sector and checksum must give 0 when exclusive-ORed, or the job ends with 9.
-;; Also: SEEK30 (D1541)
-Checksum:
+    ;; The header's ID, track, sector and checksum must give 0 when exclusive-ORed, or the job ends with 9.
+    ;; Also: SEEK30 (D1541)
+    Checksum:
     eor a:LastHeader,y
     dey
     bpl Checksum
@@ -436,38 +438,39 @@ Checksum:
     bne IdMismatch
     jmp ChooseSector
 
-;; Not a header: tries the next sync, and after 90 ends the job with 2, header not found (<FinishJob> does not return).
-;; Also: SEEK20 (D1541)
-NotHeader:
+    ;; Not a header: tries the next sync, and after 90 ends the job with 2, header not found (<FinishJob> does not
+    ;; return).
+    ;; Also: SEEK20 (D1541)
+    NotHeader:
     dec Scratch
     bne FindHeader
     lda #$02
     jsr FinishJob
 
-;; A seek job: copies the header's ID into <DiskId> (the listing's "harris fix"), which is how initializing a disk
-;; learns its ID, and finishes with 1.
-;; Also: ESEEK (D1541)
-SeekJob:
+    ;; A seek job: copies the header's ID into <DiskId> (the listing's "harris fix"), which is how initializing a disk
+    ;; learns its ID, and finishes with 1.
+    ;; Also: ESEEK (D1541)
+    SeekJob:
     lda LastHeader
     sta DiskId
     lda LastHeader+1
     sta DiskId+1
 
-;; Finishes the job with 1, success.
-;; Also: DONE (D1541)
-JobDone:
+    ;; Finishes the job with 1, success.
+    ;; Also: DONE (D1541)
+    JobDone:
     lda #$01
     .byte OPCODE_BIT                ; skips IdMismatch's LDA, so A stays 1
 
-;; Finishes with 11, the disk's ID mismatched.
-;; Also: BADID (D1541)
-IdMismatch:
+    ;; Finishes with 11, the disk's ID mismatched.
+    ;; Also: BADID (D1541)
+    IdMismatch:
     lda #$0B
     .byte OPCODE_BIT                ; skips HeaderChecksumError's LDA
 
-;; Finishes with 9, a header checksum error.
-;; Also: CSERR (D1541)
-HeaderChecksumError:
+    ;; Finishes with 9, a header checksum error.
+    ;; Also: CSERR (D1541)
+    HeaderChecksumError:
     lda #$09
     jmp FinishJob
 .endproc
@@ -491,18 +494,18 @@ HeaderChecksumError:
     bcc SetNext
     sbc SectorCount
 
-;; <UpcomingSector> = the header's sector + 2, wrapped; X = $FF, none chosen yet.
-;; Also: L460 (D1541)
-SetNext:
+    ;; <UpcomingSector> = the header's sector + 2, wrapped; X = $FF, none chosen yet.
+    ;; Also: L460 (D1541)
+    SetNext:
     sta UpcomingSector
     ldx #JOB_COUNT-1
     stx JobIndex
     ldx #$FF
 
-;; A pending job for this drive and track: its sector's distance from <UpcomingSector>, wrapped. An execute job compares
-;; its type, $60, instead, which no window takes, so it is never chosen here.
-;; Also: L480 (D1541)
-CheckJob:
+    ;; A pending job for this drive and track: its sector's distance from <UpcomingSector>, wrapped. An execute job
+    ;; compares its type, $60, instead, which no window takes, so it is never chosen here.
+    ;; Also: L480 (D1541)
+    CheckJob:
     jsr LoadJob
     bpl NextJob
     sta Work
@@ -524,9 +527,9 @@ CheckJob:
     clc
     adc SectorCount
 
-;; Takes the job if it is nearer than the best so far (<BestDistance>) and inside its type's window.
-;; Also: L465 (D1541)
-CompareDistance:
+    ;; Takes the job if it is nearer than the best so far (<BestDistance>) and inside its type's window.
+    ;; Also: L465 (D1541)
+    CompareDistance:
     cmp BestDistance
     bcs NextJob
     pha
@@ -538,9 +541,9 @@ CompareDistance:
     cmp #WRITE_DISTANCE_MAX
     bcs NextJob
 
-;; The best so far: <BestDistance>, X = its job, and its buffer in <DataPointer>, which <Dispatch> sets again.
-;; Also: DOITT (D1541)
-Best:
+    ;; The best so far: <BestDistance>, X = its job, and its buffer in <DataPointer>, which <Dispatch> sets again.
+    ;; Also: DOITT (D1541)
+    Best:
     sta BestDistance
     lda JobIndex
     tax
@@ -548,25 +551,25 @@ Best:
     sta DataPointer+1
     bne NextJob
 
-;; A read: under <READ_DISTANCE> sectors away.
-;; Also: TSTRDJ (D1541)
-ReadWindow:
+    ;; A read: under <READ_DISTANCE> sectors away.
+    ;; Also: TSTRDJ (D1541)
+    ReadWindow:
     pla
     cmp #READ_DISTANCE
     bcc Best
 
-;; The next job down; at the end, with none chosen (X = $FF), ends the pass.
-;; Also: L470 (D1541)
-NextJob:
+    ;; The next job down; at the end, with none chosen (X = $FF), ends the pass.
+    ;; Also: L470 (D1541)
+    NextJob:
     dec JobIndex
     bpl CheckJob
     txa
     bpl Dispatch
     jmp EndPass
 
-;; Loads the chosen job and serves it, A = its type.
-;; Also: L490 (D1541)
-Dispatch:
+    ;; Loads the chosen job and serves it, A = its type.
+    ;; Also: L490 (D1541)
+    Dispatch:
     stx JobIndex
     jsr LoadJob
     lda JobCode
@@ -625,14 +628,14 @@ Dispatch:
     beq Start
     jmp Write
 
-;; Finds the sector's header, then the sync of its data block.
-;; Also: READ01 (D1541)
-Start:
+    ;; Finds the sector's header, then the sync of its data block.
+    ;; Also: READ01 (D1541)
+    Start:
     jsr FindData
 
-;; The first 256 GCR bytes, into the buffer.
-;; Also: READ11 (D1541)
-ReadBuffer:
+    ;; The first 256 GCR bytes, into the buffer.
+    ;; Also: READ11 (D1541)
+    ReadBuffer:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     lda DiskData
@@ -641,9 +644,9 @@ ReadBuffer:
     bne ReadBuffer
     ldy #255 - OVERFLOW_SIZE
 
-;; The other 70, into the overflow buffer from byte 186 to the page's end.
-;; Also: READ20 (D1541)
-ReadOverflow:
+    ;; The other 70, into the overflow buffer from byte 186 to the page's end.
+    ;; Also: READ20 (D1541)
+    ReadOverflow:
     bvc *
     clv
     lda DiskData
@@ -659,18 +662,18 @@ ReadOverflow:
     lda #$04
     jmp FinishJob
 
-;; A data block: compares its checksum with the buffer's, and ends the job with 5 when they differ.
-;; Also: READ28 (D1541)
-CheckBlock:
+    ;; A data block: compares its checksum with the buffer's, and ends the job with 5 when they differ.
+    ;; Also: READ28 (D1541)
+    CheckBlock:
     jsr BlockChecksum
     cmp Checksum
     beq ReadOk
     lda #$05
     .byte OPCODE_BIT                ; skips ReadOk's LDA, so A stays 5
 
-;; Finishes the job with 1, success.
-;; Also: READ40 (D1541)
-ReadOk:
+    ;; Finishes the job with 1, success.
+    ;; Also: READ40 (D1541)
+    ReadOk:
     lda #$01
     jmp FinishJob
 .endproc
@@ -724,15 +727,15 @@ ReadOk:
     jsr EncodeHeader
     ldx #$5A                        ; 90 tries
 
-;; Waits for the next sync.
-;; Also: SRCH20 (D1541)
-NextSync:
+    ;; Waits for the next sync.
+    ;; Also: SRCH20 (D1541)
+    NextSync:
     jsr WaitForSync
     ldy #$00
 
-;; Compares the next GCR byte with <HeaderGcr>'s; all 8 alike is the header.
-;; Also: SRCH25 (D1541)
-Compare:
+    ;; Compares the next GCR byte with <HeaderGcr>'s; all 8 alike is the header.
+    ;; Also: SRCH25 (D1541)
+    Compare:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     lda DiskData
@@ -743,16 +746,16 @@ Compare:
     bne Compare
     rts
 
-;; Not this header: tries the next sync, and after 90 ends the job with 2.
-;; Also: SRCH30 (D1541)
-Mismatch:
+    ;; Not this header: tries the next sync, and after 90 ends the job with 2.
+    ;; Also: SRCH30 (D1541)
+    Mismatch:
     dex
     bne NextSync
     lda #$02
 
-;; Ends the job with the code in A; <WaitForSync> branches here on its timeout, with 3.
-;; Also: ERR (D1541)
-ToFinishJob:
+    ;; Ends the job with the code in A; <WaitForSync> branches here on its timeout, with 3.
+    ;; Also: ERR (D1541)
+    ToFinishJob:
     jmp FinishJob
 .endproc
 
@@ -767,10 +770,10 @@ ToFinishJob:
     sta Via1Timer1High
     lda #$03
 
-;; Polls the timer and the sync line (<DriveControl>'s bit 7, clear during a sync); at the sync, reads the port to clear
-;; its latch.
-;; Also: SYNC10 (D1541)
-Wait:
+    ;; Polls the timer and the sync line (<DriveControl>'s bit 7, clear during a sync); at the sync, reads the port to
+    ;; clear its latch.
+    ;; Also: SYNC10 (D1541)
+    Wait:
     bit Via1Timer1High
     bpl FindHeader::ToFinishJob
     bit DriveControl
@@ -799,9 +802,9 @@ Wait:
     beq WriteJob
     jmp Verify
 
-;; <Checksum> = the buffer's checksum; a write-protected disk ends the job with 8.
-;; Also: WRT05 (D1541)
-WriteJob:
+    ;; <Checksum> = the buffer's checksum; a write-protected disk ends the job with 8.
+    ;; Also: WRT05 (D1541)
+    WriteJob:
     jsr BlockChecksum
     sta Checksum
     lda DriveControl
@@ -810,19 +813,19 @@ WriteJob:
     lda #$08
     jmp FinishJob
 
-;; Encodes the buffer and finds the header.
-;; Also: WRT10 (D1541)
-NotProtected:
+    ;; Encodes the buffer and finds the header.
+    ;; Also: WRT10 (D1541)
+    NotProtected:
     jsr EncodeBlock
     jsr FindHeader
     ldx #HEADER_GAP-2
 
-;; Counts <HEADER_GAP> - 2 byte-readies (9 from 901229-03 on, 8 in -01, -02 and the 1540), which are the header's last 2
-;; GCR bytes and <HEADER_GAP> - 4 of the gap's bytes, then switches VIA 2's port A to output and the head to writing,
-;; and starts the sync. The format writes the gap as <HEADER_GAP> - 2 bytes (<WriteTrack::WriteHeaderGap>), so the data
-;; block's sync starts 2 bytes before the gap ends.
-;; Also: WRT20 (D1541)
-SkipGap:
+    ;; Counts <HEADER_GAP> - 2 byte-readies (9 from 901229-03 on, 8 in -01, -02 and the 1540), which are the header's
+    ;; last 2 GCR bytes and <HEADER_GAP> - 4 of the gap's bytes, then switches VIA 2's port A to output and the head to
+    ;; writing, and starts the sync. The format writes the gap as <HEADER_GAP> - 2 bytes (<WriteTrack::WriteHeaderGap>),
+    ;; so the data block's sync starts 2 bytes before the gap ends.
+    ;; Also: WRT20 (D1541)
+    SkipGap:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     dex
@@ -842,18 +845,18 @@ SkipGap:
     sta DiskData
     clv
 
-;; The sync, <SYNC_LENGTH> $FF bytes.
-;; Also: WRTSNC (D1541)
-WriteSync:
+    ;; The sync, <SYNC_LENGTH> $FF bytes.
+    ;; Also: WRTSNC (D1541)
+    WriteSync:
     bvc *
     clv
     dex
     bne WriteSync
     ldy #256 - OVERFLOW_SIZE
 
-;; The 69 GCR bytes in the overflow buffer, from byte 187, first.
-;; Also: WRT30 (D1541)
-WriteOverflow:
+    ;; The 69 GCR bytes in the overflow buffer, from byte 187, first.
+    ;; Also: WRT30 (D1541)
+    WriteOverflow:
     lda OverflowBuffer,y
     bvc *
     clv
@@ -861,10 +864,10 @@ WriteOverflow:
     iny
     bne WriteOverflow
 
-;; Then the 256 in the buffer. When the last has gone, back to reading; the buffer is decoded, and the job made a
-;; verify.
-;; Also: WRT40 (D1541)
-WriteBuffer:
+    ;; Then the 256 in the buffer. When the last has gone, back to reading; the buffer is decoded, and the job made a
+    ;; verify.
+    ;; Also: WRT40 (D1541)
+    WriteBuffer:
     lda (DataPointer),y
     bvc *
     clv
@@ -898,9 +901,9 @@ WriteBuffer:
     lda #$00
     tay
 
-;; Takes in the next byte.
-;; Also: CHKB10 (D1541)
-Loop:
+    ;; Takes in the next byte.
+    ;; Also: CHKB10 (D1541)
+    Loop:
     eor (DataPointer),y
     iny
     bne Loop
@@ -946,9 +949,9 @@ Loop:
     iny
     sty ByteIndex
 
-;; Decodes groups into the overflow buffer until its index passes the page's end.
-;; Also: WTOB14 (D1541)
-NextOverflowGroup:
+    ;; Decodes groups into the overflow buffer until its index passes the page's end.
+    ;; Also: WTOB14 (D1541)
+    NextOverflowGroup:
     jsr DecodeGroup
     ldy ByteIndex
     lda BinaryBytes
@@ -967,9 +970,9 @@ NextOverflowGroup:
     sty ByteIndex
     bne NextOverflowGroup
 
-;; The group that crosses into the buffer: its last two bytes go to the buffer's start.
-;; Also: WTOB50 (D1541)
-CrossToBuffer:
+    ;; The group that crosses into the buffer: its last two bytes go to the buffer's start.
+    ;; Also: WTOB50 (D1541)
+    CrossToBuffer:
     lda BinaryBytes+2
     sta (DataPointer),y
     iny
@@ -978,9 +981,9 @@ CrossToBuffer:
     iny
     sty ByteIndex
 
-;; Decodes groups into the buffer, until 187 bytes are there.
-;; Also: WTOB53 (D1541)
-NextBufferGroup:
+    ;; Decodes groups into the buffer, until 187 bytes are there.
+    ;; Also: WTOB53 (D1541)
+    NextBufferGroup:
     jsr DecodeGroup
     ldy ByteIndex
     lda BinaryBytes
@@ -1006,9 +1009,9 @@ NextBufferGroup:
     sta SavedPointer+1
     ldy #256 - OVERFLOW_SIZE - 1
 
-;; Moves the buffer's bytes 0 to 186 up 69, from the top down, making room below them.
-;; Also: WTOB55 (D1541)
-MoveUp:
+    ;; Moves the buffer's bytes 0 to 186 up 69, from the top down, making room below them.
+    ;; Also: WTOB55 (D1541)
+    MoveUp:
     lda (DataPointer),y
     sta (SavedPointer),y
     dey
@@ -1017,9 +1020,9 @@ MoveUp:
     sta (SavedPointer),y
     ldx #256 - OVERFLOW_SIZE
 
-;; Copies the 69 bytes in the overflow buffer to the buffer's start, and clears <BufferIsGcr> (X is 0).
-;; Also: WTOB57 (D1541)
-MoveOverflow:
+    ;; Copies the 69 bytes in the overflow buffer to the buffer's start, and clears <BufferIsGcr> (X is 0).
+    ;; Also: WTOB57 (D1541)
+    MoveOverflow:
     lda OverflowBuffer,x
     sta (DataPointer),y
     iny
@@ -1044,18 +1047,18 @@ MoveOverflow:
     beq VerifyJob
     jmp SectorSeek
 
-;; Takes the checksum, encodes the buffer, and finds the data block.
-;; Also: VRF10 (D1541)
-VerifyJob:
+    ;; Takes the checksum, encodes the buffer, and finds the data block.
+    ;; Also: VRF10 (D1541)
+    VerifyJob:
     jsr BlockChecksum
     sta Checksum
     jsr EncodeBlock
     jsr FindData
     ldy #256 - OVERFLOW_SIZE
 
-;; Compares the overflow buffer's 69 bytes.
-;; Also: VRF15 (D1541)
-CompareOverflow:
+    ;; Compares the overflow buffer's 69 bytes.
+    ;; Also: VRF15 (D1541)
+    CompareOverflow:
     lda OverflowBuffer,y
     bvc *                           ; waits for byte-ready, which sets V
     clv
@@ -1064,9 +1067,9 @@ CompareOverflow:
     iny
     bne CompareOverflow
 
-;; Then the buffer's, up to byte 252; all alike, the job finishes with 1.
-;; Also: VRF30 (D1541)
-CompareBuffer:
+    ;; Then the buffer's, up to byte 252; all alike, the job finishes with 1.
+    ;; Also: VRF30 (D1541)
+    CompareBuffer:
     lda (DataPointer),y
     bvc *
     clv
@@ -1077,9 +1080,9 @@ CompareBuffer:
     bne CompareBuffer
     jmp Seek::JobDone
 
-;; Finishes with 7, a verify error.
-;; Also: VRF20 (D1541)
-Mismatch:
+    ;; Finishes with 7, a verify error.
+    ;; Also: VRF20 (D1541)
+    Mismatch:
     lda #$07
     jmp FinishJob
 .endproc
@@ -1210,10 +1213,10 @@ Mismatch:
     lda SavedPointer+1
     sta DataPointer+1
 
-;; The fifth GCR byte, in <SavedPointer>'s page if the index passed the end: the seventh code's last 3 bits and the
-;; eighth code.
-;; Also: BING35 (D1541)
-LastByte:
+    ;; The fifth GCR byte, in <SavedPointer>'s page if the index passed the end: the seventh code's last 3 bits and the
+    ;; eighth code.
+    ;; Also: BING35 (D1541)
+    LastByte:
     lda BinaryBytes+3
     and #$0F
     tax
@@ -1283,9 +1286,9 @@ GcrCodes:
     sta BinaryBytes+3
     iny
 
-;; Encodes the four bytes taken and takes the next four, until the buffer's last.
-;; Also: BING07 (D1541)
-NextGroup:
+    ;; Encodes the four bytes taken and takes the next four, until the buffer's last.
+    ;; Also: BING07 (D1541)
+    NextGroup:
     sty ByteIndex
     jsr EncodeGroup
     ldy ByteIndex
@@ -1304,9 +1307,9 @@ NextGroup:
     iny
     bne NextGroup
 
-;; The last group, the buffer's last byte, the checksum and two 0s, encoded by <EncodeGroup>, which returns.
-;; Also: BING20 (D1541)
-Trailer:
+    ;; The last group, the buffer's last byte, the checksum and two 0s, encoded by <EncodeGroup>, which returns.
+    ;; Also: BING20 (D1541)
+    Trailer:
     lda Checksum
     sta BinaryBytes+1
     lda #$00
@@ -1345,10 +1348,10 @@ Trailer:
     sta DataPointer+1
     ldy NextIndex
 
-;; The second GCR byte, in <NextPage> if the index passed the end: the second code's last 2 bits, the third code and the
-;; fourth's first bit.
-;; Also: XX05 (D1541)
-SecondByte:
+    ;; The second GCR byte, in <NextPage> if the index passed the end: the second code's last 2 bits, the third code and
+    ;; the fourth's first bit.
+    ;; Also: XX05 (D1541)
+    SecondByte:
     lda (DataPointer),y
     and #CODE2_LOW
     rol
@@ -1410,9 +1413,9 @@ SecondByte:
     sta DataPointer+1
     ldy NextIndex
 
-;; The fifth, likewise: the seventh code's last 3 bits and the eighth code. Then each pair of codes makes a byte.
-;; Also: XX06 (D1541)
-FifthByte:
+    ;; The fifth, likewise: the seventh code's last 3 bits and the eighth code. Then each pair of codes makes a byte.
+    ;; Also: XX06 (D1541)
+    FifthByte:
     lda (DataPointer),y
     and #CODE7_LOW
     rol
@@ -1559,9 +1562,9 @@ GcrLowNibbles:
     sta (SavedPointer),y
     iny
 
-;; Decodes the next group into the buffer, until its last byte.
-;; Also: GCRB10 (D1541)
-NextGroup:
+    ;; Decodes the next group into the buffer, until its last byte.
+    ;; Also: GCRB10 (D1541)
+    NextGroup:
     sty ByteIndex
     jsr DecodeGroup
     ldy ByteIndex
@@ -1580,9 +1583,9 @@ NextGroup:
     iny
     bne NextGroup
 
-;; Keeps the checksum, the last group's second byte, and points <DataPointer> back at the buffer.
-;; Also: GCRB20 (D1541)
-Finish:
+    ;; Keeps the checksum, the last group's second byte, and points <DataPointer> back at the buffer.
+    ;; Also: GCRB20 (D1541)
+    Finish:
     lda BinaryBytes+1
     sta Checksum
     lda SavedPointer+1
@@ -1640,9 +1643,9 @@ Finish:
     beq Restart
     jsr DecodeWriteImage
 
-;; Starts the motor's timeout, resets the stack and scans the queue again.
-;; Also: ERRR10 (D1541)
-Restart:
+    ;; Starts the motor's timeout, resets the stack and scans the queue again.
+    ;; Also: ERRR10 (D1541)
+    Restart:
     jsr MotorTimeout
     ldx SavedStack
     txs
@@ -1707,10 +1710,10 @@ Restart:
     lda #$01
     sta DiskChanged
 
-;; A step the DOS asked for: 1 (in) or $FF (out) in <StepRequest> is taken now and answered with 2, which
-;; <Jobs::StepHead> waits for; a 2 still there at the next pass is cleared to 0, as the DOS clears it too.
-;; Also: END002 (D1541)
-CheckHeadOffset:
+    ;; A step the DOS asked for: 1 (in) or $FF (out) in <StepRequest> is taken now and answered with 2, which
+    ;; <Jobs::StepHead> waits for; a 2 still there at the next pass is cleared to 0, as the DOS clears it too.
+    ;; Also: END002 (D1541)
+    CheckHeadOffset:
     lda StepRequest
     beq CheckMotor
     cmp #$02
@@ -1719,17 +1722,17 @@ CheckHeadOffset:
     sta StepRequest
     beq CheckMotor
 
-;; <Steps> = the step, and <StepRequest> = 2, taken.
-;; Also: END003 (D1541)
-OffsetStep:
+    ;; <Steps> = the step, and <StepRequest> = 2, taken.
+    ;; Also: END003 (D1541)
+    OffsetStep:
     sta Steps
     lda #$02
     sta StepRequest
     jmp Step
 
-;; Nothing more without an active drive, or while the motor is only on, with no spin-up, timeout or step.
-;; Also: END40 (D1541)
-CheckMotor:
+    ;; Nothing more without an active drive, or while the motor is only on, with no spin-up, timeout or step.
+    ;; Also: END40 (D1541)
+    CheckMotor:
     ldx ActiveDrive
     bmi ToDone
     lda DriveStatus
@@ -1737,14 +1740,14 @@ CheckMotor:
     cmp #STATE_ON
     bne CountDown
 
-;; Ends the pass.
-;; Also: END33X (D1541)
-ToDone:
+    ;; Ends the pass.
+    ;; Also: END33X (D1541)
+    ToDone:
     jmp Done
 
-;; Counts <MotorTimer> down; at 0 the spin-up, or the timeout, is over.
-;; Also: END10 (D1541)
-CountDown:
+    ;; Counts <MotorTimer> down; at 0 the spin-up, or the timeout, is over.
+    ;; Also: END10 (D1541)
+    CountDown:
     dec MotorTimer
     bne CheckStepping
     tya
@@ -1752,9 +1755,9 @@ CountDown:
     and #$FF - STATE_SPINNING_UP
     sta DriveStatus
 
-;; At the end of a timeout: the motor off, no active drive, and <DriveStatus> = 0.
-;; Also: END20 (D1541)
-CheckTimeout:
+    ;; At the end of a timeout: the motor off, no active drive, and <DriveStatus> = 0.
+    ;; Also: END20 (D1541)
+    CheckTimeout:
     and #STATE_TIMING_OUT
     beq CheckStepping
     lda DriveControl
@@ -1766,33 +1769,34 @@ CheckTimeout:
     sta DriveStatus
     beq ToDone
 
-;; Runs the stepper only while <DriveStatus> says it is stepping.
-;; Also: END30 (D1541)
-CheckStepping:
+    ;; Runs the stepper only while <DriveStatus> says it is stepping.
+    ;; Also: END30 (D1541)
+    CheckStepping:
     tya
     and #STATE_STEPPING
     bne RunStepState
     jmp Done
 
-;; Jumps to the stepper's state, <StepperState>.
-;; Also: END30X (D1541)
-RunStepState:
+    ;; Jumps to the stepper's state, <StepperState>.
+    ;; Also: END30X (D1541)
+    RunStepState:
     jmp (StepperState)
 
-;; The stepper's state at rest, which starts a move: one shorter than <MinimumAccelerationSteps> takes a step each pass
-;; (<StepShort>), and a longer one would be accelerated. That never happens with the ROM's settings: <Steps> is a signed
-;; byte, so a move is at most 128 half-tracks, and <MinimumAccelerationSteps> is 200, unless a program lowers it.
-;; Also: INACT (D1541)
-StepIdle:
+    ;; The stepper's state at rest, which starts a move: one shorter than <MinimumAccelerationSteps> takes a step each
+    ;; pass (<StepShort>), and a longer one would be accelerated. That never happens with the ROM's settings: <Steps> is
+    ;; a signed byte, so a move is at most 128 half-tracks, and <MinimumAccelerationSteps> is 200, unless a program
+    ;; lowers it.
+    ;; Also: INACT (D1541)
+    StepIdle:
     lda Steps
     bpl CheckDistance
     eor #$FF
     clc
     adc #$01
 
-;; Compares the move's length with <MinimumAccelerationSteps>.
-;; Also: INAC10 (D1541)
-CheckDistance:
+    ;; Compares the move's length with <MinimumAccelerationSteps>.
+    ;; Also: INAC10 (D1541)
+    CheckDistance:
     cmp MinimumAccelerationSteps
     bcs Accelerated
     lda #<StepShort
@@ -1801,10 +1805,10 @@ CheckDistance:
     sta StepperState+1
     bne Step
 
-;; <RunSteps> = the length less twice <AccelerationSteps>, and <StepCountdown> = <AccelerationSteps>; the next state is
-;; <StepAccelerate>.
-;; Also: INAC20 (D1541)
-Accelerated:
+    ;; <RunSteps> = the length less twice <AccelerationSteps>, and <StepCountdown> = <AccelerationSteps>; the next state
+    ;; is <StepAccelerate>.
+    ;; Also: INAC20 (D1541)
+    Accelerated:
     sbc AccelerationSteps
     sbc AccelerationSteps
     sta RunSteps
@@ -1815,10 +1819,10 @@ Accelerated:
     lda #>StepAccelerate
     sta StepperState+1
 
-;; One half-track step toward <Steps>' sign, counting it: the phase up, inward, for a positive count (<StepIn>), and
-;; down, outward, for a negative one (the listing's STPOUT, not referenced).
-;; Also: DOSTEP (D1541)
-Step:
+    ;; One half-track step toward <Steps>' sign, counting it: the phase up, inward, for a positive count (<StepIn>), and
+    ;; down, outward, for a negative one (the listing's STPOUT, not referenced).
+    ;; Also: DOSTEP (D1541)
+    Step:
     lda Steps
     bpl StepIn
     inc Steps
@@ -1826,9 +1830,10 @@ Step:
     dex
     jmp SetPhase
 
-;; A step each pass until <Steps> is 0, then the settle: 5 passes, at least 74 ms (the listing's comment says 40 ms).
-;; Also: SHORT (D1541)
-StepShort:
+    ;; A step each pass until <Steps> is 0, then the settle: 5 passes, at least 74 ms (the listing's comment says 40
+    ;; ms).
+    ;; Also: SHORT (D1541)
+    StepShort:
     lda Steps
     bne Step
     lda #<StepSettle
@@ -1839,9 +1844,9 @@ StepShort:
     sta StepCountdown
     jmp Done
 
-;; Counts the settle down, then clears <DriveStatus>' stepping bit and goes back to <StepIdle>.
-;; Also: SETLE (D1541)
-StepSettle:
+    ;; Counts the settle down, then clears <DriveStatus>' stepping bit and goes back to <StepIdle>.
+    ;; Also: SETLE (D1541)
+    StepSettle:
     dec StepCountdown
     bne Done
     lda DriveStatus
@@ -1853,16 +1858,16 @@ StepSettle:
     sta StepperState+1
     jmp Done
 
-;; One step inward: counts <Steps> down and moves the phase up.
-;; Also: STPIN (D1541)
-StepIn:
+    ;; One step inward: counts <Steps> down and moves the phase up.
+    ;; Also: STPIN (D1541)
+    StepIn:
     dec Steps
     ldx DriveControl
     inx
 
-;; Puts X's low two bits in <DriveControl>'s phase bits.
-;; Also: STP (D1541)
-SetPhase:
+    ;; Puts X's low two bits in <DriveControl>'s phase bits.
+    ;; Also: STP (D1541)
+    SetPhase:
     txa
     and #DRIVE_PHASE
     sta Scratch
@@ -1872,10 +1877,10 @@ SetPhase:
     sta DriveControl
     jmp Done
 
-;; Accelerating: shortens the wait for the next interrupt by <AccelerationFactor> x 256 cycles and steps,
-;; <AccelerationSteps> times; then <StepRun>. Never reached with the ROM's <MinimumAccelerationSteps>.
-;; Also: SSACL (D1541)
-StepAccelerate:
+    ;; Accelerating: shortens the wait for the next interrupt by <AccelerationFactor> x 256 cycles and steps,
+    ;; <AccelerationSteps> times; then <StepRun>. Never reached with the ROM's <MinimumAccelerationSteps>.
+    ;; Also: SSACL (D1541)
+    StepAccelerate:
     sec
     lda Via2Timer1LatchHigh
     sbc AccelerationFactor
@@ -1889,14 +1894,14 @@ StepAccelerate:
     lda #>StepRun
     sta StepperState+1
 
-;; Takes a step.
-;; Also: SSA10 (D1541)
-ToStep:
+    ;; Takes a step.
+    ;; Also: SSA10 (D1541)
+    ToStep:
     jmp Step
 
-;; Steps once a pass, <RunSteps> times; then <StepDecelerate>.
-;; Also: SSRUN (D1541)
-StepRun:
+    ;; Steps once a pass, <RunSteps> times; then <StepDecelerate>.
+    ;; Also: SSRUN (D1541)
+    StepRun:
     dec RunSteps
     bne ToStep
     lda #<StepDecelerate
@@ -1905,10 +1910,10 @@ StepRun:
     sta StepperState+1
     bne ToStep
 
-;; Decelerating: lengthens the wait by <AccelerationFactor> x 256 cycles and steps, <AccelerationSteps> times; then the
-;; settle.
-;; Also: SSDEC (D1541)
-StepDecelerate:
+    ;; Decelerating: lengthens the wait by <AccelerationFactor> x 256 cycles and steps, <AccelerationSteps> times; then
+    ;; the settle.
+    ;; Also: SSDEC (D1541)
+    StepDecelerate:
     lda Via2Timer1LatchHigh
     clc
     adc AccelerationFactor
@@ -1922,9 +1927,9 @@ StepDecelerate:
     lda #$05                        ; 5 passes to settle
     sta StepCountdown
 
-;; Turns byte-ready off (CA2 low) and returns from the pass.
-;; Also: END33 (D1541)
-Done:
+    ;; Turns byte-ready off (CA2 low) and returns from the pass.
+    ;; Also: END33 (D1541)
+    Done:
     lda Via2PeripheralControl
     and #$FD                        ; CA2 low: byte-ready off
     sta Via2PeripheralControl
@@ -1969,28 +1974,29 @@ Done:
     sta SegmentLength+1
     jmp EndPass
 
-;; Puts <FormatTrack> in the job's header, so that <ScanJobs> steps there, and ends the pass, unless the head is there.
-;; Also: L213 (D1541)
-Started:
+    ;; Puts <FormatTrack> in the job's header, so that <ScanJobs> steps there, and ends the pass, unless the head is
+    ;; there.
+    ;; Also: L213 (D1541)
+    Started:
     ldy #$00
     cmp (HeaderPointer),y
     beq OnTrack
     sta (HeaderPointer),y
     jmp EndPass
 
-;; On the track: a write-protected disk is format error 8.
-;; Also: L214 (D1541)
-OnTrack:
+    ;; On the track: a write-protected disk is format error 8.
+    ;; Also: L214 (D1541)
+    OnTrack:
     lda DriveControl
     and #DRIVE_WRITABLE
     bne MeasureTrack
     lda #$08
     jmp FormatError
 
-;; Fills the track with sync, then writes <SegmentLength> bytes of sync and as many of $55, and starts VIA 1's timer 1
-;; running free at 100 microseconds.
-;; Also: TOPP (D1541)
-MeasureTrack:
+    ;; Fills the track with sync, then writes <SegmentLength> bytes of sync and as many of $55, and starts VIA 1's timer
+    ;; 1 running free at 100 microseconds.
+    ;; Also: TOPP (D1541)
+    MeasureTrack:
     jsr EraseWithSync
     jsr WriteCount
     lda #$55
@@ -2011,26 +2017,26 @@ MeasureTrack:
     ldy #$00
     ldx #$00
 
-;; Waits for a sync...
-;; Also: FWAIT (D1541)
-WaitSync:
+    ;; Waits for a sync...
+    ;; Also: FWAIT (D1541)
+    WaitSync:
     bit DriveControl
     bmi WaitSync
 
-;; ...and for its end, the start of the $55 segment.
-;; Also: FWAIT2 (D1541)
-WaitData:
+    ;; ...and for its end, the start of the $55 segment.
+    ;; Also: FWAIT2 (D1541)
+    WaitData:
     bit DriveControl
     bpl WaitData
 
-;; Counts the $55 segment's ticks in X and Y, until a sync; 65536 ticks is format error <FORMAT_NO_SYNC>.
-;; Also: F000 (D1541)
-NextDataTick:
+    ;; Counts the $55 segment's ticks in X and Y, until a sync; 65536 ticks is format error <FORMAT_NO_SYNC>.
+    ;; Also: F000 (D1541)
+    NextDataTick:
     lda Via1Timer1
 
-;; Waits for the next tick, or the sync that ends the segment.
-;; Also: F001 (D1541)
-WaitDataTick:
+    ;; Waits for the next tick, or the sync that ends the segment.
+    ;; Also: F001 (D1541)
+    WaitDataTick:
     bit DriveControl
     bpl TimeSync
     lda Via1InterruptFlags
@@ -2043,22 +2049,22 @@ WaitDataTick:
     lda #FORMAT_NO_SYNC
     jmp FormatError
 
-;; <Temporary2> = the $55 segment's ticks; then it counts the sync's.
-;; Also: F005 (D1541)
-TimeSync:
+    ;; <Temporary2> = the $55 segment's ticks; then it counts the sync's.
+    ;; Also: F005 (D1541)
+    TimeSync:
     stx Temporary2
     sty Temporary2+1
     ldx #$00
     ldy #$00
 
-;; Counts the sync's ticks until it ends; 65536 is <FORMAT_NO_SYNC> too.
-;; Also: F006 (D1541)
-NextSyncTick:
+    ;; Counts the sync's ticks until it ends; 65536 is <FORMAT_NO_SYNC> too.
+    ;; Also: F006 (D1541)
+    NextSyncTick:
     lda Via1Timer1
 
-;; Waits for the next tick, or the sync's end.
-;; Also: F007 (D1541)
-WaitSyncTick:
+    ;; Waits for the next tick, or the sync's end.
+    ;; Also: F007 (D1541)
+    WaitSyncTick:
     bit DriveControl
     bmi Compare
     lda Via1InterruptFlags
@@ -2071,9 +2077,9 @@ WaitSyncTick:
     lda #FORMAT_NO_SYNC
     jmp FormatError
 
-;; <Temporary1> = the sync's ticks less the $55 segment's, and X and Y = its size.
-;; Also: F009 (D1541)
-Compare:
+    ;; <Temporary1> = the sync's ticks less the $55 segment's, and X and Y = its size.
+    ;; Also: F009 (D1541)
+    Compare:
     sec
     txa
     sbc Temporary2
@@ -2093,18 +2099,18 @@ Compare:
     bne CheckClose
     iny
 
-;; Under 4 ticks apart, 400 microseconds, is close enough.
-;; Also: F013 (D1541)
-CheckClose:
+    ;; Under 4 ticks apart, 400 microseconds, is close enough.
+    ;; Also: F013 (D1541)
+    CheckClose:
     tya
     bne Adjust
     cpx #$04
     bcc CountBytes
 
-;; Otherwise <SegmentLength> gets twice the difference added (the listing's comment says half), and the track is
-;; measured again.
-;; Also: F014 (D1541)
-Adjust:
+    ;; Otherwise <SegmentLength> gets twice the difference added (the listing's comment says half), and the track is
+    ;; measured again.
+    ;; Also: F014 (D1541)
+    Adjust:
     asl Temporary1
     rol Temporary1+1
     clc
@@ -2116,17 +2122,17 @@ Adjust:
     sta SegmentLength+1
     jmp MeasureTrack
 
-;; Counts the bytes of the $55 segment by their byte-readys, until the sync; 65536 is format error
-;; <FORMAT_TRACK_TOO_LONG>.
-;; Also: COUNT (D1541)
-CountBytes:
+    ;; Counts the bytes of the $55 segment by their byte-readys, until the sync; 65536 is format error
+    ;; <FORMAT_TRACK_TOO_LONG>.
+    ;; Also: COUNT (D1541)
+    CountBytes:
     ldx #$00
     ldy #$00
     clv
 
-;; Counts a byte.
-;; Also: CNT10 (D1541)
-CountLoop:
+    ;; Counts a byte.
+    ;; Also: CNT10 (D1541)
+    CountLoop:
     lda DriveControl
     bpl Counted
     bvc CountLoop
@@ -2138,10 +2144,10 @@ CountLoop:
     lda #FORMAT_TRACK_TOO_LONG
     jmp FormatError
 
-;; <TrackLength> = twice the count, the track's length in bytes, its high byte first; VIA 1's timer 1 goes back to one
-;; shot.
-;; Also: CNT20 (D1541)
-Counted:
+    ;; <TrackLength> = twice the count, the track's length in bytes, its high byte first; VIA 1's timer 1 goes back to
+    ;; one shot.
+    ;; Also: CNT20 (D1541)
+    Counted:
     txa
     asl
     sta TrackLength+1
@@ -2176,17 +2182,17 @@ Counted:
     ldy #$00
     tya
 
-;; Adds a sector's 358 bytes to the total in Y and A: 102 here...
-;; Also: DS10 (D1541)
-AddSector:
+    ;; Adds a sector's 358 bytes to the total in Y and A: 102 here...
+    ;; Also: DS10 (D1541)
+    AddSector:
     clc
     adc SectorGap
     bcc NextSector
     iny
 
-;; ...and a page; then the next sector. The spare is then <TrackLength> less the total.
-;; Also: DS14 (D1541)
-NextSector:
+    ;; ...and a page; then the next sector. The spare is then <TrackLength> less the total.
+    ;; Also: DS14 (D1541)
+    NextSector:
     iny
     dex
     bne AddSector
@@ -2200,9 +2206,9 @@ NextSector:
     bcs SpareHigh
     dec TrackLength
 
-;; The spare's high byte; less than nothing is format error <FORMAT_TRACK_TOO_SHORT>.
-;; Also: DS15 (D1541)
-SpareHigh:
+    ;; The spare's high byte; less than nothing is format error <FORMAT_TRACK_TOO_SHORT>.
+    ;; Also: DS15 (D1541)
+    SpareHigh:
     tax
     tya
     eor #$FF
@@ -2214,41 +2220,41 @@ SpareHigh:
     lda #FORMAT_TRACK_TOO_SHORT
     jmp FormatError
 
-;; Divides the spare by <SectorCount>, the quotient in X.
-;; Also: DS17 (D1541)
-Divide:
+    ;; Divides the spare by <SectorCount>, the quotient in X.
+    ;; Also: DS17 (D1541)
+    Divide:
     tay
     txa
     ldx #$00
 
-;; Takes <SectorCount> off again.
-;; Also: DS20 (D1541)
-DivideLoop:
+    ;; Takes <SectorCount> off again.
+    ;; Also: DS20 (D1541)
+    DivideLoop:
     sec
     sbc SectorCount
     bcs CountQuotient
     dey
     bmi HaveGap
 
-;; Counts it.
-;; Also: DS22 (D1541)
-CountQuotient:
+    ;; Counts it.
+    ;; Also: DS22 (D1541)
+    CountQuotient:
     inx
     bne DivideLoop
 
-;; <SectorGap> = the quotient, the gap after each data block; under <MIN_SECTOR_GAP> is format error
-;; <FORMAT_GAP_TOO_SMALL>.
-;; Also: DS30 (D1541)
-HaveGap:
+    ;; <SectorGap> = the quotient, the gap after each data block; under <MIN_SECTOR_GAP> is format error
+    ;; <FORMAT_GAP_TOO_SMALL>.
+    ;; Also: DS30 (D1541)
+    HaveGap:
     stx SectorGap
     cpx #MIN_SECTOR_GAP
     bcs GapOk
     lda #FORMAT_GAP_TOO_SMALL
     jmp FormatError
 
-;; <GapRemainder> = the remainder, which nothing reads; then the headers, from sector 0.
-;; Also: DS32 (D1541)
-GapOk:
+    ;; <GapRemainder> = the remainder, which nothing reads; then the headers, from sector 0.
+    ;; Also: DS32 (D1541)
+    GapOk:
     clc
     adc SectorCount
     sta GapRemainder
@@ -2257,10 +2263,10 @@ GapOk:
     ldy #$00
     ldx Drive
 
-;; Sector <FormatSector>'s header in buffer 0, 8 bytes: <HeaderId>, the checksum, the sector, the track, the ID's two
-;; bytes (the second first) and two $0F; the checksum is the exclusive OR of the four between.
-;; Also: MAK10 (D1541)
-MakeHeader:
+    ;; Sector <FormatSector>'s header in buffer 0, 8 bytes: <HeaderId>, the checksum, the sector, the track, the ID's
+    ;; two bytes (the second first) and two $0F; the checksum is the exclusive OR of the four between.
+    ;; Also: MAK10 (D1541)
+    MakeHeader:
     lda HeaderId
     sta Buffer0,y
     iny
@@ -2298,19 +2304,19 @@ MakeHeader:
     ; The headers' length, for ShiftBufferUp; then the data block.
     tya
     pha
-.if DRIVE_1540
+    .if DRIVE_1540
     ; The 1540: X stays the drive, 0, so the whole block is 0s.
     nop
-.else
+    .else
     ; The 1541: X and A are the drive plus 1, so the block is $01s after its first byte.
     inx
-.endif
+    .endif
     txa
 
-;; Fills buffer 2, the data block every sector gets, from byte X to the end with A: in the 1541 bytes 1 to 255 with $01,
-;; though the listing's comment says zero, leaving byte 0 as it was; in the 1540 all 256 with 0.
-;; Also: CRTDAT (D1541)
-FillData:
+    ;; Fills buffer 2, the data block every sector gets, from byte X to the end with A: in the 1541 bytes 1 to 255 with
+    ;; $01, though the listing's comment says zero, leaving byte 0 as it was; in the 1540 all 256 with 0.
+    ;; Also: CRTDAT (D1541)
+    FillData:
     sta Buffer2,x
     inx
     bne FillData
@@ -2338,16 +2344,16 @@ FillData:
     sta HeaderPointer
     jsr EraseTrack
 
-;; Writes the next sector, starting with its header's sync, <SYNC_LENGTH> bytes (the listing's comment says 4).
-;; Also: WRTSYN (D1541)
-WriteSector:
+    ;; Writes the next sector, starting with its header's sync, <SYNC_LENGTH> bytes (the listing's comment says 4).
+    ;; Also: WRTSYN (D1541)
+    WriteSector:
     lda #$FF
     sta DiskData
     ldx #SYNC_LENGTH
 
-;; Waits out the sync's bytes.
-;; Also: WRTS10 (D1541)
-WriteHeaderSync:
+    ;; Waits out the sync's bytes.
+    ;; Also: WRTS10 (D1541)
+    WriteHeaderSync:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     dex
@@ -2355,9 +2361,9 @@ WriteHeaderSync:
     ldx #$0A                        ; a header's 10 GCR bytes
     ldy HeaderPointer
 
-;; The header's 10 GCR bytes, from buffer 0 at <HeaderPointer>.
-;; Also: WRTS20 (D1541)
-WriteHeader:
+    ;; The header's 10 GCR bytes, from buffer 0 at <HeaderPointer>.
+    ;; Also: WRTS20 (D1541)
+    WriteHeader:
     bvc *
     clv
     lda Buffer0,y
@@ -2367,9 +2373,9 @@ WriteHeader:
     bne WriteHeader
     ldx #HEADER_GAP-2
 
-;; The header's gap, <HEADER_GAP> - 2 bytes of $55 (9 from 901229-03 on, 8 in -01, -02 and the 1540).
-;; Also: WRTS30 (D1541)
-WriteHeaderGap:
+    ;; The header's gap, <HEADER_GAP> - 2 bytes of $55 (9 from 901229-03 on, 8 in -01, -02 and the 1540).
+    ;; Also: WRTS30 (D1541)
+    WriteHeaderGap:
     bvc *
     clv
     lda #$55
@@ -2379,9 +2385,9 @@ WriteHeaderGap:
     lda #$FF
     ldx #SYNC_LENGTH
 
-;; The data block's sync.
-;; Also: DBSYNC (D1541)
-WriteDataSync:
+    ;; The data block's sync.
+    ;; Also: DBSYNC (D1541)
+    WriteDataSync:
     bvc *
     clv
     sta DiskData
@@ -2389,9 +2395,9 @@ WriteDataSync:
     bne WriteDataSync
     ldx #256 - OVERFLOW_SIZE
 
-;; The data block's first 69 GCR bytes, from the overflow buffer.
-;; Also: WRTS40 (D1541)
-WriteOverflow:
+    ;; The data block's first 69 GCR bytes, from the overflow buffer.
+    ;; Also: WRTS40 (D1541)
+    WriteOverflow:
     bvc *
     clv
     lda OverflowBuffer,x
@@ -2400,9 +2406,9 @@ WriteOverflow:
     bne WriteOverflow
     ldy #$00
 
-;; Its other 256, from buffer 2.
-;; Also: WRTS50 (D1541)
-WriteData:
+    ;; Its other 256, from buffer 2.
+    ;; Also: WRTS50 (D1541)
+    WriteData:
     bvc *
     clv
     lda (DataPointer),y
@@ -2412,10 +2418,10 @@ WriteData:
     lda #$55
     ldx SectorGap
 
-;; The gap after it, <SectorGap> bytes of $55. Then the next sector, and after the last, two more bytes out and back to
-;; reading.
-;; Also: WGP2 (D1541)
-WriteDataGap:
+    ;; The gap after it, <SectorGap> bytes of $55. Then the next sector, and after the last, two more bytes out and back
+    ;; to reading.
+    ;; Also: WGP2 (D1541)
+    WriteDataGap:
     bvc *
     clv
     sta DiskData
@@ -2457,9 +2463,9 @@ WriteDataGap:
     lda #$C8                        ; 200
     sta VerifyRetries
 
-;; Starts again at sector 0: <DataPointer> = its header's GCR in buffer 0, and <FormatSector> = <SectorCount> to go.
-;; Also: COMP (D1541)
-Restart:
+    ;; Starts again at sector 0: <DataPointer> = its header's GCR in buffer 0, and <FormatSector> = <SectorCount> to go.
+    ;; Also: COMP (D1541)
+    Restart:
     lda #$00
     sta DataPointer
     lda #>Buffer0
@@ -2467,16 +2473,16 @@ Restart:
     lda SectorCount
     sta FormatSector
 
-;; Waits for the next sync.
-;; Also: CMPR10 (D1541)
-NextHeader:
+    ;; Waits for the next sync.
+    ;; Also: CMPR10 (D1541)
+    NextHeader:
     jsr WaitForSync
     ldx #$0A                        ; a header's 10 GCR bytes
     ldy #$00
 
-;; Compares the 10 GCR bytes after it with the header written; alike, the next header's are 10 bytes on.
-;; Also: CMPR15 (D1541)
-CompareHeader:
+    ;; Compares the 10 GCR bytes after it with the header written; alike, the next header's are 10 bytes on.
+    ;; Also: CMPR15 (D1541)
+    CompareHeader:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     lda DiskData
@@ -2491,23 +2497,23 @@ CompareHeader:
     sta DataPointer
     jmp CompareData
 
-;; A mismatch: starts again, and after 200 is format error <FORMAT_VERIFY_FAILED>.
-;; Also: CMPR20 (D1541)
-Mismatch:
+    ;; A mismatch: starts again, and after 200 is format error <FORMAT_VERIFY_FAILED>.
+    ;; Also: CMPR20 (D1541)
+    Mismatch:
     dec VerifyRetries
     bne Restart
     lda #FORMAT_VERIFY_FAILED
     jmp FormatError
 
-;; Waits for the data block's sync.
-;; Also: TSTDAT (D1541)
-CompareData:
+    ;; Waits for the data block's sync.
+    ;; Also: TSTDAT (D1541)
+    CompareData:
     jsr WaitForSync
     ldy #256 - OVERFLOW_SIZE
 
-;; Compares its first 69 GCR bytes, from the overflow buffer.
-;; Also: TST05 (D1541)
-CompareOverflow:
+    ;; Compares its first 69 GCR bytes, from the overflow buffer.
+    ;; Also: TST05 (D1541)
+    CompareOverflow:
     bvc *
     clv
     lda DiskData
@@ -2517,10 +2523,10 @@ CompareOverflow:
     bne CompareOverflow
     ldx #$FC                        ; 252
 
-;; Then the next 252, from buffer 2. Then the next sector, and after the last, the next track (<FormatTrack> + 1) for
-;; the next pass, until all 35 are done.
-;; Also: TST10 (D1541)
-CompareBuffer:
+    ;; Then the next 252, from buffer 2. Then the next sector, and after the last, the next track (<FormatTrack> + 1)
+    ;; for the next pass, until all 35 are done.
+    ;; Also: TST10 (D1541)
+    CompareBuffer:
     bvc *
     clv
     lda DiskData
@@ -2537,11 +2543,11 @@ CompareBuffer:
     bcs Finished
     jmp EndPass
 
-;; All 35 tracks: no format under way, <BufferIsGcr> cleared so that <FinishJob> does not decode the write image
-;; (<DataPointer>+1 is <Buffer0>'s page here, so it would decode the overflow buffer and buffer 0's page into buffer 0),
-;; and the job finished with 1.
-;; Also: FMTEND (D1541)
-Finished:
+    ;; All 35 tracks: no format under way, <BufferIsGcr> cleared so that <FinishJob> does not decode the write image
+    ;; (<DataPointer>+1 is <Buffer0>'s page here, so it would decode the overflow buffer and buffer 0's page into buffer
+    ;; 0), and the job finished with 1.
+    ;; Also: FMTEND (D1541)
+    Finished:
     lda #$FF
     sta FormatTrack
     lda #$00
@@ -2565,9 +2571,9 @@ Finished:
     ldx #$28                        ; 40 pages
     ldy #$00
 
-;; Counts the bytes.
-;; Also: SYC10 (D1541)
-Loop:
+    ;; Counts the bytes.
+    ;; Also: SYC10 (D1541)
+    Loop:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     dey
@@ -2584,9 +2590,9 @@ Loop:
     ldx SegmentLength
     ldy SegmentLength+1
 
-;; Counts the bytes.
-;; Also: WRTN10 (D1541)
-Loop:
+    ;; Counts the bytes.
+    ;; Also: WRTN10 (D1541)
+    Loop:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     dex
@@ -2606,9 +2612,9 @@ Loop:
     beq GiveUp
     jmp EndPass
 
-;; No format under way (<FormatTrack> = $FF), <BufferIsGcr> cleared, and the job finished with A.
-;; Also: FMTE10 (D1541)
-GiveUp:
+    ;; No format under way (<FormatTrack> = $FF), <BufferIsGcr> cleared, and the job finished with A.
+    ;; Also: FMTE10 (D1541)
+    GiveUp:
     ldy #$FF
     sty FormatTrack
     iny
@@ -2637,9 +2643,9 @@ GiveUp:
 .proc CopyOverflow
     ldy #OVERFLOW_SIZE - 1
 
-;; Copies the next byte, from the top down.
-;; Also: MOVO10 (D1541)
-Loop:
+    ;; Copies the next byte, from the top down.
+    ;; Also: MOVO10 (D1541)
+    Loop:
     lda OverflowBuffer + 256 - OVERFLOW_SIZE,y
     sta (DataPointer),y
     dey
@@ -2675,9 +2681,9 @@ Loop:
     ldx #$28                        ; 40 pages
     ldy #$00
 
-;; Counts the bytes.
-;; Also: CLER10 (D1541)
-Loop:
+    ;; Counts the bytes.
+    ;; Also: CLER10 (D1541)
+    Loop:
     bvc *                           ; waits for byte-ready, which sets V
     clv
     dey
@@ -2704,9 +2710,9 @@ Loop:
     lda #>OverflowBuffer
     sta DataPointer+1
 
-;; Takes the next four bytes, and encodes them unless they are the last.
-;; Also: FBG10 (D1541)
-NextGroup:
+    ;; Takes the next four bytes, and encodes them unless they are the last.
+    ;; Also: FBG10 (D1541)
+    NextGroup:
     ldy ByteIndex
     lda (SavedPointer),y
     sta BinaryBytes
@@ -2725,9 +2731,9 @@ NextGroup:
     jsr EncodeGroup
     jmp NextGroup
 
-;; Encodes the last four, returning through <EncodeGroup>.
-;; Also: FBG15 (D1541)
-LastGroup:
+    ;; Encodes the last four, returning through <EncodeGroup>.
+    ;; Also: FBG15 (D1541)
+    LastGroup:
     jmp EncodeGroup
 .endproc
 
@@ -2747,17 +2753,17 @@ LastGroup:
     beq CheckTimer
     jsr Serial::AtnInterrupt
 
-;; VIA 2's timer 1, its interrupt flag's bit 6, runs a pass of the controller.
-;; Also: IRQ10 (D1541)
-CheckTimer:
+    ;; VIA 2's timer 1, its interrupt flag's bit 6, runs a pass of the controller.
+    ;; Also: IRQ10 (D1541)
+    CheckTimer:
     lda Via2InterruptFlags
     asl
     bpl Restore
     jsr ScanJobs
 
-;; Restores Y, X and A, and returns from the interrupt.
-;; Also: IRQ20 (D1541)
-Restore:
+    ;; Restores Y, X and A, and returns from the interrupt.
+    ;; Also: IRQ20 (D1541)
+    Restore:
     pla
     tay
     pla

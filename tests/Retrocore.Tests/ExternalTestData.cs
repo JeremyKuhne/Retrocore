@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -30,7 +33,7 @@ internal static class ExternalTestData
 
     /// <summary>
     ///  Gets the folder that holds every external file the tests read, such as fixtures, ROM dumps and disk images:
-    ///  <c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c>.
+    ///  <c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c> (<see cref="RetrocorePlaces.Cache"/>).
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -38,14 +41,44 @@ internal static class ExternalTestData
     ///   AppData: what it or the shells it starts write there is invisible to Explorer, VS Code and other terminals.
     ///  </para>
     /// </remarks>
-    internal static string Root => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
-        ?? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
+    internal static string Root => RetrocorePlaces.Current.Cache;
+
+    /// <summary>
+    ///  Gets MAME's release, such as 289 for 0.289, from the first line of its <c>-version</c>: <c>0.289 (mame0289)</c>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A version it cannot read counts as a new release, so the test runs. A build from master between releases
+    ///   reports the last release, such as <c>0.289 (mame0289-123-gabcdef0)</c>, so it counts as that release even if
+    ///   it has later fixes.
+    ///  </para>
+    /// </remarks>
+    /// <param name="mame">MAME's executable.</param>
+    /// <returns>The release's number.</returns>
+    internal static int MameRelease(string mame)
+    {
+        ProcessStartInfo start = new(mame, "-version")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true
+        };
+
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
+        string version = process.StandardOutput.ReadLine() ?? "";
+        process.WaitForExit();
+        string release = version.Split(' ')[0].Split('.')[^1];
+        return int.TryParse(release, NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : int.MaxValue;
+    }
 
     /// <summary>
     ///  Gets the external fixture cache.
     /// </summary>
-    internal static string Cache => Environment.GetEnvironmentVariable("RETROCORE_TEST_CACHE")
-        ?? Path.Join(Root, "processor-tests");
+    internal static string Cache => Environment.GetEnvironmentVariable("RETROCORE_TEST_CACHE") ?? DefaultCache;
+
+    /// <summary>
+    ///  Gets the default processor fixture cache.
+    /// </summary>
+    internal static string DefaultCache => Path.Join(Root, "processor-tests");
 
     /// <summary>
     ///  Loads a fixture after checking its pinned Git blob hash.

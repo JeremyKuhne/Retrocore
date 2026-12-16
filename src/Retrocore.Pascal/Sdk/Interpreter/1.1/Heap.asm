@@ -10,11 +10,11 @@
 ;; Also: NEW (A2POSRM, UCSD20, WK11)
 .proc New
 
-;; The size, in words and then in bytes.
-Size = Pointer
+    ;; The size, in words and then in bytes.
+    Size = Pointer
 
-;; The pointer variable's address.
-Variable = Pointer2
+    ;; The pointer variable's address.
+    Variable = Pointer2
 
     ; Give back the directory, and pop the arguments.
     jsr FreeDirectory
@@ -54,7 +54,7 @@ Variable = Pointer2
     sbc HeapTop+1
     bcs Done
     jmp ExecutionError::ResetForOverflow
-Done:
+    Done:
     jmp Fetch::Skip2
 .endproc
 
@@ -62,8 +62,8 @@ Done:
 ;; Also: MARK (UCSD20), MRK (A2POSRM, WK11)
 .proc MarkHeap
 
-;; The pointer variable's address.
-Variable = Pointer
+    ;; The pointer variable's address.
+    Variable = Pointer
 
     ; Give back the directory, and pop the address.
     jsr FreeDirectory
@@ -87,8 +87,8 @@ Variable = Pointer
 ;; Also: RELEASE (UCSD20), RLS (A2POSRM, WK11)
 .proc ReleaseHeap
 
-;; The pointer variable's address.
-Variable = Pointer
+    ;; The pointer variable's address.
+    Variable = Pointer
 
     ; Pop the address, and move HeapTop to the variable's value.
     pla

@@ -213,7 +213,7 @@ public class DiskControllerTests
     public void IdleTicksMatchUncachedHalfClocksAcrossControlChanges(int operation)
     {
         DiskIIController controller = Controller((byte)operation);
-        DiskIIController reference = Controller((byte)operation);
+        ReferenceDiskIIController reference = ReferenceController((byte)operation);
         WozDisk disk = WozDisk.CreateBlank();
         WozDisk referenceDisk = WozDisk.CreateBlank();
         controller.Mount(drive: 1, disk);
@@ -316,15 +316,117 @@ public class DiskControllerTests
         }
     }
 
-    private static DiskIIController Controller(byte operation)
+    /// <summary>
+    ///  The Apple III's clocks, a full Tick at 1 MHz and a half clock at 2 MHz, mixed at random with accesses and
+    ///  resets: the idle fixed point both keep must leave the controller where half clocks never cached leave it.
+    /// </summary>
+    /// <param name="operation">
+    ///  The sequencer operation of every address but those with Q6 and Q7 both set, which load the latch.
+    /// </param>
+    /// <param name="alternate">
+    ///  Whether the sequencer takes turns between two states, so two half clocks come back where they began though one
+    ///  does not.
+    /// </param>
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(8, false)]
+    [DataRow(9, false)]
+    [DataRow(10, false)]
+    [DataRow(11, false)]
+    [DataRow(13, false)]
+    [DataRow(14, false)]
+    [DataRow(15, false)]
+    [DataRow(8, true)]
+    [DataRow(12, true)]
+    public void MixedFullAndHalfClocksMatchUncachedHalfClocks(int operation, bool alternate)
+    {
+        DiskIIController controller = Controller((byte)operation, alternate);
+        ReferenceDiskIIController reference = ReferenceController((byte)operation, alternate);
+        WozDisk disk = WozDisk.CreateBlank();
+        WozDisk referenceDisk = WozDisk.CreateBlank();
+        controller.Mount(drive: 1, disk);
+        reference.Mount(drive: 1, referenceDisk);
+        Random random = new(operation);
+        for (int cycle = 0; cycle < 20_000; cycle++)
+        {
+            if (random.Next(200) == 0)
+            {
+                byte offset = (byte)random.Next(16);
+                if (random.Next(2) == 0)
+                {
+                    byte value = (byte)random.Next(256);
+                    controller.Write(offset, value);
+                    reference.Write(offset, value);
+                }
+                else
+                {
+                    byte expected = reference.Read(offset, 0xA5);
+                    controller.Read(offset, 0xA5).Should().Be(expected, $"switch {offset} on cycle {cycle}");
+                }
+            }
+
+            if (random.Next(5000) == 0)
+            {
+                controller.Reset();
+                reference.Reset();
+            }
+
+            // A write protect read follows the disk's tab without an access, so no fixed point may hold across one.
+            if (random.Next(700) == 0)
+            {
+                disk.IsWriteProtected = referenceDisk.IsWriteProtected = !disk.IsWriteProtected;
+            }
+
+            if (random.Next(3) == 0)
+            {
+                controller.Tick();
+                reference.HalfTick();
+                reference.HalfTick();
+            }
+            else
+            {
+                controller.HalfTick();
+                reference.HalfTick();
+            }
+
+            controller.DataLatch.Should().Be(reference.DataLatch, $"cycle {cycle}");
+            controller.State(drive: 1).Should().Be(reference.State(drive: 1), $"cycle {cycle}");
+        }
+
+        disk.Export().Should().Equal(referenceDisk.Export());
+    }
+
+    private static ReferenceDiskIIController ReferenceController(byte operation, bool alternate = false)
     {
         byte[] boot = new byte[256];
         Array.Fill(boot, (byte)0xEA);
+        byte[] prom = Prom(operation, alternate);
+
+        ReferenceDiskIIController controller = new();
+        controller.SetFirmware(new(boot, prom));
+        return controller;
+    }
+
+    // A sequencer whose every state does the operation, but the latch's loads; alternating, each state's next flips
+    // the state's bit 4, so the states take turns.
+    private static byte[] Prom(byte operation, bool alternate)
+    {
         byte[] prom = new byte[256];
         for (int address = 0; address < prom.Length; address++)
         {
-            prom[address] = (address & 12) == 12 ? (byte)11 : operation;
+            int next = (address & 12) == 12 ? 11 : operation;
+            if (alternate) { next |= (address & 0x10) ^ 0x10; }
+            prom[address] = (byte)next;
         }
+
+        return prom;
+    }
+
+    private static DiskIIController Controller(byte operation, bool alternate = false)
+    {
+        byte[] boot = new byte[256];
+        Array.Fill(boot, (byte)0xEA);
+        byte[] prom = Prom(operation, alternate);
 
         DiskIIController controller = new();
         controller.SetFirmware(new(boot, prom));

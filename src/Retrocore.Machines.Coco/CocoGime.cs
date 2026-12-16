@@ -19,6 +19,29 @@ namespace Retrocore.Machines.Coco;
 ///   compatible video mode, the rate and the ROM/RAM map type.
 ///  </para>
 ///  <para>
+///   Each source's rising edge (<see cref="Raise"/>) pends it in <c>$FF92</c>, <c>$FF93</c> or both, as they enable
+///   it, whatever INIT0 says; INIT0's IEN and FEN only let the pending ones reach IRQ and FIRQ. Reading <c>$FF92</c>
+///   or <c>$FF93</c> returns its pending sources and clears them, and writing one clears those it no longer enables.
+///   The sources: the timer's underflow; the horizontal border as each line starts (HS rises); the vertical border
+///   a little into the first line of the bottom border; the serial input; the keyboard, as PIA 0's port A rows, seen
+///   as one line, first go low; and CART.
+///  </para>
+///  <para>
+///   The timer counts down from the 12-bit value at <c>$FF94-$FF95</c>, which a write to <c>$FF94</c> (or changing
+///   INIT1's input select) loads; <c>$FF95</c> takes effect at the next load. It counts lines (63.7 µs) or, with
+///   INIT1 bit 5, 279 ns ticks, two each time unit, from the cycle after the load. It underflows after the value
+///   plus two counts on the 1986 GIME and plus one on the 1987 GIME (<see cref="CocoGimeRevision"/>), interrupts,
+///   toggles the blink and reloads. A value of zero stops it; then changing the timer's enable in <c>$FF92</c> or
+///   <c>$FF93</c> raises its interrupt, as MAME has it.
+///  </para>
+///  <para>
+///   The slow input counts lines as they start, so the first count after a load comes at the next line's start,
+///   wherever in its line the load fell, unless the load's own cycle reaches it, and then at the line after. Tandy's
+///   service manual names that input horizontal sync ("The input clock is either 14 MHz or horizontal sync, as
+///   selected by TINS", page 12). MAME's <c>gime.cpp</c> instead times whole line lengths from the write; neither its
+///   comments nor its history cite a measurement for that phase.
+///  </para>
+///  <para>
 ///   With the MMU off, the 64 KB address space is blocks <c>$38-$3F</c>. Blocks <c>$3C-$3F</c> are ROM unless the
 ///   SAM's TY selects all RAM: the internal ROM, or the cartridge, as the ROM map says. <c>$FFE0-$FFFF</c> always
 ///   reads the internal ROM's vectors.
@@ -42,6 +65,11 @@ public sealed class CocoGime
     public const byte VerticalBorderInterrupt = 0x08;
 
     /// <summary>
+    ///  The serial input interrupt bit (EI2), for a device on the serial port to <see cref="Raise"/>.
+    /// </summary>
+    public const byte SerialInterrupt = 0x04;
+
+    /// <summary>
     ///  The keyboard interrupt bit.
     /// </summary>
     public const byte KeyboardInterrupt = 0x02;
@@ -55,12 +83,27 @@ public sealed class CocoGime
     private readonly byte[] _mmu = new byte[16];
     private readonly byte[] _palette = new byte[16];
     private int _timer;
-    private int _timerHalfUnits;
+    private bool _timerLoaded;
 
     /// <summary>
     ///  Creates a reset GIME.
     /// </summary>
-    public CocoGime() => Reset();
+    /// <param name="revision">Which GIME: the 1986 one, the default, or the 1987 one.</param>
+    public CocoGime(CocoGimeRevision revision = CocoGimeRevision.Gime1986)
+    {
+        Revision = revision;
+        Reset();
+    }
+
+    /// <summary>
+    ///  Gets which GIME this is.
+    /// </summary>
+    public CocoGimeRevision Revision { get; }
+
+    /// <summary>
+    ///  Gets the timer's count: the counts left until it underflows, or zero while it is stopped.
+    /// </summary>
+    public int TimerCount => _timer;
 
     /// <summary>
     ///  Gets the pending IRQ sources.
@@ -221,9 +264,11 @@ public sealed class CocoGime
                     case 2:
                         // Disabling a source acknowledges it, as reading does.
                         PendingIrq &= value;
+                        RaiseStoppedTimer(old, value);
                         break;
                     case 3:
                         PendingFirq &= value;
+                        RaiseStoppedTimer(old, value);
                         break;
                 }
 
@@ -249,36 +294,35 @@ public sealed class CocoGime
     }
 
     /// <summary>
-    ///  Counts the timer down: once a line at the slow input, or twice a time unit (279 ns) at the fast one.
+    ///  Counts the timer down: once a line at the slow input, or twice a time unit (279 ns) at the fast one. The
+    ///  cycle that loads the timer does not count; it starts with the next.
     /// </summary>
     /// <param name="units">Time units.</param>
     /// <param name="lineStarted">Whether a scanline started.</param>
     internal void Tick(int units, bool lineStarted)
     {
-        if (_timer == 0) { return; }
-        int ticks;
-        if ((_registers[1] & 0x20) != 0)
+        if (_timerLoaded)
         {
-            ticks = units * 2;
-        }
-        else
-        {
-            ticks = lineStarted ? 1 : 0;
+            _timerLoaded = false;
+            return;
         }
 
-        _timerHalfUnits += ticks;
-        while (_timerHalfUnits > 0 && _timer > 0)
+        if (_timer == 0) { return; }
+        int ticks = (_registers[1] & 0x20) != 0 ? units * 2 : lineStarted ? 1 : 0;
+        while (ticks > 0 && _timer > 0)
         {
-            _timerHalfUnits--;
-            if (--_timer == 0)
+            // The count runs on from the reload, so a fast timer's underflows keep their spacing within a cycle.
+            int step = Math.Min(ticks, _timer);
+            ticks -= step;
+            _timer -= step;
+            if (_timer == 0)
             {
                 Raise(TimerInterrupt);
                 Blink = !Blink;
                 ResetTimer();
+                _timerLoaded = false;
             }
         }
-
-        _timerHalfUnits = 0;
     }
 
     /// <summary>
@@ -302,14 +346,22 @@ public sealed class CocoGime
         PendingIrq = 0;
         PendingFirq = 0;
         _timer = 0;
-        _timerHalfUnits = 0;
+        _timerLoaded = false;
         Blink = false;
     }
 
-    // The 1987 GIME reloads the timer with its value plus one; zero stops it.
+    // Loads the timer from $FF94-$FF95: the 1986 GIME counts the value plus two, the 1987 GIME the value plus one;
+    // zero stops it. The count starts after this cycle.
     private void ResetTimer()
     {
         int value = ((_registers[4] & 0x0F) << 8) | _registers[5];
-        _timer = value == 0 ? 0 : value + 1;
+        _timer = value == 0 ? 0 : value + (Revision == CocoGimeRevision.Gime1986 ? 2 : 1);
+        _timerLoaded = true;
+    }
+
+    // A stopped timer holds its output, so changing its enable raises its interrupt (MAME's gime.cpp).
+    private void RaiseStoppedTimer(byte old, byte value)
+    {
+        if (_timer == 0 && ((old ^ value) & TimerInterrupt) != 0) { Raise(TimerInterrupt); }
     }
 }

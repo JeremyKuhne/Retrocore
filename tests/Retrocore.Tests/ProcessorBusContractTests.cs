@@ -9,7 +9,7 @@ using Retrocore.Cpu.Z80;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Tests the contracts every processor keeps with its bus: which processors honor <see cref="IOpcodeFetchBus"/>,
+///  Tests the contracts every processor keeps with its bus: which processors honor <see cref="IOpcodeFetchBus{TAddress, TData}"/>,
 ///  and that a class bus cannot be replaced behind the machine's back.
 /// </summary>
 [TestClass]
@@ -29,8 +29,8 @@ public class ProcessorBusContractTests
     }
 
     /// <summary>
-    ///  Verifies the 6502 rejects a struct bus that implements <see cref="IOpcodeFetchBus"/>, which it cannot tell
-    ///  of its fetches, instead of silently reading them through <see cref="IProcessorBus.Read"/>.
+    ///  Verifies the 6502 rejects a struct bus that implements <see cref="IOpcodeFetchBus{TAddress, TData}"/>, which it cannot tell
+    ///  of its fetches, instead of silently reading them through <see cref="IBus{TAddress, TData}.Read"/>.
     /// </summary>
     [TestMethod]
     public void M6502RejectsAStructOpcodeFetchBus()
@@ -40,7 +40,7 @@ public class ProcessorBusContractTests
     }
 
     /// <summary>
-    ///  Verifies the processors that do not call <see cref="IOpcodeFetchBus.ReadOpcode"/> reject a bus that expects
+    ///  Verifies the processors that do not call <see cref="IOpcodeFetchBus{TAddress, TData}.ReadOpcode"/> reject a bus that expects
     ///  them to.
     /// </summary>
     [TestMethod]
@@ -60,8 +60,8 @@ public class ProcessorBusContractTests
     [TestMethod]
     public void RestoreBusRejectsAClassBus()
     {
-        RecordingBus bus = new();
-        Processor<RecordingBus> m6502 = new(bus);
+        RecordingBus<ushort, byte> bus = new();
+        Processor<RecordingBus<ushort, byte>> m6502 = new(bus);
         Action restore6502 = () => m6502.RestoreBus(new());
         restore6502.Should().Throw<InvalidOperationException>();
         m6502.Bus.Should().BeSameAs(bus);

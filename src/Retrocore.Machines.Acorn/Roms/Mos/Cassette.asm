@@ -1012,7 +1012,7 @@ FIND_BLOCK:
     pha
     sta CFS_SEARCH_BLOCK+1
     jsr PRINT_CFS_MESSAGE
-    .byte "Searching", $0D, 0
+    .byte "Searching", Ascii::CR, 0
     lda #$FF
     jsr SEARCH
     pla

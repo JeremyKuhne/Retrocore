@@ -47,7 +47,14 @@ public readonly record struct IsaEncoding(
     ///  Gets the address a jump or call goes to that its opcode implies without an operand, such as the 8085's
     ///  <c>RSTV</c> to <c>$40</c>, or <see langword="null"/>.
     /// </summary>
-    public ushort? FixedTarget { get; init; }
+    public uint? FixedTarget { get; init; }
+
+    /// <summary>
+    ///  Gets the bits of <see cref="Opcode"/> that the encoding fixes, laid out as it is: every bit of the opcode
+    ///  bytes, except bits 3-5 of the last byte when the form holds a field there, as the Z80's <c>BIT</c> does,
+    ///  and the bits a bit pattern holds operand fields in, as the 68000's do.
+    /// </summary>
+    public uint OpcodeMask { get; init; }
 
     /// <summary>
     ///  Gets the number of opcode bytes before the operand bytes.

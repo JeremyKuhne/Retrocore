@@ -38,7 +38,20 @@ internal sealed class DesktopApp(MachineSession session, DesktopSettings setting
         {
             MainWindow window = new(session, settings);
             desktop.MainWindow = window;
-            session.Start();
+
+            // A machine whose last session did not end cleanly waits, off, for the person to decide about what it kept.
+            if (session.Crashed is null)
+            {
+                session.Start();
+            }
+            else
+            {
+                window.OfferRecovery();
+            }
+
+            // The machines set aside for another, with what their journals keep.
+            window.OfferSetAside();
+
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }
         }

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
@@ -12,8 +14,8 @@ internal sealed partial class DebugSession
     // there starts the next. An interrupt taken there keeps the boundary and its marks, and returning to it restores
     // them, so what was met is not met again, while what was not, such as a breakpoint set in the handler, still is.
     private long _boundaryTokens;
-    private (long Token, ushort Address) _machineBoundary;
-    private (long Token, ushort Address) _coprocessorBoundary;
+    private (long Token, uint Address) _machineBoundary;
+    private (long Token, uint Address) _coprocessorBoundary;
     private long _trapToken;
     private long _basicToken;
     private long _pascalToken;
@@ -28,14 +30,14 @@ internal sealed partial class DebugSession
     // returning lands that much higher. Farther above, the CPU is on another stack, as a handler's own.
     private const int UnwoundStack = 0x20;
 
-    private ref (long Token, ushort Address) BoundaryOf(IDebugTarget cpu)
+    private ref (long Token, uint Address) BoundaryOf(IDebugTarget cpu)
     {
         if (IsMachineCpu(cpu)) { return ref _machineBoundary; }
         return ref _coprocessorBoundary;
     }
 
     // Passes the boundary a continue or step starts at: its breakpoints and BASIC's and Pascal's stops are met there.
-    private void PassBoundary(IDebugTarget cpu, ushort address)
+    private void PassBoundary(IDebugTarget cpu, uint address)
     {
         long here = BoundaryToken(cpu, address);
         foreach (BreakpointSite site in _breakpoints.GetValueOrDefault(address) ?? s_noSites)
@@ -69,9 +71,9 @@ internal sealed partial class DebugSession
     /// <param name="cpu">The CPU, between instructions.</param>
     /// <param name="address">Its program counter.</param>
     /// <returns>The token.</returns>
-    private long BoundaryToken(IDebugTarget cpu, ushort address)
+    private long BoundaryToken(IDebugTarget cpu, uint address)
     {
-        ref (long Token, ushort Address) boundary = ref BoundaryOf(cpu);
+        ref (long Token, uint Address) boundary = ref BoundaryOf(cpu);
         if (boundary.Token != 0 && boundary.Address == address) { return boundary.Token; }
 
         boundary.Address = address;
@@ -110,9 +112,9 @@ internal sealed partial class DebugSession
     /// <param name="stack">The stack pointer at the boundary.</param>
     /// <param name="interrupt">Whether it leaves for an interrupt's response.</param>
     /// <param name="met">Whether the boundary is one an interrupt returned to, or null to find out.</param>
-    private void LeaveFor(IDebugTarget cpu, ushort address, int stack, bool interrupt, bool? met)
+    private void LeaveFor(IDebugTarget cpu, uint address, int stack, bool interrupt, bool? met)
     {
-        ref (long Token, ushort Address) boundary = ref BoundaryOf(cpu);
+        ref (long Token, uint Address) boundary = ref BoundaryOf(cpu);
         long token = boundary.Address == address ? boundary.Token : 0;
         boundary.Token = 0;
         int index = met == false || _metBoundaries.Count == 0 ? -1 : FindMet(cpu, address);
@@ -153,7 +155,7 @@ internal sealed partial class DebugSession
     /// <param name="cpu">The CPU, between instructions.</param>
     /// <param name="address">Its program counter.</param>
     /// <returns>The boundary's index, or -1 when the CPU is not back at one: inside a handler, or elsewhere.</returns>
-    private int FindMet(IDebugTarget cpu, ushort address)
+    private int FindMet(IDebugTarget cpu, uint address)
     {
         int? stack = null;
         for (int index = _metBoundaries.Count - 1; index >= 0; index--)

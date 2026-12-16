@@ -69,7 +69,7 @@ public class Trs80CassetteTests
 
         Trs80Machine machine = new(configuration, new(rom, font));
         machine.Bus.Cassette.CellCycles.Should().Be(7096);
-        machine.Bus.Area(0x1000).Should().Be(Trs80MemoryArea.Unmapped);
+        machine.Bus.Area(0x1000).Should().Be(Trs80MemoryArea.None);
     }
 
     // A clock pulse, then for a 1 a data pulse half a cell later: output positive, then negative, then zero.

@@ -29,9 +29,9 @@
     jsr PushGoSubEntry
     jsr RestoreTextPointer                  ; back to the number, for GOTO
 
-;; Goes to the line whose number is at <TextPointer>, returning to <NextStatement> to run it.
-;; Also: RUNC2 (BB13)
-Transfer:
+    ;; Goes to the line whose number is at <TextPointer>, returning to <NextStatement> to run it.
+    ;; Also: RUNC2 (BB13)
+    Transfer:
     jsr GetCurrentCharacter
     jsr Statements::GoTo
     rts
@@ -55,14 +55,14 @@ Transfer:
     jsr GetCurrentCharacter
     bne PushGoSubEntry::Done
 
-;; Finds the line numbered <LineNumber> and points <TextPointer> at the zero before its link.
-;;
-;; A line after the current one is looked for from the next line on; any other, from the program's start (always, in
-;; a direct line, whose <CurrentLine> is $FFxx).
-;; In: LineNumber = the line number, TextPointer = in the current line
-;; Uses: A, X, Y, SourceStart
-;; Also: GOTOB (BB13)
-ToLineNumber:
+    ;; Finds the line numbered <LineNumber> and points <TextPointer> at the zero before its link.
+    ;;
+    ;; A line after the current one is looked for from the next line on; any other, from the program's start (always, in
+    ;; a direct line, whose <CurrentLine> is $FFxx).
+    ;; In: LineNumber = the line number, TextPointer = in the current line
+    ;; Uses: A, X, Y, SourceStart
+    ;; Also: GOTOB (BB13)
+    ToLineNumber:
     jsr FindLineEnd                         ; Y = the end of the line
     lda CurrentLine
     cmp LineNumber
@@ -83,16 +83,16 @@ ToLineNumber:
     bne Search
     bcs Search                              ; never reached
 
-;; Searches from the program's first line.
-;; Also: LUK4IT (BB13)
-SearchFromStart:
+    ;; Searches from the program's first line.
+    ;; Also: LUK4IT (BB13)
+    SearchFromStart:
     lda ProgramStart
     ldx ProgramStart+1
     ldy ProgramStartXByte
 
-;; Searches from the line at A, X, Y (low, high, bank), then points <TextPointer> one byte before the line found.
-;; Also: LUKALL (BB13)
-Search:
+    ;; Searches from the line at A, X, Y (low, high, bank), then points <TextPointer> one byte before the line found.
+    ;; Also: LUKALL (BB13)
+    Search:
     jsr FindLine::FromLine
     bcc Statements::Return::UndefinedStatement ; no such line
     lda SourceStart
@@ -107,9 +107,9 @@ Search:
     sbc #0
     sta TextPointerXByte
 
-;; Returns, for the statements here.
-;; Also: GORTS (BB13)
-Done:
+    ;; Returns, for the statements here.
+    ;; Also: GORTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -128,7 +128,7 @@ Done:
 ;; In: Y = the statement's index in <StatementTable>, times two, zero = set for a terminator
 ;; Errors: RETURN WITHOUT GOSUB when no `GOSUB` entry is under the `FOR` entries
 ;; Entry:
-;;   UndefinedStatement = ends the statement with UNDEF'D STATEMENT; <Statements::GoTo> branches here
+;;   UndefinedStatement = ends the statement with `UNDEF'D STATEMENT`; <Statements::GoTo> branches here
 ;; See: <Statements::GoSub>, <PushGoSubEntry>, <FindForFrame>
 ;; Also: RETURN (BB13)
 .proc Return
@@ -141,17 +141,17 @@ Done:
     ldx #ERROR_RETURN_WITHOUT_GOSUB
     .byte $2C                               ; BIT absolute skips the next LDX
 
-;; Ends the statement with UNDEF'D STATEMENT.
-;; Also: USERR (BB13)
-UndefinedStatement:
+    ;; Ends the statement with `UNDEF'D STATEMENT`.
+    ;; Also: USERR (BB13)
+    UndefinedStatement:
     ldx #ERROR_UNDEFINED_STATEMENT
     jmp ReportError
 
-;; Takes the entry off: the stack is cut to it, which drops <NextStatement>'s return address and the `FOR` entries, and
-;; `RETURN`'s <CurrentLine> and <TextPointer> come from it.
-;; In: X = the entry's place on the stack
-;; Also: RETU1 (BB13)
-RestoreCaller:
+    ;; Takes the entry off: the stack is cut to it, which drops <NextStatement>'s return address and the `FOR` entries,
+    ;; and `RETURN`'s <CurrentLine> and <TextPointer> come from it.
+    ;; In: X = the entry's place on the stack
+    ;; Also: RETU1 (BB13)
+    RestoreCaller:
     txs
     pla                                     ; TOKEN_GOSUB
     pla                                     ; the line number's low byte
@@ -209,14 +209,14 @@ RestoreCaller:
     sty TextPointerXByte
     sta TextPointer+1
 
-;; Returns, for the skips; a statement returns from here to <NextStatement>.
-;; Also: REMRTS (BB13)
-Done:
+    ;; Returns, for the skips; a statement returns from here to <NextStatement>.
+    ;; Also: REMRTS (BB13)
+    Done:
     rts
 
-;; Ends the statement with a syntax error.
-;; Also: SNERR2 (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: SNERR2 (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -259,17 +259,17 @@ ToSyntaxError:
     ldy #0
     sty EndDelimiter
 
-;; Swaps the end characters, at the start and at each quote.
-;; Also: EXCHQT (BB13)
-SwapDelimiters:
+    ;; Swaps the end characters, at the start and at each quote.
+    ;; Also: EXCHQT (BB13)
+    SwapDelimiters:
     lda EndDelimiter
     ldx Delimiter
     sta Delimiter
     stx EndDelimiter
 
-;; Scans for a zero or <EndDelimiter>, swapping at each quote.
-;; Also: REMER (BB13)
-NextCharacter:
+    ;; Scans for a zero or <EndDelimiter>, swapping at each quote.
+    ;; Also: REMER (BB13)
+    NextCharacter:
     lda (TextPointer),y
     beq AdvanceTextPointer::Done
     cmp EndDelimiter
@@ -316,23 +316,23 @@ NextCharacter:
     bne ReadIndex
     jmp OnEof
 
-;; Reads n and the `GOTO` or `GOSUB` after it.
-;; Also: ONGOTO2 (BB13)
-ReadIndex:
+    ;; Reads n and the `GOTO` or `GOSUB` after it.
+    ;; Also: ONGOTO2 (BB13)
+    ReadIndex:
     jsr EvaluateByte                        ; n into FacMantissa4
     pha                                     ; the token after it
     cmp #TOKEN_GOSUB
     beq NextEntry
 
-;; Ends the statement with a syntax error unless A is `GOTO`'s token.
-;; Also: SNERR3 (BB13)
-RequireGoto:
+    ;; Ends the statement with a syntax error unless A is `GOTO`'s token.
+    ;; Also: SNERR3 (BB13)
+    RequireGoto:
     cmp #TOKEN_GOTO
     bne AdvanceTextPointer::ToSyntaxError
 
-;; Counts n down, passing a line number for each step; at zero, goes to the line that follows.
-;; Also: ONGLOP (BB13)
-NextEntry:
+    ;; Counts n down, passing a line number for each step; at zero, goes to the line that follows.
+    ;; Also: ONGLOP (BB13)
+    NextEntry:
     dec FacMantissa4
     bne SkipEntry
     pla
@@ -345,35 +345,35 @@ NextEntry:
     jsr GoToEntry
     rts
 
-;; Reads the line number after <TextPointer> and goes to it through <Statements::GoTo::ToLineNumber>.
-;; Also: DOONGT (BB13)
-GoToEntry:
+    ;; Reads the line number after <TextPointer> and goes to it through <Statements::GoTo::ToLineNumber>.
+    ;; Also: DOONGT (BB13)
+    GoToEntry:
     jsr GetNextCharacter                    ; the token or the comma
     jsr ReadLineNumber
     jmp Statements::GoTo::ToLineNumber
 
-;; Passes a line number of the list, and goes on at a comma; at the list's end, `ON` does nothing.
-;; Also: ONGLP1 (BB13)
-SkipEntry:
+    ;; Passes a line number of the list, and goes on at a comma; at the list's end, `ON` does nothing.
+    ;; Also: ONGLP1 (BB13)
+    SkipEntry:
     jsr GetNextCharacter
     jsr ReadLineNumber
     cmp #','
     beq NextEntry
     pla
 
-;; Returns, for `ON` and <ReadLineNumber>.
-;; Also: ONGRTS (BB13)
-Done:
+    ;; Returns, for `ON` and <ReadLineNumber>.
+    ;; Also: ONGRTS (BB13)
+    Done:
     rts
 
-;; `ON ERR`.
-;; Also: GOERR (BB13)
-ToOnError:
+    ;; `ON ERR`.
+    ;; Also: GOERR (BB13)
+    ToOnError:
     jmp OnErr
 
-;; `ON KBD`.
-;; Also: GOKBD (BB13)
-ToOnKeyboard:
+    ;; `ON KBD`.
+    ;; Also: GOKBD (BB13)
+    ToOnKeyboard:
     jmp OnKbd
 .endproc
 
@@ -400,9 +400,9 @@ ToOnKeyboard:
     stx LineNumber
     stx LineNumber+1
 
-;; Adds a digit to <LineNumber>, unless the character is not a digit.
-;; Also: MORLIN (BB13)
-NextDigit:
+    ;; Adds a digit to <LineNumber>, unless the character is not a digit.
+    ;; Also: MORLIN (BB13)
+    NextDigit:
     bcs Statements::On::Done
     sbc #'0'-1                              ; carry is clear
     sta Delimiter
@@ -428,14 +428,14 @@ NextDigit:
     bcc NextCharacter
     inc LineNumber+1
 
-;; Reads the next character.
-;; Also: NXTLGC (BB13)
-NextCharacter:
+    ;; Reads the next character.
+    ;; Also: NXTLGC (BB13)
+    NextCharacter:
     jsr GetNextCharacter
     jmp NextDigit
 
-;; The high byte of 6400: a line number of 6400 or more, times ten, passes 63999.
-TENTH_LIMIT_HIGH = 25
+    ;; The high byte of 6400: a line number of 6400 or more, times ten, passes 63999.
+    TENTH_LIMIT_HIGH = 25
 .endproc
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -476,10 +476,10 @@ TENTH_LIMIT_HIGH = 25
     lda ArrayElementFound
     pha
 
-;; Assigns by the value's type: a string through <AssignString>, a long integer through <StoreLongInteger>, a real or
-;; an integer through <StoreNumber>, taking <ArrayElementFound> and <IntegerType> back off the stack.
-;; Also: LETP3 (BB13)
-ByType:
+    ;; Assigns by the value's type: a string through <AssignString>, a long integer through <StoreLongInteger>, a real
+    ;; or an integer through <StoreNumber>, taking <ArrayElementFound> and <IntegerType> back off the stack.
+    ;; Also: LETP3 (BB13)
+    ByType:
     pla
     sta ArrayElementFound
     bit ValueType
@@ -506,9 +506,9 @@ ByType:
     sta (AssignedVariable),y
     rts
 
-;; Stores the <Fac> as a real, through <Float::StoreFacInVariable>.
-;; Also: COPFLT (BB13)
-ToPackFac:
+    ;; Stores the <Fac> as a real, through <Float::StoreFacInVariable>.
+    ;; Also: COPFLT (BB13)
+    ToPackFac:
     jmp Float::StoreFacInVariable
 .endproc
 
@@ -568,16 +568,16 @@ ToPackFac:
     ldx FacMantissa3XByte
     jmp StoreDescriptor
 
-;; Copies a variable's string to new room, making the copy a temporary.
-;; Also: COPY (BB13)
-CopyCharacters:
+    ;; Copies a variable's string to new room, making the copy a temporary.
+    ;; Also: COPY (BB13)
+    CopyCharacters:
     ldy #0
     lda (FacMantissa3),y                    ; the length
     jsr Strings::AllocateForFac
 
-;; Moves the string into the room and makes its temporary descriptor.
-;; Also: COPY_M (BB13)
-MoveCharacters:
+    ;; Moves the string into the room and makes its temporary descriptor.
+    ;; Also: COPY_M (BB13)
+    MoveCharacters:
     lda DescriptorPointer
     ldy DescriptorPointer+1
     ldx DescriptorPointerXByte
@@ -590,10 +590,10 @@ MoveCharacters:
     ldy FacMantissa3+1
     ldx FacMantissa3XByte
 
-;; Frees the temporary descriptor (not its string) and the variable's old string, then copies the descriptor in.
-;; In: A, Y, X = the descriptor (low, high, bank)
-;; Also: COPY_C (BB13)
-StoreDescriptor:
+    ;; Frees the temporary descriptor (not its string) and the variable's old string, then copies the descriptor in.
+    ;; In: A, Y, X = the descriptor (low, high, bank)
+    ;; Also: COPY_C (BB13)
+    StoreDescriptor:
     sta DescriptorPointer
     stx DescriptorPointerXByte
     sty DescriptorPointer+1
@@ -605,9 +605,9 @@ StoreDescriptor:
     jsr Strings::FreeSpace
     ldy #DESCRIPTOR_SIZE-1
 
-;; Copies the descriptor's three bytes into the variable.
-;; Also: COPY_S (BB13)
-CopyDescriptor:
+    ;; Copies the descriptor's three bytes into the variable.
+    ;; Also: COPY_S (BB13)
+    CopyDescriptor:
     lda (DescriptorPointer),y
     sta (AssignedVariable),y
     dey
@@ -615,9 +615,9 @@ CopyDescriptor:
     tax                                     ; the length
     beq Done                                ; empty: no back pointer
 
-;; Points the string's information bytes back at its variable.
-;; Also: FIXBAK (BB13)
-SetBackPointer:
+    ;; Points the string's information bytes back at its variable.
+    ;; Also: FIXBAK (BB13)
+    SetBackPointer:
     jsr Variables::VariableOffset
     lda AssignedVariable+1
     ldy AssignedVariableXByte
@@ -634,15 +634,15 @@ SetBackPointer:
     lda #STRING_TYPE_SIMPLE_VARIABLE
     .byte $2C                               ; BIT absolute skips the LDA
 
-;; Takes an array element's type.
-ArrayElement:
+    ;; Takes an array element's type.
+    ArrayElement:
     lda #STRING_TYPE_ARRAY_ELEMENT
     dey
     sta (DestinationEnd),y
 
-;; Returns, for `LET`.
-;; Also: LETRTS (BB13)
-Done:
+    ;; Returns, for `LET`.
+    ;; Also: LETRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -665,9 +665,9 @@ Done:
     ldx ArrayElementFound
     bpl Simple
 
-;; Takes <AssignedVariable> as an array element's.
-;; Also: RELPTR2 (BB13)
-ArrayElement:
+    ;; Takes <AssignedVariable> as an array element's.
+    ;; Also: RELPTR2 (BB13)
+    ArrayElement:
     lda ArraysStart
     sec
     sbc AssignedVariable
@@ -683,19 +683,19 @@ ArrayElement:
     bcc Done                                ; a borrow, as there should be
     jmp ReportOutOfMemory
 
-;; Makes a simple variable's offset.
-;; Also: ISSIMP (BB13)
-Simple:
+    ;; Makes a simple variable's offset.
+    ;; Also: ISSIMP (BB13)
+    Simple:
     jsr Variables::SimpleVariableOffset
 
-;; Returns.
-;; Also: GOTRELA (BB13)
-Done:
+    ;; Returns.
+    ;; Also: GOTRELA (BB13)
+    Done:
     rts
 
-;; Ends the statement with the VARIABLE error.
-;; Also: VAERR (BB13)
-VariableError:
+    ;; Ends the statement with the VARIABLE error.
+    ;; Also: VAERR (BB13)
+    VariableError:
     ldx #ERROR_VARIABLE
     jmp ReportError
 .endproc
@@ -735,10 +735,10 @@ VariableError:
 .proc PrintList
     beq PrintNewline
 
-;; Prints the rest of the list after a comma, a semicolon, `TAB(` or `SPC(`, where a terminator ends the line without
-;; a RETURN.
-;; Also: PRINTC (BB13)
-Item:
+    ;; Prints the rest of the list after a comma, a semicolon, `TAB(` or `SPC(`, where a terminator ends the line
+    ;; without a RETURN.
+    ;; Also: PRINTC (BB13)
+    Item:
     beq PrintNewline::Return
     lda #TOKEN_TAB
     jsr MatchTwoByteToken
@@ -753,8 +753,8 @@ Item:
     bne Value
     jmp PrintSpaces::ContinuePrint
 
-;; Evaluates and prints a value of any type.
-Value:
+    ;; Evaluates and prints a value of any type.
+    Value:
     lda #VALUE_TYPE_ANY
     sta ValueType
     jsr EvaluateExpression
@@ -772,9 +772,9 @@ Value:
     jsr Output::WriteString
     beq Statements::PrintNextItem           ; always
 
-;; Prints a real, through <Float::FormatFac>'s text.
-;; Also: ISBIN (BB13)
-Real:
+    ;; Prints a real, through <Float::FormatFac>'s text.
+    ;; Also: ISBIN (BB13)
+    Real:
     jsr Float::FormatFac
     jsr Strings::FromText
     jmp Statements::PrintStringItem
@@ -799,23 +799,23 @@ Real:
     lda FileControlBlocks+FileControlBlock::REFERENCE_NUMBER,y ; the reference number: bit 7 set for a device
     bpl ResetColumn                         ; a disk file: no line feed
 
-;; Prints the line feed.
-;; Also: DOLF (BB13)
-LineFeed:
+    ;; Prints the line feed.
+    ;; Also: DOLF (BB13)
+    LineFeed:
     lda #CHARACTER_LINE_FEED
     jsr PrintCharacter
 
-;; Sets the column back to 0 and takes X and Y back.
-;; Also: DOLFRT (BB13)
-ResetColumn:
+    ;; Sets the column back to 0 and takes X and Y back.
+    ;; Also: DOLFRT (BB13)
+    ResetColumn:
     ldx #0
     stx TerminalPosition
     ldx Temporary
     ldy KeptY
 
-;; Returns, for `PRINT`.
-;; Also: PRTRTS (BB13)
-Return:
+    ;; Returns, for `PRINT`.
+    ;; Also: PRTRTS (BB13)
+    Return:
     rts
 .endproc
 
@@ -846,8 +846,8 @@ Return:
     tax
     jmp PrintSpaces::One
 
-;; The width of the zones a comma moves between.
-COMMA_ZONE = 16
+    ;; The width of the zones a comma moves between.
+    COMMA_ZONE = 16
 .endproc
 
 ;; Does `TAB(n)`, which moves to column n (1 first) when the output is short of it, or `SPC(n)`, which prints n spaces.
@@ -866,8 +866,8 @@ COMMA_ZONE = 16
     bne NotZero
     jmp Statements::ToIllegalQuantity
 
-;; Works out the spaces to the column.
-NotZero:
+    ;; Works out the spaces to the column.
+    NotZero:
     dex
     txa
     sbc TerminalPosition
@@ -885,21 +885,21 @@ NotZero:
 .proc PrintSpaces
     inx
 
-;; Counts the spaces down.
-;; Also: XSPAC2 (BB13)
-Next:
+    ;; Counts the spaces down.
+    ;; Also: XSPAC2 (BB13)
+    Next:
     dex
     bne One
 
-;; Goes on with the list after its separator.
-;; Also: NOTABR (BB13)
-ContinuePrint:
+    ;; Goes on with the list after its separator.
+    ;; Also: NOTABR (BB13)
+    ContinuePrint:
     jsr GetNextCharacter
     jmp Statements::PrintList::Item
 
-;; Prints a space and counts it.
-;; Also: XSPAC1 (BB13)
-One:
+    ;; Prints a space and counts it.
+    ;; Also: XSPAC1 (BB13)
+    One:
     jsr PrintSpace
     bne Next
 .endproc
@@ -949,9 +949,9 @@ One:
     sta Console::WriteParameters+1
     pla
 
-;; Counts the characters into <TerminalPosition> and makes the `WRITE`.
-;; Also: GOOUT (BB13)
-Write:
+    ;; Counts the characters into <TerminalPosition> and makes the `WRITE`.
+    ;; Also: GOOUT (BB13)
+    Write:
     clc
     adc TerminalPosition
     sta TerminalPosition
@@ -965,9 +965,9 @@ Write:
     sty Console::WriteParameters+1          ; the console's reference number back
     bne PrintCharacter::WriteError
 
-;; Frees the string, if it was one.
-;; Also: STRPR4 (BB13)
-Finish:
+    ;; Frees the string, if it was one.
+    ;; Also: STRPR4 (BB13)
+    Finish:
     jmp Output::FreePrintedString
 .endproc
 
@@ -1030,18 +1030,18 @@ Finish:
     lda Console::Character
     rts
 
-;; Ends the statement with the `WRITE`'s error.
-;; Also: OTDOER (BB13)
-WriteError:
+    ;; Ends the statement with the `WRITE`'s error.
+    ;; Also: OTDOER (BB13)
+    WriteError:
     jmp ReportSosError
 
-;; Prints the character on the console.
-;; Also: OUTLOC (BB13)
-Send:
+    ;; Prints the character on the console.
+    ;; Also: OUTLOC (BB13)
+    Send:
     jmp WriteConsoleCharacter
 
-;; The count of SOS `WRITE`'s parameters, the first byte of its parameter list.
-WRITE_PARAMETER_COUNT = 3
+    ;; The count of SOS `WRITE`'s parameters, the first byte of its parameter list.
+    WRITE_PARAMETER_COUNT = 3
 .endproc
 
 .scope Statements continued
@@ -1066,33 +1066,33 @@ WRITE_PARAMETER_COUNT = 3
     bne CheckUsing
     jsr CheckCharacter
 
-;; Takes `PRINT USING`, or the plain list.
-;; Also: GPRNT (BB13)
-CheckUsing:
+    ;; Takes `PRINT USING`, or the plain list.
+    ;; Also: GPRNT (BB13)
+    CheckUsing:
     lda #TOKEN_USING
     jsr MatchTwoByteToken
     bne List
     jsr PrintUsing::Statement
     rts
 
-;; Prints the list.
-;; Also: GPR3 (BB13)
-List:
+    ;; Prints the list.
+    ;; Also: GPR3 (BB13)
+    List:
     jsr GetCurrentCharacter
     jmp Statements::PrintList
 
-;; Reads the cursor's column into <TerminalPosition> when the output goes to the console.
-;; Also: GPRNT2 (BB13)
-ReadColumn:
+    ;; Reads the cursor's column into <TerminalPosition> when the output goes to the console.
+    ;; Also: GPRNT2 (BB13)
+    ReadColumn:
     bit OutputFileNumber
     bpl ToCheckUsing                        ; to a file: leave TerminalPosition
     jsr ReadCursorPosition
     lda Console::CursorColumn
     sta TerminalPosition
 
-;; Goes on with `PRINT USING` or the list.
-;; Also: GPR4 (BB13)
-ToCheckUsing:
+    ;; Goes on with `PRINT USING` or the list.
+    ;; Also: GPR4 (BB13)
+    ToCheckUsing:
     jmp CheckUsing
 .endproc
 
@@ -1111,9 +1111,9 @@ ToCheckUsing:
     stx Pointer1XByte
     ldy #$FF
 
-;; Counts to the zero.
-;; Also: STRLUP (BB13)
-Count:
+    ;; Counts to the zero.
+    ;; Also: STRLUP (BB13)
+    Count:
     iny
     lda (Pointer1),y
     bne Count
@@ -1157,13 +1157,13 @@ Count:
     beq Wrap
     bcs Print                               ; room left
 
-;; Ends the output line, to go on at the margin.
-Wrap:
+    ;; Ends the output line, to go on at the margin.
+    Wrap:
     jsr PrintNewline
 
-;; Prints spaces up to the margin.
-;; Also: TSTTAB (BB13)
-Indent:
+    ;; Prints spaces up to the margin.
+    ;; Also: TSTTAB (BB13)
+    Indent:
     jsr PrintSpace
     lda MoveDistance+1
     cmp TerminalPosition
@@ -1172,9 +1172,9 @@ Indent:
     bcc Print
     jmp Statements::Del::ReportRange
 
-;; Prints the character.
-;; Also: ROUTDONE (BB13)
-Print:
+    ;; Prints the character.
+    ;; Also: ROUTDONE (BB13)
+    Print:
     pla
     jmp PrintCharacter
 .endproc

@@ -4,11 +4,12 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
 using Retrocore.Media.Altair;
 using NativeAssembler = Retrocore.Assembler.Assembler;
+using static Retrocore.Machines.Altair.AltairTerminal;
 
 namespace Retrocore.Tests;
 
@@ -138,7 +139,7 @@ public class AltairMachineTests
             """);
 
         machine.Run(2000);
-        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.IsWaiting.Should().BeFalse();
         machine.Terminal.Type((byte)'K');
         RunToHalt(machine);
         machine.Bus.Peek(0x2000).Should().Be((byte)'K');
@@ -280,6 +281,8 @@ public class AltairMachineTests
         AltairTerminal terminal = machine.Terminal;
         terminal.Width.Should().Be(640);
         terminal.Height.Should().Be(240);
+        terminal.Width.Should().Be(Columns * PixelsPerCharacter);
+        terminal.Height.Should().Be(Rows * LinesPerRow);
         terminal.Print((byte)'I');
         byte[] pixels = new byte[terminal.Width * terminal.Height * 4];
         terminal.Render(pixels, scanned: false);
@@ -288,6 +291,22 @@ public class AltairMachineTests
         pixels[2 * 4].Should().Be(0xFF);
         pixels[1 * 4].Should().Be(0x00);
         pixels[(8 + 1) * 4].Should().Be(0xFF, "the cursor's cell is inverted");
+    }
+
+    /// <summary>
+    ///  The shared terminal counts frames using the attached machine's clock.
+    /// </summary>
+    [TestMethod]
+    public void SerialTerminalCountsFramesAtTheConfiguredRate()
+    {
+        SerialTerminal terminal = new(new Acia6850(), cyclesPerFrame: 3);
+        terminal.Tick();
+        terminal.Tick();
+        terminal.Frames.Should().Be(0);
+        terminal.CycleInFrame.Should().Be(2);
+        terminal.Tick();
+        terminal.Frames.Should().Be(1);
+        terminal.CycleInFrame.Should().Be(0);
     }
 
     /// <summary>
@@ -531,8 +550,8 @@ public class AltairMachineTests
     // written is still in the ACIA's shift register for a character time.
     private static void RunToHalt(AltairMachine machine)
     {
-        for (int cycle = 0; cycle < 2_000_000 && !machine.Processor.IsHalted; cycle++) { machine.StepCycle(); }
-        machine.Processor.IsHalted.Should().BeTrue("the program reached its HLT");
+        for (int cycle = 0; cycle < 2_000_000 && !machine.Processor.IsWaiting; cycle++) { machine.StepCycle(); }
+        machine.Processor.IsWaiting.Should().BeTrue("the program reached its HLT");
         machine.Run((ulong)(2 * AltairTiming.CyclesPerCharacter(machine.Configuration.BaudRate)));
     }
 }

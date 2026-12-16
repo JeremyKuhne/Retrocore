@@ -11,10 +11,10 @@
 ;; Keeps: X, Y
 ;; Also: SETCTLY (PA1)
 .proc SetControlY
-.assert * = $D5B0, "SetControlY must stay at $D5B0, where the Control-Y setups call it."
+    .assert * = $D5B0, "SetControlY must stay at $D5B0, where the Control-Y setups call it."
 
-;; The 6502's JMP opcode, absolute.
-OPCODE_JMP = $4C
+    ;; The 6502's JMP opcode, absolute.
+    OPCODE_JMP = $4C
 
     sta UserJump + 1
     sty UserJump + 2

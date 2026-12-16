@@ -52,7 +52,7 @@ PAUSE_LOOPS = 8
 .proc Begin
     lda #0
     tax
-NextByte:
+    NextByte:
     sta EXTEND_PAGE,x
     inx
     bne NextByte
@@ -152,7 +152,7 @@ ReadLength:
     sta ReadReference
     SosCall NEWLINE_CALL, NewlineList
     jmp Clear
-Failed:
+    Failed:
     jmp Finish
 .endproc
 
@@ -167,10 +167,10 @@ Failed:
     bne Character
     SosCall WRITE_CALL, NewLineList
     jmp Written
-Character:
+    Character:
     sta WriteCharacter
     SosCall WRITE_CALL, WriteList
-Written:
+    Written:
     lda SavedA
     ldx SavedX
     ldy SavedY
@@ -196,14 +196,14 @@ Written:
     cmp #CONSOLE_RETURN
     beq Fits
     inx
-Fits:
+    Fits:
     cpx #INPUT_SIZE
     bcc Copy
     ldx #INPUT_SIZE - 1
-Copy:
+    Copy:
     stx SavedX
     ldy #0
-NextCharacter:
+    NextCharacter:
     cpy SavedX
     beq Done
     lda Line,y
@@ -211,7 +211,7 @@ NextCharacter:
     sta InputLine,y
     iny
     bne NextCharacter
-Done:
+    Done:
     lda #0
     sta InputLine,y
     rts
@@ -227,7 +227,7 @@ Done:
     cmp #'z' + 1
     bcs Done
     and #$FF - LOWERCASE_BIT
-Done:
+    Done:
     rts
 .endproc
 
@@ -242,11 +242,11 @@ Done:
 ;; Waits about two seconds.
 .proc Pause
     ldy #PAUSE_LOOPS
-Outer:
+    Outer:
     ldx #0
-Middle:
+    Middle:
     lda #0
-Inner:
+    Inner:
     sec
     sbc #1
     bne Inner

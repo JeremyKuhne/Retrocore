@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; SOS.DRIVER'S HEADER: THE BUILT-IN DRIVES, THE STANDARD CHARACTER SET AND THE SHOLES KEYBOARD LAYOUT
+;; SOS.DRIVER's header: the built-in drives, the standard character set and the Sholes keyboard layout
 ;;
 ;; SOS.DRIVER, the file of drivers SOS's loader reads at boot, starts with its label, "SOS DRVR", and a 2-byte count
 ;; of the header bytes that follow, before its driver modules. This source is that header, 1,314 bytes, as Apple's

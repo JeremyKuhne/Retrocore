@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
 
@@ -27,7 +28,7 @@ namespace Retrocore.Debug;
 ///  </para>
 /// </remarks>
 /// <typeparam name="TBus">The machine's bus.</typeparam>
-internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcessorBus, IIoBus
+internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // SYSTEM's loader, the same in Level II 1.2 and 1.3 and the Model III's ROM.
     private const ushort LoaderBlocks = 0x02E7;             // GETDT
@@ -52,6 +53,7 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     private readonly IReadOnlyList<(int Address, byte[] Bytes)> _blocks;
     private readonly int _nameEnd;
     private readonly int _endBlock;
+    private bool _refusedForGood;
 
     /// <summary>
     ///  Prepares the transfer of a verified tape.
@@ -89,15 +91,40 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     /// <inheritdoc/>
     public ulong EarliestCycle { get; }
 
+    /// <summary>
+    ///  Gets whether a launch should stop looking for the boundary: the tape changed, the head moved past the name's
+    ///  end into the blocks, which the ROM is then reading itself, or the loader's arrival was refused for a stack that
+    ///  isn't its own, a reset held there, a Model III reader set otherwise, or a deck not where the skip needs it.
+    ///  None of those pass by the loader's next arrival, which comes after the head has read on, and once one has
+    ///  refused it the transfer no longer completes. A refusal for an interrupt due or enabled, a WAIT, or the
+    ///  processor being mid-instruction, waiting or elsewhere, leaves it to try again then.
+    /// </summary>
+    public bool Expired =>
+        _refusedForGood
+            || !ReferenceEquals(_deck.Tape, _tape)
+            || _deck.MountGeneration != _mount
+            || _tape.Version != _version
+            || _tape.IsDirty
+            || _deck.Transport.Position > _nameEnd;
+
     /// <inheritdoc/>
     public bool TryComplete()
     {
         Z80Registers registers = _cpu.Registers;
+
+        // Not yet at the loader's arrival, or an interrupt due or enabled there or a WAIT, which pass once taken or
+        // released; the rest doesn't pass by the next arrival.
         if (!_cpu.IsInstructionBoundary
-            || _cpu.IsHalted
-            || (_cpu.Signals & ~Z80Signals.InterruptRequest) != Z80Signals.None
+            || _cpu.IsWaiting
+            || (_cpu.Signals & (Z80Signals.NonMaskableInterrupt | Z80Signals.Wait)) != Z80Signals.None
             || registers.Iff1
-            || registers.PC != LoaderBlocks
+            || registers.PC != LoaderBlocks)
+        {
+            return false;
+        }
+
+        if (_refusedForGood
+            || (_cpu.Signals & Z80Signals.Reset) != Z80Signals.None
             || registers.SP != LoaderStack
             || !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
@@ -106,6 +133,7 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
             || (_model3 && (_bus.Read(Speed) != 0 || Word(Reader) != Model3Reader500))
             || !_deck.TrySkip(_nameEnd, _endBlock))
         {
+            _refusedForGood = true;
             return false;
         }
 
@@ -129,9 +157,8 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
         registers.B = 0;
         registers.HL = (ushort)end;
         registers.F = (byte)(0x42 | (checksum & 0x28));    // CP C, equal: zero and subtract, X and Y from C
-        registers.WZ = LoaderBlocks;                        // JR Z,GETDT
-        registers.Q = 0;
         _cpu.Registers = registers;
+        _cpu.Latches = _cpu.Latches with { WZ = LoaderBlocks, Q = 0 }; // JR Z,GETDT
 
         // Level II's BCASIN blinks the asterisk at GETDT for each block, which the ROM's own pass makes one more; the
         // Model III's reader blinks it every 32 bytes it reads.

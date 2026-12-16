@@ -174,7 +174,7 @@ NewNumberHigh = NewNumber + 1
 ;; In: FIRST_NUMBER = the first new number, STEP = the step, in SWEET16's registers
 ;; Also: RENX (PA1)
 .proc RenumberAll
-.assert * = $D400, "Renumber::RenumberAll must stay at $D400."
+    .assert * = $D400, "Renumber::RenumberAll must stay at $D400."
     jsr Sweet16::Run
     SUB ACCUMULATOR
     ST LOWEST_LINE
@@ -194,15 +194,15 @@ NewNumberHigh = NewNumber + 1
 ;;   HIGHEST_LINE = the highest, all in SWEET16's registers
 ;; Also: RENUM (PA1)
 .proc RenumberRange
-.assert * = $D408, "Renumber::RenumberRange must stay at $D408."
+    .assert * = $D408, "Renumber::RenumberRange must stay at $D408."
     jsr Sweet16::Run
     SET PROGRAM_END, HighMemory
     LDD [PROGRAM_END]
     ST PROGRAM_END
 
-;; Finds the room for the table: from <VariablesEnd> up to <ProgramStart>.
-;; Also: RNUM3 (PA1)
-FindTable:
+    ;; Finds the room for the table: from <VariablesEnd> up to <ProgramStart>.
+    ;; Also: RNUM3 (PA1)
+    FindTable:
     SET POINTER, VariablesEnd + 2
     ; The table starts at VariablesEnd.
     POPD [POINTER]
@@ -216,9 +216,9 @@ FindTable:
     ST TABLE_LIMIT
     ST PASS1_PROGRAM_INDEX
 
-;; Pass 1: each line in the range gets the next new number, and its old number goes in the table.
-;; Also: PASS1 (PA1)
-Pass1:
+    ;; Pass 1: each line in the range gets the next new number, and its old number goes in the table.
+    ;; Also: PASS1 (PA1)
+    Pass1:
     LD PASS1_PROGRAM_INDEX
     CPR PROGRAM_END
     ; Past the last line.
@@ -243,9 +243,9 @@ Pass1:
     ; Above the range.
     BNZ AboveRange
 
-;; Puts the old number in the table, and prints `old->new`.
-;; Also: P1A (PA1)
-InRange:
+    ;; Puts the old number in the table, and prints `old->new`.
+    ;; Also: P1A (PA1)
+    InRange:
     STD [PASS1_TABLE_INDEX]
     RTN
     lda OldNumberHigh
@@ -270,40 +270,40 @@ InRange:
     ; compare always goes back to Pass1: a new number past 65535 wraps around.
     NUL
 
-;; A line below the range: its number must be below the first new number, which the lines in the range start at.
-;; Also: P1B (PA1)
-BelowRange:
+    ;; A line below the range: its number must be below the first new number, which the lines in the range start at.
+    ;; Also: P1B (PA1)
+    BelowRange:
     CPR FIRST_NUMBER
     BNC Pass1
 
-;; Also: RERR (PA1)
-OutOfOrder:
+    ;; Also: RERR (PA1)
+    OutOfOrder:
     RTN
     jmp RangeError
 
-;; Also: MERR (PA1)
-MemoryFull:
+    ;; Also: MERR (PA1)
+    MemoryFull:
     RTN
     jmp MemoryFullError
 
-;; A line above the range: its number must be above the last new number given, or the first new number when no
-;; line was in the range. Pass 1 ends here, as the lines after it are above the range too.
-;; Also: P1C (PA1)
-AboveRange:
+    ;; A line above the range: its number must be above the last new number given, or the first new number when no
+    ;; line was in the range. Pass 1 ends here, as the lines after it are above the range too.
+    ;; Also: P1C (PA1)
+    AboveRange:
     INR LAST_NUMBER
     CPR LAST_NUMBER
     BNC OutOfOrder
 
-;; Pass 2: every line number in the program, and every number after a token that takes one, that is in the table
-;; becomes its new number.
-;; Also: PASS2 (PA1)
-Pass2:
+    ;; Pass 2: every line number in the program, and every number after a token that takes one, that is in the table
+    ;; becomes its new number.
+    ;; Also: PASS2 (PA1)
+    Pass2:
     SET DIGIT_ZERO, '0'
     SET LETTER_A, 'A' - 1
 
-;; Takes the next line: updates its number, then its tokens.
-;; Also: P2A (PA1)
-NextLine:
+    ;; Takes the next line: updates its number, then its tokens.
+    ;; Also: P2A (PA1)
+    NextLine:
     LD PASS2_PROGRAM_INDEX
     CPR PROGRAM_END
     BC Append::Done
@@ -311,9 +311,9 @@ NextLine:
     INR PASS2_PROGRAM_INDEX
     LDD [PASS2_PROGRAM_INDEX]
 
-;; Looks the number in R0 up in the table, and writes its new number over it when it is there.
-;; Also: UPDATE (PA1)
-Update:
+    ;; Looks the number in R0 up in the table, and writes its new number over it when it is there.
+    ;; Also: UPDATE (PA1)
+    Update:
     ST LOOKUP_NUMBER
     LD TABLE_START
     ST PASS2_TABLE_INDEX
@@ -321,8 +321,8 @@ Update:
     ; Skips the next two instructions, so LAST_NUMBER starts as the first new number.
     SetSkippingTwo LAST_NUMBER
 
-;; Also: UD2 (PA1)
-NextTableEntry:
+    ;; Also: UD2 (PA1)
+    NextTableEntry:
     LD LAST_NUMBER
     ADD STEP
     ST LAST_NUMBER
@@ -337,22 +337,22 @@ NextTableEntry:
     LD LAST_NUMBER
     STD [PASS2_PROGRAM_INDEX]
 
-;; Also: UD3 (PA1)
-AfterNumber:
+    ;; Also: UD3 (PA1)
+    AfterNumber:
     SET STRING_TOKEN, TOKEN_STRING
     ; Skips the next two instructions.
     SetSkippingTwo LINE_NUMBER_MODE
 
-;; A number constant: its value, a line number to update when the token before it takes one.
-;; Also: GOTCON (PA1)
-GotNumber:
+    ;; A number constant: its value, a line number to update when the token before it takes one.
+    ;; Also: GOTCON (PA1)
+    GotNumber:
     LDD [PASS2_PROGRAM_INDEX]
     DCR LINE_NUMBER_MODE
     BM1 Update
 
-;; Takes the next token.
-;; Also: ITEM (PA1)
-NextToken:
+    ;; Takes the next token.
+    ;; Also: ITEM (PA1)
+    NextToken:
     LD [PASS2_PROGRAM_INDEX]
     CPR DIGIT_ZERO
     BNC CheckToken
@@ -360,19 +360,19 @@ NextToken:
     ; A number.
     BNC GotNumber
 
-;; Skips a name, a string or a remark: the bytes with bit 7 set.
-;; Also: SKPASC (PA1)
-SkipText:
+    ;; Skips a name, a string or a remark: the bytes with bit 7 set.
+    ;; Also: SKPASC (PA1)
+    SkipText:
     DCR PASS2_PROGRAM_INDEX
     LDD [PASS2_PROGRAM_INDEX]
     BM SkipText
     DCR PASS2_PROGRAM_INDEX
     LD [PASS2_PROGRAM_INDEX]
 
-;; Checks a token: a string or a remark is skipped, and GOSUB, GOTO, THEN and LIST make the number after them a line
-;; number.
-;; Also: CHKTOK (PA1)
-CheckToken:
+    ;; Checks a token: a string or a remark is skipped, and GOSUB, GOTO, THEN and LIST make the number after them a line
+    ;; number.
+    ;; Also: CHKTOK (PA1)
+    CheckToken:
     CPR STRING_TOKEN
     BZ SkipText
     SET REM_TOKEN, TOKEN_REM
@@ -397,13 +397,13 @@ CheckToken:
     ; R0 is now -1 for LIST, $74, and 0 for LIST's comma, $75, which SetMode takes as it is.
     BNM1 SetMode
 
-;; The number after this token is a line number: <LINE_NUMBER_MODE> becomes 0, which the number's DCR makes -1.
-;; Also: CONTST (PA1)
-LineNumberNext:
+    ;; The number after this token is a line number: <LINE_NUMBER_MODE> becomes 0, which the number's DCR makes -1.
+    ;; Also: CONTST (PA1)
+    LineNumberNext:
     SUB ACCUMULATOR
 
-;; Also: CONTS2 (PA1)
-SetMode:
+    ;; Also: CONTS2 (PA1)
+    SetMode:
     ST LINE_NUMBER_MODE
     BR NextToken
 .endproc
@@ -419,7 +419,7 @@ SetMode:
 ;;   Done = returns from SWEET16 and to the caller; <RenumberRange> ends here too
 ;; Also: APPEND (PA1)
 .proc Append
-.assert * = $D4BC, "Renumber::Append must stay at $D4BC, CALL -11076."
+    .assert * = $D4BC, "Renumber::Append must stay at $D4BC, CALL -11076."
     jsr Sweet16::Run
     SET APPEND_POINTER, HighMemory + 2
     ; Keeps HighMemory.
@@ -432,16 +432,17 @@ SetMode:
     RTN
     jsr Statements::Load
 
-;; After a tape load, or CALL -11059 after MEM FULL: puts back the <HighMemory> <Append> kept, so both programs show.
-Restore:
-.assert * = $D4CD, "Renumber::Append::Restore must stay at $D4CD, CALL -11059."
+    ;; After a tape load, or CALL -11059 after MEM FULL: puts back the <HighMemory> <Append> kept, so both programs
+    ;; show.
+    Restore:
+    .assert * = $D4CD, "Renumber::Append::Restore must stay at $D4CD, CALL -11059."
     jsr Sweet16::Run
     POPD [APPEND_POINTER]
     LD PROGRAM_END
     STD [APPEND_POINTER]
 
-;; Apple's listing calls it DONE.
-Done:
+    ;; Apple's listing calls it DONE.
+    Done:
     RTN
     rts
 .endproc

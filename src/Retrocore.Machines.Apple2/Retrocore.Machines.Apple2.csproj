@@ -15,6 +15,7 @@
     <!-- Included by the card ROMs that are ProDOS block devices; the generator resolves includes only from AdditionalFiles. -->
     <AdditionalFiles Include="Roms\ProDosBlockDevice.asm" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M6502\Retrocore.Cpu.M6502.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.Z80\Retrocore.Cpu.Z80.csproj" />
     <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />

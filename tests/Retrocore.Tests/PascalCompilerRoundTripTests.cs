@@ -192,6 +192,17 @@ public class PascalCompilerRoundTripTests
             File.Delete(boot);
         }
 
+        RebuildsApple12ButForOneJumpTableEntry(original, compiled);
+    }
+
+    /// <summary>
+    ///  Checks a rebuilt Apple Pascal 1.2 Compiler against Apple's: every procedure's p-code the same, and the bytes but
+    ///  for PASCALCO.6's one jump table entry, which makes PASCALCO 2 bytes shorter.
+    /// </summary>
+    /// <param name="original">Apple's <c>SYSTEM.COMPILER</c>, from 1.2's APPLE2.</param>
+    /// <param name="compiled">The rebuilt code file.</param>
+    internal static void RebuildsApple12ButForOneJumpTableEntry(byte[] original, byte[] compiled)
+    {
         PascalCodeFile apples = PascalCodeFile.Read(original);
         PascalCodeFile rebuilt = PascalCodeFile.Read(compiled);
 

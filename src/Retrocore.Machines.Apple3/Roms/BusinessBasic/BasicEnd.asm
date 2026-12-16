@@ -52,9 +52,9 @@ BankRegister = $FFEF
     pla
     rts
 
-;; Ends the statement with ILLEGAL QUANTITY.
-;; Also: BCALERR (BB13)
-ToIllegalQuantityError:
+    ;; Ends the statement with ILLEGAL QUANTITY.
+    ;; Also: BCALERR (BB13)
+    ToIllegalQuantityError:
     jmp IllegalQuantityError
 .endproc
 

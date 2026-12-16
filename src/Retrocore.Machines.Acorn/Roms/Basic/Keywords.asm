@@ -92,7 +92,7 @@ BASIC_TITLE:
 ;;
 ;; The MOS finds it from <BASIC_COPYRIGHT_OFFSET> and checks its zero and "(C)" to recognise the ROM.
 BASIC_COPYRIGHT:
-    .byte 0, "(C)1982 Acorn", $0A, $0D, 0
+    .byte 0, "(C)1982 Acorn", Ascii::LF, Ascii::CR, 0
 
 ;; The second processor relocation address, four bytes after the copyright string's zero: &00008000.
 ;;

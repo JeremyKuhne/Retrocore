@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
@@ -133,7 +134,7 @@ public class AtariCartridgeTests
         AtariMachineTests.Machine();
         AtariCartridge cartridge = new(FromList(set), type);
         AtariMachine machine = new(AtariRoms.LoadFromDirectory(AtariMachineTests.RomDirectory), left: cartridge);
-        machine.Run(TimeSpan.FromSeconds(5));
+        machine.RunFor(TimeSpan.FromSeconds(5));
         machine.RunFrame();
         machine.Bus.Peek(0x0244).Should().Be(0, "COLDST is clear once the OS hands over");
         machine.ReadTextScreen().Should().NotContain(line => line.Contains("MEMO PAD", StringComparison.Ordinal));
@@ -183,7 +184,7 @@ public class AtariCartridgeTests
         machine.Drives[0].Insert(AtariExecutable.BootDisk(file), "test.xex", "XEX");
         for (int second = 0; second < 30 && machine.Bus.Peek(0x02C8) != 0x46; second++)
         {
-            machine.Run(TimeSpan.FromSeconds(1));
+            machine.RunFor(TimeSpan.FromSeconds(1));
         }
 
         for (int i = 0; i < pattern.Length; i++) { machine.Bus.Peek((ushort)(0x4000 + i)).Should().Be(pattern[i]); }

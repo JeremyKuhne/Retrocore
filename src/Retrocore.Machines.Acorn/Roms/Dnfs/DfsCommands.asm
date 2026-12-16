@@ -421,7 +421,7 @@ READ_NAME_CHARACTER:
     jsr GSREAD
     php
     and #$7F
-    cmp #$0D                        ; a carriage return
+    cmp #Ascii::CR                        ; a carriage return
     beq READ_NAME_CHARACTER_1
     cmp #' '
     bcc BAD_NAME
@@ -1065,7 +1065,7 @@ DFS_CAT_TITLE_PRINT:
     lda CATALOGUE_SEQUENCE          ; ends the text (bit 7 set)
     jsr PRINT_HEX_BYTE
     jsr DFS_PRINT_INLINE
-    .byte ")",$0D,"Drive "
+    .byte ")",Ascii::CR,"Drive "
     lda DFS_CURRENT_DRIVE           ; ends the text (bit 7 set)
     jsr PRINT_HEX_DIGIT
     ldy #13
@@ -1090,7 +1090,7 @@ DFS_CAT_OPTION_NAME:
     dey
     bpl DFS_CAT_OPTION_NAME
     jsr DFS_PRINT_INLINE
-    .byte ")",$0D,"Dir. :"
+    .byte ")",Ascii::CR,"Dir. :"
     lda DFS_DEFAULT_DRIVE           ; ends the text (bit 7 set)
     jsr PRINT_DIGIT_AND_DOT
     lda DFS_DEFAULT_DIRECTORY
@@ -1479,7 +1479,7 @@ DESTROY_COMMAND_NEXT:
     bcs DESTROY_COMMAND_LOOP
     jsr WRITE_CATALOGUE                       ; write the catalogue
     jsr DFS_PRINT_INLINE
-    .byte $0D,"Deleted",$0D
+    .byte Ascii::CR,"Deleted",Ascii::CR
     ; The INY that ends the text (bit 7 set) is NEXT_ENTRY, which returns from the command.
 
 ;; Adds 8 to Y: steps on to the next catalogue entry.

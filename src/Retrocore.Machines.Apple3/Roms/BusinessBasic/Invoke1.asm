@@ -33,9 +33,9 @@
 .proc Invoke
     lda #0                                  ; not RUN or CHAIN
     sta ProgramLoading
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseProgram           ; 1.3: use the program's prefix
-.endif
+    .endif
     lda #0
     jsr Segments::Shrink                    ; all the free memory back to SOS
     lda a:Segments::ModulesSegment
@@ -44,26 +44,26 @@
     .byte SOS_RELEASE_SEGMENT
     .word Segments::ReleaseModulesList
 
-;; Loads the modules named, or with no name releases them all.
-;; Also: INVOK1 (BB13)
-CheckNames:
+    ;; Loads the modules named, or with no name releases them all.
+    ;; Also: INVOK1 (BB13)
+    CheckNames:
     jsr GetCurrentCharacter
     bne AddSizes
     jmp ReleaseAll
 
-;; Adds up the files' sizes in <ReferencePointers> (pages) and <ReferencePointers>+1 (bytes).
-;; Also: INVOK3 (BB13)
-AddSizes:
+    ;; Adds up the files' sizes in <ReferencePointers> (pages) and <ReferencePointers>+1 (bytes).
+    ;; Also: INVOK3 (BB13)
+    AddSizes:
     lda #0
     sta ReferencePointers
     sta ReferencePointers+1
     jsr SaveTextPointer                     ; to read the names again
 
-;; Opens the next file, adds its size less the first block, and closes it again.
-;;
-;; Opening it now, before the segment is found, lets SOS find room for the file's buffer.
-;; Also: INVOK4 (BB13)
-AddSize:
+    ;; Opens the next file, adds its size less the first block, and closes it again.
+    ;;
+    ;; Opening it now, before the segment is found, lets SOS find room for the file's buffer.
+    ;; Also: INVOK4 (BB13)
+    AddSize:
     lda #1                                  ; to read
     ldx #FILE_TYPE_PASCAL_CODE              ; a code file
     jsr Files::OpenOfType
@@ -143,15 +143,15 @@ AddSize:
     .byte SOS_CHANGE_SEGMENT
     .word Segments::ShrinkModulesList
 
-;; Takes back all the memory SOS gives, and ends the statement.
-;; Also: INVEXP1 (BB13)
-Reclaim:
+    ;; Takes back all the memory SOS gives, and ends the statement.
+    ;; Also: INVEXP1 (BB13)
+    Reclaim:
     lda #0
     jmp Segments::Grow
 
-;; Marks nothing invoked, then takes the memory back.
-;; Also: INVEXP2 (BB13)
-ReleaseAll:
+    ;; Marks nothing invoked, then takes the memory back.
+    ;; Also: INVEXP2 (BB13)
+    ReleaseAll:
     lda #0
     sta a:Segments::ModulesSegment
     beq Reclaim                             ; always
@@ -544,16 +544,16 @@ CatalogPrefixList:
     cmp Pointer2
     bcs Move                                ; A is more: all of it
 
-;; Takes A pages.
-;; Also: SCRUN0 (BB13)
-Fewer:
+    ;; Takes A pages.
+    ;; Also: SCRUN0 (BB13)
+    Fewer:
     sta Pointer2
     lda #0
     sta Pointer2+1
 
-;; Moves the strings and buffers down by <Pointer2> pages and gives the pages to SOS.
-;; Also: SCRUN1 (BB13)
-Move:
+    ;; Moves the strings and buffers down by <Pointer2> pages and gives the pages to SOS.
+    ;; Also: SCRUN1 (BB13)
+    Move:
     lda Pointer2
     ora Pointer2+1
     bne *+5
@@ -648,15 +648,15 @@ Move:
     ldy #>GROW_ALL                          ; A is 0: ask for $FFF pages
     lda #<GROW_ALL
 
-;; Asks for A pages plus Y times 256.
-;; Also: EXPAN0 (BB13)
-SetCount:
+    ;; Asks for A pages plus Y times 256.
+    ;; Also: EXPAN0 (BB13)
+    SetCount:
     sta GrowBasicPages
     sty GrowBasicPages+1
 
-;; Grows BASIC's segment by <GrowBasicPages> pages, trying again with SOS's count until it works.
-;; Also: EXPAN1 (BB13)
-Ask:
+    ;; Grows BASIC's segment by <GrowBasicPages> pages, trying again with SOS's count until it works.
+    ;; Also: EXPAN1 (BB13)
+    Ask:
     brk
     .byte SOS_CHANGE_SEGMENT
     .word GrowBasicList
@@ -669,9 +669,9 @@ Ask:
     jmp ReportOutOfMemory
     rts
 
-;; Moves the strings and buffers up by the pages SOS gave, to the new <MemoryTop>.
-;; Also: EXPAN2 (BB13)
-MoveUp:
+    ;; Moves the strings and buffers up by the pages SOS gave, to the new <MemoryTop>.
+    ;; Also: EXPAN2 (BB13)
+    MoveUp:
     lda MemoryTop
     sta SourceEnd
     sta DestinationEnd

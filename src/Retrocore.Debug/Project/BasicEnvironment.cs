@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
@@ -72,12 +74,13 @@ internal sealed class BasicEnvironment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The tape goes in cassette 1 with PLAY down. The disk goes in unit 8, connected for the launch, with the 4040's
-    ///   ROMs found by their hashes in the target's <c>bootImage</c>, the launch's <c>romDirectory</c> and the
-    ///   <c>c4040</c> folder beside it,
+    ///   The tape goes in cassette 1 with PLAY down, with no disk units, not even a BASIC 4 PET's 4040. The disk goes
+    ///   in unit 8, connected for the launch, with the 4040's ROMs found by their hashes in the target's
+    ///   <c>bootImage</c>, the launch's <c>romDirectory</c> and the <c>c4040</c> folder beside it,
     ///   <c>RETROCORE_PET_ROMS</c> and <c>RETROCORE_CACHE</c>, and copied to <c>obj/&lt;target&gt;/media/c4040/</c>
-    ///   under their usual names; a launch that gives <c>driveRomDirectory</c> takes the ROMs from there instead. BASIC
-    ///   1's PET, whose IEEE-488 routines stop disk drives working, boots only its tape.
+    ///   under their usual names; a launch that gives <c>driveRomDirectory</c> takes the ROMs from there instead.
+    ///   Without them, and with no <c>bootImage</c>, the drive runs the SDK's build of its ROMs. BASIC 1's PET, whose
+    ///   IEEE-488 routines stop disk drives working, boots only its tape.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -92,14 +95,28 @@ internal sealed class BasicEnvironment : TargetEnvironment
             }
         }
 
-        if (target.ImageBoot != "disk") { return; }
+        // A tape boot gives no disk units, where a BASIC 4 PET would otherwise get its 4040: Skip takes the tape only
+        // with no drive on the bus, and Normal and Fast boot the same machine as Skip.
+        if (target.ImageBoot != "disk")
+        {
+            launch["diskUnits"] = new JsonArray();
+            return;
+        }
+
         launch["diskUnits"] = new JsonArray(8);
         if (launch.String("driveRomDirectory") is { Length: > 0 }) { return; }
 
         BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, DriveRoms);
         List<string> roots = BootMedia.Roots(set, target.BootImage, launch.String("romDirectory"));
-        Dictionary<string, string> found = BootMedia.Find(set, roots)
-            ?? throw new ProjectException($"{where}: it boots its 4040 disk, but {BootMedia.Missing(set, roots)}.");
+        Dictionary<string, string>? found = BootMedia.Find(set, roots);
+        if (found is null)
+        {
+            // Without MAME's c4040 set, the drive runs the SDK's build of its ROMs, as the launch does, unless the
+            // target named a folder for them, whose missing or wrong ROMs are then the error.
+            string sdk = PetDebugTarget.SdkDirectory(launch.FullPath("sdkRoms"));
+            if (target.BootImage is null && Cbm4040SdkModules.HasSources(Path.Join(sdk, "Ieee488"))) { return; }
+            throw new ProjectException($"{where}: it boots its 4040 disk, but {BootMedia.Missing(set, roots)}.");
+        }
 
         launch["driveRomDirectory"] = BootMedia.Gather(set, found, Path.Join(target.Project.Intermediate, target.Name, "media"));
     }

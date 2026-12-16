@@ -26,7 +26,7 @@ export interface RunChoice {
 
 /** A setup chosen in Start Machine, kept to start it again. */
 export interface Setup {
-    /** A favorite's name, which names its launch configuration and saved machine; none for Start Machine's own. */
+    /** The machine file's name, which names its launch; none for a catalog machine's own, named for what it runs. */
     name?: string;
     machineId: string;
     kind: RunKind;
@@ -75,25 +75,38 @@ export function runChoices(machine: Machine): RunChoice[] {
     }
 
     if (machine.cartridgeFormats !== undefined && machine.cartridgeFormats.length !== 0) {
-        // The VIC-20's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
-        const detail = machine.configuration.machine === "vic20"
+        // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
+        // the ColecoVision's slot is the only place its games come from, as the Adam's is for its cartridge games.
+        const detail = machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
             ? "Plugs it into the expansion port; one that starts itself runs at power-on"
-            : "Plugs it into the left slot in place of BASIC";
+            : machine.configuration.machine === "colecovision"
+                ? "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once"
+                : machine.configuration.machine === "adam"
+                    ? "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does"
+                : "Plugs it into the left slot in place of BASIC";
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
     }
 
     if (machine.diskFormats.length !== 0) {
         // The BBC Micro boots a disk with SHIFT held as it starts, as SHIFT-BREAK does.
         const detail = machine.configuration.machine === "pet" ? "Puts it in drive 0 of the 4040 at device 8"
-            : machine.configuration.machine === "vic20" ? "Puts it in a 1541 on the serial bus as device 8"
+            : machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
+                ? "Puts it in a 1541 on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }
 
     if (machine.tapeFormats.length !== 0) {
-        const commodore = machine.configuration.machine === "pet" || machine.configuration.machine === "vic20";
+        const commodore = ["pet", "vic20", "c64"].includes(machine.configuration.machine);
         const player = commodore ? "the Datasette, with PLAY down" : "the cassette player";
-        choices.push({ kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
+        choices.push(machine.configuration.machine === "adam"
+            ? {
+                kind: "tape",
+                label: "A Data Pack",
+                detail: "Puts it in the first Data Pack drive, which EOS boots",
+                extensions: machine.tapeFormats
+            }
+            : { kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
     }
 
     if (machine.dos) {
@@ -120,10 +133,11 @@ function dialectName(dialect: string, machine: Machine): string {
         case "mbasic": return "MBASIC";
         case "model100": return "Model 100 BASIC";
         // The PET's one dialect is the version its ROMs have: BASIC 1 on the 2001, BASIC 4 on the 4032, else BASIC 2;
-        // the VIC-20's is BASIC 2.
+        // the VIC-20's and the 64's are BASIC 2.
         case "cbmbasic":
         case "petbasic": {
             if (machine.configuration.machine === "vic20") return "Commodore BASIC 2 (VIC-20)";
+            if (machine.configuration.machine === "c64") return "Commodore BASIC 2 (64)";
             const model = String(machine.configuration.model ?? "");
             const version = model === "pet2001" ? 1 : model.startsWith("pet4032") ? 4 : 2;
             return `Commodore BASIC ${version} (PET)`;
@@ -209,8 +223,11 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             break;
         case "cartridge":
             // An Atari's cartridge takes the left slot, so BASIC comes out whatever revision the options chose; the
-            // VIC-20's goes in the expansion port beside BASIC.
-            Object.assign(configuration, machine.configuration.machine === "vic20" ? { cartridge: path } : { cartridge: path, basicCartridge: "none" });
+            // VIC-20's goes in the expansion port beside BASIC, and the ColecoVision and Adam have no BASIC in ROM.
+            Object.assign(configuration, machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
+                || machine.configuration.machine === "colecovision" || machine.configuration.machine === "adam"
+                ? { cartridge: path }
+                : { cartridge: path, basicCartridge: "none" });
             break;
         case "dosSource":
             Object.assign(configuration, { source: path, dos: setup.dos ?? "3.3", stopOnEntry: false });

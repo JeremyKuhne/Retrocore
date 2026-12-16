@@ -147,20 +147,20 @@ RerunSeed = $FF
 ;;   ZeroPage = the test from page zero on, which <RamTest> runs again with the auxiliary zero page and RAM selected
 ;; Also: SELFTEST (UNKN), DIAGS (IIETRM85)
 .proc Run
-.assert * = $C600, "SelfTest::Run must stay at $C600."
+    .assert * = $C600, "SelfTest::Run must stay at $C600."
     sta TextOff
 
     ; Five patterns, from the last increment.
-;; The test from page zero on, which <RamTest> runs again with the auxiliary zero page and RAM selected.
-;; Also: TSTZPG (IIETRM85)
-ZeroPage:
+    ;; The test from page zero on, which <RamTest> runs again with the auxiliary zero page and RAM selected.
+    ;; Also: TSTZPG (IIETRM85)
+    ZeroPage:
     ldy #PATTERN_COUNT - 1
     ldx #0
 
     ; Page zero filled with the pattern.
-;; Fills page zero with the pattern.
-;; Also: ZP1 (IIETRM85)
-FillZeroPage:
+    ;; Fills page zero with the pattern.
+    ;; Also: ZP1 (IIETRM85)
+    FillZeroPage:
     clc
     adc Patterns,y
     sta SlotPointer,x
@@ -168,9 +168,9 @@ FillZeroPage:
     bne FillZeroPage
 
     ; Then checked: the sum is back where it started after 256 bytes.
-;; Checks page zero against the pattern.
-;; Also: ZP2 (IIETRM85)
-CheckZeroPage:
+    ;; Checks page zero against the pattern.
+    ;; Also: ZP2 (IIETRM85)
+    CheckZeroPage:
     clc
     adc Patterns,y
     cmp SlotPointer,x
@@ -183,18 +183,18 @@ CheckZeroPage:
     bit DrawingState
     bpl NextPattern
     eor #PATTERN_MIX
-;; Goes on to the next pattern.
-;; Also: ZP3 (IIETRM85)
-NextPattern:
+    ;; Goes on to the next pattern.
+    ;; Also: ZP3 (IIETRM85)
+    NextPattern:
     dey
     bpl FillZeroPage
     ; Always taken: Y is $FF.
     bmi RamTest
 
     ; The bad bits, for Failed::ZeroPage with the carry clear.
-;; A byte of page zero failed.
-;; Also: ZPERROR (IIETRM85)
-ZeroPageFailed:
+    ;; A byte of page zero failed.
+    ;; Also: ZPERROR (IIETRM85)
+    ZeroPageFailed:
     eor SlotPointer,x
     clc
     jmp Failed::ZeroPage
@@ -220,15 +220,15 @@ ZeroPageFailed:
     stx PassesLeft
 
     ; A pass, from page 1.
-;; The next pass.
-;; Also: MEM1 (IIETRM85)
-NextPass:
+    ;; The next pass.
+    ;; Also: MEM1 (IIETRM85)
+    NextPass:
     inc Page
 
     ; A page to fill: bank 2, or for the I/O space bank 1, $10 pages up.
-;; Fills a page.
-;; Also: MEM2 (IIETRM85)
-FillPage:
+    ;; Fills a page.
+    ;; Also: MEM2 (IIETRM85)
+    FillPage:
     tay
     sta LanguageCardBank2ReadWrite
     sta LanguageCardBank2ReadWrite
@@ -242,30 +242,30 @@ FillPage:
     ; The carry is set, so this adds BANK1_OFFSET.
     adc #BANK1_OFFSET - 1
     bne SetFillPage
-;; A page outside the I/O space.
-;; Also: MEM3 (IIETRM85)
-MainFillPage:
+    ;; A page outside the I/O space.
+    ;; Also: MEM3 (IIETRM85)
+    MainFillPage:
     lda Page
-;; Points at the page.
-;; Also: MEM4 (IIETRM85)
-SetFillPage:
+    ;; Points at the page.
+    ;; Also: MEM4 (IIETRM85)
+    SetFillPage:
     sta PointerHigh
     tya
     ldy #0
 
     ; Each byte, the next increment each time.
-;; Fills a byte.
-;; Also: MEM5 (IIETRM85)
-FillByte:
+    ;; Fills a byte.
+    ;; Also: MEM5 (IIETRM85)
+    FillByte:
     clc
     adc Patterns,x
     sta (Pointer),y
     dex
     bpl NextFillByte
     ldx #PATTERN_COUNT - 1
-;; Goes on to the next byte.
-;; Also: MEM6 (IIETRM85)
-NextFillByte:
+    ;; Goes on to the next byte.
+    ;; Also: MEM6 (IIETRM85)
+    NextFillByte:
     iny
     bne FillByte
     inc Page
@@ -273,9 +273,9 @@ NextFillByte:
     inc Page
 
     ; A page to check, banked as it was filled.
-;; Checks a page.
-;; Also: MEM7 (IIETRM85)
-CheckPage:
+    ;; Checks a page.
+    ;; Also: MEM7 (IIETRM85)
+    CheckPage:
     tay
     lda LanguageCardBank2ReadWrite
     lda LanguageCardBank2ReadWrite
@@ -288,21 +288,21 @@ CheckPage:
     ; The carry is set, so this adds BANK1_OFFSET.
     adc #BANK1_OFFSET - 1
     bne SetCheckPage
-;; A page outside the I/O space.
-;; Also: MEM8 (IIETRM85)
-MainCheckPage:
+    ;; A page outside the I/O space.
+    ;; Also: MEM8 (IIETRM85)
+    MainCheckPage:
     lda Page
-;; Points at the page.
-;; Also: MEM9 (IIETRM85)
-SetCheckPage:
+    ;; Points at the page.
+    ;; Also: MEM9 (IIETRM85)
+    SetCheckPage:
     sta PointerHigh
     tya
     ldy #0
 
     ; Each byte against the pattern; A goes on from the byte read.
-;; Checks a byte.
-;; Also: MEMA (IIETRM85)
-CheckByte:
+    ;; Checks a byte.
+    ;; Also: MEMA (IIETRM85)
+    CheckByte:
     clc
     adc Patterns,x
     eor (Pointer),y
@@ -311,9 +311,9 @@ CheckByte:
     dex
     bpl NextCheckByte
     ldx #PATTERN_COUNT - 1
-;; Goes on to the next byte.
-;; Also: MEMB (IIETRM85)
-NextCheckByte:
+    ;; Goes on to the next byte.
+    ;; Also: MEMB (IIETRM85)
+    NextCheckByte:
     iny
     bne CheckByte
     inc Page
@@ -324,9 +324,9 @@ NextCheckByte:
     bit DrawingState
     bpl CountPass
     eor #PATTERN_MIX
-;; Counts the pass.
-;; Also: MEMC (IIETRM85)
-CountPass:
+    ;; Counts the pass.
+    ;; Also: MEMC (IIETRM85)
+    CountPass:
     dec PassesLeft
     bpl NextPass
 
@@ -337,9 +337,9 @@ CountPass:
     asl AuxTestByte
     asl a
     cmp AuxTestByte
-;; Decides between the auxiliary memory and <SwitchTest>.
-;; Also: SWCHTST1 (IIETRM85)
-AfterAux:
+    ;; Decides between the auxiliary memory and <SwitchTest>.
+    ;; Also: SWCHTST1 (IIETRM85)
+    AfterAux:
     bne SwitchTest
     cmp AuxMirrorByte
     beq SwitchTest
@@ -364,9 +364,9 @@ AfterAux:
     sec
 
     ; Overflow set when auxiliary memory was being tested.
-;; A failure of page zero, with the carry clear.
-;; Also: BADBITS (IIETRM85)
-ZeroPage:
+    ;; A failure of page zero, with the carry clear.
+    ;; Also: BADBITS (IIETRM85)
+    ZeroPage:
     tax
     lda AuxReadState
     clv
@@ -375,14 +375,14 @@ ZeroPage:
     bit Patterns
 
     ; Off: 80STORE, RAMRD and RAMWRT through Store80Off, and ALTZP, SLOTC3ROM and 80COL through AuxZeroPageOff.
-;; A failure of a switch, from <SwitchTest>.
-;; Also: BBITS1 (IIETRM85)
-Switches:
+    ;; A failure of a switch, from <SwitchTest>.
+    ;; Also: BBITS1 (IIETRM85)
+    Switches:
     lda #' '
     ldy #RESET_PAIRS * 2
-;; Turns a pair of switches off.
-;; Also: CLRSTS (IIETRM85)
-SwitchOff:
+    ;; Turns a pair of switches off.
+    ;; Also: CLRSTS (IIETRM85)
+    SwitchOff:
     sta Store80Off - 2,y
     sta AuxZeroPageOff - 2,y
     dey
@@ -392,9 +392,9 @@ SwitchOff:
     sta Page2Off
 
     ; The text page cleared.
-;; Clears the text page.
-;; Also: CLRS (IIETRM85)
-ClearText:
+    ;; Clears the text page.
+    ;; Also: CLRS (IIETRM85)
+    ClearText:
     sta TextPage1,y
     sta TextPage1 + $100,y
     sta TextPage1 + $200,y
@@ -408,15 +408,15 @@ ClearText:
     ldy #RAM_TEXT_LENGTH - 1
     bcs MarkAux
     ldy #MmuText - RamZeroPageText - 1
-;; Marks a failure of auxiliary memory.
-;; Also: BADMAIN (IIETRM85)
-MarkAux:
+    ;; Marks a failure of auxiliary memory.
+    ;; Also: BADMAIN (IIETRM85)
+    MarkAux:
     lda #'*'
     bvc ShowRam
     sta MessageLine + AUX_MARK_COLUMN
-;; Shows "RAM" or "RAM ZP".
-;; Also: BADPRIM (IIETRM85)
-ShowRam:
+    ;; Shows "RAM" or "RAM ZP".
+    ;; Also: BADPRIM (IIETRM85)
+    ShowRam:
     lda RamZeroPageText,y
     sta MessageLine + NAME_COLUMN,y
     dey
@@ -424,9 +424,9 @@ ShowRam:
 
     ; The bits, from bit 0 in the last column, every other column.
     ldy #BYTE_BITS * 2
-;; Shows a bit.
-;; Also: BBITS2 (IIETRM85)
-ShowBit:
+    ;; Shows a bit.
+    ;; Also: BBITS2 (IIETRM85)
+    ShowBit:
     txa
     lsr a
     tax
@@ -436,31 +436,31 @@ ShowBit:
     dey
     dey
     bne ShowBit
-;; Hangs.
-;; Also: HANGX (IIETRM85)
-Hang:
+    ;; Hangs.
+    ;; Also: HANGX (IIETRM85)
+    Hang:
     beq Hang
 
     ; "MMU" or "IOU".
-;; Shows the chip of a failing switch.
-;; Also: BADSWTCH (IIETRM85)
-ShowChip:
+    ;; Shows the chip of a failing switch.
+    ;; Also: BADSWTCH (IIETRM85)
+    ShowChip:
     ldy #IouText - MmuText - 1
-;; Shows a letter.
-;; Also: BSWTCH1 (IIETRM85)
-ShowLetter:
+    ;; Shows a letter.
+    ;; Also: BSWTCH1 (IIETRM85)
+    ShowLetter:
     lda MmuText,y
     bcc StoreLetter
     lda IouText,y
-;; Stores the letter.
-;; Also: BSWTCH2 (IIETRM85)
-StoreLetter:
+    ;; Stores the letter.
+    ;; Also: BSWTCH2 (IIETRM85)
+    StoreLetter:
     sta MessageLine + RESULT_COLUMN,y
     dey
     bpl ShowLetter
-;; Hangs.
-;; Also: HANGY (IIETRM85)
-HangChip:
+    ;; Hangs.
+    ;; Also: HANGY (IIETRM85)
+    HangChip:
     bmi HangChip
 .endproc
 
@@ -478,38 +478,38 @@ HangChip:
     ldy #FIRST_GROUP
 
     ; A group, from the first pattern.
-;; Starts a group.
-;; Also: SWTST1 (IIETRM85)
-Group:
+    ;; Starts a group.
+    ;; Also: SWTST1 (IIETRM85)
+    Group:
     lda #FIRST_PATTERN
 
     ; Each switch by the next bit, to the group's end.
-;; Sets the next switch by the next bit.
-;; Also: SWTST2 (IIETRM85)
-SetSwitch:
+    ;; Sets the next switch by the next bit.
+    ;; Also: SWTST2 (IIETRM85)
+    SetSwitch:
     ror a
     ldx SwitchesOff,y
     beq Verify
     bcc Hit
     ldx SwitchesOn,y
-;; Sets the switch.
-;; Also: SWTST3 (IIETRM85)
-Hit:
+    ;; Sets the switch.
+    ;; Also: SWTST3 (IIETRM85)
+    Hit:
     sta SwitchBase,x
     iny
     bne SetSwitch
 
     ; The speaker: a click, and its bit back.
-;; Clicks the speaker for its entry.
-;; Also: CLICK (IIETRM85)
-Click:
+    ;; Clicks the speaker for its entry.
+    ;; Also: CLICK (IIETRM85)
+    Click:
     ldx Speaker
     rol a
 
     ; Each switch's state by its bit, back to the group's start.
-;; Checks the next switch's state.
-;; Also: SWTST4 (IIETRM85)
-Verify:
+    ;; Checks the next switch's state.
+    ;; Also: SWTST4 (IIETRM85)
+    Verify:
     dey
     ldx SwitchStates,y
     beq NextPattern
@@ -519,17 +519,17 @@ Verify:
     asl Keyboard,x
     bcc Mismatch
     bcs Verify
-;; The switch must be off.
-;; Also: SWTST5 (IIETRM85)
-ExpectOff:
+    ;; The switch must be off.
+    ;; Also: SWTST5 (IIETRM85)
+    ExpectOff:
     asl Keyboard,x
     bcs Mismatch
     bcc Verify
 
     ; The next pattern; after $00, the second group, then Passed.
-;; Goes on to the next pattern.
-;; Also: SWTST6 (IIETRM85)
-NextPattern:
+    ;; Goes on to the next pattern.
+    ;; Also: SWTST6 (IIETRM85)
+    NextPattern:
     rol a
     iny
     sec
@@ -541,9 +541,9 @@ NextPattern:
     bne Group
 
     ; MMU or IOU by the failing switch.
-;; A switch's state is wrong.
-;; Also: SWERR (IIETRM85)
-Mismatch:
+    ;; A switch's state is wrong.
+    ;; Also: SWERR (IIETRM85)
+    Mismatch:
     ldx #0
     cpy #FIRST_IOU_SWITCH
     jmp Failed::Switches
@@ -561,9 +561,9 @@ Mismatch:
     ldy #0
 
     ; The text page cleared.
-;; Clears the text page.
-;; Also: BLP3 (IIETRM85)
-ClearScreen:
+    ;; Clears the text page.
+    ;; Also: BLP3 (IIETRM85)
+    ClearScreen:
     sta TextPage1,y
     sta TextPage1 + $100,y
     sta TextPage1 + $200,y
@@ -572,9 +572,9 @@ ClearScreen:
     bne ClearScreen
 
     ; Both Apple keys run the test again, from the next RerunSeed.
-;; The key check, which <ShowOk> goes back to.
-;; Also: BLP4 (IIETRM85)
-CheckKeys:
+    ;; The key check, which <ShowOk> goes back to.
+    ;; Also: BLP4 (IIETRM85)
+    CheckKeys:
     lda Button0
     and Button1
     asl a
@@ -589,9 +589,9 @@ CheckKeys:
 .proc ShowOk
     lda TextOn
     ldy #SYSTEM_OK_LENGTH - 1
-;; Shows a letter.
-;; Also: SUC2 (IIETRM85)
-NextLetter:
+    ;; Shows a letter.
+    ;; Also: SUC2 (IIETRM85)
+    NextLetter:
     lda SystemOkText,y
     sta MessageLine + RESULT_COLUMN,y
     dey

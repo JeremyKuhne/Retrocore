@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore VIC-20 DAP integration: boots BASIC 2 to READY. from the SDK's sources on NTSC, stops in the shared
-// BASIC and the VIC-20's kernal sources with the 6502 call stack, shows the VIC's picture in colour, stops where the
-// machine resets, warm starts with RUN/STOP and RESTORE, records a program onto a blank tape and saves it as a TAP
-// image, loads it back, and launches a .prg BASIC program and an assembly source that prints through the kernal.
-// Then the expansions and PAL change the memory and the thread, and a 1541 on device 8 formats a blank disk, saves a
-// program on it, writes it back as a D64 image and lists its directory: with MAME's c1541 ROM set (in
-// RETROCORE_VIC20_ROMS or %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else from the SDK's build of
-// the drive's DOS.
+// Commodore VIC-20 DAP integration: boots BASIC 2 to READY. on the ROMs the debug host chooses on NTSC, stops in the
+// shared BASIC and the VIC-20's kernal sources with the 6502 call stack, shows the VIC's picture in colour, stops where
+// the machine resets, warm starts with RUN/STOP and RESTORE, records a program onto a blank tape and saves it as a TAP
+// image, loads it back, and launches a .prg BASIC program and an assembly source that prints through the kernal. Then
+// the expansions and PAL change the memory and the thread, and a 1541 on device 8 formats a blank disk, saves a program
+// on it, writes it back as a D64 image and lists its directory: with MAME's c1541 ROM set (in RETROCORE_VIC20_ROMS or
+// %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else from the SDK's build of the drive's DOS.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -119,7 +118,7 @@ try {
         "video", "cpu", "rom", "memory", "sound", "cassette", "cartridge", "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.video.value, "NTSC, the 6560");
-    // The SDK's builds, or with RETROCORE_VIC20_ROMS set, the dumps.
+    // The SDK's builds, or the dumps the host found in RETROCORE_VIC20_ROMS or the cache.
     assert.ok(hardware.rom.value.startsWith("BASIC 2 and kernal 901486-06"), hardware.rom.value);
     assert.equal(hardware.memory.value, "5 KB, unexpanded");
     assert.equal(hardware.cartridge.value, "empty");

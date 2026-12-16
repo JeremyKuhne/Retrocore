@@ -44,7 +44,7 @@ ENTRY_SIDE_SECTOR_TRACK = $13
 ;; The program's first two bytes are its load address, <LISTING_LOAD_ADDRESS>. Then each line is a link word
 ;; (<LINK_PLACEHOLDER>), its line number, the line's 27 bytes of text from <ListingLine> and a 0, 32 bytes with the line
 ;; number's two bytes, so a buffer holds eight lines. The first line is the disk's header, with the drive as its number,
-;; which <Files::LoadDirectory> has built with <HeaderLine>; the others come from <NextLine>, until the BLOCKS FREE
+;; which <Files::LoadDirectory> has built with <HeaderLine>; the others come from <NextLine>, until the `BLOCKS FREE`
 ;; line, then the three zero bytes that end the program. The header's text is two bytes shorter than the others', which
 ;; makes room for the load address, so the first buffer holds eight lines as well.
 ;; In: BlockTotal = the header line's number, ListingLine = its text, with the first matching entry already found
@@ -94,12 +94,12 @@ ENTRY_SIDE_SECTOR_TRACK = $13
     lda #$00
     jsr Files::PutByte
 
-;; Puts the lines of the next entries into the active buffer, until it is full or the entries end.
-;;
-;; <Files::PutByte> sets zero when it fills the buffer, so a line's last byte, the 0, ends the loop at the end of the
-;; eighth line.
-;; Also: DIR1 (D1541)
-FillBuffer:
+    ;; Puts the lines of the next entries into the active buffer, until it is full or the entries end.
+    ;;
+    ;; <Files::PutByte> sets zero when it fills the buffer, so a line's last byte, the 0, ends the loop at the end of
+    ;; the eighth line.
+    ;; Also: DIR1 (D1541)
+    FillBuffer:
     ; A line: its placeholder link, then the next entry's line number, which is its block count, and its text.
     lda #LINK_PLACEHOLDER
     jsr Files::PutByte
@@ -115,10 +115,10 @@ FillBuffer:
     jsr Files::PutByte
     bne FillBuffer
 
-;; Makes the filled buffer ready to read: its pointer goes back to 0, the listing is marked active and the channel is
-;; ready to talk, and A is <DataByte>. The buffer is full, or has the end of the listing in it.
-;; Also: DIR10 (D1541)
-BufferFull:
+    ;; Makes the filled buffer ready to read: its pointer goes back to 0, the listing is marked active and the channel
+    ;; is ready to talk, and A is <DataByte>. The buffer is full, or has the end of the listing in it.
+    ;; Also: DIR10 (D1541)
+    BufferFull:
     jsr Files::GetActiveBuffer
     asl
     tax
@@ -131,11 +131,11 @@ BufferFull:
     lda DataByte
     rts
 
-;; Puts in the last line, BLOCKS FREE with the drive's free blocks as its number, then the program's end, three zeros:
-;; the line's own, and the zero link that no next line follows. The channel's last byte is the one before the buffer's
-;; pointer, so reading stops there, with EOI. Ends in <BufferFull>.
-;; Also: DIR3 (D1541)
-LastLine:
+    ;; Puts in the last line, `BLOCKS FREE` with the drive's free blocks as its number, then the program's end, three
+    ;; zeros: the line's own, and the zero link that no next line follows. The channel's last byte is the one before the
+    ;; buffer's pointer, so reading stops there, with EOI. Ends in <BufferFull>.
+    ;; Also: DIR3 (D1541)
+    LastLine:
     lda BlockTotal
     jsr Files::PutByte
     lda BlockTotal+1
@@ -171,9 +171,9 @@ LastLine:
 .proc PutLineText
     ldy #$00
 
-;; Puts each byte.
-;; Also: MOVB1 (D1541)
-Loop:
+    ;; Puts each byte.
+    ;; Also: MOVB1 (D1541)
+    Loop:
     lda ListingLine,y
     jsr Files::PutByte
     iny
@@ -195,10 +195,10 @@ Loop:
     beq BufferEnd
     rts
 
-;; The byte was the buffer's last: if the listing ends in this buffer, its status says the byte is the last, and
-;; otherwise the next lines are put in.
-;; Also: GETD3 (D1541)
-BufferEnd:
+    ;; The byte was the buffer's last: if the listing ends in this buffer, its status says the byte is the last, and
+    ;; otherwise the next lines are put in.
+    ;; Also: GETD3 (D1541)
+    BufferEnd:
     sta DataByte
     ldy Channel
     lda ChannelLastByte,y
@@ -208,9 +208,9 @@ BufferEnd:
     lda DataByte
     rts
 
-;; Puts the next lines in the buffer, and gives the byte again.
-;; Also: GD1 (D1541)
-Refill:
+    ;; Puts the next lines in the buffer, and gives the byte again.
+    ;; Also: GD1 (D1541)
+    Refill:
     pha
     jsr StartListing::FillBuffer
     pla
@@ -239,9 +239,10 @@ Refill:
     jsr Search
     bne CheckEntry
 
-;; Marks the directory's own chain, which starts with the BAM sector, 18/0, then writes the BAM and ends the command.
-;; Also: VD10 (D1541)
-Finish:
+    ;; Marks the directory's own chain, which starts with the BAM sector, 18/0, then writes the BAM and ends the
+    ;; command.
+    ;; Also: VD10 (D1541)
+    Finish:
     lda #$00
     sta Sector
     lda DirectoryTrack
@@ -252,10 +253,10 @@ Finish:
     jsr Bam::WriteIfDirty
     jmp Commands::Finish
 
-;; Marks a closed file's blocks. A relative file's side sectors come first, found by the entry's own pointer to them;
-;; the file's first block's track and sector are kept on the stack meanwhile.
-;; Also: VD15 (D1541)
-ClosedFile:
+    ;; Marks a closed file's blocks. A relative file's side sectors come first, found by the entry's own pointer to
+    ;; them; the file's first block's track and sector are kept on the stack meanwhile.
+    ;; Also: VD15 (D1541)
+    ClosedFile:
     ; The file's first track and sector, from the entry.
     iny
     lda (BufferPointer),y
@@ -274,24 +275,24 @@ ClosedFile:
     sta Sector
     jsr MarkChain
 
-;; Marks the file's chain of data blocks.
-;; Also: VD17 (D1541)
-DataBlocks:
+    ;; Marks the file's chain of data blocks.
+    ;; Also: VD17 (D1541)
+    DataBlocks:
     pla
     sta Sector
     pla
     sta Track
     jsr MarkChain
 
-;; Goes on to the next entry in use, and finishes when there are none.
-;; Also: VD20 (D1541)
-NextFile:
+    ;; Goes on to the next entry in use, and finishes when there are none.
+    ;; Also: VD20 (D1541)
+    NextFile:
     jsr Search::Again
     beq Finish
 
-;; Marks a closed file, whose type byte has bit 7 set; deletes the entry of any other.
-;; Also: VD25 (D1541)
-CheckEntry:
+    ;; Marks a closed file, whose type byte has bit 7 set; deletes the entry of any other.
+    ;; Also: VD25 (D1541)
+    CheckEntry:
     ldy #$00
     lda (BufferPointer),y
     bmi ClosedFile
@@ -314,9 +315,9 @@ CheckEntry:
     jsr Bam::FlushAndMarkUsed
     jsr Files::OpenInternalRead
 
-;; Reads the link of the block the channel is at: its first two bytes, the next block's track and sector.
-;; Also: MRK2 (D1541)
-Next:
+    ;; Reads the link of the block the channel is at: its first two bytes, the next block's track and sector.
+    ;; Also: MRK2 (D1541)
+    Next:
     lda #$00
     jsr Files::SetPointer
     jsr Files::GetByte
@@ -327,9 +328,9 @@ Next:
     bne Mark
     jmp Files::FreeChannel
 
-;; Marks the block the link names, and follows the link to it.
-;; Also: MRK1 (D1541)
-Mark:
+    ;; Marks the block the link names, and follows the link to it.
+    ;; Also: MRK1 (D1541)
+    Mark:
     jsr Bam::FlushAndMarkUsed
     jsr Files::FollowLink
     jmp Next
@@ -370,10 +371,10 @@ LABEL_ID_OFFSET = $12
     lda #ERROR_INVALID_NAME
     jmp Fail
 
-;; Takes the drive's number from the command, turns on its LED, and looks for the ID after the name's comma: with one,
-;; the ID goes to <DiskId> for the drive.
-;; Also: N101 (D1541)
-Drive:
+    ;; Takes the drive's number from the command, turns on its LED, and looks for the ID after the name's comma: with
+    ;; one, the ID goes to <DiskId> for the drive.
+    ;; Also: N101 (D1541)
+    Drive:
     and #$01
     sta DriveNumber
     jsr TurnOnActivityLed
@@ -394,21 +395,21 @@ Drive:
     jsr Files::FreeAllChannels
     lda #$01
     sta Track
-.if REVISION = 6
+    .if REVISION = 6
     ; -06 calls the format through its patch, which first sets the controller's format track to $FF, for no format
     ; under way.
     jsr FormatPatch
-.else
+    .else
     ; The other builds call the format directly.
     jsr Format
-.endif
+    .endif
     jsr Bam::ZeroBuffer
     jmp Build
 
-;; No ID: only the directory is cleared, by initializing the drive, and the disk's format must be the DOS's, else error
-;; 73, which <Jobs::VersionError> reports.
-;; Also: N108 (D1541)
-Clear:
+    ;; No ID: only the directory is cleared, by initializing the drive, and the disk's format must be the DOS's, else
+    ;; error 73, which <Jobs::VersionError> reports.
+    ;; Also: N108 (D1541)
+    Clear:
     jsr Bam::InitializeDrive
     ldx DriveNumber
     lda DiskVersion,x
@@ -416,13 +417,13 @@ Clear:
     beq Build
     jmp Jobs::VersionError
 
-;; Writes a new BAM and an empty first directory block. The BAM has every block free, the name in the disk label
-;; (<DISK_LABEL_LENGTH> bytes), then the ID, the DOS version, '2', and the format letter after it in the label, and the
-;; format letter again in the BAM sector's third byte. The BAM sector and the directory's first block are marked used,
-;; the BAM is written, and the BAM's buffer is cleared and written to 18/1 as the empty directory block, linked to
-;; nothing. The BAM is then read back into its buffer.
-;; Also: N110 (D1541)
-Build:
+    ;; Writes a new BAM and an empty first directory block. The BAM has every block free, the name in the disk label
+    ;; (<DISK_LABEL_LENGTH> bytes), then the ID, the DOS version, '2', and the format letter after it in the label, and
+    ;; the format letter again in the BAM sector's third byte. The BAM sector and the directory's first block are marked
+    ;; used, the BAM is written, and the BAM's buffer is cleared and written to 18/1 as the empty directory block,
+    ;; linked to nothing. The BAM is then read back into its buffer.
+    ;; Also: N110 (D1541)
+    Build:
     ; A new BAM, and the name in the label: the buffer's pointer goes to the label, then the name is copied there.
     jsr Bam::BuildEmpty
     lda JobNumber
@@ -548,10 +549,10 @@ DISK_FULL_LIMIT = 3
     iny
     iny
 
-;; Starts a track's entry, with Y at it: its three bytes of bits cleared, and its count of free sectors stored, from the
-;; track, which is Y divided by four.
-;; Also: NM10 (D1541)
-NextTrack:
+    ;; Starts a track's entry, with Y at it: its three bytes of bits cleared, and its count of free sectors stored, from
+    ;; the track, which is Y divided by four.
+    ;; Also: NM10 (D1541)
+    NextTrack:
     lda #$00
     sta Temporary
     sta Temporary1
@@ -564,9 +565,9 @@ NextTrack:
     iny
     tax
 
-;; Sets one bit for each of the track's sectors, in the three bytes of <Temporary>, low bit first.
-;; Also: NM20 (D1541)
-SetBits:
+    ;; Sets one bit for each of the track's sectors, in the three bytes of <Temporary>, low bit first.
+    ;; Also: NM20 (D1541)
+    SetBits:
     sec
     rol Temporary
     rol Temporary1
@@ -574,10 +575,10 @@ SetBits:
     dex
     bne SetBits
 
-;; Stores the three bytes of bits after the count, with X from 0 to 2, and goes on to the next track, until the entries
-;; end.
-;; Also: NM30 (D1541)
-StoreBits:
+    ;; Stores the three bytes of bits after the count, with X from 0 to 2, and goes on to the next track, until the
+    ;; entries end.
+    ;; Also: NM30 (D1541)
+    StoreBits:
     lda Temporary,x
     sta (BamPointer),y
     iny
@@ -614,9 +615,9 @@ StoreBits:
     bne Dirty
     rts
 
-;; Clears the drive's flag, finds the BAM's buffer, and puts both of the drive's images back into it.
-;; Also: SB10 (D1541)
-Dirty:
+    ;; Clears the drive's flag, finds the BAM's buffer, and puts both of the drive's images back into it.
+    ;; Also: SB10 (D1541)
+    Dirty:
     lda #$00
     sta BamDirty,y
     jsr SetPointer
@@ -633,9 +634,9 @@ Dirty:
     lda #$01
     sta Track
 
-;; Checks the count of each track, from 1: its entry is four bytes at the track times four in the buffer.
-;; Also: SB20 (D1541)
-CheckTrack:
+    ;; Checks the count of each track, from 1: its entry is four bytes at the track times four in the buffer.
+    ;; Also: SB20 (D1541)
+    CheckTrack:
     asl
     asl
     sta BamPointer
@@ -726,9 +727,9 @@ CheckTrack:
     bne Done
     inc FreeBlocksHigh,x
 
-;; Returns.
-;; Also: FRE10 (D1541), FRERTS (D1541)
-Done:
+    ;; Returns.
+    ;; Also: FRE10 (D1541), FRERTS (D1541)
+    Done:
     rts
 .endproc
 
@@ -788,15 +789,15 @@ Done:
     bne CountDown
     dec FreeBlocksHigh,x
 
-;; Takes one from the drive's count of free blocks, the low byte only: <MarkFree> enters here for the directory track,
-;; and does not borrow.
-;; Also: USE10 (D1541)
-CountDown:
+    ;; Takes one from the drive's count of free blocks, the low byte only: <MarkFree> enters here for the directory
+    ;; track, and does not borrow.
+    ;; Also: USE10 (D1541)
+    CountDown:
     dec FreeBlocks,x
 
-;; Checks that three or more blocks are free, or sets error 72, DISK FULL.
-;; Also: USE20 (D1541)
-CheckFull:
+    ;; Checks that three or more blocks are free, or sets error 72, DISK FULL.
+    ;; Also: USE20 (D1541)
+    CheckFull:
     lda FreeBlocksHigh,x
     bne Done
     lda FreeBlocks,x
@@ -805,9 +806,9 @@ CheckFull:
     lda #ERROR_DISK_FULL
     jsr Errors::SetMessage
 
-;; Returns.
-;; Also: USERTS (D1541)
-Done:
+    ;; Returns.
+    ;; Also: USERTS (D1541)
+    Done:
     rts
 .endproc
 
@@ -828,9 +829,9 @@ Done:
     tya
     sta Temporary
 
-;; Finds the bit of the sector in <Sector>, in the image that <BamPointer> is at, whose count is at <Temporary>.
-;; Also: FREUS3 (D1541)
-InImage:
+    ;; Finds the bit of the sector in <Sector>, in the image that <BamPointer> is at, whose count is at <Temporary>.
+    ;; Also: FREUS3 (D1541)
+    InImage:
     lda Sector
     lsr
     lsr
@@ -874,9 +875,9 @@ BitMasks:
     sta BamWriteDeferred
     jmp Jobs::Write
 
-;; Returns.
-;; Also: FBAM10 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: FBAM10 (D1541)
+    Done:
     rts
 .endproc
 
@@ -889,9 +890,9 @@ Done:
     ldy #$00
     tya
 
-;; Clears each byte.
-;; Also: CLB1 (D1541)
-Loop:
+    ;; Clears each byte.
+    ;; Also: CLB1 (D1541)
+    Loop:
     sta (BamPointer),y
     iny
     bne Loop
@@ -919,10 +920,10 @@ Loop:
     lda #ERROR_DRIVE_NOT_READY
     jsr Errors::Recover
 
-;; Finds the BAM's channel index and the drive's two images, <Temporary> and <Temporary1> kept for them, and looks for
-;; the track among them.
-;; Also: SBM10 (D1541)
-HaveDrive:
+    ;; Finds the BAM's channel index and the drive's two images, <Temporary> and <Temporary1> kept for them, and looks
+    ;; for the track among them.
+    ;; Also: SBM10 (D1541)
+    HaveDrive:
     jsr ChannelIndex
     sta Temporary
     txa
@@ -938,10 +939,10 @@ HaveDrive:
     beq InImage
     jsr SwapIn
 
-;; Notes the image used as the drive's last and points <BamPointer> to it, the images being four bytes each, and puts
-;; <Temporary> and <Temporary1> back.
-;; Also: SBM30 (D1541)
-InImage:
+    ;; Notes the image used as the drive's last and points <BamPointer> to it, the images being four bytes each, and
+    ;; puts <Temporary> and <Temporary1> back.
+    ;; Also: SBM30 (D1541)
+    InImage:
     lda Temporary1
     ldx DriveNumber
     sta LastImage,x
@@ -994,9 +995,9 @@ InImage:
     asl
     tay
 
-;; Moves each of the four bytes into the image, clearing it in the buffer.
-;; Also: SWAP3 (D1541)
-Copy:
+    ;; Moves each of the four bytes into the image, clearing it in the buffer.
+    ;; Also: SWAP3 (D1541)
+    Copy:
     lda (BufferPositions,x)
     sta Images,y
     lda #$00
@@ -1015,9 +1016,9 @@ Copy:
     bne Pending
     jmp Jobs::Write
 
-;; The write is left for later: <WRITE_PENDING> is set.
-;; Also: SWAP4 (D1541)
-Pending:
+    ;; The write is left for later: <WRITE_PENDING> is set.
+    ;; Also: SWAP4 (D1541)
+    Pending:
     ora #WRITE_PENDING
     sta BamWriteDeferred
     rts
@@ -1048,9 +1049,9 @@ Pending:
     asl
     tay
 
-;; Moves each of the four bytes into the buffer, clearing it in the image.
-;; Also: SWAP1 (D1541)
-Copy:
+    ;; Moves each of the four bytes into the buffer, clearing it in the image.
+    ;; Also: SWAP1 (D1541)
+    Copy:
     lda Images,y
     sta (BufferPositions,x)
     lda #$00
@@ -1061,9 +1062,9 @@ Copy:
     and #$03
     bne Copy
 
-;; Returns.
-;; Also: SWAP2 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: SWAP2 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1101,9 +1102,9 @@ Done:
     lda #ERROR_NO_CHANNEL
     jsr Commands::Fail
 
-;; The buffer is the BAM's, marked inactive, and the BAM is read into it.
-;; Also: RBM10 (D1541)
-Got:
+    ;; The buffer is the BAM's, marked inactive, and the BAM is read into it.
+    ;; Also: RBM10 (D1541)
+    Got:
     stx JobNumber
     pla
     tay
@@ -1118,9 +1119,9 @@ Got:
     sta JobHeaders+1,x
     jmp Jobs::Read
 
-;; The BAM has its buffer already: its number is the entry's low bits.
-;; Also: RBM20 (D1541)
-InMemory:
+    ;; The BAM has its buffer already: its number is the entry's low bits.
+    ;; Also: RBM20 (D1541)
+    InMemory:
     and #BUFFER_NUMBER_MASK
     sta JobNumber
     rts
@@ -1140,9 +1141,9 @@ InMemory:
     clc
     adc #CHANNEL_COUNT+1
 
-;; Returns.
-;; Also: B2X10 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: B2X10 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1177,11 +1178,11 @@ Done:
     ora BamWriteDeferred
     sta BamWriteDeferred
 
-;; Looks at the track for a free block, going to others: the track is the directory's, none free is DISK FULL, a track
-;; below it goes down to track 1, then up from the directory's neighbour, a track above goes up to the last, then down
-;; from the neighbour; each change of side costs a pass.
-;; Also: NXTDS (D1541), NXT1 (D1541)
-Search:
+    ;; Looks at the track for a free block, going to others: the track is the directory's, none free is DISK FULL, a
+    ;; track below it goes down to track 1, then up from the directory's neighbour, a track above goes up to the last,
+    ;; then down from the neighbour; each change of side costs a pass.
+    ;; Also: NXTDS (D1541), NXT1 (D1541)
+    Search:
     ; The track's image, with Temporary, the passes, kept; its count of free sectors says whether it has any.
     lda Temporary
     pha
@@ -1210,16 +1211,16 @@ Search:
     dec Temporary
     bne Search
 
-;; Ends the command with error 72, DISK FULL.
-;; Also: NXTERR (D1541)
-DiskFull:
+    ;; Ends the command with error 72, DISK FULL.
+    ;; Also: NXTERR (D1541)
+    DiskFull:
     lda #ERROR_DISK_FULL
     jsr Commands::Fail
 
-;; A track below the directory's: the next one down, and past track 1 the directory's neighbour above, from sector 0,
-;; and a pass used; with none left, DISK FULL.
-;; Also: NXT2 (D1541)
-Downward:
+    ;; A track below the directory's: the next one down, and past track 1 the directory's neighbour above, from sector
+    ;; 0, and a pass used; with none left, DISK FULL.
+    ;; Also: NXT2 (D1541)
+    Downward:
     dec Track
     bne Search
     ldx DirectoryTrack
@@ -1231,11 +1232,11 @@ Downward:
     bne Search
     beq DiskFull
 
-;; The track has a free block. The next sector is the interleave on from the block's, past the track's last sector
-;; wrapping to the start of the track. The track's count of sectors goes in <LastSector>, and in <JobCommand>, which the
-;; listing also sets here and nothing reads.
-;; Also: FNDNXT (D1541)
-NextSector:
+    ;; The track has a free block. The next sector is the interleave on from the block's, past the track's last sector
+    ;; wrapping to the start of the track. The track's count of sectors goes in <LastSector>, and in <JobCommand>, which
+    ;; the listing also sets here and nothing reads.
+    ;; Also: FNDNXT (D1541)
+    NextSector:
     lda Sector
     clc
     adc SectorInterleave
@@ -1253,21 +1254,21 @@ NextSector:
     beq FindSector
     dec Sector
 
-;; Looks for a free sector from there on.
-;; Also: FNDN0 (D1541)
-FindSector:
+    ;; Looks for a free sector from there on.
+    ;; Also: FNDN0 (D1541)
+    FindSector:
     jsr FindFreeSector
     beq FromStart
 
-;; Marks the sector used, which ends the routine.
-;; Also: FNDN1 (D1541)
-Use:
+    ;; Marks the sector used, which ends the routine.
+    ;; Also: FNDN1 (D1541)
+    Use:
     jmp FlushAndMarkUsed
 
-;; No free sector from there to the track's end: looks again from sector 0, and none there either, when the count said
-;; there was one, is a directory error, 71.
-;; Also: FNDN2 (D1541)
-FromStart:
+    ;; No free sector from there to the track's end: looks again from sector 0, and none there either, when the count
+    ;; said there was one, is a directory error, 71.
+    ;; Also: FNDN2 (D1541)
+    FromStart:
     lda #$00
     sta Sector
     jsr FindFreeSector
@@ -1297,9 +1298,9 @@ FromStart:
     lda #$01
     sta Work0
 
-;; The track below the directory's by the distance, if there is one, and when its count is not 0 the search is done.
-;; Also: ITS1 (D1541)
-Below:
+    ;; The track below the directory's by the distance, if there is one, and when its count is not 0 the search is done.
+    ;; Also: ITS1 (D1541)
+    Below:
     lda DirectoryTrack
     sec
     sbc Work0
@@ -1310,9 +1311,9 @@ Below:
     lda (BamPointer),y
     bne FindSector
 
-;; The track above the directory's by the distance, which then grows by one; past the last track, error 67.
-;; Also: ITS2 (D1541)
-Above:
+    ;; The track above the directory's by the distance, which then grows by one; past the last track, error 67.
+    ;; Also: ITS2 (D1541)
+    Above:
     lda DirectoryTrack
     clc
     adc Work0
@@ -1323,16 +1324,16 @@ Above:
     lda #ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR
     jsr Errors::Abort
 
-;; With free blocks there, the search is done; without, the next distance, below first.
-;; Also: ITS3 (D1541)
-CheckAbove:
+    ;; With free blocks there, the search is done; without, the next distance, below first.
+    ;; Also: ITS3 (D1541)
+    CheckAbove:
     jsr SelectTrack
     lda (BamPointer),y
     beq Below
 
-;; Gives <Work0> back, and takes the track's first free sector, which is marked used.
-;; Also: FNDSEC (D1541)
-FindSector:
+    ;; Gives <Work0> back, and takes the track's first free sector, which is marked used.
+    ;; Also: FNDSEC (D1541)
+    FindSector:
     pla
     sta Work0
     lda #$00
@@ -1341,10 +1342,10 @@ FindSector:
     beq DirectoryError
     jmp FlushAndMarkUsed
 
-;; Ends the command with error 71, DIR ERROR: the BAM counted a free block that the track's bits do not show. Reached
-;; when a search for a free sector of a track that has one finds none.
-;; Also: FND2 (D1541), DERR (D1541)
-DirectoryError:
+    ;; Ends the command with error 71, `DIR ERROR`: the BAM counted a free block that the track's bits do not show.
+    ;; Reached when a search for a free sector of a track that has one finds none.
+    ;; Also: FND2 (D1541), DERR (D1541)
+    DirectoryError:
     lda #ERROR_DIRECTORY
     jsr Errors::Abort
 .endproc
@@ -1367,9 +1368,9 @@ DirectoryError:
     pla
     sta Temporary
 
-;; Looks at each sector below the track's last, from <Sector>, until a bit says free.
-;; Also: GS10 (D1541)
-Loop:
+    ;; Looks at each sector below the track's last, from <Sector>, until a bit says free.
+    ;; Also: GS10 (D1541)
+    Loop:
     lda Sector
     cmp LastSector
     bcs None
@@ -1378,14 +1379,14 @@ Loop:
     inc Sector
     bne Loop
 
-;; No sector is free: A is 0, which sets zero.
-;; Also: GS20 (D1541)
-None:
+    ;; No sector is free: A is 0, which sets zero.
+    ;; Also: GS20 (D1541)
+    None:
     lda #$00
 
-;; Returns.
-;; Also: GS30 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: GS30 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1404,22 +1405,22 @@ Done:
     ldy BamEntrySize
     dey
 
-;; Counts the bits of each byte, from the last.
-;; Also: AC10 (D1541)
-Byte:
+    ;; Counts the bits of each byte, from the last.
+    ;; Also: AC10 (D1541)
+    Byte:
     ldx #$07
 
-;; Counts a bit of the byte, from bit 7.
-;; Also: AC20 (D1541)
-Bit:
+    ;; Counts a bit of the byte, from bit 7.
+    ;; Also: AC20 (D1541)
+    Bit:
     lda (BamPointer),y
     and BitMasks,x
     beq NextBit
     inc Temporary
 
-;; On to the next bit, and then the next byte, down to the count.
-;; Also: AC30 (D1541)
-NextBit:
+    ;; On to the next bit, and then the next byte, down to the count.
+    ;; Also: AC30 (D1541)
+    NextBit:
     dex
     bpl Bit
     dey
@@ -1433,9 +1434,9 @@ NextBit:
     sta Temporary
     rts
 
-;; Ends the command with error 71, DIR ERROR.
-;; Also: AC40 (D1541)
-Mismatch:
+    ;; Ends the command with error 71, `DIR ERROR`.
+    ;; Also: AC40 (D1541)
+    Mismatch:
     lda #ERROR_DIRECTORY
     jsr Errors::Abort
 .endproc
@@ -1452,10 +1453,10 @@ Mismatch:
 .proc SectorsOnTrack
     ldx ZoneCount
 
-;; Goes through the zones from the one of tracks 1 to 17 outward, comparing with <ZoneLimits> from its last byte (18,
-;; 25, 31, 36), each the first track past its zone, until the track is below one.
-;; Also: MAX1 (D1541)
-Zone:
+    ;; Goes through the zones from the one of tracks 1 to 17 outward, comparing with <ZoneLimits> from its last byte
+    ;; (18, 25, 31, 36), each the first track past its zone, until the track is below one.
+    ;; Also: MAX1 (D1541)
+    Zone:
     cmp ZoneLimits-1,x
     dex
     bcs Zone

@@ -133,11 +133,11 @@ Position:
     sta ActionPointer
     bcc Moved
     inc ActionPointer + 1
-Moved:
+    Moved:
     lda Remaining
     bne LowOnly
     dec Remaining + 1
-LowOnly:
+    LowOnly:
     dec Remaining
     rts
 .endproc
@@ -159,7 +159,7 @@ LowOnly:
 
     ; Each condition is its type in the low five bits and its value's high three bits above them, then the value's
     ; low byte.
-NextCondition:
+    NextCondition:
     lda ConditionsLeft
     beq Perform
     lda (ActionPointer),y
@@ -189,25 +189,25 @@ NextCondition:
     sta ParametersHigh,x
     inc ParameterCount
     jmp Tested
-Test:
+    Test:
     jsr Conditions::Holds
     bcc Failed
-Tested:
+    Tested:
     ldy Position
     dec ConditionsLeft
     jmp NextCondition
-Failed:
+    Failed:
     clc
     rts
 
     ; Then each code, until one ends the game.
-Perform:
+    Perform:
     sty Position
     ldy #ACTION_COUNTS
     lda (ActionPointer),y
     and #$0F
     sta CodesLeft
-NextCode:
+    NextCode:
     lda CodesLeft
     beq Done
     ldy Position
@@ -218,7 +218,7 @@ NextCode:
     bne Done
     dec CodesLeft
     jmp NextCode
-Done:
+    Done:
     sec
     rts
 .endproc
@@ -235,7 +235,7 @@ Done:
     lda ParametersLow,x
     sta Parameter
     rts
-None:
+    None:
     lda #0
     sta Parameter + 1
     sta Parameter

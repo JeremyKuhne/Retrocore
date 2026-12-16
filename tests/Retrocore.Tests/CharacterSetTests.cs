@@ -116,7 +116,7 @@ public class CharacterSetTests
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned: true);
         uint[] frame = MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
-        int top = 12 + ((225 - video.ActiveLines) / 2);
+        int top = video.FirstActiveRow;
         HashSet<uint> on = [], off = [];
         for (int line = 0; line < 8; line++)
         {

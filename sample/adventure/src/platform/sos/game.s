@@ -61,6 +61,6 @@ GameCloseReference:
     sta GameCloseReference
     SosCall READ_CALL, GameRead
     SosCall CLOSE_CALL, GameClose
-Done:
+    Done:
     rts
 .endproc

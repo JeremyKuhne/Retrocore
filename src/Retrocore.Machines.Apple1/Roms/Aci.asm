@@ -25,6 +25,7 @@
 ;; by hand; Apple1RomTests pins the build's digest.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 ; The Apple-1's keyboard sets bit 7, so this source's characters and strings assemble that way.
 .repeat 128, character
@@ -81,7 +82,7 @@ ECHO = $FFEF
 RESET:
     LDA #'*'
     JSR ECHO
-    LDA #$8D                        ; Return
+    LDA #(Ascii::CR | $80)
     JSR ECHO
     LDY #$FF                        ; the INY makes it 0
 NEXTCHAR:
@@ -94,7 +95,7 @@ KBDWAIT:
     JSR ECHO
     CMP #$9B                        ; ESC starts the line again
     BEQ RESET
-    CMP #$8D                        ; Return
+    CMP #(Ascii::CR | $80)
     BNE NEXTCHAR
 
 ; Runs the line.
@@ -116,7 +117,7 @@ NEXTCHR:
     BEQ WRITE
     CMP #'.'
     BEQ SEP
-    CMP #$8D                        ; Return: back to the Monitor
+    CMP #(Ascii::CR | $80)           ; back to the Monitor
     BEQ GOESC
     CMP #' '
     BEQ NEXTCHR

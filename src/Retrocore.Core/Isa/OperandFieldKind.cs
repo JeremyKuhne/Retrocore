@@ -71,5 +71,30 @@ public enum OperandFieldKind : byte
     ///  A restart number, 0-7, held in bits 3-5 of the last opcode byte, as Intel's 8080 <c>RST</c> holds it; it
     ///  takes no operand byte, and its value is the restart's address, eight times the number.
     /// </summary>
-    RestartNumber
+    RestartNumber,
+
+    /// <summary>
+    ///  An unsigned value held in bits of an opcode word that a bit-pattern line binds, such as a register number;
+    ///  it takes no operand byte.
+    /// </summary>
+    OpcodeBits,
+
+    /// <summary>
+    ///  A two's complement value held in bits of an opcode word, such as the 68000's <c>MOVEQ</c> data; it takes
+    ///  no operand byte.
+    /// </summary>
+    SignedOpcodeBits,
+
+    /// <summary>
+    ///  A count held in bits of an opcode word where all bits clear mean one more than the largest value they can
+    ///  hold, as the 68000's <c>ADDQ</c> reads 0 as 8; it takes no operand byte.
+    /// </summary>
+    QuickOpcodeBits,
+
+    /// <summary>
+    ///  A field in bits of an opcode word that the set's <see cref="ExtensionWordCodec"/> reads, with the extension
+    ///  words it selects, such as a 68000 effective address; the class the line names says which bits are valid
+    ///  and what extension words they take.
+    /// </summary>
+    Extended
 }

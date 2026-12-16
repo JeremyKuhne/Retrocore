@@ -19,6 +19,14 @@ namespace Retrocore.Machines.Commodore;
 ///   pulses READY to the controller's VIA, whose port A reads the PROM's decoding of the shift register. Writing,
 ///   the PROM encodes port A of the 6530 into ten bits that shift out to the head, one at each bit time.
 ///  </para>
+///  <para>
+///   The read amplifier turns its gain up while no flux comes, until it takes noise for flux (<see cref="ReadNoise"/>),
+///   as the 1541's does: 18 to 20 µs with none brings a change from nowhere, and with the gain up more follow at
+///   random, 2 to 25 µs apart, until the disk's flux comes back. The zones' bits take as long as the 1541's, so GCR's
+///   longest gap, two zeros, lasts 12 µs at zone 0 and recorded data never meets the noise; a longer gap, on a track
+///   nothing was recorded on or where a track's ends were joined, reads differently on each turn. The noise comes from
+///   a generator seeded as the logic resets or leaves idle, so a run repeats.
+///  </para>
 /// </remarks>
 public sealed class Cbm4040Fdc
 {
@@ -51,6 +59,13 @@ public sealed class Cbm4040Fdc
     private int _readyChanges;
     private int _errorChanges;
 
+    // The read amplifier's noise; whether the logic is held idle, set by a reset and by a run with both motors off;
+    // and whether the last run with a motor on read a disk, cleared by a reset, as a motor brings the logic out of
+    // idle, and as read select or drive select changes, so that reading starts afresh.
+    private ReadNoise _noise;
+    private bool _idle;
+    private bool _wasReading;
+
     /// <summary>
     ///  Builds the electronics for two mechanisms.
     /// </summary>
@@ -81,6 +96,7 @@ public sealed class Cbm4040Fdc
             field = value;
             _fluxDirty = true;
             _writeCell = -1;
+            _wasReading = false;
             ShowWriting();
         }
     }
@@ -107,6 +123,7 @@ public sealed class Cbm4040Fdc
             field = value;
             _fluxDirty = true;
             _writeCell = -1;
+            _wasReading = false;
             ShowWriting();
         }
     }
@@ -174,6 +191,9 @@ public sealed class Cbm4040Fdc
         Ready = true;
         Error = true;
         _fluxDirty = true;
+        _noise.Reset();
+        _idle = true;
+        _wasReading = false;
         Decode();
     }
 
@@ -197,7 +217,16 @@ public sealed class Cbm4040Fdc
             Sync = true;
             SetError(error: true);
             Decode();
+            _idle = true;
             return;
+        }
+
+        if (_idle)
+        {
+            // As a motor comes on the logic leaves idle, and the noise starts from its seed and from no flux.
+            _idle = false;
+            _wasReading = false;
+            _noise.Reset();
         }
 
         CommodoreDisk? disk = selected.Motor ? selected.Disk : null;
@@ -207,10 +236,28 @@ public sealed class Cbm4040Fdc
             FindFlux(selected, from: selected.Angle);
         }
 
+        if (reading && !_wasReading)
+        {
+            // Reading begins or resumes (read select, a motor, a disk where there was none, or the other head), and
+            // the amplifier starts from no flux.
+            _noise.Restart();
+        }
+
+        _wasReading = reading;
         while (ticks > 0)
         {
             int toCell = 16 - _cycleCounter;
-            long toFlux = reading ? _fluxTick - selected.Angle : long.MaxValue;
+            long toFlux = long.MaxValue;
+            bool noise = false;
+            if (reading)
+            {
+                // The flux on the disk, or the noise if it comes first.
+                toFlux = _fluxTick - selected.Angle;
+                long toNoise = _noise.Remaining;
+                noise = toNoise < toFlux;
+                if (noise) { toFlux = toNoise; }
+            }
+
             if (toFlux <= toCell && toFlux <= ticks)
             {
                 int step = (int)Math.Max(toFlux, 1);
@@ -218,7 +265,10 @@ public sealed class Cbm4040Fdc
                 ticks -= step;
                 _cycleCounter = Zone;
                 Clock(0);
-                FindFlux(selected, from: selected.Angle + 1);
+                _noise.Flux(fromDisk: !noise);
+
+                // Noise comes strictly before the disk's next flux change (toNoise < toFlux), so that stays the next.
+                if (!noise) { FindFlux(selected, from: selected.Angle + 1); }
             }
             else if (toCell <= ticks)
             {
@@ -242,6 +292,7 @@ public sealed class Cbm4040Fdc
     private void Spin(CommodoreFloppyDrive drive, int ticks)
     {
         long before = drive.Angle;
+        _noise.Elapse(ticks);
         drive.Turn(ticks);
         if (drive.Angle < before && _fluxTick != long.MaxValue) { _fluxTick -= CommodoreFloppyDrive.TicksPerTurn; }
     }

@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
@@ -77,6 +78,25 @@ public sealed partial class DebugModuleTests
             """);
 
         named.Should().BeEquivalentTo(new Dictionary<string, long> { ["Vector"] = 0xFFFE, ["Table"] = 0x0480 });
+    }
+
+    /// <summary>
+    ///  An MC6800 direct operand names an address; its indexed byte is only an offset from X.
+    /// </summary>
+    [TestMethod]
+    public void AddressConstantsDistinguishM6800Offsets()
+    {
+        Dictionary<string, long> named = AddressConstants("""
+            .cpu M6800
+            Offset = $34
+            Port = $35
+            start:
+              ldaa Offset,x
+              ldaa Port
+              rts
+            """);
+
+        named.Should().BeEquivalentTo(new Dictionary<string, long> { ["Port"] = 0x35 });
     }
 
     /// <summary>

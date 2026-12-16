@@ -7,7 +7,7 @@ namespace Retrocore.Perf;
 /// <summary>
 ///  Caller-owned flat RAM for functional tests, AOT smoke tests, and untraced throughput measurements.
 /// </summary>
-internal readonly struct RamBus : IProcessorBus
+internal readonly struct RamBus : IBus<ushort, byte>
 {
     /// <summary>
     ///  Creates a bus over a complete 16-bit address space.

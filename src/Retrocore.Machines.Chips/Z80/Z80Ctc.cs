@@ -52,14 +52,14 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// </summary>
     /// <param name="channel">The channel, 0-3.</param>
     /// <returns>Its low byte.</returns>
-    internal byte Read(int channel) => (byte)_channels[channel & 3].Counter;
+    public byte Read(int channel) => (byte)_channels[channel & 3].Counter;
 
     /// <summary>
     ///  Writes a channel: a time constant it awaits, a control word, or channel 0's vector base.
     /// </summary>
     /// <param name="channel">The channel, 0-3.</param>
     /// <param name="value">The value.</param>
-    internal void Write(int channel, byte value)
+    public void Write(int channel, byte value)
     {
         Z80CtcChannel c = _channels[channel & 3];
         if (c.AwaitingConstant)
@@ -93,7 +93,7 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// <summary>
     ///  Advances the timers one system clock.
     /// </summary>
-    internal void Tick()
+    public void Tick()
     {
         foreach (Z80CtcChannel c in _channels)
         {
@@ -110,7 +110,7 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// </summary>
     /// <param name="channel">The channel, 0-3.</param>
     /// <param name="level">The input's level.</param>
-    internal void Trigger(int channel, bool level)
+    public void Trigger(int channel, bool level)
     {
         Z80CtcChannel c = _channels[channel];
         bool edge = level != c.Input && level == ((c.Control & RisingEdge) != 0);

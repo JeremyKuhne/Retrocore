@@ -73,7 +73,8 @@ public class ChipOutputVersionTests
             switch (operation)
             {
                 case < 40: pia.Write(register, value); return $"write {register} = ${value:X2}";
-                case < 60: pia.Read(register); return $"read {register}";
+                case < 52: pia.Read(register); return $"read {register}";
+                case < 60: _ = pia.Tick(); return "tick";
                 case < 72: pia.CA1 = !pia.CA1; return "CA1";
                 case < 80: pia.CA2 = !pia.CA2; return "CA2";
                 case < 90: pia.CB1 = !pia.CB1; return "CB1";

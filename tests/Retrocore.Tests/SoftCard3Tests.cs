@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -219,7 +220,7 @@ public sealed class SoftCard3Tests
         card.OwnsBus.Should().BeTrue();
         machine.LastCycle.IsStalled.Should().BeTrue("the 6502 is held");
         machine.StepInstruction(maximumCycles: 8).Cycles.Should().Be(8, "the machine's cycles go on");
-        machine.Run(TimeSpan.FromMilliseconds(250));
+        machine.RunFor(TimeSpan.FromMilliseconds(250));
         card.OwnsBus.Should().BeFalse();
         machine.Processor.Registers.ProgramCounter.Should().BeInRange(0xA008, 0xA00A, "the 6502 loops on its JMP");
     }
@@ -277,7 +278,7 @@ public sealed class SoftCard3Tests
         for (int tenth = 0; tenth < seconds * 10; tenth++)
         {
             if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
         }
 
         Assert.Fail($"No \"{text}\" after {seconds} seconds. The screen:\n{Screen(machine)}");

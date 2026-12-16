@@ -32,17 +32,17 @@
 ;; See: <Strings::CollectGarbage>, <AllocateForFac>
 ;; Also: GETSPA (BB13)
 .proc ReserveSpace
-;; The pages asked of <Segments::Grow> when collecting garbage was not enough.
-EXPAND_PAGES = 4
+    ;; The pages asked of <Segments::Grow> when collecting garbage was not enough.
+    EXPAND_PAGES = 4
 
     lsr CollectionState                     ; not collected yet
     and #$FF
     beq Done                                ; nothing to take for an empty string
     pha
 
-;; Tries again to take the room for the length on the stack.
-;; Also: TRYAG0 (BB13)
-Try:
+    ;; Tries again to take the room for the length on the stack.
+    ;; Also: TRYAG0 (BB13)
+    Try:
     lda StringsBottom
     ldy StringsBottom+1
     ldx StringsBottomXByte
@@ -51,9 +51,9 @@ Try:
     bcs KeepInformation
     jsr Memory::PreviousPage
 
-;; Keeps the information bytes' address and takes the characters' room below them.
-;; Also: TRYAG1 (BB13)
-KeepInformation:
+    ;; Keeps the information bytes' address and takes the characters' room below them.
+    ;; Also: TRYAG1 (BB13)
+    KeepInformation:
     sty DestinationEnd+1
     stx DestinationEndXByte
     sta DestinationEnd
@@ -65,9 +65,9 @@ KeepInformation:
     bcs CheckRoom
     jsr Memory::PreviousPage
 
-;; Collects garbage when the room would reach <VariablesEnd>.
-;; Also: TRYAG4 (BB13)
-CheckRoom:
+    ;; Collects garbage when the room would reach <VariablesEnd>.
+    ;; Also: TRYAG4 (BB13)
+    CheckRoom:
     cpx VariablesEndXByte
     bcc Collect
     bne CheckDistance
@@ -77,9 +77,9 @@ CheckRoom:
     cmp VariablesEnd
     bcc Collect
 
-;; Takes the room, unless string space would grow past 64K below <MemoryTop>: two X-byte steps of 32K.
-;; Also: TRYAG5 (BB13)
-CheckDistance:
+    ;; Takes the room, unless string space would grow past 64K below <MemoryTop>: two X-byte steps of 32K.
+    ;; Also: TRYAG5 (BB13)
+    CheckDistance:
     sta NewString
     sty NewString+1
     stx NewStringXByte
@@ -101,25 +101,25 @@ CheckDistance:
     ldy NewString+1
     pla
 
-;; Returns.
-;; Also: STRRT2 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: STRRT2 (BB13)
+    Done:
     rts
 
-;; Packs the strings and tries again; the second time round, first asks SOS for more memory.
-;;
-;; The LDX of `OUT OF MEMORY` is never used: <Segments::Grow> reports the error itself.
-;; Also: GARBAG (BB13)
-Collect:
+    ;; Packs the strings and tries again; the second time round, first asks SOS for more memory.
+    ;;
+    ;; The LDX of `OUT OF MEMORY` is never used: <Segments::Grow> reports the error itself.
+    ;; Also: GARBAG (BB13)
+    Collect:
     ldx #ERROR_OUT_OF_MEMORY
     bit CollectionState                     ; collected already?
     bpl CollectAndRetry
     lda #EXPAND_PAGES
     jsr Segments::Grow
 
-;; Packs the strings, then tries again.
-;; Also: GARBA1 (BB13)
-CollectAndRetry:
+    ;; Packs the strings, then tries again.
+    ;; Also: GARBA1 (BB13)
+    CollectAndRetry:
     jsr CollectGarbage
     lda #$80
     sta CollectionState
@@ -145,22 +145,22 @@ CollectAndRetry:
 ;; Also: GARBA2 (BB13)
 .proc CollectGarbage
 
-; The number reader's and INPUT's bytes, which the collector borrows while it runs.
+    ; The number reader's and INPUT's bytes, which the collector borrows while it runs.
 
-;; The string being looked at: a pointer to its information bytes, walking down string space.
-ScanPointer = DigitCount
+    ;; The string being looked at: a pointer to its information bytes, walking down string space.
+    ScanPointer = DigitCount
 
-;; <ScanPointer>'s X-byte.
-ScanPointerXByte = DigitCountXByte
+    ;; <ScanPointer>'s X-byte.
+    ScanPointerXByte = DigitCountXByte
 
-;; The string's length, read with its information bytes or from its descriptor.
-FreeLength = DigitsSeen
+    ;; The string's length, read with its information bytes or from its descriptor.
+    FreeLength = DigitsSeen
 
-;; Set when a run of free space ends at the string just taken.
-FreeRunEnds = DigitsLeft
+    ;; Set when a run of free space ends at the string just taken.
+    FreeRunEnds = DigitsLeft
 
-;; Whether the last string taken was in use.
-LastInUse = InputMode
+    ;; Whether the last string taken was in use.
+    LastInUse = InputMode
 
     lda #0
     sta Temporary
@@ -176,10 +176,10 @@ LastInUse = InputMode
     sty DestinationEnd+1
     jmp CheckBottom                         ; always
 
-;; Takes the string whose information bytes <ScanPointer> points to: one in use has its descriptor adjusted, a free one
-;; adds its length to <CollectorDistance>.
-;; Also: GMOVPTR (BB13)
-TakeString:
+    ;; Takes the string whose information bytes <ScanPointer> points to: one in use has its descriptor adjusted, a free
+    ;; one adds its length to <CollectorDistance>.
+    ;; Also: GMOVPTR (BB13)
+    TakeString:
     ldy #0
     lda (ScanPointer),Y                     ; the type
     sta Temporary
@@ -201,7 +201,7 @@ TakeString:
     cmp #STRING_TYPE_TEMPORARY
     bne NotTemporary
     jmp FindTemporary                       ; a temporary
-NotTemporary:
+    NotTemporary:
     cmp #STRING_TYPE_ARRAY_ELEMENT
     bcc SimpleVariable                      ; a simple variable's
     lda ArraysStart+1                       ; an array element's
@@ -211,23 +211,23 @@ NotTemporary:
     lda ArraysStart
     bcs FindDescriptor                      ; always
 
-;; Finds a simple variable's descriptor from <VariablesStart>.
-;; Also: GRELSIM (BB13)
-SimpleVariable:
+    ;; Finds a simple variable's descriptor from <VariablesStart>.
+    ;; Also: GRELSIM (BB13)
+    SimpleVariable:
     lda VariablesStart+1
     pha
     lda VariablesStartXByte
     pha
     lda VariablesStart
 
-;; Works out the descriptor's address from the base, <VariablesStart> or <ArraysStart>, and the offset in
-;; <StringInformationPointer>.
-;;
-;; The offset is the base less the descriptor's address, packed to 16 bits by <Memory::PackPages>; its high byte, $FF
-;; for every descriptor, is left out of the information bytes, so the bank comes out two X-byte steps low and gets
-;; them back at the end.
-;; Also: GARBREL (BB13)
-FindDescriptor:
+    ;; Works out the descriptor's address from the base, <VariablesStart> or <ArraysStart>, and the offset in
+    ;; <StringInformationPointer>.
+    ;;
+    ;; The offset is the base less the descriptor's address, packed to 16 bits by <Memory::PackPages>; its high byte,
+    ;; $FF for every descriptor, is left out of the information bytes, so the bank comes out two X-byte steps low and
+    ;; gets them back at the end.
+    ;; Also: GARBREL (BB13)
+    FindDescriptor:
     sec
     sbc StringInformationPointer
     sta StringInformationPointer
@@ -244,9 +244,9 @@ FindDescriptor:
     lda (StringInformationPointer),Y        ; the string's length
     sta FreeLength
 
-;; Reduces the distance below <MemoryTop> in the string's descriptor by <CollectorDistance>, as the string moves up.
-;; Also: GRBCMP2 (BB13)
-MoveDescriptor:
+    ;; Reduces the distance below <MemoryTop> in the string's descriptor by <CollectorDistance>, as the string moves up.
+    ;; Also: GRBCMP2 (BB13)
+    MoveDescriptor:
     ldy #1
     sec
     lda (StringInformationPointer),Y
@@ -258,21 +258,21 @@ MoveDescriptor:
     sta (StringInformationPointer),Y
     bcs StepPastText                        ; always
 
-;; Adds a free string and its information bytes to <CollectorDistance>.
-;; Also: SUBYSAV (BB13)
-AddFree:
+    ;; Adds a free string and its information bytes to <CollectorDistance>.
+    ;; Also: SUBYSAV (BB13)
+    AddFree:
     lda CollectorDistance
     ldy CollectorDistance+1
     clc
     adc FreeLength
     bcc AddInformation
     iny
-AddInformation:
+    AddInformation:
     clc
     adc #STRING_INFORMATION_SIZE
     bcc KeepCount
     iny
-KeepCount:
+    KeepCount:
     sta CollectorDistance
     sty CollectorDistance+1
     lda LastInUse
@@ -281,9 +281,9 @@ KeepCount:
     lda #0
     sta LastInUse
 
-;; Steps <ScanPointer> down past the string's characters.
-;; Also: SUBYS2 (BB13)
-StepPastText:
+    ;; Steps <ScanPointer> down past the string's characters.
+    ;; Also: SUBYS2 (BB13)
+    StepPastText:
     lda ScanPointer
     ldy ScanPointer+1
     ldx ScanPointerXByte
@@ -294,9 +294,9 @@ StepPastText:
     stx ScanPointerXByte
     sty ScanPointer+1
 
-;; Where free space and strings in use meet, marks the top of the run of strings to move, or moves the run.
-;; Also: GSUBINF (BB13)
-CheckBoundary:
+    ;; Where free space and strings in use meet, marks the top of the run of strings to move, or moves the run.
+    ;; Also: GSUBINF (BB13)
+    CheckBoundary:
     pha
     lda FreeRunEnds
     beq NextString                          ; no change here
@@ -310,9 +310,9 @@ CheckBoundary:
     sta SourceEnd+1
     jmp NextString                          ; always
 
-;; Moves the run of strings in use, from <SourceStart> up to <SourceEnd>, to just under <DestinationEnd>.
-;; Also: GSUBIN1 (BB13)
-MoveRun:
+    ;; Moves the run of strings in use, from <SourceStart> up to <SourceEnd>, to just under <DestinationEnd>.
+    ;; Also: GSUBIN1 (BB13)
+    MoveRun:
     lda NewString
     sta SourceStart
     lda NewStringXByte
@@ -329,14 +329,14 @@ MoveRun:
     pla
     tax
 
-;; Goes on to the next string down.
-;; Also: GSUBIN2 (BB13)
-NextString:
+    ;; Goes on to the next string down.
+    ;; Also: GSUBIN2 (BB13)
+    NextString:
     pla
 
-;; Goes on to the string below A, Y and bank X, or ends at <StringsBottom>, moving the last run of strings in use.
-;; Also: GSUBIN3 (BB13)
-CheckBottom:
+    ;; Goes on to the string below A, Y and bank X, or ends at <StringsBottom>, moving the last run of strings in use.
+    ;; Also: GSUBIN3 (BB13)
+    CheckBottom:
     sta NewString
     sty NewString+1
     stx NewStringXByte
@@ -354,30 +354,30 @@ CheckBottom:
     sty SourceStart+1
     jmp MoveLastRun
 
-;; Points <ScanPointer> at the next string's information bytes.
-;; Also: GMOVCHK (BB13)
-PointAtInformation:
+    ;; Points <ScanPointer> at the next string's information bytes.
+    ;; Also: GMOVCHK (BB13)
+    PointAtInformation:
     sec
     sbc #STRING_INFORMATION_SIZE
     bcs SetPointer
     jsr Memory::PreviousPage
 
-;; Sets <ScanPointer> and takes the next string.
-;; Also: GSUBIN4 (BB13)
-SetPointer:
+    ;; Sets <ScanPointer> and takes the next string.
+    ;; Also: GSUBIN4 (BB13)
+    SetPointer:
     stx ScanPointerXByte
     sty ScanPointer+1
     sta ScanPointer
     jmp TakeString
 
-;; Moves the last run of strings in use up.
-;; Also: GRBLTUC (BB13)
-MoveLastRun:
+    ;; Moves the last run of strings in use up.
+    ;; Also: GRBLTUC (BB13)
+    MoveLastRun:
     jsr MoveRangeUp::Unchecked
 
-;; Sets <StringsBottom> to the lowest string, and ends the collection.
-;; Also: GRBDON (BB13)
-Finish:
+    ;; Sets <StringsBottom> to the lowest string, and ends the collection.
+    ;; Also: GRBDON (BB13)
+    Finish:
     lda DestinationEnd
     sta StringsBottom
     lda DestinationEnd+1
@@ -386,10 +386,10 @@ Finish:
     sta StringsBottomXByte
     rts
 
-;; Finds the temporary descriptor in <TemporaryDescriptors> that points to this string, and adjusts it; a temporary
-;; string that none points to ends the statement with a VARIABLE error.
-;; Also: GFINDTEMP (BB13)
-FindTemporary:
+    ;; Finds the temporary descriptor in <TemporaryDescriptors> that points to this string, and adjusts it; a temporary
+    ;; string that none points to ends the statement with a VARIABLE error.
+    ;; Also: GFINDTEMP (BB13)
+    FindTemporary:
     lda #0
     sta StringInformationPointerXByte
     lda #<(TemporaryDescriptors)
@@ -397,9 +397,10 @@ FindTemporary:
     sta StringInformationPointer
     stx StringInformationPointer+1
 
-;; Tries the temporary descriptor at <StringInformationPointer>: is its string's end this string's information bytes?
-;; Also: GARBTEMP (BB13)
-CheckTemporary:
+    ;; Tries the temporary descriptor at <StringInformationPointer>: is its string's end this string's information
+    ;; bytes?
+    ;; Also: GARBTEMP (BB13)
+    CheckTemporary:
     cmp NextTemporary                       ; past the last temporary?
     beq NoTemporary
     ldy #0
@@ -429,7 +430,7 @@ CheckTemporary:
     bcc CompareEnd
     iny
     jsr Memory::WrapPage
-CompareEnd:
+    CompareEnd:
     cpx ScanPointerXByte
     bne NextTemporaryDescriptor
     cpy ScanPointer+1
@@ -438,18 +439,18 @@ CompareEnd:
     bne NextTemporaryDescriptor
     jmp MoveDescriptor                      ; this one
 
-;; Steps to the next temporary descriptor.
-;; Also: DVARTS (BB13)
-NextTemporaryDescriptor:
+    ;; Steps to the next temporary descriptor.
+    ;; Also: DVARTS (BB13)
+    NextTemporaryDescriptor:
     lda #DESCRIPTOR_SIZE
     clc
     adc StringInformationPointer
     sta StringInformationPointer
     jmp CheckTemporary
 
-;; Ends the statement with a VARIABLE error: a temporary string that no temporary descriptor points to.
-;; Also: NOTEMP (BB13)
-NoTemporary:
+    ;; Ends the statement with a VARIABLE error: a temporary string that no temporary descriptor points to.
+    ;; Also: NOTEMP (BB13)
+    NoTemporary:
     ldx #ERROR_VARIABLE
     jmp ReportError
 .endproc
@@ -475,9 +476,9 @@ NoTemporary:
     ldx #ERROR_STRING_TOO_LONG
     jmp ReportError
 
-;; Takes room for the joined string, and copies the left string into it.
-;; Also: SIZEOK (BB13)
-LengthOk:
+    ;; Takes room for the joined string, and copies the left string into it.
+    ;; Also: SIZEOK (BB13)
+    LengthOk:
     jsr AllocateForFac
     ldx ArgMantissa3
     ldy ArgMantissa3+1
@@ -498,9 +499,9 @@ LengthOk:
     inc NewStringXByte
     sta NewString+1
 
-;; Copies the right string after it, frees both temporaries and makes the result's.
-;; Also: CAT10 (BB13)
-CopyRight:
+    ;; Copies the right string after it, frees both temporaries and makes the result's.
+    ;; Also: CAT10 (BB13)
+    CopyRight:
     ldx FacMantissa3
     ldy FacMantissa3+1
     stx StringPointer
@@ -588,9 +589,9 @@ CopyRight:
     beq Done
     pha
 
-;; Copies one byte.
-;; Also: MOVLP (BB13)
-Loop:
+    ;; Copies one byte.
+    ;; Also: MOVLP (BB13)
+    Loop:
     dey
     lda (Pointer1),Y
     sta (NewString),Y
@@ -598,9 +599,9 @@ Loop:
     bne Loop
     pla
 
-;; Returns.
-;; Also: MVSTRT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: MVSTRT (BB13)
+    Done:
     rts
 .endproc
 
@@ -704,7 +705,7 @@ Done:
     bcc Some
     lda #$FF                                ; none: zero clear
     rts
-Some:
+    Some:
     cpy LastTemporary+1                     ; the last one?
     bne Done
     cmp LastTemporary
@@ -714,9 +715,9 @@ Some:
     sta LastTemporary
     ldy #0                                  ; zero set: freed
 
-;; Returns.
-;; Also: FRERTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: FRERTS (BB13)
+    Done:
     rts
 .endproc
 

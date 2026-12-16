@@ -5,6 +5,7 @@
 ;; its RAM hooks are set up before the program runs. The call stack shows SHOW called from PRINT.
 
 .cpu M6809
+.include <ascii.inc>
 
 CHROUT = $A002                      ;; holds the address of the routine that prints the character in A
 
@@ -26,4 +27,4 @@ SHOW:
     rts
 
 MESSAGE:
-    .byte "HELLO FROM THE 6809", $0D, 0
+    .byte "HELLO FROM THE 6809", Ascii::CR, Ascii::NUL

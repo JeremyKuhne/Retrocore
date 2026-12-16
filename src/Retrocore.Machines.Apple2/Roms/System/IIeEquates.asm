@@ -15,6 +15,8 @@
 ;; Monitor/Equates.asm and FirmwareEquates.asm, and <Monitor:CLRROM>, a label in the Enhanced IIe's firmware, is in
 ;; Monitor/Equates.asm and Firmware.Original.asm.
 
+.include <ascii.inc>
+
 ; Page zero: the Monitor's text window, cursor, lo-res graphics, hooks, addresses and saved registers.
 
 ;; The low byte of a pointer the Monitor borrows for short jobs.
@@ -1023,58 +1025,58 @@ LanguageCardBank1ReadWrite = $C08B
 
 ;; Control-B: the Monitor's command that starts `BASIC`, clearing its program (<Monitor:Commands::StartBasic>).
 ;; Also: KEY_CTRL_B (UNKN)
-KEY_CONTROL_B = $82
+KEY_CONTROL_B = Ascii::STX | $80
 
 ;; Control-C: the Monitor's command that continues `BASIC` (<Monitor:Commands::ContinueBasic>).
 ;;
 ;; It is also left in the keyboard when it ends a Control-S pause, on all but the Apple II Monitor.
 ;; Also: KEY_CTRL_C (UNKN)
-KEY_CONTROL_C = $83
+KEY_CONTROL_C = Ascii::ETX | $80
 
 ;; Control-E: the Monitor's command that shows the registers.
 ;; Also: KEY_CTRL_E (UNKN)
-KEY_CONTROL_E = $85
+KEY_CONTROL_E = Ascii::ENQ | $80
 
 ;; Control-G, the bell: printing it rings the bell.
-KEY_BELL = $87
+KEY_BELL = Ascii::BEL | $80
 
 ;; Control-H: backspace on output, and the left arrow key on input.
 ;; Also: KEY_BS (UNKN)
-KEY_BACKSPACE = $88
+KEY_BACKSPACE = Ascii::BS | $80
 
 ;; Control-J: line feed on output, and the down arrow key on input.
 ;; Also: KEY_LF (UNKN)
-KEY_LINE_FEED = $8A
+KEY_LINE_FEED = Ascii::LF | $80
 
 ;; Control-K: the up arrow key, the Monitor's IN# command, and, in the 80-column firmware's output, clear to the end
 ;; of the window.
 ;; Also: KEY_CTRL_K (UNKN)
-KEY_CONTROL_K = $8B
+KEY_CONTROL_K = Ascii::VT | $80
 
 ;; Control-M, Return: the key that ends a line, and the carriage return on output.
 ;; Also: KEY_CR (UNKN)
-KEY_RETURN = $8D
+KEY_RETURN = Ascii::CR | $80
 
 ;; Control-P: the Monitor's command that sends output to a slot.
 ;; Also: KEY_CTRL_P (UNKN)
-KEY_CONTROL_P = $90
+KEY_CONTROL_P = Ascii::DLE | $80
 
 ;; Control-S: pauses output at the next carriage return until a key is typed, on all but the Apple II Monitor.
 ;; Also: KEY_CTRL_S (UNKN)
-KEY_CONTROL_S = $93
+KEY_CONTROL_S = Ascii::DC3 | $80
 
 ;; Control-U, the right arrow key.
 ;; Also: KEY_RIGHT (UNKN)
-KEY_RIGHT_ARROW = $95
+KEY_RIGHT_ARROW = Ascii::NAK | $80
 
 ;; Control-X: cancels an input line.
 ;; Also: KEY_CTRL_X (UNKN)
-KEY_CONTROL_X = $98
+KEY_CONTROL_X = Ascii::CAN | $80
 
 ;; Control-Y: the Monitor's command that jumps to the user's routine through <UserJump>.
 ;; Also: KEY_CTRL_Y (UNKN)
-KEY_CONTROL_Y = $99
+KEY_CONTROL_Y = Ascii::EM | $80
 
 ;; Escape: on input, starts escape mode, in which keys move the cursor.
 ;; Also: KEY_ESC (UNKN)
-KEY_ESCAPE = $9B
+KEY_ESCAPE = Ascii::ESC | $80

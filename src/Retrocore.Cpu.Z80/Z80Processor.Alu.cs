@@ -249,10 +249,10 @@ public sealed partial class Z80Processor<TBus>
                 break;
             case 6:
                 // SCF and CCF take X and Y from A, ORed with the flags unless the last instruction wrote them.
-                SetFlags(kept | C | (((r.Q ^ f) | a) & XY));
+                SetFlags(kept | C | (((_state.Q ^ f) | a) & XY));
                 break;
             default:
-                SetFlags((kept | ((f & C) << 4) | (((r.Q ^ f) | a) & XY) | (f & C)) ^ C);
+                SetFlags((kept | ((f & C) << 4) | (((_state.Q ^ f) | a) & XY) | (f & C)) ^ C);
                 break;
         }
 
@@ -264,7 +264,7 @@ public sealed partial class Z80Processor<TBus>
     {
         int hl = Index;
         int result = hl + value;
-        _state.Registers.WZ = (ushort)(hl + 1);
+        _state.WZ = (ushort)(hl + 1);
         SetFlags((_state.Registers.F & (S | Z | PV)) | (((hl ^ result ^ value) >> 8) & H) | ((result >> 16) & C) | ((result >> 8) & XY));
         Index = (ushort)result;
     }
@@ -279,7 +279,7 @@ public sealed partial class Z80Processor<TBus>
             ? ((value ^ hl) & (hl ^ result) & 0x8000) >> 13
             : ((value ^ hl ^ 0x8000) & (value ^ result) & 0x8000) >> 13;
 
-        _state.Registers.WZ = (ushort)(hl + 1);
+        _state.WZ = (ushort)(hl + 1);
         int bits = (((hl ^ result ^ value) >> 8) & H) | ((result >> 16) & C) | ((result >> 8) & (S | XY));
         SetFlags(bits | ((result & 0xFFFF) == 0 ? Z : 0) | overflow | (subtract ? N : 0));
 

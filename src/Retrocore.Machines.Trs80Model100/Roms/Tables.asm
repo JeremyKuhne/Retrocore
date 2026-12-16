@@ -25,9 +25,11 @@ RESET:
     JMP COLD
 .else
 RESET:
-    JMP L_1BA7
+    JMP RSTENT
 .endif
 
+;; "MENU", the text after "Press space bar for " when ADDRSS or SCHEDL finds no file.
+MNUMSG:
     .byte "MENU", $00
 
 ;; RST 1: checks that the text's character is the byte after the RST, and fetches the next, else a Syntax error.
@@ -46,10 +48,10 @@ SYNCHR:
 CHRGET:
     JMP CHRGTR
 
-;; TEXT's: compares HL with the word at $F6EB (<DCOMPR>).
-L_0013:
+;; TEXT's: compares HL with the screen's top line, ROWTBL's second entry (<DCOMPR>), leaving that line in DE.
+TOPCMP:
     XCHG
-    LHLD D_F6EB
+    LHLD ROWTBL+2
     XCHG
 
 ;; RST 3, COMPAR: compares HL with DE.
@@ -77,7 +79,7 @@ OUTDO:
 
 ;; The TRAP interrupt, the power failure's: through the hook at $F602, in the RAM code's block.
 TRAP:
-    JMP D_F602
+    JMP TRAPHK
 
     .byte $00
 
@@ -90,18 +92,18 @@ GETYPE:
 ;; RST 5.5, the bar code reader's interrupt: through the hook at $F5F9.
 RST55:
     DI
-    JMP D_F5F9
+    JMP R55HK
 
-;; RST 6: the FAC's sign.
-VSIGN:
-    JMP L_33DC
+;; RST 6: the sign of a single- or double-precision FAC (<SIGN>).
+FSIGN:
+    JMP SIGN
 
     .byte $00
 
 ;; RST 6.5, the serial port's interrupt, for a character received.
 RST65:
     DI
-    JMP L_6DAC
+    JMP RCVINT
 
 ;; RST 7: the hook whose number is the byte after it (<HOOK>).
 RST38:
@@ -374,31 +376,31 @@ DECDSP:
 
 ;; The double-precision operators: + - * / ^ and the comparison.
 DBLDSP:
-    .word L_2B78                        ; double +
-    .word L_2B69                        ; double -
-    .word L_2CFF                        ; double *
-    .word L_2DC7                        ; double /
-    .word L_3D8E                        ; double ^
-    .word L_34FA                        ; double compare
+    .word DADD                          ; double +
+    .word DSUB                          ; double -
+    .word DMULT                         ; double *
+    .word DDIV                          ; double /
+    .word DPWR                          ; double ^
+    .word DCOMP                         ; double compare
 
 ;; The single-precision operators: + - * / ^ and the comparison. The arithmetic goes on in the double routines;
 ;; the comparison gives its result in A, for DOCMP.
 SNGDSP:
-    .word L_37F4                        ; single +
-    .word L_37FD                        ; single -
-    .word L_3803                        ; single *
-    .word L_380E                        ; single /
-    .word L_3D7F                        ; single ^
-    .word L_3498                        ; single compare
+    .word FADD                          ; single +
+    .word FSUB                          ; single -
+    .word FMULT                         ; single *
+    .word FDIV                          ; single /
+    .word FPWR                          ; single ^
+    .word FCOMP                         ; single compare
 
 ;; The integer operators: + - * / ^ and the comparison.
 INTDSP:
-    .word L_3704                        ; integer +
-    .word L_36F8                        ; integer -
-    .word L_3725                        ; integer *
+    .word IADD                          ; integer +
+    .word ISUB                          ; integer -
+    .word IMULT                         ; integer *
     .word INTDIV                        ; integer /
-    .word L_3DF7                        ; integer ^
-    .word L_34C2                        ; integer compare
+    .word IPWR                          ; integer ^
+    .word ICOMP                         ; integer compare
 
 ;; The errors' two letters, codes 1 to 22 and then 50 to 58 (ERRMOR).
 ERRTAB:
@@ -471,7 +473,7 @@ INTXT:
 
 ;; "Ok", BASIC's prompt.
 REDDY:
-    .byte "Ok", $0D, $0A, $00
+    .byte "Ok", Ascii::CR, Ascii::LF, $00
 
 ;; "Break", when BREAK stops a program.
 BRKTXT:

@@ -4,6 +4,8 @@
 ;; and an enhanced IIe as bare targets, loaded at $6000; the IIe's target defines LOWERCASE, so it prints its line in
 ;; lowercase, which the II Plus cannot show.
 
+.include <ascii.inc>
+
 COUT = $FDED                        ;; writes the character in A at the cursor
 
 START:
@@ -19,8 +21,8 @@ DONE:
 
 MESSAGE:
 .ifdef LOWERCASE
-    .hiascii $0D, "hello from a project", $0D
+    .hiascii Ascii::CR, "hello from a project", Ascii::CR
 .else
-    .hiascii $0D, "HELLO FROM A PROJECT", $0D
+    .hiascii Ascii::CR, "HELLO FROM A PROJECT", Ascii::CR
 .endif
     .byte 0

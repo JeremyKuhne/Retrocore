@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Project;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug.Project;
@@ -93,6 +94,13 @@ internal sealed class ProjectTarget
     ///  or null to leave the launch's.
     /// </summary>
     internal JsonObject? Cards { get; init; }
+
+    /// <summary>
+    ///  Gets the machine file the target's launches run on, a full path, or null to run on the launch's own machine:
+    ///  the file gives its cards and media, over the target's, and its recovery id, while the target still gives the
+    ///  machine, its options and what runs (<see cref="ProjectLaunch"/>).
+    /// </summary>
+    internal string? MachineFile { get; init; }
 
     /// <summary>
     ///  Gets the symbols the target defines, over the project's.

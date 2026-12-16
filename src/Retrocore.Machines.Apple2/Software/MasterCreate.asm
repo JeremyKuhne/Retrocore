@@ -172,7 +172,7 @@ TEXT_WRITE_PROTECTED = 10
 ;; Escape chooses another name; at the retry or completion prompt it leads to a reboot. The greeting program itself
 ;; must be on the target disk.
 .proc MasterCreate
-.assert * = $0800, "MASTER CREATE starts at $0800."
+    .assert * = $0800, "MASTER CREATE starts at $0800."
     lda #TITLE_ROW
     jsr ClearScreenAtRow
     jsr ConnectConsole
@@ -198,7 +198,7 @@ TEXT_WRITE_PROTECTED = 10
     jsr PrintMessage
     jmp Reboot
 
-ValidateImage:
+    ValidateImage:
     lda ImageFileNameAddress
     eor ImageWriteStartAddress+1
     eor #IMAGE_CHECK
@@ -210,12 +210,12 @@ ValidateImage:
     sta ImageBootVolume             ; the boot RWTS accepts any disk volume
     beq GetName                     ; always
 
-InvalidImage:
+    InvalidImage:
     lda #TEXT_INVALID_IMAGE
     jsr PrintMessage
     jmp Reboot
 
-GetName:
+    GetName:
     lda #PROMPT_ROW
     jsr ClearScreenAtRow
     lda #TEXT_NAME_PROMPT
@@ -225,13 +225,13 @@ GetName:
     bcs GetName
     ldy #NAME_LENGTH-1
 
-CopyName:
+    CopyName:
     lda NameBuffer,y
     sta ImageFileName,y
     dey
     bpl CopyName
 
-AskForDisk:
+    AskForDisk:
     lda #SUMMARY_ROW
     jsr ClearScreenAtRow
     lda #TEXT_NAME_SUMMARY
@@ -253,14 +253,14 @@ AskForDisk:
     asl a                           ; status bit 6: a drive error
     bcc WriteProtected
 
-WriteError:
+    WriteError:
     lda #TEXT_WRITE_ERROR
     bne ShowWriteError              ; always
 
-WriteProtected:
+    WriteProtected:
     lda #TEXT_WRITE_PROTECTED
 
-ShowWriteError:
+    ShowWriteError:
     jsr PrintMessage
     lda #TEXT_RETRY
     jsr PrintMessage
@@ -270,15 +270,15 @@ ShowWriteError:
     jsr ClearScreenAtRow
     jmp AskForDisk
 
-Exit:
+    Exit:
     lda #PROMPT_ROW
     jsr ClearScreenAtRow
 
-Reboot:
+    Reboot:
     lda #TEXT_REBOOT
     jsr PrintMessage
 
-WaitToBoot:
+    WaitToBoot:
     jsr WaitForReturnOrEscape
     bcs WaitToBoot
 
@@ -294,7 +294,7 @@ WaitToBoot:
     sta Pointer
     jmp (Pointer)
 
-Written:
+    Written:
     lda #SUCCESS_ROW
     jsr ClearScreenAtRow
     lda #TEXT_SUCCESS
@@ -315,7 +315,7 @@ Written:
     lda MessagePointers+1,x
     sta Pointer+1
 
-Next:
+    Next:
     ldy #0
     lda (Pointer),y
     pha
@@ -328,7 +328,7 @@ Next:
     inc Pointer+1
     bne Next
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -347,7 +347,7 @@ Done:
     lda #BLANK
     ldx #0
 
-Next:
+    Next:
     jsr CharacterOut
     cpx #NAME_LENGTH
     beq Done
@@ -355,7 +355,7 @@ Next:
     inx
     bne Next
 
-Done:
+    Done:
     lda #KEY_RETURN
     jmp CharacterOut
 .endproc
@@ -385,10 +385,10 @@ Done:
     beq Done                        ; CMP leaves the carry set on equality
     bne WaitForReturnOrEscape
 
-Return:
+    Return:
     clc
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -404,7 +404,7 @@ Done:
     stx Pointer
     ldy #0
 
-SkipSpaces:
+    SkipSpaces:
     lda InputBuffer,y
     iny
     cmp #BLANK
@@ -413,7 +413,7 @@ SkipSpaces:
     bcc Failed
     ldx #0
 
-Copy:
+    Copy:
     sta NameBuffer,x
     inx
     cpx #NAME_LENGTH
@@ -428,20 +428,20 @@ Copy:
     iny
     bne Copy
 
-Failed:
+    Failed:
     sec
     rts
 
-Pad:
+    Pad:
     lda #BLANK
 
-PadNext:
+    PadNext:
     sta NameBuffer,x
     inx
     cpx #NAME_LENGTH
     bne PadNext
 
-Done:
+    Done:
     clc
     rts
 .endproc
@@ -467,7 +467,7 @@ Done:
 .proc TransferImage
     jsr PrepareRequest
 
-Sector:
+    Sector:
     lda #>Request
     ldy #<Request
     jsr RwtsJump
@@ -479,7 +479,7 @@ Sector:
     ldy #0
     inc RequestTrack
 
-NextSector:
+    NextSector:
     sty RequestSector
     inc RequestBufferHigh
     lda RequestBufferHigh
@@ -487,7 +487,7 @@ NextSector:
     bne Sector
     clc
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -513,10 +513,10 @@ Done:
     sta RequestTemplateDrive
     sta RequestTemplateLastDrive
 
-Copy:
+    Copy:
     ldy #REQUEST_LAST
 
-CopyByte:
+    CopyByte:
     lda RequestTemplate,y
     sta Request,y
     dey
@@ -544,75 +544,75 @@ MessagePointers:
 ;; The title and copyright, <TEXT_TITLE>.
 TitleText:
     .byte $0D
-    .byte "   DOS 3.3   MASTER - CREATE UTILITY", $0D
+    .byte "   DOS 3.3   MASTER - CREATE UTILITY", Ascii::CR
     .byte $0D
-    .byte "  COPYRIGHT 1980 BY APPLE COMPUTER INC", $0D
-    .byte "          ALL RIGHTS RESERVED.", $0D
+    .byte "  COPYRIGHT 1980 BY APPLE COMPUTER INC", Ascii::CR
+    .byte "          ALL RIGHTS RESERVED.", Ascii::CR
     .byte $0D, $0D, $0D
     .byte "        (NOW LOADING DOS IMAGE)", KEY_RETURN
 
 ;; The name prompt, <TEXT_NAME_PROMPT>.
 NamePromptText:
     .byte $0D
-    .byte "PLEASE INPUT THE ", $22, "GREETING", $22, " PROGRAM'S", $0D
+    .byte "PLEASE INPUT THE ", '"', "GREETING", '"', " PROGRAM'S", Ascii::CR
     .byte "FILE NAME:", BLANK
 
 ;; The reminder and the name, <TEXT_NAME_SUMMARY>.
 NameSummaryText:
     .byte $0D, $0D
-    .byte "REMEMBER THAT ", $22, "MASTER", $22, " DOES NOT CREATE", $0D
-    .byte "THE ", $22, "GREETING", $22, " PROGRAM, OR PLACE IT IN", $0D
-    .byte "THE DISK DIRECTORY", $0D, $0D
-    .byte "  THIS IS THE FILE NAME THAT WILL BE", $0D
-    .byte "PLACED WITHIN THE IMAGE:", $0D, $0D
+    .byte "REMEMBER THAT ", '"', "MASTER", '"', " DOES NOT CREATE", Ascii::CR
+    .byte "THE ", '"', "GREETING", '"', " PROGRAM, OR PLACE IT IN", Ascii::CR
+    .byte "THE DISK DIRECTORY", Ascii::CR, Ascii::CR
+    .byte "  THIS IS THE FILE NAME THAT WILL BE", Ascii::CR
+    .byte "PLACED WITHIN THE IMAGE:", Ascii::CR, Ascii::CR
     .byte "   ", BLANK
 
 ;; The prompt for the disk to write, <TEXT_INSERT_TARGET>.
 InsertTargetText:
     .byte $0D
-    .byte "  PLACE THE DISKETTE TO BE MASTERED  IN", $0D
-    .byte "THE DISK DRIVE.", $0D, $0D
-    .byte "  PRESS [RETURN] WHEN READY", $0D, $0D
+    .byte "  PLACE THE DISKETTE TO BE MASTERED  IN", Ascii::CR
+    .byte "THE DISK DRIVE.", Ascii::CR, Ascii::CR
+    .byte "  PRESS [RETURN] WHEN READY", Ascii::CR, Ascii::CR
     .byte "NOTE: IF YOU WANT A DIFFERENT FILE NAME,PRESS [ESC].", KEY_RETURN
 
 ;; The success message, <TEXT_SUCCESS>.
 SuccessText:
     .byte $0D
-    .byte "  THE DISKETTE HAS BEEN UPDATED, YOU MAYREMOVE IT AT THIS TIME.", $0D, $0D
-    .byte "  IF YOU WISH TO ", $22, "MASTER", $22, " ANOTHER DISK-", $0D
-    .byte "ETTE, PRESS [RETURN].", $0D, $0D
+    .byte "  THE DISKETTE HAS BEEN UPDATED, YOU MAYREMOVE IT AT THIS TIME.", Ascii::CR, Ascii::CR
+    .byte "  IF YOU WISH TO ", '"', "MASTER", '"', " ANOTHER DISK-", Ascii::CR
+    .byte "ETTE, PRESS [RETURN].", Ascii::CR, Ascii::CR
     .byte "  OTHERWISE PRESS [ESC] TO EXIT ", $22, "MASTER", $22, KEY_RETURN
 
 ;; The offer to try again, <TEXT_RETRY>.
 RetryText:
     .byte $0D, $0D
-    .byte "  IF YOU WISH TO RETRY PRESS [RETURN]", $0D, $0D
+    .byte "  IF YOU WISH TO RETRY PRESS [RETURN]", Ascii::CR, Ascii::CR
     .byte "  OTHERWISE PRESS [ESC] TO EXIT ", $22, "MASTER", $22, KEY_RETURN
 
 ;; The reboot prompt, <TEXT_REBOOT>.
 RebootText:
     .byte $0D
-    .byte "  INSERT A SYSTEM DISKETTE AND PRESS", $0D
+    .byte "  INSERT A SYSTEM DISKETTE AND PRESS", Ascii::CR
     .byte "[RETURN] TO REBOOT DOS", BLANK
 
 ;; The read error, <TEXT_READ_ERROR>.
 ReadErrorText:
-    .byte $0D, $07, $07, $07, "  UNABLE TO READ IMAGE.", $0D, KEY_RETURN
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  UNABLE TO READ IMAGE.", Ascii::CR, KEY_RETURN
 
 ;; The invalid image message, <TEXT_INVALID_IMAGE>.
 InvalidImageText:
-    .byte $0D, $07, $07, $07, "  IMAGE OF DOS 3.3   (MASTER) IS NOT", $0D, $0D
-    .byte "AVAILABLE.  CHECK INSTRUCTIONS.", $0D, KEY_RETURN
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  IMAGE OF DOS 3.3   (MASTER) IS NOT", Ascii::CR, Ascii::CR
+    .byte "AVAILABLE.  CHECK INSTRUCTIONS.", Ascii::CR, KEY_RETURN
 
 ;; The write error, <TEXT_WRITE_ERROR>.
 WriteErrorText:
-    .byte $0D, $07, $07, $07, "  UNABLE TO WRITE.  DISKETTE MUST BE", $0D
-    .byte "INITIALIZED PROPERLY.  CHECK DISKETTE", $0D
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  UNABLE TO WRITE.  DISKETTE MUST BE", Ascii::CR
+    .byte "INITIALIZED PROPERLY.  CHECK DISKETTE", Ascii::CR
     .byte "FOR PROPER INSERTION.", KEY_RETURN
 
 ;; The write-protected message, <TEXT_WRITE_PROTECTED>.
 WriteProtectedText:
-    .byte $0D, $07, $07, $07, "  DISKETTE IS WRITE PROTECTED.  REMOVE", $0D
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  DISKETTE IS WRITE PROTECTED.  REMOVE", Ascii::CR
     .byte "WRITE PROTECT TAB.", KEY_RETURN
 
 ;; Workspace for the greeting name; its original bytes are replaced by <ParseName>.

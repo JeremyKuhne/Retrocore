@@ -24,6 +24,7 @@
 ;; pins the build's digest.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 ; The Apple-1's keyboard sets bit 7, so this source's characters and strings assemble that way.
 .repeat 128, character
@@ -114,7 +115,7 @@ ESCAPE:
     JSR ECHO
 ;; Starts a new line: goes to the next screen line and takes keys into IN.
 GETLINE:
-    LDA #$8D                        ; Return
+    LDA #(Ascii::CR | $80)
     JSR ECHO
     LDY #1                          ; the DEY makes it 0
 ; Takes back a key; before the start of the line, starts again.
@@ -128,7 +129,7 @@ NEXTCHAR:
     LDA KBD
     STA IN,Y
     JSR ECHO
-    CMP #$8D                        ; Return
+    CMP #(Ascii::CR | $80)
     BNE NOTCR
 
 ; Runs the line.
@@ -147,7 +148,7 @@ BLSKIP:
 ; Takes the line's next item.
 NEXTITEM:
     LDA IN,Y
-    CMP #$8D                        ; Return: the line is done
+    CMP #(Ascii::CR | $80)           ; the line is done
     BEQ GETLINE
     CMP #'.'
     BCC BLSKIP
@@ -213,7 +214,7 @@ SETADR:
 ; Shows the address before the first byte and every eighth one (Z = set to show it).
 NXTPRNT:
     BNE PRDATA
-    LDA #$8D                        ; Return
+    LDA #(Ascii::CR | $80)
     JSR ECHO
     LDA XAMH
     JSR PRBYTE

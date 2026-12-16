@@ -300,7 +300,7 @@ FRSTCHAR:
     cmp #$5B
     bcs ERRSYN
 ALFA1:
-    cmp #$41                        ; a name's first character must be a letter
+    cmp #'A'                        ; a name's first character must be a letter
     bcc ERRSYN
     bcs SAVPATH
 NXTCHAR:
@@ -312,7 +312,7 @@ NXTCHAR:
     cmp #$5B
     bcs ERRSYN
 ALFA2:
-    cmp #$41                        ; letters, digits and '.' go on a name; '/' ends it
+    cmp #'A'                        ; letters, digits and '.' go on a name; '/' ends it
     bcs SAVPATH
     cmp #$3A
     bcs TSTDLIM

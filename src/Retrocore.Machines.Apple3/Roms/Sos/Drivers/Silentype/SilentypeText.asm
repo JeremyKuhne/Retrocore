@@ -50,9 +50,9 @@ TEXTBYTE_3:
 
 ;; The control characters <TEXTBYTE> acts on.
 CTLCHARS:
-    .byte $0D                           ; Return
-    .byte $0A                           ; Line Feed
-    .byte $0C                           ; Form Feed
+    .byte Ascii::CR
+    .byte Ascii::LF
+    .byte Ascii::FF
     .byte ASC_BS                        ; Backspace
     .byte $0E                           ; Control-N: a reverse line feed
     .byte $06                           ; Control-F: print what is buffered

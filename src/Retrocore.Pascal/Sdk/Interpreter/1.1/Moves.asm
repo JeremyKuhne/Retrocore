@@ -13,8 +13,8 @@ LDM_STACK_MARGIN = 8
 ;; Also: LDC (A2POSRM, UCSD20, WK11)
 .proc LoadMultipleConstant
 
-;; The bytes to step <InstructionPointer> over, once it is even: the opcode, the count and the words.
-Length = Pointer
+    ;; The bytes to step <InstructionPointer> over, once it is even: the opcode, the count and the words.
+    Length = Pointer
 
     ; Take the count, and the length.
     iny
@@ -36,9 +36,9 @@ Length = Pointer
     inc InstructionPointer+1
 
     ; Push each word, high byte first.
-PushWords:
+    PushWords:
     ldy #3
-PushWord:
+    PushWord:
     lda (InstructionPointer),y
     pha
     dey
@@ -57,7 +57,7 @@ PushWord:
     sta InstructionPointer
     bcc Done
     inc InstructionPointer+1
-Done:
+    Done:
     jmp Fetch::Next
 .endproc
 
@@ -68,11 +68,11 @@ Done:
 ;; Also: LDM (A2POSRM, UCSD20, WK11)
 .proc LoadMultiple
 
-;; The count of words.
-Words = Pointer
+    ;; The count of words.
+    Words = Pointer
 
-;; The count in bytes.
-Bytes = Pointer2
+    ;; The count in bytes.
+    Bytes = Pointer2
 
     ; Take the count.
     iny
@@ -98,7 +98,7 @@ Bytes = Pointer2
     sta Source
     pla
     sta Source+1
-PushWord:
+    PushWord:
     lda (Source),y
     pha
     dey
@@ -109,7 +109,7 @@ PushWord:
     bne PushWord
     jmp Fetch::Skip2
 
-Overflow:
+    Overflow:
     jmp ExecutionError::ResetForOverflow
 .endproc
 
@@ -119,8 +119,8 @@ Overflow:
 ;; Also: STM (A2POSRM, UCSD20, WK11)
 .proc StoreMultiple
 
-;; The count of words.
-Words = Pointer
+    ;; The count of words.
+    Words = Pointer
 
     ; Take the count, and the address under the words.
     iny
@@ -141,7 +141,7 @@ Words = Pointer
     dey
     ldx Words
     jmp CountWord
-StoreWord:
+    StoreWord:
     pla
     sta (Target),y
     iny
@@ -149,7 +149,7 @@ StoreWord:
     sta (Target),y
     iny
     dex
-CountWord:
+    CountWord:
     bne StoreWord
 
     ; Drop the address.
@@ -163,8 +163,8 @@ CountWord:
 ;; Also: LDB (A2POSRM, UCSD20, WK11)
 .proc LoadByte
 
-;; The index, then the byte's address.
-Byte = Pointer
+    ;; The index, then the byte's address.
+    Byte = Pointer
 
     ; Pop the index, and add the address to it.
     pla
@@ -193,8 +193,8 @@ Byte = Pointer
 ;; Also: STB (A2POSRM, UCSD20, WK11)
 .proc StoreByte
 
-;; The index, then the byte's address.
-Byte = Pointer
+    ;; The index, then the byte's address.
+    Byte = Pointer
 
     ; Pop the word, keeping its low byte.
     pla

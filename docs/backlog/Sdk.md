@@ -43,15 +43,15 @@ and every ROM they run is an SDK source, except the PET's 4040 and 2040 disk dri
 | [`AssemblyProject`](../../src/Retrocore.Assembler/Assembler/AssemblyProject.cs) and ld65-style linker configurations | Several sources, sections placed by memory region, BSS. |
 | A launch's `source`, `dialect`, `linkerConfiguration`, `loadAddress` | Assembles one source in the debug host for one `machine` and debugs it from its source map. |
 | [`AssembleCommand`](../../src/Retrocore.Debug/AssembleCommand.cs) | `Retrocore.Debug --assemble` writes a binary and a cc65 `.dbg` outside a debug session, with `--dialect`, `--cpu`, `--origin`, `--config` and `--define NAME=value`. It knows no machine or target. |
-| `.cpu` and ca65's `.setcpu` | A 65C02-only opcode under `.cpu Mos6502` is an error. A source's own `.cpu` replaces the launch's CPU without a check. |
+| `.cpu` and ca65's `.setcpu` | A 65C02-only opcode under `.cpu Mos6502` is an error. A source launch rejects CPUs its machine lacks, while allowing macro-only sets and installed coprocessors. |
 | The linker | ld65's `MEMORY`, `SEGMENTS`, `SYMBOLS` and `FEATURES`, with `define` and `fill`. A segment that overflows its region and sections that overlap are errors. Nothing knows a machine's reserved areas. |
 | `.incbin` | Inserts a file's bytes, from a resolver that reads binary files. |
 | The SDK's ROM sources | Every ROM of every machine except the PET's disk drives: the Apple-1's, the Apple II's and IIe's, the Apple III's boot ROM and SOS 1.3, the PET's BASIC, editor and Kernal, the BBC Micro's MOS, BASIC II and DNFS, the TRS-80s', the Color Computer's, the Atari's, all with labels and `;;` contracts in the [maintained style](../AssemblyStyle.md). |
 | Entries and equates files | Already most of a header: [`MonitorEntries.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm), [`IIeEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`FirmwareEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/FirmwareEquates.asm), [`Apple3Equates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm), [`BfmEquates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Sos/Kernel/BfmEquates.asm), [`PetEquates.asm`](../../src/Retrocore.Machines.Commodore/Roms/PetEquates.asm), [`MosEntries.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEntries.asm) and [`MosEquates.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEquates.asm). An entries file's names inherit the ROM's documentation and repeat its `Also:` names ([ConvertingSources.md](../ConvertingSources.md)). They ship in the host's `Sdk/` folder. |
 | Historical and deprecated names | `;; Also:` lets an old name assemble as an alias of the new one, and a `Deprecated:` section makes the editor warn at each use. The command-line build prints no deprecation warnings. |
-| [`SdkModules`](../../src/Retrocore.Debug/SdkModules.cs) and the other SDK module classes | Assemble those sources in the debug host and map them onto whatever ROM is running. |
+| [`SdkModules`](../../src/Retrocore.Hosting/SdkModules.cs) and the other SDK module classes | Assemble those sources in either host, the debug host or Retrocore Desktop (`Retrocore.Hosting`), and map them onto whatever ROM is running. |
 | [`SdkIndex`](../../src/Retrocore.Debug/Language/SdkIndex.cs) | The language server's analysis of every SDK source, behind hover, completion and go to definition. It is global: one `Sdk/` root, with no per-target view. |
-| A launch's `dos: "3.3"` | On the Apple II, builds DOS 3.3 from its SDK source and puts the program on a fresh disk as a B file with a `HELLO` that BRUNs it ([`Apple2DebugTarget.cs`](../../src/Retrocore.Debug/Apple2DebugTarget.cs)). |
+| A launch's `dos: "3.3"` | On the Apple II, builds DOS 3.3 from its SDK source and puts the program on a fresh disk as a B file with a `HELLO` that BRUNs it ([`Apple2DebugTarget.cs`](../../src/Retrocore.Hosting/Apple2DebugTarget.cs)). |
 | Media writers | [`DosDisk.Create`](../../src/Retrocore.Media/Apple/DosDisk.cs) with any list of files; [`SosVolumeBuilder`](../../src/Retrocore.Media/Apple/SosVolumeBuilder.cs) for SOS volumes and their files; [`Apple1Tape`](../../src/Retrocore.Machines.Apple1/Apple1Tape.cs) to ACI WAV; [`WozMonitorHex`](../../src/Retrocore.Machines.Apple1/WozMonitorHex.cs) for the Woz Monitor's typed-in hex; [`CommodoreTapeBuilder`](../../src/Retrocore.Media/Commodore/CommodoreTapeBuilder.cs) and `TapFormat` for PET tapes; [`AcornDfsDisk`](../../src/Retrocore.Media/Acorn/AcornDfsDisk.cs) for DFS `.ssd` disks, their files, title, boot option and `!BOOT`; [`AcornTapeBuilder.BuildUef`](../../src/Retrocore.Media/Acorn/AcornTapeBuilder.cs) for UEF tapes of files. |
 
 What is missing:
@@ -188,11 +188,11 @@ and validation in VS Code.
 | `sources` | Files or globs. An entry can be an object with `path`, `dialect` and, later, `kind` ([languages](#languages)). |
 | `steps` | Host-side build steps that run before assembly ([building](#building)). |
 | `defines` | Project-wide symbols, added to the SDK's own. |
-| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile` once [machine files](MachineFiles.md) exist. |
+| `targets` | Named targets: `machine` (as Start Machine lists it), `environment`, and optionally `cpu`, `options` (the machine's launch options), `cards`, `defines`, `sources` added for this target only, `linkerConfiguration`, `memoryMap` overrides, `files` (data files put beside the program on its disk), `bootImage`, `image`, and `machineFile`, a [machine file](MachineFiles.md) the target's launches run on. |
 | `entry` | The entry point's label; defaults to the first byte the project's own sources emit, after the platform folders' code. |
 
 A target's `machine` is a machine as the extension's catalog names it ([`machines.ts`](../../extension/src/machines.ts)),
-the same names Start Machine and favorites use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
+the same names Start Machine and machine files use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
 `bbcb` and the rest. The build maps it to the launch's `machine` and `model`, as `startFlow.ts` does today.
 
 **Sources for each target.** Besides `sources`, every target gets its family's folder `src/platform/<family>/`,
@@ -351,10 +351,12 @@ linker configuration: its five machines link by their maps. The run-time warning
 
 ## Building
 
-`retrocore build [--target <name>|--all]` reads `retrocore.json`, runs its steps, assembles each target, and writes
-its output. It is the .NET tool's command, grown from the debug host's `--assemble`, which already takes a dialect, a
-CPU, an origin, a linker configuration and defines. The debugger builds through the same code, so CI and F5 always
-produce the same bytes. The command also prints the deprecation warnings that only the editor shows today.
+`retrocore build [--target <name>|--all] [--project <path>] [--warnings-as-errors]` reads `retrocore.json`, runs its
+steps, assembles each target, and writes its output. It is the .NET tool's command, grown from the debug host's
+`--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines. The debugger builds
+through the same code, so CI and F5 always produce the same bytes. The command also prints each target's warnings, the
+assembler's and the static analyses' ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation
+warnings are still the editor's alone.
 
 The debug host packs as the tool (`dotnet pack src/Retrocore.Debug`, package `retrocore`, command `retrocore`), which
 CI installs from its own package folder and builds and debugs the project sample with. Its `Sdk/` and `Schemas/`

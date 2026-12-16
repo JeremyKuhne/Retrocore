@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -25,9 +25,11 @@ public class DebugTargetVideoSizeTests
     [DataRow("apple3")]
     [DataRow("atari")]
     [DataRow("bbc")]
+    [DataRow("c64")]
     [DataRow("coco")]
     [DataRow("coco3")]
     [DataRow("kaypro")]
+    [DataRow("osi400")]
     [DataRow("pet")]
     [DataRow("softcard")]
     [DataRow("trs80")]
@@ -65,9 +67,11 @@ public class DebugTargetVideoSizeTests
         "apple3" => Apple3DebugTarget.Launch(new() { ["sound"] = "off" }),
         "atari" => AtariDebugTarget.Launch([]),
         "bbc" => BbcDebugTarget.Launch([]),
+        "c64" => C64(),
         "coco" => CocoDebugTarget.Launch([]),
         "coco3" => CocoDebugTarget.Launch(new() { ["model"] = "coco3" }),
         "kaypro" => KayproDebugTarget.Launch([]),
+        "osi400" => Osi400Launch.Launch([]),
         "pet" => PetDebugTarget.Launch([]),
         "softcard" => Apple2DebugTarget.Launch(new() { ["sound"] = "off", ["softCard"] = 4 }),
         "trs80" => Trs80DebugTarget.Launch([]),
@@ -78,18 +82,11 @@ public class DebugTargetVideoSizeTests
         _ => throw new ArgumentException(machine, nameof(machine))
     };
 
-    // The Model 100 needs its ROM, which isn't part of Retrocore; without it the test is inconclusive.
-    private static Trs80Model100DebugTarget Model100()
-    {
-        string rom = Path.Join(Path.GetTempPath(), $"retrocore-m100-{Guid.NewGuid():N}.bin");
-        File.WriteAllBytes(rom, Trs80Model100RomTests.Rom("m100.bin"));
-        try
-        {
-            return Trs80Model100DebugTarget.Launch(new() { ["rom"] = rom, ["sound"] = "off" });
-        }
-        finally
-        {
-            File.Delete(rom);
-        }
-    }
+    // The 64 on the ROMs the host chooses, with no controller thread or sound.
+    private static C64DebugTarget C64() =>
+        C64DebugTarget.Launch(new() { ["controllers"] = false, ["sound"] = "off" });
+
+    // The Model 100 on the ROM built from the SDK's source, so the test needs no dump.
+    private static Trs80Model100DebugTarget Model100() =>
+        Trs80Model100DebugTarget.Launch(new() { ["roms"] = "sdk", ["sound"] = "off" });
 }

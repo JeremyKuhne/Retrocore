@@ -587,7 +587,7 @@ ERROR_INVALID_NAME = $33
 ;; 34 SYNTAX ERROR: no file name, or a comma before the colon.
 ;; Also: NOFILE (D1541)
 ERROR_NO_NAME = $34
-;; 39 FILE NOT FOUND: the & command's file.
+;; 39 `FILE NOT FOUND`: the & command's file.
 ;; Also: NOCFIL (D1541)
 ERROR_COMMAND_FILE_NOT_FOUND = $39
 ;; 50 RECORD NOT PRESENT.
@@ -596,22 +596,22 @@ ERROR_RECORD_NOT_PRESENT = $50
 ;; 51 OVERFLOW IN RECORD.
 ;; Also: RECOVF (D1541)
 ERROR_RECORD_OVERFLOW = $51
-;; 52 FILE TOO LARGE: the side sectors are full.
+;; 52 `FILE TOO LARGE`: the side sectors are full.
 ;; Also: BIGFIL (D1541)
 ERROR_FILE_TOO_LARGE = $52
-;; 60 WRITE FILE OPEN.
+;; 60 `WRITE FILE OPEN`.
 ;; Also: FILOPN (D1541)
 ERROR_FILE_OPEN = $60
-;; 61 FILE NOT OPEN.
+;; 61 `FILE NOT OPEN`.
 ;; Also: FILNOP (D1541)
 ERROR_FILE_NOT_OPEN = $61
-;; 62 FILE NOT FOUND.
+;; 62 `FILE NOT FOUND`.
 ;; Also: FLNTFD (D1541)
 ERROR_FILE_NOT_FOUND = $62
-;; 63 FILE EXISTS.
+;; 63 `FILE EXISTS`.
 ;; Also: FLEXST (D1541)
 ERROR_FILE_EXISTS = $63
-;; 64 FILE TYPE MISMATCH.
+;; 64 `FILE TYPE MISMATCH`.
 ;; Also: MISTYP (D1541)
 ERROR_FILE_TYPE_MISMATCH = $64
 ;; 65 NO BLOCK: B-A's block is in use.
@@ -628,7 +628,7 @@ ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
 ;; 70 NO CHANNEL: no free channel or buffer.
 ;; Also: NOCHNL (D1541)
 ERROR_NO_CHANNEL = $70
-;; 71 DIR ERROR: the BAM's count and map disagree.
+;; 71 `DIR ERROR`: the BAM's count and map disagree.
 ;; Also: DIRERR (D1541)
 ERROR_DIRECTORY = $71
 ;; 72 DISK FULL.
@@ -1009,7 +1009,7 @@ EntriesLeft = $0295
 ;; The listing line being built. (Q1 for the scope.)
 ;; Also: NAMBUF (D1541)
 ListingLine = $02B1
-;; The length of the listing's last line, BLOCKS FREE. (Q1 for the scope.)
+;; The length of the listing's last line, `BLOCKS FREE`. (Q1 for the scope.)
 ;; Also: MSGLEN (D1541)
 BLOCKS_FREE_LENGTH = 12
 ;; <ListingLine>'s starting column for the spacing after a line's block count: 24 for a count below 10, 23 for 10 to 99,

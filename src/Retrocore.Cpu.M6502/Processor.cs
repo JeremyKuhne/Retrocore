@@ -10,11 +10,11 @@ namespace Retrocore.Cpu.M6502;
 ///  Supports NMOS 6502, WDC W65C02S, and Rockwell R65C02 instruction encodings.
 /// </summary>
 /// <typeparam name="TBus">The memory and device bus implementation.</typeparam>
-public sealed partial class Processor<TBus> where TBus : IProcessorBus
+public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 {
     // The bus, when it is a class that wants to know its opcode fetches. A field, not a static: class buses share one
     // copy of this generic code, where a static would be looked up on every fetch.
-    private readonly IOpcodeFetchBus? _opcodeFetchBus;
+    private readonly IOpcodeFetchBus<ushort, byte>? _opcodeFetchBus;
 
     // The variant's opcode table, resolved once rather than on every fetch.
     private readonly OpCode[] _opcodes;
@@ -27,7 +27,9 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     /// <param name="variant">The processor variant.</param>
-    /// <exception cref="ArgumentException">The bus is a struct implementing <see cref="IOpcodeFetchBus"/>.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The bus is a struct implementing <see cref="IOpcodeFetchBus{TAddress, TData}"/>.
+    /// </exception>
     public Processor(TBus bus, ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
         ArgumentNullException.ThrowIfNull(bus);
@@ -36,7 +38,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             throw new ArgumentOutOfRangeException(nameof(variant));
         }
 
-        if (typeof(TBus).IsValueType && typeof(IOpcodeFetchBus).IsAssignableFrom(typeof(TBus)))
+        if (typeof(TBus).IsValueType && typeof(IOpcodeFetchBus<ushort, byte>).IsAssignableFrom(typeof(TBus)))
         {
             throw new ArgumentException(
                 $"{typeof(TBus).Name} is a struct, and only a class bus is told its opcode fetches; make it a class.",
@@ -44,7 +46,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         }
 
         _bus = bus;
-        _opcodeFetchBus = typeof(TBus).IsValueType ? null : bus as IOpcodeFetchBus;
+        _opcodeFetchBus = typeof(TBus).IsValueType ? null : bus as IOpcodeFetchBus<ushort, byte>;
         Variant = variant;
         _opcodes = OpcodeTable.Get(variant).ToArray();
         _continuations = _opcodes.Select(GetContinuation).ToArray();
@@ -141,7 +143,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     /// <summary>
     ///  Gets whether no instruction, reset, or hardware interrupt is in flight.
-    ///  A halted processor can also be at this boundary.
+    ///  A processor waiting in WAI or stopped by STP is also at this boundary; a jammed one is not.
     /// </summary>
     public bool IsInstructionBoundary => _state.Phase == 0 && _state.Sequence == ProcessorSequence.Instruction;
 
@@ -162,9 +164,31 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the current execution or halt status.
+    ///  Gets whether the processor is running, waiting in WAI, or stopped by STP or JAM.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
+
+    /// <summary>
+    ///  Gets whether the processor waits in WAI for an interrupt or reset.
+    /// </summary>
+    public bool IsWaiting => _state.Status == ProcessorExecutionStatus.Waiting;
+
+    /// <summary>
+    ///  Gets whether an NMOS JAM (also <c>KIL</c>, <c>HLT</c>) stopped the processor. A jammed 6502 reads the
+    ///  bus each cycle until reset (<c>$FFFF</c>, with two of <c>$FFFE</c> early on); a 6502 STP stopped leaves
+    ///  the bus idle. Both are <see cref="ProcessorExecutionStatus.Stopped"/>.
+    /// </summary>
+    public bool IsJammed => _state.Jammed;
+
+    /// <summary>
+    ///  Gets whether RDY held the last cycle, which the processor repeats.
+    /// </summary>
+    public bool IsHeld => LastCycle.IsStalled;
+
+    /// <summary>
+    ///  Gets whether the seven-cycle reset sequence is in flight.
+    /// </summary>
+    public bool IsResetting => _state.Sequence == ProcessorSequence.Reset;
 
     /// <summary>
     ///  Gets the active instruction metadata, or null outside an instruction's microsequence.
@@ -173,16 +197,26 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.Phase != 0 && _state.Sequence == ProcessorSequence.Instruction ? _state.Instruction : null;
 
     /// <summary>
-    ///  Starts a seven-cycle reset sequence, abandoning any in-flight instruction or halted state.
-    ///  No bus access occurs until the caller advances the clock.
+    ///  Pulses reset: starts the seven-cycle reset sequence, abandoning any instruction in flight, a wait or a stop.
+    ///  No bus access occurs, and the program counter keeps its value, until the caller advances the clock; the
+    ///  sequence's last two cycles load it from the vector at <c>$FFFC</c>.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="ProcessorSignals.Reset"/>) starts the same sequence on its asserting edge, and a
+    ///   line still held then holds the sequence before the vector's high byte, repeating its read of <c>$FFFC</c>,
+    ///   until it is released.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         _state.Continuation = ProcessorContinuation.None;
         _state.Sequence = ProcessorSequence.Reset;
         _state.Phase = 1;
         _state.Status = ProcessorExecutionStatus.Running;
+        _state.Jammed = false;
         _state.PendingNmi = false;
+        _state.NmiPolled = false;
         _state.IrqPending = false;
         _state.IrqPolled = false;
     }
@@ -271,11 +305,16 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
-    ///  Finishes the current instruction, or starts and finishes one at a boundary, within a cycle limit.
-    ///  Halted or waiting processors return immediately rather than looping indefinitely.
+    ///  Finishes the current instruction, or starts and finishes one at a boundary, within a cycle limit. An
+    ///  interrupt's or reset's sequence on the way runs through to the instruction after it. A waiting or stopped
+    ///  processor that nothing resumes returns at once, without a cycle.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of clock cycles to execute.</param>
-    /// <returns>The completion reason and number of cycles executed.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.InstructionRetired"/>; <see cref="StepStop.Waiting"/> or <see cref="StepStop.Stopped"/>
+    ///  when the processor waits or stops, including when the instruction was WAI or STP; or
+    ///  <see cref="StepStop.BudgetExhausted"/>. And the cycles run.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The cycle limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 16)
     {
@@ -287,7 +326,11 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         {
             if (Status != ProcessorExecutionStatus.Running && !CanResume())
             {
-                return new() { Status = Status, Cycles = CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired),
+                    Cycles = CycleCount - start
+                };
             }
 
             StepCycle();
@@ -296,22 +339,23 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             {
                 return new()
                 {
-                    Status = Status == ProcessorExecutionStatus.Running
-                        ? ProcessorExecutionStatus.InstructionComplete
-                        : Status,
+                    Stop = ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired),
                     Cycles = CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = CycleCount - start };
     }
 
     /// <summary>
     ///  Advances exactly the requested number of clock cycles, including idle or stalled cycles.
     /// </summary>
     /// <param name="cycleBudget">The number of cycles to execute.</param>
-    /// <returns>The terminal halt status, or a cycle-budget-exhausted result.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> or <see cref="StepStop.Stopped"/> if the processor ends so, otherwise
+    ///  <see cref="StepStop.BudgetExhausted"/>; and the cycles run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong i = 0; i < cycleBudget; i++)
@@ -321,9 +365,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
         return new()
         {
-            Status = Status == ProcessorExecutionStatus.Running
-                ? ProcessorExecutionStatus.CycleBudgetExhausted
-                : Status,
+            Stop = ProcessorExecutionResult.StopFor(Status, StepStop.BudgetExhausted),
             Cycles = cycleBudget
         };
     }
@@ -357,7 +399,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     private void Advance()
     {
-        if (_state.Status == ProcessorExecutionStatus.Jammed)
+        if (_state.Jammed)
         {
             AdvanceJam();
             return;
@@ -370,6 +412,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             _state.IrqPending = (_state.Signals & ProcessorSignals.InterruptRequest) != 0
                 && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0;
 
+            _state.NmiPolled = _state.PendingNmi;
             _state.IrqPolled = true;
         }
 
@@ -398,13 +441,20 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
         if (_state.Phase == 0)
         {
-            if (_state.PendingNmi
+            // The lines as the last instruction polled them; an NMI edge since then waits for the next poll.
+            bool nmi = _state.PendingNmi && (_state.NmiPolled || !_state.IrqPolled);
+            if (nmi
                 || (_state.IrqPolled ? _state.IrqPending
                     : ((_state.Signals & ProcessorSignals.InterruptRequest) != 0
                         && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0)))
             {
-                _state.InterruptNmi = _state.PendingNmi;
-                _state.PendingNmi = false;
+                _state.InterruptNmi = nmi;
+                if (nmi)
+                {
+                    _state.PendingNmi = false;
+                    _state.NmiPolled = false;
+                }
+
                 _state.Sequence = ProcessorSequence.Interrupt;
                 _state.Phase = 1;
                 AdvanceInterrupt();
@@ -475,12 +525,6 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     private void AdvanceInterrupt()
     {
-        if (_state.Phase == 6 && _state.PendingNmi)
-        {
-            _state.InterruptNmi = true;
-            _state.PendingNmi = false;
-        }
-
         switch (_state.Phase++)
         {
             case 1:
@@ -499,6 +543,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             case 5:
                 Push((byte)((_state.Registers.Status | StatusRegister.Unused) & ~StatusRegister.BRKCommand));
                 SetInterruptFlags();
+                TakeNmiVector();
                 break;
             case 6:
                 _state.Data = Read(_state.InterruptNmi ? (ushort)0xFFFA : (ushort)0xFFFE);
@@ -552,7 +597,8 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
                 Read(_state.Registers.ProgramCounter);
                 _state.Phase = 2;
                 _state.Continuation = ProcessorContinuation.None;
-                _state.Status = ProcessorExecutionStatus.Jammed;
+                _state.Status = ProcessorExecutionStatus.Stopped;
+                _state.Jammed = true;
                 return;
             default:
                 throw new InvalidOperationException("Invalid halt instruction.");
@@ -673,10 +719,10 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             case 4:
                 Push((byte)(_state.Registers.Status | StatusRegister.Unused | StatusRegister.BRKCommand));
                 SetInterruptFlags();
+                _state.InterruptNmi = false;
+                TakeNmiVector();
                 break;
             case 5:
-                _state.InterruptNmi = _state.PendingNmi;
-                _state.PendingNmi = false;
                 _state.Data = Read(_state.InterruptNmi ? (ushort)0xFFFA : (ushort)0xFFFE);
                 break;
             case 6:
@@ -685,6 +731,20 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
                 Complete();
                 break;
+        }
+    }
+
+    // An NMI edge by the cycle that pushes P takes the vector from BRK or an IRQ, and the NMI handler runs with the P
+    // they pushed, B set in BRK's and clear in an IRQ's, without taking the NMI again (Lorenz's NMI program;
+    // visual6502.org's "6502 BRK and B bit"). In an NMI's own sequence such an edge is absorbed the same way. One
+    // later waits for the handler's first instruction's poll. The 65C02s take it here too, which nothing has checked.
+    private void TakeNmiVector()
+    {
+        if (_state.PendingNmi)
+        {
+            _state.InterruptNmi = true;
+            _state.PendingNmi = false;
+            _state.NmiPolled = false;
         }
     }
 
@@ -825,15 +885,45 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.BusStalled = stalled;
     }
 
+    // Polls IRQ and NMI as they are on an instruction's last cycle, for the next boundary to take, then ends it. BRK,
+    // an interrupt's sequence and reset leave an NMI edge to the poll of the handler's first instruction, which always
+    // runs, as Lorenz's NMI program measures on a 64: an edge that comes too late to take BRK's vector waits for it.
+    // NmiPolled is only ever set while PendingNmi is, and cleared with it, so it needs no write while no edge waits.
     private void Complete()
     {
-        bool masked = _state.Sequence == ProcessorSequence.Instruction
+        bool instruction = _state.Sequence == ProcessorSequence.Instruction;
+        bool masked = instruction
             && _state.Instruction.Instruction is Instruction.CLI or Instruction.SEI or Instruction.PLP
                 ? _state.InterruptMasked
                 : (_state.Registers.Status & StatusRegister.IRQBDisable) != 0;
 
         _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0 && !masked;
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = instruction && _state.Instruction.Instruction != Instruction.BRK;
+        }
+
         _state.IrqPolled = true;
+        Finish();
+    }
+
+    // Complete's poll for a taken branch on its second cycle, which changes no mask and is no BRK.
+    private void PollBranch()
+    {
+        _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0
+            && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0;
+
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = true;
+        }
+
+        _state.IrqPolled = true;
+    }
+
+    // Ends an instruction or a sequence without polling, as a taken branch that stays on its page does.
+    private void Finish()
+    {
         _state.Phase = 0;
         _state.Continuation = ProcessorContinuation.None;
         _state.Sequence = ProcessorSequence.Instruction;

@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   SOD's starts with such a change.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Cassette
+public sealed partial class Trs80Model100Cassette
 {
     private Trs80Model100Tape? _tape;
     private long _sinceChange;

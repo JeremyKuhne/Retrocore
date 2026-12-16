@@ -47,7 +47,7 @@ public class M6809UndocumentedTests
 
         // Every cycle matches but the opcode fetch's value, which is the opcode itself.
         static (BusOperation, ushort, byte) Bus(ProcessorCycle cycle, int index) =>
-            (cycle.Operation, cycle.Address, index == 0 ? (byte)0 : cycle.Value);
+            (cycle.Operation, (ushort)cycle.Address, index == 0 ? (byte)0 : (byte)cycle.Value);
 
         actualCycles.Select(Bus).Should().Equal(expectedCycles.Select(Bus));
         actual.Should().Be(expected);
@@ -384,7 +384,7 @@ public class M6809UndocumentedTests
             cpu.LastCycle.Address.Should().Be((ushort)(program.Length + index));
         }
 
-        cpu.StepInstruction(maximumCycles: 100).Status.Should().Be(ProcessorExecutionStatus.CycleBudgetExhausted);
+        cpu.StepInstruction(maximumCycles: 100).Stop.Should().Be(StepStop.BudgetExhausted);
 
         cpu.Signals = M6809Signals.Reset;
         cpu.StepCycle();
@@ -465,7 +465,7 @@ public class M6809UndocumentedTests
     {
         M6809Processor<RamBus> cpu = Create(program);
         cpu.StepInstruction();
-        cpu.Registers.NmiArmed.Should().Be(arms);
+        cpu.Latches.NmiArmed.Should().Be(arms);
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2;
 ///   stays high, 0 to 255. A paddle with nothing connected never times out within PREAD's count and reads 255.
 ///  </para>
 /// </remarks>
-public sealed class Apple2GamePort
+public sealed partial class Apple2GamePort
 {
     /// <summary>
     ///  The cycles PREAD's loop takes for each count.

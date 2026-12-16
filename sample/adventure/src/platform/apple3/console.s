@@ -35,6 +35,7 @@ ScrollPointer = $10
 ; The Apple III's hardware.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ;; Clears the video's page 2 switch, so the screen shows text page 1.
 Page1Switch = $C054
@@ -45,7 +46,7 @@ TextSwitch = $C056
 ; Characters.
 
 ;; A Return, as the keyboard gives it without its high bit.
-RETURN = $0D
+RETURN = Ascii::CR
 
 ;; The keyboard's left arrow, which takes back the last character typed.
 LEFT_ARROW = $08
@@ -139,9 +140,9 @@ RowHigh:
     sty Column
     cpy #SCREEN_COLUMNS
     bcc Restore
-NewLine:
+    NewLine:
     jsr NextRow
-Restore:
+    Restore:
     lda SavedA
     ldx SavedX
     ldy SavedY
@@ -151,7 +152,7 @@ Restore:
 ;; Reads a line into <InputLine>, in capitals, ending in 0, showing each key as it is typed and a new line after it.
 .proc ReadLine
     ldx #0
-NextKey:
+    NextKey:
     lda KBD
     bpl NextKey
     sta KBDSTRB
@@ -173,7 +174,7 @@ NextKey:
     lda #SCREEN_SPACE
     sta (RowPointer),y
     jmp NextKey
-Key:
+    Key:
     ; The engine takes at most INPUT_SIZE - 1 characters; a full line takes no more.
     cpx #INPUT_SIZE - 1
     bcs NextKey
@@ -182,7 +183,7 @@ Key:
     inx
     jsr Write
     jmp NextKey
-Done:
+    Done:
     lda #0
     sta InputLine,x
 
@@ -190,7 +191,7 @@ Done:
     lda Column
     beq Ended
     jmp NextRow
-Ended:
+    Ended:
     rts
 .endproc
 
@@ -204,14 +205,14 @@ Ended:
     cmp #'z' + 1
     bcs Done
     and #$FF - LOWERCASE_BIT
-Done:
+    Done:
     rts
 .endproc
 
 ;; Clears the screen and starts at its top left.
 .proc Clear
     ldx #RC_SCREEN_ROWS - 1
-NextCleared:
+    NextCleared:
     jsr ClearRow
     dex
     bpl NextCleared
@@ -227,17 +228,17 @@ NextCleared:
     bcs Scroll
     inc Row
     jmp SetRow
-Scroll:
+    Scroll:
     ; Each row takes the one below it, and the last is cleared.
     ldx #0
-NextScrolled:
+    NextScrolled:
     lda RowLow + 1,x
     sta ScrollPointer
     lda RowHigh + 1,x
     sta ScrollPointer + 1
     jsr PointAtRow
     ldy #SCREEN_COLUMNS - 1
-NextCharacter:
+    NextCharacter:
     lda (ScrollPointer),y
     sta (RowPointer),y
     dey
@@ -280,7 +281,7 @@ NextCharacter:
     adc #>COLOR_PAGE_OFFSET
     sta ScrollPointer + 1
     ldy #SCREEN_COLUMNS - 1
-NextColumn:
+    NextColumn:
     lda #SCREEN_SPACE
     sta (RowPointer),y
     lda #WHITE_ON_BLACK
@@ -296,7 +297,7 @@ NextColumn:
     sta Loops
     ldx #0
     ldy #0
-NextLoop:
+    NextLoop:
     dey
     bne NextLoop
     dex

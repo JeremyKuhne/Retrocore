@@ -1,8 +1,8 @@
 # Bibliography
 
 The documents that the SDK's sources take historical names from. A `;; Also:` entry cites them by key, as
-`;; Also: COUT (A2RM78)`: hover shows the document, and the lint reports a key that is not in this table. See
-[DocComments.md](DocComments.md) (section 2.4).
+`;; Also: COUT (A2RM78)`: hover on the key for a link to this bibliography in Markdown Preview. The lint
+reports a key that is not in this table. See [DocComments.md](DocComments.md) (section 2.4).
 
 The language server reads this table from the SDK's copy of this file. A `Bibliography.md` at the root of a
 workspace adds documents of its own, or replaces a key, with the same columns.
@@ -20,10 +20,18 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IIETRM85 | Apple IIe Technical Reference Manual | 1985 | Addison-Wesley | <https://archive.org/details/a2etrm> |
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
+| LBRM84 | Lisa Boot ROM Manual, version 1.3, for the boot ROM 341-0175-H | February 1984 | Apple Computer | <https://archive.org/details/bitsavers_applelisaL3Feb84_1653564> |
+| LHRM83 | Lisa Hardware Reference Manual | May 1983 | Apple Computer | <https://archive.org/details/Lisa_Hardware_Reference_Manual_1983-05-31_Apple> |
+| RS232PAK83 | Deluxe RS-232 Program Pak Operation Manual (26-2226) | 1983 | Tandy Corporation | <https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf> |
+| OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
+| OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |
+| OSI65V | Ohio Scientific's 65V monitor operator's manual, with the 65V Mod 2 listing (appendix H) | 1980 | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI-65V.pdf> |
 | P8TRM | ProDOS 8 Technical Reference Manual | 1987 | Addison-Wesley | |
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |
 | M6502 | BASIC M6502 8K version 1.1 source (MACRO-10), published under the MIT license | 1978 | Microsoft | <https://github.com/microsoft/BASIC-M6502> |
+| GWBAS | GW-BASIC source, published under the MIT license | 1983 | Microsoft | <https://github.com/microsoft/GW-BASIC> |
+| L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
 | AS82 | Applesoft source listing, May 26, 1982 (Roger Wagner Publishing's reference copy) | 1982 | Apple Computer | <https://archive.org/details/roger_wagner_applesoft_source> |
 | ASRM78 | Applesoft II Reference Manual | 1978 | Apple Computer | <https://archive.org/details/Applesoft_II_Reference_Manual_1978-08_Apple> |
@@ -37,9 +45,17 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | HVK4 | PET operating system 4.0 (901465-21, 901447-29, 901465-22), reconstructed source | | Martin Hoffmann-Vetter | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_PET_4.0_REC> |
 | KV20 | VIC-20 kernal source, listing of October 9, 1980 | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_VIC_04> |
 | BV20 | VIC-20 BASIC source, with revisions to March 6, 1981 | 1981 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_VIC> |
+| BC64 | Commodore 64 BASIC source, with revisions to July 2, 1982 | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C64> |
+| K64R1 | Commodore 64 kernal source, 901227-01, listing of May 14, 1982 (`KERNAL_C64_01` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_01> |
+| K64R2 | Commodore 64 kernal source, 901227-02, listing of July 6, 1982 (`KERNAL_C64_02` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_02> |
+| K64R3 | Commodore 64 kernal source, 901227-03, listing of August 5, 1983 (`KERNAL_C64_03` in mist64/cbmsrc) | 1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
+| M64 | COMPUTE!'s Mapping the Commodore 64, by Sheldon Leemon, the first edition | 1984 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_Commodore_64> |
+| M64C | COMPUTE!'s Mapping the Commodore 64 & 64C, by Sheldon Leemon, the revised edition | 1987 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_64_and_64C> |
+| C64PRG | Commodore 64 Programmer's Reference Guide, third printing | 1983 | Commodore | <https://archive.org/details/Commodore_64_Programmers_Reference_Guide_1983_Commodore> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
+| D4040 | Commodore 2030/2040 dual floppy DOS source, version 2.1, 901468-11 to -13, released February 5, 1980 (`DOS_4040` in mist64/cbmsrc) | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_4040> |
 | IIGSFR87 | Apple IIGS Firmware Reference | 1987 | Addison-Wesley | <https://archive.org/details/Apple_IIGS_Firmware_Reference_1987_Adn-Wesley_Publishing> |
 | MOUSETN | Apple II Technical Notes: Mouse #1-#7 (Developer Technical Support, revised 1985-1990) | 1990 | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Interface%20Cards/Digitizers/Apple%20Mouse%20Interface%20Card/Documentation/Apple%20II%20Mouse%20Technical%20Notes.pdf> |
 | IICTRM89 | Apple IIc Technical Reference Manual, Second Edition | 1989 | Addison-Wesley | <https://archive.org/details/AppleIIcTechnicalReference2ndEd> |
@@ -103,14 +119,35 @@ where the check found that the document gives that name for that thing:
 - **BV20:** assembled by a script, which puts each label where the ROMs have its code (901486-01 and the start of
   901486-06); a name is cited where its address or value equals the SDK's VIC-20 build's, and, under the lineage rule
   below, on the same definition in the PET builds, since the VIC-20's BASIC is in the PET's line.
+- **BC64:** assembled by a script, which puts each label where 901226-01 and the start of 901227-03 have its code (all
+  of the listing's 9,369 bytes match but the two checksum bytes, which it leaves as zeros); a name is cited where its
+  address or value equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and
+  VIC-20 builds, since the 64's BASIC is in the PET's line.
+- **K64R1, K64R2, K64R3:** each assembled by a script, which puts each label where its chip has the code: the -01 and
+  -02 listings match 901227-01 and -02 at every byte, and -03's all but one, the jump at `$FF7D`, which the chip
+  aims at CLKLO where the listing says CLKHI. A name cites a listing where that listing puts the label at the
+  definition's address in the SDK's build of the same revision, or gives the constant its value; the two table ends
+  the code uses only for a length (TBLA0E, VECTSE) are cited on those lengths, as KV20's are.
 - **KV20:** assembled by a script, which puts each label where 901486-06 has its code; a name is cited where its
   address or value equals the SDK build's. Where 901486-06 changed the listing's code, the ROM's code is what the source
   has, and the listing's names for code it removed are given in prose.
 - **V20PRG and MTV:** only the archive's OCR text was searched. A name is cited where it appears beside its address,
   in decimal or hexadecimal, allowing for the OCR's damage ($ read as S, O for 0).
+- **M64, M64C and C64PRG:** only the archive's OCR text was searched, by script, in each build of the 64's kernal
+  (901227-01, -02 and -03): a name is cited on a location or routine where it appears as a word within 300 characters of
+  the definition's address in a build that assembles it, in decimal or hexadecimal, allowing for the OCR's damage ($
+  read as S, O for 0, l for I or 1). Constants' values are not addresses and were not checked, and a word that is not
+  the book's name for the definition is not cited (SAVING, the message `Channels::PrintSaving` prints; the guide's
+  "RASTER REGISTER"). Three names M64's OCR garbles were read on the scan: SYNO, VICIRQ and IRQMSK. The method and the
+  counts are in step 2 of [`docs/conversions/C64.md`](conversions/C64.md).
 - **D1541:** assembled by a script; its 15,946 bytes match 325302-01 and 901229-05 at every address, so a name is
   cited where the listing puts the label at the address, or gives the constant its value. The 1540's listing
   (`DOS_1540`) is a different build from its 325303-01 chip and is not cited.
+- **D4040:** assembled by a script; its 11,611 bytes match 901468-11 to -13, the 4040's DOS 2.0 in its first
+  revision, at every address but the three checksum bytes, which the listing leaves 0. The 672 bytes it reserves at
+  `$D000` for the controller's format routine and the five before `$FFE9` are not in it. A name is cited where the
+  listing puts the label at the address, or gives the constant its value; in the second revision's build it names the
+  same code, moved.
 - **Lineage:** a definition that descends through a vendor's builds cites, in every build, each document of that line
   whose listing names it, including the other builds' documents; a document whose build lacks the definition stays out.
   Where a switch gives the builds different values (among them BUFPAG, BUFLEN, LINLEN, CLMWID, ROMLOC, NUMLEV, STKEND,
@@ -151,3 +188,38 @@ where the check found that the document gives that name for that thing:
   compatible with the mouse in every Apple II, and Table 10-4 (Mouse firmware calls) gives SETMOUSE ... INITMOUSE at $C412-$C419, BINITENTRY,
   BASICINPUT and BASICOUTPUT at $C400, $C405 and $C407, and, as "entry points compatible with AppleMouse card",
   DIAGMOUSE, COPYRIGHT, TIMEDATA, SETVBLCNTS, OPTMOUSE and STARTTIMER at $C41A-$C41F.
+
+## How the GW-BASIC source was checked
+
+- **GWBAS:** Microsoft's GW-BASIC source on the master branch of <https://github.com/microsoft/GW-BASIC>, read for the
+  MBASIC conversion and not stored in this repository. A constant is cited where that source defines the same name for
+  the same purpose at the same value. A table or variable is cited where that source defines the same name for the
+  same purpose: the dispatch and operator tables and the error messages in IBMRES.ASM and GWDATA.ASM, and the
+  interpreter's variables in GWDATA.ASM in the same order. A routine in the interpreter or the statements is cited
+  where GWMAIN.ASM defines the same label. A routine in PRINT, LINE INPUT, INPUT or READ is cited where
+  GIO86.ASM or GWMAIN.ASM defines the same label. GW-BASIC names LINE INPUT's entry `LINE`, so `ST_LINE` is not
+  cited. A disk-error entry is cited where BINTRP.H's `DERMAK` builds that label
+  (`DER` plus the suffix). `DERDIO` and `DERIFN` are not those labels (`DERIOE` and `DERNMF`), so they are not cited.
+  `LINLEN` is GWRAM.ASM's line width. `FILNM` and `FILEXT`
+  are `FILNAM+1` and the extension. `LPTLST` is the byte between the error code and the printer column, kept for an
+  Okidata printer only. `DFACLO`, `FAC` and `ARGLO` are cited on the first bytes of longer reservations: four bytes,
+  the exponent plus the sign, and seven bytes. `OPRTYP` is the same byte as `DORES`, `USFLG` the same byte as
+  `FLGINP`, and `FILDEV` is `FILNAM`. `FILPTR` and `MAXFIL` are not in that source, so they are not cited. The file control block's extent is `FILNAM+12` there as
+  here, with no name of its own. The error codes were counted from GWDATA.ASM's message table (`QQ` starts at 0
+  and each `DCL` adds one; disk errors set `QQ` to 49 first). The bytes that introduce a stored constant were read from
+  GWMAIN.ASM (`OCTCON` = 11 through `DBLCON` = 31). `DATPSC`, `MD_SQI` and `MD_SQO` were read from MSDOSU (`128`, `1`
+  and `2`). Token names are not cited: the reserve-word macro names each `$` plus its keyword, which is not an
+  identifier here, and the values match MBASIC's only through `ON`. Page zero cites `CPMWRM` at offset 0, `CPMENT`
+  at offset 5, and `TBUFF` and `DIRTMP` (`CPMWRM+128`). `CPMMEM` is offset 2 there, so it is not cited. The BDOS
+  function numbers cite MSDOSU's `C_REST` through `C_RNDW` where the value matches; 12, 18, 21, 35 and 36 are not
+  in that list. The file data block's offsets are not cited:
+  MSDOSU's layout has a different header, a 38-byte control block and device fields MBASIC does not have. `MD_RND` is
+  not cited: GW-BASIC's value is 4. The full notes are in [`docs/conversions/Mbasic.md`](conversions/Mbasic.md).
+- **L2BAS:** `src/Retrocore.Machines.Trs80/Roms/Level2.asm`, whose header says its labels are Microsoft's names as
+  trs-80.com's annotated disassembly of Level II gives them, apart from names that say what they are. A name is cited
+  where that file defines it for the same byte. The addresses differ: Level II keeps these bytes in RAM. Cited for the
+  held key (`CHARC`) and the mantissa bytes `FACHI` and `ARGHI`. The statement handlers `ST_FOR` through `ST_IF`, and
+  `NOTTRC`, are cited where this file defines that label and GW-BASIC does not. `ST_LPRINT`, `ST_PRINT`, `ISTTY`,
+  `ISCTTY`, `TTYIST`, `ST_INPUT` and `ST_READ` are cited the same way. `FAC_ROUND_BYTE`, `DFAC_MID` and `FAC_SIGN_TEMP` are
+  descriptive spellings in that file, and `FAC_SIGN_TEMP` is the byte after the sign (`UNPACK` stores the sign at
+  `FAC`+1), so none of them is cited. A name GW-BASIC also defines cites GWBAS.

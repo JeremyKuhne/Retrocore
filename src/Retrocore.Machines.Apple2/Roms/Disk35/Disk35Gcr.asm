@@ -57,7 +57,7 @@ FIRST_HALF_DELAY = $C8
     bit SwimState
     bpl Gcr
     jmp ReadMfmAddressField
-Gcr:
+    Gcr:
     jmp ReadAddressVector
 .endproc
 
@@ -80,14 +80,14 @@ Gcr:
     ldy #$00
 
     ; The mark, D5 AA 96, compared from the end of AddressMark down.
-FirstMarkByte:
+    FirstMarkByte:
     ldx #$02
-NextByte:
+    NextByte:
     dey
     bne Wait
     dec WorkPointer
     beq NotFound
-Wait:
+    Wait:
     lda Iwm::DataLatch
     bpl Wait
     cmp AddressMark,x
@@ -98,7 +98,7 @@ Wait:
     ; The five fields, the track first, into AddressTrack down to AddressChecksum; with the checksum they XOR to 0.
     ldx #$04
     stz HeaderChecksum
-NextField:
+    NextField:
     ldy Iwm::DataLatch
     bpl NextField
     lda GcrDecode - FIRST_DISK_BYTE,y
@@ -111,12 +111,12 @@ NextField:
     bne BadField
 
     ; The epilogue, DE AA.
-WaitEpilogue1:
+    WaitEpilogue1:
     ldx Iwm::DataLatch
     bpl WaitEpilogue1
     cpx Epilogue + 2
     bne BadField
-WaitEpilogue2:
+    WaitEpilogue2:
     ldx Iwm::DataLatch
     bpl WaitEpilogue2
     cpx Epilogue + 1
@@ -139,25 +139,25 @@ WaitEpilogue2:
     lda AddressTrack
     bcc CheckTrack
     ora #$40
-CheckTrack:
+    CheckTrack:
     cmp Track
     beq Found
     ldx Drive
     sta CurrentTrack,x
     lda #DISK_ERROR_WRONG_TRACK
     bra Fail
-Found:
+    Found:
     clc
     rts
-WrongSide:
+    WrongSide:
     lda #DISK_ERROR_WRONG_SIDE
     bra Fail
-NotFound:
+    NotFound:
     lda #DISK_ERROR_NO_FIELD
     bra Fail
-BadField:
+    BadField:
     lda #DISK_ERROR_BAD_FIELD
-Fail:
+    Fail:
     tsb DiskErrors
     sec
     rts
@@ -200,7 +200,7 @@ GcrDecode:
     bit SwimState
     bpl Gcr
     jmp ReadMfmDataField
-Gcr:
+    Gcr:
     jmp ReadDataVector
 .endproc
 
@@ -222,12 +222,12 @@ Gcr:
     ldy #DATA_MARK_SEARCH
 
     ; The mark, D5 AA AD.
-FirstMarkByte:
+    FirstMarkByte:
     ldx #$02
-NextMarkByte:
+    NextMarkByte:
     dey
     beq NotFound
-WaitMark:
+    WaitMark:
     lda Iwm::DataLatch
     bpl WaitMark
     cmp DataMark,x
@@ -237,20 +237,20 @@ WaitMark:
 
     ; The sector number, which must be the address field's.
     ldy #TAG_SIZE
-WaitSector:
+    WaitSector:
     ldx Iwm::DataLatch
     bpl WaitSector
     lda GcrDecode - FIRST_DISK_BYTE,x
     eor AddressSector
     beq Tags
-NotFound:
+    NotFound:
     lda #DISK_ERROR_NO_FIELD
     jmp Fail
 
     ; The 12 tag bytes, the last first, to TagBytes.
-Tags:
+    Tags:
     clc
-NextTagGroup:
+    NextTagGroup:
     ldx Iwm::DataLatch
     bpl NextTagGroup
     adc Checksum0
@@ -259,7 +259,7 @@ NextTagGroup:
     sta Checksum0
     lda GcrDecode - FIRST_DISK_BYTE,x
     sta Work0
-WaitTag1:
+    WaitTag1:
     ldx Iwm::DataLatch
     bpl WaitTag1
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -270,7 +270,7 @@ WaitTag1:
     dey
     adc Checksum2
     sta Checksum2
-WaitTag2:
+    WaitTag2:
     ldx Iwm::DataLatch
     bpl WaitTag2
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -281,7 +281,7 @@ WaitTag2:
     dey
     adc Checksum1
     sta Checksum1
-WaitTag3:
+    WaitTag3:
     ldx Iwm::DataLatch
     bpl WaitTag3
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -294,7 +294,7 @@ WaitTag3:
     bra FirstPageGroup
 
     ; The first 256 data bytes, to BufferPointer's page. The groups go on across the two pages.
-FirstPageByte2:
+    FirstPageByte2:
     ldx Iwm::DataLatch
     lda GcrDecode - FIRST_DISK_BYTE,x
     ora GcrHighBits2,y
@@ -303,7 +303,7 @@ FirstPageByte2:
     inc BufferPointer
     adc Checksum1
     sta Checksum1
-WaitFirstPageByte3:
+    WaitFirstPageByte3:
     ldx Iwm::DataLatch
     bpl WaitFirstPageByte3
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -311,7 +311,7 @@ WaitFirstPageByte3:
     eor Checksum1
     sta (BufferPointer)
     inc BufferPointer
-FirstPageGroup:
+    FirstPageGroup:
     ldx Iwm::DataLatch
     bpl FirstPageGroup
     adc Checksum0
@@ -319,7 +319,7 @@ FirstPageGroup:
     rol a
     sta Checksum0
     ldy GcrDecode - FIRST_DISK_BYTE,x
-WaitFirstPageByte1:
+    WaitFirstPageByte1:
     ldx Iwm::DataLatch
     bpl WaitFirstPageByte1
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -343,14 +343,14 @@ WaitFirstPageByte1:
     nop
 
     ; The second 256 data bytes, to SecondBufferPointer's page.
-SecondPageByte3:
+    SecondPageByte3:
     ldx Iwm::DataLatch
     lda GcrDecode - FIRST_DISK_BYTE,x
     ora GcrHighBits3,y
     eor Checksum1
     sta (SecondBufferPointer)
     inc SecondBufferPointer
-SecondPageGroup:
+    SecondPageGroup:
     ldx Iwm::DataLatch
     bpl SecondPageGroup
     adc Checksum0
@@ -358,7 +358,7 @@ SecondPageGroup:
     rol a
     sta Checksum0
     ldy GcrDecode - FIRST_DISK_BYTE,x
-WaitSecondPageByte1:
+    WaitSecondPageByte1:
     ldx Iwm::DataLatch
     bpl WaitSecondPageByte1
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -368,7 +368,7 @@ WaitSecondPageByte1:
     inc SecondBufferPointer
     adc Checksum2
     sta Checksum2
-WaitSecondPageByte2:
+    WaitSecondPageByte2:
     ldx Iwm::DataLatch
     bpl WaitSecondPageByte2
     lda GcrDecode - FIRST_DISK_BYTE,x
@@ -390,7 +390,7 @@ WaitSecondPageByte2:
     sta Work1
     lda GcrHighBits1,y
     ldx #$02
-NextChecksum:
+    NextChecksum:
     ldy Iwm::DataLatch
     bpl NextChecksum
     ora GcrDecode - FIRST_DISK_BYTE,y
@@ -402,7 +402,7 @@ NextChecksum:
 
     ; The epilogue, DE AA.
     ldx #$02
-NextEpilogueByte:
+    NextEpilogueByte:
     lda Iwm::DataLatch
     bpl NextEpilogueByte
     cmp Epilogue,x
@@ -410,12 +410,12 @@ NextEpilogueByte:
     dex
     bne NextEpilogueByte
     bra CheckSums
-BadEpilogue:
+    BadEpilogue:
     lda #DISK_ERROR_BAD_EPILOGUE
     tsb DiskErrors
 
     ; Good checksums leave carry set only for a bad epilogue.
-CheckSums:
+    CheckSums:
     lda Checksum2
     ora Checksum1
     ora Checksum0
@@ -423,9 +423,9 @@ CheckSums:
     lda DiskErrors
     cmp #$01
     rts
-BadChecksum:
+    BadChecksum:
     lda #DISK_ERROR_BAD_CHECKSUM
-Fail:
+    Fail:
     tsb DiskErrors
     sec
     rts
@@ -456,14 +456,14 @@ Fail:
 ;;   FromGroup = with X = the top group to fill, from <NibblizeSectorWithTags>
 .proc NibblizeSector
     ldx #TAG_GROUPS
-ClearTag:
+    ClearTag:
     stz NibbleLane1 + LAST_DATA_GROUP,x
     stz NibbleLane2 + LAST_DATA_GROUP,x
     stz NibbleLane3 + LAST_DATA_GROUP - 1,x
     dex
     bne ClearTag
     ldx #LAST_DATA_GROUP
-FromGroup:
+    FromGroup:
     bit SwimState
     bpl Gcr
 
@@ -476,13 +476,13 @@ FromGroup:
     rts
 
     ; GCR: SecondBufferPointer's page keeps the first page, for a start again.
-Gcr:
+    Gcr:
     stx NibbleStart
     lda BufferPointer + 1
     sta SecondBufferPointer + 1
 
     ; On a IIgs, waits for the host to start the block.
-WaitForHost:
+    WaitForHost:
     lda WriteProgress
     bpl Start
     cmp #PROGRESS_DONE
@@ -492,22 +492,22 @@ WaitForHost:
     cmp #PROGRESS_STARTED
     bne WaitForHost
     ldy #FIRST_HALF_DELAY
-Delay:
+    Delay:
     dey
     bne Delay
     bra Start
-HostDone:
+    HostDone:
     stz WriteProgress
 
     ; Three bytes a group, from the top group down, into lanes 3, 1 and 2.
-Start:
+    Start:
     stz Checksum2
     stz Checksum1
     stz Checksum0
     clc
     ldy #$00
     bra Lane1
-Lane3:
+    Lane3:
     lda (BufferPointer),y
     eor Checksum1
     sta NibbleLane3,x
@@ -523,7 +523,7 @@ Lane3:
     bpl Lane1
     eor #PROGRESS_DONE
     bne PageBeforeHost
-Lane1:
+    Lane1:
     lda (BufferPointer),y
     eor Checksum0
     sta NibbleLane1,x
@@ -537,7 +537,7 @@ Lane1:
     bpl Lane2
     eor #PROGRESS_DONE
     bne PageBeforeHost
-Lane2:
+    Lane2:
     lda (BufferPointer),y
     eor Checksum2
     sta NibbleLane2,x
@@ -553,20 +553,20 @@ Lane2:
     beq NextGroup
 
     ; A page done before the host: start again, at once if it is on the second half, else once it is done.
-PageBeforeHost:
+    PageBeforeHost:
     cmp #PROGRESS_SECOND_HALF ^ PROGRESS_DONE
     beq Restart
     lda #PROGRESS_DONE
-WaitDone:
+    WaitDone:
     cmp WriteProgress
     bne WaitDone
     stz WriteProgress
-Restart:
+    Restart:
     lda SecondBufferPointer + 1
     sta BufferPointer + 1
     ldx NibbleStart
     bra Start
-NextGroup:
+    NextGroup:
     dex
     bne Lane3
 
@@ -614,7 +614,7 @@ NextGroup:
     bit SwimState
     bpl Gcr
     jmp WriteMfmDataField
-Gcr:
+    Gcr:
     jmp WriteDataVector
 .endproc
 
@@ -631,9 +631,9 @@ Gcr:
 
     ; The sync group (3F CF F3 FC FF, from SyncBytes) and D5 AA AD, from SyncBytes + 3 down through DataMark.
     ldx #$07
-NextMarkByte:
+    NextMarkByte:
     lda DataMark,x
-WaitMark:
+    WaitMark:
     bit Iwm::DataLatch
     bpl WaitMark
     sta Iwm::LoadLatch
@@ -643,7 +643,7 @@ WaitMark:
     ; The sector number.
     ldy AddressSector
     lda GcrEncodeTable,y
-WaitSector:
+    WaitSector:
     bit Iwm::DataLatch
     bpl WaitSector
     sta Iwm::LoadLatch
@@ -652,7 +652,7 @@ WaitSector:
     ; last group has none.
     ldx #LAST_GROUP - 1
     bra HighBits
-Lane3:
+    Lane3:
     ldy Nibble2
     lda NibbleLane3,x
     sta Nibble2
@@ -662,10 +662,10 @@ Lane3:
     lda GcrEncodeTable,y
     sta Iwm::LoadLatch
     rol NibbleHighBits
-HighBits:
+    HighBits:
     ldy NibbleHighBits
     lda GcrEncodeTable,y
-WaitHighBits:
+    WaitHighBits:
     bit Iwm::DataLatch
     bpl WaitHighBits
     sta Iwm::LoadLatch
@@ -693,10 +693,10 @@ WaitHighBits:
 
     ; ChecksumHighBits, then Checksum2, Checksum1 and Checksum0.
     ldx #$03
-NextChecksum:
+    NextChecksum:
     ldy Checksum0,x
     lda GcrEncodeTable,y
-WaitChecksum:
+    WaitChecksum:
     bit Iwm::DataLatch
     bpl WaitChecksum
     sta Iwm::LoadLatch
@@ -705,9 +705,9 @@ WaitChecksum:
 
     ; DE AA and a pad byte.
     ldx #$02
-NextEpilogueByte:
+    NextEpilogueByte:
     lda Epilogue,x
-WaitEpilogue:
+    WaitEpilogue:
     bit Iwm::DataLatch
     bpl WaitEpilogue
     sta Iwm::LoadLatch
@@ -719,7 +719,7 @@ WaitEpilogue:
     and Iwm::DataLatch
     eor #$40
     tsb DiskErrors
-WaitWritten:
+    WaitWritten:
     bit Iwm::DataLatch
     bvs WaitWritten
     bit Iwm::ReadMode

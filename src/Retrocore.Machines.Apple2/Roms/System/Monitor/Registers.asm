@@ -19,13 +19,13 @@ REGISTER_COUNT = 5
 ;;   NoReturn = prints the registers without the carriage return first, at $FADA; <ShowBreak> calls it
 ;; Also: REGDSP (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ShowRegisters
-.assert * = $FAD7, "ShowRegisters must stay at $FAD7."
+    .assert * = $FAD7, "ShowRegisters must stay at $FAD7."
     jsr PrintReturn
 
-;; Prints the registers without the carriage return first; <ShowBreak> calls it.
-;; Also: RGDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-NoReturn:
-.assert * = $FADA, "ShowRegisters::NoReturn must stay at $FADA."
+    ;; Prints the registers without the carriage return first; <ShowBreak> calls it.
+    ;; Also: RGDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    NoReturn:
+    .assert * = $FADA, "ShowRegisters::NoReturn must stay at $FADA."
     lda #<SavedA
     sta Address3
     lda #>SavedA
@@ -34,10 +34,10 @@ NoReturn:
     ; X runs from -5 to -1 over the five registers.
     ldx #$100 - REGISTER_COUNT
 
-;; Prints " r=xx" for one register; in page zero the saved byte's address wraps round to <SavedA>, <SavedX>,
-;; <SavedY>, <SavedStatus> and <SavedStackPointer>.
-;; Also: RDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Next:
+    ;; Prints " r=xx" for one register; in page zero the saved byte's address wraps round to <SavedA>, <SavedX>,
+    ;; <SavedY>, <SavedStatus> and <SavedStackPointer>.
+    ;; Also: RDSP1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Next:
     lda #' '
     jsr CharacterOut
     lda RegisterNames - ($100 - REGISTER_COUNT),x
@@ -172,7 +172,7 @@ RegisterNames:
 ;; Keeps: X, carry
 ;; Also: PREAD (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadPaddle
-.assert * = $FB1E, "ReadPaddle must stay at $FB1E."
+    .assert * = $FB1E, "ReadPaddle must stay at $FB1E."
 
     ; Starts the timers.
     lda PaddleTrigger
@@ -180,9 +180,9 @@ RegisterNames:
     nop
     nop
 
-;; Counts while the paddle's timer runs.
-;; Also: PREAD2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Count:
+    ;; Counts while the paddle's timer runs.
+    ;; Also: PREAD2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Count:
     lda Paddle0,x
     bpl Done
     iny
@@ -191,8 +191,8 @@ Count:
     ; Past 255: stays at 255.
     dey
 
-;; Returns.
-;; Also: RTS2D (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: RTS2D (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc

@@ -391,7 +391,7 @@ I_AM_COMMAND_PASSWORD:
     sta NFS_REQUEST_DATA,y          ; over the colon and what followed it
     iny
     inx
-    cmp #$0D
+    cmp #Ascii::CR
     bne I_AM_COMMAND_PASSWORD
     jsr OSNEWL
     bne I_AM_COMMAND_FIND_COLON     ; always: OSNEWL returns a carriage return
@@ -673,7 +673,7 @@ NFS_COMMAND_RESTORE:
 ;; Uses: A
 NFS_SERVICE_HELP:
     jsr NFS_PRINT_INLINE
-    .byte $0D, "NFS 3.60", $0D
+    .byte Ascii::CR, "NFS 3.60", Ascii::CR
     ; the LDY's opcode, with bit 7 set, ends the text
 ;; Leaves a service call unclaimed, with Y as the service gave it.
 ;; Out: Y = NFS_SERVICE_Y
@@ -759,7 +759,7 @@ NFS_BOOT:
 
 ;; The command that boots the NFS: *I AM BOOT, abbreviated.
 NFS_BOOT_COMMAND:
-    .byte "I .BOOT", $0D
+    .byte "I .BOOT", Ascii::CR
 
 ;; The values for FILEV-FSCV: their extended vector entries.
 NFS_VECTOR_VALUES:
@@ -1330,11 +1330,11 @@ NFS_ERROR_COPY:
 
 ;; The command that closes the *SPOOL file.
 NFS_SPOOL_CLOSE_COMMAND:
-    .byte "SP.", $0D
+    .byte "SP.", Ascii::CR
 
 ;; The command that closes the *EXEC file.
 NFS_EXEC_CLOSE_COMMAND:
-    .byte "E.", $0D
+    .byte "E.", Ascii::CR
 
 ;; Waits for a reception into the control block at NFS_BLOCK_POINTER, raising "No reply" if none comes in time.
 ;;

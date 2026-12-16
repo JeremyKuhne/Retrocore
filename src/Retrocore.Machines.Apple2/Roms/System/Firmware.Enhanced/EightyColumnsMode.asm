@@ -81,22 +81,22 @@ COLON_CODE = ((':' ^ '0') + $89) & $FF
 ;;   Row = computes the base of line A
 ;; Also: C8_BASCALC (UNKN), VTAB80 (UNKN)
 .proc LineBase
-.assert * = $CDFE, "LineBase must stay at $CDFE."
+    .assert * = $CDFE, "LineBase must stay at $CDFE."
     lda CV
     sta EightyColumns::CursorLine
 
-;; Computes the base of line A, with the window's left edge.
-;; In: A = the line
-;; Also: BASCALC2 (IIEROM82)
-Row:
+    ;; Computes the base of line A, with the window's left edge.
+    ;; In: A = the line
+    ;; Also: BASCALC2 (IIEROM82)
+    Row:
     jsr RowBase
     lda WindowLeft
     bit Columns80State
     bpl AddLeft
     lsr a
 
-;; Also: BASCLC3 (IIEROM82), VTAB40 (IIETRM85)
-AddLeft:
+    ;; Also: BASCLC3 (IIEROM82), VTAB40 (IIETRM85)
+    AddLeft:
     clc
     adc TextBase
     sta TextBase
@@ -111,15 +111,15 @@ AddLeft:
 ;; Keeps: X, Y
 ;; Also: B_FIXCHR (IIEROM82), UPSHIFT (UNKN), UPSHFT (IIETRM85)
 .proc Upshift
-.assert * = $CE14, "Upshift must stay at $CE14."
+    .assert * = $CE14, "Upshift must stay at $CE14."
     cmp #'a'
     bcc Done
     cmp #'z' + 1
     bcs Done
     and #UPPERCASE_MASK
 
-;; Also: UPSHFT2 (IIETRM85)
-Done:
+    ;; Also: UPSHFT2 (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -162,9 +162,9 @@ Done:
     tay
     pla
 
-;; The return <FlipCursor> branches to when the cursor is hidden.
-;; Also: INVX (IIETRM85)
-Done:
+    ;; The return <FlipCursor> branches to when the cursor is hidden.
+    ;; Also: INVX (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -179,8 +179,8 @@ Done:
     bmi Store
     and #NORMAL_BIT ^ $FF
 
-;; Also: STOR2 (IIEROM82, IIETRM85)
-Store:
+    ;; Also: STOR2 (IIEROM82, IIETRM85)
+    Store:
     jsr WriteCharacter
     pla
     ; Falls into OverflowByte.
@@ -215,9 +215,9 @@ OverflowByte:
     lda Page2On
     iny
 
-;; Reads the byte in the half switched in, then main memory back.
-;; Also: PICK2 (IIETRM85)
-Read80:
+    ;; Reads the byte in the half switched in, then main memory back.
+    ;; Also: PICK2 (IIETRM85)
+    Read80:
     tya
     lsr a
     tay
@@ -225,17 +225,17 @@ Read80:
     bit Page2Off
     ldy ScrollBase
 
-;; With the alternate character set, an inverse capital back to $40-$5F.
-;; Also: PICK3 (IIETRM85)
-MouseText:
+    ;; With the alternate character set, an inverse capital back to $40-$5F.
+    ;; Also: PICK3 (IIETRM85)
+    MouseText:
     bit AlternateCharactersState
     bpl Done
     cmp #INVERSE_CAPITALS_END
     bcs Done
     ora #MOUSETEXT_OFFSET
 
-;; Also: PICK4 (IIETRM85)
-Done:
+    ;; Also: PICK4 (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -267,9 +267,9 @@ Done:
     beq Write
     eor #MOUSETEXT_OFFSET
 
-;; Writes by the columns.
-;; Also: STORE1 (IIETRM85)
-Write:
+    ;; Writes by the columns.
+    ;; Also: STORE1 (IIETRM85)
+    Write:
     bit Columns80State
     bpl Write40
 
@@ -284,9 +284,9 @@ Write:
     lda Page2On
     iny
 
-;; Writes the byte in the half switched in, then main memory back, and takes A back.
-;; Also: STORE2 (IIETRM85)
-Write80:
+    ;; Writes the byte in the half switched in, then main memory back, and takes A back.
+    ;; Also: STORE2 (IIETRM85)
+    Write80:
     tya
     lsr a
     tay
@@ -296,14 +296,14 @@ Write80:
     ldy ScrollBase
     pla
 
-;; The routine's RTS, $60, which `bit RangeMask` reads to test bits 5 and 6.
-;; Also: HEX60 (IIETRM85)
-RangeMask:
+    ;; The routine's RTS, $60, which `bit RangeMask` reads to test bits 5 and 6.
+    ;; Also: HEX60 (IIETRM85)
+    RangeMask:
     rts
 
-;; 40 columns: byte Y.
-;; Also: STOR40 (IIEROM82, IIETRM85)
-Write40:
+    ;; 40 columns: byte Y.
+    ;; Also: STOR40 (IIEROM82, IIETRM85)
+    Write40:
     sta (TextBase),y
     pla
     rts
@@ -339,10 +339,10 @@ Write40:
     ldy EightyColumns::CursorColumn
     lda EightyColumns::CurrentCharacter
 
-;; Writes A at column Y, then takes Y and A back from the stack, where the caller pushed A, then Y.
-;; In: A = the character, Y = the column
-;; Also: ESCRET (IIEROM82, IIETRM85)
-Store:
+    ;; Writes A at column Y, then takes Y and A back from the stack, where the caller pushed A, then Y.
+    ;; In: A = the character, Y = the column
+    ;; Also: ESCRET (IIEROM82, IIETRM85)
+    Store:
     jsr WriteCharacter
     pla
     tay
@@ -370,8 +370,8 @@ Store:
     beq RestoreBase
     lsr InverseMask
 
-;; Also: PSETUPRET (IIEROM82, IIETRM85)
-RestoreBase:
+    ;; Also: PSETUPRET (IIEROM82, IIETRM85)
+    RestoreBase:
     lda EightyColumns::SavedTextBase
     sta TextBase
     lda EightyColumns::SavedTextBaseHigh
@@ -389,7 +389,7 @@ RestoreBase:
 ;; At $CEF4. It copies through <OutputHook>, which it leaves at $0000 for its caller to set.
 ;; Also: COPYROM (IIEROM82, IIETRM85), LCMONCOPY (UNKN)
 .proc CopyMonitorToRam
-.assert * = $CEF4, "CopyMonitorToRam must stay at $CEF4."
+    .assert * = $CEF4, "CopyMonitorToRam must stay at $CEF4."
     bit LanguageCardRamState
     bpl Done
     lda #MODEL_ID_IIE
@@ -402,10 +402,10 @@ RestoreBase:
     bmi CheckWrite
     ldx #<(LanguageCardBank1ReadWrite - LanguageCardBank2ReadOnly)
 
-;; Whether RAM can be written: if the model byte does not stick, the switch one on, which reads RAM without
-;; writing it.
-;; Also: BANK2 (IIETRM85)
-CheckWrite:
+    ;; Whether RAM can be written: if the model byte does not stick, the switch one on, which reads RAM without
+    ;; writing it.
+    ;; Also: BANK2 (IIETRM85)
+    CheckWrite:
     sta ModelId
     bit LanguageCardBank2ReadOnly
     lda ModelId
@@ -413,9 +413,9 @@ CheckWrite:
     beq Copy
     inx
 
-;; ROM read, RAM written (two reads), and the pointer from $F800.
-;; Also: WRTENBL (IIETRM85)
-Copy:
+    ;; ROM read, RAM written (two reads), and the pointer from $F800.
+    ;; Also: WRTENBL (IIETRM85)
+    Copy:
     bit LanguageCardRomWriteBank2
     bit LanguageCardRomWriteBank2
     ldy #0
@@ -423,8 +423,8 @@ Copy:
     sta OutputHookHigh
     sty OutputHook
 
-;; Also: COPYROM2 (IIEROM82, IIETRM85)
-CopyByte:
+    ;; Also: COPYROM2 (IIEROM82, IIETRM85)
+    CopyByte:
     lda (OutputHook),y
     sta (OutputHook),y
     iny
@@ -436,8 +436,8 @@ CopyByte:
     lda LanguageCardBank2ReadOnly,x
     lda LanguageCardBank2ReadOnly,x
 
-;; Also: COPYRET (IIEROM82), ROMOK (IIETRM85)
-Done:
+    ;; Also: COPYRET (IIEROM82), ROMOK (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -475,8 +475,8 @@ ShowInstruction = $FCE3
     bne Offset
     dey
 
-;; Also: REL1 (IIETRM85)
-Offset:
+    ;; Also: REL1 (IIETRM85)
+    Offset:
     dex
     txa
     clc
@@ -485,14 +485,14 @@ Offset:
     bpl Page
     iny
 
-;; The high byte must say the offset fits in a signed byte.
-;; Also: REL2 (IIETRM85)
-Page:
+    ;; The high byte must say the offset fits in a signed byte.
+    ;; Also: REL2 (IIETRM85)
+    Page:
     tya
     sbc ProgramCounterHigh
 
-;; Also: GOERR (IIETRM85)
-ToError:
+    ;; Also: GOERR (IIETRM85)
+    ToError:
     bne Error
     ; Falls into StoreInstruction.
 .endproc
@@ -503,13 +503,13 @@ ToError:
 ;; Also: MOVINST (IIETRM85)
 .proc StoreInstruction
 
-;; The instruction as assembled: the opcode, then the operand in <Address2> and <Address2High>.
-Instruction = Address1High
+    ;; The instruction as assembled: the opcode, then the operand in <Address2> and <Address2High>.
+    Instruction = Address1High
 
     ldy OperandLength
 
-;; Also: MOV1 (IIETRM85)
-NextByte:
+    ;; Also: MOV1 (IIETRM85)
+    NextByte:
     lda a:Instruction,y
     sta (ProgramCounter),y
     dey
@@ -530,11 +530,11 @@ NextByte:
 ;; Also: MINIFIND (UNKN), GETOP (IIETRM85)
 .proc FindOpcode
 
-;; The opcode being tried.
-Opcode = Address1High
+    ;; The opcode being tried.
+    Opcode = Address1High
 
-;; The format the parsed operand has.
-Format = Address5
+    ;; The format the parsed operand has.
+    Format = Address5
 
     lda Opcode
     jsr DecodeOpcode
@@ -554,9 +554,9 @@ Format = Address5
     cmp PlotMask
     beq StoreInstruction
 
-;; The next opcode, then the two-byte format once.
-;; Also: NXTOP (IIETRM85)
-NextOpcode:
+    ;; The next opcode, then the two-byte format once.
+    ;; Also: NXTOP (IIETRM85)
+    NextOpcode:
     dec Opcode
     bne FindOpcode
     inc Format
@@ -572,10 +572,10 @@ NextOpcode:
 .proc Error
     ldy CommandPosition
 
-;; Shows where the line went wrong, at column Y.
-;; In: Y = the column
-;; Also: ERR2 (IIETRM85)
-AtY:
+    ;; Shows where the line went wrong, at column Y.
+    ;; In: Y = the column
+    ;; Also: ERR2 (IIETRM85)
+    AtY:
     tya
     tax
     jmp ShowError
@@ -590,7 +590,7 @@ AtY:
 ;; In: InputBuffer = the line
 ;; Also: MINILINE (UNKN), DOINST (IIETRM85)
 .proc AssembleLine
-.assert * = $CF9C, "AssembleLine must stay at $CF9C."
+    .assert * = $CF9C, "AssembleLine must stay at $CF9C."
     jsr ClearMode
     lda InputBuffer
     cmp #' '
@@ -612,28 +612,28 @@ AtY:
 ;; Also: MINIPARSE (UNKN), GETI1 (IIETRM85)
 .proc Parse
 
-;; The mnemonic's letters left to parse.
-LettersLeft = Address1High
+    ;; The mnemonic's letters left to parse.
+    LettersLeft = Address1High
 
     jsr ReadHexNumber
     cmp #COLON_CODE
 
-;; Shows the error at column Y unless the zero flag is set.
-;; Also: GOERR2 (IIETRM85)
-ToError:
+    ;; Shows the error at column Y unless the zero flag is set.
+    ;; Also: GOERR2 (IIETRM85)
+    ToError:
     bne Error::AtY
     txa
     beq Error::AtY
     jsr SetPcFromA1::Loop
 
-;; Parses the instruction: its mnemonic's letters, then its operand.
-;; Also: DOLIN (IIETRM85)
-Mnemonic:
+    ;; Parses the instruction: its mnemonic's letters, then its operand.
+    ;; Also: DOLIN (IIETRM85)
+    Mnemonic:
     lda #MNEMONIC_LETTERS
     sta LettersLeft
 
-;; Also: NXTCH (IIETRM85)
-NextLetter:
+    ;; Also: NXTCH (IIETRM85)
+    NextLetter:
     jsr SkipBlanks
     asl a
     sbc #LETTER_OFFSET
@@ -643,9 +643,9 @@ NextLetter:
     asl a
     ldx #LETTER_BITS - 1
 
-;; Shifts the letter's bits into the packed mnemonic; after the last letter, one bit more.
-;; Also: NXTMN (IIETRM85)
-PackBits:
+    ;; Shifts the letter's bits into the packed mnemonic; after the last letter, one bit more.
+    ;; Also: NXTMN (IIETRM85)
+    PackBits:
     asl a
     rol Address4
     rol Address4High
@@ -676,8 +676,8 @@ PackBits:
     beq StoreFormat
     ora #OPERAND_DOLLAR
 
-;; Also: AMOD8 (IIETRM85)
-StoreFormat:
+    ;; Also: AMOD8 (IIETRM85)
+    StoreFormat:
     sta Address5
     sty CommandPosition
     lda InputBuffer,y
@@ -686,8 +686,8 @@ StoreFormat:
     cmp #KEY_RETURN
     bne Parse::ToError
 
-;; Goes to <FindOpcode>.
-ToFind:
+    ;; Goes to <FindOpcode>.
+    ToFind:
     jmp FindOpcode
 .endproc
 

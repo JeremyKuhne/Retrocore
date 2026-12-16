@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 
@@ -39,7 +39,7 @@ public class DebugCallStackTests
         DebugRegisters registers = new(M6502Isa.Description);
         registers.Value(frames[0], "X").Should().Be(1);
         registers.Value(frames[1], "X").Should().Be(0);
-        stack.ReturnTarget().Should().Be(((ushort)0x2104, 0xFA));
+        stack.ReturnTarget().Should().Be(((uint)0x2104, 0xFA));
         Advance(machine, stack);
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(2);
         Advance(machine, stack);
@@ -49,18 +49,24 @@ public class DebugCallStackTests
     }
 
     /// <summary>
-    ///  Verifies recursion retains duplicate call sites and full stack rollover bounds physical frames.
+    ///  Recursion keeps each call, the same call site again and again, until it wraps the stack page: that overflows the
+    ///  stack, which forgets the calls on it, and the calls made after are tracked from there.
     /// </summary>
     [TestMethod]
-    public void RecursiveCallsWrapWithoutGuessingAdditionalFrames()
+    public void RecursionThatWrapsTheStackForgetsItsCalls()
     {
         Apple2Machine machine = Create();
-        Load(machine, address: 0x2000, [0x20,0x00,0x20]);
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x20]);
         DebugCallStack stack = new(machine.Bus);
-        for (int i = 0; i < 130; i++) { Advance(machine, stack); }
+
+        // From S = $FD, 126 calls bring S to $01; the 127th wraps it to $FF.
+        for (int i = 0; i < 126; i++) { Advance(machine, stack); }
         DebugFrame[] frames = stack.Frames(M6502Frames.Of(machine.Processor.Registers));
-        frames.Should().HaveCount(129);
+        frames.Should().HaveCount(127);
         frames.Should().OnlyContain(frame => frame.ProgramCounter == 0x2000);
+
+        for (int i = 0; i < 4; i++) { Advance(machine, stack); }
+        stack.Depth().Should().Be(4, "the wrap forgot the calls before it");
         stack.Reset();
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().ContainSingle();
     }
@@ -93,16 +99,95 @@ public class DebugCallStackTests
     }
 
     /// <summary>
-    ///  Verifies stale frames are removed when their return bytes are overwritten.
+    ///  A handler that pulls the stacked P and pushes it back, as the BBC Micro's MOS does to test for BRK, keeps the
+    ///  interrupt's frame: S rose past P, not past the return address. RTI ends it.
     /// </summary>
     [TestMethod]
-    public void CorruptedReturnAddressDoesNotProduceAnInventedCaller()
+    public void PullingTheStackedStatusKeepsTheInterrupt()
     {
         Apple2Machine machine = Create();
-        Load(machine, address: 0x2000, [0x20,0x00,0x21]);
+        Load(machine, address: 0x2000, [0xEA, 0xEA]);
+        Load(machine, address: 0x3000, [0x68, 0x48, 0x40]);
+        DebugCallStack stack = new(machine.Bus);
+        machine.Processor.Signals = ProcessorSignals.InterruptRequest;
+        Advance(machine, stack);
+        machine.Processor.Signals = ProcessorSignals.None;
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x3001, "the response, then the handler's PLA");
+        machine.Processor.Registers.StackPointer.Should().Be(0xFB);
+        stack.Depth().Should().Be(1, "the PLA pulled P, not the return address");
+        stack.InInterrupt().Should().BeTrue();
+
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+        stack.InInterrupt().Should().BeTrue();
+
+        Advance(machine, stack);
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x2000);
+        stack.Depth().Should().Be(0);
+        stack.InInterrupt().Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A routine that pulls its return address to discard it ends its call at the pull of the address's last byte,
+    ///  not its first.
+    /// </summary>
+    [TestMethod]
+    public void PullingAReturnAddressEndsTheCallAtItsLastByte()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0x68, 0x68]);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1, "the high byte of the return address is still on the stack");
+        Advance(machine, stack);
+        stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A push that brings S back to a suspended call, writing over its return address's last byte to be pulled, means
+    ///  its stack was reused: the call is lost, not made active again.
+    /// </summary>
+    [TestMethod]
+    public void PushingOverASuspendedCallLosesIt()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0xA2, 0xFD, 0x9A, 0xA9, 0x00, 0x48]);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.Depth().Should().Be(1);
+        stack.IsSuspended(1).Should().BeTrue("TXS moved S past the return address");
+
+        Advance(machine, stack);
+        Advance(machine, stack);
+        machine.Processor.Registers.StackPointer.Should().Be(0xFC);
+        stack.Depth().Should().Be(0, "the PHA wrote over the return address's high byte");
+    }
+
+    /// <summary>
+    ///  A call still on the stack keeps its caller when its return bytes are rewritten, as a routine that changes where
+    ///  it returns does; once S moves away from it, by TXS, rewritten bytes mean its stack was reused, and it is lost.
+    /// </summary>
+    [TestMethod]
+    public void RewrittenReturnKeepsAnActiveCallerAndLosesASuspendedOne()
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0xA2, 0xFF, 0x9A]);
         DebugCallStack stack = new(machine.Bus);
         Advance(machine, stack);
         machine.Bus.SetRam(auxiliary: false, address: 0x1FC, value: 0);
+        stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(2);
+
+        // LDX #$FF; TXS moves S above the call, which is suspended, and its rewritten bytes now lose it.
+        Advance(machine, stack);
+        Advance(machine, stack);
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().ContainSingle();
     }
 
@@ -138,15 +223,17 @@ public class DebugCallStackTests
         PetDebugTarget batched = CreatePet();
 
         Compare(10, frames: 1); // Reset and the first three cycles of JSR.
-        Compare(3, frames: 2);
-        batched.BasicStatementStart(batched.ProgramCounter).Should().NotBeNull();
+        Compare(2, frames: 1);
 
+        // On JSR's last cycle, which polls it, so the NMI comes before GONE's first instruction.
         reference.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
         batched.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
+        Compare(1, frames: 2);
+        batched.BasicStatementStart((ushort)batched.ProgramCounter).Should().NotBeNull();
         Compare(4, frames: 2); // The NMI is still stacking its return state.
         Compare(3, frames: 3);
         Compare(8, frames: 2); // NOP, then RTI back to GONE: no new BASIC statement began.
-        batched.BasicStatementStart(batched.ProgramCounter).Should().BeNull();
+        batched.BasicStatementStart((ushort)batched.ProgramCounter).Should().BeNull();
         Compare(8, frames: 1); // NOP, then RTS to the JAM.
 
         Action step = () =>
@@ -188,7 +275,7 @@ public class DebugCallStackTests
             batched.IsInstructionBoundary.Should().Be(reference.IsInstructionBoundary);
             batched.Machine.Processor.Registers.Should().Be(reference.Machine.Processor.Registers);
             batched.Machine.Bus.FrameCycle.Should().Be(reference.Machine.Bus.FrameCycle);
-            ushort[] expected = reference.CallStack.Frames(reference.Frame).Select(frame => frame.ProgramCounter).ToArray();
+            uint[] expected = [.. reference.CallStack.Frames(reference.Frame).Select(frame => frame.ProgramCounter)];
             expected.Should().HaveCount(frames);
             batched.CallStack.Frames(batched.Frame).Select(frame => frame.ProgramCounter).Should().Equal(expected);
             batched.CallStack.ReturnTarget().Should().Be(reference.CallStack.ReturnTarget());
@@ -238,11 +325,11 @@ public class DebugCallStackTests
             return (modelI, modelI.RunTapeBootCycles);
         }
 
-        static ushort[] Registers(DebugFrame frame)
+        static uint[] Registers(DebugFrame frame)
         {
-            ushort[] values = new ushort[22];
+            uint[] values = new uint[22];
             for (int index = 0; index < values.Length; index++) { values[index] = frame[index]; }
-            return [frame.ProgramCounter, (ushort)frame.StackPointer, .. values];
+            return [frame.ProgramCounter, (uint)frame.StackPointer, .. values];
         }
     }
 

@@ -60,7 +60,8 @@ FREE_MAP_BYTES_PER_TRACK = 4
         IMAGE_PAGE .byte
     .endunion
     .union
-        ;; For POSITION and positioned transfers: the record number; on return, the record of the last byte moved.
+        ;; For <POSITION at FileManager::Position> and positioned transfers: the record number; on return, the record of
+        ;; the last byte moved.
         RECORD .word
         ;; For RENAME: the address of the new name.
         NEW_NAME .addr
@@ -68,8 +69,8 @@ FREE_MAP_BYTES_PER_TRACK = 4
         RECORD_LENGTH .word
     .endunion
     .union
-        ;; For POSITION and positioned transfers: the byte in the record; on return, as <RECORD at
-        ;; FileParameters::RECORD>.
+        ;; For <POSITION at FileManager::Position> and positioned transfers: the byte in the record; on return, as
+        ;; <RECORD at FileParameters::RECORD>.
         BYTE_OFFSET .word
         .struct
             ;; For the requests that name a disk: the volume, 0 for any; on return, the volume found.
@@ -220,11 +221,11 @@ ERROR_WRITE_PROTECTED = 4
 ;; Also: CREEOF (DOS33, DOS31)
 ERROR_END_OF_DATA = 5
 
-;; Error 6, FILE NOT FOUND. With the carry clear, OPEN created the file.
+;; Error 6, `FILE NOT FOUND`. With the carry clear, OPEN created the file.
 ;; Also: CREFNF (DOS33, DOS31)
 ERROR_FILE_NOT_FOUND = 6
 
-;; Error 7, VOLUME MISMATCH: the disk's volume is not the one asked for.
+;; Error 7, `VOLUME MISMATCH`: the disk's volume is not the one asked for.
 ;; Also: CREVMM (DOS33, DOS31)
 ERROR_VOLUME_MISMATCH = 7
 
@@ -236,7 +237,7 @@ ERROR_IO = 8
 ;; Also: CRENSA (DOS33, DOS31)
 ERROR_DISK_FULL = 9
 
-;; Error 10, FILE LOCKED.
+;; Error 10, `FILE LOCKED`.
 ;; Also: CREFLK (DOS33, DOS31)
 ERROR_FILE_LOCKED = 10
 
@@ -246,14 +247,14 @@ ERROR_SYNTAX = 11
 ;; Error 12, NO BUFFERS AVAILABLE: every file buffer is in use.
 ERROR_NO_BUFFERS = 12
 
-;; Error 13, FILE TYPE MISMATCH: the file is not of the type the command needs.
+;; Error 13, `FILE TYPE MISMATCH`: the file is not of the type the command needs.
 ERROR_FILE_TYPE_MISMATCH = 13
 
 ;; Error 14, PROGRAM TOO LARGE: the program does not fit in memory; SAVE also gives it for a run-only Applesoft
 ;; program.
 ERROR_PROGRAM_TOO_LARGE = 14
 
-;; Error 15, NOT DIRECT COMMAND: a command a program must give was typed.
+;; Error 15, `NOT DIRECT COMMAND`: a command a program must give was typed.
 ERROR_NOT_DIRECT = 15
 
 ; The VTOC and the catalog.
@@ -477,94 +478,94 @@ VOLUME_MESSAGE_LAST = * - VolumeMessage - 1
 ;; go out as the buffer holds them at the time.
 ;; Also: VTOC (DOS33, DOS31)
 .proc VtocBuffer
-;; <Vtoc::DOS_TYPE>: 4, or 2 in DOS 3.2.
-;; Also: VDOST (DOS33, DOS31)
-DosType:
-.if DOS32
+    ;; <Vtoc::DOS_TYPE>: 4, or 2 in DOS 3.2.
+    ;; Also: VDOST (DOS33, DOS31)
+    DosType:
+    .if DOS32
     .byte 2
-.else
+    .else
     .byte 4
-.endif
-;; <Vtoc::CATALOG_TRACK>.
-;; Also: VDIRTK (DOS33, DOS31)
-CatalogTrack:
+    .endif
+    ;; <Vtoc::CATALOG_TRACK>.
+    ;; Also: VDIRTK (DOS33, DOS31)
+    CatalogTrack:
     .byte VTOC_TRACK
-;; <Vtoc::CATALOG_SECTOR>: the VTOC track's last sector.
-;; Also: VDIRSC (DOS33, DOS31)
-CatalogSector:
+    ;; <Vtoc::CATALOG_SECTOR>: the VTOC track's last sector.
+    ;; Also: VDIRSC (DOS33, DOS31)
+    CatalogSector:
     .byte SECTORS_PER_TRACK - 1
-;; <Vtoc::DOS_RELEASE>: 4, or 2 in DOS 3.2, then two unused bytes.
-;; Also: VDOSRN (DOS33, DOS31)
-DosRelease:
-.if DOS32
+    ;; <Vtoc::DOS_RELEASE>: 4, or 2 in DOS 3.2, then two unused bytes.
+    ;; Also: VDOSRN (DOS33, DOS31)
+    DosRelease:
+    .if DOS32
     .byte 2
-.else
+    .else
     .byte 4
-.endif
+    .endif
     .byte 0
     .byte 0
-;; <Vtoc::VOLUME>: 254, then 32 unused bytes.
-;; Also: VVOLNO (DOS33, DOS31)
-Volume:
+    ;; <Vtoc::VOLUME>: 254, then 32 unused bytes.
+    ;; Also: VVOLNO (DOS33, DOS31)
+    Volume:
     .byte $FE
-; leftover: .res 32
-.if DOS32 = 0 && YEAR = 1983
+    ; leftover: .res 32
+    .if DOS32 = 0 && YEAR = 1983
     .byte $FC, $FE, $FC, $FC, $FE, $FC, $FC, $FD, $FF, $FC, $FF, $FC, $FC, $FD, $FC, $FF
     .byte $FE, $FC, $FD, $FE, $FC, $FC, $FD, $FC, $FF, $FC, $FC, $FF, $FF, $FE, $FC, $FC
-.else
+    .else
     ; leftover: what the 1980 master holds here, as the DOS 3.2 master does
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
-.endif
-;; <Vtoc::PAIRS_PER_LIST>. OPEN copies it to the file control block's <FileControlBlock::PairsPerList>.
-;; Also: VTDMS (DOS33, DOS31)
-PairsPerList:
+    .endif
+    ;; <Vtoc::PAIRS_PER_LIST>. OPEN copies it to the file control block's <FileControlBlock::PairsPerList>.
+    ;; Also: VTDMS (DOS33, DOS31)
+    PairsPerList:
     .byte LIST_PAIR_COUNT
-;; <Vtoc::SPARE>.
-;; Also: VSPARE (DOS33, DOS31)
-Spare:
-; leftover: .res 8
-.if DOS32 = 0 && YEAR = 1983
+    ;; <Vtoc::SPARE>.
+    ;; Also: VSPARE (DOS33, DOS31)
+    Spare:
+    ; leftover: .res 8
+    .if DOS32 = 0 && YEAR = 1983
     .byte $FC, $FC, $FC, $FD, $FC, $FC, $FE, $FC
-.else
+    .else
     ; leftover: what the 1980 master holds here, as the DOS 3.2 master does
     .byte $00, $00, $00, $00, $00, $00, $00, $00
-.endif
-;; <Vtoc::LAST_ALLOCATED_TRACK>: the catalog's track, so that the first file goes next to it.
-;; Also: VALCA1 (DOS33, DOS31)
-LastAllocatedTrack:
+    .endif
+    ;; <Vtoc::LAST_ALLOCATED_TRACK>: the catalog's track, so that the first file goes next to it.
+    ;; Also: VALCA1 (DOS33, DOS31)
+    LastAllocatedTrack:
     .byte VTOC_TRACK
-;; <Vtoc::ALLOCATION_DIRECTION>: up.
-;; Also: VALCA2 (DOS33, DOS31)
-AllocationDirection:
+    ;; <Vtoc::ALLOCATION_DIRECTION>: up.
+    ;; Also: VALCA2 (DOS33, DOS31)
+    AllocationDirection:
     .byte 1
-;; <Vtoc::ALLOCATION_BYTE_3>. DOS 3.1's comment calls it allocation algorithm byte 3.
-;; Also: VALCA3 (DOS33, DOS31)
-AllocationByte3:
+    ;; <Vtoc::ALLOCATION_BYTE_3>. DOS 3.1's comment calls it allocation algorithm byte 3.
+    ;; Also: VALCA3 (DOS33, DOS31)
+    AllocationByte3:
     .byte 0
-;; <Vtoc::ALLOCATION_BYTE_4>.
-;; Also: VALCA4 (DOS33, DOS31)
-AllocationByte4:
+    ;; <Vtoc::ALLOCATION_BYTE_4>.
+    ;; Also: VALCA4 (DOS33, DOS31)
+    AllocationByte4:
     .byte 0
-;; <Vtoc::TRACK_COUNT>.
-;; Also: VNOTRK (DOS33, DOS31)
-TrackCount:
+    ;; <Vtoc::TRACK_COUNT>.
+    ;; Also: VNOTRK (DOS33, DOS31)
+    TrackCount:
     .byte TRACKS_PER_DISK
-;; <Vtoc::SECTORS_PER_TRACK>.
-;; Also: VNOSEC (DOS33, DOS31)
-SectorsPerTrack:
+    ;; <Vtoc::SECTORS_PER_TRACK>.
+    ;; Also: VNOSEC (DOS33, DOS31)
+    SectorsPerTrack:
     .byte SECTORS_PER_TRACK
-;; <Vtoc::BYTES_PER_SECTOR>. Nothing in DOS reads it; the file manager's OPEN sets
-;; <FileControlBlock::SectorLength> to 256 itself.
-;; Also: VSECLN (DOS33, DOS31)
-BytesPerSector:
+    ;; <Vtoc::BYTES_PER_SECTOR>. Nothing in DOS reads it; the file manager's OPEN sets
+    ;; <FileControlBlock::SectorLength> to 256 itself.
+    ;; Also: VSECLN (DOS33, DOS31)
+    BytesPerSector:
     .word SECTOR_SIZE
-;; <Vtoc::FREE_SECTORS>. <FileManager::AllocateSector>, <FileManager::ReleaseTrack> and <FileManager::MergeFreeMap> read
-;; and change it.
-;; Also: VSECAL (DOS33, DOS31)
-FreeSectors:
-; leftover: .org VTOC+256 (the rest of the VTOC buffer)
-.if DOS32
+    ;; <Vtoc::FREE_SECTORS>. <FileManager::AllocateSector>, <FileManager::ReleaseTrack> and <FileManager::MergeFreeMap>
+    ;; read and change it.
+    ;; Also: VSECAL (DOS33, DOS31)
+    FreeSectors:
+    ; leftover: .org VTOC+256 (the rest of the VTOC buffer)
+    .if DOS32
     ; leftover: what the DOS 3.2 master holds here
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $F8, $00, $00
     .byte $FF, $F8, $00, $00, $FF, $F8, $00, $00, $FF, $F8, $00, $00, $FF, $F8, $00, $00
@@ -579,7 +580,7 @@ FreeSectors:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00
-.elseif YEAR = 1983
+    .elseif YEAR = 1983
     .byte $FF, $FD, $FC, $FC, $FD, $FC, $FC, $FD, $FD, $FC, $FD, $FE, $FC, $FE, $FF, $FC
     .byte $FD, $FE, $FC, $FE, $FC, $FC, $FD, $FF, $FC, $FF, $FF, $FD, $FF, $FC, $FF, $FC
     .byte $FC, $FD, $FC, $FC, $FC, $FD, $FC, $FF, $FC, $FC, $FF, $FF, $FD, $FD, $FC, $FE
@@ -593,7 +594,7 @@ FreeSectors:
     .byte $FC, $FF, $FC, $FF, $FC, $FE, $FF, $FC, $FC, $FF, $FE, $FE, $FE, $FF, $FC, $FC
     .byte $FC, $FC, $FF, $FC, $FC, $FE, $FC, $FC, $FC, $FC, $FE, $FD, $FE, $FD, $FC, $FF
     .byte $FD, $FC, $FC, $FD, $FC, $FD, $FF, $FC
-.else
+    .else
     ; leftover: what the 1980 master holds here
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $FF, $00, $00
     .byte $FF, $FF, $00, $00, $FF, $FF, $00, $00, $FF, $FF, $00, $00, $FF, $FF, $00, $00
@@ -608,7 +609,7 @@ FreeSectors:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00
-.endif
+    .endif
 .endproc
 
 ;; The catalog buffer, laid out as <CatalogSector>: one catalog sector (<FileManager::ReadCatalogSector>,
@@ -617,41 +618,41 @@ FreeSectors:
 ;; At $B4BB where DOS runs. INIT zeroes it before it writes the catalog.
 ;; Also: VOLDIR (DOS33, DOS31)
 .proc CatalogBuffer
-;; <CatalogSector::TYPE_CODE>.
-;; Also: VDTCDE (DOS33, DOS31)
-TypeCode:
+    ;; <CatalogSector::TYPE_CODE>.
+    ;; Also: VDTCDE (DOS33, DOS31)
+    TypeCode:
     Leftover $02, $00, $00
-;; <CatalogSector::NEXT_TRACK>.
-;; Also: VDLTRK (DOS33, DOS31)
-NextTrack:
+    ;; <CatalogSector::NEXT_TRACK>.
+    ;; Also: VDLTRK (DOS33, DOS31)
+    NextTrack:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; <CatalogSector::NEXT_SECTOR>.
-;; Also: VDLSEC (DOS33, DOS31)
-NextSector:
+    ;; <CatalogSector::NEXT_SECTOR>.
+    ;; Also: VDLSEC (DOS33, DOS31)
+    NextSector:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; <CatalogSector::FILE_COUNT>. DOS 3.1's comment calls it the number of files in the sector.
-;; Also: VDNF (DOS33, DOS31)
-FileCount:
+    ;; <CatalogSector::FILE_COUNT>. DOS 3.1's comment calls it the number of files in the sector.
+    ;; Also: VDNF (DOS33, DOS31)
+    FileCount:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; <CatalogSector::SPARE>.
-;; Also: VDSPAR (DOS33, DOS31)
-Spare:
-; leftover: .res 7
-.if DOS32 = 0 && YEAR = 1983
+    ;; <CatalogSector::SPARE>.
+    ;; Also: VDSPAR (DOS33, DOS31)
+    Spare:
+    ; leftover: .res 7
+    .if DOS32 = 0 && YEAR = 1983
     .byte $FC, $FD, $FC, $FD, $FD, $FC, $FC
-.else
+    .else
     ; leftover: what the 1980 master holds here, as the DOS 3.2 master does
     .byte $00, $00, $00, $00, $00, $00, $00
-.endif
-;; <CatalogSector::ENTRIES>, each laid out as <CatalogEntry>. The file manager reaches an entry's fields with X
-;; = the entry's offset from here.
-;; Also: VDFILE (DOS33, DOS31)
-Entries:
-; leftover: .org VOLDIR+256 (the rest of the catalog buffer)
-.if DOS32 = 0 && YEAR = 1983
+    .endif
+    ;; <CatalogSector::ENTRIES>, each laid out as <CatalogEntry>. The file manager reaches an entry's fields with X
+    ;; = the entry's offset from here.
+    ;; Also: VDFILE (DOS33, DOS31)
+    Entries:
+    ; leftover: .org VOLDIR+256 (the rest of the catalog buffer)
+    .if DOS32 = 0 && YEAR = 1983
     .byte $FC, $FF, $FC, $FC, $FD, $FC, $FC, $FC, $FE, $FC, $FF, $FC, $FC, $FF, $FF, $FD
     .byte $FF, $FF, $FE, $FF, $FD, $FC, $FE, $FC, $FC, $FC, $FC, $FE, $FE, $FE, $FC, $FD
     .byte $FC, $FE, $FC, $FE, $FC, $FC, $FF, $FC, $FC, $FC, $FD, $FC, $FD, $FD, $FC, $FC
@@ -668,7 +669,7 @@ Entries:
     .byte $FC, $FF, $FC, $FC, $FF, $FC, $FC, $FD, $FC, $FE, $FD, $FC, $FC, $FC, $FC, $FC
     .byte $FD, $FC, $FE, $FE, $FE, $FD, $FE, $FF, $FE, $FC, $FC, $FC, $FC, $FD, $FC, $FC
     .byte $FC, $FD, $FC, $FD, $FE
-.else
+    .else
     ; leftover: what the 1980 master holds here, as the DOS 3.2 master does
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -686,10 +687,10 @@ Entries:
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
     .byte $00, $00, $00, $00, $00
-.endif
-;; The address after the buffer. Nothing uses it.
-;; Also: VDEND (DOS33, DOS31)
-End:
+    .endif
+    ;; The address after the buffer. Nothing uses it.
+    ;; Also: VDEND (DOS33, DOS31)
+    End:
 .endproc
 
 .endscope
@@ -702,103 +703,103 @@ End:
 ;; overlap.
 ;; Also: CCB (DOS33, DOS31)
 .proc DosFileParameters
-.assert MASTER || * = $B5BB, "DOS's parameter list is at $B5BB where DOS runs."
-;; <FileParameters::REQUEST>. The file manager's entry dispatches on it.
-;; Also: CCBREQ (DOS33, DOS31)
-Request:
+    .assert MASTER || * = $B5BB, "DOS's parameter list is at $B5BB where DOS runs."
+    ;; <FileParameters::REQUEST>. The file manager's entry dispatches on it.
+    ;; Also: CCBREQ (DOS33, DOS31)
+    Request:
     ; leftover: .res 1
     Leftover $FD, $0B, $0B
-;; <FileParameters::IMAGE_PAGE>. The boot loader's INIT writer reads it.
-;; Also: CCBBSA (DOS33, DOS31)
-ImagePage:
-;; <FileParameters::TRANSFER>.
-;; Also: CCBRQM (DOS33, DOS31)
-Transfer:
+    ;; <FileParameters::IMAGE_PAGE>. The boot loader's INIT writer reads it.
+    ;; Also: CCBBSA (DOS33, DOS31)
+    ImagePage:
+    ;; <FileParameters::TRANSFER>.
+    ;; Also: CCBRQM (DOS33, DOS31)
+    Transfer:
     ; leftover: .res 1
     Leftover $FD, $1B, $1B
-;; <FileParameters::RECORD>.
-;; Also: CCBRRN (DOS33, DOS31)
-Record:
-;; <FileParameters::NEW_NAME>.
-;; Also: CCBFN2 (DOS33, DOS31)
-NewName:
-;; <FileParameters::RECORD_LENGTH>: 0 means 256, as the file manager's OPEN turns it into $0100.
-;; Also: CCBRLN (DOS33, DOS31)
-RecordLength:
+    ;; <FileParameters::RECORD>.
+    ;; Also: CCBRRN (DOS33, DOS31)
+    Record:
+    ;; <FileParameters::NEW_NAME>.
+    ;; Also: CCBFN2 (DOS33, DOS31)
+    NewName:
+    ;; <FileParameters::RECORD_LENGTH>: 0 means 256, as the file manager's OPEN turns it into $0100.
+    ;; Also: CCBRLN (DOS33, DOS31)
+    RecordLength:
     ; leftover: .res 2
     Leftover $FD, $01, $01
     Leftover $FC, $00, $00
-;; <FileParameters::BYTE_OFFSET>.
-;; Also: CCBBYT (DOS33, DOS31)
-ByteOffset:
-;; <FileParameters::VOLUME>. Every disk access sets it to the volume found on the disk.
-;; Also: CCBVOL (DOS33, DOS31)
-Volume:
+    ;; <FileParameters::BYTE_OFFSET>.
+    ;; Also: CCBBYT (DOS33, DOS31)
+    ByteOffset:
+    ;; <FileParameters::VOLUME>. Every disk access sets it to the volume found on the disk.
+    ;; Also: CCBVOL (DOS33, DOS31)
+    Volume:
     ; leftover: .res 1
     Leftover $FC, $FE, $FE
-;; <FileParameters::DRIVE>.
-;; Also: CCBDRV (DOS33, DOS31)
-Drive:
+    ;; <FileParameters::DRIVE>.
+    ;; Also: CCBDRV (DOS33, DOS31)
+    Drive:
     ; leftover: .res 1
     Leftover $FD, $01, $01
-;; <FileParameters::RANGE_LENGTH>.
-;; Also: CCBBLN (DOS33, DOS31)
-RangeLength:
-;; <FileParameters::SLOT>.
-;; Also: CCBSLT (DOS33, DOS31)
-Slot:
+    ;; <FileParameters::RANGE_LENGTH>.
+    ;; Also: CCBBLN (DOS33, DOS31)
+    RangeLength:
+    ;; <FileParameters::SLOT>.
+    ;; Also: CCBSLT (DOS33, DOS31)
+    Slot:
     ; leftover: .res 1
     Leftover $FF, $06, $06
-;; <FileParameters::FILE_TYPE>.
-;; Also: CCBFUC (DOS33, DOS31)
-FileType:
+    ;; <FileParameters::FILE_TYPE>.
+    ;; Also: CCBFUC (DOS33, DOS31)
+    FileType:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; <FileParameters::NAME>.
-;; Also: CCBFN1 (DOS33, DOS31)
-Name:
-;; <FileParameters::RANGE_ADDRESS>.
-;; Also: CCBBBA (DOS33, DOS31)
-RangeAddress:
-;; <FileParameters::DATA>.
-;; Also: CCBDAT (DOS33, DOS31)
-Data:
+    ;; <FileParameters::NAME>.
+    ;; Also: CCBFN1 (DOS33, DOS31)
+    Name:
+    ;; <FileParameters::RANGE_ADDRESS>.
+    ;; Also: CCBBBA (DOS33, DOS31)
+    RangeAddress:
+    ;; <FileParameters::DATA>.
+    ;; Also: CCBDAT (DOS33, DOS31)
+    Data:
     ; leftover: .res 2
     Leftover $FC, $75, $75
     Leftover $FD, $2A, $2A
-;; <FileParameters::RETURN_CODE>.
-;; Also: CCBSTA (DOS33, DOS31)
-ReturnCode:
+    ;; <FileParameters::RETURN_CODE>.
+    ;; Also: CCBSTA (DOS33, DOS31)
+    ReturnCode:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; <FileParameters::RETURN_MODIFIER>. DOS 3.1's comment calls it the status modifier.
-;; Also: CCBSM (DOS33, DOS31)
-ReturnModifier:
+    ;; <FileParameters::RETURN_MODIFIER>. DOS 3.1's comment calls it the status modifier.
+    ;; Also: CCBSM (DOS33, DOS31)
+    ReturnModifier:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; <FileParameters::WORK_AREA>. <FileManager::PointAtWorkArea>, <FileManager::PointAtListBuffer> and
-;; <FileManager::PointAtDataBuffer> reach the three buffer addresses as WorkArea + 0, 2 and 4, so the three stay in this
-;; order.
-;; Also: CCBFCB (DOS33, DOS31), CFCBAD (DOS33, DOS31)
-WorkArea:
+    ;; <FileParameters::WORK_AREA>. <FileManager::PointAtWorkArea>, <FileManager::PointAtListBuffer> and
+    ;; <FileManager::PointAtDataBuffer> reach the three buffer addresses as WorkArea + 0, 2 and 4, so the three stay in
+    ;; this order.
+    ;; Also: CCBFCB (DOS33, DOS31), CFCBAD (DOS33, DOS31)
+    WorkArea:
     ; leftover: .res 2
     Leftover $FF, $00, $00
     Leftover $FC, $18, $18
-;; <FileParameters::LIST_BUFFER>, laid out as <TrackSectorList>.
-;; Also: CCBDBP (DOS33, DOS31), CFCBDR (DOS33, DOS31)
-ListBuffer:
+    ;; <FileParameters::LIST_BUFFER>, laid out as <TrackSectorList>.
+    ;; Also: CCBDBP (DOS33, DOS31), CFCBDR (DOS33, DOS31)
+    ListBuffer:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $17, $17
-;; <FileParameters::DATA_BUFFER>.
-;; Also: CCBSBP (DOS33, DOS31), CFCBSB (DOS33, DOS31)
-DataBuffer:
+    ;; <FileParameters::DATA_BUFFER>.
+    ;; Also: CCBSBP (DOS33, DOS31), CFCBSB (DOS33, DOS31)
+    DataBuffer:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $16, $16
-;; <FileParameters::SPARE>.
-;; Also: CCBSPR (DOS33, DOS31)
-Spare:
+    ;; <FileParameters::SPARE>.
+    ;; Also: CCBSPR (DOS33, DOS31)
+    Spare:
     ; leftover: .res 4
     Leftover $FF, $00, $00
     Leftover $FC, $00, $00
@@ -818,166 +819,167 @@ Spare:
 ;; the file's sectors from 0 at its start.
 ;; Also: FCB (DOS33), FCBB (DOS31), FCBDCB (DOS33, DOS31)
 .proc FileControlBlock
-;; Byte 0: the track of the file's first track/sector list.
-;; Also: DCBFDT (DOS33, DOS31)
-FirstListTrack:
+    ;; Byte 0: the track of the file's first track/sector list.
+    ;; Also: DCBFDT (DOS33, DOS31)
+    FirstListTrack:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; Byte 1: the sector of the file's first track/sector list.
-;; Also: DCBFDS (DOS33, DOS31)
-FirstListSector:
+    ;; Byte 1: the sector of the file's first track/sector list.
+    ;; Also: DCBFDS (DOS33, DOS31)
+    FirstListSector:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; Byte 2: the track of the track/sector list in the list buffer.
-;; Also: DCBCDT (DOS33, DOS31)
-ListTrack:
+    ;; Byte 2: the track of the track/sector list in the list buffer.
+    ;; Also: DCBCDT (DOS33, DOS31)
+    ListTrack:
     ; leftover: .res 1
     Leftover $FF, $00, $00
-;; Byte 3: the sector of the track/sector list in the list buffer.
-;; Also: DCBCDS (DOS33, DOS31)
-ListSector:
+    ;; Byte 3: the sector of the track/sector list in the list buffer.
+    ;; Also: DCBCDS (DOS33, DOS31)
+    ListSector:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; Byte 4: what needs writing: <WRITE_LIST>, <WRITE_DATA> and <WRITTEN>.
-;; Also: DCBWRF (DOS33, DOS31)
-WriteFlags:
+    ;; Byte 4: what needs writing: <WRITE_LIST>, <WRITE_DATA> and <WRITTEN>.
+    ;; Also: DCBWRF (DOS33, DOS31)
+    WriteFlags:
     ; leftover: .res 1
     Leftover $FC, $02, $02
-;; Byte 5: the track of the data sector in the data buffer.
-;; Also: DCBTRK (DOS33, DOS31)
-DataTrack:
+    ;; Byte 5: the track of the data sector in the data buffer.
+    ;; Also: DCBTRK (DOS33, DOS31)
+    DataTrack:
     ; leftover: .res 1
     Leftover $FF, $00, $00
-;; Byte 6: the sector of the data sector in the data buffer.
-;; Also: DCBSEC (DOS33, DOS31)
-DataSector:
+    ;; Byte 6: the sector of the data sector in the data buffer.
+    ;; Also: DCBSEC (DOS33, DOS31)
+    DataSector:
     ; leftover: .res 1
     Leftover $FF, $00, $00
-;; Byte 7: which catalog sector holds the file's entry, counting from 1 along the chain.
-;; Also: DCBVDR (DOS33, DOS31)
-EntryCatalogSector:
+    ;; Byte 7: which catalog sector holds the file's entry, counting from 1 along the chain.
+    ;; Also: DCBVDR (DOS33, DOS31)
+    EntryCatalogSector:
     ; leftover: .res 1
     Leftover $FE, $00, $00
-;; Byte 8: the offset of the file's entry in that sector's <CatalogBuffer::Entries>.
-;; Also: DCBVDI (DOS33, DOS31)
-EntryOffset:
+    ;; Byte 8: the offset of the file's entry in that sector's <CatalogBuffer::Entries>.
+    ;; Also: DCBVDI (DOS33, DOS31)
+    EntryOffset:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; Bytes 9-$0A: how many sectors one track/sector list covers, 122, from the VTOC's
-;; <VtocBuffer::PairsPerList>.
-;; Also: DCBDMS (DOS33, DOS31)
-PairsPerList:
+    ;; Bytes 9-$0A: how many sectors one track/sector list covers, 122, from the VTOC's
+    ;; <VtocBuffer::PairsPerList>.
+    ;; Also: DCBDMS (DOS33, DOS31)
+    PairsPerList:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FE, $00, $00
-;; Bytes $0B-$0C: the relative sector of the first data sector the list in memory covers.
-;; Also: DCBDFS (DOS33, DOS31)
-ListFirstSector:
+    ;; Bytes $0B-$0C: the relative sector of the first data sector the list in memory covers.
+    ;; Also: DCBDFS (DOS33, DOS31)
+    ListFirstSector:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $0D-$0E: the relative sector just past the list in memory, <ListFirstSector> + <PairsPerList>.
-;; Also: DCBDNF (DOS33, DOS31)
-ListEndSector:
+    ;; Bytes $0D-$0E: the relative sector just past the list in memory, <ListFirstSector> + <PairsPerList>.
+    ;; Also: DCBDNF (DOS33, DOS31)
+    ListEndSector:
     ; leftover: .res 2
     Leftover $FF, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $0F-$10: the relative sector in the data buffer; $FFFF for none.
-;; Also: DCBCMS (DOS33, DOS31)
-DataRelativeSector:
+    ;; Bytes $0F-$10: the relative sector in the data buffer; $FFFF for none.
+    ;; Also: DCBCMS (DOS33, DOS31)
+    DataRelativeSector:
     ; leftover: .res 2
     Leftover $FE, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $11-$12: the length of a sector, 256, set by OPEN.
-;; Also: DCBSDL (DOS33, DOS31)
-SectorLength:
+    ;; Bytes $11-$12: the length of a sector, 256, set by OPEN.
+    ;; Also: DCBSDL (DOS33, DOS31)
+    SectorLength:
     ; leftover: .res 2
     Leftover $FE, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $13-$14: the position's relative sector.
-;; Also: DCBCRS (DOS33, DOS31)
-PositionSector:
+    ;; Bytes $13-$14: the position's relative sector.
+    ;; Also: DCBCRS (DOS33, DOS31)
+    PositionSector:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $15-$16: the position's byte in that sector; only the first byte is used.
-;; Also: DCBCSB (DOS33, DOS31)
-PositionByte:
+    ;; Bytes $15-$16: the position's byte in that sector; only the first byte is used.
+    ;; Also: DCBCSB (DOS33, DOS31)
+    PositionByte:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FD, $00, $00
-;; Bytes $17-$18: the record length, from OPEN.
-;; Also: DCBRCL (DOS33, DOS31)
-RecordLength:
+    ;; Bytes $17-$18: the record length, from OPEN.
+    ;; Also: DCBRCL (DOS33, DOS31)
+    RecordLength:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FF, $00, $00
-;; Bytes $19-$1A: the position's record number.
-;; Also: DCBCRR (DOS33, DOS31)
-PositionRecord:
+    ;; Bytes $19-$1A: the position's record number.
+    ;; Also: DCBCRR (DOS33, DOS31)
+    PositionRecord:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $00, $00
-;; Bytes $1B-$1C: the position's byte in that record.
-;; Also: DCBCRB (DOS33, DOS31)
-PositionRecordByte:
+    ;; Bytes $1B-$1C: the position's byte in that record.
+    ;; Also: DCBCRB (DOS33, DOS31)
+    PositionRecordByte:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FF, $00, $00
-;; Bytes $1D-$1E: the file's length in sectors, as in its catalog entry; <FileManager::AllocateSector> adds to it.
-;; Also: DCBNSA (DOS33, DOS31)
-SectorCount:
+    ;; Bytes $1D-$1E: the file's length in sectors, as in its catalog entry; <FileManager::AllocateSector> adds to it.
+    ;; Also: DCBNSA (DOS33, DOS31)
+    SectorCount:
     ; leftover: .res 2
     Leftover $FC, $00, $00
     Leftover $FC, $00, $00
-;; Byte $1F: the reserved track's sector count-down for <FileManager::AllocateSector>: the last sector number it tried.
-;; Also: DCBALS (DOS33, DOS31)
-ReservedSector:
+    ;; Byte $1F: the reserved track's sector count-down for <FileManager::AllocateSector>: the last sector number it
+    ;; tried.
+    ;; Also: DCBALS (DOS33, DOS31)
+    ReservedSector:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; Byte $20: the track reserved for the file, 0 for none.
-;; Also: DCBATK (DOS33, DOS31)
-ReservedTrack:
+    ;; Byte $20: the track reserved for the file, 0 for none.
+    ;; Also: DCBATK (DOS33, DOS31)
+    ReservedTrack:
     ; leftover: .res 1
     Leftover $FC, $00, $00
-;; Bytes $21-$24: the reserved track's free-sector map, shifted left once for each sector <FileManager::AllocateSector>
-;; tried.
-;; Also: DCBABM (DOS33, DOS31)
-ReservedMap:
+    ;; Bytes $21-$24: the reserved track's free-sector map, shifted left once for each sector
+    ;; <FileManager::AllocateSector> tried.
+    ;; Also: DCBABM (DOS33, DOS31)
+    ReservedMap:
     ; leftover: .res 4
     Leftover $FE, $00, $00
     Leftover $FE, $00, $00
     Leftover $FF, $00, $00
     Leftover $FC, $00, $00
-;; Byte $25: the file's type and lock bit, as in its catalog entry.
-;; Also: DCBFUC (DOS33, DOS31)
-FileType:
+    ;; Byte $25: the file's type and lock bit, as in its catalog entry.
+    ;; Also: DCBFUC (DOS33, DOS31)
+    FileType:
     ; leftover: .res 1
     Leftover $FD, $00, $00
-;; Byte $26: the slot times 16, for RWTS.
-;; Also: DCBSLT (DOS33, DOS31)
-SlotTimes16:
+    ;; Byte $26: the slot times 16, for RWTS.
+    ;; Also: DCBSLT (DOS33, DOS31)
+    SlotTimes16:
     ; leftover: .res 1
     Leftover $FF, $60, $60
-;; Byte $27: the drive, 1 or 2.
-;; Also: DCBDRV (DOS33, DOS31)
-Drive:
+    ;; Byte $27: the drive, 1 or 2.
+    ;; Also: DCBDRV (DOS33, DOS31)
+    Drive:
     ; leftover: .res 1
     Leftover $FC, $01, $01
-;; Byte $28: the volume number, complemented; <FileManager::AccessDisk> complements it back for RWTS, and the boot
-;; loader reads it.
-;; Also: DCBVOL (DOS33, DOS31)
-VolumeComplement:
+    ;; Byte $28: the volume number, complemented; <FileManager::AccessDisk> complements it back for RWTS, and the boot
+    ;; loader reads it.
+    ;; Also: DCBVOL (DOS33, DOS31)
+    VolumeComplement:
     ; leftover: .res 1
     Leftover $FE, $01, $01
-;; Byte $29: the VTOC's track, 17.
-;; Also: DCBVTN (DOS33, DOS31)
-VtocTrack:
+    ;; Byte $29: the VTOC's track, 17.
+    ;; Also: DCBVTN (DOS33, DOS31)
+    VtocTrack:
     ; leftover: .res 1
     Leftover $FD, $11, $11
-;; Bytes $2A-$2C: nothing uses them.
-;; Also: DCBSPR (DOS33, DOS31)
-Spare:
+    ;; Bytes $2A-$2C: nothing uses them.
+    ;; Also: DCBSPR (DOS33, DOS31)
+    Spare:
     ; leftover: .res 3
     Leftover $FC, $00, $00
     Leftover $FD, $00, $00

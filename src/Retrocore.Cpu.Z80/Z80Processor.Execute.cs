@@ -147,7 +147,7 @@ public sealed partial class Z80Processor<TBus>
                         return;
                     default:
                         r.PC = _state.Word;
-                        r.WZ = r.PC;
+                        _state.WZ = r.PC;
                         Finish();
                         return;
                 }
@@ -160,7 +160,7 @@ public sealed partial class Z80Processor<TBus>
                         return;
                     case 1:
                         ushort port = (ushort)((r.A << 8) | _state.Value);
-                        r.WZ = (ushort)(port + 1);
+                        _state.WZ = (ushort)(port + 1);
                         Input(port);
                         return;
                     default:
@@ -176,7 +176,7 @@ public sealed partial class Z80Processor<TBus>
                         ReadOperand();
                         return;
                     case 1:
-                        r.WZ = (ushort)((r.A << 8) | ((_state.Value + 1) & 0xFF));
+                        _state.WZ = (ushort)((r.A << 8) | ((_state.Value + 1) & 0xFF));
                         Output((ushort)((r.A << 8) | _state.Value), r.A);
                         return;
                     default:
@@ -187,7 +187,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80Operation.InputPort:
                 if (Next() == 0)
                 {
-                    r.WZ = (ushort)(r.BC + 1);
+                    _state.WZ = (ushort)(r.BC + 1);
                     Input(r.BC);
                     return;
                 }
@@ -200,7 +200,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80Operation.OutputPort:
                 if (Next() == 0)
                 {
-                    r.WZ = (ushort)(r.BC + 1);
+                    _state.WZ = (ushort)(r.BC + 1);
                     Output(r.BC, _state.Register == MemoryOperand ? (byte)0 : Get(_state.Register, halves: false));
                 }
                 else
@@ -233,7 +233,7 @@ public sealed partial class Z80Processor<TBus>
                         return;
                     default:
                         r.PC = 0x0066;
-                        r.WZ = r.PC;
+                        _state.WZ = r.PC;
                         Finish();
                         return;
                 }
@@ -310,13 +310,13 @@ public sealed partial class Z80Processor<TBus>
 
                 return;
             case Z80Continuation.JumpHigh:
-                r.WZ = (ushort)(_state.Word | (_state.Value << 8));
-                if (_state.Variant == Always || Condition(_state.Variant)) { r.PC = r.WZ; }
+                _state.WZ = (ushort)(_state.Word | (_state.Value << 8));
+                if (_state.Variant == Always || Condition(_state.Variant)) { r.PC = _state.WZ; }
                 Finish();
                 return;
             case Z80Continuation.CallHigh:
                 _state.Word |= (ushort)(_state.Value << 8);
-                r.WZ = _state.Word;
+                _state.WZ = _state.Word;
                 if (_state.Variant == Always || Condition(_state.Variant))
                 {
                     Internal(1);
@@ -363,7 +363,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case Z80Continuation.ReturnHigh:
                 r.PC = (ushort)(_state.Word | (_state.Value << 8));
-                r.WZ = r.PC;
+                _state.WZ = r.PC;
                 Finish();
                 return;
             case Z80Continuation.PushInternal:
@@ -405,7 +405,7 @@ public sealed partial class Z80Processor<TBus>
                 return false;
             case 1:
                 _state.Effective = (ushort)(Index + (sbyte)_state.Value);
-                _state.Registers.WZ = _state.Effective;
+                _state.WZ = _state.Effective;
                 _state.Step = Located;
                 Internal(5);
                 return false;
@@ -418,7 +418,7 @@ public sealed partial class Z80Processor<TBus>
     {
         ref Z80Registers r = ref _state.Registers;
         r.PC = (ushort)(r.PC + (sbyte)_state.Value);
-        r.WZ = r.PC;
+        _state.WZ = r.PC;
         Internal(5);
     }
 
@@ -440,7 +440,7 @@ public sealed partial class Z80Processor<TBus>
 
                 // LD [IX+d],n reads d, then n, then waits 2 T-states.
                 _state.Effective = (ushort)(Index + (sbyte)_state.Value);
-                r.WZ = _state.Effective;
+                _state.WZ = _state.Effective;
                 ReadOperand();
                 return;
             case 2:
@@ -470,12 +470,12 @@ public sealed partial class Z80Processor<TBus>
 
         if (_state.Operation == Z80Operation.LoadIndirect)
         {
-            r.WZ = (ushort)(address + 1);
+            _state.WZ = (ushort)(address + 1);
             Read(address);
         }
         else
         {
-            r.WZ = (ushort)((r.A << 8) | ((address + 1) & 0xFF));
+            _state.WZ = (ushort)((r.A << 8) | ((address + 1) & 0xFF));
             Write(address, r.A);
         }
     }
@@ -496,12 +496,12 @@ public sealed partial class Z80Processor<TBus>
                 _state.Word |= (ushort)(_state.Value << 8);
                 if (_state.Operation == Z80Operation.LoadAbsolute)
                 {
-                    r.WZ = (ushort)(_state.Word + 1);
+                    _state.WZ = (ushort)(_state.Word + 1);
                     Read(_state.Word);
                 }
                 else
                 {
-                    r.WZ = (ushort)((r.A << 8) | ((_state.Word + 1) & 0xFF));
+                    _state.WZ = (ushort)((r.A << 8) | ((_state.Word + 1) & 0xFF));
                     Write(_state.Word, r.A);
                 }
 
@@ -528,14 +528,14 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case 2:
                 _state.Word |= (ushort)(_state.Value << 8);
-                r.WZ = (ushort)(_state.Word + 1);
+                _state.WZ = (ushort)(_state.Word + 1);
                 if (load) { Read(_state.Word); }
                 else { Write(_state.Word, (byte)GetPair(_state.Register, accumulator: false)); }
                 return;
             case 3:
                 _state.Effective = _state.Value;
-                if (load) { Read(r.WZ); }
-                else { Write(r.WZ, (byte)(GetPair(_state.Register, accumulator: false) >> 8)); }
+                if (load) { Read(_state.WZ); }
+                else { Write(_state.WZ, (byte)(GetPair(_state.Register, accumulator: false) >> 8)); }
                 return;
             default:
                 if (load)
@@ -572,7 +572,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case 5:
                 Index = _state.Word;
-                r.WZ = _state.Word;
+                _state.WZ = _state.Word;
                 Internal(2);
                 return;
             default:
@@ -598,7 +598,7 @@ public sealed partial class Z80Processor<TBus>
             case 2:
                 if (x == 1)
                 {
-                    TestBit(y, _state.Value, r.WZ >> 8);
+                    TestBit(y, _state.Value, _state.WZ >> 8);
                     Finish();
                     return;
                 }
@@ -622,7 +622,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             case 1:
                 _state.Effective = (ushort)(Index + (sbyte)_state.Value);
-                r.WZ = _state.Effective;
+                _state.WZ = _state.Effective;
                 ReadOperand();
                 return;
             case 2:
@@ -707,7 +707,7 @@ public sealed partial class Z80Processor<TBus>
                 int value = _state.Value;
                 int result = r.A - value;
                 r.HL = (ushort)(r.HL + delta);
-                r.WZ = (ushort)(r.WZ + delta);
+                _state.WZ = (ushort)(_state.WZ + delta);
                 r.BC--;
                 int half = (r.A ^ value ^ result) & H;
                 int adjusted = result - (half != 0 ? 1 : 0);
@@ -740,7 +740,7 @@ public sealed partial class Z80Processor<TBus>
             case 1:
                 if (input)
                 {
-                    r.WZ = (ushort)(r.BC + delta);
+                    _state.WZ = (ushort)(r.BC + delta);
                     Input(r.BC);
                 }
                 else
@@ -757,7 +757,7 @@ public sealed partial class Z80Processor<TBus>
                 }
                 else
                 {
-                    r.WZ = (ushort)(r.BC + delta);
+                    _state.WZ = (ushort)(r.BC + delta);
                     Output(r.BC, _state.Value);
                 }
 
@@ -791,7 +791,7 @@ public sealed partial class Z80Processor<TBus>
     {
         ref Z80Registers r = ref _state.Registers;
         r.PC -= 2;
-        r.WZ = (ushort)(r.PC + 1);
+        _state.WZ = (ushort)(r.PC + 1);
         SetFlags((r.F & ~XY) | ((r.PC >> 8) & XY));
         Internal(5);
     }
@@ -801,7 +801,7 @@ public sealed partial class Z80Processor<TBus>
     {
         ref Z80Registers r = ref _state.Registers;
         r.PC -= 2;
-        r.WZ = (ushort)(r.PC + 1);
+        _state.WZ = (ushort)(r.PC + 1);
         int f = (r.F & ~XY) | ((r.PC >> 8) & XY);
         if ((f & C) != 0)
         {
@@ -833,7 +833,7 @@ public sealed partial class Z80Processor<TBus>
         switch (Next())
         {
             case 0:
-                r.WZ = (ushort)(r.HL + 1);
+                _state.WZ = (ushort)(r.HL + 1);
                 Read(r.HL);
                 return;
             case 1:
@@ -882,7 +882,7 @@ public sealed partial class Z80Processor<TBus>
                 if (r.InterruptMode == 1)
                 {
                     r.PC = 0x0038;
-                    r.WZ = r.PC;
+                    _state.WZ = r.PC;
                     Finish();
                     return;
                 }
@@ -896,7 +896,7 @@ public sealed partial class Z80Processor<TBus>
                 return;
             default:
                 r.PC = (ushort)(_state.Effective | (_state.Value << 8));
-                r.WZ = r.PC;
+                _state.WZ = r.PC;
                 Finish();
                 return;
         }

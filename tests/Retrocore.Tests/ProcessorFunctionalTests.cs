@@ -38,9 +38,9 @@ public class ProcessorFunctionalTests
         {
             ushort before = cpu.Registers.ProgramCounter;
             ProcessorExecutionResult result = cpu.StepInstruction(maximumCycles: 32);
-            if (result.Status != ProcessorExecutionStatus.InstructionComplete)
+            if (result.Stop != StepStop.InstructionRetired)
             {
-                result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+                result.Stop.Should().Be(StepStop.InstructionRetired);
             }
 
             ushort after = cpu.Registers.ProgramCounter;

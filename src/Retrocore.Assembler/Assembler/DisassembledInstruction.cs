@@ -18,15 +18,22 @@ namespace Retrocore.Assembler;
 /// </remarks>
 public readonly struct DisassembledInstruction
 {
-    // An instruction is at most five bytes: the first four packed into _bytes, the fifth in _fifthByte.
-    private readonly uint _bytes;
+    // An instruction is at most ten bytes, as a 68000's is: bytes 0-3 in _low, 4-7 in _middle and 8-9 in _high,
+    // each first byte in the low eight bits.
+    private readonly uint _low;
+    private readonly uint _middle;
+    private readonly ushort _high;
     private readonly ushort _set;
     private readonly ushort _encoding;
     private readonly byte _size;
-    private readonly byte _fifthByte;
 
     /// <summary>
-    ///  The most bytes a postbyte field and the bytes it selects take, in an instruction of at most five bytes.
+    ///  The most bytes an instruction takes.
+    /// </summary>
+    public const int MaximumSize = 10;
+
+    /// <summary>
+    ///  The most bytes a postbyte field and the bytes it selects take, in an MC6809 instruction of at most five bytes.
     /// </summary>
     internal const int MaximumPostbyteField = 4;
 
@@ -36,23 +43,23 @@ public readonly struct DisassembledInstruction
     /// <param name="address">The instruction address.</param>
     /// <param name="set">The <see cref="InstructionSet.Handle"/> of the set that decoded it.</param>
     /// <param name="encoding">The encoding's ID in that set.</param>
-    /// <param name="bytes">The first four original bytes, first byte in the low eight bits.</param>
-    /// <param name="size">The complete encoding length.</param>
-    /// <param name="fifthByte">The fifth original byte when <paramref name="size"/> is 5.</param>
-    internal DisassembledInstruction(ushort address, ushort set, ushort encoding, uint bytes, byte size, byte fifthByte = 0)
+    /// <param name="bytes">The original bytes, at least <paramref name="size"/> of them.</param>
+    /// <param name="size">The complete encoding length, at most <see cref="MaximumSize"/>.</param>
+    internal DisassembledInstruction(uint address, ushort set, ushort encoding, ReadOnlySpan<byte> bytes, int size)
     {
         Address = address;
         _set = set;
         _encoding = encoding;
-        _bytes = bytes;
-        _size = size;
-        _fifthByte = fifthByte;
+        _size = (byte)size;
+        _low = Pack(bytes, 0, size);
+        _middle = size > 4 ? Pack(bytes, 4, size) : 0;
+        _high = size > 8 ? (ushort)Pack(bytes, 8, size) : (ushort)0;
     }
 
     /// <summary>
-    ///  Gets the instruction's 16-bit address.
+    ///  Gets the instruction's address.
     /// </summary>
-    public ushort Address { get; }
+    public uint Address { get; }
 
     /// <summary>
     ///  Gets the instruction set that decoded it.
@@ -122,7 +129,7 @@ public readonly struct DisassembledInstruction
     /// <summary>
     ///  Gets the first operand field: the immediate value, encoded address, base address or indirect pointer.
     /// </summary>
-    public ushort Operand => Form.FieldCount == 0 ? (ushort)0 : Field(0);
+    public uint Operand => Form.FieldCount == 0 ? 0 : Field(0);
 
     /// <summary>
     ///  Gets the zero-page address tested by a bit branch.
@@ -145,9 +152,10 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets a relative branch or PC-relative target, with 16-bit program-counter wrapping.
+    ///  Gets a relative branch or PC-relative target, wrapping at the instruction set's address width
+    ///  (an MC6809 postbyte target wraps at 16 bits).
     /// </summary>
-    public ushort? RelativeTarget
+    public uint? RelativeTarget
     {
         get
         {
@@ -156,6 +164,12 @@ public readonly struct DisassembledInstruction
             if (relative >= 0)
             {
                 return Field(relative);
+            }
+
+            if (InstructionSet.HasOpcodePatterns)
+            {
+                int target = ExtendedField(form, ExtensionReference.Target);
+                return target >= 0 ? Field(target) : null;
             }
 
             return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
@@ -181,7 +195,7 @@ public readonly struct DisassembledInstruction
     ///  Gets a direct branch, jump or call target, including one the opcode implies, such as the 8085's
     ///  <c>RSTV</c> to <c>$40</c>; indirect pointers are never resolved.
     /// </summary>
-    public ushort? DirectTarget =>
+    public uint? DirectTarget =>
         Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
             ? RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget
             : null;
@@ -199,35 +213,143 @@ public readonly struct DisassembledInstruction
     /// <returns>The byte.</returns>
     public byte GetByte(int index) => (uint)index >= (uint)Size
         ? throw new ArgumentOutOfRangeException(nameof(index))
-        : index == 4
-            ? _fifthByte
-            : (byte)(_bytes >> (index * InstructionEncoding.BitsPerByte));
+        : (byte)((index < 4 ? _low : index < 8 ? _middle : _high) >> ((index & 3) * InstructionEncoding.BitsPerByte));
+
+    // Up to four bytes from a start, first byte in the low eight bits.
+    private static uint Pack(ReadOnlySpan<byte> bytes, int start, int size)
+    {
+        uint value = 0;
+        int limit = Math.Min(size, start + sizeof(uint));
+        for (int index = start; index < limit; index++)
+        {
+            value |= (uint)bytes[index] << ((index - start) * InstructionEncoding.BitsPerByte);
+        }
+
+        return value;
+    }
 
     /// <summary>
     ///  Gets an operand field's value; a relative field's value is its target address.
     /// </summary>
     /// <param name="index">The field index in <see cref="Form"/>.</param>
-    /// <returns>The value.</returns>
-    public ushort Field(int index)
+    /// <returns>
+    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a target
+    ///  wraps at the set's address width (an MC6809 postbyte target at 16 bits). An ext field's is its codec's
+    ///  value, with an address wrapped.
+    /// </returns>
+    public uint Field(int index)
     {
         InstructionSet set = InstructionSet;
         IsaEncoding encoding = set.GetEncoding(_encoding);
         OperandForm form = set.GetForm(encoding.Form);
+        if (set.HasOpcodePatterns) { return PatternField(set, index, form.Field(index)); }
         int offset = encoding.OpcodeBytesBeforeOperands + form.FieldOffset(index);
+        uint next = Address + (uint)Size;
         return form.Field(index) switch
         {
             OperandFieldKind.Byte => GetByte(offset),
-            OperandFieldKind.Relative8 => unchecked((ushort)(Address + Size + (sbyte)GetByte(offset))),
-            OperandFieldKind.Relative16 => unchecked((ushort)(Address + Size + Word(set, offset))),
+            OperandFieldKind.Relative8 => unchecked((uint)(next + (sbyte)GetByte(offset))) & set.AddressMask,
+            OperandFieldKind.Relative16 => unchecked(next + (uint)(short)Word(set, offset)) & set.AddressMask,
             OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
-            OperandFieldKind.BitNumber => (ushort)((LastOpcodeByte(encoding, form) >> 3) & 7),
-            OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (ushort)(LastOpcodeByte(encoding, form) & 0x38),
+            OperandFieldKind.BitNumber => (uint)((LastOpcodeByte(encoding, form) >> 3) & 7),
+            OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (uint)(LastOpcodeByte(encoding, form) & 0x38),
             OperandFieldKind.IndexedPostbyte
                 or OperandFieldKind.RegisterPair
                 or OperandFieldKind.SystemStackMask
                 or OperandFieldKind.UserStackMask => PostbyteField(form.Field(index)),
             _ => Word(set, offset)
         };
+    }
+
+    /// <summary>
+    ///  Gets an ext field's reference, or <see cref="ExtensionReference.None"/> for any other field.
+    /// </summary>
+    /// <param name="index">The field index in <see cref="Form"/>.</param>
+    /// <returns>What the field's value refers to.</returns>
+    public ExtensionReference GetExtensionReference(int index)
+    {
+        InstructionSet set = InstructionSet;
+        if (!set.HasOpcodePatterns
+            || Form.Field(index) != OperandFieldKind.Extended
+            || set.Extensions is not { } codec)
+        {
+            return ExtensionReference.None;
+        }
+
+        return codec.GetReference(set.ExtendedFieldClass(_encoding, index), OpcodeBits(set, index));
+    }
+
+    /// <summary>
+    ///  Copies an ext field's extension words, the field's address and its class, to format it.
+    /// </summary>
+    /// <param name="index">The field index in <see cref="Form"/>, of an ext field.</param>
+    /// <param name="buffer">At least <see cref="MaximumSize"/> bytes.</param>
+    /// <param name="extensionAddress">Receives the address of the field's first extension word.</param>
+    /// <param name="fieldClass">Receives the field's class.</param>
+    /// <param name="bits">Receives the field's opcode bits.</param>
+    /// <returns>The field's extension words.</returns>
+    internal ReadOnlySpan<byte> ExtensionBytes(
+        int index,
+        Span<byte> buffer,
+        out uint extensionAddress,
+        out byte fieldClass,
+        out uint bits)
+    {
+        InstructionSet set = InstructionSet;
+        ReadOnlySpan<byte> bytes = CopyBytes(buffer);
+        set.TryGetFieldBytes(_encoding, index, bytes, out int offset, out int size);
+        extensionAddress = Address + (uint)offset;
+        fieldClass = set.ExtendedFieldClass(_encoding, index);
+        bits = OpcodeBits(set, index);
+        return bytes.Slice(offset, size);
+    }
+
+    // The first ext field that refers to an address of a kind, or -1.
+    private int ExtendedField(OperandForm form, ExtensionReference reference)
+    {
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (GetExtensionReference(index) == reference) { return index; }
+        }
+
+        return -1;
+    }
+
+    // A field of a set whose opcodes are bit patterns: a number in the opcode word, an ext field's value (an address
+    // wrapped at the set's width), or an operand after the opcode word and the extension words before it.
+    private uint PatternField(InstructionSet set, int index, OperandFieldKind kind)
+    {
+        if (kind is OperandFieldKind.OpcodeBits or OperandFieldKind.SignedOpcodeBits or OperandFieldKind.QuickOpcodeBits)
+        {
+            return unchecked((uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set)));
+        }
+
+        if (kind == OperandFieldKind.Extended)
+        {
+            if (set.Extensions is not { } codec) { return OpcodeBits(set, index); }
+            Span<byte> buffer = stackalloc byte[MaximumSize];
+            ReadOnlySpan<byte> extension = ExtensionBytes(index, buffer, out uint address, out byte fieldClass, out uint bits);
+            uint value = codec.Decode(fieldClass, bits, extension, address);
+            return codec.GetReference(fieldClass, bits) == ExtensionReference.None ? value : value & set.AddressMask;
+        }
+
+        Span<byte> copy = stackalloc byte[MaximumSize];
+        set.TryGetFieldBytes(_encoding, index, CopyBytes(copy), out int offset, out _);
+        return kind == OperandFieldKind.Byte ? GetByte(offset) : Word(set, offset);
+    }
+
+    // An ext field's bits of the opcode word.
+    private uint OpcodeBits(InstructionSet set, int index) =>
+        (uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set));
+
+    private uint OpcodeWord(InstructionSet set) => Word(set, 0);
+
+    // The whole instruction's bytes.
+    private ReadOnlySpan<byte> CopyBytes(Span<byte> buffer)
+    {
+        int size = Size;
+        for (int index = 0; index < size; index++) { buffer[index] = GetByte(index); }
+        return buffer[..size];
     }
 
     /// <summary>
@@ -249,10 +371,11 @@ public readonly struct DisassembledInstruction
     internal PostbyteCodec Postbytes => InstructionSet.Postbytes
         ?? throw new InvalidOperationException($"Instruction set '{InstructionSet.Name}' has no postbyte codec.");
 
+    // Postbyte fields are the MC6809's, whose values are 16 bits.
     private ushort PostbyteField(OperandFieldKind kind)
     {
         Span<byte> buffer = stackalloc byte[MaximumPostbyteField];
-        return Postbytes.Decode(kind, PostbyteBytes(buffer), unchecked((ushort)(Address + Size)));
+        return (ushort)Postbytes.Decode(kind, PostbyteBytes(buffer), (Address + (uint)Size) & InstructionSet.AddressMask);
     }
 
     // A field held in the opcode is in bits 3-5 of its last byte, which a split opcode puts after the operands.
@@ -260,7 +383,7 @@ public readonly struct DisassembledInstruction
         GetByte(encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size));
 
     // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
-    private ushort? AbsoluteTarget()
+    private uint? AbsoluteTarget()
     {
         if (Flow is not (DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch))
         {
@@ -268,6 +391,13 @@ public readonly struct DisassembledInstruction
         }
 
         OperandForm form = Form;
+        if (InstructionSet.HasOpcodePatterns)
+        {
+            // A jump or call to an absolute address, such as the 68000's JMP [$FC0000].
+            int absolute = ExtendedField(form, ExtensionReference.Address);
+            return absolute >= 0 ? Field(absolute) : null;
+        }
+
         if (form.FieldCount != 1) { return null; }
         OperandFieldKind field = form.Field(0);
         bool address = form is { Role: OperandRole.Memory, IsIndexed: false } && field == OperandFieldKind.Word;

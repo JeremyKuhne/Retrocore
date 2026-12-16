@@ -53,9 +53,9 @@ DOS_TRACKS = 3
     ldx #Vtoc::FREE_SECTORS
     lda #0
 
-;; Clears a byte of the map.
-;; Also: NT1 (DOS33, DOS31)
-ClearBitMap:
+    ;; Clears a byte of the map.
+    ;; Also: NT1 (DOS33, DOS31)
+    ClearBitMap:
     sta VtocBuffer,x
     inx
     bne ClearBitMap
@@ -63,16 +63,16 @@ ClearBitMap:
     ; Free tracks 3 to 34 but 17: EmptyTrackMap, backward, into each track's four bytes.
     ldx #DOS_TRACKS * FREE_MAP_BYTES_PER_TRACK
 
-;; Frees the next track, until the last.
-;; Also: NT2 (DOS33, DOS31)
-NextTrack:
+    ;; Frees the next track, until the last.
+    ;; Also: NT2 (DOS33, DOS31)
+    NextTrack:
     cpx #TRACKS_PER_DISK * FREE_MAP_BYTES_PER_TRACK
     beq VtocWritten
     ldy #FREE_MAP_BYTES_PER_TRACK - 1
 
-;; Copies a byte of the empty track's map.
-;; Also: NT3 (DOS33, DOS31)
-CopyTrackMap:
+    ;; Copies a byte of the empty track's map.
+    ;; Also: NT3 (DOS33, DOS31)
+    CopyTrackMap:
     lda EmptyTrackMap,y
     sta VtocBuffer::FreeSectors,x
     inx
@@ -85,9 +85,9 @@ CopyTrackMap:
     ldx #(VTOC_TRACK + 1) * FREE_MAP_BYTES_PER_TRACK
     bne NextTrack                   ; always
 
-;; Writes the VTOC, then starts the catalog.
-;; Also: NT4 (DOS33, DOS31)
-VtocWritten:
+    ;; Writes the VTOC, then starts the catalog.
+    ;; Also: NT4 (DOS33, DOS31)
+    VtocWritten:
     jsr WriteVtoc
 
     ; The catalog: the buffer zeroed, then for each sector from 15 (DOS 3.2: 12) down to 1 the link to the sector
@@ -95,9 +95,9 @@ VtocWritten:
     ldx #0
     txa
 
-;; Clears a byte of the catalog buffer.
-;; Also: NT5 (DOS33, DOS31)
-ClearCatalog:
+    ;; Clears a byte of the catalog buffer.
+    ;; Also: NT5 (DOS33, DOS31)
+    ClearCatalog:
     sta CatalogBuffer,x
     inx
     bne ClearCatalog
@@ -110,14 +110,14 @@ ClearCatalog:
     dey
     sta DosIob::Track
 
-;; Sets the link's track: the catalog's, and 0 for the last sector.
-;; Also: NT6 (DOS33, DOS31)
-SetLinkTrack:
+    ;; Sets the link's track: the catalog's, and 0 for the last sector.
+    ;; Also: NT6 (DOS33, DOS31)
+    SetLinkTrack:
     sta CatalogBuffer::NextTrack
 
-;; Writes the sector above Y, linked to sector Y.
-;; Also: NT7 (DOS33, DOS31)
-NextLink:
+    ;; Writes the sector above Y, linked to sector Y.
+    ;; Also: NT7 (DOS33, DOS31)
+    NextLink:
     sty CatalogBuffer::NextSector
     iny
     sty DosIob::Sector
@@ -132,9 +132,9 @@ NextLink:
     tya
     beq SetLinkTrack                ; always
 
-;; Writes the DOS image at <DosFileParameters::ImagePage> to tracks 0 to 2.
-;; Also: NT8 (DOS33, DOS31)
-WriteDos:
+    ;; Writes the DOS image at <DosFileParameters::ImagePage> to tracks 0 to 2.
+    ;; Also: NT8 (DOS33, DOS31)
+    WriteDos:
     jsr Boot::PrepareWrite
     jsr Boot::WriteDos
     jmp Succeed
@@ -272,9 +272,9 @@ WriteDos:
     ldy FileControlBlock::FirstListSector
     jmp StartRead
 
-;; The list the one in the buffer links to; track 0 means this was the last.
-;; Also: RFDNXT (DOS33, DOS31)
-Next:
+    ;; The list the one in the buffer links to; track 0 means this was the last.
+    ;; Also: RFDNXT (DOS33, DOS31)
+    Next:
     ldy #TrackSectorList::NEXT_TRACK
     lda (FilePointer),y
     beq NoNext
@@ -284,18 +284,18 @@ Next:
     tay
     jmp StartRead
 
-;; No next list: the end, unless the request is WRITE.
-;; Also: RFDNL (DOS33, DOS31)
-NoNext:
+    ;; No next list: the end, unless the request is WRITE.
+    ;; Also: RFDNL (DOS33, DOS31)
+    NoNext:
     lda DosFileParameters::Request
     cmp #REQUEST_WRITE
     beq AddList
     sec
     rts
 
-;; Writing past the last list: links the old list to a new sector, writes it, and starts an empty list there.
-;; Also: RFDNL1 (DOS33, DOS31)
-AddList:
+    ;; Writing past the last list: links the old list to a new sector, writes it, and starts an empty list there.
+    ;; Also: RFDNL1 (DOS33, DOS31)
+    AddList:
     jsr AllocateSector
     ldy #TrackSectorList::NEXT_SECTOR
     sta (FilePointer),y
@@ -323,23 +323,23 @@ AddList:
     lda #RWTS_WRITE
     bne Transfer                    ; always
 
-;; Reads the list at track X, sector Y.
-;; Also: RFDIO1 (DOS33, DOS31)
-StartRead:
+    ;; Reads the list at track X, sector Y.
+    ;; Also: RFDIO1 (DOS33, DOS31)
+    StartRead:
     lda #RWTS_READ
 
-;; Reads or writes the list at track X, sector Y, as A says, and makes it the current list.
-;; Also: RFDIO2 (DOS33, DOS31)
-Transfer:
+    ;; Reads or writes the list at track X, sector Y, as A says, and makes it the current list.
+    ;; Also: RFDIO2 (DOS33, DOS31)
+    Transfer:
     stx FileControlBlock::ListTrack
     sty FileControlBlock::ListSector
     jsr AccessDisk
 
-;; The relative sectors this list covers: <FileControlBlock::ListFirstSector> up to
-;; <FileControlBlock::ListEndSector>, <FileControlBlock::PairsPerList> (122) further on. Nothing refers to Apple's
-;; label.
-;; Also: RDFDC (DOS33, DOS31)
-SetRange:
+    ;; The relative sectors this list covers: <FileControlBlock::ListFirstSector> up to
+    ;; <FileControlBlock::ListEndSector>, <FileControlBlock::PairsPerList> (122) further on. Nothing refers to Apple's
+    ;; label.
+    ;; Also: RDFDC (DOS33, DOS31)
+    SetRange:
     ldy #TrackSectorList::FIRST_SECTOR
     lda (FilePointer),y
     sta FileControlBlock::ListFirstSector
@@ -376,10 +376,10 @@ SetRange:
     ldy DosFileParameters::DataBuffer
     lda DosFileParameters::DataBuffer + 1
 
-;; Sets RWTS's buffer from A and Y. Nothing refers to Apple's label.
-;; In: A = the buffer's high byte, Y = its low byte
-;; Also: MSB1 (DOS33, DOS31)
-SetBuffer:
+    ;; Sets RWTS's buffer from A and Y. Nothing refers to Apple's label.
+    ;; In: A = the buffer's high byte, Y = its low byte
+    ;; Also: MSB1 (DOS33, DOS31)
+    SetBuffer:
     sty DosIob::Buffer
     sta DosIob::Buffer + 1
     ldx FileControlBlock::DataTrack

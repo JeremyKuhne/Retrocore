@@ -416,7 +416,7 @@ public class AtariOracleTests
             ProcessorCycle cycle = machine.LastCycle;
             if (cycle.Operation == BusOperation.Read && !cycle.IsStalled && cycle.Address is 0xFFFA or 0xFFFE)
             {
-                vector = cycle.Address;
+                vector = (ushort)cycle.Address;
             }
 
             instruction |= machine.Processor.FetchedOpcode;

@@ -5,7 +5,7 @@
 
 ;; THE EMULATED 3.5 DISK CONTROLLER CARD'S FIRMWARE
 ;;
-;; WHAT THIS FILE IS
+;; What this file is
 ;;
 ;; The 256-byte slot ROM of the emulator's 3.5-inch disk controller, a card that answers as Apple's Apple II 3.5 Disk
 ;; Controller Card does: a SmartPort with two drives that take 400K and 800K Apple disks and 720K and 1440K MFM disks.
@@ -136,7 +136,7 @@ OPCODE_RTS = $60
 
 ;; Apple's card's diagnostics entry, $Cn0D: this card has none, so it returns.
 .proc DiagnosticsEntry
-.assert * = $C50D, "DiagnosticsEntry must stay at $Cn0D."
+    .assert * = $C50D, "DiagnosticsEntry must stay at $Cn0D."
     rts
 .endproc
 
@@ -149,7 +149,7 @@ OPCODE_RTS = $60
 ;; Out: A = 0 or the error, carry = set on an error, X and Y = the block count after a status call
 ;; Keeps: interrupt
 .proc Disk35Driver
-.assert * = $C51C, "Disk35Driver must stay at $Cn1C."
+    .assert * = $C51C, "Disk35Driver must stay at $Cn1C."
     clc
     bcc SmartPortEntry::Plain       ; always
 .endproc
@@ -161,9 +161,9 @@ OPCODE_RTS = $60
 ;; Entry:
 ;;   Plain = a ProDOS call, with carry clear
 .proc SmartPortEntry
-.assert * = $C51F, "SmartPortEntry must stay at $Cn1F."
+    .assert * = $C51F, "SmartPortEntry must stay at $Cn1F."
     sec
-Plain:
+    Plain:
     clv
     ; Falls into CallCard.
 .endproc
@@ -207,20 +207,20 @@ Plain:
     rts
 
     ; A boot: 0 runs the block, with X = $n0.
-Booting:
+    Booting:
     ora #0
     bne NoBoot
     jmp BootEntry
 
     ; No boot: on to the next slot when the Monitor's scan came here, else UNABLE TO BOOT and BASIC.
-NoBoot:
+    NoBoot:
     bit LanguageCardRomOnly
     lda SlotPointer
     bne Unable
     cpy LOC1                        ; Y = $Cn
     bne Unable
     jmp Startup::PowerUp::NextSlot
-Unable:
+    Unable:
     txa
     pha
     jsr SetScreen

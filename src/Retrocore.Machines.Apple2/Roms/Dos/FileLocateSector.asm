@@ -39,25 +39,25 @@
     sta FilePointer + 1
     lda #1
 
-;; Starts a pass: A = 1 for the first, 0 for the second. <EndOfCatalog> comes back here for the second.
-;; Also: FF1 (DOS33, DOS31)
-StartPass:
+    ;; Starts a pass: A = 1 for the first, 0 for the second. <EndOfCatalog> comes back here for the second.
+    ;; Also: FF1 (DOS33, DOS31)
+    StartPass:
     sta Scratch2
     lda #0
     sta FileControlBlock::EntryCatalogSector
     clc
 
-;; Reads the next catalog sector (the first with the carry clear).
-;; Also: FF2 (DOS33, DOS31)
-NextSector:
+    ;; Reads the next catalog sector (the first with the carry clear).
+    ;; Also: FF2 (DOS33, DOS31)
+    NextSector:
     inc FileControlBlock::EntryCatalogSector
     jsr ReadCatalogSector
     bcs EndOfCatalog
     ldx #0
 
-;; Looks at the entry at X, kept in <Scratch1>.
-;; Also: FF3 (DOS33, DOS31)
-CheckEntry:
+    ;; Looks at the entry at X, kept in <Scratch1>.
+    ;; Also: FF3 (DOS33, DOS31)
+    CheckEntry:
     stx Scratch1
     lda CatalogBuffer::Entries + CatalogEntry::LIST_TRACK,x
     beq NeverUsed
@@ -68,9 +68,9 @@ CheckEntry:
     inx
     inx
 
-;; Compares a character.
-;; Also: FF4 (DOS33, DOS31)
-CompareName:
+    ;; Compares a character.
+    ;; Also: FF4 (DOS33, DOS31)
+    CompareName:
     inx
     lda (FilePointer),y
     cmp CatalogBuffer::Entries,x
@@ -84,23 +84,23 @@ CompareName:
     clc
     rts
 
-;; Steps to the next entry, or reads the next sector after the last (the carry set).
-;; Also: FF5 (DOS33, DOS31)
-SkipEntry:
+    ;; Steps to the next entry, or reads the next sector after the last (the carry set).
+    ;; Also: FF5 (DOS33, DOS31)
+    SkipEntry:
     jsr StepEntry
     bcc CheckEntry
     bcs NextSector
 
-;; An entry never used: the first pass ends here and starts the second, with A = 0 from the entry; the second pass
-;; goes on to take the entry.
-;; Also: FF6 (DOS33, DOS31)
-NeverUsed:
+    ;; An entry never used: the first pass ends here and starts the second, with A = 0 from the entry; the second pass
+    ;; goes on to take the entry.
+    ;; Also: FF6 (DOS33, DOS31)
+    NeverUsed:
     ldy Scratch2
     bne StartPass
 
-;; A deleted entry: the first pass skips it, the second takes it.
-;; Also: FF7 (DOS33, DOS31)
-Deleted:
+    ;; A deleted entry: the first pass skips it, the second takes it.
+    ;; Also: FF7 (DOS33, DOS31)
+    Deleted:
     ldy Scratch2
     bne SkipEntry
     ; Falls into StoreName.
@@ -118,9 +118,9 @@ Deleted:
     inx
     inx
 
-;; Copies a character.
-;; Also: FF8 (DOS33, DOS31)
-CopyCharacter:
+    ;; Copies a character.
+    ;; Also: FF8 (DOS33, DOS31)
+    CopyCharacter:
     inx
     lda (FilePointer),y
     sta CatalogBuffer::Entries,x
@@ -184,17 +184,17 @@ CopyCharacter:
     lda FileControlBlock::ReservedTrack
     beq ReserveTrack
 
-;; Tries the next sector down; below 0, the track is used up.
-;; Also: GS0 (DOS33, DOS31)
-NextSector:
+    ;; Tries the next sector down; below 0, the track is used up.
+    ;; Also: GS0 (DOS33, DOS31)
+    NextSector:
     dec FileControlBlock::ReservedSector
     bmi TrackUsed
     clc
     ldx #FREE_MAP_BYTES_PER_TRACK
 
-;; Rotates the map left one bit, the last byte first, so the bit leaving the first byte lands in the carry.
-;; Also: GS1 (DOS33, DOS31)
-RotateMap:
+    ;; Rotates the map left one bit, the last byte first, so the bit leaving the first byte lands in the carry.
+    ;; Also: GS1 (DOS33, DOS31)
+    RotateMap:
     rol FileControlBlock::ReservedMap - 1,x
     dex
     bne RotateMap
@@ -205,28 +205,28 @@ RotateMap:
     bne Found
     inc FileControlBlock::SectorCount + 1
 
-;; Returns the sector.
-;; Also: GS1A (DOS33, DOS31)
-Found:
+    ;; Returns the sector.
+    ;; Also: GS1A (DOS33, DOS31)
+    Found:
     lda FileControlBlock::ReservedSector
     rts
 
-;; Drops the used-up track.
-;; Also: CS2 (DOS33, DOS31)
-TrackUsed:
+    ;; Drops the used-up track.
+    ;; Also: CS2 (DOS33, DOS31)
+    TrackUsed:
     lda #0
     sta FileControlBlock::ReservedTrack
 
-;; Reserves a new track. <Scratch3> becomes 1 once the search has turned round at track 0.
-;; Also: GSS1 (DOS33, DOS31)
-ReserveTrack:
+    ;; Reserves a new track. <Scratch3> becomes 1 once the search has turned round at track 0.
+    ;; Also: GSS1 (DOS33, DOS31)
+    ReserveTrack:
     lda #0
     sta Scratch3
     jsr ReadVtoc
 
-;; Steps to the next track in the current direction.
-;; Also: GS2 (DOS33, DOS31)
-NextTrack:
+    ;; Steps to the next track in the current direction.
+    ;; Also: GS2 (DOS33, DOS31)
+    NextTrack:
     clc
     lda VtocBuffer::LastAllocatedTrack
     adc VtocBuffer::AllocationDirection
@@ -238,24 +238,24 @@ NextTrack:
     lda #$FF
     bne TurnRound                   ; always
 
-;; At track 0: go up, from 18, unless that was done already.
-;; Also: GS3 (DOS33, DOS31)
-AtTrackZero:
+    ;; At track 0: go up, from 18, unless that was done already.
+    ;; Also: GS3 (DOS33, DOS31)
+    AtTrackZero:
     lda Scratch3
     bne ToDiskFull
     lda #1
     sta Scratch3
 
-;; Takes the new direction, A, and starts from the track beside the catalog's.
-;; Also: GS4 (DOS33, DOS31)
-TurnRound:
+    ;; Takes the new direction, A, and starts from the track beside the catalog's.
+    ;; Also: GS4 (DOS33, DOS31)
+    TurnRound:
     sta VtocBuffer::AllocationDirection
     clc
     adc #VTOC_TRACK
 
-;; Takes track A, and finds its map in the VTOC.
-;; Also: GS5 (DOS33, DOS31)
-TakeTrack:
+    ;; Takes track A, and finds its map in the VTOC.
+    ;; Also: GS5 (DOS33, DOS31)
+    TakeTrack:
     sta VtocBuffer::LastAllocatedTrack
     sta FileControlBlock::ReservedTrack
 
@@ -267,10 +267,10 @@ TakeTrack:
     ldx #FREE_MAP_BYTES_PER_TRACK
     clc
 
-;; Moves the track's map into <FileControlBlock::ReservedMap>, clearing it in the VTOC; the carry ends set if any
-;; sector was free.
-;; Also: GS6 (DOS33, DOS31)
-MoveMap:
+    ;; Moves the track's map into <FileControlBlock::ReservedMap>, clearing it in the VTOC; the carry ends set if any
+    ;; sector was free.
+    ;; Also: GS6 (DOS33, DOS31)
+    MoveMap:
     lda VtocBuffer::FreeSectors + FREE_MAP_BYTES_PER_TRACK - 1,y
     sta FileControlBlock::ReservedMap - 1,x
     beq NextMapByte
@@ -278,9 +278,9 @@ MoveMap:
     lda #0
     sta VtocBuffer::FreeSectors + FREE_MAP_BYTES_PER_TRACK - 1,y
 
-;; Steps to the next map byte.
-;; Also: GS7 (DOS33, DOS31)
-NextMapByte:
+    ;; Steps to the next map byte.
+    ;; Also: GS7 (DOS33, DOS31)
+    NextMapByte:
     dey
     dex
     bne MoveMap
@@ -294,9 +294,9 @@ NextMapByte:
     sta FileControlBlock::ReservedSector
     bne NextSector                  ; always
 
-;; Goes on to <DiskFull>, out of a branch's range.
-;; Also: ERR9 (DOS33, DOS31)
-ToDiskFull:
+    ;; Goes on to <DiskFull>, out of a branch's range.
+    ;; Also: ERR9 (DOS33, DOS31)
+    ToDiskFull:
     jmp DiskFull
 .endproc
 
@@ -314,9 +314,9 @@ ToDiskFull:
     bne Release
     rts
 
-;; Merges what is left into the VTOC read from the disk, shifting in zeros, so the sectors handed out stay in use.
-;; Also: FT1 (DOS33, DOS31)
-Release:
+    ;; Merges what is left into the VTOC read from the disk, shifting in zeros, so the sectors handed out stay in use.
+    ;; Also: FT1 (DOS33, DOS31)
+    Release:
     pha
     jsr ReadVtoc
     ldy FileControlBlock::ReservedSector
@@ -345,14 +345,14 @@ Release:
 ;; Also: FRESEC (DOS33, DOS31)
 .proc MergeFreeMap
 
-;; Rotates the map right once: X = 252 to 255 walks the map's four bytes, ending at 0.
-;; Also: FS1 (DOS33, DOS31)
-NextRotation:
+    ;; Rotates the map right once: X = 252 to 255 walks the map's four bytes, ending at 0.
+    ;; Also: FS1 (DOS33, DOS31)
+    NextRotation:
     ldx #256 - FREE_MAP_BYTES_PER_TRACK
 
-;; Rotates a byte of the map.
-;; Also: FS2 (DOS33, DOS31)
-RotateByte:
+    ;; Rotates a byte of the map.
+    ;; Also: FS2 (DOS33, DOS31)
+    RotateByte:
     ror FileControlBlock::ReservedMap - (256 - FREE_MAP_BYTES_PER_TRACK),x
     inx
     bne RotateByte
@@ -367,9 +367,9 @@ RotateByte:
     beq Done
     ldx #FREE_MAP_BYTES_PER_TRACK
 
-;; ORs a byte of the map into the VTOC's, the last first.
-;; Also: FS3 (DOS33, DOS31)
-MergeByte:
+    ;; ORs a byte of the map into the VTOC's, the last first.
+    ;; Also: FS3 (DOS33, DOS31)
+    MergeByte:
     lda FileControlBlock::ReservedMap - 1,x
     ora VtocBuffer::FreeSectors + FREE_MAP_BYTES_PER_TRACK - 1,y
     sta VtocBuffer::FreeSectors + FREE_MAP_BYTES_PER_TRACK - 1,y
@@ -377,9 +377,9 @@ MergeByte:
     dex
     bne MergeByte
 
-;; The return.
-;; Also: FS4 (DOS33, DOS31)
-Done:
+    ;; The return.
+    ;; Also: FS4 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -413,9 +413,9 @@ Done:
     sta FileControlBlock::PositionSector + 1
     ldy #16
 
-;; One step of the multiply: X holds the product's top byte while A tests the multiplier's low bit.
-;; Also: LS1 (DOS33, DOS31)
-MultiplyStep:
+    ;; One step of the multiply: X holds the product's top byte while A tests the multiplier's low bit.
+    ;; Also: LS1 (DOS33, DOS31)
+    MultiplyStep:
     tax
     lda FileControlBlock::PositionByte
     lsr a
@@ -423,9 +423,9 @@ MultiplyStep:
     txa
     bcc Shift                       ; always
 
-;; Adds the record length to the top half.
-;; Also: LS1A (DOS33, DOS31)
-AddLength:
+    ;; Adds the record length to the top half.
+    ;; Also: LS1A (DOS33, DOS31)
+    AddLength:
     clc
     lda FileControlBlock::PositionSector + 1
     adc FileControlBlock::RecordLength
@@ -433,9 +433,9 @@ AddLength:
     txa
     adc FileControlBlock::RecordLength + 1
 
-;; Shifts the 32 bits right.
-;; Also: LS2 (DOS33, DOS31)
-Shift:
+    ;; Shifts the 32 bits right.
+    ;; Also: LS2 (DOS33, DOS31)
+    Shift:
     ror a
     ror FileControlBlock::PositionSector + 1
     ror FileControlBlock::PositionSector
@@ -444,9 +444,9 @@ Shift:
     bne MultiplyStep
 
     ; Add the byte offset: before the 1982 revision, with the carry the last shift left.
-.if REVISION_B
+    .if REVISION_B
     clc
-.endif
+    .endif
     lda DosFileParameters::ByteOffset
     sta FileControlBlock::PositionRecordByte
     adc FileControlBlock::PositionByte
@@ -455,21 +455,21 @@ Shift:
     sta FileControlBlock::PositionRecordByte + 1
     adc FileControlBlock::PositionSector
     sta FileControlBlock::PositionSector
-.if REVISION_B
+    .if REVISION_B
     bcc Done
     inc FileControlBlock::PositionSector + 1
 
-;; The return.
-;; Also: DONTINC (DOS33)
-Done:
+    ;; The return.
+    ;; Also: DONTINC (DOS33)
+    Done:
     rts
     .res 2, $00
-.else
+    .else
     lda #0
     adc FileControlBlock::PositionSector + 1
     sta FileControlBlock::PositionSector + 1
     rts
-.endif
+    .endif
 .endproc
 
 ; The exits. Each error exit loads a return code, an ERROR_ code, and goes to Fail; the command interpreter prints

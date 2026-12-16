@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
-    conflictQuestion, contextWords, form, hasTapeKeys, iconName, iconNames, iconSvg, lossless, lossyQuestion, mark, readOnlyQuestion,
+    conflictQuestion, contextWords, form, hasTapeKeys, iconName, iconNames, iconSvg, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion,
     savedMessage, summary, tooltipLines, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
@@ -82,6 +82,7 @@ test("the tooltip names the image, whether the disk changed, when the image chan
     assert.equal(tooltipLines(drive(false, { stale: true, current: null }), now)[1], "Not changed by the machine; its image is gone");
     assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).includes("Read-only file: Save As saves the disk under another name"));
     assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).includes("In Retrocore's cache: Save As saves the disk under another name"));
+    assert.ok(tooltipLines(drive(false, { readOnly: "library" }), now).includes("In a read-only library: Save As saves the disk somewhere else"));
     assert.ok(tooltipLines(drive(false, {}, true), now).includes("Locked: the machine cannot write it"));
 });
 
@@ -264,6 +265,9 @@ test("the questions a save asks say what is off and offer the way out the plan d
     const cached = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "cache");
     assert.equal(cached.message, "master.dsk is in Retrocore's cache");
     assert.deepEqual(cached.buttons, ["Save As..."], "the cache keeps the SDK's boot media as they came");
+    const library = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "library");
+    assert.equal(library.message, "master.dsk is in a read-only library");
+    assert.deepEqual(library.buttons, ["Save As..."], "nothing is written into a read-only library");
     assert.equal(readOnlyQuestion(undefined, "Drive 1", undefined, "noImage").message, "The disk in Drive 1 has no image of its own");
 
     assert.equal(savedMessage("work.woz", "Drive 1", true), "$(check) Saved work.woz from Drive 1; the version it replaced is kept");
@@ -323,7 +327,7 @@ test("what a disk changed reads as the image's units, in the tooltip, the eject 
     assert.deepEqual(unsavedDisks([drive(true, { kind: "built", saves: false })], true), { kept: [], lost: ["work.woz"] },
         "a disk the launch built is built again, not kept");
     assert.deepEqual(unsavedDisks([{ ...drive(true), operations: ["writeProtect", "save"] }], true), { kept: [], lost: ["work.woz"] },
-        "a disk only the launch puts in, as slot 7's, cannot go back");
+        "a disk in a drive that takes no inserts cannot go back");
     assert.deepEqual(unsavedDisks([{ ...drive(false), ejected: [ejected(path.resolve(path.sep, "a.2mg"), true), ejected("b.2mg", false)] }]),
         { kept: [], lost: ["a.2mg"] });
     assert.deepEqual(unsavedDisks([{ ...drive(true), operations: ["insert", "eject"] }]), { kept: [], lost: [] },
@@ -385,4 +389,33 @@ test("a printer says its file and what it wrote, or what it holds for one, and a
     assert.equal(summary(failed), "listing.txt · 0 bytes written · 2 bytes held");
     assert.equal(tooltipLines(failed)[1], "⚠ The file could not be written (disk full).");
     assert.equal(mark(failed), "unwritable");
+});
+
+test("a serial port the host sends into offers Send File... while running, and says what waits or why it cannot", () => {
+    const port = (input: { pending: number; refusal: string | null }): Device => ({
+        id: "rs232", kind: "serialPort", name: "RS-232 Pak", description: "Deluxe RS-232 Program Pak", controller: "6551 ACIA",
+        formats: [], saveFormats: ["txt", "bin"], operations: ["record", "eject", "send"], tracks: 0, sides: 0,
+        media: null, activity: "idle", output: { held: 0, written: 0 }, input
+    });
+    const ready = port({ pending: 0, refusal: null });
+    assert.deepEqual(contextWords(ready, true), ["device", "empty", "record", "send", "terminal"]);
+    assert.deepEqual(contextWords(ready, false), ["device", "empty"], "off, nothing receives it");
+    assert.equal(summary(ready), "no file");
+
+    const sending = port({ pending: 1234, refusal: null });
+    assert.deepEqual(contextWords(sending, true), ["device", "empty", "record", "send", "stopSending", "terminal"]);
+    assert.equal(summary(sending), "no file · sending 1,234 characters");
+    assert.equal(tooltipLines(sending).at(-1), "Sending: 1,234 characters waiting");
+    assert.equal(summary(port({ pending: 1, refusal: null })), "no file · sending 1 character");
+
+    const refusing = port({ pending: 0, refusal: "The serial I/O port has a printer's cable." });
+    assert.deepEqual(contextWords(refusing, true), ["device", "empty", "record", "terminal"], "its terminal still shows what it sends");
+    assert.equal(tooltipLines(refusing).at(-1), "Takes nothing from the host: The serial I/O port has a printer's cable.");
+});
+
+test("Send File... offers text first for a text file's extension, and bytes first for any other", () => {
+    assert.equal(looksLikeText("listing.TXT"), true);
+    assert.equal(looksLikeText(path.join("progs", "hello.bas")), true);
+    assert.equal(looksLikeText("game.bin"), false);
+    assert.equal(looksLikeText("README"), false);
 });

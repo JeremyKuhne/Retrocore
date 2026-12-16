@@ -24,7 +24,7 @@ DESTROY_COUNT = 1
 ;; `RENAME`'s parameter count.
 RENAME_COUNT = 2
 
-;; GET_FILE_INFO's and SET_FILE_INFO's parameter count.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s parameter count.
 FILE_INFO_COUNT = 3
 
 ;; `OPEN`'s parameter count.
@@ -45,7 +45,7 @@ CLOSE_COUNT = 1
 ;; `FLUSH`'s parameter count.
 FLUSH_COUNT = 1
 
-;; SET_MARK's and SET_EOF's parameter count.
+;; `SET_MARK`'s and `SET_EOF`'s parameter count.
 SET_MARK_COUNT = 3
 
 ;; GET_MARK's parameter count.
@@ -147,7 +147,7 @@ SOS_JOYSTICK = $64
     KEY .byte                               ;; the attention key
 .endstruct
 
-;; GET_FILE_INFO's and SET_FILE_INFO's parameters.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s parameters.
 .struct FileInfoList
     COUNT .byte                             ;; <SosCalls::FILE_INFO_COUNT>
     PATHNAME .word                          ;; the pathname's address, its length first
@@ -170,7 +170,7 @@ SOS_JOYSTICK = $64
     NEW_PATHNAME .word                      ;; the new pathname's address
 .endstruct
 
-;; SET_MARK's and SET_EOF's parameters.
+;; `SET_MARK`'s and `SET_EOF`'s parameters.
 .struct MarkList
     COUNT .byte                             ;; <SosCalls::SET_MARK_COUNT>
     REFERENCE .byte                         ;; the file's reference number
@@ -223,7 +223,7 @@ SOS_JOYSTICK = $64
     EOF .dword                              ;; the end of file
 .endstruct
 
-;; GET_FILE_INFO's and SET_FILE_INFO's information list, as far as BASIC keeps it.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s information list, as far as BASIC keeps it.
 .struct FileInformation
     ACCESS .byte                            ;; the access bits
     FILE_TYPE .byte                         ;; the file type
@@ -602,8 +602,8 @@ CursorLine:
     beq ExecFailed
     jmp Files::ReadTextLine::ReadFailed     ; GET#'s: ON EOF# may take it
 
-;; Closes the `EXEC` file, and reads the key from the console.
-ExecFailed:
+    ;; Closes the `EXEC` file, and reads the key from the console.
+    ExecFailed:
     jsr Files::CloseExecFile
     ldx LineParameters+SosCalls::ReadList::REFERENCE
     stx KeyReference
@@ -648,15 +648,15 @@ ExecFailed:
 .proc Call
     brk
 
-;; The call number the BRK makes, which <SosCalls::SetUp> sets.
-;; Also: SCN (BB13)
-Number:
+    ;; The call number the BRK makes, which <SosCalls::SetUp> sets.
+    ;; Also: SCN (BB13)
+    Number:
     .byte 0
     .word Parameters
 
-;; Returns.
-;; Also: SOSRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: SOSRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -815,7 +815,7 @@ NewFileEnd:
 .assert NewFileStorageType = NewFileOptions + FileOptions::STORAGE_TYPE, "NewFileStorageType is CREATE's storage type."
 .assert NewFileEnd = NewFileOptions + FileOptions::EOF, "NewFileEnd is CREATE's end of file."
 
-;; GET_FILE_INFO's and SET_FILE_INFO's information list, a <SosCalls::FileInformation>: the access bits first.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s information list, a <SosCalls::FileInformation>: the access bits first.
 ;; Also: FATRB (BB13)
 FileAccess:
     .byte 0
@@ -863,7 +863,7 @@ OpenAccess:
 ;; The bytes of the information list <SosCalls::HelloInformation> asks for.
 HELLO_INFORMATION_LENGTH = 3
 
-;; GET_FILE_INFO's parameter list for `HELLO`, which tells <ColdStart> whether there is a program to run.
+;; `GET_FILE_INFO`'s parameter list for `HELLO`, which tells <ColdStart> whether there is a program to run.
 ;; Also: HELF (BB13)
 HelloInformation:
     .byte FILE_INFO_COUNT
@@ -915,9 +915,9 @@ HelloName:
     lda a:ParameterCounts,Y
     sta Parameters
 
-;; Returns.
-;; Also: NOWRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: NOWRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -939,7 +939,7 @@ CALL_RENAME = CALL_DESTROY+1
 ;; Also: SFI (BB13)
 CALL_SET_FILE_INFO = CALL_RENAME+1
 
-;; GET_FILE_INFO's index.
+;; `GET_FILE_INFO`'s index.
 ;; Also: GFI (BB13)
 CALL_GET_FILE_INFO = CALL_SET_FILE_INFO+1
 
@@ -979,7 +979,7 @@ CALL_RELEASE_SEG = CALL_GET_MARK+1
 ;; Also: FND (BB13)
 CALL_FIND_SEG = CALL_RELEASE_SEG+1
 
-;; SET_EOF's index.
+;; `SET_EOF`'s index.
 ;; Also: STE (BB13)
 CALL_SET_EOF = CALL_FIND_SEG+1
 
@@ -1071,18 +1071,18 @@ PATHNAME_LIMIT = 80
     beq Done
     iny
 
-;; Steps back to the last slash.
-;; Also: PRGLP (BB13)
-FindSlash:
+    ;; Steps back to the last slash.
+    ;; Also: PRGLP (BB13)
+    FindSlash:
     dey
     lda ProgramPath,Y
     cmp #'/'
     bne FindSlash
     sty ProgramPath
 
-;; Returns.
-;; Also: PRGRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: PRGRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -1105,8 +1105,8 @@ Done:
     beq SetProgramPrefix                    ; no RUN or CHAIN: ProgramPath stands
     jsr TakeFromName
 
-;; Points the call at <ProgramPath>.
-SetProgramPrefix:
+    ;; Points the call at <ProgramPath>.
+    SetProgramPrefix:
     lda #<(ProgramPath)
     sta a:Pathname
     lda #>(ProgramPath)
@@ -1124,9 +1124,9 @@ SetProgramPrefix:
     .word Parameters
     beq StripFileName::Done
 
-;; Ends the statement with the prefix call's error.
-;; Also: MPERR (BB13)
-Failed:
+    ;; Ends the statement with the prefix call's error.
+    ;; Also: MPERR (BB13)
+    Failed:
     jmp ReportSosError
 .endproc
 
@@ -1139,8 +1139,8 @@ Failed:
     bne Set::Failed
     ldy CatalogBuffer+1                     ; the prefix's length
 
-;; Copies the prefix, with its length, last byte first.
-CopyPrefix:
+    ;; Copies the prefix, with its length, last byte first.
+    CopyPrefix:
     lda CatalogBuffer+1,Y
     sta SosPrefix,Y
     dey
@@ -1158,22 +1158,22 @@ CopyPrefix:
     cmp #'/'                                ; a volume name
     bne Taken
 
-;; Copies the full pathname in <NameBuffer> into <ProgramPath> and strips its file name.
-;; Also: FILPROG2 (BB13)
-CopyPathname:
+    ;; Copies the full pathname in <NameBuffer> into <ProgramPath> and strips its file name.
+    ;; Also: FILPROG2 (BB13)
+    CopyPathname:
     ldy NameBuffer
 
-;; Copies a byte of the pathname, last first.
-CopyByte:
+    ;; Copies a byte of the pathname, last first.
+    CopyByte:
     lda NameBuffer,Y
     sta ProgramPath,Y
     dey
     bpl CopyByte
     jsr StripFileName
 
-;; Clears <ProgramLoading>: the prefix is taken.
-;; Also: FILPROG1 (BB13)
-Taken:
+    ;; Clears <ProgramLoading>: the prefix is taken.
+    ;; Also: FILPROG1 (BB13)
+    Taken:
     lda #0
     sta ProgramLoading
     rts
@@ -1185,8 +1185,8 @@ Taken:
 .proc CopySosToProgram
     ldy SosPrefix
 
-;; Copies a byte, last first.
-CopyByte:
+    ;; Copies a byte, last first.
+    CopyByte:
     lda SosPrefix,Y
     sta ProgramPath,Y
     dey

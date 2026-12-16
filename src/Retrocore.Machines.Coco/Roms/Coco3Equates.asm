@@ -312,13 +312,13 @@ TK_CMP = $F6                        ;; CMP
 TK_RGB = $F7                        ;; RGB
 TK_ATTR = $F8                       ;; ATTR
 
-; Function tokens: $FF, then Super Extended BASIC's functions follow Disk BASIC's, from $A8, in the order of
-; <FUNDIC20>.
-TK_LPEEK = $A8                      ;; LPEEK
-TK_BUTTON = $A9                     ;; BUTTON
-TK_HPOINT = $AA                     ;; HPOINT
-TK_ERNO = $AB                       ;; ERNO
-TK_ERLIN = $AC                      ;; ERLIN
+; Function tokens: $FF, then Super Extended BASIC's functions, from $A9, in the order of <FUNDIC20>, as
+; <CRUNCH20> starts them at $29: after Disk BASIC's last, $A7, leaving $A8 empty.
+TK_LPEEK = $A9                      ;; LPEEK
+TK_BUTTON = $AA                     ;; BUTTON
+TK_HPOINT = $AB                     ;; HPOINT
+TK_ERNO = $AC                       ;; ERNO
+TK_ERLIN = $AD                      ;; ERLIN
 
 ; Error codes: Super Extended BASIC's follow Disk BASIC's, twice the error's number.
 ERR_HR = 76                         ;; HR: a hi-res graphics command with no HSCREEN

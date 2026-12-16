@@ -1,9 +1,9 @@
 ; retrocore: style=strict
-;; The diskbasic environment: a Color Computer program on an RS-DOS disk, which Disk BASIC's LOADM loads
+;; The diskbasic environment: a Color Computer program on an RS-DOS disk, loaded by `LOADM`
 ;;
 ;; A project includes it as <environment.inc>. The build writes the program as a machine-language file, .BIN, under
 ;; the project's name in capitals cut to eight, on a disk with the target's files: one block of its bytes from its load
-;; address, $2700, and its entry as the address <EXEC> starts. LOADM loads it above Disk BASIC's workspace, Extended
+;; address, $2700, and its entry as the address <EXEC> starts. `LOADM` loads it above Disk BASIC's workspace, Extended
 ;; BASIC's graphics pages, which Disk BASIC moves up to $0E00-$25FF, and BASIC's empty program at $2601; <EXEC> jumps to
 ;; its entry with BASIC's stack below its string space at the top of RAM, its return to BASIC on top. The program has
 ;; Color BASIC's calls, which the Color Computer's <machine.inc> names, and goes back to BASIC's OK prompt with RTS.

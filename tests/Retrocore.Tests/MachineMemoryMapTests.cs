@@ -58,7 +58,7 @@ public class MachineMemoryMapTests
         Kinds(new AtariMachine(new AtariRoms(new byte[AtariRoms.Size]))).Should().Equal(
             ("Ram", MemoryKind.Ram), ("RightCartridge", MemoryKind.Rom), ("LeftCartridge", MemoryKind.Rom),
             ("Io", MemoryKind.Io), ("FloatingPoint", MemoryKind.Rom), ("OperatingSystem", MemoryKind.Rom),
-            ("Empty", MemoryKind.None));
+            ("None", MemoryKind.None));
 
         Kinds(new Trs80Model100Machine(new Trs80Model100Configuration(), new Trs80Model100Roms(new byte[Trs80Model100Roms.RomSize]))).Should().Equal(
             ("None", MemoryKind.None), ("Rom", MemoryKind.Rom), ("OptionRom", MemoryKind.Rom), ("Ram", MemoryKind.Ram));

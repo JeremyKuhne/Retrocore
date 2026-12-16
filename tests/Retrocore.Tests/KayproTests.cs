@@ -4,7 +4,7 @@
 
 using System.Security.Cryptography;
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
@@ -62,6 +62,28 @@ public sealed class KayproTests
         if (!File.Exists(disk)) { return; }
         byte[] file = MbasicOracleTests.ReadFile(disk, "MBASIC.COM");
         result.Sections[0].Bytes.Span.CommonPrefixLength(file).Should().Be(file.Length);
+    }
+
+    /// <summary>
+    ///  The debugger's MBASIC hooks keep Microsoft's names after the interpreter and the statements are renamed.
+    /// </summary>
+    [TestMethod]
+    public void MbasicDebugHooksKeepMicrosoftNames()
+    {
+        AssemblyResult result = KayproSdkModules.AssembleMbasic(Path.Join(Inputs, KayproSdkModules.MbasicSource));
+        IReadOnlyDictionary<string, long> names = result.SymbolsWithHistoricalNames;
+        names["NEWSTT"].Should().Be(result.Symbols["NextStatement"]);
+        names["GONE"].Should().Be(result.Symbols["ExecuteStatement"]);
+        names["READY"].Should().Be(result.Symbols["ReadyForCommand"]);
+        names["ERROR"].Should().Be(result.Symbols["ReportError"]);
+        names["ST_RUN"].Should().Be(result.Symbols["RunStatement"]);
+        BasicRom.From(
+            names,
+            "READY",
+            run: "ST_RUN",
+            resume: "ST_CONT",
+            [("CONSTP", "STOP"), ("STPEND", "STOP"), ("ENDCON", "ENDCON")])
+            .Should().NotBeNull();
     }
 
     /// <summary>

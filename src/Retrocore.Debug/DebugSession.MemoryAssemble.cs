@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -22,7 +23,7 @@ internal sealed partial class DebugSession
         [with(StringComparer.OrdinalIgnoreCase), "NZ", "Z", "NC", "C", "PO", "PE", "P", "M"];
 
     /// <summary>
-    ///  Answers retro/memory/assemble: the bytes of one line assembled at an address of a memory view's space,
+    ///  Answers retro/memory/assemble: the bytes of one line assembled at an address of a memory view's window,
     ///  without writing them.
     /// </summary>
     /// <remarks>
@@ -35,12 +36,14 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryAssemble(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int address = args.Int("address") ?? throw new ArgumentException("address is required.");
-        if (address is < 0 or > 0xFFFF)
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int offset = args.Int("address") ?? throw new ArgumentException("address is required.");
+        if (offset is < 0 or >= ViewSize)
         {
-            throw new ArgumentOutOfRangeException(nameof(args), "The address is in $0000-$FFFF.");
+            throw new ArgumentOutOfRangeException(nameof(args), "The address is in $0000-$FFFF of its window.");
         }
+
+        int address = (int)origin + offset;
 
         string line = Required(args, "line").Trim();
         if (line.Length == 0) { throw new ArgumentException("Type an instruction, such as NOP."); }
@@ -49,7 +52,7 @@ internal sealed partial class DebugSession
         byte[] bytes = AssembleLine(set, address, line, memory, HintSpace(bank));
         byte[] nop = AssembleLine(set, address, "NOP", memory, HintSpace(bank));
         string? text = null;
-        if (Disassembler.TryDecode(bytes, (ushort)address, set, out DisassembledInstruction instruction) && instruction.Size == bytes.Length)
+        if (Disassembler.TryDecode(bytes, (uint)address, set, out DisassembledInstruction instruction) && instruction.Size == bytes.Length)
         {
             // Its operand by name, as the listing gives it.
             (_, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
@@ -197,7 +200,7 @@ internal sealed partial class DebugSession
         // it fits at $FFFF; more than one operand is no equate.
         string name = "__RETROCOREVALUE";
         while (text.Contains(name, StringComparison.Ordinal) || symbols.ContainsKey(name)) { name += "_"; }
-        AssemblyOptions options = new(set.Name, address, Math.Min(AssembleMaximum, 0x10000 - address))
+        AssemblyOptions options = new(set.Name, address, (int)Math.Min(AssembleMaximum, set.AddressMask + 1L - address))
         {
             PredefinedSymbols = symbols
         };
@@ -226,7 +229,7 @@ internal sealed partial class DebugSession
     // Assembles a line's text at an address with names as constants.
     private static AssemblyResult AssembleText(InstructionSet set, int address, string text, Dictionary<string, long> symbols)
     {
-        AssemblyOptions options = new(set.Name, address, Math.Min(AssembleMaximum, 0x10000 - address))
+        AssemblyOptions options = new(set.Name, address, (int)Math.Min(AssembleMaximum, set.AddressMask + 1L - address))
         {
             PredefinedSymbols = symbols
         };

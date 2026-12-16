@@ -49,11 +49,14 @@ Every ROM the machine runs is an SDK source, maintained by hand and byte-identic
 
 The paged ROMs name the MOS calls they make through `MosEntries.asm`, whose entries inherit the MOS's documentation.
 
-Debugging steps into these sources whether the machine builds its ROMs from them (the default when no dumps are given)
-or loads matching dumps from a directory under MAME's names: `romDirectory`, or `RETROCORE_BBC_ROMS`,
-in the directory itself or its `bbcb`, `bbc_acorn8271` and `saa5050` folders. A ROM the directory lacks is built
-from its source. A blank `romDirectory`, as `${env:RETROCORE_BBC_ROMS}` gives when the variable is not set, names no
-dumps.
+Debugging steps into these sources whether the machine builds its ROMs from them or loads matching dumps under MAME's
+names, which the launch's `roms` chooses as for every machine: `auto` (the default) takes the dumps from
+`romDirectory`, else `RETROCORE_BBC_ROMS`, else the cache's `bbc-roms/extract` when they load from it, and otherwise
+builds the ROMs; `sdk` always builds them; `dumps` refuses the launch without them. The dumps are found in the folder
+itself, its `bbcb` folder, or MAME's `bbc_acorn8271` and `saa5050` folders, and are a whole set: `os12.rom`,
+`basic2.rom`, `saa5050` and, with the disk interface, `dnfs120.rom`. A folder named by `romDirectory` or the variable
+must hold them all; the cache's folder, lacking one, builds them all. A blank `romDirectory`, as
+`${env:RETROCORE_BBC_ROMS}` gives when the variable is not set, names no dumps.
 
 | ROM | File |
 | --- | --- |
@@ -88,8 +91,9 @@ The options are:
 - `diskInterface`: the 8271 and DNFS on the Model B, on by default;
 - `disks`: SSD or DSD images for drives 0 and 1;
 - `cassette` and `fastCassette` (on by default): a `.uef` tape, or a file with an `.inf` file beside it;
-- `romDirectory` and `sdkRoms`: the dumps, and the folder of the ROM sources, such as the repository's, so
-  breakpoints set there bind;
+- `roms`, `romDirectory` and `sdkRoms`: whether the ROMs are the dumps or the SDK's build (`auto`, `sdk` or
+  `dumps`), the dumps' folder, and the folder of the ROM sources, such as the repository's, so breakpoints set there
+  bind;
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at 2 MHz, `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.
@@ -159,7 +163,8 @@ What each test needs:
 
 - **Nothing outside the repository:** the sources' digests and documentation lint, `Crtc6845Tests`,
   `Sn76489Tests`, `AcornTapeTests`, `AcornDiskImageTests`, `BbcBasicDialectTests` (on the ROMs built from the
-  sources), and the DAP script, which runs on the built ROMs when the dumps are missing. These are what CI runs.
+  sources), and the DAP script, which runs its source parts on the built ROMs (`roms` `sdk`) and the rest on the ROMs
+  the debug host chooses. These are what CI runs.
 - **MAME's `bbcb` ROM set** (`RETROCORE_BBC_ROMS`): `BbcMachineTests`, the tape and disk tests that use its machine,
   the source tests that compare with the dumps or run a machine from each build. Without it they are inconclusive,
   not passed.

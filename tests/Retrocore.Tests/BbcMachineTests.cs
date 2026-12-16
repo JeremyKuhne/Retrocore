@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 
 namespace Retrocore.Tests;
@@ -48,7 +49,7 @@ public class BbcMachineTests
     {
         for (int tenth = 0; tenth < 50; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(line => line.StartsWith('>'))) { return screen; }
         }
@@ -64,8 +65,8 @@ public class BbcMachineTests
     internal static void Type(BbcMachine machine, string text)
     {
         foreach (char c in text) { machine.Keyboard.Type((byte)c).Should().BeTrue($"the BBC has a key for {c}"); }
-        while (machine.Keyboard.IsTyping) { machine.Run(TimeSpan.FromSeconds(0.05)); }
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        while (machine.Keyboard.IsTyping) { machine.RunFor(TimeSpan.FromSeconds(0.05)); }
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     /// <summary>
@@ -119,7 +120,7 @@ public class BbcMachineTests
 
         machine.Keyboard.Press(BbcKey.Control);
         machine.PressBreak();
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Release(BbcKey.Control);
         string[] screen = RunToPrompt(machine);
         string text = string.Join('\n', screen);
@@ -140,7 +141,7 @@ public class BbcMachineTests
         analogue[0] = 0xC000;
         analogue[1] = 0x2000;
         analogue.Buttons = 1;
-        machine.Run(TimeSpan.FromSeconds(0.2));
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
         Type(machine, "PRINT ADVAL(1) DIV 256;\",\";ADVAL(2) DIV 256;\",\";ADVAL(0) AND 3\r");
         machine.ReadTextScreen().Should().Contain(line => line.Trim() == "192,32,1");
     }
@@ -214,12 +215,12 @@ public class BbcMachineTests
         BbcMachine machine = Machine();
         RunToPrompt(machine);
         Type(machine, "MODE 2:GCOL 0,129:CLG\r");
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         CountColour(machine.Video.RenderBitmap(), 0xFF, 0, 0).Should().BeGreaterThan(100_000, "mode 2's red background");
 
         Type(machine, "MODE 7\r");
         Type(machine, "PRINT CHR$(130);\"GREEN\";CHR$(132);\"BLUE\"\r");
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         byte[] frame = machine.Video.RenderBitmap();
         CountColour(frame, 0, 0xFF, 0).Should().BeGreaterThan(100, "green teletext");
         CountColour(frame, 0, 0, 0xFF).Should().BeGreaterThan(100, "blue teletext");
@@ -235,7 +236,7 @@ public class BbcMachineTests
         BbcMachine machine = Machine();
         RunToPrompt(machine);
         Type(machine, "MODE 1:VDU 23,1,0;0;0;0;:PRINT \"HELLO WORLD\"\r");
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         byte[] drawn = new byte[machine.Video.Width * machine.Video.Height * 4];
         machine.Video.Render(drawn, scanned: false);
         CountColour(drawn, 0xFF, 0xFF, 0xFF).Should().Be(CountColour(machine.Video.RenderBitmap(), 0xFF, 0xFF, 0xFF));
@@ -252,10 +253,10 @@ public class BbcMachineTests
         BbcMachine machine = Machine();
         RunToPrompt(machine);
         Type(machine, "CLS:PRINT \"HELLO\"\r");
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         int before = LeftmostLit(machine.Video.RenderBitmap());
         Type(machine, "VDU 23,1,0;0;0;0;\r");
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         LeftmostLit(machine.Video.RenderBitmap()).Should().Be(before);
     }
 
@@ -314,7 +315,7 @@ public class BbcMachineTests
         int controls = bus.Read(0xFE4C) & 0x1F;
         bus.Write(0xFE4C, (byte)(controls | 0xE0));         // CB2 held high: no edge yet
         int before = LightPen();
-        machine.Run(TimeSpan.FromMilliseconds(3));
+        machine.RunFor(TimeSpan.FromMilliseconds(3));
         bus.Write(0xFE4C, (byte)(controls | 0xE0));         // still high: no edge, nothing latched
         LightPen().Should().Be(before);
 
@@ -405,7 +406,7 @@ public class BbcMachineTests
         Type(machine, $"VDU 23,0,10,&12;0;0;0;:*FX154,{control}\r");
         RunToPrompt(machine);
         Type(machine, "CLS:PRINT\"BB\";:VDU 31,1,0:REPEAT UNTIL FALSE\r");
-        machine.Run(TimeSpan.FromSeconds(0.2));
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
         byte[] frame = machine.Video.RenderBitmap();
 
         int width = BbcVideo.FrameWidth;
@@ -498,7 +499,7 @@ public class BbcMachineTests
         PeakAudioSink sink = new();
         machine.Audio.Sink = sink;
         Type(machine, "ENVELOPE 1,1,0,0,0,0,0,0,126,0,0,-126,126,126:SOUND 1,1,101,40\r");
-        machine.Run(TimeSpan.FromSeconds(0.2));
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
         machine.Audio.Flush();
 
         // Pitch 101 is the C above middle C, a period of about 239 (4 MHz / 32 / 523 Hz).

@@ -14,10 +14,13 @@ import { testBasicThread } from "./basicThread";
 import { testBasicVariables } from "./basicVariables";
 import { testAppleSoftLaunch, testBasicLaunch } from "./basicLaunch";
 import { testMachineMenu } from "./machineMenu";
+import { testTwoMachines } from "./twoMachines";
 import { testOffMachine } from "./offMachine";
-import { testFavorites } from "./favorites";
+import { testMachineFiles } from "./machineFiles";
+import { testSharedSettings } from "./sharedSettings";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
+import { testSerialTerminal } from "./serialTerminalView";
 import type { BreakpointHits } from "../breakpoints";
 import type { HardwareRow } from "../hardware";
 import { openMemory, type MemoryBank } from "../memory";
@@ -52,14 +55,15 @@ export async function run(): Promise<void> {
     if (process.env.RETROCORE_TEST_LANGUAGE_ONLY === "1") return;
     await testMachineMenu(workspace);
     await testOffMachine(workspace);
-    await testFavorites(workspace);
+    await testMachineFiles();
+    await testSharedSettings();
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
+    await testSerialTerminal(workspace);
     await testMemorySubscriptions(workspace);
     await testMemoryRestart(workspace);
     await testProjectLaunch(workspace);
     await testTargetDimming(workspace);
-    const romDirectory = process.env.RETROCORE_IIE_ROMS;
     const root = workspace.uri.fsPath;
     const stops: { reason: string }[] = [];
     const waiters: ((reason: string) => void)[] = [];
@@ -94,7 +98,7 @@ export async function run(): Promise<void> {
         vscode.debug.addBreakpoints([breakpoint]);
         assert.equal(await vscode.debug.startDebugging(workspace, {
             type: "retrocore", request: "launch", name: "M1 integration",
-            machine: "apple2", ...(romDirectory === undefined ? {} : { romDirectory }), stopOnEntry: true, model: "iie-enhanced",
+            machine: "apple2", stopOnEntry: true, model: "iie-enhanced",
             tapeSpeed: "normal", diskSpeed: "normal",
             debugHost: path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll"),
             program: path.join(root, "artifacts", "iie-sample", "main.bin"),
@@ -379,7 +383,7 @@ export async function run(): Promise<void> {
 
         // A labeled BASIC file launched and debugged in place.
         await testBasicLaunch(root, stop);
-        await testAppleSoftLaunch(root, romDirectory, stop);
+        await testAppleSoftLaunch(root, stop);
         console.log("Isolated VS Code passed: a labeled Level II file and an AppleSoft file launch, stop on their first statements and debug in their own lines.");
 
         // The SoftCard sample: a Z80 source on a II Plus stops at its entry on the SoftCard Z80 thread, and a source
@@ -425,6 +429,9 @@ export async function run(): Promise<void> {
         tracker.dispose();
         await vscode.debug.stopDebugging();
     }
+
+    // Last, as the machine a session starts last becomes the off machine, which the earlier tests rely on.
+    await testTwoMachines(workspace);
 }
 
 /**

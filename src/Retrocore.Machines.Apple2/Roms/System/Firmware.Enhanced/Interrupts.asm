@@ -167,22 +167,22 @@ READ_NEXT_COUNT = $35
 ;; In: A = the interrupted program's A, the stack as the interrupt left it
 ;; Also: IRQ (IIETRM85), IRQHANDLER (UNKN)
 .proc HandleInterrupt
-.assert * = $C3FA, "HandleInterrupt must stay at $C3FA, where the IRQ vector points."
+    .assert * = $C3FA, "HandleInterrupt must stay at $C3FA, where the IRQ vector points."
     bit InternalCxRomState
     sta InternalCxRomOn
 
-;; The code goes on here in the internal ROM. The carry keeps whether it was in already.
-;; Also: NEWIRQ (IIETRM85)
-InternalRom:
-.assert * = $C400, "HandleInterrupt must go on at $C400, the internal ROM's first byte after slot 3's page."
+    ;; The code goes on here in the internal ROM. The carry keeps whether it was in already.
+    ;; Also: NEWIRQ (IIETRM85)
+    InternalRom:
+    .assert * = $C400, "HandleInterrupt must go on at $C400, the internal ROM's first byte after slot 3's page."
     cld
     sec
     bmi SaveXY
     clc
 
-;; Pushes A three times and saves X and Y, then takes the break bit from the pushed status into Y.
-;; Also: IRQINTCX (IIETRM85)
-SaveXY:
+    ;; Pushes A three times and saves X and Y, then takes the break bit from the pushed status into Y.
+    ;; Also: IRQINTCX (IIETRM85)
+    SaveXY:
     pha
     pha
     pha
@@ -207,26 +207,26 @@ SaveXY:
     lda #STATE_PAGE2 >> 1
     sta Page2Off
 
-;; Shifts in the carry, the internal ROM's bit; then RAMRD: main memory read.
-;; Also: IRQ2 (IIETRM85)
-AuxRead:
+    ;; Shifts in the carry, the internal ROM's bit; then RAMRD: main memory read.
+    ;; Also: IRQ2 (IIETRM85)
+    AuxRead:
     rol a
     bit AuxReadState
     bpl AuxWrite
     sta AuxReadOff
     ora #STATE_AUX_READ
 
-;; RAMWRT: main memory written.
-;; Also: IRQ3 (IIETRM85)
-AuxWrite:
+    ;; RAMWRT: main memory written.
+    ;; Also: IRQ3 (IIETRM85)
+    AuxWrite:
     bit AuxWriteState
     bpl LanguageCard
     sta AuxWriteOff
     ora #STATE_AUX_WRITE
 
-;; The language card's RAM read, and which bank.
-;; Also: IRQ4 (IIETRM85), IRQ5 (IIETRM85)
-LanguageCard:
+    ;; The language card's RAM read, and which bank.
+    ;; Also: IRQ4 (IIETRM85), IRQ5 (IIETRM85)
+    LanguageCard:
     bit LanguageCardRamState
     bpl AuxZeroPage
     ora #STATE_LANGUAGE_CARD_BANK1
@@ -234,14 +234,14 @@ LanguageCard:
     bpl SelectRom
     eor #STATE_LANGUAGE_CARD_BANK1 ^ STATE_LANGUAGE_CARD_BANK2
 
-;; Selects the ROM for reading. A store leaves the RAM's write enabling as it was (Apple's listing).
-;; Also: IRQ6 (IIETRM85)
-SelectRom:
+    ;; Selects the ROM for reading. A store leaves the RAM's write enabling as it was (Apple's listing).
+    ;; Also: IRQ6 (IIETRM85)
+    SelectRom:
     sta LanguageCardRomWriteBank2
 
-;; ALTZP: the main zero page and stack, keeping the auxiliary stack pointer.
-;; Also: IRQ7 (IIETRM85)
-AuxZeroPage:
+    ;; ALTZP: the main zero page and stack, keeping the auxiliary stack pointer.
+    ;; Also: IRQ7 (IIETRM85)
+    AuxZeroPage:
     bit AuxZeroPageState
     bpl BreakOrIrq
     tsx
@@ -251,9 +251,9 @@ AuxZeroPage:
     sta AuxZeroPageOff
     ora #STATE_AUX_ZERO_PAGE
 
-;; A BRK: the state in <Address5>, the registers back, and the Monitor's break handling.
-;; Also: IRQ8 (IIETRM85)
-BreakOrIrq:
+    ;; A BRK: the state in <Address5>, the registers back, and the Monitor's break handling.
+    ;; Also: IRQ8 (IIETRM85)
+    BreakOrIrq:
     dey
     bmi CallUser
     sta Address5
@@ -266,10 +266,10 @@ BreakOrIrq:
     pla
     jmp BreakFromFirmware
 
-;; An IRQ: the state and the slot whose $C800 ROM was in, then a frame for the user's rti, which returns to
-;; <InterruptReturn>.
-;; Also: IRQCALL (UNKN), IRQ9 (IIETRM85)
-CallUser:
+    ;; An IRQ: the state and the slot whose $C800 ROM was in, then a frame for the user's rti, which returns to
+    ;; <InterruptReturn>.
+    ;; Also: IRQCALL (UNKN), IRQ9 (IIETRM85)
+    CallUser:
     pha
     lda ExpansionRomSlot
     pha
@@ -294,7 +294,7 @@ CallUser:
 ;; address into it, pulls X and A and returns there.
 ;; Also: IRQRESTORE (UNKN), IRQFIX (IIETRM85)
 .proc RestoreInterruptedState
-.assert * = $C47C, "RestoreInterruptedState must stay at $C47C."
+    .assert * = $C47C, "RestoreInterruptedState must stay at $C47C."
     lda LanguageCardRomWriteBank2
     pla
     bpl Switches
@@ -304,30 +304,30 @@ CallUser:
     ldx AuxStackPointer
     txs
 
-;; The switches, from bit 6 down.
-;; Also: IRQDN1 (IIETRM85)
-Switches:
+    ;; The switches, from bit 6 down.
+    ;; Also: IRQDN1 (IIETRM85)
+    Switches:
     ldy #STATE_SWITCH_BITS
 
-;; Touches the switch for a set bit, which is in the negative flag.
-;; Also: IRQDN2 (IIETRM85)
-NextBit:
+    ;; Touches the switch for a set bit, which is in the negative flag.
+    ;; Also: IRQDN2 (IIETRM85)
+    NextBit:
     bpl CountBit
     ldx InterruptSwitches,y
     inc Keyboard,x
 
-;; The next bit, until all six are done or none is left.
-;; Also: IRQDN3 (IIETRM85)
-CountBit:
+    ;; The next bit, until all six are done or none is left.
+    ;; Also: IRQDN3 (IIETRM85)
+    CountBit:
     dey
     bmi BuildReturn
     asl a
     bne NextBit
 
-;; Takes the internal ROM's bit into the carry, pulls Y and builds the code below the stack: sta $C006 or, with the
-;; carry, $C007, then rti.
-;; Also: IRQDN4 (IIETRM85)
-BuildReturn:
+    ;; Takes the internal ROM's bit into the carry, pulls Y and builds the code below the stack: sta $C006 or, with the
+    ;; carry, $C007, then rti.
+    ;; Also: IRQDN4 (IIETRM85)
+    BuildReturn:
     asl a
     asl a
     pla
@@ -415,18 +415,18 @@ OperandBytes = SavedOutputY
     beq Back
     ldy CommandPosition
 
-;; No match: the input from before the first character again.
-;; Also: AMOD2 (IIETRM85)
-NoMatch:
+    ;; No match: the input from before the first character again.
+    ;; Also: AMOD2 (IIETRM85)
+    NoMatch:
     clc
 
-;; Also: AMOD4 (IIETRM85)
-Back:
+    ;; Also: AMOD4 (IIETRM85)
+    Back:
     dey
 
-;; Shifts the match into <Format>; at <OPERAND_NUMBER_POSITION>, reads the number.
-;; Also: AMOD3 (IIETRM85)
-ShiftBit:
+    ;; Shifts the match into <Format>; at <OPERAND_NUMBER_POSITION>, reads the number.
+    ;; Also: AMOD3 (IIETRM85)
+    ShiftBit:
     rol Format
     cpx #OPERAND_NUMBER_POSITION
     bne NextMode
@@ -435,14 +435,14 @@ ShiftBit:
     beq StoreCount
     inx
 
-;; Also: AMOD5 (IIETRM85)
-StoreCount:
+    ;; Also: AMOD5 (IIETRM85)
+    StoreCount:
     stx OperandBytes
     ldx #OPERAND_NUMBER_POSITION
     dey
 
-;; Also: AMOD6 (IIETRM85)
-NextMode:
+    ;; Also: AMOD6 (IIETRM85)
+    NextMode:
     stx Address1High
     dex
     bpl ParseOperand
@@ -465,7 +465,7 @@ NextMode:
 ;; Out: carry = set when the shape table does not fit (that return goes astray, as above)
 ;; Also: BASTAPE (UNKN)
 .proc AppleSoftCassette
-.assert * = $C500, "AppleSoftCassette must stay at $C500, where AppleSoft calls it."
+    .assert * = $C500, "AppleSoftCassette must stay at $C500, where AppleSoft calls it."
     bcc ArrayBlock
 
     ; `SHLOAD`: the length, two bytes, into LineNumber.
@@ -494,7 +494,7 @@ NextMode:
     dey
 
     ; A2's high byte; the start's must be above ArraysEnd's.
-StoreEnd:
+    StoreEnd:
     sty Address2High
     sbc LineNumber+1
     cmp ArraysEnd+1
@@ -502,17 +502,17 @@ StoreEnd:
     bne ShapeTable
 
     ; Too long: carry set. The start's low byte is still on the stack, so this return goes astray.
-OutOfMemory:
+    OutOfMemory:
     sec
     rts
 
-;; Lowers HIMEM and <StringsBottom> to the table's start, points <::ShapeTable> and A1 there, and reads the table from
-;; tape.
-;;
-;; The read's checksum is not looked at: it returns carry clear in any case.
-;; In: A = the start's high byte, the stack = its low byte
-;; Also: TAPESHLOAD (UNKN)
-ShapeTable:
+    ;; Lowers HIMEM and <StringsBottom> to the table's start, points <::ShapeTable> and A1 there, and reads the table
+    ;; from tape.
+    ;;
+    ;; The read's checksum is not looked at: it returns carry clear in any case.
+    ;; In: A = the start's high byte, the stack = its low byte
+    ;; Also: TAPESHLOAD (UNKN)
+    ShapeTable:
     sta MemoryTop+1
     sta StringsBottom+1
     sta Address1High
@@ -528,11 +528,11 @@ ShapeTable:
     clc
     rts
 
-;; `STORE` and `RECALL`: A2 = <SourceStart> + <LineNumber>, the array's last byte, and A1 = the start of its data, which
-;; AppleSoft's <FMAPT1> leaves in <DestinationEnd>.
-;; In: carry = clear
-;; Also: TAPEARRAY (UNKN)
-ArrayBlock:
+    ;; `STORE` and `RECALL`: A2 = <SourceStart> + <LineNumber>, the array's last byte, and A1 = the start of its data,
+    ;; which AppleSoft's <FMAPT1> leaves in <DestinationEnd>.
+    ;; In: carry = clear
+    ;; Also: TAPEARRAY (UNKN)
+    ArrayBlock:
     lda SourceStart
     adc LineNumber
     sta Address2
@@ -561,7 +561,7 @@ ArrayBlock:
 ;;   WriteBit = writes one bit
 ;; Also: XHEADER (IIETRM85), TAPEHEADR (UNKN)
 .proc WriteCassetteHeader
-.assert * = $C567, "WriteCassetteHeader must stay at $C567."
+    .assert * = $C567, "WriteCassetteHeader must stay at $C567."
     ; Wait counts X down: 256 half cycles a round.
     ldy #HEADER_DELAY
     jsr Wait
@@ -574,11 +574,11 @@ ArrayBlock:
     ; The sync bit: a 0 with a shorter first half.
     ldy #SYNC_DELAY
 
-;; Writes a bit as two half cycles.
-;; In: carry = the bit, Y = the first half cycle's count
-;; Out: Y = <NEXT_HALF_CYCLE_DELAY>, X = two less, zero = X reached 0
-;; Keeps: A, carry
-WriteBit:
+    ;; Writes a bit as two half cycles.
+    ;; In: carry = the bit, Y = the first half cycle's count
+    ;; Out: Y = <NEXT_HALF_CYCLE_DELAY>, X = two less, zero = X reached 0
+    ;; Keeps: A, carry
+    WriteBit:
     jsr Wait
 
     ; The second half: a little longer, for the time this takes.
@@ -586,19 +586,19 @@ WriteBit:
     iny
 
     ; Waits a half cycle, longer for a 1, then toggles the output.
-Wait:
+    Wait:
     dey
     bne Wait
     bcc Toggle
 
     ; A 1 takes longer.
     ldy #ONE_DELAY
-LongHalf:
+    LongHalf:
     dey
     bne LongHalf
 
     ; Toggles the output by reading CassetteOut, and counts the half cycle in X.
-Toggle:
+    Toggle:
     ldy CassetteOut
     ldy #NEXT_HALF_CYCLE_DELAY
     dex
@@ -613,7 +613,7 @@ Toggle:
     ldx #BITS_PER_BYTE
 
     ; Reads a bit and shifts it in.
-NextBit:
+    NextBit:
     pha
     jsr ReadCassetteBit
     pla
@@ -635,16 +635,16 @@ NextBit:
 ;; Also: RDTAPE2BIT (UNKN)
 .proc ReadCassetteBit
 
-;; The tape input's last level, which <Transition> compares the input with: <OperandLength>'s byte.
-LastLevel = OperandLength
+    ;; The tape input's last level, which <Transition> compares the input with: <OperandLength>'s byte.
+    LastLevel = OperandLength
     jsr Transition
     ; Falls into Transition.
 
-;; Waits for the next transition of the cassette input, counting Y down meanwhile.
-;; In: Y = the count so far
-;; Out: Y = the count, carry = set when it is <READ_ONE_THRESHOLD> or above
-;; Keeps: X
-Transition:
+    ;; Waits for the next transition of the cassette input, counting Y down meanwhile.
+    ;; In: Y = the count so far
+    ;; Out: Y = the count, carry = set when it is <READ_ONE_THRESHOLD> or above
+    ;; Keeps: X
+    Transition:
     ; Until the input's level differs from the last one.
     dey
     lda CassetteIn
@@ -666,14 +666,14 @@ Transition:
 ;; Out: X = 0, zero = set
 ;; Also: WRITE2 (IIETRM85), WRITETAPE (UNKN)
 .proc WriteCassetteData
-.assert * = $C5AA, "WriteCassetteData must stay at $C5AA."
+    .assert * = $C5AA, "WriteCassetteData must stay at $C5AA."
     jsr WriteCassetteHeader
 
     ; WriteCassetteHeader leaves A at $FF, where the checksum starts.
     ldy #WRITE_FIRST_COUNT
 
     ; Writes the byte at A1, keeping the checksum on the stack, and steps A1 to the next until it passes A2.
-NextByte:
+    NextByte:
     ldx #0
     eor (Address1,x)
     pha
@@ -689,18 +689,18 @@ NextByte:
     jsr WriteByte
     beq Done
 
-;; Writes the 8 bits of A, high bit first.
-;; In: A = the byte, Y = the count for the first bit
-;; Out: X = 0, zero = set
-WriteByte:
+    ;; Writes the 8 bits of A, high bit first.
+    ;; In: A = the byte, Y = the count for the first bit
+    ;; Out: X = 0, zero = set
+    WriteByte:
     ldx #HALF_CYCLES_PER_BYTE
 
     ; Writes one bit, from the carry.
-NextBit:
+    NextBit:
     asl a
     jsr WriteCassetteHeader::WriteBit
     bne NextBit
-Done:
+    Done:
     rts
 .endproc
 
@@ -715,16 +715,16 @@ Done:
 ;;   WithHeader = lets a header of A's length play, for <AppleSoftCassette::ShapeTable>
 ;; Also: XREAD (IIETRM85), READTAPE (UNKN)
 .proc ReadCassetteData
-.assert * = $C5D1, "ReadCassetteData must stay at $C5D1."
+    .assert * = $C5D1, "ReadCassetteData must stay at $C5D1."
 
-;; The checksum of the bytes read: <PlotMask>'s byte.
-Checksum = PlotMask
+    ;; The checksum of the bytes read: <PlotMask>'s byte.
+    Checksum = PlotMask
     jsr ReadCassetteBit
     lda #READ_HEADER_DELAY
 
-;; Lets the header play for A, then reads.
-;; In: A = the header's length to wait out
-WithHeader:
+    ;; Lets the header play for A, then reads.
+    ;; In: A = the header's length to wait out
+    WithHeader:
     jsr WriteCassetteHeader
 
     ; WriteCassetteHeader leaves A at $FF, where the checksum starts.
@@ -732,7 +732,7 @@ WithHeader:
     jsr ReadCassetteBit
 
     ; Waits out the header's half cycles for the shorter one of the sync bit.
-FindSync:
+    FindSync:
     ldy #READ_SYNC_COUNT
     jsr ReadCassetteBit::Transition
     bcs FindSync
@@ -740,7 +740,7 @@ FindSync:
     ldy #READ_FIRST_COUNT
 
     ; Reads a byte into A1, keeping the checksum, and steps A1 to the next until it passes A2.
-NextByte:
+    NextByte:
     jsr ReadCassetteByte
     ; ReadCassetteByte leaves X at 0.
     sta (Address1,x)

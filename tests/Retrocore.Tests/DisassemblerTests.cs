@@ -605,13 +605,13 @@ public class DisassemblerTests
     }
 
     /// <summary>
-    ///  Checks the real self-hosted slot-seven firmware round-trips through linear and flow analysis.
+    ///  Checks the Retrocore Block Controller's firmware round-trips through linear and flow analysis.
     /// </summary>
     [TestMethod]
     public void ActualFirmwareRoundTripsThroughBothAnalysisModes()
     {
-        ReadOnlySpan<byte> image = Slot7Rom.Bytes;
-        AnalysisProject project = new(image, Slot7Rom.Origin, ProcessorVariant.Mos6502);
+        ReadOnlySpan<byte> image = BlockControllerRom.Bytes;
+        AnalysisProject project = new(image, BlockControllerRom.Origin, ProcessorVariant.Mos6502);
         AssertRoundTrip(Disassembler.Analyze(project));
         project.Mode = DisassemblyMode.Linear;
         AssertRoundTrip(Disassembler.Analyze(project));

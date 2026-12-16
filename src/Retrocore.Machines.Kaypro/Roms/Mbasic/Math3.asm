@@ -178,7 +178,7 @@ FOUINI:
 ;;
 ;; MBASIC's addition to Level II's routine (<FOUFRF>). It formats the number once and reads the result back: a
 ;; number written with a negative exponent whose digits, with the zeros the fixed form adds after the point, come
-;; to 7 or fewer (16 or fewer in double precision) is formatted again with FOUFIX set, which keeps it in fixed
+;; to 7 or fewer (16 or fewer in double precision) is formatted again with FixedNotation set, which keeps it in fixed
 ;; notation. So 1E-06 prints as .000001. The accumulator, which the scaling changes, is saved and put back.
 ;;
 ;; In:    A = VALTYP, 4 or 8, HL = FBUFFR+2, where the digits start
@@ -189,12 +189,12 @@ FOUFRV:
     EX DE,HL
     LD HL,[DFACLO]                  ; and the double-precision low bytes
     PUSH HL
-    LD HL,[DFAC_MID]
+    LD HL,[AccumulatorMiddle]
     PUSH HL
     EX DE,HL
     PUSH AF                         ; save the type
     XOR A
-    LD [FOUFIX],A                   ; free choice of notation
+    LD [FixedNotation],A                   ; free choice of notation
     POP AF
     PUSH AF
     CALL FOUFRF
@@ -235,7 +235,7 @@ FOUFRV_4:
     LD [DFACLO],HL
     LD H,B
     LD L,C
-    LD [DFAC_MID],HL
+    LD [AccumulatorMiddle],HL
     EX DE,HL                        ; HL = the text again
     POP BC                          ; drop the saved single-precision part
     POP DE
@@ -283,7 +283,7 @@ FOUFRV_7:
 
 FOUFRV_8:
     LD A,$80
-    LD [FOUFIX],A                   ; format again in fixed notation
+    LD [FixedNotation],A                   ; format again in fixed notation
     JP FOUFRV_11
 
 FOUFRV_9:
@@ -307,7 +307,7 @@ FOUFRV_11:
     LD [DFACLO],HL                  ; put the double-precision low bytes back
     LD H,B
     LD L,C
-    LD [DFAC_MID],HL
+    LD [AccumulatorMiddle],HL
     EX DE,HL
     POP BC
     POP DE
@@ -316,7 +316,7 @@ FOUFRV_11:
 
 ;; Formats a single- or double-precision accumulator in free format, choosing fixed or E/D notation.
 ;;
-;; In:    A = VALTYP, 4 or 8, HL = where the digits start, FOUFIX = bit 7 set to force fixed notation
+;; In:    A = VALTYP, 4 or 8, HL = where the digits start, FixedNotation = bit 7 set to force fixed notation
 ;; Out:   HL = the text at FBUFFR+1, ending in a zero byte, DE = its end
 ;; Uses:  all
 FOUFRF:
@@ -329,7 +329,7 @@ FOUFRF:
     CALL FOUTNV                     ; scale to the digit range, A = the powers of ten applied
     LD BC,$0300                     ; B = 3: in E notation the point follows the first digit; C = 0: no commas
     PUSH AF
-    LD A,[FOUFIX]
+    LD A,[FixedNotation]
     OR A
     JP P,FOUFRF_1
     POP AF                          ; forced fixed notation, however small

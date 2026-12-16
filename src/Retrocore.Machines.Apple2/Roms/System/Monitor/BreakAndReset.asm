@@ -119,7 +119,7 @@ RunArea = Address1
 ;; See: <Commands::Step>, <Commands::Trace>
 ;; Also: STEP (A2RM78, A2RM79)
 .proc RunInstruction
-.assert * = $FA43, "Stepper::RunInstruction must stay at $FA43."
+    .assert * = $FA43, "Stepper::RunInstruction must stay at $FA43."
     jsr Disassembler::PrintInstruction
 
     ; The command line's return address, out of the program's way.
@@ -129,9 +129,9 @@ RunArea = Address1
     sta ReturnAddressHigh
     ldx #TRAILER_SIZE
 
-;; Copies <Stepper::Trailer> to <Stepper::RunArea> + 1 through + 8; the instruction overwrites the start of it.
-;; Also: XQINIT (A2RM78, A2RM79)
-FillTrailer:
+    ;; Copies <Stepper::Trailer> to <Stepper::RunArea> + 1 through + 8; the instruction overwrites the start of it.
+    ;; Also: XQINIT (A2RM78, A2RM79)
+    FillTrailer:
     lda Trailer - 1,x
     sta RunArea,x
     dex
@@ -159,14 +159,14 @@ FillTrailer:
     cmp #TAKEN_DISPLACEMENT
     beq StoreByte
 
-;; Copies the instruction to <Stepper::RunArea>, from its last byte (Y = <OperandLength>) down to its opcode.
-;; Also: XQ1 (A2RM78)
-CopyByte:
+    ;; Copies the instruction to <Stepper::RunArea>, from its last byte (Y = <OperandLength>) down to its opcode.
+    ;; Also: XQ1 (A2RM78)
+    CopyByte:
     lda (ProgramCounter),y
 
-;; Stores a byte of the instruction; a branch enters with its displacement in A.
-;; Also: XQ2 (A2RM78, A2RM79)
-StoreByte:
+    ;; Stores a byte of the instruction; a branch enters with its displacement in A.
+    ;; Also: XQ2 (A2RM78, A2RM79)
+    StoreByte:
     sta RunArea,y
     dey
     bpl CopyByte
@@ -187,7 +187,7 @@ StoreByte:
 ;; In: A = the interrupted program's A
 ;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Interrupt
-.assert * = $FA40, "Interrupt must stay at $FA40."
+    .assert * = $FA40, "Interrupt must stay at $FA40."
     sta SavedA
     lda SavedA
     jmp HandleInterrupt
@@ -200,7 +200,7 @@ StoreByte:
 ;; In: A = the program's A, the stack as the BRK left it
 ;; Also: NEWBREAK (IIETRM85)
 .proc BreakFromFirmware
-.assert * = $FA47, "BreakFromFirmware is at $FA47."
+    .assert * = $FA47, "BreakFromFirmware is at $FA47."
     sta InternalCxRomOff
     sta SavedA
     ; Falls into Break.
@@ -214,11 +214,11 @@ StoreByte:
 ;; In: A = the interrupted program's A, the stack as the interrupt left it
 ;; Also: IRQ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Interrupt
-.if MONITOR = MONITOR_II
+    .if MONITOR = MONITOR_II
     .assert * = $FA86, "Interrupt (IRQ) is at $FA86 in the Apple II Monitor."
-.else
+    .else
     .assert * = $FA40, "Interrupt must stay at $FA40."
-.endif
+    .endif
     sta SavedA
 
     ; The pushed status's break flag (bit 4) into bit 7.
@@ -242,11 +242,11 @@ StoreByte:
 ;;   JSR's still on the stack), ProgramCounter/ProgramCounterHigh = the address after the BRK and its signature byte
 ;; Also: BREAK (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Break
-.if MONITOR = MONITOR_II
+    .if MONITOR = MONITOR_II
     .assert * = $FA92, "Break (BREAK) is at $FA92 in the Apple II Monitor."
-.else
+    .else
     .assert * = $FA4C, "Break must stay at $FA4C."
-.endif
+    .endif
 
     ; The program's status back, then all its registers saved.
     plp
@@ -257,11 +257,11 @@ StoreByte:
     sta ProgramCounter
     pla
     sta ProgramCounterHigh
-.if MONITOR != MONITOR_II
+    .if MONITOR != MONITOR_II
 
     ; To the BRK handler; the Apple II Monitor has none, and falls into ShowBreak.
     jmp (BreakVector)
-.endif
+    .endif
 .endproc
 
 ;; The default BRK handler: prints the address at <ProgramCounter>/<ProgramCounterHigh> (decoding its instruction
@@ -272,11 +272,11 @@ StoreByte:
 ;; In: ProgramCounter/ProgramCounterHigh = the address to show, SavedA..SavedStackPointer = the registers to show
 ;; Also: XBRK (A2RM78, A2RM79), OLDBRK (A2RM79, IIEROM82, IIETRM85)
 .proc ShowBreak
-.if MONITOR = MONITOR_II
+    .if MONITOR = MONITOR_II
     .assert * = $FA9C, "ShowBreak (XBRK) is at $FA9C in the Apple II Monitor."
-.else
+    .else
     .assert * = $FA59, "ShowBreak must stay at $FA59."
-.endif
+    .endif
     jsr Disassembler::PrintPcAndDecode
     jsr ShowRegisters::NoReturn
     jmp EnterMonitor
@@ -315,14 +315,14 @@ StoreByte:
     sta ProgramCounter
     pla
 
-;; Sets <ProgramCounterHigh>, then moves the PC past the instruction (<Stepper::SimulateRts::AddLength>).
-;; Also: PCINC2 (A2RM78, A2RM79)
-SetPcHigh:
+    ;; Sets <ProgramCounterHigh>, then moves the PC past the instruction (<Stepper::SimulateRts::AddLength>).
+    ;; Also: PCINC2 (A2RM78, A2RM79)
+    SetPcHigh:
     sta ProgramCounterHigh
 
-;; Adds <OperandLength> and the carry to <ProgramCounter>/<ProgramCounterHigh>; <Stepper::FellThrough> enters here.
-;; Also: PCINC3 (A2RM78, A2RM79)
-AddLength:
+    ;; Adds <OperandLength> and the carry to <ProgramCounter>/<ProgramCounterHigh>; <Stepper::FellThrough> enters here.
+    ;; Also: PCINC3 (A2RM78, A2RM79)
+    AddLength:
     lda OperandLength
     jsr NextInstruction::AddA
     sty ProgramCounterHigh
@@ -362,19 +362,19 @@ AddLength:
 .proc SimulateJmp
     clc
 
-;; Loads the operand at PC+Y-1 into <ProgramCounter>/<ProgramCounterHigh>, and with the carry set loads again from
-;; there.
-;; Also: XJMPAT (A2RM78, A2RM79)
-Indirect:
+    ;; Loads the operand at PC+Y-1 into <ProgramCounter>/<ProgramCounterHigh>, and with the carry set loads again from
+    ;; there.
+    ;; Also: XJMPAT (A2RM78, A2RM79)
+    Indirect:
     lda (ProgramCounter),y
     tax
     dey
     lda (ProgramCounter),y
     stx ProgramCounterHigh
 
-;; Sets <ProgramCounter>, then loads again for JMP indirect, or ends the step.
-;; Also: NEWPCL (A2RM78, A2RM79)
-SetPcLow:
+    ;; Sets <ProgramCounter>, then loads again for JMP indirect, or ends the step.
+    ;; Also: NEWPCL (A2RM78, A2RM79)
+    SetPcLow:
     sta ProgramCounter
     bcs SimulateJmp
     ; Falls into Finish.
@@ -419,7 +419,7 @@ SetPcLow:
 ;;     cold-starts BASIC
 ;; Also: RESET (A2RM79, IIEROM82, IIETRM85)
 .proc Reset
-.assert * = $FA62, "Startup::Reset must stay at $FA62."
+    .assert * = $FA62, "Startup::Reset must stay at $FA62."
 
     ; The screen and the hooks.
     cld
@@ -428,29 +428,29 @@ SetPcLow:
     jsr SetScreen
     jsr SetKeyboard
 
-;; Turns annunciators 0 and 1 off, then resets the firmware's state or, on the Autostart Monitor, turns
-;; annunciators 2 and 3 on.
-;; Also: INITAN (A2RM79, IIEROM82, IIETRM85)
-Annunciators:
+    ;; Turns annunciators 0 and 1 off, then resets the firmware's state or, on the Autostart Monitor, turns
+    ;; annunciators 2 and 3 on.
+    ;; Also: INITAN (A2RM79, IIEROM82, IIETRM85)
+    Annunciators:
     lda Annunciator0Off
     lda Annunciator1Off
-.if MONITOR = MONITOR_AUTOSTART
+    .if MONITOR = MONITOR_AUTOSTART
     lda Annunciator2On
     lda Annunciator3On
-.else
+    .else
     ldy #FIRMWARE_RESET
     jsr CallFirmware
     ; Keeps the code at the Autostart Monitor's addresses.
     nop
-.endif
+    .endif
 
     ; No $C800 ROM, and no key waiting.
     lda ExpansionRomOff
     bit KeyboardStrobe
 
-;; Beeps, then warm-starts through <SoftEntryVector> when <SoftEntryCheck> matches it, or powers up.
-;; Also: NEWMON (A2RM79, IIEROM82, IIETRM85)
-CheckSoftEntry:
+    ;; Beeps, then warm-starts through <SoftEntryVector> when <SoftEntryCheck> matches it, or powers up.
+    ;; Also: NEWMON (A2RM79, IIEROM82, IIETRM85)
+    CheckSoftEntry:
     cld
     jsr Beep
     lda SoftEntryVector+1
@@ -465,17 +465,17 @@ CheckSoftEntry:
     cmp SoftEntryVector+1
     bne WarmStart
 
-;; Makes <SoftEntryVector> BASIC's warm start, so the next reset keeps the program, then cold-starts BASIC.
-;; <Startup::PowerUp> comes here when it finds no disk.
-;; Also: FIXSEV (A2RM79, IIEROM82, IIETRM85)
-FixSoftEntry:
+    ;; Makes <SoftEntryVector> BASIC's warm start, so the next reset keeps the program, then cold-starts BASIC.
+    ;; <Startup::PowerUp> comes here when it finds no disk.
+    ;; Also: FIXSEV (A2RM79, IIEROM82, IIETRM85)
+    FixSoftEntry:
     ldy #<BasicWarmStart
     sty SoftEntryVector
     jmp BasicColdStart
 
-;; Warm reset: continues at the program's soft entry vector, <SoftEntryVector>.
-;; Also: NOFIX (A2RM79, IIEROM82, IIETRM85)
-WarmStart:
+    ;; Warm reset: continues at the program's soft entry vector, <SoftEntryVector>.
+    ;; Also: NOFIX (A2RM79, IIEROM82, IIETRM85)
+    WarmStart:
     jmp (SoftEntryVector)
 .endproc
 
@@ -487,17 +487,17 @@ WarmStart:
 ;; starts the first one found at $Cn00. With none, it starts BASIC through <Startup::Reset::FixSoftEntry>.
 ;; Also: PWRUP (A2RM79, IIEROM82, IIETRM85)
 .proc PowerUp
-.assert * = $FAA6, "Startup::PowerUp must stay at $FAA6."
+    .assert * = $FAA6, "Startup::PowerUp must stay at $FAA6."
     jsr ShowTitle
 
-;; Sets <BreakVector>, <SoftEntryVector> and <SoftEntryCheck> from <Startup::PowerUpVectors>.
-;; Also: SETPG3 (A2RM79, IIEROM82, IIETRM85)
-SetVectors:
+    ;; Sets <BreakVector>, <SoftEntryVector> and <SoftEntryCheck> from <Startup::PowerUpVectors>.
+    ;; Also: SETPG3 (A2RM79, IIEROM82, IIETRM85)
+    SetVectors:
     ldx #POWER_UP_VECTOR_BYTES
 
-;; Copies a byte of the defaults, from the last.
-;; Also: SETPLP (A2RM79, IIEROM82, IIETRM85)
-CopyVector:
+    ;; Copies a byte of the defaults, from the last.
+    ;; Also: SETPLP (A2RM79, IIEROM82, IIETRM85)
+    CopyVector:
     lda PowerUpVectors - 1,x
     sta BreakVector - 1,x
     dex
@@ -508,9 +508,9 @@ CopyVector:
     stx SlotPointer
     sta LOC1
 
-;; Tries the next slot down; past slot 1, starts BASIC.
-;; Also: SLOOP (A2RM79, IIEROM82, IIETRM85)
-NextSlot:
+    ;; Tries the next slot down; past slot 1, starts BASIC.
+    ;; Also: SLOOP (A2RM79, IIEROM82, IIETRM85)
+    NextSlot:
     ldy #SIGNATURE_LAST
     dec LOC1
     lda LOC1
@@ -518,9 +518,9 @@ NextSlot:
     beq Reset::FixSoftEntry
     sta ExpansionRomSlot
 
-;; Compares every other byte of the slot's ROM with <Startup::DiskSignature>, from the last down to $Cn01.
-;; Also: NXTBYT (A2RM79, IIEROM82, IIETRM85)
-CompareByte:
+    ;; Compares every other byte of the slot's ROM with <Startup::DiskSignature>, from the last down to $Cn01.
+    ;; Also: NXTBYT (A2RM79, IIEROM82, IIETRM85)
+    CompareByte:
     lda (SlotPointer),y
     cmp DiskSignature - 1,y
     bne NextSlot
@@ -531,15 +531,15 @@ CompareByte:
     ; A disk controller: boots it.
     jmp (SlotPointer)
 
-.if ENHANCED
+    .if ENHANCED
 
     ; Two unused bytes.
     .byte $00, $00
-.else
+    .else
 
     ; Two unused bytes.
     .byte $EA, $EA
-.endif
+    .endif
 .endproc
 
 .endscope

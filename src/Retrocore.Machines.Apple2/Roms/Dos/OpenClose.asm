@@ -33,7 +33,7 @@
 ;; Keeps: Y
 ;; Also: GNXTC (DOS33, DOS31)
 .proc NextCharacter
-.assert MASTER || * = $A193, "Scanner::NextCharacter is at $A193 where DOS runs."
+    .assert MASTER || * = $A193, "Scanner::NextCharacter is at $A193 where DOS runs."
     ldx a:LineIndex
     lda InputBuffer,x
 
@@ -44,9 +44,9 @@
     stx a:LineIndex
     cmp #',' + $80
 
-;; Returns, with zero set for a comma or the Return. <NextNonBlank> returns through it too.
-;; Also: GNXTCR (DOS33, DOS31)
-Done:
+    ;; Returns, with zero set for a comma or the Return. <NextNonBlank> returns through it too.
+    ;; Also: GNXTCR (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -59,7 +59,7 @@ Done:
 ;; Keeps: Y
 ;; Also: GNBC (DOS33, DOS31)
 .proc NextNonBlank
-.assert MASTER || * = $A1A4, "Scanner::NextNonBlank is at $A1A4 where DOS runs."
+    .assert MASTER || * = $A1A4, "Scanner::NextNonBlank is at $A1A4 where DOS runs."
     jsr NextCharacter
     beq NextCharacter::Done
     cmp #' ' + $80
@@ -74,13 +74,13 @@ Done:
 ;; Keeps: X
 ;; Also: CLRCCB (DOS33, DOS31)
 .proc ClearParameterList
-.assert MASTER || * = $A1AE, "Scanner::ClearParameterList is at $A1AE where DOS runs."
+    .assert MASTER || * = $A1AE, "Scanner::ClearParameterList is at $A1AE where DOS runs."
     lda #0
     ldy #FILE_PARAMETERS_SIZE
 
-;; Clears one byte, from the last down.
-;; Also: CLC1 (DOS33, DOS31)
-Loop:
+    ;; Clears one byte, from the last down.
+    ;; Also: CLC1 (DOS33, DOS31)
+    Loop:
     sta a:DosFileParameters - 1,y
     dey
     bne Loop
@@ -104,10 +104,10 @@ Loop:
 ;; Uses:  Y, LineIndex
 ;; Also: GETNUM (DOS33, DOS31)
 .proc ParseNumber
-.assert MASTER || * = $A1B9, "Scanner::ParseNumber is at $A1B9 where DOS runs."
+    .assert MASTER || * = $A1B9, "Scanner::ParseNumber is at $A1B9 where DOS runs."
 
-;; What a letter's digit is less 10 above "9", after the "0" is taken off: "A" is 10.
-LETTER_GAP = 'A' - '9' - 1
+    ;; What a letter's digit is less 10 above "9", after the "0" is taken off: "A" is 10.
+    LETTER_GAP = 'A' - '9' - 1
 
     lda #0
     sta ParsedNumber
@@ -122,24 +122,24 @@ LETTER_GAP = 'A' - '9' - 1
     plp
     jmp TestEnd
 
-;; Reads the next decimal digit.
-;; Also: GN2 (DOS33, DOS31)
-NextDigit:
+    ;; Reads the next decimal digit.
+    ;; Also: GN2 (DOS33, DOS31)
+    NextDigit:
     jsr NextNonBlank
 
-;; A comma or the Return ends the number, with the carry clear.
-;; Also: GN2A (DOS33, DOS31)
-TestEnd:
+    ;; A comma or the Return ends the number, with the carry clear.
+    ;; Also: GN2A (DOS33, DOS31)
+    TestEnd:
     bne DecimalDigit
     ldx ParsedNumber
     lda ParsedNumber+1
     clc
     rts
 
-;; A decimal digit: the number times 10 plus the digit, made as the number times 2 plus the digit (kept in Y,X), plus
-;; the number times 8.
-;; Also: GN3 (DOS33, DOS31)
-DecimalDigit:
+    ;; A decimal digit: the number times 10 plus the digit, made as the number times 2 plus the digit (kept in Y,X),
+    ;; plus the number times 8.
+    ;; Also: GN3 (DOS33, DOS31)
+    DecimalDigit:
     sec
     sbc #'0' + $80
     bmi NotDigit
@@ -161,30 +161,30 @@ DecimalDigit:
     sta ParsedNumber+1
     bcc NextDigit
 
-;; Not a digit, or a decimal number too large: carry set.
-;; Also: GN4 (DOS33, DOS31)
-NotDigit:
+    ;; Not a digit, or a decimal number too large: carry set.
+    ;; Also: GN4 (DOS33, DOS31)
+    NotDigit:
     sec
     rts
 
-;; Doubles <ParsedNumber>.
-;; Out:   carry = the bit shifted out of the top
-;; Keeps: A, X, Y
-;; Also: GN5 (DOS33, DOS31)
-Double:
+    ;; Doubles <ParsedNumber>.
+    ;; Out:   carry = the bit shifted out of the top
+    ;; Keeps: A, X, Y
+    ;; Also: GN5 (DOS33, DOS31)
+    Double:
     asl ParsedNumber
     rol ParsedNumber+1
     rts
 
-;; A "$" came first: the digits that follow are hexadecimal, 0-9 and A-F. Drops the flags kept for the first
-;; character.
-;; Also: HEXNUM (DOS33, DOS31)
-Hex:
+    ;; A "$" came first: the digits that follow are hexadecimal, 0-9 and A-F. Drops the flags kept for the first
+    ;; character.
+    ;; Also: HEXNUM (DOS33, DOS31)
+    Hex:
     plp
 
-;; Reads the next hexadecimal digit; a comma or the Return ends the number.
-;; Also: HN0 (DOS33, DOS31)
-NextHexDigit:
+    ;; Reads the next hexadecimal digit; a comma or the Return ends the number.
+    ;; Also: HN0 (DOS33, DOS31)
+    NextHexDigit:
     jsr NextNonBlank
     beq TestEnd
     sec
@@ -199,14 +199,14 @@ NextHexDigit:
     cmp #16
     bcs NotDigit
 
-;; Shifts the number four bits up and puts the digit in the low four.
-;; Also: HN1 (DOS33, DOS31)
-HexDigit:
+    ;; Shifts the number four bits up and puts the digit in the low four.
+    ;; Also: HN1 (DOS33, DOS31)
+    HexDigit:
     ldx #4
 
-;; One of the four doublings.
-;; Also: HN2 (DOS33)
-Shift:
+    ;; One of the four doublings.
+    ;; Also: HN2 (DOS33)
+    Shift:
     jsr Double
     dex
     bne Shift
@@ -236,7 +236,7 @@ Shift:
 ;; In:    ParsedNumber = the slot
 ;; Also: EPR (DOS33, DOS31)
 .proc PrNumber
-.assert MASTER || * = $A229, "Commands::PrNumber is at $A229 where DOS runs."
+    .assert MASTER || * = $A229, "Commands::PrNumber is at $A229 where DOS runs."
     lda ParsedNumber
     jmp SetOutput
 .endproc
@@ -247,7 +247,7 @@ Shift:
 ;; In:    ParsedNumber = the slot
 ;; Also: EIN (DOS33, DOS31)
 .proc InNumber
-.assert MASTER || * = $A22E, "Commands::InNumber is at $A22E where DOS runs."
+    .assert MASTER || * = $A22E, "Commands::InNumber is at $A22E where DOS runs."
     lda ParsedNumber
     jmp SetInput
 .endproc
@@ -260,7 +260,7 @@ Shift:
 ;; Keeps: X, Y
 ;; Also: EMON (DOS33, DOS31)
 .proc Mon
-.assert MASTER || * = $A233, "Commands::Mon is at $A233 where DOS runs."
+    .assert MASTER || * = $A233, "Commands::Mon is at $A233 where DOS runs."
     lda a:EchoFlags
     ora a:EchoOptions
     sta a:EchoFlags
@@ -275,16 +275,16 @@ Shift:
 ;; Out:   EchoFlags = with those bits clear
 ;; Also: ENOMON (DOS33, DOS31)
 .proc NoMon
-.assert MASTER || * = $A23D, "Commands::NoMon is at $A23D where DOS runs."
+    .assert MASTER || * = $A23D, "Commands::NoMon is at $A23D where DOS runs."
 
     ; Overflow is bit 6 of EchoOptions: ECHO_COMMANDS, the C.
     bit a:EchoOptions
     bvc ClearBits
     jsr OutputReturn
 
-;; Keeps the echo bits that were not given.
-;; Also: ENM1 (DOS33, DOS31)
-ClearBits:
+    ;; Keeps the echo bits that were not given.
+    ;; Also: ENM1 (DOS33, DOS31)
+    ClearBits:
     lda #ECHO_COMMANDS + ECHO_INPUT + ECHO_OUTPUT
     eor a:EchoOptions
     and a:EchoFlags
@@ -300,7 +300,7 @@ ClearBits:
 ;; In:    ParsedNumber = the number of buffers
 ;; Also: EMAXF (DOS33, DOS31)
 .proc MaxFiles
-.assert MASTER || * = $A251, "Commands::MaxFiles is at $A251 where DOS runs."
+    .assert MASTER || * = $A251, "Commands::MaxFiles is at $A251 where DOS runs."
 
     ; No EXEC, so that CloseAll closes its file as well.
     lda #0
@@ -322,7 +322,7 @@ ClearBits:
 ;; marked free again.
 ;; Also: EDEL (DOS33, DOS31)
 .proc Delete
-.assert MASTER || * = $A263, "Commands::Delete is at $A263 where DOS runs."
+    .assert MASTER || * = $A263, "Commands::Delete is at $A263 where DOS runs."
     lda #REQUEST_DELETE
     jsr FileRequest
 
@@ -339,7 +339,7 @@ ClearBits:
 ;; At $A271 where DOS runs.
 ;; Also: ELOCK (DOS33, DOS31)
 .proc Lock
-.assert MASTER || * = $A271, "Commands::Lock is at $A271 where DOS runs."
+    .assert MASTER || * = $A271, "Commands::Lock is at $A271 where DOS runs."
     lda #REQUEST_LOCK
     bne RequestAndClose             ; always
 .endproc
@@ -349,7 +349,7 @@ ClearBits:
 ;; At $A275 where DOS runs.
 ;; Also: EUNLK (DOS33, DOS31)
 .proc Unlock
-.assert MASTER || * = $A275, "Commands::Unlock is at $A275 where DOS runs."
+    .assert MASTER || * = $A275, "Commands::Unlock is at $A275 where DOS runs."
     lda #REQUEST_UNLOCK
     ; Falls into RequestAndClose.
 .endproc
@@ -371,7 +371,7 @@ RequestAndClose:
 ;; 3.2, which has no `SaveAndVerify`, does not verify them.
 ;; Also: EVAR (DOS33, DOS31)
 .proc Verify
-.assert MASTER || * = $A27D, "Commands::Verify is at $A27D where DOS runs."
+    .assert MASTER || * = $A27D, "Commands::Verify is at $A27D where DOS runs."
     lda #REQUEST_VERIFY
     bne RequestAndClose             ; always
 .endproc
@@ -383,7 +383,7 @@ RequestAndClose:
 ;; after that step.
 ;; Also: EREN (DOS33, DOS31)
 .proc Rename
-.assert MASTER || * = $A281, "Commands::Rename is at $A281 where DOS runs."
+    .assert MASTER || * = $A281, "Commands::Rename is at $A281 where DOS runs."
     lda SecondNameAddress
     sta a:DosFileParameters::NewName
     lda SecondNameAddress+1
@@ -398,17 +398,18 @@ RequestAndClose:
 ;; APPEND: opens a text file and reads it to its end, so that the next WRITE adds to it.
 ;;
 ;; At $A298 where DOS runs. A text file ends at its first zero byte, and <RunFileRequest> also hands back a zero
-;; when the file manager reports the end of the data. DOS 3.2 ends with the file manager's POSITION request that
-;; READ and WRITE make (<FindAndPosition::CallPosition>), with the parameter list as the reads left it, so the
+;; when the file manager reports the end of the data. DOS 3.2 ends with the file manager's
+;; <POSITION at FileManager::Position> request that READ and WRITE make (<FindAndPosition::CallPosition>), with the
+;; parameter list as the reads left it, so the
 ;; record number is not corrected as DOS 3.3's patch corrects it.
 ;; Also: EAPND (DOS33, DOS31)
 .proc Append
-.assert MASTER || * = $A298, "Commands::Append is at $A298 where DOS runs."
+    .assert MASTER || * = $A298, "Commands::Append is at $A298 where DOS runs."
     jsr Open
 
-;; Reads bytes until the zero that ends the text.
-;; Also: AP1 (DOS33, DOS31)
-ReadToEnd:
+    ;; Reads bytes until the zero that ends the text.
+    ;; Also: AP1 (DOS33, DOS31)
+    ReadToEnd:
     jsr TextFile::ReadByte
     bne ReadToEnd
     jmp FindAndPosition::CallPosition
@@ -420,16 +421,16 @@ ReadToEnd:
 ;; At $A298 where DOS runs. A text file ends at its first zero byte, and <RunFileRequest> also hands back a zero when
 ;; the file manager reports the end of the data. <AppendFix::NextRecord>, a patch in the boot loader's page
 ;; (BootLoader.asm), then steps the record number on when the end flag <AppendFix::EndOfFile> is set, and finishes: in
-;; the 1980 DOS with the file manager's POSITION request, in the 1983 DOS through `AppendFix::Finish`, which sets the
-;; file's position itself.
+;; the 1980 DOS with the file manager's <POSITION at FileManager::Position> request, in the 1983 DOS through
+;; `AppendFix::Finish`, which sets the file's position itself.
 ;; Also: EAPND (DOS33, DOS31)
 .proc Append
-.assert MASTER || * = $A298, "Commands::Append is at $A298 where DOS runs."
+    .assert MASTER || * = $A298, "Commands::Append is at $A298 where DOS runs."
     jsr Open
 
-;; Reads bytes until the zero that ends the text.
-;; Also: AP1 (DOS33, DOS31)
-ReadToEnd:
+    ;; Reads bytes until the zero that ends the text.
+    ;; Also: AP1 (DOS33, DOS31)
+    ReadToEnd:
     jsr TextFile::ReadByte
     bne ReadToEnd
     jmp AppendFix::NextRecord
@@ -439,10 +440,10 @@ ReadToEnd:
 ;; OPEN: opens the file named in <FileName> as a text file, creating it if it is missing.
 ;;
 ;; At $A2A3 where DOS runs. <FILE_TYPE_TEXT> goes in the file type, and <OpenAsType> opens the file and checks that
-;; its type matches, giving FILE TYPE MISMATCH if not. The L option gives the record length, 1 by default.
+;; its type matches, giving `FILE TYPE MISMATCH` if not. The L option gives the record length, 1 by default.
 ;; Also: EOPEN (DOS33, DOS31)
 .proc Open
-.assert MASTER || * = $A2A3, "Commands::Open is at $A2A3 where DOS runs."
+    .assert MASTER || * = $A2A3, "Commands::Open is at $A2A3 where DOS runs."
     lda #FILE_TYPE_TEXT
     jmp OpenAsType
 .endproc
@@ -453,7 +454,7 @@ ReadToEnd:
 ;; <SYNTAX_CREATES> in the command's <CommandSyntax> entry (CommandTables.asm).
 ;; Also: EOPN1 (DOS33)
 .proc OpenFile
-.assert MASTER || * = $A2A8, "Commands::OpenFile is at $A2A8 where DOS runs."
+    .assert MASTER || * = $A2A8, "Commands::OpenFile is at $A2A8 where DOS runs."
     lda #REQUEST_OPEN
     ; Falls into FileRequest.
 .endproc
@@ -473,7 +474,7 @@ ReadToEnd:
 ;; Entry: KeepLength = with the request already in <InterpreterScratch> and parameter bytes 2-3 already set (RENAME)
 ;; Also: OPEN (DOS33, DOS31)
 .proc FileRequest
-.assert MASTER || * = $A2AA, "Commands::FileRequest is at $A2AA where DOS runs."
+    .assert MASTER || * = $A2AA, "Commands::FileRequest is at $A2AA where DOS runs."
     sta a:InterpreterScratch
 
     ; No L given: records of one byte.
@@ -484,37 +485,37 @@ ReadToEnd:
     lda #1
     sta a:KeywordLength
 
-;; The record length, from L.
-;; Also: EO1 (DOS33, DOS31)
-SetLength:
+    ;; The record length, from L.
+    ;; Also: EO1 (DOS33, DOS31)
+    SetLength:
     lda a:KeywordLength
     sta a:DosFileParameters::RecordLength
     lda a:KeywordLength+1
     sta a:DosFileParameters::RecordLength+1
 
-;; Closes the file if it is open, which also leaves ParsedNumber = a free buffer (<FileBuffers::Find>'s).
-;; Also: EO3 (DOS33, DOS31)
-KeepLength:
-.assert MASTER || * = $A2C8, "Commands::FileRequest::KeepLength is at $A2C8 where DOS runs."
+    ;; Closes the file if it is open, which also leaves ParsedNumber = a free buffer (<FileBuffers::Find>'s).
+    ;; Also: EO3 (DOS33, DOS31)
+    KeepLength:
+    .assert MASTER || * = $A2C8, "Commands::FileRequest::KeepLength is at $A2C8 where DOS runs."
     jsr Close
 
-;; A high byte of 0 means no buffer is free.
-;; Also: EO4 (DOS33, DOS31)
-TakeFreeBuffer:
+    ;; A high byte of 0 means no buffer is free.
+    ;; Also: EO4 (DOS33, DOS31)
+    TakeFreeBuffer:
     lda ParsedNumber+1
     bne UseBuffer
     jmp Errors::NoBuffers
 
-;; Works on the free buffer.
-;; Also: EO5 (DOS33, DOS31)
-UseBuffer:
+    ;; Works on the free buffer.
+    ;; Also: EO5 (DOS33, DOS31)
+    UseBuffer:
     sta WorkPointer+1
     lda ParsedNumber
     sta WorkPointer
 
-;; The name claims the buffer, its work areas go in the parameter list, and the request is made.
-;; Also: EO6 (DOS33, DOS31)
-ClaimBuffer:
+    ;; The name claims the buffer, its work areas go in the parameter list, and the request is made.
+    ;; Also: EO6 (DOS33, DOS31)
+    ClaimBuffer:
     jsr FileBuffers::StoreName
     jsr FileBuffers::CopyPointers
     jsr FileBuffers::SetOpenParameters
@@ -531,7 +532,7 @@ ClaimBuffer:
 ;; Out:   ParsedNumber = a free buffer (its high byte 0 if none), when a name was given
 ;; Also: ECLOSE (DOS33, DOS31)
 .proc Close
-.assert MASTER || * = $A2EA, "Commands::Close is at $A2EA where DOS runs."
+    .assert MASTER || * = $A2EA, "Commands::Close is at $A2EA where DOS runs."
     lda a:FileName
     cmp #' ' + $80
     beq CloseAll
@@ -548,7 +549,7 @@ ClaimBuffer:
 ;; In:    WorkPointer = the buffer
 ;; Also: CLOSE (DOS33, DOS31)
 .proc CloseBuffer
-.assert MASTER || * = $A2FC, "Commands::CloseBuffer is at $A2FC where DOS runs."
+    .assert MASTER || * = $A2FC, "Commands::CloseBuffer is at $A2FC where DOS runs."
 
     ; Zero set: this is EXEC's buffer, so EXEC ends.
     jsr FileBuffers::TestExec
@@ -556,9 +557,9 @@ ClaimBuffer:
     lda #0
     sta a:ExecState
 
-;; Frees the buffer, then has the file manager close the file.
-;; Also: CLX (DOS33, DOS31)
-FreeBuffer:
+    ;; Frees the buffer, then has the file manager close the file.
+    ;; Also: CLX (DOS33, DOS31)
+    FreeBuffer:
     ldy #0
     tya
     sta (WorkPointer),y
@@ -574,19 +575,19 @@ FreeBuffer:
 ;; (DosPatches.asm) calls it too.
 ;; Also: CLALL (DOS33, DOS31)
 .proc CloseAll
-.assert MASTER || * = $A316, "Commands::CloseAll is at $A316 where DOS runs."
+    .assert MASTER || * = $A316, "Commands::CloseAll is at $A316 where DOS runs."
     jsr FileBuffers::First
     bne TestBuffer                  ; always
 
-;; Moves on to the next buffer, until the end of the chain.
-;; Also: CL0 (DOS33, DOS31)
-NextBuffer:
+    ;; Moves on to the next buffer, until the end of the chain.
+    ;; Also: CL0 (DOS33, DOS31)
+    NextBuffer:
     jsr FileBuffers::Next
     beq Done
 
-;; Closes the buffer's file, unless the buffer is EXEC's or free.
-;; Also: CL1 (DOS33, DOS31)
-TestBuffer:
+    ;; Closes the buffer's file, unless the buffer is EXEC's or free.
+    ;; Also: CL1 (DOS33, DOS31)
+    TestBuffer:
     jsr FileBuffers::TestExec
     beq NextBuffer
     jsr FileBuffers::TestInUse
@@ -594,9 +595,9 @@ TestBuffer:
     jsr CloseBuffer
     jmp CloseAll
 
-;; Returns. <Close> returns through it too.
-;; Also: CL2 (DOS33, DOS31)
-Done:
+    ;; Returns. <Close> returns through it too.
+    ;; Also: CL2 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 

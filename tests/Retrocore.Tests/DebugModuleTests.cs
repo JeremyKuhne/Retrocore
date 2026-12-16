@@ -3,7 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Cpu.M68000;
+using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
@@ -233,12 +234,13 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
-    ///  The SDK's slot-seven firmware source describes the slot's ROM while it is mapped, and not internal ROM.
+    ///  The SDK's Retrocore Block Controller firmware source describes the slot's ROM while it is mapped, and not
+    ///  internal ROM.
     /// </summary>
     [TestMethod]
-    public void SlotSevenSourceDescribesTheSlotRom()
+    public void BlockControllerSourceDescribesTheSlotRom()
     {
-        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "Slot7.rom.asm");
+        string source = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
         Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]), new BlockDevice());
         DebugInfo debug = new();
         debug.Add(new SourceMapModule(SdkModules.AssembleRom(source), Apple2MemoryArea.Slot7Rom));
@@ -246,10 +248,49 @@ public sealed partial class DebugModuleTests
         DebugPosition? entry = debug.Position(new Apple2TestMemory(bus), 0xC700);
         entry.Should().NotBeNull();
         entry?.Chain[0].Path.Should().Be(Path.GetFullPath(source));
-        debug.Resolve("Slot7Driver").Should().BeInRange(0xC700, 0xC7FF);
+        debug.Resolve("BlockControllerDriver").Should().BeInRange(0xC700, 0xC7FF);
 
         bus.Write(0xC007, 0);
         debug.Position(new Apple2TestMemory(bus), 0xC700).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A 68000 program's source map covers its addresses above 64K, where its bytes are, and not the same low 16 bits;
+    ///  its lines' entries and its labels are the full addresses, and a label resolves to its full address.
+    /// </summary>
+    [TestMethod]
+    public void WideSourceMapCoversItsAddresses()
+    {
+        const uint Origin = 0xFE_0010;
+        string path = Path.Join(AppContext.BaseDirectory, "wide.s");
+        string text = """
+            Start:  MOVEQ #1,D0
+                    NOP
+            Done:   BRA Done
+            """;
+
+        AssemblySource source = new(text, path);
+        AssemblyOptions options = new(M68000Isa.Name, (int)Origin, 6);
+        AssemblyResult result = new NativeAssembler().Assemble(source, options);
+        result.Diagnostics.Should().BeEmpty();
+        SourceMapModule module = new(result, area: null);
+        WideTestMemory memory = new();
+        DebugInfo debug = new() { AddressMask = M68000Isa.InstructionSet.AddressMask };
+        debug.Add(module);
+
+        module.Covers(Origin).Should().BeTrue();
+        module.Covers(Origin + 5).Should().BeTrue();
+        module.Covers(Origin & 0xFFFF).Should().BeFalse("the low 16 bits are another address");
+        module.Position(memory, Origin).Should().BeNull("memory doesn't hold the program yet");
+        result.Sections[0].Bytes.Span.CopyTo(memory.Bytes.AsSpan((int)Origin));
+        DebugPosition nop = module.Position(memory, Origin + 2) ?? throw new AssertFailedException("No source at the NOP.");
+        nop.Chain[0].Line.Should().Be(2);
+        nop.Start.Should().Be(Origin + 2);
+        DebugPosition done = debug.Position(memory, Origin + 4) ?? throw new AssertFailedException("No source at Done.");
+        done.Chain[0].Line.Should().Be(3);
+        module.Entries(path, 3).Should().Equal(Origin + 4);
+        module.Label(Origin + 3).Should().Be("Start");
+        debug.Resolve("Done", memory).Should().Be(Origin + 4);
     }
 
     private static DebugPosition At(SourceMapModule module, Apple2Bus bus, ushort address) =>

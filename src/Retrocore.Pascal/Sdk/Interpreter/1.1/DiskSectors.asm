@@ -102,12 +102,13 @@ DATA_SEARCH_BYTES = $20
 ;; Also: WRDF (WK11)
 .proc WriteSector
 
-;; The slot times 16, for reloading X in 3 cycles. The loop over <ScratchBuffer> reloads it from <WriteSlot> instead,
-;; in 4.
-Slot = DiskTemp
+    ;; The slot times 16, for reloading X in 3 cycles. The loop over <ScratchBuffer> reloads it from <WriteSlot>
+    ;; instead, in 4.
+    Slot = DiskTemp
 
-;; <TwoBitParts>' first byte, the last of its values written: <ScratchBuffer>'s first nibble is exclusive-ored with it.
-LastTwoBits = DiskTemp2
+    ;; <TwoBitParts>' first byte, the last of its values written: <ScratchBuffer>'s first nibble is exclusive-ored with
+    ;; it.
+    LastTwoBits = DiskTemp2
 
     ; Leave with carry set when the disk is write-protected.
     sec
@@ -130,9 +131,9 @@ LastTwoBits = DiskTemp2
     nop
     ldy #SYNC_COUNT
 
-;; Writes the sync bytes, Y of them.
-;; Also: AUTOLP (WK11)
-WriteSync:
+    ;; Writes the sync bytes, Y of them.
+    ;; Also: AUTOLP (WK11)
+    WriteSync:
     pha
     pla
     jsr WriteNibble::Sync
@@ -152,14 +153,14 @@ WriteSync:
     ldy #TWO_BIT_BYTES
     bne FirstTwoBits
 
-;; Writes the next of <TwoBitParts>' nibbles, from its last byte down.
-;; Also: WRDAA (WK11)
-NextTwoBits:
+    ;; Writes the next of <TwoBitParts>' nibbles, from its last byte down.
+    ;; Also: WRDAA (WK11)
+    NextTwoBits:
     lda TwoBitParts,y
 
-;; Writes a <TwoBitParts> nibble exclusive-ored with the one before it.
-;; Also: WRDAB (WK11)
-FirstTwoBits:
+    ;; Writes a <TwoBitParts> nibble exclusive-ored with the one before it.
+    ;; Also: WRDAB (WK11)
+    FirstTwoBits:
     eor TwoBitParts-1,y
     tax
     lda WriteNibbles,x
@@ -173,9 +174,9 @@ FirstTwoBits:
     lda LastTwoBits
     nop
 
-;; Writes the next of <ScratchBuffer>'s nibbles, exclusive-ored with the one before it.
-;; Also: WRDAC (WK11)
-NextSixBits:
+    ;; Writes the next of <ScratchBuffer>'s nibbles, exclusive-ored with the one before it.
+    ;; Also: WRDAC (WK11)
+    NextSixBits:
     eor ScratchBuffer,y
     tax
     lda WriteNibbles,x
@@ -205,9 +206,9 @@ NextSixBits:
     ; Back to reading.
     lda DiskReadMode,x
 
-;; Switches the drive back to reading and returns.
-;; Also: WRDAD (WK11)
-Done:
+    ;; Switches the drive back to reading and returns.
+    ;; Also: WRDAD (WK11)
+    Done:
     lda DiskLatch,x
     rts
 .endproc
@@ -220,19 +221,19 @@ Done:
 .proc WriteNibble
     clc
 
-;; <WriteNibble> without its CLC, 2 cycles shorter: with its caller's PHA and PLA, writes the 40-cycle sync bytes.
-;; In: A = the disk byte, X = the slot times 16
-;; Keeps: X, Y
-;; Also: WRCHE2 (WK11)
-Sync:
+    ;; <WriteNibble> without its CLC, 2 cycles shorter: with its caller's PHA and PLA, writes the 40-cycle sync bytes.
+    ;; In: A = the disk byte, X = the slot times 16
+    ;; Keeps: X, Y
+    ;; Also: WRCHE2 (WK11)
+    Sync:
     pha
     pla
 
-;; Stores the disk byte in the write latch at once, when the caller has spent the time already.
-;; In: A = the disk byte, X = the slot times 16
-;; Keeps: X, Y
-;; Also: WRCHE3 (WK11)
-Now:
+    ;; Stores the disk byte in the write latch at once, when the caller has spent the time already.
+    ;; In: A = the disk byte, X = the slot times 16
+    ;; Keeps: X, Y
+    ;; Also: WRCHE3 (WK11)
+    Now:
     sta DiskLoad,x
     ora DiskLatch,x
     rts
@@ -246,46 +247,46 @@ Now:
 ;; Also: READAF (WK11)
 .proc ReadAddressField
 
-;; The search's count of disk bytes, its high byte, with Y as its low byte.
-;; Also: RETRYC (WK11)
-SearchCount = DiskTemp2
+    ;; The search's count of disk bytes, its high byte, with Y as its low byte.
+    ;; Also: RETRYC (WK11)
+    SearchCount = DiskTemp2
 
-;; Each 4-and-4 byte's odd bits, from its first disk byte.
-;; Also: HODDB (WK11)
-OddBits = DiskTemp2
+    ;; Each 4-and-4 byte's odd bits, from its first disk byte.
+    ;; Also: HODDB (WK11)
+    OddBits = DiskTemp2
 
-;; The exclusive-or of the field's bytes so far.
-;; Also: HCKSUM (WK11)
-Checksum = DiskTemp
+    ;; The exclusive-or of the field's bytes so far.
+    ;; Also: HCKSUM (WK11)
+    Checksum = DiskTemp
 
     ; Count the search's disk bytes.
     ldy #ADDRESS_SEARCH_START
     sty SearchCount
 
-;; Counts a disk byte of the search, and fails once there have been too many.
-;; Also: CHKTRY (WK11)
-NextByte:
+    ;; Counts a disk byte of the search, and fails once there have been too many.
+    ;; Also: CHKTRY (WK11)
+    NextByte:
     iny
     bne ReadByte
     inc SearchCount
     beq Fail
 
-;; Looks for the prologue.
-;; Also: WAITA1 (WK11)
-ReadByte:
+    ;; Looks for the prologue.
+    ;; Also: WAITA1 (WK11)
+    ReadByte:
     lda DiskLatch,x
     bpl ReadByte
 
-;; Checks for the prologue's first byte.
-;; Also: CHKPB1 (WK11)
-CheckFirst:
+    ;; Checks for the prologue's first byte.
+    ;; Also: CHKPB1 (WK11)
+    CheckFirst:
     cmp #PROLOGUE_1
     bne NextByte
     nop
 
-;; Reads and checks the prologue's second byte.
-;; Also: WAITA2 (WK11)
-ReadSecond:
+    ;; Reads and checks the prologue's second byte.
+    ;; Also: WAITA2 (WK11)
+    ReadSecond:
     lda DiskLatch,x
     bpl ReadSecond
     cmp #PROLOGUE_2
@@ -293,9 +294,9 @@ ReadSecond:
     .assert AddressVolume = AddressChecksum + ADDRESS_FIELD_SIZE - 1, "The address field's bytes are stored down."
     ldy #ADDRESS_FIELD_SIZE - 1
 
-;; Reads and checks the address prologue's third byte.
-;; Also: WAITA3 (WK11)
-ReadThird:
+    ;; Reads and checks the address prologue's third byte.
+    ;; Also: WAITA3 (WK11)
+    ReadThird:
     lda DiskLatch,x
     bpl ReadThird
     cmp #ADDRESS_PROLOGUE_3
@@ -303,20 +304,20 @@ ReadThird:
 
     ; Read the volume, track, sector and checksum, each two disk bytes: the odd bits shifted left, then the even.
     lda #0
-NextField:
+    NextField:
     sta Checksum
 
-;; Reads a field's first disk byte, its odd bits.
-;; Also: WAITA4 (WK11)
-ReadOdd:
+    ;; Reads a field's first disk byte, its odd bits.
+    ;; Also: WAITA4 (WK11)
+    ReadOdd:
     lda DiskLatch,x
     bpl ReadOdd
     rol a
     sta OddBits
 
-;; Reads a field's second disk byte, its even bits, and combines them.
-;; Also: WAITA5 (WK11)
-ReadEven:
+    ;; Reads a field's second disk byte, its even bits, and combines them.
+    ;; Also: WAITA5 (WK11)
+    ReadEven:
     lda DiskLatch,x
     bpl ReadEven
     and OddBits
@@ -329,18 +330,18 @@ ReadEven:
     tay
     bne Fail
 
-;; Reads and checks the epilogue's first byte.
-;; Also: WAITA6 (WK11)
-ReadEpilogue1:
+    ;; Reads and checks the epilogue's first byte.
+    ;; Also: WAITA6 (WK11)
+    ReadEpilogue1:
     lda DiskLatch,x
     bpl ReadEpilogue1
     cmp #EPILOGUE_1
     bne Fail
     nop
 
-;; Reads and checks the epilogue's second byte.
-;; Also: WAITA7 (WK11)
-ReadEpilogue2:
+    ;; Reads and checks the epilogue's second byte.
+    ;; Also: WAITA7 (WK11)
+    ReadEpilogue2:
     lda DiskLatch,x
     bpl ReadEpilogue2
     cmp #EPILOGUE_2
@@ -348,9 +349,9 @@ ReadEpilogue2:
     clc
     rts
 
-;; Returns with carry set: no good address field was found.
-;; Also: ERREX (WK11)
-Fail:
+    ;; Returns with carry set: no good address field was found.
+    ;; Also: ERREX (WK11)
+    Fail:
     sec
     rts
 .endproc
@@ -362,7 +363,7 @@ Fail:
 .proc CheckSpinning
     ; Read the latch, wait, and read it again.
     ldy #0
-Check:
+    Check:
     lda DiskLatch,x
     jsr Return
     pha
@@ -373,7 +374,7 @@ Check:
     bne Check
 
     ; Also called, from the loop, to waste 12 cycles.
-Return:
+    Return:
     rts
 .endproc
 
@@ -592,11 +593,11 @@ WriteNibbles = FirstPairs + 3
 ;; Also: READDF (WK11)
 .proc ReadSector
 
-;; The slot times 16.
-Slot = DiskTemp
+    ;; The slot times 16.
+    Slot = DiskTemp
 
-;; The exclusive-or of the <TwoBitParts> nibbles so far.
-Checksum = DiskTemp2
+    ;; The exclusive-or of the <TwoBitParts> nibbles so far.
+    Checksum = DiskTemp2
 
     ; Patch the slot's data latch into the loops.
     stx Slot
@@ -618,44 +619,44 @@ Checksum = DiskTemp2
     bcs SetBuffer2
     dey
     sec
-SetBuffer2:
+    SetBuffer2:
     sta ReadBuffer2
     sty ReadBuffer2+1
     sbc #TWO_BIT_BYTES + 1
     bcs SetBuffer1
     dey
-SetBuffer1:
+    SetBuffer1:
     sta ReadBuffer1
     sty ReadBuffer1+1
 
     ; Look for the prologue.
     ldy #DATA_SEARCH_BYTES
-NextByte:
+    NextByte:
     dey
     beq NoDataField
 
-;; Reads a disk byte of the search for the data prologue.
-;; Also: WAITD1 (WK11)
-ReadByte:
+    ;; Reads a disk byte of the search for the data prologue.
+    ;; Also: WAITD1 (WK11)
+    ReadByte:
     lda DiskLatch,x
     bpl ReadByte
-CheckFirst:
+    CheckFirst:
     eor #PROLOGUE_1
     bne NextByte
     nop
 
-;; Reads and checks the prologue's second byte.
-;; Also: WAITD2 (WK11)
-ReadSecond:
+    ;; Reads and checks the prologue's second byte.
+    ;; Also: WAITD2 (WK11)
+    ReadSecond:
     lda DiskLatch,x
     bpl ReadSecond
     cmp #PROLOGUE_2
     bne CheckFirst
     nop
 
-;; Reads and checks the data prologue's third byte.
-;; Also: WAITD3 (WK11)
-ReadThird:
+    ;; Reads and checks the data prologue's third byte.
+    ;; Also: WAITD3 (WK11)
+    ReadThird:
     lda DiskLatch,x
     bpl ReadThird
     cmp #DATA_PROLOGUE_3
@@ -664,16 +665,16 @@ ReadThird:
     ; Read the TwoBitParts nibbles as they are, before they are decoded.
     ldy #TWO_BIT_PASS_START
     lda #0
-NextTwoBits:
+    NextTwoBits:
     sta Checksum
 
-;; Reads a <TwoBitParts> nibble from the slot's data latch, patched into its LDX.
-;; Also: WAITD4 (WK11)
-ReadTwoBits:
+    ;; Reads a <TwoBitParts> nibble from the slot's data latch, patched into its LDX.
+    ;; Also: WAITD4 (WK11)
+    ReadTwoBits:
     ldx DiskLatch + MAIN_DISK_SLOT * 16
 
-;; The low byte of the data latch's address in <ReadSector>'s first LDX, which it patches to the slot's data latch.
-ReadLatch1 = *-2
+    ;; The low byte of the data latch's address in <ReadSector>'s first LDX, which it patches to the slot's data latch.
+    ReadLatch1 = *-2
 
     bpl ReadTwoBits
     lda ReadNibbles-FIRST_NIBBLE,x
@@ -687,22 +688,22 @@ ReadLatch1 = *-2
     ldy #TWO_BIT_PASS_START
     bne ReadFirst
 
-;; Stores a byte of the first pass, at an address patched into its STA.
-;; Also: IMM1 (WK11)
-StoreFirst:
+    ;; Stores a byte of the first pass, at an address patched into its STA.
+    ;; Also: IMM1 (WK11)
+    StoreFirst:
     sta $1000,y
 
-;; The address <ReadSector>'s first pass stores bytes $00-$54 at, patched to <SectorPointer> - (<TWO_BIT_PASS_START> +
-;; 1), for Y = $AB-$FF.
-ReadBuffer1 = *-2
+    ;; The address <ReadSector>'s first pass stores bytes $00-$54 at, patched to <SectorPointer> - (<TWO_BIT_PASS_START>
+    ;; + 1), for Y = $AB-$FF.
+    ReadBuffer1 = *-2
 
-;; Reads a nibble of the first pass, bytes $00-$55.
-;; Also: WAITD5 (WK11)
-ReadFirst:
+    ;; Reads a nibble of the first pass, bytes $00-$55.
+    ;; Also: WAITD5 (WK11)
+    ReadFirst:
     ldx DiskLatch + MAIN_DISK_SLOT * 16
 
-;; The patched low byte of the data latch's address in <ReadSector>'s first pass.
-ReadLatch2 = *-2
+    ;; The patched low byte of the data latch's address in <ReadSector>'s first pass.
+    ReadLatch2 = *-2
 
     bpl ReadFirst
     eor ReadNibbles-FIRST_NIBBLE,x
@@ -716,13 +717,13 @@ ReadLatch2 = *-2
     and #HIGH_SIX_BITS
     ldy #TWO_BIT_PASS_START
 
-;; Reads a nibble of the second pass, bytes $56-$AB.
-;; Also: WAITD6 (WK11)
-ReadSecondPass:
+    ;; Reads a nibble of the second pass, bytes $56-$AB.
+    ;; Also: WAITD6 (WK11)
+    ReadSecondPass:
     ldx DiskLatch + MAIN_DISK_SLOT * 16
 
-;; The patched low byte of the data latch's address in <ReadSector>'s second pass.
-ReadLatch3 = *-2
+    ;; The patched low byte of the data latch's address in <ReadSector>'s second pass.
+    ReadLatch3 = *-2
 
     bpl ReadSecondPass
     eor ReadNibbles-FIRST_NIBBLE,x
@@ -730,40 +731,40 @@ ReadLatch3 = *-2
     eor SecondPairs,x
     sta $1000,y
 
-;; The address <ReadSector>'s second pass stores bytes $56-$AB at, patched to <SectorPointer> - (<TWO_BIT_PASS_START> -
-;; <TWO_BIT_BYTES>), for Y = $AA-$FF.
-ReadBuffer2 = *-2
+    ;; The address <ReadSector>'s second pass stores bytes $56-$AB at, patched to <SectorPointer> -
+    ;; (<TWO_BIT_PASS_START> - <TWO_BIT_BYTES>), for Y = $AA-$FF.
+    ReadBuffer2 = *-2
 
     iny
     bne ReadSecondPass
 
-;; Reads the third pass's first nibble: bytes $AC-$FF, with <ThirdPairs>.
-;; Also: WAITD7 (WK11)
-ReadThirdFirst:
+    ;; Reads the third pass's first nibble: bytes $AC-$FF, with <ThirdPairs>.
+    ;; Also: WAITD7 (WK11)
+    ReadThirdFirst:
     ldx DiskLatch + MAIN_DISK_SLOT * 16
 
-;; The patched low byte of the data latch's address in <ReadSector>'s first read of its third pass.
-ReadLatch4 = *-2
+    ;; The patched low byte of the data latch's address in <ReadSector>'s first read of its third pass.
+    ReadLatch4 = *-2
 
     bpl ReadThirdFirst
     and #HIGH_SIX_BITS
     ldy #THIRD_PASS_START
-NextThird:
+    NextThird:
     eor ReadNibbles-FIRST_NIBBLE,x
     ldx TwoBitParts-THIRD_PASS_START,y
     eor ThirdPairs,x
     sta $1000,y
 
-;; The address <ReadSector>'s third pass stores bytes $AC-$FF at, patched to <SectorPointer>.
-ReadBuffer3 = *-2
+    ;; The address <ReadSector>'s third pass stores bytes $AC-$FF at, patched to <SectorPointer>.
+    ReadBuffer3 = *-2
 
-;; Reads a nibble of the third pass, bytes $AC-$FF, and the checksum last.
-;; Also: WAITD8 (WK11)
-ReadThirdPass:
+    ;; Reads a nibble of the third pass, bytes $AC-$FF, and the checksum last.
+    ;; Also: WAITD8 (WK11)
+    ReadThirdPass:
     ldx DiskLatch + MAIN_DISK_SLOT * 16
 
-;; The patched low byte of the data latch's address in <ReadSector>'s third pass, which reads the checksum last.
-ReadLatch5 = *-2
+    ;; The patched low byte of the data latch's address in <ReadSector>'s third pass, which reads the checksum last.
+    ReadLatch5 = *-2
 
     bpl ReadThirdPass
     iny
@@ -776,23 +777,23 @@ ReadLatch5 = *-2
     tay
     bne Bad
 
-;; Reads and checks the epilogue's first byte.
-;; Also: WAITD9 (WK11)
-ReadEpilogue:
+    ;; Reads and checks the epilogue's first byte.
+    ;; Also: WAITD9 (WK11)
+    ReadEpilogue:
     lda DiskLatch,x
     bpl ReadEpilogue
     cmp #EPILOGUE_1
     beq Good
 
-;; Leaves with carry set when bad (or, entered at <Good>, clear), storing byte $55 either way.
-;; Also: RDFNG2 (WK11)
-Bad:
+    ;; Leaves with carry set when bad (or, entered at <Good>, clear), storing byte $55 either way.
+    ;; Also: RDFNG2 (WK11)
+    Bad:
     sec
     .byte $24                 ; BIT zero page: skips the next instruction for the code falling in
 
-;; Leaves with carry clear: the sector is good.
-;; Also: RDFOK (WK11)
-Good:
+    ;; Leaves with carry clear: the sector is good.
+    ;; Also: RDFOK (WK11)
+    Good:
     clc
     pla
     ldy #TWO_BIT_BYTES - 1

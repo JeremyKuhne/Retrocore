@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Sparse initialized RAM that rejects bus accesses absent from an upstream test's RAM list.
 /// </summary>
-internal sealed class ConformanceBus : IProcessorBus
+internal sealed class ConformanceBus : IBus<ushort, byte>
 {
     private readonly byte[] _memory = new byte[65536];
     private readonly int[] _initialized = new int[65536];

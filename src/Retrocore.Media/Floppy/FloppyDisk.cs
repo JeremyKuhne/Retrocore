@@ -9,9 +9,9 @@ namespace Retrocore.Media.Floppy;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The JV1, JV3, JVC, DMK and IMD formats load into this model, so a controller sees one representation. It is a
-///   medium: a controller changes it only through <see cref="Write"/> and <see cref="Format"/>, which count the
-///   change, and its snapshot is a DMK image, which holds every ID, mark, density, CRC error and order it has.
+///   The JV1, JV3, JVC, DMK, IMD and Teledisk formats load into this model, so a controller sees one representation.
+///   It is a medium: a controller changes it only through <see cref="Write"/> and <see cref="Format"/>, which count
+///   the change, and its snapshot is a DMK image, which holds every ID, mark, density, CRC error and order it has.
 ///  </para>
 ///  <para>
 ///   A track holds what a DMK track can: at most 64 sectors, in at most 16 KB with no gaps between fields, more

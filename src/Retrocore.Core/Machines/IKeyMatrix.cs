@@ -5,8 +5,8 @@
 namespace Retrocore.Machines;
 
 /// <summary>
-///  Holding down keys that type no character, such as the Atari's console keys or the VIC-20's RESTORE, for as long as
-///  the caller decides.
+///  Holding down keys for as long as the caller decides: keys that type no character, such as the Atari's console keys
+///  or the VIC-20's RESTORE, or, on the Model II, any key of its matrix, as REPEAT needs.
 /// </summary>
 public interface IKeyMatrix
 {

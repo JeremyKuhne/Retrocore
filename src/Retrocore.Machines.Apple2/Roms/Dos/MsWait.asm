@@ -43,35 +43,35 @@
 ;; Keeps: Y
 ;; Also: MSWAIT (DOS33, DOS31)
 .proc Wait
-.assert MASTER || DOS32 || * = $BA00, "Wait is at $BA00 where DOS 3.3 runs."
+    .assert MASTER || DOS32 || * = $BA00, "Wait is at $BA00 where DOS 3.3 runs."
 
-;; The passes of the inner loop: 17, which take 84 cycles.
-INNER_PASSES = $11
+    ;; The passes of the inner loop: 17, which take 84 cycles.
+    INNER_PASSES = $11
 
     ldx #INNER_PASSES
 
-;; The inner loop.
-;; Also: MSW1 (DOS33, DOS31)
-Inner:
+    ;; The inner loop.
+    ;; Also: MSW1 (DOS33, DOS31)
+    Inner:
     dex
     bne Inner
     inc MotorTime
     bne Count
     inc MotorTimeHigh
 
-;; Counts one wait done.
-;; Also: MSW2 (DOS33, DOS31)
-Count:
+    ;; Counts one wait done.
+    ;; Also: MSW2 (DOS33, DOS31)
+    Count:
     sec
     sbc #1
     bne Wait
-.if DOS32
-;; DOS 3.2's end of the relocator's first range of RWTS's code, <LowLevelCodeStart> to here: the range leaves out
-;; this last `rts`, which has no address to adjust. At $BA8F where DOS 3.2 runs. DOS 3.3's is <LowLevelCodeEnd>,
-;; after the `rts`.
-;; Also: AEC1 (DOS33, DOS31)
-LowLevelCodeEnd:
-.endif
+    .if DOS32
+    ;; DOS 3.2's end of the relocator's first range of RWTS's code, <LowLevelCodeStart> to here: the range leaves out
+    ;; this last `rts`, which has no address to adjust. At $BA8F where DOS 3.2 runs. DOS 3.3's is <LowLevelCodeEnd>,
+    ;; after the `rts`.
+    ;; Also: AEC1 (DOS33, DOS31)
+    LowLevelCodeEnd:
+    .endif
     rts
 .endproc
 
@@ -288,8 +288,8 @@ RwtsPatchCodeStart:
 ;; Also: MOVEOF (DOS33)
 .proc ClearUnlessAppend
 
-;; APPEND's command number times 2, $1C, as <CommandOffset> holds it.
-APPEND_OFFSET = $1C
+    ;; APPEND's command number times 2, $1C, as <CommandOffset> holds it.
+    APPEND_OFFSET = $1C
 
     ldx CommandOffset
     cpx #APPEND_OFFSET
@@ -297,9 +297,9 @@ APPEND_OFFSET = $1C
     ldx #0
     stx EndOfFile
 
-;; APPEND is running: the flag is kept.
-;; Also: GOON (DOS33)
-Return:
+    ;; APPEND is running: the flag is kept.
+    ;; Also: GOON (DOS33)
+    Return:
     rts
 .endproc
 
@@ -316,11 +316,11 @@ Return:
 ;; Also: OFF80 (DOS33)
 .proc TurnOff80Columns
 
-;; The 80-column firmware's mode byte, <Firmware:EightyColumns::Mode>.
-FirmwareMode = $04FB
+    ;; The 80-column firmware's mode byte, <Firmware:EightyColumns::Mode>.
+    FirmwareMode = $04FB
 
-;; The mode that says the 80-column firmware is not active, <Firmware:MODE_INACTIVE>.
-MODE_INACTIVE = $FF
+    ;; The mode that says the 80-column firmware is not active, <Firmware:MODE_INACTIVE>.
+    MODE_INACTIVE = $FF
 
     lda #MODE_INACTIVE
     sta FirmwareMode

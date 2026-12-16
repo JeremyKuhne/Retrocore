@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
 
@@ -22,7 +23,7 @@ internal sealed partial class DebugSession
     private const string DirectPageRegister = "DP";
 
     /// <summary>
-    ///  Answers retro/memory/listing: the instructions and data in a range of a memory view's space.
+    ///  Answers retro/memory/listing: the instructions and data in a range of a memory view's window.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -46,15 +47,18 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryListing(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        int from = args.Int("address") ?? 0;
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        int offset = args.Int("address") ?? 0;
         int count = args.Int("count") ?? 256;
-        if (from is < 0 or > 0xFFFF || count is < 1 or > ListingMaximum)
+        if (offset is < 0 or >= ViewSize || count is < 1 or > ListingMaximum)
         {
-            throw new ArgumentOutOfRangeException(nameof(args), "A listing covers 1 to 4096 bytes from $0000-$FFFF.");
+            throw new ArgumentOutOfRangeException(
+                nameof(args),
+                "A listing covers 1 to 4096 bytes from $0000-$FFFF of its window.");
         }
 
-        SpaceAnalysis analysis = AnalyzeSpace(bank, args);
+        SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin);
+        int from = (int)origin + offset;
         ListingMemory memory = analysis.Memory;
         InstructionSet set = analysis.Set;
         SortedDictionary<int, string> labels = analysis.Labels;
@@ -69,20 +73,19 @@ internal sealed partial class DebugSession
         // A comment starts a data line, so each shows on the line it is about; one inside an instruction shows on it.
         IReadOnlyDictionary<int, string> comments = MarkHints.Comments(space);
 
-        GuessKind Guessed(int address) => Position(address) is null ? guesses.Kinds[address] : GuessKind.Unknown;
+        GuessKind Guessed(int address) => Position(address) is null ? guesses.Kind(address) : GuessKind.Unknown;
         Func<int, bool> Boundary = analysis.Boundary;
         Func<int, bool> MarkedCodeBoundary = analysis.MarkedCodeBoundary;
 
         int? directPage = DirectPage(set);
-
-        int end = Math.Min(0x10000, from + count);
+        int end = (int)Math.Min(memory.End, from + count);
         int first = -1;
         if (Position(from) is { Start: { } covering } && covering <= from)
         {
-            first = covering;
+            first = (int)covering;
         }
 
-        for (int back = from; back >= Math.Max(0, from - ListingLookBack); back--)
+        for (int back = from; back >= Math.Max(origin, from - ListingLookBack); back--)
         {
             if (Boundary(back))
             {
@@ -100,12 +103,13 @@ internal sealed partial class DebugSession
         if (first < 0)
         {
             // A Decode from here start or a label farther back still anchors the listing.
-            int farthest = Math.Max(0, from - ListingMaximum);
+            int farthest = (int)Math.Max(origin, from - ListingMaximum);
             first = forced.Concat(labels.Keys).Where(start => start >= farthest && start <= from).DefaultIfEmpty(from).Max();
         }
 
         List<JsonNode?> lines = [];
-        Span<byte> bytes = stackalloc byte[LongestInstruction];
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        int longest = LongestOf(set);
         int address = first;
         while (address < end)
         {
@@ -117,7 +121,7 @@ internal sealed partial class DebugSession
             }
 
             DebugPosition? position = Position(address);
-            GuessKind guess = position is null ? guesses.Kinds[address] : GuessKind.Unknown;
+            GuessKind guess = position is null ? guesses.Kind(address) : GuessKind.Unknown;
             bool guessed = guess is GuessKind.Start or GuessKind.Data;
             string kind = position is null ? guess switch
             {
@@ -129,7 +133,7 @@ internal sealed partial class DebugSession
             int size;
             string text;
             int? target = null;
-            int start = position?.Data == true ? position.Start ?? -1 : -1;
+            int start = position?.Data == true && position.Start is { } begins ? (int)begins : -1;
             int length = position?.Size ?? 0;
             if (Marked(address) && !forced.Contains(address))
             {
@@ -138,7 +142,7 @@ internal sealed partial class DebugSession
                 guessed = false;
                 size = 1;
                 while (size < DataPerLine
-                    && address + size <= 0xFFFF
+                    && address + size < memory.End
                     && Marked(address + size)
                     && memory.Readable(address + size)
                     && !comments.ContainsKey(address + size)
@@ -154,7 +158,7 @@ internal sealed partial class DebugSession
                 // Data analysis guessed lists eight bytes a line, a line ending where the guess or the bytes do.
                 size = 1;
                 while (size < DataPerLine
-                    && address + size <= 0xFFFF
+                    && address + size < memory.End
                     && Guessed(address + size) == GuessKind.Data
                     && memory.Readable(address + size)
                     && !comments.ContainsKey(address + size)
@@ -169,7 +173,7 @@ internal sealed partial class DebugSession
             {
                 // A data statement lists eight bytes a line, a line ending early where a later boundary starts.
                 kind = "data";
-                size = Math.Min(DataPerLine, Math.Min(start + length, 0x10000) - address);
+                size = (int)Math.Min(DataPerLine, Math.Min(start + length, memory.End) - address);
                 for (int index = 1; index < size; index++)
                 {
                     if (!memory.Readable(address + index) || comments.ContainsKey(address + index) || Boundary(address + index))
@@ -185,13 +189,13 @@ internal sealed partial class DebugSession
             {
                 // An instruction decodes from the bytes that can be read, up to the first that cannot.
                 int available = 0;
-                while (available < Math.Min(LongestInstruction, 0x10000 - address) && memory.Readable(address + available))
+                while (available < longest && memory.Readable(address + available))
                 {
-                    bytes[available] = memory.Peek((ushort)(address + available));
+                    bytes[available] = memory.Peek((uint)(address + available));
                     available++;
                 }
 
-                if (Disassembler.TryDecode(bytes[..available], (ushort)address, set, out DisassembledInstruction instruction)
+                if (Disassembler.TryDecode(bytes[..available], (uint)address, set, out DisassembledInstruction instruction)
                     && !RunsOver(address, instruction.Size, markedCode.ContainsKey(address) ? MarkedCodeBoundary : Boundary))
                 {
                     size = instruction.Size;
@@ -217,15 +221,15 @@ internal sealed partial class DebugSession
             SourceLine? source = position?.Chain[^1];
             lines.Add(new JsonObject
             {
-                ["address"] = address,
+                ["address"] = address - origin,
                 ["size"] = size,
                 ["text"] = text,
                 ["kind"] = kind,
                 ["guess"] = guessed && position is null && !forced.Contains(address),
                 ["comment"] = LineComment(comments, address, size),
-                ["comments"] = LineComments(comments, address, size),
+                ["comments"] = LineComments(comments, address, size, origin),
                 ["label"] = names.TryGetValue(address, out string? label) ? label : null,
-                ["target"] = target,
+                ["target"] = target - origin,
                 ["path"] = source?.Path,
                 ["line"] = source?.Line,
                 ["breakpoints"] = BreakpointsAt(bank, memory, set, address)
@@ -237,17 +241,21 @@ internal sealed partial class DebugSession
         return new JsonObject { ["lines"] = lines.ToJsonArray() };
     }
 
-    // Reads a space and analyzes it, from the request's Decode from here starts (starts) and the hints file's marks.
-    private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args)
+    // Reads a memory view's window and analyzes it, from the request's Decode from here starts (starts, offsets in
+    // the window) and the hints file's marks.
+    private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args, long origin)
     {
+        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
         HashSet<int> forced = [];
         if (args["starts"] is JsonArray starts)
         {
             foreach (JsonNode? start in starts)
             {
-                if (start?.GetValue<int>() is int value and >= 0 and <= 0xFFFF) { forced.Add(value); }
+                if (start?.GetValue<int>() is int value and >= 0 and < ViewSize) { forced.Add((int)origin + value); }
             }
         }
+
+        long end = origin + ViewSize;
 
         // Code marked in the hints file starts instructions, as Decode from here's starts do, unless the bytes have
         // changed since so that its instruction now runs into data marked: the data, also marked, stays data.
@@ -258,8 +266,9 @@ internal sealed partial class DebugSession
         Dictionary<int, int> markedCode = [];
         foreach (int code in MarkHints.Code(space))
         {
+            if (code < origin || code >= end) { continue; }
             int size = InstructionSize(bank, code);
-            if (!Enumerable.Range(code, Math.Min(size, 0x10000 - code)).Any(Marked))
+            if (!Enumerable.Range(code, (int)Math.Min(size, end - code)).Any(Marked))
             {
                 forced.Add(code);
                 markedCode[code] = size;
@@ -268,50 +277,52 @@ internal sealed partial class DebugSession
 
         // Each byte is read once, and each address's position found once, as a long data statement's would otherwise
         // be checked against memory again at every byte of it.
-        ListingMemory memory = new(bank is null ? Target : new BankMemory(bank), address => MemoryByte(bank, address));
+        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
+        ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
         Dictionary<int, DebugPosition?> positions = [];
         DebugPosition? Position(int address)
         {
             if (!positions.TryGetValue(address, out DebugPosition? position))
             {
-                position = _debug.Position(memory, (ushort)address);
+                position = _debug.Position(memory, (uint)address);
                 positions.Add(address, position);
             }
 
             return position;
         }
 
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
         (SortedDictionary<int, string> labels, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         // Analysis guesses at the bytes no source describes, from the PC, the starts and the sources' code.
+        IEnumerable<int> codeLabels = labels.Keys.Where(label => memory.InWindow(label) && Position(label)?.Data == false);
         MemoryGuesses guesses = Guess(
             bank,
             memory,
             set,
-            GuessEntries(bank, labels.Keys.Where(label => Position(label) is { Data: false })),
+            GuessEntries(bank, codeLabels),
             forced,
             Position,
             markedData);
 
-        GuessKind Guessed(int address) => Position(address) is null ? guesses.Kinds[address] : GuessKind.Unknown;
+        GuessKind Guessed(int address) => Position(address) is null ? guesses.Kind(address) : GuessKind.Unknown;
         bool Boundary(int address)
         {
             if (forced.Contains(address) || labels.ContainsKey(address)) { return true; }
             // Marked data starts a line of its own, so no instruction before it runs into it.
-            if (Marked(address) && (address == 0 || !Marked(address - 1))) { return true; }
+            if (Marked(address) && (address == origin || !Marked(address - 1))) { return true; }
             DebugPosition? position = Position(address);
             // Where analysis guessed an instruction starts, or its guessed data does, as a pointer's first byte.
             if (position is null)
             {
-                GuessKind kind = guesses.Kinds[address];
-                return kind == GuessKind.Start || (kind == GuessKind.Data && (address == 0 || Guessed(address - 1) != GuessKind.Data));
+                GuessKind kind = guesses.Kind(address);
+                return kind == GuessKind.Start
+                    || (kind == GuessKind.Data && (address == origin || Guessed(address - 1) != GuessKind.Data));
             }
 
             return position is { Start: { } start } && start == address;
         }
 
         // What ends a marked instruction early: another start, or data marked, not a source's statement or a label.
-        bool MarkedCodeBoundary(int address) => forced.Contains(address) || (Marked(address) && !Marked(address - 1));
+        bool MarkedCodeBoundary(int address) => forced.Contains(address) || (Marked(address) && (address == origin || !Marked(address - 1)));
 
         return new SpaceAnalysis(
             memory,
@@ -340,9 +351,13 @@ internal sealed partial class DebugSession
         return found.Count == 0 ? null : string.Join(" ", found);
     }
 
-    // Each comment on a line's bytes, as its address and text, so one inside an instruction can be edited; null where
-    // the line has none.
-    private static JsonArray? LineComments(IReadOnlyDictionary<int, string> comments, int address, int size)
+    // Each comment on a line's bytes, as its address in the window and text, so one inside an instruction can be
+    // edited; null where the line has none.
+    private static JsonArray? LineComments(
+        IReadOnlyDictionary<int, string> comments,
+        int address,
+        int size,
+        long origin)
     {
         if (comments.Count == 0) { return null; }
         JsonArray? found = null;
@@ -351,7 +366,7 @@ internal sealed partial class DebugSession
             if (comments.TryGetValue(address + index, out string? comment))
             {
                 found ??= [];
-                found.Add((JsonNode)new JsonObject { ["address"] = address + index, ["text"] = comment });
+                found.Add((JsonNode)new JsonObject { ["address"] = address + index - origin, ["text"] = comment });
             }
         }
 
@@ -371,7 +386,7 @@ internal sealed partial class DebugSession
 
     // Bytes as a .byte line.
     private static string DataText(IDebugMemory memory, int address, int size) =>
-        ".byte " + string.Join(", ", Enumerable.Range(0, size).Select(index => $"${memory.Peek((ushort)(address + index)):X2}"));
+        ".byte " + string.Join(", ", Enumerable.Range(0, size).Select(index => $"${memory.Peek((uint)(address + index)):X2}"));
 
     // A direct-page register makes a one-byte memory operand an offset in its page, as the 6809's DP does; the page is
     // known for the CPU's own memory, from its registers at the stop, and -1 for another CPU's. Null for a CPU without.
@@ -389,13 +404,13 @@ internal sealed partial class DebugSession
     // code the machine's CPU runs, not a coprocessor's.
     private JsonArray? BreakpointsAt(DebugMemoryBank? bank, IDebugMemory memory, InstructionSet set, int address)
     {
-        if (!_breakpoints.TryGetValue((ushort)address, out List<BreakpointSite>? sites)) { return null; }
+        if (!_breakpoints.TryGetValue((uint)address, out List<BreakpointSite>? sites)) { return null; }
         bool machineCode = ReferenceEquals(set.Description, Target.InstructionSet.Description);
         bool Stops(BreakpointSite site) => site switch
         {
             { Bank: { } banked } => bank is not null && string.Equals(banked.Name, bank.Name, StringComparison.Ordinal),
-            { Module: { } module } => DebugInfo.Active(module, memory, (ushort)address)
-                && module.Position(memory, (ushort)address) is not null,
+            { Module: { } module } => DebugInfo.Active(module, memory, (uint)address)
+                && module.Position(memory, (uint)address) is not null,
             _ => machineCode
         };
 

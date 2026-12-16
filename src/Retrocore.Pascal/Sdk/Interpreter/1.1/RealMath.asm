@@ -110,7 +110,7 @@ CallerReturn = Work2
     inc CallerReturn
     bne Return
     inc CallerReturn+1
-Return:
+    Return:
     jmp (CallerReturn)
 .endproc
 
@@ -150,7 +150,7 @@ Return:
     inc CallerReturn
     bne Return
     inc CallerReturn+1
-Return:
+    Return:
     jmp (CallerReturn)
 .endproc
 
@@ -173,7 +173,7 @@ Return:
     sta Result+REAL_GUARD
 
     ; Raise the exponent.
-RaiseExponent:
+    RaiseExponent:
     inc Result+REAL_EXPONENT
     lda #REAL_EXPONENT_OVERFLOW
     cmp Result+REAL_EXPONENT
@@ -184,7 +184,7 @@ RaiseExponent:
     pla
     jmp ExecutionError::FloatingPoint
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -202,7 +202,7 @@ Done:
     rol Result+REAL_GUARD
 
     ; Shift the mantissa left a bit.
-NextShift:
+    NextShift:
     rol Result+REAL_MANTISSA+2
     rol Result+REAL_MANTISSA+1
     rol Result+REAL_MANTISSA
@@ -215,17 +215,17 @@ NextShift:
     beq Underflow
 
     ; The top bit is set: lower the exponent for this last shift.
-Normalized:
+    Normalized:
     dec Result+REAL_EXPONENT
     bne Done
 
     ; It underflowed: drop the return address and report the error.
-Underflow:
+    Underflow:
     pla
     pla
     jmp ExecutionError::FloatingPoint
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -247,20 +247,20 @@ Done:
     inc Result+REAL_MANTISSA
 
     ; Exactly half: clear the low bit, rounding to even.
-RoundToEven:
+    RoundToEven:
     lda Result+REAL_GUARD
     bne CheckOverflow
     lsr Result+REAL_MANTISSA+2
     asl Result+REAL_MANTISSA+2
 
     ; Did the mantissa overflow to 0?
-CheckOverflow:
+    CheckOverflow:
     lda Result+REAL_MANTISSA
     clc
     bne Done
     sec
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -282,7 +282,7 @@ Done:
     inx
     lda Left+REAL_EXPONENT
     sta Result+REAL_EXPONENT
-NextRightShift:
+    NextRightShift:
     lsr Right+REAL_MANTISSA
     ror Right+REAL_MANTISSA+1
     ror Right+REAL_MANTISSA+2
@@ -291,15 +291,15 @@ NextRightShift:
     lda #GUARD_STICKY
     ora Right+REAL_GUARD
     sta Right+REAL_GUARD
-CountRightShift:
+    CountRightShift:
     dex
     bne NextRightShift
 
     ; Right's is larger, or they are equal (as they are after shifting Right): shift Left by the difference.
-RightNotSmaller:
+    RightNotSmaller:
     beq Done
     tax
-NextLeftShift:
+    NextLeftShift:
     lsr Left+REAL_MANTISSA
     ror Left+REAL_MANTISSA+1
     ror Left+REAL_MANTISSA+2
@@ -308,11 +308,11 @@ NextLeftShift:
     lda #GUARD_STICKY
     ora Left+REAL_GUARD
     sta Left+REAL_GUARD
-CountLeftShift:
+    CountLeftShift:
     dex
     bne NextLeftShift
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -377,7 +377,7 @@ Done:
     rts
 
     ; Normalize, round, and take the rounding's carry in.
-NotZero:
+    NotZero:
     jsr NormalizeResult
     jsr RoundResult
     jsr ShiftResultRight
@@ -414,13 +414,13 @@ NotZero:
     bne Swap
 
     ; Left's is no smaller.
-NoSwap:
+    NoSwap:
     lda Left+REAL_SIGN
     sec
     rts
 
     ; Right's is larger: swap the exponents and mantissas.
-Swap:
+    Swap:
     ldx Right+REAL_EXPONENT
     ldy Left+REAL_EXPONENT
     sty Right+REAL_EXPONENT
@@ -462,7 +462,7 @@ Swap:
     ldx #RealMath::Left
     jsr RealMath::PushReal
     jmp Fetch::Skip1
-RightNotZero:
+    RightNotZero:
     lda RealMath::Left+REAL_EXPONENT
     bne BothNotZero
     ldx #RealMath::Right
@@ -470,7 +470,7 @@ RightNotZero:
     jmp Fetch::Skip1
 
     ; The same signs: add the magnitudes, under that sign.
-BothNotZero:
+    BothNotZero:
     lda RealMath::Right+REAL_SIGN
     eor RealMath::Left+REAL_SIGN
     bne SignsDiffer
@@ -482,7 +482,7 @@ BothNotZero:
     jmp Fetch::Skip1
 
     ; Different signs: subtract the smaller magnitude from the larger, under the larger's sign.
-SignsDiffer:
+    SignsDiffer:
     jsr RealMath::OrderOperands
     sta Result+REAL_SIGN
     jsr RealMath::SubtractMantissas
@@ -508,7 +508,7 @@ SignsDiffer:
     jmp Fetch::Skip1
 
     ; From 0.0, the difference is the right one negated.
-RightNotZero:
+    RightNotZero:
     lda RealMath::Left+REAL_EXPONENT
     bne BothNotZero
     lda RealMath::Right+REAL_SIGN
@@ -519,7 +519,7 @@ RightNotZero:
     jmp Fetch::Skip1
 
     ; Different signs: add the magnitudes, under the left one's sign.
-BothNotZero:
+    BothNotZero:
     lda RealMath::Right+REAL_SIGN
     eor RealMath::Left+REAL_SIGN
     beq SignsSame
@@ -532,11 +532,11 @@ BothNotZero:
 
     ; The same signs: subtract the smaller magnitude from the larger, under their sign, negated when the right
     ; one's was larger.
-SignsSame:
+    SignsSame:
     jsr RealMath::OrderOperands
     bcs SetSign
     eor #REAL_NEGATIVE
-SetSign:
+    SetSign:
     sta Result+REAL_SIGN
     jsr RealMath::SubtractMantissas
     ldx #Result
@@ -548,9 +548,9 @@ SetSign:
 ;; Also: DVR (A2POSRM, UCSD20, WK11)
 .proc DivideReals
 
-;; The trial difference's mantissa low byte, and at Difference+1 its guard byte, kept until the subtraction is known
-;; to fit.
-Difference = Work1
+    ;; The trial difference's mantissa low byte, and at Difference+1 its guard byte, kept until the subtraction is known
+    ;; to fit.
+    Difference = Work1
 
     ; Pop the right operand, then the left.
     ldx #RealMath::Right
@@ -564,7 +564,7 @@ Difference = Work1
     jmp ExecutionError::DivideByZero
 
     ; 0.0 divided by anything is 0.0.
-RightNotZero:
+    RightNotZero:
     lda RealMath::Left+REAL_EXPONENT
     bne BothNotZero
     lda #0
@@ -575,7 +575,7 @@ RightNotZero:
     jmp Fetch::Skip1
 
     ; The quotient's sign, and its exponent: the difference of theirs, biased.
-BothNotZero:
+    BothNotZero:
     lda RealMath::Right+REAL_SIGN
     eor RealMath::Left+REAL_SIGN
     sta Result+REAL_SIGN
@@ -593,18 +593,18 @@ BothNotZero:
     bcc SetExponent
 
     ; Left's is smaller: the biased one must stay above 0.
-Smaller:
+    Smaller:
     adc #REAL_BIAS
     beq OutOfRange
     bpl SetExponent
-OutOfRange:
+    OutOfRange:
     jmp ExecutionError::FloatingPoint
-SetExponent:
+    SetExponent:
     sta Result+REAL_EXPONENT
 
     ; Divide, a quotient bit at a time: subtract Right's mantissa from Left's when it fits, and shift it right.
     ldx #QUOTIENT_BITS
-NextBit:
+    NextBit:
     sec
     lda RealMath::Left+REAL_GUARD
     sbc RealMath::Right+REAL_GUARD
@@ -629,7 +629,7 @@ NextBit:
     sec
 
     ; Shift the bit into Result's mantissa, and Right's mantissa right.
-ShiftQuotient:
+    ShiftQuotient:
     rol Result+REAL_GUARD
     rol Result+REAL_MANTISSA+2
     rol Result+REAL_MANTISSA+1
@@ -678,13 +678,13 @@ ShiftQuotient:
     bvc Biased
 
     ; It is out of range: drop the return address and report the error.
-OutOfRange:
+    OutOfRange:
     pla
     pla
     jmp ExecutionError::FloatingPoint
 
     ; Bias it: it must be above 0 and below REAL_EXPONENT_OVERFLOW.
-Biased:
+    Biased:
     clc
     adc #REAL_BIAS
     beq OutOfRange
@@ -701,7 +701,7 @@ Biased:
 
     ; Multiply a bit of Right's mantissa at a time, from the bottom: add Left's mantissa for a 1.
     ldx #MANTISSA_BITS
-NextBit:
+    NextBit:
     lsr Right+REAL_MANTISSA
     ror Right+REAL_MANTISSA+1
     ror Right+REAL_MANTISSA+2
@@ -716,7 +716,7 @@ NextBit:
     lda Result+REAL_MANTISSA
     adc Left+REAL_MANTISSA
     sta Result+REAL_MANTISSA
-CountBit:
+    CountBit:
     dex
     beq Round
 
@@ -732,7 +732,7 @@ CountBit:
     jmp NextBit
 
     ; Take the last addition's carry in, round, and take the rounding's carry in.
-Round:
+    Round:
     jsr ShiftResultRight
     jsr RoundResult
     jsr ShiftResultRight
@@ -759,7 +759,7 @@ Round:
     lda RealMath::Left+REAL_EXPONENT
     beq Zero
     bne Multiply
-Zero:
+    Zero:
     lda #0
     pha
     pha
@@ -768,7 +768,7 @@ Zero:
     jmp Fetch::Skip1
 
     ; Multiply them, and push the product.
-Multiply:
+    Multiply:
     jsr RealMath::MultiplyOperands
     ldx #Result
     jsr RealMath::PushReal
@@ -791,7 +791,7 @@ Multiply:
     jmp Fetch::Skip1
 
     ; Copy it to Left, and multiply them.
-NotZero:
+    NotZero:
     lda RealMath::Right+REAL_SIGN
     sta RealMath::Left+REAL_SIGN
     lda RealMath::Right+REAL_EXPONENT
@@ -830,11 +830,11 @@ NotZero:
 ;; Also: NGR (A2POSRM, UCSD20, WK11)
 .proc NegateReal
 
-;; The real's high word's low byte: the exponent's low bit, then the mantissa's top 7 bits.
-ExponentLow = Pointer
+    ;; The real's high word's low byte: the exponent's low bit, then the mantissa's top 7 bits.
+    ExponentLow = Pointer
 
-;; The real's high byte, the sign and the exponent's top 7 bits, then shifted up to the exponent.
-Exponent = Pointer2
+    ;; The real's high byte, the sign and the exponent's top 7 bits, then shifted up to the exponent.
+    Exponent = Pointer2
 
     ; Put the exponent together: is it 0?
     tsx
@@ -855,7 +855,7 @@ Exponent = Pointer2
     eor #REAL_NEGATIVE
     sta Stack,x
 
-Done:
+    Done:
     jmp Fetch::Skip1
 .endproc
 .endscope
@@ -870,8 +870,8 @@ Done:
 ;; Also: FLOAT (WK11)
 .proc PopIntegerAsReal
 
-;; The integer, then its magnitude, shifted up until its top bit is 1.
-Integer = Work1
+    ;; The integer, then its magnitude, shifted up until its top bit is 1.
+    Integer = Work1
 
     ; Take the return address off the stack, to reach the integer under it.
     pla
@@ -897,7 +897,7 @@ Integer = Work1
     beq Return
 
     ; Take the sign, and the magnitude.
-NotZero:
+    NotZero:
     lda #0
     sta Result+REAL_SIGN
     lda Integer+1
@@ -915,9 +915,9 @@ NotZero:
     sta Result+REAL_SIGN
 
     ; Shift the magnitude up until bit 15 is 1. The exponent starts at bit 15's, and each shift lowers it.
-Normalize:
+    Normalize:
     ldx #REAL_BIAS + 15
-NextShift:
+    NextShift:
     dex
     asl Integer
     rol Integer+1
@@ -933,11 +933,11 @@ NextShift:
     sta Result+REAL_MANTISSA+2
 
     ; Return past the JSR, whose address is one less than the return's.
-Return:
+    Return:
     inc CallerReturn
     bne JumpBack
     inc CallerReturn+1
-JumpBack:
+    JumpBack:
     jmp (CallerReturn)
 .endproc
 
@@ -950,9 +950,9 @@ JumpBack:
 ;; Also: FLO (A2POSRM, UCSD20, WK11)
 .proc FloatNextToTop
 
-;; The real on top of the stack, its 4 bytes as they were pulled from the top, kept while the integer under it is
-;; converted.
-SavedReal = Pointer2
+    ;; The real on top of the stack, its 4 bytes as they were pulled from the top, kept while the integer under it is
+    ;; converted.
+    SavedReal = Pointer2
 
     ; Keep the real on top.
     pla
@@ -1004,17 +1004,17 @@ SavedReal = Pointer2
 ;; Also: FIX (WK11)
 .proc TruncateReal
 
-;; Whether to round: not 0 to round, 0 to truncate.
-Rounding = Work1
+    ;; Whether to round: not 0 to round, 0 to truncate.
+    Rounding = Work1
 
-;; The integer's high byte, out of <Right>'s mantissa.
-IntegerHigh = Right + REAL_MANTISSA
+    ;; The integer's high byte, out of <Right>'s mantissa.
+    IntegerHigh = Right + REAL_MANTISSA
 
-;; The integer's low byte.
-IntegerLow = Right + REAL_MANTISSA + 1
+    ;; The integer's low byte.
+    IntegerLow = Right + REAL_MANTISSA + 1
 
-;; The fraction's top 8 bits, under the integer.
-Fraction = Right + REAL_MANTISSA + 2
+    ;; The fraction's top 8 bits, under the integer.
+    Fraction = Right + REAL_MANTISSA + 2
 
     ; The bits to shift the mantissa right, less one: none for 2^14, the largest exponent that fits.
     sec
@@ -1023,13 +1023,13 @@ Fraction = Right + REAL_MANTISSA + 2
     bcs InRange
 
     ; It is too large: drop the return address and report the error.
-TooLarge:
+    TooLarge:
     pla
     pla
     jmp ExecutionError::FloatingPoint
 
     ; Below 2^-9, every bit shifts out: it is 0.
-InRange:
+    InRange:
     tax
     cpx #MANTISSA_BITS
     bmi Shift
@@ -1040,7 +1040,7 @@ InRange:
     rts
 
     ; Shift the mantissa right, leaving the integer in its top 2 bytes and the fraction under it.
-Shift:
+    Shift:
     lsr IntegerHigh
     ror IntegerLow
     ror Fraction
@@ -1059,7 +1059,7 @@ Shift:
     jmp TooLarge
 
     ; Negate it for a negative real.
-Sign:
+    Sign:
     lda Right+REAL_SIGN
     bpl Done
     lda IntegerHigh
@@ -1073,7 +1073,7 @@ Sign:
     bcc Done
     inc IntegerHigh
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -1143,7 +1143,7 @@ Done:
     jmp Fetch::Skip2
 
     ; Out of range: push 0.0 and report the error.
-OutOfRange:
+    OutOfRange:
     lda #0
     pha
     pha

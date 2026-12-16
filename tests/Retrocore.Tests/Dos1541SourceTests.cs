@@ -4,8 +4,8 @@
 
 using System.Security.Cryptography;
 using Retrocore.Assembler;
-using Retrocore.Debug;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Commodore.Vic20;

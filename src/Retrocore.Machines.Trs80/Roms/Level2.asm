@@ -48,6 +48,7 @@ MODEL = 1
 .assert (MODEL = 1) | (REVISION = 13), "The Model III's ROM is built on Level II 1.3."
 
 .cpu Z80
+.include <ascii.inc>
 
 ;; A reserved word: its first letter with bit 7 set marks where it starts.
 .macro KEYWORD word
@@ -483,7 +484,7 @@ KBWAIT:
 
 .if MODEL = 1
 KEYTAB:
-    .byte $0D, $0D                  ; ENTER, then with SHIFT
+    .byte Ascii::CR, Ascii::CR      ; ENTER, then with SHIFT
     .byte $1F, $1F                  ; CLEAR, then with SHIFT
     .byte $01, $01                  ; BREAK, then with SHIFT
     .byte $5B, $1B                  ; up arrow, then with SHIFT
@@ -657,7 +658,7 @@ MEMMSG:
 
 ;; The Model III's banner, ended by a carriage return for VDLINE.
 HDGMSG:
-    .byte "Radio Shack Model III Basic", $0D
+    .byte "Radio Shack Model III Basic", Ascii::CR
 .elseif REVISION = 12
     .byte "MEMORY SIZE", $00
 .else
@@ -667,9 +668,9 @@ HDGMSG:
 
 BANNER_MSG:
 .if REVISION = 12
-    .byte "RADIO SHACK LEVEL II BASIC", $0D
+    .byte "RADIO SHACK LEVEL II BASIC", Ascii::CR
 .else
-    .byte "R/S L2 BASIC", $0D
+    .byte "R/S L2 BASIC", Ascii::CR
 .endif
     .byte $00
 .if REVISION = 13
@@ -1071,7 +1072,7 @@ PAUSE1:
 
 ;; The copyright message PRTNAM prints after the banner.
 COPRIG:
-    .byte "(c) '80 Tandy", $0D
+    .byte "(c) '80 Tandy", Ascii::CR
     LD E,$3D                        ; never reached
 
 ;; Returns with A zero and zero set. BCASIN comes here, as the Model III's tape readers blink the asterisk
@@ -1083,7 +1084,7 @@ RETURN:
 ;; Ends a printed line of SCRPRT's.
 ;; Out:   A = 0, zero = set
 SCREND:
-    LD A,$0D
+    LD A,Ascii::CR
     CALL PRINTER_CHAR
     XOR A
     RET
@@ -1097,7 +1098,7 @@ VDLINE:
     CP $03                          ; $03 ends a message without a new line
     RET Z
     CALL DISPLAY_CHAR
-    CP $0D
+    CP Ascii::CR
     JR NZ,VDLINE
     RET
 
@@ -1408,7 +1409,7 @@ FINLPT:
     LD A,[LPTPOS]                   ; the printer column
     OR A
     RET Z                           ; at the start of a line already
-    LD A,$0D                        ; end the printer line
+    LD A,Ascii::CR                        ; end the printer line
     PUSH DE
     CALL OUTLPT
     POP DE
@@ -1421,15 +1422,15 @@ OUTLPT:
     PUSH BC
     LD C,A                          ; keep the character
     LD E,$00                        ; the column after a form feed or CR
-    CP $0C                          ; a form feed starts a new page
+    CP Ascii::FF                          ; a form feed starts a new page
     JR Z,LZRPOS
-    CP $0A                          ; a line feed
+    CP Ascii::LF                          ; a line feed
     JR NZ,LZRNOT
-    LD A,$0D                        ; is sent as a carriage return
+    LD A,Ascii::CR                        ; is sent as a carriage return
     LD C,A
 
 LZRNOT:
-    CP $0D                          ; a carriage return also resets the column
+    CP Ascii::CR                          ; a carriage return also resets the column
     JR Z,LZRPOS
     LD A,[LPTPOS]
     INC A                           ; any other character advances the column
@@ -1826,7 +1827,7 @@ PRT:
     JR Z,PRTSTA
     CP $0B                          ; $0B: skip to the top of the next page
     JR Z,PRTVT
-    CP $0C                          ; $0C: form feed
+    CP Ascii::FF                          ; $0C: form feed
     JR NZ,PRTIT
     XOR A
     OR [IX+$03]                     ; page length 0: let the printer feed the page
@@ -1838,7 +1839,7 @@ PRTVT:
 PRTFF:
     CALL PRTSTA
     JR NZ,PRTFF
-    LD A,$0A                        ; a line feed
+    LD A,Ascii::LF                        ; a line feed
     LD [PRINTER_STATUS],A
     DJNZ PRTFF                      ; until the page is done
     JR PRTOP
@@ -1849,7 +1850,7 @@ PRTIT2:
     JR NZ,PRTIT2                    ; wait while the printer is busy
     POP AF
     LD [PRINTER_STATUS],A
-    CP $0D                          ; a carriage return counts a line
+    CP Ascii::CR                          ; a carriage return counts a line
     RET NZ
     INC [IX+$04]                    ; lines printed on this page
     LD A,[IX+$04]
@@ -1876,7 +1877,7 @@ PRINTZ:
     LD A,C
     CP $20
     JR NC,PRTCHG                    ; a printable character
-    CP $0D
+    CP Ascii::CR
     JR Z,PRTCR1
     CP $0C
     JR NZ,PRTIT                     ; other control codes print as they are
@@ -1924,7 +1925,7 @@ PRTIT7:
     CP [IX+$05]
     JR NC,PRTIT0
     CALL PRTAVL                     ; the line is full: end it first
-    LD A,$0D
+    LD A,Ascii::CR
     OUT [PRINTER_PORT],A
     LD [IX+$05],$00
 PRTIT0:
@@ -1932,7 +1933,7 @@ PRTIT0:
     LD A,C
     OUT [PRINTER_PORT],A
     INC [IX+$05]
-    CP $0D
+    CP Ascii::CR
     JR Z,CRLF
     CP $0A
     JR NZ,PRTEXT
@@ -2144,7 +2145,7 @@ DSPCTL:
     JR Z,DSPBSP
     CP $0A
     JP Z,DSPCR
-    CP $0D
+    CP Ascii::CR
     JP Z,DSPCR
     CP $0E
     JR Z,DSPCON
@@ -2287,9 +2288,9 @@ KEYIN:
 ;; Enters KEYIN's loop that waits for a key and stores it or carries out its editing action.
 KLNNXT:
     CALL KBWAIT
-    CP $20                          ; printable characters are stored
+    CP Ascii::SP                          ; printable characters are stored
     JR NC,KLNCHR
-    CP $0D
+    CP Ascii::CR
     JP Z,KLNCR
     CP $1F                          ; the CLEAR key
     JR Z,KLNCLR
@@ -2297,15 +2298,15 @@ KLNNXT:
     JR Z,KLNBRK
     LD DE,$05E0                     ; KLNNXT: the editing keys return there
     PUSH DE
-    CP $08                          ; left arrow: backspace
+    CP Ascii::BS                          ; left arrow: backspace
     JR Z,KLNBSP
     CP $18                          ; shift-left arrow: delete the line
     JR Z,KLNCAN
-    CP $09                          ; right arrow: tab
+    CP Ascii::HT                          ; right arrow: tab
     JR Z,KLNHT
     CP $19                          ; shift-right arrow: 32-character mode
     JR Z,KLNETB
-    CP $0A                          ; down arrow is stored as a line feed
+    CP Ascii::LF                          ; down arrow is stored as a line feed
     RET NZ                          ; other control codes are ignored
     POP DE                          ; drop the KLNNXT return
 ;; Stores the character in A in the line buffer and echoes it, unless the buffer is full.
@@ -2348,11 +2349,11 @@ KLNBSP:
     RET Z
     DEC HL
     LD A,[HL]
-    CP $0A                          ; a line feed cannot be backed over
+    CP Ascii::LF                          ; a line feed cannot be backed over
     INC HL
     RET Z
     DEC HL
-    LD A,$08                        ; backspace on the screen
+    LD A,Ascii::BS                        ; backspace on the screen
     CALL DISPLAY_CHAR
     INC B                           ; one more character of room
     RET
@@ -2395,7 +2396,7 @@ KLNBRK:
 ;; Out:   HL = the buffer, B = the line's length, carry = BREAK was pressed
 KLNCR:
     PUSH AF                         ; keep the carry
-    LD A,$0D
+    LD A,Ascii::CR
     LD [HL],A                       ; end the buffer with a CR, not counted
     CALL DISPLAY_CHAR
     LD A,$0F                        ; $0F turns the cursor off
@@ -4546,7 +4547,7 @@ FINEDG:
     ADD A,E                         ; A = exponent times 5
     RLCA                            ; A = exponent times 10
     ADD A,[HL]
-    SUB $30                         ; remove the ASCII bias from the digit just added
+    SUB '0'                         ; remove the ASCII bias from the digit just added
     LD E,A                          ; byte $FA turns the next LD into a dummy JP M, skipping it
     .byte $FA
 
@@ -4632,7 +4633,7 @@ FOTZS1:
     JR Z,FOTZS4
     CP $44                          ; D exponent marker: number is all zeros, keep one 0
     JR Z,FOTZS4
-    CP $30                          ; keep blanking leading zeros
+    CP '0'                          ; keep blanking leading zeros
     JR Z,FOTZS1
     CP $2C                          ; blank leading commas too
     JR Z,FOTZS1
@@ -4721,13 +4722,13 @@ FOFLDN:
 
 ;; Writes the exponent in A as two decimal digits after HL and ends the text.
 FOUCE1:
-    LD B,$2F                        ; B starts one below the ASCII 0
+    LD B,'0' - 1                        ; B starts one below the ASCII 0
 
 FOUCE2:
     INC B                           ; B = tens digit of the exponent in ASCII
     SUB $0A
     JR NC,FOUCE2                    ; subtract tens until the exponent goes negative
-    ADD A,$3A                       ; undo the extra subtract and make it ASCII: units digit
+    ADD A,'0' + 10                       ; undo the extra subtract and make it ASCII: units digit
     INC HL
     LD [HL],B
     INC HL
@@ -4789,7 +4790,7 @@ FOUBE5:
     SUB D                           ; Z when the digits exactly fill the space before the point
     RET Z
     LD A,[HL]
-    CP $20                          ; skip leading blanks to the first real character
+    CP Ascii::SP                          ; skip leading blanks to the first real character
     JR Z,FOUBE1
     CP $2A                          ; leading asterisks are blanks too
     JR Z,FOUBE1
@@ -5118,7 +5119,7 @@ FOTZER:
 FOTZR1:
     RET Z
     DEC A
-    LD [HL],$30                     ; write one ASCII zero
+    LD [HL],'0'                     ; write one ASCII zero
     INC HL
     JR FOTZR1
 
@@ -5132,7 +5133,7 @@ FOTZRC:
 
 ;; Writes A zeros at HL, inserting the point or commas between them as counted.
 FOTZEC:
-    LD [HL],$30                     ; write one ASCII zero
+    LD [HL],'0'                     ; write one ASCII zero
     INC HL
     DEC A
     JR FOTZRC
@@ -5209,7 +5210,7 @@ FOUCD1:
     PUSH AF
     PUSH HL
     PUSH DE
-    LD B,$2F                        ; B starts one below ASCII 0
+    LD B,'0' - 1                        ; B starts one below ASCII 0
 
 FOUCD2:
     INC B
@@ -5258,7 +5259,7 @@ FOUCS1:
     PUSH DE
     CALL MOVRF                      ; CDE = the remaining value
     POP HL
-    LD B,$2F                        ; B starts one below ASCII 0
+    LD B,'0' - 1                        ; B starts one below ASCII 0
 
 ;; Subtracts the power of ten at HL from CDE until it goes negative, counting the digit in B.
 FOUCS2:
@@ -5313,7 +5314,7 @@ FOUCI1:
     EX [SP],HL                      ; stack keeps the next entry, HL = this power
     EX DE,HL                        ; DE = this power of ten
     LD HL,[FACLO]                   ; HL = the remaining value
-    LD B,$2F                        ; B starts one below ASCII 0
+    LD B,'0' - 1                        ; B starts one below ASCII 0
 
 ;; Subtracts the power of ten in DE from HL until it goes negative, counting the digit in B.
 FOUCI2:
@@ -6103,7 +6104,7 @@ INTXT:
     .byte $20, $69, $6E, $20, $00
 
 READY_MSG:
-    .byte "READY", $0D
+    .byte "READY", Ascii::CR
     .byte $00
 
 BREAK_MSG:
@@ -6679,7 +6680,7 @@ MUSTCR:
     PUSH BC
     LD B,$7F                        ; token counter, the first word becomes $80
     LD A,[HL]
-    CP $61                          ; below a: no case folding needed
+    CP 'a'                          ; below a: no case folding needed
     JR C,TRYAGA
     CP $7B                          ; above z: not a letter
     JR NC,TRYAGA
@@ -6722,7 +6723,7 @@ LOPPSI:
 NTGOTO:
     INC HL
     LD A,[HL]
-    CP $61                          ; only lowercase letters are folded
+    CP 'a'                          ; only lowercase letters are folded
     JR C,NOTLW1
     AND $5F
 
@@ -6999,7 +7000,7 @@ CHRCON:
     JP Z,CHRGTR                     ; spaces are skipped
     CP $0B                          ; above line feed: a normal character
     JR NC,NOTLFT
-    CP $09                          ; tab and line feed are skipped too
+    CP Ascii::HT                          ; tab and line feed are skipped too
     JP NC,CHRGTR
 NOTLFT:
     CP $30
@@ -7337,7 +7338,7 @@ REMER:
     CP B
     RET Z                           ; the terminator, unless inside a string
     INC HL
-    CP $22                          ; a quote toggles the colon test on and off
+    CP '"'                          ; a quote toggles the colon test on and off
     JR Z,EXCHQT
     SUB $8F                         ; the IF token
     JR NZ,REMER                     ; anything else is skipped
@@ -7717,7 +7718,7 @@ CRDONZ:
 
 ;; Prints a carriage return.
 CRDO:
-    LD A,$0D
+    LD A,Ascii::CR
     CALL OUTDO
 
 ;; Finishes a carriage return through the $41D0 hook and returns A zero.
@@ -7851,7 +7852,7 @@ FINPRT:
 
 ;; Holds the "?REDO" message shown when keyboard INPUT data is not valid.
 TRYAGN:
-    .byte "?REDO", $0D
+    .byte "?REDO", Ascii::CR
     .byte $00
 ;; Handles badly formed INPUT or READ data: ?SN for READ, ?FD for cassette INPUT, else ?REDO and a retry.
 TRMNOK:
@@ -7889,7 +7890,7 @@ FILBUF:
     CALL CASSETTE_READ
     LD [HL],A
     INC HL
-    CP $0D                          ; a carriage return ends the record
+    CP Ascii::CR                          ; a carriage return ends the record
     JR Z,ENDREC
     DJNZ FILBUF
 ;; Ends a cassette INPUT record with a zero byte, stops the cassette and joins the shared assignment code.
@@ -7990,7 +7991,7 @@ DATBK:
     RST $10                         ; First character of the string value
     LD D,A
     LD B,A
-    CP $22                          ; A quoted string runs up to the closing quote
+    CP '"'                          ; A quoted string runs up to the closing quote
     JR Z,NOWGET
     LD D,$3A                        ; Unquoted string ends at a colon or a comma
     LD B,$2C
@@ -8055,7 +8056,7 @@ FINPRG:
 
 ;; Holds the "?Extra ignored" warning shown when INPUT gets more values than variables.
 EXIGNT:
-    .byte "?Extra ignored", $0D
+    .byte "?Extra ignored", Ascii::CR
     .byte $00
 ;; Skips ahead to the next DATA statement in the program text for READ, giving ?OD at the program's end
 ;; and noting each line number passed in DATLIN.
@@ -8471,7 +8472,7 @@ MOERR:
     JP Z,FIN
     CP $CE                          ; Unary minus token
     JP Z,DOMIN
-    CP $22                          ; Opening quote of a string literal
+    CP '"'                          ; Opening quote of a string literal
     JP Z,STRLTI
     CP $CB                          ; NOT token
     JP Z,NOTER
@@ -9274,7 +9275,7 @@ STRGET:
 
 ;; Ends a literal scan: skips a closing quotation mark, then makes the counted text a temporary string.
 STRFIN:
-    CP $22                          ; Step past a closing quote
+    CP '"'                          ; Step past a closing quote
     CALL Z,CHRGTR
     EX [SP],HL                      ; HL = start, text pointer saved on the stack
     INC HL                          ; First character of the string
@@ -9319,7 +9320,7 @@ STRPR2:
     RET Z
     LD A,[BC]                       ; Next character
     CALL OUTDO
-    CP $0D                          ; After a carriage return the column restarts
+    CP Ascii::CR                          ; After a carriage return the column restarts
     CALL Z,CRFIN
     INC BC
     JR STRPR2
@@ -10756,9 +10757,9 @@ IED:
     CALL INCHR
     OR A
     JP Z,IED                        ; Wait for a key
-    CP $08                          ; Backspace
+    CP Ascii::BS                          ; Backspace
     JR Z,TYPARW
-    CP $0D
+    CP Ascii::CR
     JP Z,CRED                       ; Enter ends the edit
     CP $1B
     RET Z                           ; ESC leaves insert mode
@@ -10833,7 +10834,7 @@ DELED:
     RET Z                           ; Already at the line's start
     DEC B                           ; Move the cursor back
     DEC HL
-    LD A,$08                        ; Backspace on screen
+    LD A,Ascii::BS                        ; Backspace on screen
     CALL OUTDO
     DEC D
     JR NZ,DELED

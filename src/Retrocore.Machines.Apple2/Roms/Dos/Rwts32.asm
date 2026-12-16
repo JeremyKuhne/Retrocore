@@ -96,42 +96,42 @@ RetriesLeft = $0578
 ;;   Fail = the failure exit
 ;; Also: RWTS (DOS33)
 .proc Rwts
-.assert MASTER || * = $BD00, "RWTS is at $BD00 where DOS runs."
+    .assert MASTER || * = $BD00, "RWTS is at $BD00 where DOS runs."
 
-;; The slot times 16 for this call (slot 0's screen-hole byte at $05F8).
-;; Also: SLOT (DOS33)
-SlotTimes16 = $05F8
+    ;; The slot times 16 for this call (slot 0's screen-hole byte at $05F8).
+    ;; Also: SLOT (DOS33)
+    SlotTimes16 = $05F8
 
-;; Where the IOB's <Iob::DEVICE_TABLE> and <Iob::BUFFER> are copied (4 bytes): <DctPointer>, then
-;; <SectorBuffer>.
-;; Also: PTRSDEST (DOS33)
-Pointers = DctPointer
+    ;; Where the IOB's <Iob::DEVICE_TABLE> and <Iob::BUFFER> are copied (4 bytes): <DctPointer>, then
+    ;; <SectorBuffer>.
+    ;; Also: PTRSDEST (DOS33)
+    Pointers = DctPointer
 
-;; The motor-on count, <MotorTime> and <MotorTimeHigh>: it counts up to 0 in steps of 100 microseconds.
-;;
-;; DOS 3.2's RWTS sets both bytes from the DCT's <DeviceTable::MOTOR_DELAY>, $D8EF for the Disk II, before it
-;; seeks. If the motor was off, it then counts the rest up to 0 itself (<Rwts::WaitForMotor>); <DiskII::Wait>,
-;; called while seeking, has already added the seek's time.
-;; Also: MONTIME (DOS33)
-MotorCount = MotorTime
+    ;; The motor-on count, <MotorTime> and <MotorTimeHigh>: it counts up to 0 in steps of 100 microseconds.
+    ;;
+    ;; DOS 3.2's RWTS sets both bytes from the DCT's <DeviceTable::MOTOR_DELAY>, $D8EF for the Disk II, before it
+    ;; seeks. If the motor was off, it then counts the rest up to 0 itself (<Rwts::WaitForMotor>); <DiskII::Wait>,
+    ;; called while seeking, has already added the seek's time.
+    ;; Also: MONTIME (DOS33)
+    MotorCount = MotorTime
 
-;; The recalibrations left (slot 0's screen-hole byte at $04F8, its <Drive2HalfTracks> byte): RWTS sets it to 1, so
-;; that it recalibrates once.
-;; Also: RECALCNT (DOS33)
-RecalibrationsLeft = $04F8
+    ;; The recalibrations left (slot 0's screen-hole byte at $04F8, its <Drive2HalfTracks> byte): RWTS sets it to 1, so
+    ;; that it recalibrates once.
+    ;; Also: RECALCNT (DOS33)
+    RecalibrationsLeft = $04F8
 
-;; The reads in a row that must see the same latch value before a drive counts as stopped.
-LATCH_TESTS = 8
+    ;; The reads in a row that must see the same latch value before a drive counts as stopped.
+    LATCH_TESTS = 8
 
-;; The passes of the delay loop, which with the count's step make about 100 cycles, 100 microseconds.
-DELAY_PASSES = $12
+    ;; The passes of the delay loop, which with the count's step make about 100 cycles, 100 microseconds.
+    DELAY_PASSES = $12
 
-;; The address fields read after the first before RWTS gives up on finding the sector: 49 tries in all.
-ADDRESS_TRIES = $30
+    ;; The address fields read after the first before RWTS gives up on finding the sector: 49 tries in all.
+    ADDRESS_TRIES = $30
 
-;; The track RWTS records before it recalibrates: track 96, half-track 192, far enough beyond track 34 that the
-;; seek to track 0 stops the head against the stop whatever its real place.
-RECALIBRATE_TRACK = $60
+    ;; The track RWTS records before it recalibrates: track 96, half-track 192, far enough beyond track 34 that the
+    ;; seek to track 0 stops the head against the stop whatever its real place.
+    RECALIBRATE_TRACK = $60
 
     ; The caller's IOB and slot.
     sty IobPointer
@@ -153,13 +153,13 @@ RECALIBRATE_TRACK = $60
     pha
     sta (IobPointer),y
     lda ReadMode,x
-;; Waits until the latch reads the same eight times in a row.
-;; Also: STILLON (DOS33)
-WaitForStop:
+    ;; Waits until the latch reads the same eight times in a row.
+    ;; Also: STILLON (DOS33)
+    WaitForStop:
     ldy #LATCH_TESTS
     lda DataLatch,x
-;; Also: NOTSURE (DOS33)
-CompareLatch:
+    ;; Also: NOTSURE (DOS33)
+    CompareLatch:
     cmp DataLatch,x
     bne WaitForStop                 ; it changed: still turning
     dey
@@ -168,9 +168,9 @@ CompareLatch:
     tax
 
     ; Is this slot's motor on? The latch is read, and read again a few cycles later: a turning disk changes it.
-;; The test of this slot's motor, then the motor on.
-;; Also: SAMESLOT (DOS33)
-SameSlot:
+    ;; The test of this slot's motor, then the motor on.
+    ;; Also: SAMESLOT (DOS33)
+    SameSlot:
     lda ReadMode,x
     lda DataLatch,x
     lda DataLatch,x
@@ -183,8 +183,8 @@ SameSlot:
 
     ; The IOB's DCT and buffer addresses to Pointers: the DCT's to DctPointer, the buffer's to SectorBuffer.
     ldy #Iob::DEVICE_TABLE
-;; Also: PTRMOV (DOS33)
-CopyPointers:
+    ;; Also: PTRMOV (DOS33)
+    CopyPointers:
     lda (IobPointer),y
     sta Pointers - Iob::DEVICE_TABLE,y
     iny
@@ -201,15 +201,15 @@ CopyPointers:
     plp
     ldy #0                          ; zero set: off
     php
-;; Selects the drive: drive 1 sets the carry.
-;; Also: OK (DOS33)
-SameDrive:
+    ;; Selects the drive: drive 1 sets the carry.
+    ;; Also: OK (DOS33)
+    SameDrive:
     ror a
     lda SelectDrive1,x
     bcs DriveSelected
     lda SelectDrive2,x
-;; Also: DRVSEL (DOS33)
-DriveSelected:
+    ;; Also: DRVSEL (DOS33)
+    DriveSelected:
     ror SelectedDrive
 
     ; The start-up count, from the DCT's motor delay, then the seek to the IOB's track, the byte after.
@@ -220,18 +220,18 @@ DriveSelected:
     lda (DctPointer),y
     sta MotorCount + 1
     iny
-.assert Iob::TRACK = DeviceTable::MOTOR_DELAY + 2, "The IOB's track follows the DCT's motor delay's offset."
+    .assert Iob::TRACK = DeviceTable::MOTOR_DELAY + 2, "The IOB's track follows the DCT's motor delay's offset."
     lda (IobPointer),y
     jsr SeekTrack
     plp
     bne TryTrack                    ; the motor was on
 
     ; The motor was off: waits for MotorCount to count up to 0, 100 microseconds a step.
-;; Also: MOTOF (DOS33)
-WaitForMotor:
+    ;; Also: MOTOF (DOS33)
+    WaitForMotor:
     ldy #DELAY_PASSES
-;; Also: CONWAIT (DOS33)
-DelayLoop:
+    ;; Also: CONWAIT (DOS33)
+    DelayLoop:
     dey
     bne DelayLoop
     inc MotorCount
@@ -240,13 +240,13 @@ DelayLoop:
     bne WaitForMotor
     ; Falls into TryTrack.
 
-;; Carries out the IOB's command with the head on the track: 0 seeks only, 4 formats, odd reads and even writes.
-;;
-;; A write's sector is prepared first, while nothing is waiting; the carry, set to read or clear to write, waits on
-;; the stack. A wrong track means a seek and a fresh count of tries.
-;; In: X = slot * 16
-;; Also: TRYTRK (DOS33)
-TryTrack:
+    ;; Carries out the IOB's command with the head on the track: 0 seeks only, 4 formats, odd reads and even writes.
+    ;;
+    ;; A write's sector is prepared first, while nothing is waiting; the carry, set to read or clear to write, waits on
+    ;; the stack. A wrong track means a seek and a fresh count of tries.
+    ;; In: X = slot * 16
+    ;; Also: TRYTRK (DOS33)
+    TryTrack:
     ldy #Iob::COMMAND
     lda (IobPointer),y
     beq SeekOnly
@@ -256,25 +256,25 @@ TryTrack:
     php
     bcs StartTries
     jsr DiskII::PreNibble
-;; Also: TRYTRK2 (DOS33)
-StartTries:
+    ;; Also: TRYTRK2 (DOS33)
+    StartTries:
     ldy #ADDRESS_TRIES
     sty RetriesLeft
-;; Also: TRYADR (DOS33)
-TryAddress:
+    ;; Also: TRYADR (DOS33)
+    TryAddress:
     ldx SlotTimes16
     jsr DiskII::ReadAddressField
     bcc CheckTrack
-;; Also: TRYADR2 (DOS33)
-NextTry:
+    ;; Also: TRYADR2 (DOS33)
+    NextTry:
     dec RetriesLeft
     bpl TryAddress
 
     ; No good address field in 49 tries: recalibrates. SetTrack records the head at track 96 (half-track 192), so
     ; the seek to track 0 steps out far enough to stop against track 0 whatever the head's real place, then it
     ; seeks the track again. The second time this happens, it is a drive error.
-;; Also: RECAL (DOS33)
-Recalibrate:
+    ;; Also: RECAL (DOS33)
+    Recalibrate:
     lda CurrentTrack
     pha
     lda #RECALIBRATE_TRACK
@@ -284,16 +284,16 @@ Recalibrate:
     lda #0
     jsr SeekTrack
     pla
-;; Also: RESEEK (DOS33)
-SeekAgain:
+    ;; Also: RESEEK (DOS33)
+    SeekAgain:
     jsr SeekTrack
     jmp StartTries
 
     ; An address field: is the head on the right track? If not, the drive's record of the track is corrected to
     ; the one read, and it seeks again. SeekAgain goes on to StartTries, which starts the count again, so the DEC
     ; matters only on the last try: a wrong track found then goes on to recalibrate.
-;; Also: RDRIGHT (DOS33)
-CheckTrack:
+    ;; Also: RDRIGHT (DOS33)
+    CheckTrack:
     ldy FoundTrack
     cpy CurrentTrack
     beq RightTrack
@@ -305,28 +305,28 @@ CheckTrack:
     dec RetriesLeft
     bpl SeekAgain
     bmi NextTry                     ; always: on to recalibrating
-;; Also: DRVERR (DOS33)
-DriveError:
+    ;; Also: DRVERR (DOS33)
+    DriveError:
     pla
     lda #RWTS_DRIVE_ERROR
-;; Drops the read or write flags from the stack and fails with the error in A.
-;; Also: JMPTO1 (DOS33)
-FailWithFlags:
+    ;; Drops the read or write flags from the stack and fails with the error in A.
+    ;; Also: JMPTO1 (DOS33)
+    FailWithFlags:
     plp
     jmp Fail
-;; Also: GALLDONE (DOS33)
-SeekOnly:
+    ;; Also: GALLDONE (DOS33)
+    SeekOnly:
     beq Succeed                     ; always
-;; Also: FORMDSK (DOS33)
-Format:
+    ;; Also: FORMDSK (DOS33)
+    Format:
     ldy #Iob::VOLUME
     lda (IobPointer),y
     sta FormatVolume                ; the volume to write
     jmp Formatter::Format
 
     ; The right track. The volume found goes to the IOB; it must match the one asked for, unless that is 0.
-;; Also: RTTRK (DOS33)
-RightTrack:
+    ;; Also: RTTRK (DOS33)
+    RightTrack:
     ldy #Iob::VOLUME
     lda (IobPointer),y
     pha
@@ -341,8 +341,8 @@ RightTrack:
     bne FailWithFlags               ; always
 
     ; The right sector? If not, on to the next address field; after RetriesLeft of them, a read error.
-;; Also: CORRECTVOL (DOS33)
-RightVolume:
+    ;; Also: CORRECTVOL (DOS33)
+    RightVolume:
     ldy #Iob::SECTOR
     lda FoundSector
     cmp (IobPointer),y
@@ -353,8 +353,8 @@ RightVolume:
     bne FailWithFlags               ; always
 
     ; The sector is under the head: reads or writes its data field.
-;; Also: GOTSECT (DOS33)
-GotSector:
+    ;; Also: GOTSECT (DOS33)
+    GotSector:
     plp
     bcc Write
     jsr DiskII::ReadDataField
@@ -365,32 +365,32 @@ GotSector:
     ldx SlotTimes16
     ; Falls into Succeed.
 
-;; RWTS's success exit: stores A in the IOB's return code, turns the motor off and returns with the carry clear.
-;;
-;; `.byte $24` is the opcode of `bit` zero page: with the `sec` that follows as its operand, it reads byte $38 and
-;; skips the `sec`, changing only the negative, overflow and zero flags. It stores whatever A holds: 0 for a seek;
-;; after a read the sector's last byte, after a write a byte read from the card. The file
-;; manager reads the return code only when the carry is set. The formatter ends here too.
-;; In: A = the return code, X = slot * 16
-;; Out: carry = clear
-;; Also: ALLDONE (DOS33)
-Succeed:
+    ;; RWTS's success exit: stores A in the IOB's return code, turns the motor off and returns with the carry clear.
+    ;;
+    ;; `.byte $24` is the opcode of `bit` zero page: with the `sec` that follows as its operand, it reads byte $38 and
+    ;; skips the `sec`, changing only the negative, overflow and zero flags. It stores whatever A holds: 0 for a seek;
+    ;; after a read the sector's last byte, after a write a byte read from the card. The file
+    ;; manager reads the return code only when the carry is set. The formatter ends here too.
+    ;; In: A = the return code, X = slot * 16
+    ;; Out: carry = clear
+    ;; Also: ALLDONE (DOS33)
+    Succeed:
     clc
     .byte $24                       ; bit $38: skips the sec
-;; RWTS's failure exit: stores the error in the IOB's return code, turns the motor off and returns with the carry
-;; set.
-;; In: A = the error, X = slot * 16
-;; Out: carry = set
-;; Also: HNDLERR (DOS33)
-Fail:
+    ;; RWTS's failure exit: stores the error in the IOB's return code, turns the motor off and returns with the carry
+    ;; set.
+    ;; In: A = the error, X = slot * 16
+    ;; Out: carry = set
+    ;; Also: HNDLERR (DOS33)
+    Fail:
     sec
     ldy #Iob::RETURN_CODE
     sta (IobPointer),y
     lda MotorOff,x
     rts
-;; Writes the data field, failing if the disk is write-protected.
-;; Also: WRIT (DOS33)
-Write:
+    ;; Writes the data field, failing if the disk is write-protected.
+    ;; Also: WRIT (DOS33)
+    Write:
     jsr DiskII::WriteDataField
     bcc Succeed
     lda #RWTS_WRITE_PROTECTED

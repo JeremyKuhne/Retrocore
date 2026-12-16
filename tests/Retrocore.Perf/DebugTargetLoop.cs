@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Perf;
@@ -11,9 +12,36 @@ namespace Retrocore.Perf;
 ///  A machine the debugger runs, built from a launch configuration by <see cref="OffMachine"/>.
 /// </summary>
 /// <param name="configuration">The launch configuration.</param>
-internal sealed class DebugTargetLoop(JsonObject configuration) : MachineLoop
+/// <param name="scratch">A file made for this machine alone, deleted once it is disposed, or null.</param>
+internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch = null) : MachineLoop
 {
-    private readonly IDebugTarget _target = OffMachine.Build(configuration);
+    private readonly IDebugTarget _target = Fixed(OffMachine.Build(configuration));
+
+    // The Apple III's clock chip reads the host's time, which a run and a step would read differently; both read a
+    // fixed time instead, which stands still, as the cases measure nothing that reads it but the boot's date.
+    private static IDebugTarget Fixed(IDebugTarget target)
+    {
+        if (target is Apple3DebugTarget apple3)
+        {
+            apple3.Machine.Bus.Clock.Now = static () => new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local);
+        }
+
+        return target;
+    }
+
+    /// <inheritdoc/>
+    internal override bool DiskBusy
+    {
+        get
+        {
+            foreach (IDevice device in _target.Devices)
+            {
+                if (device is IDiskDrive or IBlockStorage && device.Activity != DeviceActivity.Idle) { return true; }
+            }
+
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     internal override ulong CycleCount => _target.CycleCount;
@@ -51,7 +79,12 @@ internal sealed class DebugTargetLoop(JsonObject configuration) : MachineLoop
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { (_target as IDisposable)?.Dispose(); }
+        if (disposing)
+        {
+            (_target as IDisposable)?.Dispose();
+            if (scratch is not null) { File.Delete(scratch); }
+        }
+
         base.Dispose(disposing);
     }
 }

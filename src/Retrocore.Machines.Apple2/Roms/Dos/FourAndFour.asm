@@ -29,13 +29,13 @@
     sta LoadLatch,x
     cmp DataLatch,x
     pla
-.if DOS32
+    .if DOS32
     cmp ($00,x)                     ; delay: 6 cycles
-.else
+    .else
     nop                             ; delay
     nop
     nop
-.endif
+    .endif
     ora #FOUR_AND_FOUR_BITS         ; 1 b6 1 b4 1 b2 1 b0
     ; Falls into WriteFieldNibble.
 .endproc
@@ -52,22 +52,22 @@
 .proc WriteFieldNibble
     nop
 
-;; Writes the nibble 2 cycles sooner.
-;; Also: WNIBLB2 (DOS33)
-Shorter:
-.if DOS32
+    ;; Writes the nibble 2 cycles sooner.
+    ;; Also: WNIBLB2 (DOS33)
+    Shorter:
+    .if DOS32
     pha                             ; delay
     pla
     nop
-.else
+    .else
     nop
     pha                             ; delay
     pla
 
-;; Writes the nibble at once. Nothing calls it.
-;; Also: WRNIBL (DOS33)
-Now:
-.endif
+    ;; Writes the nibble at once. Nothing calls it.
+    ;; Also: WRNIBL (DOS33)
+    Now:
+    .endif
     sta LoadLatch,x                 ; load the nibble
     cmp DataLatch,x                 ; and shift it out
     rts

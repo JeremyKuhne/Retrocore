@@ -16,7 +16,7 @@
 ; Constants
 ; ---------------------------------------------------------------------------------------------------------------------
 
-END_OF_LINE = $0D                   ;; the carriage return that ends a command line
+END_OF_LINE = Ascii::CR             ;; the carriage return that ends a command line
 
 ; Command table parameters: see <COMMAND>.
 COMMAND_TEXT_OFFSET = $FF           ;; a command parameter that gives its handler the text as an offset in Y

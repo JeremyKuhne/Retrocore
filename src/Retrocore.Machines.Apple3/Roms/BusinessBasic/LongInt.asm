@@ -65,9 +65,9 @@ RELATION_GREATER = 1
     sta KeptY                               ; bit 7 set for a minus sign
     ldx #BYTE_COUNT - 1
 
-;; Zeros <Fac> and <Arg>.
-;; Also: LZFAC1 (BB13)
-ClearLoop:
+    ;; Zeros <Fac> and <Arg>.
+    ;; Also: LZFAC1 (BB13)
+    ClearLoop:
     sta Fac,X
     sta Arg,X
     dex
@@ -83,10 +83,10 @@ ClearLoop:
     sta KeptY
     jmp NextCharacter
 
-;; Takes a digit into <Fac>: <Fac> = <Fac> * 10 + the digit.
-;; In: A = the digit's character
-;; Also: LISNUM (BB13)
-TakeDigit:
+    ;; Takes a digit into <Fac>: <Fac> = <Fac> * 10 + the digit.
+    ;; In: A = the digit's character
+    ;; Also: LISNUM (BB13)
+    TakeDigit:
     and #$0F
     sta SavedY
     jsr MultiplyFacByTen
@@ -95,16 +95,16 @@ TakeDigit:
     sta Arg+BYTE_COUNT-1
     jsr AddAt                               ; Fac = Fac + Arg, through MultiplyFacByTen's pointers
 
-;; Goes on to the next character, taking it if it is a digit.
-;; Also: LTRYN2 (BB13)
-NextCharacter:
+    ;; Goes on to the next character, taking it if it is a digit.
+    ;; Also: LTRYN2 (BB13)
+    NextCharacter:
     jsr GetNextCharacter
     bcc TakeDigit
 
-;; Rounds by the fraction after a period, if any: up from a first digit above 5, or of 5 with any nonzero digit after
-;; it.
-;; Also: LTRYDOT (BB13)
-CheckFraction:
+    ;; Rounds by the fraction after a period, if any: up from a first digit above 5, or of 5 with any nonzero digit
+    ;; after it.
+    ;; Also: LTRYDOT (BB13)
+    CheckFraction:
     cmp #'.'
     bne ApplySign
     jsr GetNextCharacter
@@ -113,37 +113,37 @@ CheckFraction:
     bcc SkipFraction                        ; below .5: down
     bne RoundUp                             ; above .5: up
 
-;; After a 5, looks for a digit other than 0, which rounds up; with none, the number rounds to even.
-;; Also: LTRYN3 (BB13)
-SeekNonzeroDigit:
+    ;; After a 5, looks for a digit other than 0, which rounds up; with none, the number rounds to even.
+    ;; Also: LTRYN3 (BB13)
+    SeekNonzeroDigit:
     jsr GetNextCharacter
     bcs RoundToEven                         ; exactly .5
     cmp #'1'
     bcc SeekNonzeroDigit
 
-;; Rounds up, then skips the fraction's other digits.
-;; Also: LROUNDUP (BB13)
-RoundUp:
+    ;; Rounds up, then skips the fraction's other digits.
+    ;; Also: LROUNDUP (BB13)
+    RoundUp:
     jsr IncrementFac
 
-;; Skips the fraction's remaining digits.
-;; Also: LNUMSCN (BB13)
-SkipFraction:
+    ;; Skips the fraction's remaining digits.
+    ;; Also: LNUMSCN (BB13)
+    SkipFraction:
     jsr GetNextCharacter
     bcc SkipFraction
     bcs ApplySign
 
-;; Rounds exactly half to the even integer: up when <Fac> is odd.
-;; Also: LRNDEVN (BB13)
-RoundToEven:
+    ;; Rounds exactly half to the even integer: up when <Fac> is odd.
+    ;; Also: LRNDEVN (BB13)
+    RoundToEven:
     lda Fac+BYTE_COUNT-1
     and #1
     beq ApplySign
     jsr IncrementFac
 
-;; Ends the number, negating it for a minus sign.
-;; Also: LNUMDON (BB13)
-ApplySign:
+    ;; Ends the number, negating it for a minus sign.
+    ;; Also: LNUMDON (BB13)
+    ApplySign:
     lda KeptY
     bpl IncrementFac::Done
     ; Falls into NegateFac.
@@ -163,9 +163,9 @@ ApplySign:
 .proc NegateFac
     ldx #BYTE_COUNT - 1
 
-;; Complements <Fac>'s bytes, before <LongInteger::IncrementFac> adds one.
-;; Also: LTWSONE (BB13)
-ComplementLoop:
+    ;; Complements <Fac>'s bytes, before <LongInteger::IncrementFac> adds one.
+    ;; Also: LTWSONE (BB13)
+    ComplementLoop:
     lda Fac,X
     eor #$FF
     sta Fac,X
@@ -191,9 +191,9 @@ ComplementLoop:
 .proc IncrementFac
     ldx #BYTE_COUNT - 1
 
-;; Increments <Fac>'s bytes from the lowest while each carries.
-;; Also: LTWSCO2 (BB13)
-IncrementLoop:
+    ;; Increments <Fac>'s bytes from the lowest while each carries.
+    ;; Also: LTWSCO2 (BB13)
+    IncrementLoop:
     inc Fac,X
     bne Done
     dex
@@ -202,14 +202,14 @@ IncrementLoop:
     and #$7F                                ; tests A, not Fac
     bne Done
 
-;; Ends with an overflow error.
-;; Also: LOVINP (BB13)
-ToOverflowError:
+    ;; Ends with an overflow error.
+    ;; Also: LOVINP (BB13)
+    ToOverflowError:
     jmp OverflowError
 
-;; Returns.
-;; Also: LDONE (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LDONE (BB13)
+    Done:
     rts
 .endproc
 
@@ -241,9 +241,9 @@ Done:
     pha
     ldx #BYTE_COUNT
 
-;; Copies <Fac>'s bytes to <Arg>, from the last.
-;; Also: FAC2AR2 (BB13)
-CopyLoop:
+    ;; Copies <Fac>'s bytes to <Arg>, from the last.
+    ;; Also: FAC2AR2 (BB13)
+    CopyLoop:
     lda Fac-1,X
     sta Arg-1,X
     dex
@@ -272,18 +272,18 @@ CopyLoop:
     lda LongOperand1Pointer
     jsr NegateAt
 
-;; Makes the second operand positive.
-;; Also: LSGNP2 (BB13)
-SecondOperand:
+    ;; Makes the second operand positive.
+    ;; Also: LSGNP2 (BB13)
+    SecondOperand:
     ldy #0
     lda (LongOperand2Pointer),Y
     bpl Done
     lda LongOperand2Pointer
     jsr NegateAt
 
-;; Returns.
-;; Also: LSGNP3 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LSGNP3 (BB13)
+    Done:
     rts
 .endproc
 
@@ -329,14 +329,14 @@ Done:
     lda LongResultPointer
     jsr NegateAt
 
-;; Copies the eight bytes.
-;; Also: LRESP2 (BB13)
-Copy:
+    ;; Copies the eight bytes.
+    ;; Also: LRESP2 (BB13)
+    Copy:
     ldy #BYTE_COUNT - 1
 
-;; Copies a byte, from the last.
-;; Also: LRES2F2 (BB13)
-CopyLoop:
+    ;; Copies a byte, from the last.
+    ;; Also: LRES2F2 (BB13)
+    CopyLoop:
     lda (LongResultPointer),Y
     sta (LongOperand1Pointer),Y
     dey
@@ -356,9 +356,9 @@ CopyLoop:
     lda #0
     ldx #BYTE_COUNT
 
-;; Zeros a byte, from the last.
-;; Also: LZIP2 (BB13)
-ClearLoop:
+    ;; Zeros a byte, from the last.
+    ;; Also: LZIP2 (BB13)
+    ClearLoop:
     sta Result1-1,X
     dex
     bpl ClearLoop
@@ -377,9 +377,9 @@ ClearLoop:
     sty Pointer1+1
     ldy #BYTE_COUNT - 1
 
-;; Stores a byte, from the last.
-;; Also: STFAC2 (BB13)
-StoreLoop:
+    ;; Stores a byte, from the last.
+    ;; Also: STFAC2 (BB13)
+    StoreLoop:
     lda Fac,Y
     sta (Pointer1),Y
     dey
@@ -424,9 +424,9 @@ StoreLoop:
     ldy #BYTE_COUNT - 1
     clc
 
-;; Adds a byte, from the last.
-;; Also: LADD2 (BB13)
-AddLoop:
+    ;; Adds a byte, from the last.
+    ;; Also: LADD2 (BB13)
+    AddLoop:
     lda (LongOperand1Pointer),Y
     adc (LongOperand2Pointer),Y
     sta (LongResultPointer),Y
@@ -460,9 +460,9 @@ AddLoop:
     ldy #BYTE_COUNT - 1
     sec
 
-;; Subtracts a byte, from the last.
-;; Also: LSUB2 (BB13)
-SubtractLoop:
+    ;; Subtracts a byte, from the last.
+    ;; Also: LSUB2 (BB13)
+    SubtractLoop:
     lda (LongOperand2Pointer),Y
     sbc (LongOperand1Pointer),Y
     sta (LongResultPointer),Y
@@ -491,9 +491,9 @@ SubtractLoop:
     tax
     ldy #BYTE_COUNT - 1
 
-;; Complements the bytes, from the first.
-;; Also: LEORIT (BB13)
-ComplementLoop:
+    ;; Complements the bytes, from the first.
+    ;; Also: LEORIT (BB13)
+    ComplementLoop:
     lda 0,X
     eor #$FF
     sta 0,X
@@ -502,18 +502,18 @@ ComplementLoop:
     bpl ComplementLoop
     ldy #BYTE_COUNT - 1
 
-;; Adds one, from the last byte, while each carries.
-;; Also: INCPTR2 (BB13)
-IncrementLoop:
+    ;; Adds one, from the last byte, while each carries.
+    ;; Also: INCPTR2 (BB13)
+    IncrementLoop:
     dex
     inc 0,X
     bne Done
     dey
     bpl IncrementLoop
 
-;; Returns.
-;; Also: INCRT2 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: INCRT2 (BB13)
+    Done:
     rts
 .endproc
 
@@ -540,16 +540,16 @@ Done:
     sta LongResultPointer                   ; where the first byte product goes
     jsr ClearResult
 
-;; Multiplies the row's byte of <Fac> by each byte of <Arg>.
-;; Also: LMULT1 (BB13)
-Row:
+    ;; Multiplies the row's byte of <Fac> by each byte of <Arg>.
+    ;; Also: LMULT1 (BB13)
+    Row:
     ldy #0
     lda (LongOperand1Pointer),Y
     beq NextRow                             ; a zero byte: skip the row
 
-;; Multiplies the row's byte by one byte of <Arg>, unless it is zero.
-;; Also: LMULT2 (BB13)
-Column:
+    ;; Multiplies the row's byte by one byte of <Arg>, unless it is zero.
+    ;; Also: LMULT2 (BB13)
+    Column:
     lda (LongOperand2Pointer),Y
     beq *+5
     jsr MultiplyBytes
@@ -565,9 +565,9 @@ Column:
     adc #BYTE_COUNT
     sta LongResultPointer
 
-;; Moves on to the next byte of <Fac>, a byte higher in <Result1>.
-;; Also: LMULT3 (BB13)
-NextRow:
+    ;; Moves on to the next byte of <Fac>, a byte higher in <Result1>.
+    ;; Also: LMULT3 (BB13)
+    NextRow:
     dec LongResultPointer
     dec LongOperand1Pointer
     lda LongOperand1Pointer
@@ -591,9 +591,9 @@ NextRow:
     sta KeptY
     ldx #8
 
-;; Adds the multiplicand for each 1 bit of the multiplier, shifting the product right.
-;; Also: LMULTB2 (BB13)
-BitLoop:
+    ;; Adds the multiplicand for each 1 bit of the multiplier, shifting the product right.
+    ;; Also: LMULTB2 (BB13)
+    BitLoop:
     ror KeptY
     bcc ShiftProduct
     lda (LongOperand2Pointer),Y
@@ -601,9 +601,9 @@ BitLoop:
     adc Pointer1
     sta Pointer1
 
-;; Shifts the product right a bit, with the carry from the add.
-;; Also: LMULTB3 (BB13)
-ShiftProduct:
+    ;; Shifts the product right a bit, with the carry from the add.
+    ;; Also: LMULTB3 (BB13)
+    ShiftProduct:
     ror Pointer1
     ror Pointer1+1
     dex
@@ -612,9 +612,9 @@ ShiftProduct:
     cmp #Result1-1
     bcs *+5
 
-;; Ends with an overflow error.
-;; Also: LMULTOV (BB13)
-ToOverflowError:
+    ;; Ends with an overflow error.
+    ;; Also: LMULTOV (BB13)
+    ToOverflowError:
     jmp OverflowError
     ldx LongResultPointer
     lda Pointer1+1
@@ -626,18 +626,18 @@ ToOverflowError:
     sta 0,X
     bcc Done
 
-;; Carries into the bytes above, as far as <Result1>-1.
-;; Also: LMULTB4 (BB13)
-CarryLoop:
+    ;; Carries into the bytes above, as far as <Result1>-1.
+    ;; Also: LMULTB4 (BB13)
+    CarryLoop:
     dex
     cpx #Result1-1
     bcc ToOverflowError
     inc 0,X
     beq CarryLoop
 
-;; Returns.
-;; Also: LMULTBR (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LMULTBR (BB13)
+    Done:
     rts
 .endproc
 
@@ -666,9 +666,9 @@ Done:
     tax
     ldy #BYTE_COUNT
 
-;; Rotates a byte, from the last.
-;; Also: LSHFT2 (BB13)
-RotateLoop:
+    ;; Rotates a byte, from the last.
+    ;; Also: LSHFT2 (BB13)
+    RotateLoop:
     rol BYTE_COUNT-1,X
     dex
     dey
@@ -688,9 +688,9 @@ RotateLoop:
     tax
     ldy #BYTE_COUNT
 
-;; Rotates a byte, from the first.
-;; Also: LSHFTR2 (BB13)
-RotateLoop:
+    ;; Rotates a byte, from the first.
+    ;; Also: LSHFTR2 (BB13)
+    RotateLoop:
     ror 0,X
     inx
     dey
@@ -705,9 +705,9 @@ RotateLoop:
 .proc ShiftFacLeftByte
     ldx #0
 
-;; Moves a byte up.
-;; Also: LSHLE2 (BB13)
-MoveLoop:
+    ;; Moves a byte up.
+    ;; Also: LSHLE2 (BB13)
+    MoveLoop:
     lda Fac+1,X
     sta Fac,X
     inx
@@ -751,23 +751,23 @@ MoveLoop:
     inc SavedY                              ; KeptY + 1 steps
     bne Step                                ; always, but for a divisor of -(2^63) (see above)
 
-;; Shifts the quotient bit in the carry into <Result1>, once a subtraction has been made, and the dividend left.
-;; Also: LDECYSAV (BB13)
-ShiftQuotient:
+    ;; Shifts the quotient bit in the carry into <Result1>, once a subtraction has been made, and the dividend left.
+    ;; Also: LDECYSAV (BB13)
+    ShiftQuotient:
     lda Result1-1
     bpl ShiftDividend
     lda #<(Result1)
     jsr ShiftLeftWithCarry
 
-;; Shifts the dividend left.
-;; Also: LRESOK (BB13)
-ShiftDividend:
+    ;; Shifts the dividend left.
+    ;; Also: LRESOK (BB13)
+    ShiftDividend:
     lda #<(Arg)
     jsr ShiftLeft
 
-;; Compares the dividend with the divisor and subtracts it when it fits, until the steps are done.
-;; Also: LDIVCOM (BB13)
-Step:
+    ;; Compares the dividend with the divisor and subtracts it when it fits, until the steps are done.
+    ;; Also: LDIVCOM (BB13)
+    Step:
     jsr CompareMagnitudes
     dec SavedY
     bmi Done                                ; done: the carry is the next bit, for rounding
@@ -777,9 +777,9 @@ Step:
     sta Result1-1                           ; a subtraction made
     bcs ShiftQuotient                       ; always: a 1 bit
 
-;; Returns.
-;; Also: LGOTRES (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LGOTRES (BB13)
+    Done:
     rts
 .endproc
 
@@ -803,17 +803,17 @@ Done:
     beq Finish                              ; exactly a half, and the quotient is even
     ldx #BYTE_COUNT
 
-;; Adds one to the quotient in <Result1>, from the last byte.
-;; Also: LINCBYT (BB13)
-IncrementLoop:
+    ;; Adds one to the quotient in <Result1>, from the last byte.
+    ;; Also: LINCBYT (BB13)
+    IncrementLoop:
     inc Result1-1,X
     bne Finish
     dex
     bne IncrementLoop
 
-;; Moves the quotient to <Fac> with its sign.
-;; Also: LNOROUND (BB13)
-Finish:
+    ;; Moves the quotient to <Fac> with its sign.
+    ;; Also: LNOROUND (BB13)
+    Finish:
     jmp ReturnQuotient
 .endproc
 
@@ -828,9 +828,9 @@ Finish:
     ldy #0
     sty KeptY
 
-;; Shifts a byte at a time while the top byte is zero.
-;; Also: LDIVE2 (BB13)
-ByteLoop:
+    ;; Shifts a byte at a time while the top byte is zero.
+    ;; Also: LDIVE2 (BB13)
+    ByteLoop:
     lda Fac
     bne BitLoop
     jsr ShiftFacLeftByte
@@ -842,9 +842,9 @@ ByteLoop:
     bcc ByteLoop
     jmp Float::DivideArg::DivisionByZero    ; all 64 bits zero
 
-;; Shifts a bit at a time until bit 6 of the top byte is set.
-;; Also: LDIVE3 (BB13)
-BitLoop:
+    ;; Shifts a bit at a time until bit 6 of the top byte is set.
+    ;; Also: LDIVE3 (BB13)
+    BitLoop:
     lda #<(Fac)
     bit Fac
     bmi TooFar
@@ -853,15 +853,15 @@ BitLoop:
     inc KeptY
     bne BitLoop                             ; always
 
-;; Shifts the one bit right that went too far.
-;; Also: LDIVTOFAR (BB13)
-TooFar:
+    ;; Shifts the one bit right that went too far.
+    ;; Also: LDIVTOFAR (BB13)
+    TooFar:
     jsr ShiftRight
     dec KeptY
 
-;; Returns.
-;; Also: LDIVOK (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LDIVOK (BB13)
+    Done:
     rts
 .endproc
 
@@ -875,11 +875,11 @@ Done:
 .proc CompareMagnitudes
     ldx #0
 
-;; Compares from the byte at X on.
-;; In: X = the first byte to compare
-;; Out: carry = set when <Arg> >= <Fac>, zero = set when they are equal
-;; Also: LCMP2 (BB13)
-FromByte:
+    ;; Compares from the byte at X on.
+    ;; In: X = the first byte to compare
+    ;; Out: carry = set when <Arg> >= <Fac>, zero = set when they are equal
+    ;; Also: LCMP2 (BB13)
+    FromByte:
     lda Arg,X
     cmp Fac,X
     bne Done
@@ -887,9 +887,9 @@ FromByte:
     cpx #BYTE_COUNT
     bcc FromByte
 
-;; Returns.
-;; Also: LCMP3 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LCMP3 (BB13)
+    Done:
     rts
 .endproc
 
@@ -914,9 +914,9 @@ Done:
     ldy #0
     lda #<(Arg)
 
-;; Shifts the remainder back right <KeptY> + 1 bits: once when <KeptY> is -1, for a divisor of -(2^63).
-;; Also: LREM2 (BB13)
-ShiftBack:
+    ;; Shifts the remainder back right <KeptY> + 1 bits: once when <KeptY> is -1, for a divisor of -(2^63).
+    ;; Also: LREM2 (BB13)
+    ShiftBack:
     jsr ShiftRight
     dec KeptY
     bpl ShiftBack
@@ -937,18 +937,18 @@ ShiftBack:
     lda #0
     ldy #BYTE_COUNT - 1
 
-;; ORs in a byte, from the last, stopping at the first nonzero one.
-;; Also: LORAL2 (BB13)
-OrLoop:
+    ;; ORs in a byte, from the last, stopping at the first nonzero one.
+    ;; Also: LORAL2 (BB13)
+    OrLoop:
     ora (Pointer1),Y
     bne Done
     dey
     bpl OrLoop
     tay                                     ; the zero flag set
 
-;; Returns.
-;; Also: LGOTOR (BB13)
-Done:
+    ;; Returns.
+    ;; Also: LGOTOR (BB13)
+    Done:
     rts
 .endproc
 
@@ -992,17 +992,17 @@ Done:
     sta KeptY                               ; the bits to convert, from bit 63
     jsr ClearArg
 
-;; Converts one bit: shifts it out of <Fac> and doubles the decimal number with the bit added.
-;; Also: LCONVBCD (BB13)
-ConvertBit:
+    ;; Converts one bit: shifts it out of <Fac> and doubles the decimal number with the bit added.
+    ;; Also: LCONVBCD (BB13)
+    ConvertBit:
     lda #<(Fac)
     jsr ShiftLeft
     ldx #DECIMAL_SIZE
     sed
 
-;; Doubles a byte of the decimal number with the carry, from the last.
-;; Also: LADDBCD (BB13)
-DoubleLoop:
+    ;; Doubles a byte of the decimal number with the carry, from the last.
+    ;; Also: LADDBCD (BB13)
+    DoubleLoop:
     lda Arg-1,X
     adc Arg-1,X
     sta Arg-1,X
@@ -1013,9 +1013,9 @@ DoubleLoop:
     bne ConvertBit
     ldx #DECIMAL_SIZE
 
-;; Copies the decimal number to <FacDecimalDigits>, where <PrintUsing::UnpackDecimal> reads it.
-;; Also: LABCD2 (BB13)
-CopyLoop:
+    ;; Copies the decimal number to <FacDecimalDigits>, where <PrintUsing::UnpackDecimal> reads it.
+    ;; Also: LABCD2 (BB13)
+    CopyLoop:
     lda Arg-1,X
     sta FacDecimalDigits-1,X
     dex
@@ -1034,9 +1034,9 @@ CopyLoop:
     lda #0
     ldx #DECIMAL_SIZE
 
-;; Zeros a byte, from the last.
-;; Also: LZIPAR2 (BB13)
-ClearLoop:
+    ;; Zeros a byte, from the last.
+    ;; Also: LZIPAR2 (BB13)
+    ClearLoop:
     sta Arg-1,X
     dex
     bne ClearLoop
@@ -1057,9 +1057,9 @@ ClearLoop:
     lsr ArrayElementFound                   ; the count of digits
     ldy #1
 
-;; Takes the next digit, ending when there are no more.
-;; Also: LLOOKLUP (BB13)
-NextDigit:
+    ;; Takes the next digit, ending when there are no more.
+    ;; Also: LLOOKLUP (BB13)
+    NextDigit:
     iny
     dec ArrayElementFound
     bmi Finish
@@ -1067,17 +1067,17 @@ NextDigit:
     cpx #0
     beq WriteSign                           ; the first digit: the sign goes before it
 
-;; Writes a digit as its character.
-;; Also: LOUT5 (BB13)
-WriteDigit:
+    ;; Writes a digit as its character.
+    ;; Also: LOUT5 (BB13)
+    WriteDigit:
     ora #'0'
     sta LongText,X
     inx
     bne NextDigit
 
-;; Writes a minus sign before the first digit of a negative number.
-;; Also: LOUT3 (BB13)
-WriteSign:
+    ;; Writes a minus sign before the first digit of a negative number.
+    ;; Also: LOUT3 (BB13)
+    WriteSign:
     sta KeptY
     bit FacSign
     bpl WriteFirstDigit
@@ -1085,15 +1085,15 @@ WriteSign:
     sta LongText,X
     inx
 
-;; Takes the first digit back to write it.
-;; Also: LLOKLUP (BB13)
-WriteFirstDigit:
+    ;; Takes the first digit back to write it.
+    ;; Also: LLOKLUP (BB13)
+    WriteFirstDigit:
     lda KeptY
     bne WriteDigit                          ; always: the first digit is not 0
 
-;; Ends the text with a zero, keeping at least the one character, `0`.
-;; Also: LISZERO (BB13)
-Finish:
+    ;; Ends the text with a zero, keeping at least the one character, `0`.
+    ;; Also: LISZERO (BB13)
+    Finish:
     cpx #1
     bcs *+4
     ldx #1
@@ -1115,9 +1115,9 @@ Finish:
     lda #0
     ldx #BYTE_COUNT - 1
 
-;; Fills <Fac>'s bytes up to X with A.
-;; Also: LONGST (BB13)
-FillLoop:
+    ;; Fills <Fac>'s bytes up to X with A.
+    ;; Also: LONGST (BB13)
+    FillLoop:
     sta Fac,X
     dex
     bpl FillLoop
@@ -1148,9 +1148,9 @@ FillLoop:
     sty Pointer1+1
     ldy #BYTE_COUNT - 1
 
-;; Loads a byte, from the last.
-;; Also: LDFAC2 (BB13)
-LoadLoop:
+    ;; Loads a byte, from the last.
+    ;; Also: LDFAC2 (BB13)
+    LoadLoop:
     lda (Pointer1),Y
     sta Fac,Y
     dey
@@ -1230,9 +1230,9 @@ LoadLoop:
     lda #0
     sta ValueType                           ; a real
 
-;; Returns.
-;; Also: CONV2RTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: CONV2RTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -1279,17 +1279,17 @@ Done:
     jmp Float::OverflowError
     lda #<(Arg)
 
-;; Moves the integer's bits from the real's mantissa into <Arg>, one at a time.
-;; Also: PASSABIT (BB13)
-MoveBit:
+    ;; Moves the integer's bits from the real's mantissa into <Arg>, one at a time.
+    ;; Also: PASSABIT (BB13)
+    MoveBit:
     jsr LongInteger::ShiftRealLeft
     jsr LongInteger::ShiftLeftWithCarry
     dec SavedY
     bne MoveBit
 
-;; Moves the magnitude in <Arg> to <Fac> and gives it the real's sign.
-;; Also: GTFACNA (BB13)
-Finish:
+    ;; Moves the magnitude in <Arg> to <Fac> and gives it the real's sign.
+    ;; Also: GTFACNA (BB13)
+    Finish:
     lda #VALUE_TYPE_LONG_INTEGER
     sta ValueType
     lda #<(Arg)
@@ -1319,9 +1319,9 @@ Finish:
     rol FacMantissa2
     rol FacMantissa1
 
-;; Returns.
-;; Also: CONV2RT2 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: CONV2RT2 (BB13)
+    Done:
     rts
 .endproc
 
@@ -1376,9 +1376,9 @@ Done:
     bvs FromLong
     jmp Str
 
-;; Makes a long integer's text a string.
-;; Also: CONWASL (BB13)
-FromLong:
+    ;; Makes a long integer's text a string.
+    ;; Also: CONWASL (BB13)
+    FromLong:
     jsr LongInteger::FormatFac
     lda #<(LongText)
     ldx #LONG_TEXT_X_BYTE
@@ -1420,9 +1420,9 @@ FromLong:
     beq *+5
     jmp SetFacToOne
 
-;; Sets <Fac> to 0.
-;; Also: LGIVM0 (BB13)
-ToSetFacToZero:
+    ;; Sets <Fac> to 0.
+    ;; Also: LGIVM0 (BB13)
+    ToSetFacToZero:
     jmp SetFacToZero
 .endproc
 
@@ -1463,21 +1463,21 @@ ToSetFacToZero:
     beq Equal
     bcs Greater
 
-;; <Arg> is less than <Fac>.
-;; Also: LISL (BB13)
-Less:
+    ;; <Arg> is less than <Fac>.
+    ;; Also: LISL (BB13)
+    Less:
     lda #RELATION_LESS
     .byte 44                                ; BIT abs, which skips the next LDA
 
-;; <Arg> equals <Fac>.
-;; Also: LISEQ (BB13)
-Equal:
+    ;; <Arg> equals <Fac>.
+    ;; Also: LISEQ (BB13)
+    Equal:
     lda #RELATION_EQUAL
     .byte 44                                ; BIT abs, which skips the next LDA
 
-;; <Arg> is greater than <Fac>.
-;; Also: LISG (BB13)
-Greater:
+    ;; <Arg> is greater than <Fac>.
+    ;; Also: LISG (BB13)
+    Greater:
     lda #RELATION_GREATER
     and RelationMask
     bne SetFacToTruth                       ; the relation holds: 1

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
 
@@ -74,7 +75,7 @@ public class PetMachineTests
     {
         for (int tenth = 0; tenth < 100; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal))) { return screen; }
         }
@@ -90,8 +91,8 @@ public class PetMachineTests
     internal static void Type(PetMachine machine, string text)
     {
         foreach (char c in text) { machine.Keyboard.Type((byte)c).Should().BeTrue($"the PET has a key for {c}"); }
-        while (machine.Keyboard.IsTyping) { machine.Run(TimeSpan.FromSeconds(0.05)); }
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        while (machine.Keyboard.IsTyping) { machine.RunFor(TimeSpan.FromSeconds(0.05)); }
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     /// <summary>
@@ -209,7 +210,7 @@ public class PetMachineTests
         Type(machine, "POKE 59467,16:POKE 59466,15:POKE 59464,100\r");
         machine.Audio.Sink = null;
         machine.Audio.Sink = sink = new();
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Audio.Flush();
         ReadOnlySpan<float> samples = sink.Samples;
 

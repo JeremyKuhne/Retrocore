@@ -143,8 +143,8 @@ Writer = Work3
 ;; Also: VALVNO (WK11)
 .proc CheckUnit
 
-;; The attached driver's number, while it is tripled.
-DriverNumber = Work4
+    ;; The attached driver's number, while it is tripled.
+    DriverNumber = Work4
 
     ; An attached driver's unit?
     and #ATTACHED_UNIT
@@ -159,7 +159,7 @@ DriverNumber = Work4
     rts
 
     ; Yes: the driver must be in range, and its JMP's address filled in, its high byte no longer 0.
-Attached:
+    Attached:
     txa
     and #ATTACHED_DRIVER_MASK
     sta DriverNumber
@@ -174,7 +174,7 @@ Attached:
     rts
 
     ; Bad: record IO_BAD_UNIT, drop the return address, and end the call.
-Bad:
+    Bad:
     ldx #IO_BAD_UNIT
     stx Syscom::IoResult
     pla
@@ -204,7 +204,7 @@ Bad:
     lda Syscom::IoResult
     beq Done
     jmp ExecutionError::UserIo
-Done:
+    Done:
     jmp Fetch::Skip2
 .endproc
 
@@ -288,7 +288,7 @@ Done:
     bne StandardProcedures::UnitClear::CallAttached
 
     ; The remote units are one device: unit 7 is unit 8.
-NotAttached:
+    NotAttached:
     txa
     cmp #UNIT_REMOTE_IN
     bne FindDevice
@@ -296,7 +296,7 @@ NotAttached:
     tax
 
     ; A disk, a character device, or a driver's unit, which is called as UNITCLEAR does?
-FindDevice:
+    FindDevice:
     asl a
     tay
     lda UnitTable+1,y
@@ -306,14 +306,14 @@ FindDevice:
     bne StandardProcedures::UnitClear::CallDriver
 
     ; A disk: its drive's status.
-Disk:
+    Disk:
     lda UnitTable,y
     jsr BiosDiskStatus
     jmp UnitIo::Finish
 
     ; A character device: the console's, the printer's or the remote line's status. X = REQUEST_STATUS, as for a
     ; driver; the BIOS's status routines do not read it.
-Characters:
+    Characters:
     txa
     tay
     ldx #REQUEST_STATUS
@@ -321,19 +321,19 @@ Characters:
     bcs NotConsole
     jsr BiosConsoleStatus
     jmp UnitIo::Finish
-NotConsole:
+    NotConsole:
     cpy #UNIT_PRINTER
     bne NotPrinter
     jsr BiosPrinterStatus
     jmp UnitIo::Finish
-NotPrinter:
+    NotPrinter:
     cpy #UNIT_REMOTE_OUT
     bne NoDevice
     jsr BiosRemoteStatus
     jmp UnitIo::Finish
 
     ; The graphics screen has no status: drop the arguments pushed for it.
-NoDevice:
+    NoDevice:
     ldx #IO_NO_DEVICE
     pla
     pla
@@ -358,17 +358,17 @@ NoDevice:
     and #ATTACHED_UNIT
     beq NotAttached
 
-;; Calls an attached driver, for <UNITCLEAR at StandardProcedures::UnitClear> and
-;; <UNITSTATUS at StandardProcedures::UnitStatus>, and ends the call with its result.
-;; In: X = the unit, UnitIo::Request = the request
-CallAttached:
+    ;; Calls an attached driver, for <UNITCLEAR at StandardProcedures::UnitClear> and
+    ;; <UNITSTATUS at StandardProcedures::UnitStatus>, and ends the call with its result.
+    ;; In: X = the unit, UnitIo::Request = the request
+    CallAttached:
     txa
     ldx UnitIo::Request
     jsr BiosAttachedDriver
     jmp UnitIo::Finish
 
     ; The remote units are one device: unit 7 is unit 8.
-NotAttached:
+    NotAttached:
     txa
     cmp #UNIT_REMOTE_IN
     bne FindDevice
@@ -376,7 +376,7 @@ NotAttached:
     tax
 
     ; A disk, a character device, or a driver's unit?
-FindDevice:
+    FindDevice:
     asl a
     tay
     lda UnitTable+1,y
@@ -384,23 +384,23 @@ FindDevice:
     cmp #>CHARACTER_DEVICE
     beq Characters
 
-;; Calls a unit's driver routine, from <UnitTable>, for <UNITCLEAR at StandardProcedures::UnitClear> and
-;; <UNITSTATUS at StandardProcedures::UnitStatus>, and ends the call with its result.
-;; In: X = the unit, Y = the unit times 2, UnitIo::Request = the request
-CallDriver:
+    ;; Calls a unit's driver routine, from <UnitTable>, for <UNITCLEAR at StandardProcedures::UnitClear> and
+    ;; <UNITSTATUS at StandardProcedures::UnitStatus>, and ends the call with its result.
+    ;; In: X = the unit, Y = the unit times 2, UnitIo::Request = the request
+    CallDriver:
     txa
     ldx UnitIo::Request
     jsr BiosUnitDriver
     jmp UnitIo::Finish
 
     ; A disk: check its drive's slot.
-Disk:
+    Disk:
     lda UnitTable,y
     jsr BiosDiskInit
     jmp UnitIo::Finish
 
     ; A character device. X = REQUEST_CLEAR, as for a driver; the BIOS's routines do not read it.
-Characters:
+    Characters:
     txa
     tay
     ldx #REQUEST_CLEAR
@@ -424,7 +424,7 @@ Characters:
     jmp UnitIo::Finish
 
     ; The printer: clear its DLE state, and reset it.
-NotConsole:
+    NotConsole:
     cpy #UNIT_PRINTER
     bne NotPrinter
     lda #0
@@ -433,18 +433,18 @@ NotConsole:
     jmp UnitIo::Finish
 
     ; The remote line.
-NotPrinter:
+    NotPrinter:
     cpy #UNIT_REMOTE_OUT
     bne NotRemote
     jsr BiosRemoteInit
     jmp UnitIo::Finish
 
     ; The graphics screen: reset it, and fall into IO_NO_DEVICE.
-NotRemote:
+    NotRemote:
     cpy #UNIT_GRAPHICS
     bne NoDevice
     jsr BiosGraphicsInit
-NoDevice:
+    NoDevice:
     ldx #IO_NO_DEVICE
     jmp UnitIo::Finish
 .endproc
@@ -537,10 +537,10 @@ FinishCharacters:
 .proc UnitWrite
     lda #REQUEST_WRITE
 
-;; The transfer <UNITREAD at StandardProcedures::UnitRead> and <UNITWRITE at StandardProcedures::UnitWrite> share.
-;; In: A = the request, <REQUEST_READ> or <REQUEST_WRITE>
-;; Also: UNITRW (WK11)
-Transfer:
+    ;; The transfer <UNITREAD at StandardProcedures::UnitRead> and <UNITWRITE at StandardProcedures::UnitWrite> share.
+    ;; In: A = the request, <REQUEST_READ> or <REQUEST_WRITE>
+    ;; Also: UNITRW (WK11)
+    Transfer:
     ; Keep the request, and IoControl to put back.
     sta UnitIo::Request
     ldy #1
@@ -568,12 +568,12 @@ Transfer:
     and #CONTROL_RAW
     bne TakeNoLineFeed
     sty UnitIo::Raw
-TakeNoLineFeed:
+    TakeNoLineFeed:
     txa
     and #CONTROL_NO_LINE_FEED
     bne TakeHighByte
     sty UnitIo::NoLineFeed
-TakeHighByte:
+    TakeHighByte:
     pla
     sta UnitIo::Control+1
 
@@ -592,9 +592,9 @@ TakeHighByte:
     bmi NothingToDo
     jmp TakeBuffer
 
-;; Nothing to do: drops the buffer's address and the unit, and ends the call, leaving <IoControl> changed.
-;; Also: UNTERX (WK11)
-NothingToDo:
+    ;; Nothing to do: drops the buffer's address and the unit, and ends the call, leaving <IoControl> changed.
+    ;; Also: UNTERX (WK11)
+    NothingToDo:
     pla
     pla
     pla
@@ -602,14 +602,14 @@ NothingToDo:
     pla
     pla
     jmp Fetch::Skip2
-LowByteZero:
+    LowByteZero:
     pla
     beq NothingToDo
     bmi NothingToDo
     sta UnitIo::Count+1
 
     ; Pop the buffer's address: a word, plus a word.
-TakeBuffer:
+    TakeBuffer:
     pla
     sta Buffer
     pla
@@ -640,7 +640,7 @@ TakeBuffer:
     jmp UnitIo::FinishRestoring
 
     ; A disk, a character device, or a driver's unit, which is called with the arguments on the stack?
-NotAttached:
+    NotAttached:
     txa
     asl a
     tay
@@ -655,24 +655,24 @@ NotAttached:
     jmp UnitIo::FinishRestoring
 
     ; A disk: read or write its drive.
-Disk:
+    Disk:
     ldx UnitTable,y
     jsr UnitIo::PushUnitArguments
     lda UnitIo::Request
     bne WriteDisk
     jsr BiosDiskRead
     jmp UnitIo::FinishRestoring
-WriteDisk:
+    WriteDisk:
     jsr BiosDiskWrite
     jmp UnitIo::FinishRestoring
 
     ; A character device: UNIT_CONSOLE echoes what it reads.
-Characters:
+    Characters:
     lda #1
     cpx #UNIT_CONSOLE
     bne SetEcho
     lda #0
-SetEcho:
+    SetEcho:
     sta UnitIo::NoEcho
 
     ; Take its write and read calls.
@@ -694,20 +694,20 @@ SetEcho:
     beq NeedReader
     lda UnitIo::Writer+1
     bne Start
-BadRequest:
+    BadRequest:
     ldx #IO_BAD_REQUEST
     jmp UnitIo::FinishRestoring
-NeedReader:
+    NeedReader:
     lda UnitIo::Reader+1
     beq BadRequest
 
     ; Transfer Count characters.
-Start:
+    Start:
     ldx UnitIo::Count
     jmp CountDown
 
     ; Read a character into the buffer.
-NextCharacter:
+    NextCharacter:
     lda UnitIo::Request
     bne WriteNext
     jsr UnitIo::ReadCharacter
@@ -724,14 +724,14 @@ NextCharacter:
     cpy UnitIo::Unit
     beq FillZeros
     jmp UnitIo::FinishCharacters
-FillZeros:
+    FillZeros:
     lda #0
-NextZero:
+    NextZero:
     sta (Buffer,x)
     inc Buffer
     bne CountZero
     inc Buffer+1
-CountZero:
+    CountZero:
     dec UnitIo::Count
     bne NextZero
     dec UnitIo::Count+1
@@ -739,26 +739,26 @@ CountZero:
     jmp UnitIo::FinishCharacters
 
     ; Echo it, if the unit echoes.
-Echo:
+    Echo:
     ldy UnitIo::NoEcho
     bne Advance
     jsr UnitIo::WriteExpanded
     jmp Advance
 
     ; Write a character from the buffer.
-WriteNext:
+    WriteNext:
     ldx #0
     lda (Buffer,x)
     jsr UnitIo::WriteExpanded
 
     ; Step to the next, until Count is done.
-Advance:
+    Advance:
     inc Buffer
     bne CountCharacter
     inc Buffer+1
-CountCharacter:
+    CountCharacter:
     dec UnitIo::Count
-CountDown:
+    CountDown:
     bne NextCharacter
     dec UnitIo::Count+1
     bpl NextCharacter
@@ -775,8 +775,8 @@ CountDown:
 ;; In: A = the character, Unit = the unit
 .proc WriteExpanded
 
-;; The blanks still to write, plus one.
-BlankCount = ReturnAddress
+    ;; The blanks still to write, plus one.
+    BlankCount = ReturnAddress
 
     ; Raw: only a carriage return (ASCII_CR) to look at.
     ldy Raw
@@ -791,7 +791,7 @@ BlankCount = ReturnAddress
     sec
     sbc #DLE_BIAS - 1
     sta BlankCount
-NextBlank:
+    NextBlank:
     lda #ASCII_SPACE
     dec BlankCount
     beq BlanksDone
@@ -799,14 +799,14 @@ NextBlank:
     jmp NextBlank
 
     ; Forget the DLE.
-BlanksDone:
+    BlanksDone:
     ldx #0
     ldy Unit
     stx DleFlags,y
     rts
 
     ; A DLE: note it, for the count byte.
-CheckDle:
+    CheckDle:
     cmp #ASCII_DLE
     bne CheckReturn
     lda #1
@@ -814,7 +814,7 @@ CheckDle:
     rts
 
     ; A carriage return: write it and a line feed, unless NoLineFeed.
-CheckReturn:
+    CheckReturn:
     ldy NoLineFeed
     bne WriteIt
     cmp #ASCII_CR
@@ -825,7 +825,7 @@ CheckReturn:
     rts
 
     ; Anything else: write it.
-WriteIt:
+    WriteIt:
     jsr WriteCharacter
     rts
 .endproc

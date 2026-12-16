@@ -44,5 +44,11 @@ public enum MediaOperations : byte
     ///  The deck has keys pressed on the tape in it, PLAY, STOP and REWIND, and RECORD records onto that tape, or a
     ///  blank one, in place, as a Datasette's do; a recorder without them records to a file named first.
     /// </summary>
-    Keys = 32
+    Keys = 32,
+
+    /// <summary>
+    ///  A folder on the host can be inserted as the medium, its files the medium's, as a disk drive served by a host
+    ///  serves one.
+    /// </summary>
+    Folder = 64
 }

@@ -209,7 +209,7 @@ MODE_SETTLE_TIME = 11
 .proc Find
     jsr Swim::UseGcr
     ldx #$00
-NextDrive:
+    NextDrive:
     stx SavedDrive
     stx Drive
     jsr Detect
@@ -224,13 +224,13 @@ NextDrive:
     bvc HasDisk
     jsr ForgetDisk
     bra DriveDone
-HasDisk:
+    HasDisk:
     clc
     jsr IdentifyMedia
     bcc DriveDone
     ldx SavedDrive
     jsr EjectDisk
-DriveDone:
+    DriveDone:
     jsr Swim::UseGcr
     ldx SavedDrive
     inx
@@ -238,13 +238,13 @@ DriveDone:
     bcc NextDrive
 
     ; The last drive found is left as the SWIM's.
-Counted:
+    Counted:
     stx UnitCount
     txa
     beq Done
     dex
     jsr Release
-Done:
+    Done:
     rts
 .endproc
 
@@ -284,9 +284,9 @@ Done:
     lda #DEVICE_FDHD
     clc
     rts
-None:
+    None:
     sec
-Found:
+    Found:
     rts
 .endproc
 
@@ -301,7 +301,7 @@ Found:
     jsr WaitReadyForever
 
     ; Read GCR address fields, following the head to the track a field names.
-ReadGcr:
+    ReadGcr:
     stz Side
     jsr ReadAddressField
     bcc GcrFound
@@ -312,18 +312,18 @@ ReadGcr:
     beq NotWrongTrack
     lda AddressTrack
     sta Track
-RetryGcr:
+    RetryGcr:
     dec Retries
     bne ReadGcr
     bra TryMfm
-NotWrongTrack:
+    NotWrongTrack:
     bit #DISK_ERROR_NO_FIELD
     bne TryMfm
     sec
     rts
 
     ; GCR: 800K, with the interleave the format byte gives, or 400K on a disk with one side.
-GcrFound:
+    GcrFound:
     ldx SavedDrive
     jsr ReadStatus
     ldy #MEDIA_800K
@@ -332,14 +332,14 @@ GcrFound:
     cmp #INTERLEAVE_2_TO_1
     bne CheckSides
     ldy #MEDIA_800K_2_TO_1
-CheckSides:
+    CheckSides:
     bit DiskSides,x
     bmi SetKind
     lda Sense,x
     ora #DISK_ONE_SIDED
     sta Sense,x
     ldy #MEDIA_400K
-SetKind:
+    SetKind:
     lda FormatOptions::BlockCounts,y
     sta BlockCount,x
     lda FormatOptions::BlockCounts + 1,y
@@ -356,7 +356,7 @@ SetKind:
     rts
 
     ; MFM 720K, on an FDHD drive put in MFM mode.
-TryMfm:
+    TryMfm:
     ldx SavedDrive
     lda #DEVICE_FDHD
     bit DeviceKinds,x
@@ -373,7 +373,7 @@ TryMfm:
     stz Track
     lda #ADDRESS_TRIES
     sta Retries
-ReadMfm:
+    ReadMfm:
     stz Side
     jsr ReadAddressField
     bcc MfmFound
@@ -384,7 +384,7 @@ ReadMfm:
     beq RetryMfm
     lda AddressTrack
     sta Track
-RetryMfm:
+    RetryMfm:
     dec Retries
     bne ReadMfm
 
@@ -393,7 +393,7 @@ RetryMfm:
     jsr SendCommand
     lda #MODE_SETTLE_TIME
     jsr DelayMillisecondPairs
-NotMfm:
+    NotMfm:
     jsr Swim::UseGcr
     ldx SavedDrive
     lda MediaMode,x
@@ -402,7 +402,7 @@ NotMfm:
     sec
     rts
 
-MfmFound:
+    MfmFound:
     jsr Swim::LeaveIsm
     ldx SavedDrive
     jsr ReadStatus
@@ -444,7 +444,7 @@ MediaModes:
     bra Fail
 
     ; A high-density disk in an FDHD drive: two sides, MFM.
-HasDisk:
+    HasDisk:
     lda #DEVICE_FDHD
     bit DeviceKinds,x
     beq DoubleDensity
@@ -467,7 +467,7 @@ HasDisk:
     jsr WaitReadyForever
     lda #ADDRESS_TRIES
     sta Retries
-ReadHighDensity:
+    ReadHighDensity:
     stz Side
     jsr ReadAddressField
     bcc HighDensityFound
@@ -478,11 +478,11 @@ ReadHighDensity:
     beq Retry
     lda AddressTrack
     sta Track
-Retry:
+    Retry:
     dec Retries
     bne ReadHighDensity
     bra Unreadable
-HighDensityFound:
+    HighDensityFound:
     jsr Swim::LeaveIsm
     ldx SavedDrive
     jsr ReadStatus
@@ -493,23 +493,23 @@ HighDensityFound:
     sta BlockCountHigh,x
     sty MediaKind,x
     clc
-Return:
+    Return:
     pla
     plp
     rts
 
     ; Otherwise a double-density disk.
-DoubleDensity:
+    DoubleDensity:
     jsr Recalibrate
     jsr MotorOn
     stz Side
     ldx SavedDrive
     jsr IdentifyDoubleDensity
     bcc Return
-Unreadable:
+    Unreadable:
     pla
     lda #ERROR_IO
-Fail:
+    Fail:
     plp
     sec
     rts
@@ -563,10 +563,10 @@ Fail:
     sta Sense,x
     lda #MOTOR_START_TIME
     jsr DelayMillisecondPairs
-Started:
+    Started:
     lda #MOTOR_SPEED_TIME
     jsr DelayMilliseconds
-Done:
+    Done:
     rts
 .endproc
 
@@ -588,21 +588,21 @@ MOTOR_SPEED_TIME = 100
     bit MediaMode,x
     bne CheckMode
     iny
-CheckMode:
+    CheckMode:
     lda #SENSE_MFM_MODE
     jsr SenseLine
     bcs InMfm
     cpy #DRIVE_GCR_MODE
     beq Done
     bra Switch
-InMfm:
+    InMfm:
     cpy #DRIVE_MFM_MODE
     beq Done
-Switch:
+    Switch:
     tya
     jsr SendCommand
     lda #$07                        ; nothing uses it
-Done:
+    Done:
     rts
 .endproc
 
@@ -618,7 +618,7 @@ Done:
     dex
     bne StepTracks
     ldx #STEP_SETTLE_TIME
-Settle:
+    Settle:
     dex
     bne Settle
     rts
@@ -642,7 +642,7 @@ STEP_SETTLE_TIME = $3E
     bpl Known
     jsr Recalibrate
     bcs Done
-Known:
+    Known:
     ldx Drive
     lda CurrentTrack,x
     sec
@@ -653,7 +653,7 @@ Known:
     ldy #DRIVE_STEP_INWARD
     eor #$FF
     adc #1
-Step:
+    Step:
     tax
     tya
     jsr SendCommand
@@ -662,9 +662,9 @@ Step:
     lda Track
     sta CurrentTrack,x
     lda #1
-There:
+    There:
     clc
-Done:
+    Done:
     rts
 .endproc
 
@@ -679,11 +679,11 @@ Done:
     jsr SenseLine
     bcc AtTrack0
     ldy #RECALIBRATE_ROUNDS
-Round:
+    Round:
     ldx #RECALIBRATE_STEPS
     jsr StepTracks
     ldx #RECALIBRATE_STEPS
-Check:
+    Check:
     lda #RECALIBRATE_CHECK_TIME
     jsr DelayMilliseconds
     lda #SENSE_NOT_AT_TRACK_0
@@ -698,10 +698,10 @@ Check:
     lda #$FF
     sec
     bra Store
-AtTrack0:
+    AtTrack0:
     lda #0
     clc
-Store:
+    Store:
     ldx Drive
     sta CurrentTrack,x
     rts
@@ -725,7 +725,7 @@ RECALIBRATE_CHECK_TIME = 7
     beq Lower
     sta SelectSide1
     rts
-Lower:
+    Lower:
     sta SelectSide0
     rts
 .endproc
@@ -745,14 +745,14 @@ Lower:
     tay
     bit Iwm::MotorOff
     bit Iwm::LoadLatch
-WaitDisabled:
+    WaitDisabled:
     lda Iwm::ReadMode
     and #IWM_STATUS_ENABLED
     bne WaitDisabled
     bra Check
-Write:
+    Write:
     sty Iwm::WriteMode
-Check:
+    Check:
     tya
     eor Iwm::ReadMode
     and #IWM_MODE_MASK
@@ -770,9 +770,9 @@ Check:
     cmp #TRACKS
     bcc FindZone
     lda #0
-FindZone:
+    FindZone:
     ldx #$FE
-NextZone:
+    NextZone:
     inx
     inx
     cmp IsmZones,x
@@ -782,29 +782,29 @@ NextZone:
     ldy #PARAMETER_TRIES
 
     ; Compare the parameters, backwards from the zone's end.
-Try:
+    Try:
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
     phx
-Compare:
+    Compare:
     dex
     lda IsmParameters,x
     beq Matched
     cmp Ism::ReadParameter
     bne Load
     bra Compare
-Matched:
+    Matched:
     plx
     clc
     rts
 
     ; Write them, and try again.
-Load:
+    Load:
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
     plx
     phx
-Write:
+    Write:
     pha
     pla
     dex
@@ -812,7 +812,7 @@ Write:
     beq Written
     sta Ism::WriteParameter
     bra Write
-Written:
+    Written:
     plx
     dey
     bne Try
@@ -894,14 +894,14 @@ IsmParameters:
     beq Done
 
     ; Enable the drive.
-InIsm:
+    InIsm:
     lda Ism::ReadMode
     and #ISM_MODE_DRIVES
     cmp #ISM_MODE_DRIVES
     bne Enable
     lda #ISM_MODE_DRIVES
     sta Ism::ClearMode
-Enable:
+    Enable:
     ldx Drive
     cpx #$02
     bcs Done
@@ -911,7 +911,7 @@ Enable:
     sta Ism::SetMode
     lda #ISM_MODE_MOTOR
     sta Ism::SetMode
-Done:
+    Done:
     plx
     lda Ism::ReadMode
     rts
@@ -946,18 +946,18 @@ DriveEnableBits:
     cpx #$02
     bcs Restore
     bit Iwm::SelectDrive1,x
-Restore:
+    Restore:
     plx
     rts
 
     ; The drive the ISM had, with its motor line.
-MotorWasOn:
+    MotorWasOn:
     phx
     ldx #$00
     bit #ISM_MODE_DRIVE2
     beq Select
     ldx #$01
-Select:
+    Select:
     bit Iwm::SelectDrive1,x
     plx
     bit Iwm::MotorOn
@@ -970,7 +970,7 @@ Select:
     bit SwimState
     bvc Done
     jsr LeaveIsm
-Done:
+    Done:
     rts
 .endproc
 
@@ -988,7 +988,7 @@ Done:
     sta SetupCopy
     cmp Ism::ReadSetup              ; the result is not used
     jsr LeaveIsm
-Done:
+    Done:
     pla
     rts
 .endproc
@@ -1007,7 +1007,7 @@ Done:
     sta SetupCopy
     cmp Ism::ReadSetup              ; the result is not used
     jsr LeaveIsm
-Done:
+    Done:
     pla
     rts
 .endproc
@@ -1030,7 +1030,7 @@ Done:
     lda #$40
     sta Ism::WriteCrc
     jsr LeaveIsm
-Done:
+    Done:
     rts
 .endproc
 
@@ -1039,7 +1039,7 @@ Done:
 ;; Out: Y = <IWM_MODE>
 ;; Keeps: X
 .proc UseGcr
-.assert * = $D80B, "The self-test names the card's return to GCR as $D80B."
+    .assert * = $D80B, "The self-test names the card's return to GCR as $D80B."
     lda #SWIM_STATE_MFM
     trb SwimState
     lda #SWIM_MFM
@@ -1055,7 +1055,7 @@ Done:
     lda #$00
     sta Ism::WriteCrc
     jsr LeaveIsm
-SetMode:
+    SetMode:
     lda #IWM_MODE
     jsr SetIwmMode
     rts
@@ -1079,7 +1079,7 @@ SetMode:
     ora #ISM_MODE_MOTOR
     sta Ism::SetMode
     lda #$32
-Pause:
+    Pause:
     dec a
     bne Pause
     lda Ism::ReadSetup
@@ -1087,11 +1087,11 @@ Pause:
     sta Ism::WriteSetup
     sta SetupCopy
     lda #$19
-PauseAgain:
+    PauseAgain:
     dec a
     bpl PauseAgain
     jsr Swim::LeaveIsm
-Done:
+    Done:
     rts
 .endproc
 
@@ -1108,22 +1108,22 @@ Done:
     lsr a
     bcc Ca2Low
     bit Iwm::Phase2On
-Ca2Low:
+    Ca2Low:
     lsr a
     bcc Side0
     bit SelectSide1
     bra Ca0
-Side0:
+    Side0:
     bit SelectSide0
-Ca0:
+    Ca0:
     lsr a
     bcc Ca0Low
     bit Iwm::Phase0On
-Ca0Low:
+    Ca0Low:
     lsr a
     bcs Done
     bit Iwm::Phase1Off
-Done:
+    Done:
     rts
 .endproc
 
@@ -1159,10 +1159,10 @@ Done:
     bcc Done
     ldx #$03
     ldy #$E8
-Outer:
+    Outer:
     lda #$92
     sta WaitCount
-Inner:
+    Inner:
     bit Iwm::ReadMode
     bpl Ready
     dec WaitCount
@@ -1173,9 +1173,9 @@ Inner:
     bne Outer
     sec
     rts
-Ready:
+    Ready:
     clc
-Done:
+    Done:
     rts
 .endproc
 
@@ -1186,12 +1186,12 @@ Done:
     lda #SENSE_NOT_READY
     jsr SenseLine
     bcc Done
-Wait:
+    Wait:
     lda Iwm::ReadMode
     and #$80
     bmi Wait
     asl a
-Done:
+    Done:
     rts
 .endproc
 
@@ -1201,7 +1201,7 @@ Done:
 ;; Keeps: X, Y
 .proc WaitSense
     jsr SenseLine
-Wait:
+    Wait:
     lda Iwm::ReadMode
     and #$80
     bpl Wait
@@ -1216,25 +1216,25 @@ Wait:
     bmi Done
     beq Done
     jsr Swim::SelectDrivePort
-NextDrive:
+    NextDrive:
     ldy #$0A
-Pause:
+    Pause:
     dey
     bne Pause
     jsr ReadStatus
     bvc HasDisk
     jsr ForgetDisk
-HasDisk:
+    HasDisk:
     inx
     cpx #$01
     bne Last
     lda DeviceKinds,x
     bmi Last
     bne NextDrive
-Last:
+    Last:
     dex
     jsr Release
-Done:
+    Done:
     rts
 .endproc
 
@@ -1252,18 +1252,18 @@ Done:
     bpl Absent
     jsr ClearSwitched
     bcs CheckWriteProtect::Finish
-Absent:
+    Absent:
     lda #ERROR_OFFLINE
     sec
     bra CheckWriteProtect::Finish
-HasDisk:
+    HasDisk:
     bmi Switched
     lda MediaKind,x
     bne CheckWriteProtect
     jsr CheckWriteProtect
     bit NegativeByte
     rts
-Switched:
+    Switched:
     jsr ForgetMedia
     jsr ClearSwitched
     bcs CheckWriteProtect::Finish
@@ -1282,9 +1282,9 @@ Switched:
     and Sense,x
     beq Writable
     lda #ERROR_WRITE_PROTECTED
-Writable:
+    Writable:
     clc
-Finish:
+    Finish:
     bit Sense,x
     rts
 .endproc
@@ -1305,7 +1305,7 @@ NegativeByte:
     bvs Done
     lda #$00
     clc
-Done:
+    Done:
     rts
 .endproc
 
@@ -1331,14 +1331,14 @@ Done:
     ora #DISK_PROTECTED
     sta Sense,x
     ldy #$03
-Loop:
+    Loop:
     lda StatusLines - 1,y
     jsr SenseLine
     bcc Next
     lda StatusBits - 1,y
     eor Sense,x
     sta Sense,x
-Next:
+    Next:
     dey
     bne Loop
     lda #DISK_PROTECTED

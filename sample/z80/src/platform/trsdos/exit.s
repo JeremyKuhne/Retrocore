@@ -10,10 +10,10 @@
 
 ;; Goes back to the DOS's prompt. It never returns.
 .proc Exit
-.if .defined(RC_MODEL_TRS80_MODEL4)
+    .if .defined(RC_MODEL_TRS80_MODEL4)
     LD HL,0
     Svc EXIT_SVC
-.else
+    .else
     JP DosExit
-.endif
+    .endif
 .endproc

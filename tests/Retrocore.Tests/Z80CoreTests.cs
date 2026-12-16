@@ -53,7 +53,7 @@ public class Z80CoreTests
         cycles.Should().HaveCount(19);
         cycles.Should().ContainSingle(cycle => cycle.Operation == BusOperation.InterruptAcknowledge);
         cpu.Registers.PC.Should().Be(0x1234);
-        cpu.Registers.WZ.Should().Be(0x1234);
+        cpu.Latches.WZ.Should().Be(0x1234);
     }
 
     /// <summary>
@@ -98,6 +98,79 @@ public class Z80CoreTests
     }
 
     /// <summary>
+    ///  BUSRQ, sampled in a machine cycle's last T-state, holds the processor off the bus from the next until it is
+    ///  released; a T-state later the instruction finishes in its own T-states.
+    /// </summary>
+    [TestMethod]
+    public void BusRequestHoldsTheProcessorBetweenMachineCycles()
+    {
+        // LD A,($8000)
+        Z80Processor<Z80TestBus> cpu = Create(0x3A, 0x00, 0x80);
+        cpu.Bus.Memory[0x8000] = 0x42;
+        cpu.StepCycle();
+        cpu.Signals = Z80Signals.BusRequest;
+        for (int index = 0; index < 3; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeTrue("the opcode fetch ended");
+
+        byte refresh = cpu.Registers.R;
+        for (int index = 0; index < 10; index++)
+        {
+            cpu.StepCycle();
+            cpu.LastCycle.Operation.Should().Be(BusOperation.None);
+        }
+
+        cpu.Registers.R.Should().Be(refresh);
+        cpu.Bus.Memory[0x8000] = 0x55;
+        cpu.Signals = Z80Signals.None;
+        cpu.StepInstruction().Cycles.Should().Be(10, "a T-state to take the bus back, then the three reads left");
+        cpu.IsBusReleased.Should().BeFalse();
+        cpu.Registers.A.Should().Be(0x55, "the read came after the release");
+        cpu.CycleCount.Should().Be(24);
+    }
+
+    /// <summary>
+    ///  A halted processor gives up the bus at the end of a refresh cycle and stops refreshing until released.
+    /// </summary>
+    [TestMethod]
+    public void BusRequestHoldsAHaltedProcessor()
+    {
+        // HALT
+        Z80Processor<Z80TestBus> cpu = Create(0x76);
+        cpu.StepInstruction();
+        cpu.Signals = Z80Signals.BusRequest;
+        for (int index = 0; index < 4; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeTrue();
+        byte refresh = cpu.Registers.R;
+        for (int index = 0; index < 8; index++) { cpu.StepCycle(); }
+        cpu.Registers.R.Should().Be(refresh);
+
+        cpu.Signals = Z80Signals.None;
+        for (int index = 0; index < 4; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeFalse();
+        cpu.Registers.R.Should().Be((byte)(refresh + 1));
+        cpu.IsWaiting.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Released at an instruction boundary, the processor's idle T-states don't count as an instruction retired.
+    /// </summary>
+    [TestMethod]
+    public void StepInstructionWaitsOutABusRequest()
+    {
+        // NOP / NOP
+        Z80Processor<Z80TestBus> cpu = Create(0x00, 0x00);
+        cpu.Signals = Z80Signals.BusRequest;
+        cpu.StepInstruction().Cycles.Should().Be(4, "the first NOP retires as the bus is given up");
+        cpu.IsBusReleased.Should().BeTrue();
+        cpu.StepInstruction(10).Stop.Should().Be(StepStop.BudgetExhausted);
+        cpu.Signals = Z80Signals.None;
+        ProcessorExecutionResult result = cpu.StepInstruction();
+        result.Stop.Should().Be(StepStop.InstructionRetired);
+        result.Cycles.Should().Be(5);
+        cpu.Registers.PC.Should().Be(2);
+    }
+
+    /// <summary>
     ///  HALT refreshes at the next address without running it, until an interrupt returns past it.
     /// </summary>
     [TestMethod]
@@ -106,9 +179,9 @@ public class Z80CoreTests
         // IM 1 / EI / HALT / NOP
         Z80Processor<Z80TestBus> cpu = Create(0xED, 0x56, 0xFB, 0x76, 0x00);
         for (int index = 0; index < 3; index++) { cpu.StepInstruction(); }
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
         cpu.Status.Should().Be(ProcessorExecutionStatus.Waiting);
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
 
         byte refresh = cpu.Registers.R;
         List<ProcessorCycle> halted = [cpu.NextCycle(), cpu.NextCycle(), cpu.NextCycle(), cpu.NextCycle()];
@@ -119,7 +192,7 @@ public class Z80CoreTests
 
         cpu.Signals = Z80Signals.InterruptRequest;
         cpu.StepInstruction().Cycles.Should().Be(13);
-        cpu.IsHalted.Should().BeFalse();
+        cpu.IsWaiting.Should().BeFalse();
         cpu.Registers.PC.Should().Be(0x0038);
         cpu.Bus.Memory[0xFFFD].Should().Be(0x04, "the interrupt returns after the HALT");
     }
@@ -134,14 +207,14 @@ public class Z80CoreTests
         // HALT / NOP, with interrupts disabled so only NMI can wake it.
         Z80Processor<Z80TestBus> cpu = Create(0x76, 0x00);
         cpu.StepInstruction();
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.Signals = Z80Signals.NonMaskableInterrupt;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         cpu.Registers.PC.Should().Be(0x0066);
 
         cpu.Registers = cpu.Registers with { PC = 0x0000, A = 0x12 };
         cpu.StepInstruction();
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
         cpu.Signals = Z80Signals.Reset;
         cpu.StepInstruction();
         cpu.Registers.A.Should().Be(0xFF, "reset sets AF to $FFFF");
@@ -183,6 +256,38 @@ public class Z80CoreTests
         while (!cpu.IsInstructionBoundary) { cycles.Add(cpu.NextCycle()); }
         cycles.Should().HaveCount(14, "13 T-states and one wait state");
         cpu.Registers.A.Should().Be(0x5A);
+    }
+
+    /// <summary>
+    ///  An output cycle shows its port while it samples WAIT, and WAIT held there holds the write.
+    /// </summary>
+    [TestMethod]
+    public void WaitHoldsAnOutputAtItsPort()
+    {
+        // LD A,$5A / OUT [$E0],A
+        Z80Processor<Z80TestBus> cpu = Create(0x3E, 0x5A, 0xD3, 0xE0);
+        cpu.StepInstruction();
+        int cycles = 0;
+        while (cpu.OutputSamplingWait is null)
+        {
+            cpu.NextCycle();
+            cycles++;
+        }
+
+        cycles.Should().Be(9, "the fetch, the port's read and the output cycle's T1 and T2");
+        cpu.OutputSamplingWait.Should().Be((ushort)0x5AE0, "A gives the port's high byte");
+        cpu.Signals = Z80Signals.Wait;
+        cpu.NextCycle().IsStalled.Should().BeTrue();
+        cpu.NextCycle().IsStalled.Should().BeTrue();
+        cpu.IsHeld.Should().BeTrue();
+        cpu.OutputSamplingWait.Should().Be((ushort)0x5AE0);
+        cpu.Bus.Outputs.Should().BeEmpty();
+        cpu.Signals = Z80Signals.None;
+        cpu.NextCycle();
+        cpu.OutputSamplingWait.Should().BeNull();
+        cpu.Bus.Outputs.Should().Equal((0x5AE0, 0x5A));
+        cpu.NextCycle();
+        cpu.IsInstructionBoundary.Should().BeTrue("11 T-states and two wait states");
     }
 
     /// <summary>
@@ -243,7 +348,7 @@ public class Z80CoreTests
         cpu.Signals = Z80Signals.Reset;
         cpu.StepCycle();
         cpu.Signals = Z80Signals.None;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
 
         cpu.CycleCount.Should().Be(reset + 11, "INC [HL] takes 11 T-states from the reset");
         cpu.Bus.Memory[0].Should().Be(0x35, "reset cleared HL, so INC [HL] incremented its own opcode");
@@ -259,10 +364,10 @@ public class Z80CoreTests
     {
         Z80Processor<Z80TestBus> cpu = Create(0x76);
         cpu.Run(4).Cycles.Should().Be(4);
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
 
         ProcessorExecutionResult result = cpu.Run(10);
-        result.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        result.Stop.Should().Be(StepStop.Waiting);
         cpu.CycleCount.Should().Be(14);
         cpu.Registers.PC.Should().Be(1);
     }
@@ -276,9 +381,9 @@ public class Z80CoreTests
         ICpuDebugView view = Create(0x00);
         view.TrySetRegister("HL", 0x1234).Should().BeTrue();
         view.TrySetRegister("AF'", 0xBEEF).Should().BeTrue();
-        view.TryGetRegister("h", out int high).Should().BeTrue();
+        view.TryGetRegister("h", out uint high).Should().BeTrue();
         high.Should().Be(0x12);
-        view.TryGetRegister("AF'", out int alternate).Should().BeTrue();
+        view.TryGetRegister("AF'", out uint alternate).Should().BeTrue();
         alternate.Should().Be(0xBEEF);
         view.TryGetRegister("X", out _).Should().BeFalse();
         view.InstructionSet.Name.Should().Be("Z80");

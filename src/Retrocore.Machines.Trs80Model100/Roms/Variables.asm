@@ -251,16 +251,16 @@ FINPTR:
 ;; making the variable.
 ;;
 ;; In:    A = 0; the text on the stack
-;; Out:   FAC = zero, D_FC1A = zero or an empty string's descriptor, HL = the text
+;; Out:   FAC = zero, FACLO = zero or an empty string's descriptor, HL = the text
 FINZER:
     STA FAC                             ; a zero exponent is zero
     MOV H,A
     MOV L,A
-    SHLD D_FC1A
+    SHLD FACLO
     RST 5                               ; GETYPE: a string?
     JNZ POPHR2
     LXI H,REDDY-1                       ; a zero byte: an empty string
-    SHLD D_FC1A
+    SHLD FACLO
 
 POPHR2:
     POP H                               ; HL = the text
@@ -513,7 +513,7 @@ FINNOW:
 ;; $04 a trailing sign, $01 exponential form), E = the digits before the point and C = those after it, with the
 ;; point, B = the format characters left. The stack holds the format's descriptor, whether values remain, and the
 ;; text pointer. FLGINP, Microsoft's USFLG, is whether a pass over the format printed a value. The fields are
-;; MBASIC's but for & and the underline, which the Model 100 lacks. On the Tandy 102, L_7304 also copies a format
+;; MBASIC's but for & and the underline, which the Model 100 lacks. On the Tandy 102, USGSTR also copies a format
 ;; descriptor below $F5F0 to a temporary.
 ;;
 ;; In:    HL = the text after USING
@@ -525,13 +525,13 @@ PRINUS:
 .if MODEL = 100
     CALL CHKSTR                         ; it must be a string
 .else
-    CALL L_7304                         ; CHKSTR, and a descriptor below $F5F0 copied to a temporary
+    CALL USGSTR                         ; CHKSTR, and a descriptor below $F5F0 copied to a temporary
 .endif
 
     RST 1
     .byte ';'                           ; SYNCHR
     XCHG                                ; DE = the text pointer
-    LHLD D_FC1A                         ; HL = the format's descriptor
+    LHLD FACLO                          ; HL = the format's descriptor
     JMP INIUS
 
 ;; Starts another pass over the format string for the values left, unless the last pass printed none.
@@ -851,14 +851,14 @@ ISSTRF:
     POP B
     PUSH B
     PUSH H
-    LHLD D_FC1A                         ; HL = its descriptor
+    LHLD FACLO                          ; HL = its descriptor
     MOV B,C                             ; B = the field's width
     MVI C,$00                           ; from the first character
     MOV A,B
     PUSH PSW                            ; keep the width
     CALL LEFTUS                         ; up to the width
     CALL STRPRT                         ; print it
-    LHLD D_FC1A
+    LHLD FACLO
     POP PSW
     SUB M                               ; B = the padding after the string
     MOV B,A

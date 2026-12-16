@@ -41,46 +41,46 @@
 ;; Also: READ16 (DOS33), READ (DOS31)
 .proc ReadDataField
 
-;; The buffer index, kept here while Y holds the nibble being decoded: the reader swaps Y with it on each nibble.
-;; Also: IDX (DOS33, DOS31)
-BufferIndex = LowResBase
+    ;; The buffer index, kept here while Y holds the nibble being decoded: the reader swaps Y with it on each nibble.
+    ;; Also: IDX (DOS33, DOS31)
+    BufferIndex = LowResBase
 
-;; One more than the nibbles the reader looks through for the prologue.
-SEARCH_LENGTH = $20
+    ;; One more than the nibbles the reader looks through for the prologue.
+    SEARCH_LENGTH = $20
 
     ldy #SEARCH_LENGTH
 
-;; Counts the nibbles looked through, failing when none is left.
-;; Also: RSYNC (DOS33, DOS31)
-Search:
+    ;; Counts the nibbles looked through, failing when none is left.
+    ;; Also: RSYNC (DOS33, DOS31)
+    Search:
     dey
     beq Fail
 
-;; Waits for a nibble.
-;; Also: READ1 (DOS33)
-WaitD5:
+    ;; Waits for a nibble.
+    ;; Also: READ1 (DOS33)
+    WaitD5:
     lda DataLatch,x
     bpl WaitD5
 
-;; Is the nibble a D5? Also where a wrong second or third nibble is tested again.
-;; Also: RSYNC1 (DOS33, DOS31)
-CheckD5:
+    ;; Is the nibble a D5? Also where a wrong second or third nibble is tested again.
+    ;; Also: RSYNC1 (DOS33, DOS31)
+    CheckD5:
     eor #PROLOGUE_FIRST
     bne Search
     nop                             ; timing: too soon, the next read would see the D5 again
 
-;; Waits for the prologue's AA.
-;; Also: READ2 (DOS33)
-WaitAA:
+    ;; Waits for the prologue's AA.
+    ;; Also: READ2 (DOS33)
+    WaitAA:
     lda DataLatch,x
     bpl WaitAA
     cmp #PROLOGUE_SECOND
     bne CheckD5                     ; not D5 AA, but this nibble may be a D5
     ldy #LOW_BITS_SIZE              ; LowBits' size, and the same delay as the NOP
 
-;; Waits for the prologue's AD.
-;; Also: READ3 (DOS33)
-WaitAD:
+    ;; Waits for the prologue's AD.
+    ;; Also: READ3 (DOS33)
+    WaitAD:
     lda DataLatch,x
     bpl WaitAD
     cmp #DATA_MARK
@@ -89,15 +89,15 @@ WaitAD:
     ; The values of LowBits, from the last down to LowBits + 0.
     lda #0                          ; the value before the first
 
-;; Reads the next <LowBits> value.
-;; Also: RDATA1 (DOS33, DOS31)
-LowBitsLoop:
+    ;; Reads the next <LowBits> value.
+    ;; Also: RDATA1 (DOS33, DOS31)
+    LowBitsLoop:
     dey
     sty BufferIndex
 
-;; Waits for its nibble.
-;; Also: READ4 (DOS33)
-WaitLow:
+    ;; Waits for its nibble.
+    ;; Also: READ4 (DOS33)
+    WaitLow:
     ldy DataLatch,x
     bpl WaitLow
     eor a:ReadTranslate,y           ; ReadTranslate starts a page, so this never crosses one
@@ -106,14 +106,14 @@ WaitLow:
     bne LowBitsLoop                 ; LDY set zero: until entry 0 is stored
 
     ; The 256 values of HighBits, from HighBits + 0 up, Y being 0.
-;; Reads the next <HighBits> value.
-;; Also: RDATA2 (DOS33, DOS31)
-HighBitsLoop:
+    ;; Reads the next <HighBits> value.
+    ;; Also: RDATA2 (DOS33, DOS31)
+    HighBitsLoop:
     sty BufferIndex
 
-;; Waits for its nibble.
-;; Also: READ5 (DOS33)
-WaitHigh:
+    ;; Waits for its nibble.
+    ;; Also: READ5 (DOS33)
+    WaitHigh:
     ldy DataLatch,x
     bpl WaitHigh
     eor a:ReadTranslate,y
@@ -123,27 +123,27 @@ WaitHigh:
     bne HighBitsLoop
 
     ; The checksum nibble decodes to the last value read.
-;; Waits for the checksum nibble.
-;; Also: READ6 (DOS33), RD6 (DOS31)
-WaitChecksum:
+    ;; Waits for the checksum nibble.
+    ;; Also: READ6 (DOS33), RD6 (DOS31)
+    WaitChecksum:
     ldy DataLatch,x
     bpl WaitChecksum
     cmp a:ReadTranslate,y
     bne Fail
 
     ; The epilogue: DE AA. The EB that ends it is not checked.
-;; Waits for the epilogue's DE.
-;; Also: READ7 (DOS33), RD7 (DOS31)
-WaitDE:
+    ;; Waits for the epilogue's DE.
+    ;; Also: READ7 (DOS33), RD7 (DOS31)
+    WaitDE:
     lda DataLatch,x
     bpl WaitDE
     cmp #EPILOGUE_FIRST
     bne Fail
     nop                             ; timing, as after the D5
 
-;; Waits for the epilogue's AA; anything else falls into <Fail>.
-;; Also: READ8 (DOS33), RD8 (DOS31)
-WaitEpilogueAA:
+    ;; Waits for the epilogue's AA; anything else falls into <Fail>.
+    ;; Also: READ8 (DOS33), RD8 (DOS31)
+    WaitEpilogueAA:
     lda DataLatch,x
     bpl WaitEpilogueAA
     cmp #EPILOGUE_SECOND

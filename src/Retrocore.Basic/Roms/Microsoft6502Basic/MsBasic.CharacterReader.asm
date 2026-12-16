@@ -15,17 +15,18 @@
     ;; In: A = character, decimal = clear
     ;; Out: carry = set for A through Z, clear otherwise
     ;; Keeps: A, X, Y
-    ;; Also: ISLETC (M6502, ASTIL, AS82, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ISLETC (M6502, ASTIL, AS82, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc IsLetter
-    cmp #$41
-    bcc Done
-    sbc #$5B
-    sec
-    sbc #$A5
-;; Returns; a character below `A` branches here.
-;; Also: ISLRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Done:
-    rts
+        cmp #'A'
+        bcc Done
+        sbc #'['
+        sec
+        sbc #$A5
+
+        ;; Returns; a character below `A` branches here.
+        ;; Also: ISLRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 
 .endmacro
@@ -46,30 +47,30 @@ Done:
     ;; In: decimal = clear
     ;; Out: A = the non-space character, carry = clear for a digit and set otherwise, zero = set for a null or colon
     ;; Keeps: X, Y
-    ;; Also: INITAT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: INITAT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CharacterReaderTemplate
-    inc TextPointer
-    bne GetCurrent
-    inc TextPointer+1
+        inc TextPointer
+        bne GetCurrent
+        inc TextPointer+1
 
-;; Fetches the current character without first advancing the pointer; a space there is skipped, which does.
-;; Also: CHZGOT (M6502)
-GetCurrent:
-    lda $EA60                       ; copied operand becomes TextPointer
-    cmp #':'
-    bcs Done
-    cmp #' '
-    beq CharacterReaderTemplate
-    sec
-    sbc #'0'
-    sec
-    sbc #$D0
+        ;; Fetches the current character without first advancing the pointer; a space there is skipped, which does.
+        ;; Also: CHZGOT (M6502)
+        GetCurrent:
+        lda $EA60                       ; copied operand becomes TextPointer
+        cmp #':'
+        bcs Done
+        cmp #' '
+        beq CharacterReaderTemplate
+        sec
+        sbc #'0'
+        sec
+        sbc #$D0
 
-;; Returns; a colon or anything above it branches here. The seed bytes follow.
-;; Also: CHZRTS (M6502)
-Done:
-    rts
-    .byte $80, $4F, $C7, $52, seedTail
+        ;; Returns; a colon or anything above it branches here. The seed bytes follow.
+        ;; Also: CHZRTS (M6502)
+        Done:
+        rts
+        .byte $80, $4F, $C7, $52, seedTail
     .endproc
 
 .endmacro

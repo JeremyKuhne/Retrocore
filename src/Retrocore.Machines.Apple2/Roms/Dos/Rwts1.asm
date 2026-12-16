@@ -123,175 +123,175 @@ RetriesLeft = $0578
 ;; Uses:  A, Y
 ;; Also: RWTS (DOS33)
 .proc Rwts
-.assert MASTER || * = $BD00, "RWTS is at $BD00 where DOS runs."
+    .assert MASTER || * = $BD00, "RWTS is at $BD00 where DOS runs."
 
-;; The slot times 16 for this call: slot 0's screen-hole byte at $05F8.
-;; Also: SLOT (DOS33)
-SlotTimes16 = $05F8
+    ;; The slot times 16 for this call: slot 0's screen-hole byte at $05F8.
+    ;; Also: SLOT (DOS33)
+    SlotTimes16 = $05F8
 
-;; Where RWTS copies the IOB's two pointers, its DCT and buffer addresses: <DctPointer> here, then
-;; <SectorBuffer>.
-;;
-;; The four bytes $3C-$3F take both pointers in one loop (<CopyPointers>).
-;; See: <DctPointer>, <SectorBuffer>, <IobPointer>
-;; Also: PTRSDEST (DOS33)
-Pointers = Address1
+    ;; Where RWTS copies the IOB's two pointers, its DCT and buffer addresses: <DctPointer> here, then
+    ;; <SectorBuffer>.
+    ;;
+    ;; The four bytes $3C-$3F take both pointers in one loop (<CopyPointers>).
+    ;; See: <DctPointer>, <SectorBuffer>, <IobPointer>
+    ;; Also: PTRSDEST (DOS33)
+    Pointers = Address1
 
-;; The motor-on count, <MotorTime> and <MotorTimeHigh>, as one word: it counts up to 0 in steps of 100
-;; microseconds.
-;;
-;; RWTS sets its high byte from the DCT ($D8 for the Disk II) when it starts. If the motor was off, it waits after
-;; the seek until the count reaches 0, calling <DiskII::Wait>, which adds to the count; a motor started this way
-;; runs about a second before RWTS reads or writes.
-;; See: <MotorTime>, <MotorTimeHigh>, <DiskII::Wait>, <DctPointer>
-;; Also: MONTIME (DOS33)
-MotorCount = MotorTime
+    ;; The motor-on count, <MotorTime> and <MotorTimeHigh>, as one word: it counts up to 0 in steps of 100
+    ;; microseconds.
+    ;;
+    ;; RWTS sets its high byte from the DCT ($D8 for the Disk II) when it starts. If the motor was off, it waits after
+    ;; the seek until the count reaches 0, calling <DiskII::Wait>, which adds to the count; a motor started this way
+    ;; runs about a second before RWTS reads or writes.
+    ;; See: <MotorTime>, <MotorTimeHigh>, <DiskII::Wait>, <DctPointer>
+    ;; Also: MONTIME (DOS33)
+    MotorCount = MotorTime
 
-;; The address fields from a wrong track RWTS accepts before it recalibrates, 4: three new seeks.
-;; Also: MAXSEEKS (DOS33)
-MAX_SEEKS = 4
+    ;; The address fields from a wrong track RWTS accepts before it recalibrates, 4: three new seeks.
+    ;; Also: MAXSEEKS (DOS33)
+    MAX_SEEKS = 4
 
-;; The seeks left before recalibrating: slot 0's byte of <Drive2HalfTracks>, $04F8.
-;; Also: SEEKCNT (DOS33)
-SeeksLeft = Drive2HalfTracks
+    ;; The seeks left before recalibrating: slot 0's byte of <Drive2HalfTracks>, $04F8.
+    ;; Also: SEEKCNT (DOS33)
+    SeeksLeft = Drive2HalfTracks
 
-;; The recalibrations left, plus 1: slot 0's screen-hole byte at $06F8.
-;; Also: RECALCNT (DOS33)
-RecalibrationsLeft = $06F8
+    ;; The recalibrations left, plus 1: slot 0's screen-hole byte at $06F8.
+    ;; Also: RECALCNT (DOS33)
+    RecalibrationsLeft = $06F8
 
-;; The recalibrations RWTS allows a call, 1.
-RECALIBRATIONS = 1
+    ;; The recalibrations RWTS allows a call, 1.
+    RECALIBRATIONS = 1
 
-;; The reads of the data latch that must find it unchanged before RWTS takes a motor to be stopped, 8.
-LATCH_TESTS = 8
+    ;; The reads of the data latch that must find it unchanged before RWTS takes a motor to be stopped, 8.
+    LATCH_TESTS = 8
 
-;; The waits of <DiskII::Wait> before seeking when the motor was off, 7.
-START_WAITS = 7
+    ;; The waits of <DiskII::Wait> before seeking when the motor was off, 7.
+    START_WAITS = 7
 
-;; The passes of the motor wait's inner loop, about 100 cycles with the count.
-DELAY_PASSES = $12
+    ;; The passes of the motor wait's inner loop, about 100 cycles with the count.
+    DELAY_PASSES = $12
 
-; The diagnostic build (DIAGNOSTIC_RWTS = 1) shows what RWTS is doing as inverse letters on the bottom line of the text
-; screen, each at its own place: a letter appears while the step is under way and a space replaces it. The
-; LETTER_ constants are a letter's screen code and the At names its address. It also counts the wrong sectors that
-; pass before the right one and shows the average as a hex digit at AverageAt. The diagnostic build leaves out the
-; formatter. No DOS was built with it.
-.if DIAGNOSTIC_RWTS
-;; A space, which clears a letter.
-;; Also: SP (DOS33)
-DIAG_BLANK = $A0
+    ; The diagnostic build (DIAGNOSTIC_RWTS = 1) shows what RWTS is doing as inverse letters on the bottom line of the
+    ; text screen, each at its own place: a letter appears while the step is under way and a space replaces it. The
+    ; LETTER_ constants are a letter's screen code and the At names its address. It also counts the wrong sectors that
+    ; pass before the right one and shows the average as a hex digit at AverageAt. The diagnostic build leaves out the
+    ; formatter. No DOS was built with it.
+    .if DIAGNOSTIC_RWTS
+    ;; A space, which clears a letter.
+    ;; Also: SP (DOS33)
+    DIAG_BLANK = $A0
 
-;; The distance between letters.
-;; Also: TD (DOS33)
-DIAG_GAP = 4
+    ;; The distance between letters.
+    ;; Also: TD (DOS33)
+    DIAG_GAP = 4
 
-;; ^: RWTS is running.
-;; Also: TC1 (DOS33)
-LETTER_RUNNING = $1E
+    ;; ^: RWTS is running.
+    ;; Also: TC1 (DOS33)
+    LETTER_RUNNING = $1E
 
-;; Where <LETTER_RUNNING> shows: the bottom line's first column.
-;; Also: TL1 (DOS33)
-RunningAt = $07D0
+    ;; Where <LETTER_RUNNING> shows: the bottom line's first column.
+    ;; Also: TL1 (DOS33)
+    RunningAt = $07D0
 
-;; M: waiting for the motor.
-;; Also: TC2 (DOS33)
-LETTER_MOTOR = $0D
+    ;; M: waiting for the motor.
+    ;; Also: TC2 (DOS33)
+    LETTER_MOTOR = $0D
 
-;; Where <LETTER_MOTOR> shows.
-;; Also: TL2 (DOS33)
-MotorAt = RunningAt + DIAG_GAP
+    ;; Where <LETTER_MOTOR> shows.
+    ;; Also: TL2 (DOS33)
+    MotorAt = RunningAt + DIAG_GAP
 
-;; S: seeking (<SeekTrack> shows it).
-;; Also: TC3 (DOS33)
-LETTER_SEEK = $13
+    ;; S: seeking (<SeekTrack> shows it).
+    ;; Also: TC3 (DOS33)
+    LETTER_SEEK = $13
 
-;; Where <LETTER_SEEK> shows.
-;; Also: TL3 (DOS33)
-SeekAt = MotorAt + DIAG_GAP
+    ;; Where <LETTER_SEEK> shows.
+    ;; Also: TL3 (DOS33)
+    SeekAt = MotorAt + DIAG_GAP
 
-;; A: reading an address field.
-;; Also: TC4 (DOS33)
-LETTER_ADDRESS = $01
+    ;; A: reading an address field.
+    ;; Also: TC4 (DOS33)
+    LETTER_ADDRESS = $01
 
-;; Where <LETTER_ADDRESS> shows.
-;; Also: TL4 (DOS33)
-AddressAt = SeekAt + DIAG_GAP
+    ;; Where <LETTER_ADDRESS> shows.
+    ;; Also: TL4 (DOS33)
+    AddressAt = SeekAt + DIAG_GAP
 
-;; L: an address field for another sector.
-;; Also: TC5 (DOS33)
-LETTER_WRONG_SECTOR = $0C
+    ;; L: an address field for another sector.
+    ;; Also: TC5 (DOS33)
+    LETTER_WRONG_SECTOR = $0C
 
-;; Where <LETTER_WRONG_SECTOR> shows.
-;; Also: TL5 (DOS33)
-WrongSectorAt = AddressAt + 1
+    ;; Where <LETTER_WRONG_SECTOR> shows.
+    ;; Also: TL5 (DOS33)
+    WrongSectorAt = AddressAt + 1
 
-;; E: an address field could not be read.
-;; Also: TC6 (DOS33)
-LETTER_ADDRESS_ERROR = $05
+    ;; E: an address field could not be read.
+    ;; Also: TC6 (DOS33)
+    LETTER_ADDRESS_ERROR = $05
 
-;; Where <LETTER_ADDRESS_ERROR> shows.
-;; Also: TL6 (DOS33)
-AddressErrorAt = WrongSectorAt + 1
+    ;; Where <LETTER_ADDRESS_ERROR> shows.
+    ;; Also: TL6 (DOS33)
+    AddressErrorAt = WrongSectorAt + 1
 
-;; P: splitting the sector to write (<DiskII::PreNibble>).
-;; Also: TC7 (DOS33)
-LETTER_PRENIBBLE = $10
+    ;; P: splitting the sector to write (<DiskII::PreNibble>).
+    ;; Also: TC7 (DOS33)
+    LETTER_PRENIBBLE = $10
 
-;; Where <LETTER_PRENIBBLE> shows.
-;; Also: TL7 (DOS33)
-PreNibbleAt = AddressAt + DIAG_GAP
+    ;; Where <LETTER_PRENIBBLE> shows.
+    ;; Also: TL7 (DOS33)
+    PreNibbleAt = AddressAt + DIAG_GAP
 
-;; W: writing a data field.
-;; Also: TC8 (DOS33)
-LETTER_WRITE = $17
+    ;; W: writing a data field.
+    ;; Also: TC8 (DOS33)
+    LETTER_WRITE = $17
 
-;; Where <LETTER_WRITE> shows.
-;; Also: TL8 (DOS33)
-WriteAt = PreNibbleAt + DIAG_GAP
+    ;; Where <LETTER_WRITE> shows.
+    ;; Also: TL8 (DOS33)
+    WriteAt = PreNibbleAt + DIAG_GAP
 
-;; R: reading a data field.
-;; Also: TC9 (DOS33)
-LETTER_READ = $12
+    ;; R: reading a data field.
+    ;; Also: TC9 (DOS33)
+    LETTER_READ = $12
 
-;; Where <LETTER_READ> shows.
-;; Also: TL9 (DOS33)
-ReadAt = WriteAt + DIAG_GAP
+    ;; Where <LETTER_READ> shows.
+    ;; Also: TL9 (DOS33)
+    ReadAt = WriteAt + DIAG_GAP
 
-;; E: a data field could not be read.
-;; Also: TC10 (DOS33)
-LETTER_DATA_ERROR = $05
+    ;; E: a data field could not be read.
+    ;; Also: TC10 (DOS33)
+    LETTER_DATA_ERROR = $05
 
-;; Where <LETTER_DATA_ERROR> shows.
-;; Also: TL10 (DOS33)
-DataErrorAt = ReadAt + DIAG_GAP
+    ;; Where <LETTER_DATA_ERROR> shows.
+    ;; Also: TL10 (DOS33)
+    DataErrorAt = ReadAt + DIAG_GAP
 
-;; O: rebuilding the sector read (<DiskII::PostNibble>).
-;; Also: TC11 (DOS33)
-LETTER_POSTNIBBLE = $0F
+    ;; O: rebuilding the sector read (<DiskII::PostNibble>).
+    ;; Also: TC11 (DOS33)
+    LETTER_POSTNIBBLE = $0F
 
-;; Where <LETTER_POSTNIBBLE> shows.
-;; Also: TL11 (DOS33)
-PostNibbleAt = DataErrorAt + DIAG_GAP
+    ;; Where <LETTER_POSTNIBBLE> shows.
+    ;; Also: TL11 (DOS33)
+    PostNibbleAt = DataErrorAt + DIAG_GAP
 
-;; The sectors found since the motor started.
-;; Also: SCOUNT (DOS33)
-SectorsSeen = $02FE
+    ;; The sectors found since the motor started.
+    ;; Also: SCOUNT (DOS33)
+    SectorsSeen = $02FE
 
-;; The wrong sectors passed meanwhile, counted after the first sector is found.
-;; Also: LCOUNT (DOS33)
-SectorsMissed = $02FF
+    ;; The wrong sectors passed meanwhile, counted after the first sector is found.
+    ;; Also: LCOUNT (DOS33)
+    SectorsMissed = $02FF
 
-;; Where the average of wrong sectors shows.
-;; Also: TL12 (DOS33)
-AverageAt = PostNibbleAt + DIAG_GAP
-.endif
+    ;; Where the average of wrong sectors shows.
+    ;; Also: TL12 (DOS33)
+    AverageAt = PostNibbleAt + DIAG_GAP
+    .endif
 
     sty IobPointer
     sta IobPointerHigh
-.if DIAGNOSTIC_RWTS
+    .if DIAGNOSTIC_RWTS
     ldy #LETTER_RUNNING
     sty RunningAt
-.endif
+    .endif
     ldy #RECALIBRATIONS + 1
     sty RecalibrationsLeft
     ldy #MAX_SEEKS
@@ -316,15 +316,15 @@ AverageAt = PostNibbleAt + DIAG_GAP
     sta (IobPointer),y              ; the new slot becomes the last one used
     lda ReadMode,x                  ; read mode
 
-;; Starts the count of unchanged reads again.
-;; Also: STILLON (DOS33)
-WaitForStop:
+    ;; Starts the count of unchanged reads again.
+    ;; Also: STILLON (DOS33)
+    WaitForStop:
     ldy #LATCH_TESTS
     lda DataLatch,x
 
-;; Reads the latch again: a change means the drive is still turning.
-;; Also: NOTSURE (DOS33)
-CompareLatch:
+    ;; Reads the latch again: a change means the drive is still turning.
+    ;; Also: NOTSURE (DOS33)
+    CompareLatch:
     cmp DataLatch,x
     bne WaitForStop                 ; it changed: still turning
     dey
@@ -334,16 +334,16 @@ CompareLatch:
 
     ; Is this slot's motor turning? Read the latch twice about 20 cycles apart, up to eight times; a change means
     ; yes.
-;; The slot is the last one used, or its old drive has stopped: tests whether the motor is turning.
-;; Also: SAMESLOT (DOS33)
-SameSlot:
+    ;; The slot is the last one used, or its old drive has stopped: tests whether the motor is turning.
+    ;; Also: SAMESLOT (DOS33)
+    SameSlot:
     lda ReadMode,x                  ; read mode
     lda DataLatch,x
     ldy #LATCH_TESTS
 
-;; Reads the latch again, about 20 cycles later.
-;; Also: CHKIFON (DOS33)
-CheckTurning:
+    ;; Reads the latch again, about 20 cycles later.
+    ;; Also: CHKIFON (DOS33)
+    CheckTurning:
     lda DataLatch,x
     pha                             ; delay, for the data to change
     pla
@@ -355,18 +355,18 @@ CheckTurning:
     dey
     bne CheckTurning
 
-;; Notes whether the motor was turning, in the zero flag it pushes (clear if it was), and turns it on.
-;; Also: ITISON (DOS33)
-MotorChecked:
+    ;; Notes whether the motor was turning, in the zero flag it pushes (clear if it was), and turns it on.
+    ;; Also: ITISON (DOS33)
+    MotorChecked:
     php
     lda MotorOn,x
 
     ; Copy the DCT and buffer addresses from the IOB to DctPointer and SectorBuffer in zero page.
     ldy #Iob::DEVICE_TABLE
 
-;; Copies the next byte of the IOB's pointers.
-;; Also: PTRMOV (DOS33)
-CopyPointers:
+    ;; Copies the next byte of the IOB's pointers.
+    ;; Also: PTRMOV (DOS33)
+    CopyPointers:
     lda (IobPointer),y
     sta Pointers - Iob::DEVICE_TABLE,y
     iny
@@ -389,22 +389,22 @@ CopyPointers:
     ldy #0
     php
 
-;; Selects the drive, by bit 0 of its number: 1 for drive 1.
-;; Also: OK (DOS33)
-SameDrive:
+    ;; Selects the drive, by bit 0 of its number: 1 for drive 1.
+    ;; Also: OK (DOS33)
+    SameDrive:
     ror a
     bcc Drive2
     lda SelectDrive1,x
     bcs DriveSelected               ; always
 
-;; Selects drive 2.
-;; Also: SD1 (DOS33)
-Drive2:
+    ;; Selects drive 2.
+    ;; Also: SD1 (DOS33)
+    Drive2:
     lda SelectDrive2,x
 
-;; Notes the drive in <SelectedDrive>'s bit 7, set for drive 1.
-;; Also: DRVSEL (DOS33)
-DriveSelected:
+    ;; Notes the drive in <SelectedDrive>'s bit 7, set for drive 1.
+    ;; Also: DRVSEL (DOS33)
+    DriveSelected:
     ror SelectedDrive
 
     ; If the motor was off, wait before moving the head: seven waits, the first as long as the byte the drive-select
@@ -414,23 +414,23 @@ DriveSelected:
     bne GoToTrack
     ldy #START_WAITS
 
-;; Waits once more before seeking.
-;; Also: SEEKW (DOS33)
-StartDelay:
+    ;; Waits once more before seeking.
+    ;; Also: SEEKW (DOS33)
+    StartDelay:
     jsr DiskII::Wait
     dey
     bne StartDelay
     ldx SlotTimes16                 ; Wait used X
 
-;; Moves the head to the IOB's track.
-;; Also: NOWAIT (DOS33)
-GoToTrack:
+    ;; Moves the head to the IOB's track.
+    ;; Also: NOWAIT (DOS33)
+    GoToTrack:
     ldy #Iob::TRACK
     lda (IobPointer),y
     jsr SeekTrack
     plp
     bne TryTrack                    ; the motor was on: go ahead
-.if DIAGNOSTIC_RWTS
+    .if DIAGNOSTIC_RWTS
     ldy #LETTER_MOTOR
     sty MotorAt
     ldy #0
@@ -438,21 +438,21 @@ GoToTrack:
     sty SectorsMissed
     ldy #DIAG_BLANK
     sty AverageAt
-.endif
+    .endif
 
     ; The motor was off: wait until the motor-on count reaches zero. If the count has already gone past zero, the
     ; waits so far were enough.
     ldy MotorCount+1
     bpl MotorUp
 
-;; Waits about 100 cycles and counts them, until the motor-on count reaches zero.
-;; Also: MOTOF (DOS33)
-WaitForMotor:
+    ;; Waits about 100 cycles and counts them, until the motor-on count reaches zero.
+    ;; Also: MOTOF (DOS33)
+    WaitForMotor:
     ldy #DELAY_PASSES
 
-;; The delay loop: with the INC and BNE, about 100 cycles a pass.
-;; Also: CONWAIT (DOS33)
-DelayLoop:
+    ;; The delay loop: with the INC and BNE, about 100 cycles a pass.
+    ;; Also: CONWAIT (DOS33)
+    DelayLoop:
     dey
     bne DelayLoop
     inc MotorCount
@@ -460,10 +460,10 @@ DelayLoop:
     inc MotorCount+1
     bne WaitForMotor
 
-;; The motor is up to speed; falls into <TryTrack>.
-;; Also: MOTORUP (DOS33)
-MotorUp:
-.if DIAGNOSTIC_RWTS
+    ;; The motor is up to speed; falls into <TryTrack>.
+    ;; Also: MOTORUP (DOS33)
+    MotorUp:
+    .if DIAGNOSTIC_RWTS
     ldy #DIAG_BLANK
     sty MotorAt
-.endif
+    .endif

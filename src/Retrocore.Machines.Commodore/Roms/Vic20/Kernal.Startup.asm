@@ -63,10 +63,10 @@ VIA2_PERIPHERAL_SETUP = %11011110
     bne NoCartridge
     jmp (CartridgeColdStart)
 
-;; No cartridge: the VIC-20's own start-up, at $FD2F (64815), which a program can jump to to start again without the
-;; cartridge test.
-;; Also: START1 (KV20)
-NoCartridge:
+    ;; No cartridge: the VIC-20's own start-up, at $FD2F (64815), which a program can jump to to start again without the
+    ;; cartridge test.
+    ;; Also: START1 (KV20)
+    NoCartridge:
     jsr TestMemory
     jsr RestoreVectors
     jsr InitializeIo
@@ -86,18 +86,18 @@ NoCartridge:
 .proc FindCartridge
     ldx #CARTRIDGE_SIGNATURE_LENGTH
 
-;; Compares each byte, from the last.
-;; Also: A0IN1 (KV20)
-Next:
+    ;; Compares each byte, from the last.
+    ;; Also: A0IN1 (KV20)
+    Next:
     lda CartridgeSignature-1,x
     cmp CartridgeSignatureArea-1,x
     bne Done
     dex
     bne Next
 
-;; Returns: zero set if every byte matched, clear at the first that differs.
-;; Also: A0IN2 (KV20)
-Done:
+    ;; Returns: zero set if every byte matched, clear at the first that differs.
+    ;; Also: A0IN2 (KV20)
+    Done:
     rts
 .endproc
 
@@ -126,30 +126,30 @@ CARTRIDGE_SIGNATURE_LENGTH = * - CartridgeSignature
     ldy #>DefaultVectors
     clc
 
-;; VECTOR's target: copies the 16 RAM vectors, <IrqVector> to <SaveVector>, to or from the 32 bytes at X/Y.
-;;
-;; With carry set the vectors are read into the bytes at X/Y, and written back to themselves unchanged; with carry
-;; clear the bytes at X/Y are written into the vectors, and back to themselves. A program changes a vector by reading
-;; them all, changing its copy, and setting them all from it. Interrupts are not held off: with them on, an IRQ that
-;; comes between the writes of <IrqVector>'s two bytes goes through a vector half changed.
-;; Commodore's listing and *Mapping the VIC* name it VECTOR (KV20, MTV), the name of <KernalCopyVectors>.
-;; In: carry = set to read the vectors, clear to set them, X/Y = the address of the 32 bytes
-;; Keeps: X, carry
-Copy:
+    ;; VECTOR's target: copies the 16 RAM vectors, <IrqVector> to <SaveVector>, to or from the 32 bytes at X/Y.
+    ;;
+    ;; With carry set the vectors are read into the bytes at X/Y, and written back to themselves unchanged; with carry
+    ;; clear the bytes at X/Y are written into the vectors, and back to themselves. A program changes a vector by
+    ;; reading them all, changing its copy, and setting them all from it. Interrupts are not held off: with them on, an
+    ;; IRQ that comes between the writes of <IrqVector>'s two bytes goes through a vector half changed.
+    ;; Commodore's listing and *Mapping the VIC* name it VECTOR (KV20, MTV), the name of <KernalCopyVectors>.
+    ;; In: carry = set to read the vectors, clear to set them, X/Y = the address of the 32 bytes
+    ;; Keeps: X, carry
+    Copy:
     stx Temporary
     sty Temporary+1
     ldy #RAM_VECTORS_SIZE-1
 
-;; Each byte, from the last: from the RAM vectors with carry set, from the bytes at X/Y with carry clear.
-;; Also: MOVOS1 (KV20)
-Next:
+    ;; Each byte, from the last: from the RAM vectors with carry set, from the bytes at X/Y with carry clear.
+    ;; Also: MOVOS1 (KV20)
+    Next:
     lda IrqVector,y
     bcs Store
     lda (Temporary),y
 
-;; Stores the byte both at X/Y and in the RAM vectors.
-;; Also: MOVOS2 (KV20)
-Store:
+    ;; Stores the byte both at X/Y and in the RAM vectors.
+    ;; Also: MOVOS2 (KV20)
+    Store:
     sta (Temporary),y
     sta IrqVector,y
     dey
@@ -199,9 +199,9 @@ RAM_VECTORS_SIZE = * - DefaultVectors
     lda #0
     tax
 
-;; Zeroes pages 0, 2 and 3.
-;; Also: RAMTZ0 (KV20)
-ClearPages:
+    ;; Zeroes pages 0, 2 and 3.
+    ;; Also: RAMTZ0 (KV20)
+    ClearPages:
     sta $00,x
     sta $200,x
     sta $300,x
@@ -222,16 +222,16 @@ ClearPages:
     lda #RAM_TEST_START_PAGE
     sta Pointer+1
 
-;; The next byte.
-;; Also: RAMTZ1 (KV20)
-NextAddress:
+    ;; The next byte.
+    ;; Also: RAMTZ1 (KV20)
+    NextAddress:
     inc Pointer
     bne Check
     inc Pointer+1
 
-;; Tests the byte, then goes on by what is sought: the bottom while <SavedX> is 0, the top after.
-;; Also: RAMTZ2 (KV20)
-Check:
+    ;; Tests the byte, then goes on by what is sought: the bottom while <SavedX> is 0, the top after.
+    ;; Also: RAMTZ2 (KV20)
+    Check:
     jsr TestByte
     lda SavedX
     beq SeekingBottom
@@ -249,24 +249,24 @@ Check:
     ldy #SCREEN_PAGE_UNEXPANDED
     sty ScreenPage
 
-;; Sets <MemoryEnd> from X/Y: $1E00, or the first byte that failed.
-;; Also: RAMTZ3 (KV20)
-SetTop:
+    ;; Sets <MemoryEnd> from X/Y: $1E00, or the first byte that failed.
+    ;; Also: RAMTZ3 (KV20)
+    SetTop:
     jmp MemoryTop::SetTop
 
-;; RAM in block 1: the screen at $1000, BASIC from $1200, and its top as found.
-;; Also: RAMTZ4 (KV20)
-ScreenAtBottom:
+    ;; RAM in block 1: the screen at $1000, BASIC from $1200, and its top as found.
+    ;; Also: RAMTZ4 (KV20)
+    ScreenAtBottom:
     lda #BASIC_PAGE_EXPANDED
     sta MemoryStart+1
     lda #SCREEN_PAGE_EXPANDED
     sta ScreenPage
     bne SetTop
 
-;; Seeking the bottom: on until a byte holds. Its page is <MemoryStart>'s, and goes in <SavedX> too, so that the top
-;; is sought next.
-;; Also: RAMTZ5 (KV20)
-SeekingBottom:
+    ;; Seeking the bottom: on until a byte holds. Its page is <MemoryStart>'s, and goes in <SavedX> too, so that the top
+    ;; is sought next.
+    ;; Also: RAMTZ5 (KV20)
+    SeekingBottom:
     bcc NextAddress
     lda Pointer+1
     sta MemoryStart+1
@@ -275,9 +275,9 @@ SeekingBottom:
     bcc NextAddress
     ; The lowest RAM is above $10FF: falls into NoSystemRam.
 
-;; The VIC-20's own RAM failed: loads the VIC's registers, again and again, and never returns.
-;; Also: BADRAM (KV20)
-NoSystemRam:
+    ;; The VIC-20's own RAM failed: loads the VIC's registers, again and again, and never returns.
+    ;; Also: BADRAM (KV20)
+    NoSystemRam:
     jsr Editor::InitializeVic
     jmp NoSystemRam
 .endproc
@@ -343,11 +343,11 @@ InterruptHandlers:
     sta Via1InterruptEnable
     jsr Serial::PullClock
 
-;; Turns VIA 2's timer 1 interrupt on and starts the timer at 60 a second, with <JIFFY_TIMER_COUNT> (the tape
-;; routines come here when they finish).
-;; Keeps: X, Y
-;; Also: IOKEYS (KV20)
-StartJiffyTimer:
+    ;; Turns VIA 2's timer 1 interrupt on and starts the timer at 60 a second, with <JIFFY_TIMER_COUNT> (the tape
+    ;; routines come here when they finish).
+    ;; Keeps: X, Y
+    ;; Also: IOKEYS (KV20)
+    StartJiffyTimer:
     lda #VIA_INTERRUPTS_ON | VIA_INTERRUPT_TIMER1
     sta Via2InterruptEnable
     lda #<JIFFY_TIMER_COUNT
@@ -408,28 +408,28 @@ StartJiffyTimer:
     sta Rs232::Status
     rts
 
-;; SETMSG's target: sets which messages the kernal prints, and falls into <ReadStatus::ReadIoStatus>.
-;; Commodore's listing and *Mapping the VIC* name it SETMSG (KV20, MTV), the name of <KernalSetMessages>.
-;; In: A = the messages: bit 7 the control messages, bit 6 the error messages
-;; Out: MessageMode = A, A = <IoStatus>
-;; Keeps: X, Y
-SetMessages:
+    ;; SETMSG's target: sets which messages the kernal prints, and falls into <ReadStatus::ReadIoStatus>.
+    ;; Commodore's listing and *Mapping the VIC* name it SETMSG (KV20, MTV), the name of <KernalSetMessages>.
+    ;; In: A = the messages: bit 7 the control messages, bit 6 the error messages
+    ;; Out: MessageMode = A, A = <IoStatus>
+    ;; Keeps: X, Y
+    SetMessages:
     sta MessageMode
 
-;; Returns <IoStatus> in A, through <ReadStatus::SetStatus> with its own bits.
-;; Commodore's listing and *Mapping the VIC* name it READST (KV20, MTV), the name of <KernalReadStatus>.
-;; Out: A = <IoStatus>
-;; Keeps: X, Y
-ReadIoStatus:
+    ;; Returns <IoStatus> in A, through <ReadStatus::SetStatus> with its own bits.
+    ;; Commodore's listing and *Mapping the VIC* name it READST (KV20, MTV), the name of <KernalReadStatus>.
+    ;; Out: A = <IoStatus>
+    ;; Keeps: X, Y
+    ReadIoStatus:
     lda IoStatus
 
-;; Adds A's bits to <IoStatus>: the serial bus, the tape and LOAD report what went wrong here, with the STATUS_*
-;; bits.
-;; In: A = the bits to add
-;; Out: IoStatus = IoStatus or A, A = IoStatus
-;; Keeps: X, Y
-;; Also: UDST (KV20)
-SetStatus:
+    ;; Adds A's bits to <IoStatus>: the serial bus, the tape and LOAD report what went wrong here, with the STATUS_*
+    ;; bits.
+    ;; In: A = the bits to add
+    ;; Out: IoStatus = IoStatus or A, A = IoStatus
+    ;; Keeps: X, Y
+    ;; Also: UDST (KV20)
+    SetStatus:
     ora IoStatus
     sta IoStatus
     rts
@@ -466,21 +466,21 @@ SetStatus:
 .proc MemoryTop
     bcc SetTop
 
-;; Reads <MemoryEnd> into X/Y, falling into <MemoryTop::SetTop>, which stores it back (OPEN and CLOSE use it for
-;; RS-232's buffers).
-;; Out: X/Y = <MemoryEnd>
-;; Keeps: A, carry
-;; Also: GETTOP (KV20)
-Read:
+    ;; Reads <MemoryEnd> into X/Y, falling into <MemoryTop::SetTop>, which stores it back (OPEN and CLOSE use it for
+    ;; RS-232's buffers).
+    ;; Out: X/Y = <MemoryEnd>
+    ;; Keeps: A, carry
+    ;; Also: GETTOP (KV20)
+    Read:
     ldx MemoryEnd
     ldy MemoryEnd+1
 
-;; Sets <MemoryEnd> from X/Y.
-;; In: X/Y = the top of BASIC's RAM, plus one
-;; Out: MemoryEnd = X/Y
-;; Keeps: A, X, Y, carry
-;; Also: SETTOP (KV20)
-SetTop:
+    ;; Sets <MemoryEnd> from X/Y.
+    ;; In: X/Y = the top of BASIC's RAM, plus one
+    ;; Out: MemoryEnd = X/Y
+    ;; Keeps: A, X, Y, carry
+    ;; Also: SETTOP (KV20)
+    SetTop:
     stx MemoryEnd
     sty MemoryEnd+1
     rts
@@ -496,9 +496,9 @@ SetTop:
     ldx MemoryStart
     ldy MemoryStart+1
 
-;; Sets <MemoryStart> from X/Y.
-;; Also: SETBOT (KV20)
-SetBottom:
+    ;; Sets <MemoryStart> from X/Y.
+    ;; Also: SETBOT (KV20)
+    SetBottom:
     stx MemoryStart
     sty MemoryStart+1
     rts
@@ -525,9 +525,9 @@ SetBottom:
     bne NoRam
     .byte OPCODE_LDA_IMMEDIATE      ; skips the CLC: RAM returns with carry set
 
-;; Not RAM: carry clear. Both paths then put the byte's value back.
-;; Also: NOMEM (KV20)
-NoRam:
+    ;; Not RAM: carry clear. Both paths then put the byte's value back.
+    ;; Also: NOMEM (KV20)
+    NoRam:
     clc
     txa
     sta (Pointer),y

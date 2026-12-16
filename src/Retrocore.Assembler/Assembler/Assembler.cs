@@ -198,10 +198,11 @@ public sealed partial class Assembler
             int start = !span.IsEmpty && span[0] == '.' ? 1 : 0;
             int end = start;
             while (end < span.Length && AssemblySyntax.IsWord(span[end])) { end++; }
-            if (start == 0 && end != 0 && AssemblySyntax.WideSuffixLength(span[end..]) is int wide and > 0)
+            if (start == 0 && end != 0 && AssemblySyntax.SizeSuffixLength(span[end..]) is int sizeSuffix and > 0)
             {
-                // An instruction's .w suffix forces absolute addressing and stays part of the operation.
-                end += wide;
+                // An instruction's size suffix stays part of the operation: .w forces absolute addressing on an
+                // 8-bit CPU, and a 68000 mnemonic such as MOVE.L is its own instruction.
+                end += sizeSuffix;
             }
 
             // As in ca65, an opening parenthesis right after a directive starts its operand.

@@ -287,33 +287,33 @@ ISM_PHASES = $F0
 
     ; Page zero's first six bytes, with patterns and then their complements.
     ldx #5
-WritePatterns:
+    WritePatterns:
     lda ZeroPagePatterns,x
     sta PageZero,x
     dex
     bpl WritePatterns
     ldx #5
-CheckPatterns:
+    CheckPatterns:
     lda ZeroPagePatterns,x
     cmp PageZero,x
     beq PatternKept
     jmp DiagnosticsFailed
-PatternKept:
+    PatternKept:
     dex
     bpl CheckPatterns
     ldx #5
-WriteInverse:
+    WriteInverse:
     lda ZeroPageInverse,x
     sta PageZero,x
     dex
     bpl WriteInverse
     ldx #5
-CheckInverse:
+    CheckInverse:
     lda ZeroPageInverse,x
     cmp PageZero,x
     beq InverseKept
     jmp DiagnosticsFailed
-InverseKept:
+    InverseKept:
     dex
     bpl CheckInverse
 
@@ -322,7 +322,7 @@ InverseKept:
     jsr VerifyZeroPage
     bcc ZeroPageCopied
     jmp DiagnosticsFailed
-ZeroPageCopied:
+    ZeroPageCopied:
     jsr CopyExpansion
     stz Report
     stz DiagnosticsWait             ; sends the host to Diagnostics::Start
@@ -334,32 +334,32 @@ ZeroPageCopied:
     jsr VerifySlotPage
     bcc SlotPageOk
     jmp DiagnosticsFailed
-SlotPageOk:
+    SlotPageOk:
     jsr VerifyExpansion
     bcc ExpansionOk
     jmp DiagnosticsFailed
-ExpansionOk:
+    ExpansionOk:
     jsr ReportPass
 
     ; Card ROM CRC.
     jsr RomCrc
     bcc CrcOk
     jmp DiagnosticsFailed
-CrcOk:
+    CrcOk:
     jsr ReportPass
 
     ; Card ROM Checksum.
     jsr RomChecksum
     bcc ChecksumOk
     jmp DiagnosticsFailed
-ChecksumOk:
+    ChecksumOk:
     jsr ReportPass
 
     ; SWIM Regs.
     jsr TestSwim
     bcc SwimOk
     jmp DiagnosticsFailed
-SwimOk:
+    SwimOk:
     jsr ReportPass
     ; Falls into TestRam.
 .endproc
@@ -371,13 +371,13 @@ SwimOk:
 
     ; The patterns.
     FirstRamPattern
-Word:
+    Word:
     lda #>Iwm::Phase0Off
     cmp RamPointer+1
     bne NotIo
     lda #>Iwm::Phase0Off + 1
     sta RamPointer+1
-NotIo:
+    NotIo:
     lda #>SharedSlotPage
     cmp RamPointer+1
     beq Check
@@ -389,19 +389,19 @@ NotIo:
     inc RamPointer
     bne Step
     inc RamPointer+1
-Step:
+    Step:
     NextRamPattern Word
 
     ; Checks them.
-Check:
+    Check:
     FirstRamPattern
-CheckWord:
+    CheckWord:
     lda #>Iwm::Phase0Off
     cmp RamPointer+1
     bne CheckNotIo
     lda #>Iwm::Phase0Off + 1
     sta RamPointer+1
-CheckNotIo:
+    CheckNotIo:
     lda #>SharedSlotPage
     cmp RamPointer+1
     beq Inverse
@@ -409,29 +409,29 @@ CheckNotIo:
     cmp (RamPointer)
     beq LowOk
     jmp DiagnosticsFailed
-LowOk:
+    LowOk:
     inc RamPointer
     lda Pattern+1
     cmp (RamPointer)
     beq HighOk
     jmp DiagnosticsFailed
-HighOk:
+    HighOk:
     inc RamPointer
     bne CheckStep
     inc RamPointer+1
-CheckStep:
+    CheckStep:
     NextRamPattern CheckWord
 
     ; Their complements.
-Inverse:
+    Inverse:
     FirstRamPattern
-InverseWord:
+    InverseWord:
     lda #>Iwm::Phase0Off
     cmp RamPointer+1
     bne InverseNotIo
     lda #>Iwm::Phase0Off + 1
     sta RamPointer+1
-InverseNotIo:
+    InverseNotIo:
     lda #>SharedSlotPage
     cmp RamPointer+1
     beq CheckInverse
@@ -445,19 +445,19 @@ InverseNotIo:
     inc RamPointer
     bne InverseStep
     inc RamPointer+1
-InverseStep:
+    InverseStep:
     NextRamPattern InverseWord
 
     ; Checks them, and goes on to SumSharedRam.
-CheckInverse:
+    CheckInverse:
     FirstRamPattern
-CheckInverseWord:
+    CheckInverseWord:
     lda #>Iwm::Phase0Off
     cmp RamPointer+1
     bne CheckInverseNotIo
     lda #>Iwm::Phase0Off + 1
     sta RamPointer+1
-CheckInverseNotIo:
+    CheckInverseNotIo:
     lda #>SharedSlotPage
     cmp RamPointer+1
     beq SumSharedRam
@@ -466,18 +466,18 @@ CheckInverseNotIo:
     cmp (RamPointer)
     beq InverseLowOk
     jmp DiagnosticsFailed
-InverseLowOk:
+    InverseLowOk:
     inc RamPointer
     lda Pattern+1
     eor #$FF
     cmp (RamPointer)
     beq InverseHighOk
     jmp DiagnosticsFailed
-InverseHighOk:
+    InverseHighOk:
     inc RamPointer
     bne CheckInverseStep
     inc RamPointer+1
-CheckInverseStep:
+    CheckInverseStep:
     NextRamPattern CheckInverseWord
 .endproc
 
@@ -486,7 +486,7 @@ CheckInverseStep:
 ;; $7C00-$7FFE, $0B00-$0BFF, the slot page and $0800-$09FF. Reports "Card RAM" passed and waits for the host's check.
 .proc SumSharedRam
     ldy #0
-Copy:
+    Copy:
     lda DiagnosticsHostCode,y
     sta HostCode,y
     lda DiagnosticsHostCode+$0100,y
@@ -508,7 +508,7 @@ Copy:
     lda #0
     ldy #6
     stz SharedSum
-AddLow:
+    AddLow:
     clc
     adc (SumPointer),y
     iny
@@ -521,7 +521,7 @@ AddLow:
     ; $0C00-$3FFF, the window's banks 3 to 15.
     ldx #$0C
     stx SumPointer+1
-AddBanks:
+    AddBanks:
     clc
     adc (SumPointer),y
     iny
@@ -534,7 +534,7 @@ AddBanks:
     ; $7C00-$7FFE, the host's $CC00-$CFFE.
     ldx #>SharedExpansion
     stx SumPointer+1
-AddExpansion:
+    AddExpansion:
     clc
     adc (SumPointer),y
     iny
@@ -543,7 +543,7 @@ AddExpansion:
     ldx #$7F
     cpx SumPointer+1
     bne AddExpansion
-AddLast:
+    AddLast:
     clc
     adc (SumPointer),y
     iny
@@ -554,7 +554,7 @@ AddLast:
     iny
     ldx #$0B
     stx SumPointer+1
-AddPageB:
+    AddPageB:
     clc
     adc (SumPointer),y
     iny
@@ -563,7 +563,7 @@ AddPageB:
     ; The slot page.
     ldx #>SharedSlotPage
     stx SumPointer+1
-AddSlot:
+    AddSlot:
     clc
     adc (SumPointer),y
     iny
@@ -572,7 +572,7 @@ AddSlot:
     ; $0800-$09FF, bank 2 but for the I/O page.
     ldx #$08
     stx SumPointer+1
-AddWindow:
+    AddWindow:
     clc
     adc (SumPointer),y
     iny
@@ -587,7 +587,7 @@ AddWindow:
     sta SharedSum
     lda #REPORT_PASSED
     sta Report
-Await:
+    Await:
     jsr AwaitHost
     ; Falls into TestUnits.
 .endproc
@@ -603,24 +603,24 @@ Await:
 
     ; The fixture's ROM, which the host copied from slot 1.
     ldy #15
-Compare:
+    Compare:
     lda FixtureId,y
     cmp FixtureSignature,y
     bne Stop
     dey
     bpl Compare
     jmp Fixture
-Stop:
+    Stop:
     lda #SIGNAL_STOP
     sta Signal
     jmp Idle
 
     ; Units 1 and 2.
-Fixture:
+    Fixture:
     lda UnitCount
     bne Some
     jmp Stop
-Some:
+    Some:
     lda #1
     sta CardUnit
     jsr TestUnit
@@ -630,7 +630,7 @@ Some:
     lda #2
     sta CardUnit
     jsr TestUnit
-Done:
+    Done:
     lda #SIGNAL_STOP
     sta Signal
     jmp Idle
@@ -653,7 +653,7 @@ Done:
     lda Iwm::MotorOff
     jsr AwaitHost
     rts
-Failed:
+    Failed:
     lda Block
     sta FailedBlock
     lda Block+1
@@ -693,18 +693,18 @@ Failed:
     bcs Done
     lda #STATE_WAITING
     sta CardState
-Done:
+    Done:
     lda ErrorCode
     beq Keep
     sec
     rts
 
     ; The copy.
-Keep:
+    Keep:
     lda BufferCode
     jsr Cache::PointAtBuffer
     ldy #0
-Copy:
+    Copy:
     lda (BufferPointer),y
     sta SavedBlock,y
     lda (SecondBufferPointer),y
@@ -747,14 +747,14 @@ Copy:
     sta CardData
     lda ErrorCode
     beq Compare
-Failed:
+    Failed:
     sec
     rts
 
     ; The comparison.
-Compare:
+    Compare:
     ldy #0
-Byte:
+    Byte:
     lda (BufferPointer),y
     cmp SavedBlock,y
     bne Failed
@@ -781,9 +781,9 @@ Byte:
 ;; Out: A = <END_BUFFER>, Y = <FIRST_SEED>
 .proc FillBuffers
     ldy #FIRST_SEED
-Seed:
+    Seed:
     lda #FIRST_BUFFER
-Next:
+    Next:
     jsr FillBuffer
     inc a
     cmp #END_BUFFER
@@ -801,7 +801,7 @@ Next:
     sec
     phy
     ldy #0
-Byte:
+    Byte:
     sta (BufferPointer),y
     sta (SecondBufferPointer),y
     rol a
@@ -818,7 +818,7 @@ Byte:
     ldy #0
     sty RamPointer
     sty RamPointer+1
-Byte:
+    Byte:
     lda #>Iwm::Phase0Off
     cmp RamPointer+1
     bne Read
@@ -826,9 +826,9 @@ Byte:
     and #$C0                        ; $0A00-$0A3F
     bne Read
     bra Next
-Read:
+    Read:
     lda (RamPointer),y
-Next:
+    Next:
     iny
     bne Byte
     inc RamPointer+1
@@ -860,7 +860,7 @@ Next:
     cmp #SIGNAL_GO
     bne NotGo
     rts
-NotGo:
+    NotGo:
     cmp #SIGNAL_STOP
     bne AwaitHost
     pla
@@ -874,7 +874,7 @@ NotGo:
 .proc ReportPass
     lda #REPORT_PASSED
     sta Report
-Wait:
+    Wait:
     lda Report
     bne Wait
     rts
@@ -901,7 +901,7 @@ Wait:
     rts
 
     ; Its mode, written and read back as $1F, $00 and $0F.
-DataOk:
+    DataOk:
     lda #$1F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode              ; Q6 and Q7 on: writes the mode
@@ -910,7 +910,7 @@ DataOk:
     beq Mode1F
     sec
     rts
-Mode1F:
+    Mode1F:
     lda #$00
     sta Iwm::WriteMode
     eor Iwm::ReadMode
@@ -918,7 +918,7 @@ Mode1F:
     beq Mode00
     sec
     rts
-Mode00:
+    Mode00:
     lda #$0F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -929,7 +929,7 @@ Mode00:
     rts
 
     ; The ISM: its phases and its mode.
-Mode0F:
+    Mode0F:
     lda #ISM_SWITCH                 ; bit 6 written 1, 0, 1, 1: the ISM
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -939,7 +939,7 @@ Mode0F:
     sta Iwm::WriteMode
     sta Iwm::WriteMode
     lda #5
-Settle:
+    Settle:
     dec a
     bne Settle
     lda Ism::ReadPhase
@@ -953,36 +953,36 @@ Settle:
     ; Its parameters, a walking one and a walking zero.
     stz Ism::ClearMode              ; clears nothing, but starts the parameters again
     lda #$01
-WriteOne:
+    WriteOne:
     sta Ism::WriteParameter
     asl a
     bcc WriteOne
     lda #$FE
-WriteZero:
+    WriteZero:
     sta Ism::WriteParameter
     rol a
     bcs WriteZero
     stz Ism::ClearMode
     lda #$01
-ReadOne:
+    ReadOne:
     cmp Ism::ReadParameter
     bne Failed
     asl a
     bcc ReadOne
     lda #$FE
-ReadZero:
+    ReadZero:
     cmp Ism::ReadParameter
     bne Failed
     sec
     rol a
     bcs ReadZero
     bra BackToIwm
-Failed:
+    Failed:
     sec
     rts
 
     ; The IWM again, idle, and its mode.
-BackToIwm:
+    BackToIwm:
     lda #$F8                        ; clears bit 6: the IWM again
     sta Ism::ClearMode
     bit Iwm::ReadMode
@@ -997,7 +997,7 @@ BackToIwm:
     beq AgainDataOk
     sec
     rts
-AgainDataOk:
+    AgainDataOk:
     lda #$1F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1006,7 +1006,7 @@ AgainDataOk:
     beq AgainMode1F
     sec
     rts
-AgainMode1F:
+    AgainMode1F:
     lda #$00
     sta Iwm::WriteMode
     eor Iwm::ReadMode
@@ -1014,7 +1014,7 @@ AgainMode1F:
     beq AgainMode00
     sec
     rts
-AgainMode00:
+    AgainMode00:
     lda #$0F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1023,7 +1023,7 @@ AgainMode00:
     bne AgainFailed
     clc
     rts
-AgainFailed:
+    AgainFailed:
     sec
     rts
 .endproc
@@ -1040,12 +1040,12 @@ AgainFailed:
     tay
 
     ; Every page but the last, counting the carries in X.
-Add:
+    Add:
     clc
     adc (RomPointer),y
     bcc NoCarry
     inx
-NoCarry:
+    NoCarry:
     iny
     bne Add
     inc RomPointer+1
@@ -1058,15 +1058,15 @@ NoCarry:
     bra Add
 
     ; The last page, but for the check byte.
-LastPage:
+    LastPage:
     tya
     ldy #0
-AddLast:
+    AddLast:
     clc
     adc (RomPointer),y
     bcc LastNoCarry
     inx
-LastNoCarry:
+    LastNoCarry:
     iny
     beq Sum
     cpy #<RomCheckByte
@@ -1075,18 +1075,18 @@ LastNoCarry:
     bra AddLast
 
     ; The sum, then the carries.
-Sum:
+    Sum:
     tay
     beq SumOk
     jmp StartUpFailed
-SumOk:
+    SumOk:
     txa
     clc
     adc RomCheckByte
     beq Ok
     sec
     rts
-Ok:
+    Ok:
     clc
     rts
 .endproc
@@ -1098,10 +1098,10 @@ Ok:
     stz RomPointer
     lda #ROM_FIRST_PAGE
     sta RomPointer+1
-NextBlock:
+    NextBlock:
     stz Crc
     stz Crc+1
-Byte:
+    Byte:
     CrcBit 1
     CrcBit 0
     CrcBit 0
@@ -1113,7 +1113,7 @@ Byte:
     inc RomPointer
     beq Page
     jmp Byte
-Page:
+    Page:
     inc RomPointer+1
     lda RomPointer+1
     sec
@@ -1124,7 +1124,7 @@ Page:
     jmp Byte
 
     ; A block's CRC against the table's.
-BlockDone:
+    BlockDone:
     txa                             ; pages done, 8 times the blocks
     clc
     ror a
@@ -1136,17 +1136,17 @@ BlockDone:
     lda RomCrcs,x
     cmp Crc
     beq LowOk
-Failed:
+    Failed:
     sec
     rts
-LowOk:
+    LowOk:
     lda RomCrcs+1,x
     cmp Crc+1
     bne Failed
     cpx #2 * (CRC_BLOCKS - 1)
     beq Ok
     jmp NextBlock
-Ok:
+    Ok:
     clc
     rts
 .endproc
@@ -1155,21 +1155,21 @@ Ok:
 ;; Out: carry = set on a difference
 .proc VerifySlotPage
     ldx #0
-Byte:
+    Byte:
     cpx #<WaitForDiagnostics::Wait + 1
     bne Image
     lda #0
     bra Compare
-Image:
+    Image:
     lda SlotPageImage,x
-Compare:
+    Compare:
     cmp SharedSlotPage,x
     bne Failed
     dex
     bne Byte
     clc
     rts
-Failed:
+    Failed:
     sec
     rts
 .endproc
@@ -1178,22 +1178,22 @@ Failed:
 ;; Out: X = 0
 .proc CopyExpansion
     ldx #0
-Page0:
+    Page0:
     lda DiagnosticsExpansion,x
     sta SharedExpansion,x
     dex
     bne Page0
-Page1:
+    Page1:
     lda DiagnosticsExpansion+$0100,x
     sta SharedExpansion+$0100,x
     dex
     bne Page1
-Page2:
+    Page2:
     lda DiagnosticsExpansion+$0200,x
     sta SharedExpansion+$0200,x
     dex
     bne Page2
-Page3:
+    Page3:
     lda DiagnosticsExpansion+$0300,x
     sta SharedExpansion+$0300,x
     dex
@@ -1205,25 +1205,25 @@ Page3:
 ;; Out: carry = set on a difference
 .proc VerifyExpansion
     ldx #0
-Page0:
+    Page0:
     lda DiagnosticsExpansion,x
     cmp SharedExpansion,x
     bne Failed
     dex
     bne Page0
-Page1:
+    Page1:
     lda DiagnosticsExpansion+$0100,x
     cmp SharedExpansion+$0100,x
     bne Failed
     dex
     bne Page1
-Page2:
+    Page2:
     lda DiagnosticsExpansion+$0200,x
     cmp SharedExpansion+$0200,x
     bne Failed
     dex
     bne Page2
-Page3:
+    Page3:
     lda DiagnosticsExpansion+$0300,x
     cmp SharedExpansion+$0300,x
     bne Failed
@@ -1231,7 +1231,7 @@ Page3:
     bne Page3
     clc
     rts
-Failed:
+    Failed:
     sec
     rts
 .endproc
@@ -1240,7 +1240,7 @@ Failed:
 ;; Out: X = 0
 .proc CopyDiagnosticsZeroPage
     ldx #0
-Byte:
+    Byte:
     lda DiagnosticsZeroPage,x
     sta PageZero,x
     dex
@@ -1252,7 +1252,7 @@ Byte:
 ;; Out: carry = set on a difference
 .proc VerifyZeroPage
     ldx #0
-Byte:
+    Byte:
     lda DiagnosticsZeroPage,x
     cmp PageZero,x
     bne Failed
@@ -1260,7 +1260,7 @@ Byte:
     bne Byte
     clc
     rts
-Failed:
+    Failed:
     sec
     rts
 .endproc
@@ -1270,12 +1270,12 @@ Failed:
 .proc DiagnosticsFailed
     lda #REPORT_FAILED
     sta Report
-Blink:
+    Blink:
     sta LedOff
     ldx #0                          ; off about 0.39 s (65536 times 12 cycles)
-Off:
+    Off:
     lda #0
-OffWait:
+    OffWait:
     dec a
     bne *+2                         ; goes on either way
     nop
@@ -1285,9 +1285,9 @@ OffWait:
     bne Off
     sta LedOn
     ldx #0                          ; on about 0.82 s (65536 times 25 cycles)
-On:
+    On:
     lda #0
-OnWait:
+    OnWait:
     dec a
     bne *+2
     bne *+2
@@ -1323,7 +1323,7 @@ OnWait:
 
     ; The slot page's start, through SmartPortEntry::Wait's offset.
     ldy #<SmartPortEntry::Wait + 1
-Slot:
+    Slot:
     lda SlotPageImage,y
     sta SharedSlotPage,y
     dey
@@ -1336,12 +1336,12 @@ Slot:
     lda #0
     tax
     tay
-Add:
+    Add:
     clc
     adc (RomPointer),y
     bcc NoCarry
     inx
-NoCarry:
+    NoCarry:
     iny
     bne Add
     inc RomPointer+1
@@ -1352,26 +1352,26 @@ NoCarry:
     tya
     ldy #0
     bra Add
-LastPage:
+    LastPage:
     tya
     ldy #0
-AddLast:
+    AddLast:
     clc
     adc (RomPointer),y
     bcc LastNoCarry
     inx
-LastNoCarry:
+    LastNoCarry:
     iny
     beq Sum
     cpy #<RomCheckByte
     bne AddLast
     iny
     bra AddLast
-Sum:
+    Sum:
     tay
     beq SumOk
     jmp StartUpFailed
-SumOk:
+    SumOk:
     txa
     clc
     adc RomCheckByte
@@ -1379,7 +1379,7 @@ SumOk:
     jmp StartUpFailed
 
     ; The SWIM, as TestSwim tests it.
-TestSwim:
+    TestSwim:
     bit Iwm::ReadMode
     bit Iwm::DataLatch
     bit Iwm::Phase0Off
@@ -1391,7 +1391,7 @@ TestSwim:
     cmp #$FF
     beq DataOk
     jmp StartUpFailed
-DataOk:
+    DataOk:
     lda #$1F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1399,14 +1399,14 @@ DataOk:
     and #IWM_MODE_BITS
     beq Mode1F
     jmp StartUpFailed
-Mode1F:
+    Mode1F:
     lda #$00
     sta Iwm::WriteMode
     eor Iwm::ReadMode
     and #IWM_MODE_BITS
     beq Mode00
     jmp StartUpFailed
-Mode00:
+    Mode00:
     lda #$0F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1414,7 +1414,7 @@ Mode00:
     and #IWM_MODE_BITS
     beq Mode0F
     jmp StartUpFailed
-Mode0F:
+    Mode0F:
     lda #ISM_SWITCH                 ; bit 6 written 1, 0, 1, 1: the ISM
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1424,7 +1424,7 @@ Mode0F:
     sta Iwm::WriteMode
     sta Iwm::WriteMode
     lda #5
-Settle:
+    Settle:
     dec a
     bne Settle
     lda Ism::ReadPhase
@@ -1436,33 +1436,33 @@ Settle:
     bne SwimFailed
     stz Ism::ClearMode
     lda #$01
-WriteOne:
+    WriteOne:
     sta Ism::WriteParameter
     asl a
     bcc WriteOne
     lda #$FE
-WriteZero:
+    WriteZero:
     sta Ism::WriteParameter
     rol a
     bcs WriteZero
     stz Ism::ClearMode
     lda #$01
-ReadOne:
+    ReadOne:
     cmp Ism::ReadParameter
     bne SwimFailed
     asl a
     bcc ReadOne
     lda #$FE
-ReadZero:
+    ReadZero:
     cmp Ism::ReadParameter
     bne SwimFailed
     sec
     rol a
     bcs ReadZero
     bra BackToIwm
-SwimFailed:
+    SwimFailed:
     jmp StartUpFailed
-BackToIwm:
+    BackToIwm:
     lda #$F8                        ; clears bit 6: the IWM again
     sta Ism::ClearMode
     bit Iwm::ReadMode
@@ -1476,7 +1476,7 @@ BackToIwm:
     cmp #$FF
     beq AgainDataOk
     jmp StartUpFailed
-AgainDataOk:
+    AgainDataOk:
     lda #$1F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1484,14 +1484,14 @@ AgainDataOk:
     and #IWM_MODE_BITS
     beq AgainMode1F
     jmp StartUpFailed
-AgainMode1F:
+    AgainMode1F:
     lda #$00
     sta Iwm::WriteMode
     eor Iwm::ReadMode
     and #IWM_MODE_BITS
     beq AgainMode00
     jmp StartUpFailed
-AgainMode00:
+    AgainMode00:
     lda #$0F
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
@@ -1501,10 +1501,10 @@ AgainMode00:
     jmp StartUpFailed
 
     ; The stack page, a rising count, and a byte in each of eight pages, for the address lines.
-Ram:
+    Ram:
     lda #0
     tax
-FillStack:
+    FillStack:
     sta StackPage,x
     inc a
     inx
@@ -1529,114 +1529,114 @@ FillStack:
     cmp AddressCells+$0400
     beq Cell0500
     jmp StartUpFailed
-Cell0500:
+    Cell0500:
     asl a
     cmp AddressCells+$0500
     beq Cell0600
     jmp StartUpFailed
-Cell0600:
+    Cell0600:
     asl a
     cmp AddressCells+$0600
     beq Cell0800
     jmp StartUpFailed
-Cell0800:
+    Cell0800:
     asl a
     cmp AddressCells+$0800
     beq Cell1000
     jmp StartUpFailed
-Cell1000:
+    Cell1000:
     asl a
     cmp AddressCells+$1000
     beq Cell1200
     jmp StartUpFailed
-Cell1200:
+    Cell1200:
     asl a
     cmp AddressCells+$1200
     beq Cell2000
     jmp StartUpFailed
-Cell2000:
+    Cell2000:
     asl a
     cmp AddressCells+$2000
     beq Cell4000
     jmp StartUpFailed
-Cell4000:
+    Cell4000:
     asl a
     cmp AddressCells+$4000
     beq CheckStack
     jmp StartUpFailed
 
     ; The rising count.
-CheckStack:
+    CheckStack:
     lda #0
     tax
-CheckRising:
+    CheckRising:
     cmp StackPage,x
     bne StackFailed
     inc a
     inx
     bne CheckRising
     bra Falling
-StackFailed:
+    StackFailed:
     jmp StartUpFailed
 
     ; A falling count.
-Falling:
+    Falling:
     lda #$FF
     ldx #0
-FillFalling:
+    FillFalling:
     sta StackPage,x
     dec a
     inx
     bne FillFalling
     lda #$FF
     ldx #0
-CheckFalling:
+    CheckFalling:
     cmp StackPage,x
     bne FallingFailed
     dec a
     inx
     bne CheckFalling
     bra Recheck
-FallingFailed:
+    FallingFailed:
     jmp StartUpFailed
 
     ; The eight bytes again, which writing the stack page must not have changed.
-Recheck:
+    Recheck:
     lda #$01
     cmp AddressCells+$0400
     beq Recheck0500
     jmp StartUpFailed
-Recheck0500:
+    Recheck0500:
     asl a
     cmp AddressCells+$0500
     beq Recheck0600
     jmp StartUpFailed
-Recheck0600:
+    Recheck0600:
     asl a
     cmp AddressCells+$0600
     beq Recheck0800
     jmp StartUpFailed
-Recheck0800:
+    Recheck0800:
     asl a
     cmp AddressCells+$0800
     beq Recheck1000
     jmp StartUpFailed
-Recheck1000:
+    Recheck1000:
     asl a
     cmp AddressCells+$1000
     beq Recheck1200
     jmp StartUpFailed
-Recheck1200:
+    Recheck1200:
     asl a
     cmp AddressCells+$1200
     beq Recheck2000
     jmp StartUpFailed
-Recheck2000:
+    Recheck2000:
     asl a
     cmp AddressCells+$2000
     beq Recheck4000
     jmp StartUpFailed
-Recheck4000:
+    Recheck4000:
     asl a
     cmp AddressCells+$4000
     bne StartUpFailed
@@ -1670,18 +1670,18 @@ Recheck4000:
     stz BootWait
     stz CallWait
     ldx #<CallCard + 3
-Clear:
+    Clear:
     stz SharedSlotPage,x
     inx
     bne Clear
 
     ; The LED.
-Blink:
+    Blink:
     sta LedOff
     ldx #0                          ; off about 0.39 s
-Off:
+    Off:
     lda #0
-OffWait:
+    OffWait:
     dec a
     bne *+2                         ; goes on either way
     nop
@@ -1691,9 +1691,9 @@ OffWait:
     bne Off
     sta LedOn
     ldx #0                          ; on about 0.82 s
-On:
+    On:
     lda #0
-OnWait:
+    OnWait:
     dec a
     bne *+2
     bne *+2

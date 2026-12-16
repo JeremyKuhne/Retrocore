@@ -146,7 +146,7 @@ TMERR:
 ;;   at BC instead of ERRMOR
 ERROR:
     XRA A
-    STA D_FCA7
+    STA LODFLG
     LHLD VALPTR                         ; the byte VAL zeroed, if VAL was running
     MOV A,H
     ORA L
@@ -264,7 +264,7 @@ ERRFIN:
     MOV A,H
     ANA L
     INR A                               ; zero in direct mode, line $FFFF
-    CNZ L_39CC                          ; INPRT: print " in " and the line
+    CNZ INPRT                           ; print " in " and the line
     .byte $3E                           ; MVI A,$C1: skips the next byte
 
 ;; Discards the stack's top entry, then prints Ok and enters <MAIN> (<READY>).
@@ -274,7 +274,7 @@ STPRDY:
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
     CALL FINLPT                         ; ends the printer's line, output to the screen
-    CALL L_4F45                         ; close the file a LOAD was reading
+    CALL PRGFIN                         ; close the file a LOAD was reading
     CALL CRDONZ                         ; start a new line if the cursor is not at its start
     LXI H,REDDY
     CALL STROUT
@@ -312,14 +312,14 @@ NTAUTO_1:
     INX H
     MOV A,M
     CPI ' '                             ; drop one space after the number
-    CZ L_3457                           ; INX H
+    CZ INXHRT                           ; INX H
 
 ;; Crunches the line at HL, runs it when it has no line number, and otherwise puts it into the program.
 ;;
 ;; Remarks: The caller has pushed AF with carry set when the line has a number. Such a line replaces the line
 ;; with that number, or is inserted before the next higher one. A number alone deletes its line, with an
 ;; Undefined line error when there is none. The DO and CO files, which follow the program in RAM, move with it:
-;; DOSTRT, COSTRT and the word at $FAD8 grow or shrink by the change in length. The variables are cleared after
+;; DOSTRT, COSTRT and LODOFS grow or shrink by the change in length. The variables are cleared after
 ;; (RUNC), keeping PTRFIL, the file a LOAD is reading. It does not return: it ends in GONE or MAIN.
 ;;
 ;; In:    HL = the line, past any line number, DE = the line number
@@ -329,11 +329,11 @@ EDENT:
     POP D
     POP PSW                             ; carry = the line has a number
     SHLD SAVTXT                         ; for resuming a direct statement
-    JNC L_4F1C                          ; DIRDO: none, run it, or ?DS during a LOAD
+    JNC DIRDO                           ; DIRDO: none, run it, or ?DS during a LOAD
     PUSH D                              ; the line number
     PUSH B                              ; and the length
     XRA A
-    STA D_FB97
+    STA DIRSTP
     RST 2                               ; CHRGTR: zero when only the number was typed
     ORA A
     PUSH PSW
@@ -344,7 +344,7 @@ EDENT:
     JC INONLY                           ; it exists
     POP PSW
     PUSH PSW
-    JZ ULERR                           ; deleting a line that isn't there: Undefined line
+    JZ ULERR                            ; deleting a line that isn't there: Undefined line
     ORA A                               ; carry clear: nothing to delete
 
 ;; Deletes the old line, when carry says there is one, and moves the files after the program down with it.
@@ -364,9 +364,9 @@ INONLY:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD D_FAD8
+    LHLD LODOFS
     DAD B
-    SHLD D_FAD8
+    SHLD LODOFS
 
 INONLY_1:
     POP D                               ; DE = the place to insert
@@ -408,9 +408,9 @@ LEVFRE:
     LHLD COSTRT
     DAD B
     SHLD COSTRT
-    LHLD D_FAD8
+    LHLD LODOFS
     DAD B
-    SHLD D_FAD8
+    SHLD LODOFS
     POP H
 
 MLOOPR:
@@ -807,7 +807,7 @@ NOTOL:
     PUSH D                              ; stack the step
     PUSH H
     XCHG
-    CALL L_341B                         ; A = the sign of the step
+    CALL ISIGN                          ; A = the sign of the step
     JMP STPSGN
 
 ;; Stacks the double-precision limit and step of a FOR, 8 bytes each, and the step's sign.
@@ -818,11 +818,11 @@ DBLFOR:
     DAD SP
     SPHL
     PUSH D
-    CALL L_3487                         ; copy the FAC there
+    CALL VMOVMF                         ; copy the FAC there
     POP H
     MOV A,M
     CPI TK_STEP
-    LXI D,D_3286                        ; the default step, 1.0
+    LXI D,FONE                          ; the default step, 1.0
     MVI A,$01                           ; and its sign
     JNZ DBLFOR_1
     RST 2                               ; CHRGTR
@@ -841,7 +841,7 @@ DBLFOR_1:
     SPHL
     PUSH PSW
     PUSH B
-    CALL L_3465                         ; copy the step from DE
+    CALL VMOVE                          ; copy the step from DE
     POP H
     POP PSW
     JMP STPSGN_2
@@ -850,7 +850,7 @@ DBLFOR_1:
 ;; sign.
 SNGFOR:
     CALL FN_CSNG
-    CALL L_343D                         ; BCDE = the limit
+    CALL MOVRF                          ; BCDE = the limit
     POP H                               ; HL = the text
     PUSH B                              ; stack the limit
     PUSH D
@@ -863,7 +863,7 @@ SNGFOR:
     CALL FRMCHK                         ; the step
     PUSH H
     CALL FN_CSNG
-    CALL L_343D                         ; BCDE = the step
+    CALL MOVRF                          ; BCDE = the step
     RST 6                               ; SIGN: A = the sign of the step
 
 ;; Finishes the FOR entry: the step and padding (all padding for an integer loop), the type and sign word, the
@@ -959,7 +959,7 @@ GONE2:
     SUI $80
     JC ST_LET                           ; not a token: an assignment
     CPI $40
-    JNC ISMID                          ; past the statements: maybe a MID$ assignment
+    JNC ISMID                           ; past the statements: maybe a MID$ assignment
     RLC                                 ; two bytes per entry of STMDSP
     MOV C,A
     MVI B,$00

@@ -33,6 +33,8 @@ export async function testLanguageServer(root: string): Promise<void> {
 
     const folder = path.join(root, "artifacts", "vscode-m1-tests", "language-server");
     fs.mkdirSync(folder, { recursive: true });
+    await testBibliographyPreview(folder);
+    await testInstructionModes(folder);
     fs.writeFileSync(path.join(folder, "equates.retrocore.asm"),
         "; Keyboard data, bit 7 set when a key is waiting.\nKBD = $C000\n\n.macro show value\n    lda #value\n.endmacro\n");
     const mainPath = path.join(folder, "main.retrocore.asm");
@@ -286,6 +288,147 @@ export async function testLanguageServer(root: string): Promise<void> {
     });
     assert.ok(overlaySymbols.length > 0, "The server outlines a MACRO-10 source.");
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+
+    // Last, once the SDK is indexed, as indexing analyzes every root again, which would find the change without the
+    // watcher.
+    await testWatchedInclude(root);
+}
+
+async function testBibliographyPreview(folder: string): Promise<void> {
+    const fixture = path.join(folder, "citations (preview)");
+    fs.mkdirSync(fixture, { recursive: true });
+    const bibliography = path.join(fixture, "Bibliography.md");
+    fs.writeFileSync(bibliography,
+        "# Bibliography\n\n| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+        + "| FIRSTBOOK | First book | 1976 | Example | |\n"
+        + "| TESTBOOK | Test book | 1978 | Example | <https://example.com/book> |\n");
+    const source = path.join(fixture, "citations.retrocore.asm");
+    fs.writeFileSync(source, ";; Prints a byte.\n;; Also: PRINTBYTE (TESTBOOK)\nPrintByte:\n    rts\n");
+    const document = await vscode.workspace.openTextDocument(source);
+    await vscode.window.showTextDocument(document);
+
+    const key = document.lineAt(1).text.indexOf("TESTBOOK");
+    const citation = await until("citation hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", document.uri, new vscode.Position(1, key));
+        return found[0];
+    });
+    assert.deepEqual(citation.range, new vscode.Range(1, key, 1, key + "TESTBOOK".length));
+    const content = citation.contents[0];
+    assert.ok(content instanceof vscode.MarkdownString);
+    const link = /^\[Open bibliography\]\(command:(retrocore\.openBibliography)\?([^)]+)\)$/.exec(content.value);
+    assert.ok(link, content.value);
+    assert.deepEqual(content.isTrusted, { enabledCommands: [link[1]] });
+    const args: unknown[] = JSON.parse(decodeURIComponent(link[2]));
+    assert.equal(args.length, 1);
+    assert.ok(typeof args[0] === "string");
+    const destination = vscode.Uri.parse(args[0]);
+    assert.equal(destination.fsPath, vscode.Uri.file(bibliography).fsPath);
+    assert.equal(destination.fragment, "L6");
+
+    const markdown = await vscode.workspace.openTextDocument(bibliography);
+    const rendered = await vscode.commands.executeCommand<string>("markdown.api.render", markdown);
+    assert.match(rendered, /<tr\b[^>]*\bid="L6"[^>]*>\s*<td>TESTBOOK<\/td>/);
+
+    await vscode.commands.executeCommand(link[1], ...args);
+    const preview = await until("Bibliography.md Markdown Preview tab", () => vscode.window.tabGroups.activeTabGroup.tabs
+        .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("Bibliography.md")));
+    assert.ok(preview.isActive);
+    await vscode.window.tabGroups.close(preview);
+
+    const config = vscode.workspace.getConfiguration("markdown.preview", markdown);
+    const setting = "scrollPreviewWithEditor";
+    const previous = config.inspect<boolean>(setting)?.globalValue;
+    try {
+        await config.update(setting, false, vscode.ConfigurationTarget.Global);
+        await vscode.commands.executeCommand(link[1], ...args);
+        const editor = vscode.window.activeTextEditor;
+        assert.equal(editor?.document.uri.fsPath, markdown.uri.fsPath);
+        assert.equal(editor?.selection.active.line, 5);
+    } finally {
+        await config.update(setting, previous, vscode.ConfigurationTarget.Global);
+    }
+}
+
+/**
+ * An include no editor has open, changed on disk: the watcher reports it and the root is analyzed again, so the hover
+ * gives the include's new value, which only a new analysis has. Its files are in the extension's gitignored output,
+ * as the repository's settings keep VS Code from watching artifacts.
+ */
+async function testWatchedInclude(root: string): Promise<void> {
+    const folder = path.join(root, "extension", "out", "test-watched-include");
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(folder, { recursive: true });
+    try {
+        const include = path.join(folder, "shared.inc");
+        fs.writeFileSync(include, "Watched = $1234\n");
+        const main = path.join(folder, "main.retrocore.asm");
+        fs.writeFileSync(main, ".include \"shared.inc\"\n.org $6000\n    lda Watched\n    rts\n");
+        const document = await vscode.workspace.openTextDocument(vscode.Uri.file(main));
+        await vscode.window.showTextDocument(document);
+        const watched = new vscode.Position(2, document.lineAt(2).text.indexOf("Watched") + 1);
+        const hoverWith = (value: RegExp) => until(`hover with ${value.source}`, async () => {
+            const found = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, watched);
+            return found.length > 0 && value.test(text(found[0])) ? found : undefined;
+        });
+
+        await hoverWith(/\$1234/);
+        fs.writeFileSync(include, "Watched = $5678\n");
+        await hoverWith(/\$5678/);
+    } finally {
+        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
+}
+
+async function testInstructionModes(folder: string): Promise<void> {
+    const fixture = path.join(folder, "instruction modes");
+    fs.mkdirSync(fixture, { recursive: true });
+    const source = path.join(fixture, "modes.retrocore.asm");
+    fs.writeFileSync(source, ".cpu Mos6502\n.org $0300\nStart:\n    cmp #$41\n    rts\n");
+    const document = await vscode.workspace.openTextDocument(source);
+    await vscode.window.showTextDocument(document);
+
+    // The instance hover comes once the file is assembled; before that, the mnemonic's table.
+    const content = await until("instance hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", document.uri, new vscode.Position(3, 5));
+        const markdown = found[0]?.contents[0];
+        return markdown instanceof vscode.MarkdownString && markdown.value.includes("All CMP modes") ? markdown : undefined;
+    });
+    assert.match(content.value, /^\*\*CMP\*\* `#\$41` · immediate/);
+    const link = /\[All CMP modes\]\(command:(retrocore\.instructionModes)\?([^)]+)\)/.exec(content.value);
+    assert.ok(link, content.value);
+    assert.deepEqual(content.isTrusted, { enabledCommands: [link[1]] });
+    const args: unknown[] = JSON.parse(decodeURIComponent(link[2]));
+    assert.deepEqual(args, ["CMP", "Mos6502"]);
+
+    await vscode.commands.executeCommand(link[1], ...args);
+    const page = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: "retrocore-modes", path: "/CMP (Mos6502).md" }));
+    assert.match(page.getText(), /\| immediate `#value` \| \$C9 \| 2 \| N Z C \|/);
+    const preview = await until("CMP modes Markdown Preview tab", () => vscode.window.tabGroups.all.flatMap(group => group.tabs)
+        .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("CMP (Mos6502)")));
+    await vscode.window.tabGroups.close(preview);
+    await assert.rejects(Promise.resolve(vscode.commands.executeCommand(link[1], "LDA)", "Mos6502")), /expected a mnemonic/);
+
+    // The selected CPU determines the instruction's hover and the operation completions.
+    const m6800 = path.join(fixture, "m6800.retrocore.asm");
+    fs.writeFileSync(m6800, ".cpu M6800\n.org $0300\n    ldaa 1,x\n    rts\n    \n");
+    const motorola = await vscode.workspace.openTextDocument(m6800);
+    await vscode.window.showTextDocument(motorola);
+    const motorolaHover = await until("MC6800 instruction hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", motorola.uri, new vscode.Position(2, 5));
+        return found.find(hover => text(hover).includes("Loads A from memory or an immediate value"));
+    });
+    assert.match(text(motorolaHover), /\*\*LDAA\*\*: Loads A from memory or an immediate value/);
+    assert.match(text(motorolaHover), /indexed `offset,X`/);
+    const motorolaCompletions = await vscode.commands.executeCommand<vscode.CompletionList>(
+        "vscode.executeCompletionItemProvider", motorola.uri, new vscode.Position(4, 4));
+    assert.ok(motorolaCompletions.items.some(item => item.label === "ldaa"));
+    assert.ok(!motorolaCompletions.items.some(item => item.label === "lda"));
+    assert.ok(!vscode.languages.getDiagnostics(motorola.uri)
+        .some(diagnostic => diagnostic.severity === vscode.DiagnosticSeverity.Error));
 }
 
 async function testProcedureFixtures(configured: string, broken: string, diskFolder: string): Promise<void> {

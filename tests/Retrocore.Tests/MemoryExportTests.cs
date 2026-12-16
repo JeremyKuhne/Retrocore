@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug;
+using Retrocore.Hosting;
 using System.Text;
 using System.Text.Json.Nodes;
 

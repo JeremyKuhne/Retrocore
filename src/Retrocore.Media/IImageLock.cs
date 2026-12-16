@@ -5,8 +5,8 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  A medium whose image can keep its lock, as a WOZ, a 2MG, a JV3 and a DMK do, so that changing the lock is a change
-///  to save while it comes from such an image.
+///  A medium whose image can keep its lock, as a WOZ, a 2MG, a JV3, a DMK and an ATR do, so that changing the lock is
+///  a change to save while it comes from such an image.
 /// </summary>
 public interface IImageLock : IMedium
 {

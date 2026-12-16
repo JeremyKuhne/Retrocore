@@ -24,14 +24,24 @@ public sealed class DocumentationBibliography
     /// </summary>
     /// <param name="texts">The Markdown texts.</param>
     /// <returns>The documents.</returns>
-    public static DocumentationBibliography Parse(params IEnumerable<string> texts)
+    public static DocumentationBibliography Parse(params IEnumerable<string> texts) =>
+        Read(texts.Select(text => (text, (string?)null)));
+
+    /// <summary>
+    ///  Reads bibliographies' tables, each document remembering the file and line of its row; a key in a later one
+    ///  replaces the same key in an earlier one.
+    /// </summary>
+    /// <param name="files">The Markdown texts and the files they were read from.</param>
+    /// <returns>The documents.</returns>
+    public static DocumentationBibliography Read(IEnumerable<(string Text, string? Path)> files)
     {
         Dictionary<string, DocumentationSource> sources = [with(StringComparer.Ordinal)];
-        foreach (string text in texts)
+        foreach ((string text, string? path) in files)
         {
-            foreach (string raw in text.Split('\n'))
+            string[] lines = text.Split('\n');
+            for (int index = 0; index < lines.Length; index++)
             {
-                string line = raw.Trim();
+                string line = lines[index].Trim();
                 if (!line.StartsWith('|') || !line.EndsWith('|')) { continue; }
                 string[] cells = [.. line[1..^1].Split('|').Select(cell => cell.Trim())];
                 if (cells.Length < 2) { continue; }
@@ -43,7 +53,11 @@ public sealed class DocumentationBibliography
                     continue;
                 }
 
-                sources[key] = new(key, Cell(cells, 1), Cell(cells, 2), Cell(cells, 3), Link(Cell(cells, 4)));
+                sources[key] = new(key, Cell(cells, 1), Cell(cells, 2), Cell(cells, 3), Link(Cell(cells, 4)))
+                {
+                    Path = path,
+                    Line = index
+                };
             }
         }
 

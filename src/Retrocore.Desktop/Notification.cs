@@ -13,7 +13,8 @@ namespace Retrocore.Desktop;
 
 /// <summary>
 ///  VS Code's notifications: a toast at the bottom right of the window with an icon, the message and a close button,
-///  as its error, warning and information messages show. An information message closes by itself after a while.
+///  as its error, warning and information messages show, and the message's buttons beneath it. An information message
+///  with no buttons closes by itself after a while.
 /// </summary>
 internal static class Notification
 {
@@ -23,7 +24,10 @@ internal static class Notification
     /// <param name="layer">The window's notification layer, a panel at its bottom right.</param>
     /// <param name="message">The message.</param>
     /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
-    internal static void Show(StackPanel layer, string message, string icon = "error")
+    /// <param name="actions">
+    ///  The buttons, first the primary one, each closing the notification as it acts; or none.
+    /// </param>
+    internal static void Show(StackPanel layer, string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null)
     {
         Control glyph = Codicon.Create(icon, icon == "error" ? Palette.Error : icon == "warning" ? Palette.Seeking : Palette.Focus);
         glyph.VerticalAlignment = VerticalAlignment.Top;
@@ -44,6 +48,22 @@ internal static class Notification
         DockPanel.SetDock(close, Dock.Right);
         row.Children.Add(glyph);
         row.Children.Add(close);
+
+        // The buttons sit under the message at the right, as VS Code's do.
+        StackPanel buttons = new()
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8,
+            Margin = new Thickness(0, 10, 6, 0),
+        };
+
+        if (actions is { Count: > 0 })
+        {
+            DockPanel.SetDock(buttons, Dock.Bottom);
+            row.Children.Add(buttons);
+        }
+
         row.Children.Add(text);
 
         Border toast = new Border
@@ -60,11 +80,24 @@ internal static class Notification
         AutomationProperties.SetName(toast, message);
         AutomationProperties.SetLiveSetting(toast, AutomationLiveSetting.Assertive);
         close.Click += (_, _) => layer.Children.Remove(toast);
+        for (int index = 0; index < (actions ?? []).Count; index++)
+        {
+            (string label, Action act) = (actions ?? [])[index];
+            FlatButton button = FlatButton.Text(label, primary: index == 0);
+            button.Click += (_, _) =>
+            {
+                layer.Children.Remove(toast);
+                act();
+            };
+
+            buttons.Children.Add(button);
+        }
+
         layer.Children.Add(toast);
 
         // At most three at once, the oldest going first, as VS Code stacks its own.
         while (layer.Children.Count > 3) { layer.Children.RemoveAt(0); }
-        if (icon == "info")
+        if (icon == "info" && actions is not { Count: > 0 })
         {
             DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(10));
         }

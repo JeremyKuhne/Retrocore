@@ -5,10 +5,13 @@
 using Retrocore.Assembler;
 using Retrocore.Debug.Project;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -23,11 +26,6 @@ internal sealed partial class DebugSession
 {
     // Machine requests the session forwards to the launched target, which may not support them.
     private const string OnlyBasic = "Only BASIC variables can be set here; change registers and memory in a memory view.";
-
-    /// <summary>
-    ///  The BBC Micro's code for £, which its character set shows in place of the backquote: SHIFT with the _ key.
-    /// </summary>
-    internal const int BbcPound = 0x60;
 
     private static readonly string[] s_machineRequests =
     [
@@ -45,8 +43,12 @@ internal sealed partial class DebugSession
         "apple3/fastDisk",
         "retro/media",
         "retro/sound",
+        "retro/joystick",
         "apple1/clearScreen",
-        "altair/clearScreen"
+        "altair/clearScreen",
+        "osi400/clearScreen",
+        "trs80m2/key",
+        "lisa/mouse"
     ];
 
     private readonly object _gate = new();
@@ -150,38 +152,49 @@ internal sealed partial class DebugSession
     private DebugContracts? _contracts;
 
     // Target.Peek, made once rather than at every instruction the contracts observe.
-    private Func<ushort, byte>? _peek;
+    private Func<uint, byte>? _peek;
 
-    // How often the machine's changed disks are kept in its recovery journal: every 30 seconds, or as
-    // RETROCORE_CHECKPOINT_SECONDS says, as the tests that end a host without stopping it do.
-    private static readonly int s_checkpointMilliseconds =
-        int.TryParse(Environment.GetEnvironmentVariable("RETROCORE_CHECKPOINT_SECONDS"), out int seconds) && seconds > 0
-            ? seconds * 1000
-            : 30_000;
-
-    // How long a checkpoint waits for a drive that is writing to stop, before it takes the disk as it is, marked as
-    // caught mid-write; and how often it looks meanwhile, letting the machine run.
-    private const int IdleWaitMilliseconds = 5000;
-    private const int IdleLookMilliseconds = 50;
-
-    // The machine's recovery journal, when its launch gave a recoveryId, and the timer that checkpoints it.
+    // The machine's recovery journal, when its launch gave a recoveryId, and the checkpoints that keep it.
     private RecoveryJournal? _journal;
 
     // The journal a launch looked at before building its machine, held until the launch takes it or fails.
     private RecoveryJournal? _looked;
-    private Timer? _checkpoints;
-    private readonly Lock _checkpointing = new();
+    private JournalCheckpoints? _checkpoints;
 
-    // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it; and
-    // whether the console last said the journal cannot be written.
-    private int _checkpointWanted;
+    // Whether the last checkpoint could not write the target's own file (such as the Model 100's RAM image).
+    private bool _recordingFailing;
+
+    // The launch's recovery id, which names the history of a disk it built.
+    private string? _recoveryId;
+
+    // The machine file the machine was launched from, which it writes as its cards and media change; the configuration
+    // the machine had as its launch completed, which running it does not write, null once the machine has changed; and
+    // whether writing it has failed, said once.
+    private MachineFileStart? _machineFile;
+    private string? _machineFileLaunched;
+    private bool _machineFileFailing;
+
+    // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
+    private string? _builtFrom;
+
+    // The disks the launch built afresh, for the keeper to keep each drive's last run as rebuilt when it changed.
+    private readonly List<IMedium> _launchDisks = [];
+
+    // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
     // The run whose worker is running the machine now, under the lock: a stop the worker makes itself, at a
     // breakpoint or an exception, ends it without cancelling the run.
     private CancellationToken _running;
     private bool _stopOnContracts;
-    private ushort _instructionStart;
+    private uint _instructionStart;
+
+    // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
+    private bool _holdReleased;
+
+    // Whether the CPU a step asked the last Execute to follow, without the bus, finished an instruction beside the one
+    // that had it.
+    private bool _steppedFinished;
     private int _instructionStack;
 
     /// <summary>
@@ -319,7 +332,7 @@ internal sealed partial class DebugSession
             }
 
 
-            // A value in the CPU's 64K can open a memory view there; a bank-qualified one, in that bank. While
+            // A value among the CPU's addresses can open a memory view there; a bank-qualified one, in that bank. While
             // debugging, the editor shows this hover in place of the language server's, so a documented name
             // brings its ;; summary along.
             string result = bank is null ? $"${value:X} ({value})" : $"{bank.Name}:${value:X4}";
@@ -335,9 +348,7 @@ internal sealed partial class DebugSession
                 ["variablesReference"] = 0,
                 // A value in a coprocessor's frame, such as the Z80's PC, opens memory in that CPU's address space,
                 // unless cpu: names the machine's own.
-                ["memoryReference"] = value is >= 0 and <= 0xFFFF
-                    ? Reference(bank ?? (cpu ? null : ThreadBank(FrameIndex(frameId).Thread)), (int)value)
-                    : null
+                ["memoryReference"] = MemoryReferenceTo(value, bank ?? (cpu ? null : ThreadBank(FrameIndex(frameId).Thread)))
             });
         }));
 
@@ -472,9 +483,16 @@ internal sealed partial class DebugSession
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.DeviceAction(device, what, with));
             if (answer is null) { Target.DeviceAction(device, action, args); }
+
+            // A disk or tape that went in is kept in the history as it went in.
+            _checkpoints?.History.Look(Target.Devices);
             NotifyDevices();
-            return WithAnswer(DevicesBody(), answer);
+            return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
+
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
+        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -497,11 +515,15 @@ internal sealed partial class DebugSession
             string[]? ids = Target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
             if (MediaActions.Hardware(ids, Target.Devices, action, args) is { } held)
             {
-                return WithAnswer(DevicesBody(), held);
+                return MediaActions.WithAnswer(DevicesBody(), held);
             }
 
+            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
             Target.HardwareAction(id, action, args);
+            removed?.Invoke();
             Invalidate();
+            MediaActions.MachineOf(Target.Devices, _recoveryId);
+            _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasCoprocessor = Target.Coprocessor is not null;
@@ -574,6 +596,10 @@ internal sealed partial class DebugSession
             // The BBC Micro's shifted BREAK boots its disk or tape.
             if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
             else { Target.Reset(); }
+
+            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
+            // NMI that a reset is, as the Model I's, waits for the instruction to finish.
+            if (!Target.InInstruction) { _dataHits.Clear(); }
             Target.CallStack.Reset();
             Pascal?.Reset();
             _pascalFrames = null;
@@ -596,24 +622,6 @@ internal sealed partial class DebugSession
 
             return [];
         }));
-    }
-
-    /// <summary>
-    ///  Puts media's answer, if there is one, beside the devices: <c>{ "outcome": "changed", "device": ..., "devices": ... }</c>.
-    /// </summary>
-    /// <param name="body">The devices' body.</param>
-    /// <param name="answer">Media's answer, or null; its fields move into the body.</param>
-    /// <returns>The body.</returns>
-    internal static JsonObject WithAnswer(JsonObject body, JsonObject? answer)
-    {
-        if (answer is null) { return body; }
-        foreach ((string key, JsonNode? value) in answer.ToList())
-        {
-            answer.Remove(key);
-            body[key] = value;
-        }
-
-        return body;
     }
 
     // The display as the panel draws it, while running or stopped.
@@ -639,7 +647,8 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" && _run is not { IsCancellationRequested: false })
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "osi400/clearScreen"
+            && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
         }
@@ -650,8 +659,8 @@ internal sealed partial class DebugSession
     private IDebugTarget Target => _target ?? throw new InvalidOperationException("No machine has been launched.");
 
     /// <summary>
-    ///  Ends the session: the machine stops, what it keeps in a file of its own (the Model 100's RAM image) is saved and
-    ///  its target is disposed. Disconnect ends it, and so does the client closing the input without one.
+    ///  Ends the session: the machine stops, what it keeps in a file of its own (such as the Model 100's RAM image) is
+    ///  saved and its target is disposed. Disconnect ends it, and so does the client closing the input without one.
     /// </summary>
     /// <exception cref="IOException">
     ///  The file could not be written. The session has not ended, so ending it again tries the save again.
@@ -697,13 +706,22 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
+        MediaHistory.Configure(args.Object("mediaHistory"));
         if (args.String("recoveryId") is not { } id) { return; }
+
+        // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
+        _recoveryId = id;
+        MediaActions.MachineOf(Target.Devices, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];
         try
         {
-            _journal = looked is not null ? looked.Claim(args.String("name")) : RecoveryJournal.Open(id, problems, args.String("name"));
+            string? machineFile = _machineFile?.Path;
+            _journal = looked is not null
+                ? looked.Claim(args.String("name"), machineFile)
+                : RecoveryJournal.Open(id, problems, args.String("name"), machineFile: machineFile);
+
             if (_journal is null)
             {
                 problems.Add("Another running session keeps this machine's recovery journal, so this one keeps none: "
@@ -712,7 +730,13 @@ internal sealed partial class DebugSession
             else
             {
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
-                _checkpoints = new(_ => Checkpoint(), state: null, s_checkpointMilliseconds, s_checkpointMilliseconds);
+                RecoveryJournal journal = _journal;
+                _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
+                _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
+                foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
+
+                // The disks and tapes as the launch put them in, the first versions of their history this session.
+                _checkpoints.History.Look(Target.Devices);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -723,87 +747,56 @@ internal sealed partial class DebugSession
             problems.Add($"The recovery journal cannot be kept, so changed disks are not kept when the machine stops: {exception.Message}");
         }
 
+        if (_machineFile is not null) { problems.AddRange(_machineFile.Problems); }
+        if (_machineFile?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         foreach (string problem in problems) { Say(problem); }
     }
 
-    // Keeps the machine's changed disks in its journal: snapshots under the lock, written off the machine's thread. One
-    // checkpoint at a time, from taking its snapshots to committing them, so an older one never commits after a newer;
-    // one asked for while another runs follows it.
-    private void Checkpoint()
+    // Runs a checkpoint's look at the machine under the lock, while the journal is still the machine's and it runs.
+    private List<JournalDisk>? UnderMachine(RecoveryJournal journal, Func<IReadOnlyList<IDevice>, bool, List<JournalDisk>> take)
     {
-        Volatile.Write(ref _checkpointWanted, 1);
-        do
+        List<JournalDisk>? disks = null;
+        Reply(() =>
         {
-            if (!_checkpointing.TryEnter()) { return; }
-            try
+            if (ReferenceEquals(journal, _journal) && _target is not null && !_ended)
             {
-                while (Interlocked.Exchange(ref _checkpointWanted, 0) == 1) { CheckpointOnce(); }
+                bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
+                disks = take(_target.Devices, running);
+
+                // A checkpoint looks again while a drive is writing; the RAM is written with the look that ends it.
+                if (!disks.Exists(disk => disk.Waiting)) { CheckpointRecordings(); }
             }
-            finally
-            {
-                _checkpointing.Exit();
-            }
+
+            return [];
+        });
+
+        return disks;
+    }
+
+    // Writes what the target keeps in a file of its own (such as the Model 100's RAM image) at a checkpoint, if it has
+    // changed, saying in the console when it cannot be written, and when it can again.
+    private void CheckpointRecordings()
+    {
+        if (_target is not IRecordingTarget recording) { return; }
+        try
+        {
+            recording.CheckpointRecordings();
+            if (_recordingFailing) { Say($"{recording.RecordingName} can be written again."); }
+            _recordingFailing = false;
         }
-        while (Volatile.Read(ref _checkpointWanted) == 1);
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!_recordingFailing)
+            {
+                Say($"{recording.RecordingName} could not be written at a checkpoint: {exception.Message}");
+            }
+
+            _recordingFailing = true;
+        }
     }
 
     // A checkpoint soon, off the machine's thread, as the machine ejects a disk.
-    private void CheckpointSoon() => ThreadPool.QueueUserWorkItem(_ => Checkpoint());
-
-    // One checkpoint. A disk whose drive is writing waits for it to stop, while the machine runs, for up to five
-    // seconds; then, or at once when the machine is stopped, it is taken as it is, marked as caught mid-write. The
-    // disks that can be kept now are committed meanwhile, so a disk the machine ejected waits for no other drive.
-    private void CheckpointOnce()
-    {
-        long deadline = Environment.TickCount64 + IdleWaitMilliseconds;
-        for (bool first = true; ; first = false)
-        {
-            RecoveryJournal? journal = null;
-            List<JournalDisk>? disks = null;
-            try
-            {
-                Reply(() =>
-                {
-                    journal = _journal;
-                    if (journal is not null && _target is not null && !_ended)
-                    {
-                        bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
-                        disks = MediaActions.Journal(_target.Devices, journal, idle: running && Environment.TickCount64 < deadline);
-                    }
-
-                    return [];
-                });
-
-                if (journal is null || disks is null) { return; }
-                bool waiting = disks.Any(disk => disk.Waiting);
-                if (first || disks.Any(disk => disk.Snapshot is not null))
-                {
-                    try
-                    {
-                        journal.Commit(disks);
-                    }
-                    finally
-                    {
-                        Kept(journal);
-                    }
-                }
-
-                if (!waiting) { return; }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The previous commit stands; the next checkpoint tries again, and the drives say they are behind.
-                return;
-            }
-            catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
-            {
-                // The session is ending or between machines, which keeps the journal itself.
-                return;
-            }
-
-            Thread.Sleep(IdleLookMilliseconds);
-        }
-    }
+    private void CheckpointSoon() => _checkpoints?.Soon();
 
     // After a commit, tells the client how its drives are kept, and says in the console when the journal cannot be
     // written, and when it can again. A checkpoint of a journal closed meanwhile says nothing.
@@ -834,32 +827,66 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
-    private bool HasEjected()
-    {
-        if (_journal is null || _target is null) { return false; }
-        IReadOnlyList<IDevice> devices = _target.Devices;
-        for (int index = 0; index < devices.Count; index++)
-        {
-            if (devices[index] is IEjectingSlot { HasEjected: true }) { return true; }
-        }
+    // The media in a machine's drives.
+    private static IEnumerable<IMedium> MediaIn(IEnumerable<IDevice> devices) =>
+        devices.OfType<IMediumSlot>().Select(slot => slot.Medium).OfType<IMedium>();
 
-        return false;
-    }
+    // Says that a launch built a drive's disk afresh while the last run's had changes, which the history keeps: in the
+    // console, and to the client as retro/rebuilt, { id, drive, built, source, version, history }, for its notice
+    // with Save Disk As... and Show. The keeper tells it on its own thread, which must not wait for the session's lock
+    // (the session's end holds it while it waits for the keeper), so it is said from the thread pool.
+    private void Rebuilt(RecoveryJournal journal, IDevice device, string label, HistoryVersion version) =>
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                Reply(() =>
+                {
+                    if (!ReferenceEquals(journal, _journal) || _target is null || _ended) { return []; }
+                    string built = _builtFrom is { } from ? Path.GetFileName(from) : label;
+                    Say($"{device.Info.Name} has a fresh build of {built}. The last run's disk had changes; it is in History.");
+                    Notify("retro/rebuilt", new JsonObject
+                    {
+                        ["id"] = device.Id,
+                        ["drive"] = device.Info.Name,
+                        ["built"] = built,
+                        ["source"] = _builtFrom,
+                        ["version"] = version.Id,
+                        ["history"] = $"{version.Medium:N}",
+                    });
+
+                    return [];
+                });
+            }
+            catch (Exception gone) when (gone is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The client has gone; the history still keeps the last run's disk.
+            }
+        });
+
+    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
+    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
 
     // Keeps the machine's changed disks one last time and closes its journal as cleanly ended, as the machine stops or
     // another launch replaces it.
     private void CloseJournal()
     {
-        _checkpoints?.Dispose();
+        JournalCheckpoints? checkpoints = _checkpoints;
         _checkpoints = null;
         if (_journal is not { } journal) { return; }
         _journal = null;
         _journalFailing = false;
         try
         {
-            // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
-            journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            if (checkpoints is not null)
+            {
+                checkpoints.Close(_target?.Devices);
+            }
+            else
+            {
+                // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
+                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -877,8 +904,8 @@ internal sealed partial class DebugSession
         ["output"] = text + "\n"
     });
 
-    // Saves what the target keeps in a file of its own (the Model 100's RAM image), then disposes it. The save comes
-    // first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
+    // Saves what the target keeps in a file of its own (such as the Model 100's RAM image), then disposes it. The save
+    // comes first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
     // printers' and serial ports' files are closed first, with what they held written.
     private void ReleaseTarget()
     {
@@ -889,6 +916,7 @@ internal sealed partial class DebugSession
 
         (_target as IRecordingTarget)?.SaveRecordings();
         (_target as IDisposable)?.Dispose();
+        _recordingFailing = false;
     }
 
     private JsonObject Reply(Func<JsonObject> action)
@@ -1034,8 +1062,8 @@ internal sealed partial class DebugSession
     }
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
-    // fails naming the target. A Disk II and block storage come with their media from the launch's options, which
-    // a saved machine leaves to the launch, so they cannot be cards.
+    // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
+    // options, which a saved machine leaves to the launch, so they cannot be cards.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Cards() is null)
@@ -1054,8 +1082,8 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: slot {slot}'s {card} comes with its media from the target's options, such as diskImage, not from its cards.");
             }
 
-            // A slot the options filled with a Disk II or block storage keeps it: a target that wants another card
-            // there, or none, leaves that option out.
+            // A slot the options filled with a Disk II or the Retrocore Block Controller keeps it: a target that wants
+            // another card there, or none, leaves that option out.
             if (current?[slot] is JsonValue held && held.GetValueKind() == JsonValueKind.String && LaunchOwned(held.GetValue<string>()))
             {
                 throw new ProjectException(
@@ -1071,7 +1099,8 @@ internal sealed partial class DebugSession
     }
 
     // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
-    private static bool LaunchOwned(string card) => card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockStorage";
+    private static bool LaunchOwned(string card) =>
+        card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockController";
 
     // A launch that fails before taking the journal it looked at lets it go.
     private JsonObject LaunchHolding(JsonObject args, out bool configured)
@@ -1107,6 +1136,18 @@ internal sealed partial class DebugSession
         // target's options, which the saved media then goes over as over any launch's.
         TargetBuild? built = null;
         if (args.ContainsKey("project")) { (args, built) = ProjectLaunch.Prepare(args); }
+
+        // A machine file gives the machine, its cards and media, and its recovery id; the launch's own options go over
+        // it for this launch only.
+        _machineFile = null;
+        _machineFileLaunched = null;
+        _machineFileFailing = false;
+        if (args.ContainsKey("machineFile"))
+        {
+            _machineFile = MachineFileStart.From(args, PlaceFolders.System, project: built is not null);
+            args = _machineFile.Arguments;
+        }
+
         bool textOnly = args.Bool("textOnly") ?? false;
         bool fastIo = args.String("ioMode") switch
         {
@@ -1168,11 +1209,16 @@ internal sealed partial class DebugSession
             DebugMachines.Coco => LaunchCoco(args, loads),
             DebugMachines.Pet => LaunchPet(args, loads),
             DebugMachines.Vic20 => LaunchVic20(args, loads),
+            DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
+            DebugMachines.Lisa => LaunchLisa(args),
+            DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
+            DebugMachines.Adam => AdamDebugTarget.Launch(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 
@@ -1213,6 +1259,8 @@ internal sealed partial class DebugSession
         }
 
         _devices = null;
+        _builtFrom = null;
+        _launchDisks.Clear();
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1234,7 +1282,7 @@ internal sealed partial class DebugSession
         Target.CallStack.Reset();
         Invalidate();
 
-        _debug = new();
+        _debug = new() { AddressMask = Target.InstructionSet.AddressMask };
         _firstSdkModule = int.MaxValue;
         LoadHints(args, sourceFile, program);
         if (built is not null || sourceFile is not null)
@@ -1243,8 +1291,8 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 source on a machine with the SoftCard is the Z80's: it loads where the Z80's addresses reach,
-            // and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
+            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
+            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
                 && Target.Coprocessor is SoftCardDebugTarget softCard
@@ -1261,11 +1309,14 @@ internal sealed partial class DebugSession
                 dialect,
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
-                args.String("linkerConfiguration"));
+                args.String("linkerConfiguration"),
+                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
+                _builtFrom = sourceFile;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (booted)
             {
@@ -1282,7 +1333,7 @@ internal sealed partial class DebugSession
                 }
 
                 z80?.Card.TakeBus();
-                loader.ProgramCounter = checked((ushort)(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress));
+                loader.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress);
                 z80?.Begin();
             }
 
@@ -1299,6 +1350,8 @@ internal sealed partial class DebugSession
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
+                _builtFrom = program;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (Target is PetDebugTarget pet && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
             {
@@ -1310,10 +1363,16 @@ internal sealed partial class DebugSession
                 // As on the PET; a BASIC program moves to where this machine's BASIC starts, which its RAM decides.
                 vic20.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
             }
+            else if (Target is C64DebugTarget c64
+                && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
+            {
+                // As on the VIC-20: a BASIC program, at $0801, goes where BASIC's program starts.
+                c64.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
+            }
             else
             {
                 Target.Load(address, File.ReadAllBytes(program));
-                Target.ProgramCounter = checked((ushort)(args.Int("entryAddress") ?? address));
+                Target.ProgramCounter = CheckedAddress(args.Int("entryAddress") ?? address);
             }
         }
 
@@ -1332,8 +1391,22 @@ internal sealed partial class DebugSession
         {
             try
             {
+                _builtFrom = built.Media.Image;
+                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices)];
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
+
+                // The disk it booted is kept in the history as built, after the last run's disk if that one changed; a
+                // tape it booted is not a disk the notice speaks of.
+                foreach (IMedium medium in MediaIn(Target.Devices))
+                {
+                    if (!before.Contains(medium) && MediaActions.Source(medium) is null && !MediaActions.IsTape(medium.GetType().Name))
+                    {
+                        _checkpoints?.History.LaunchBuilt(medium);
+                    }
+                }
+
+                _checkpoints?.History.Look(Target.Devices);
             }
             catch (OperationCanceledException)
             {
@@ -1362,11 +1435,12 @@ internal sealed partial class DebugSession
 
         // The SDK's ROM sources follow the program, each applying only where its memory area is mapped.
         // The SDK's sources can come from the repository instead, so breakpoints set in the files being edited bind.
-        string? sdkRoms = args.String("sdkRoms");
+        string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
-        Target.AddSdkModules(_debug, sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        Target.AddSdkModules(_debug, sdkRoms);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
+
         _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
 
         _hidden = 0;
@@ -1413,13 +1487,14 @@ internal sealed partial class DebugSession
                 ["supportsSetVariable"] = HasBasicThread,
                 ["supportsSetExpression"] = HasBasicThread,
                 ["supportsGotoTargetsRequest"] = HasBasicThread,
-                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread))
+                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread, Target.Cpu))
 }
         });
 
         Notify("initialized", []);
 
         _launchReady = true;
+        if (_machineFile is not null) { _machineFileLaunched = MachineConfiguration.Capture(Target).ToJsonString(); }
 
         // A project launch says which machine it started, which only the target said, for the editor to follow.
         JsonObject launched = new() { ["mediaSpeed"] = MediaSpeedSettings.ToJson() };
@@ -1451,6 +1526,15 @@ internal sealed partial class DebugSession
         return target;
     }
 
+    // The monitor sets up the ACIA as it starts, so a loaded program's output through it reaches the terminal: it runs
+    // briefly first when a program loads.
+    private static IDebugTarget LaunchOsi400(JsonObject args, bool loads)
+    {
+        IDebugTarget target = Osi400Launch.Launch(args);
+        ((IOsi400DebugTarget)target).Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
+        return target;
+    }
+
     // A program on a Model I calls the ROM through the RAM vectors and device control blocks, so the ROM runs
     // briefly first to set them up.
     private static Trs80DebugTarget LaunchModelI(JsonObject args, bool loads)
@@ -1473,6 +1557,14 @@ internal sealed partial class DebugSession
     {
         Trs80Model2DebugTarget target = Trs80Model2DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? 0);
+        return target;
+    }
+
+    // The Lisa stops where its 68000 takes the reset exception, unless bootSeconds runs it on.
+    private static LisaDebugTarget LaunchLisa(JsonObject args)
+    {
+        LisaDebugTarget target = LisaDebugTarget.Launch(args);
+        if (args.Double("bootSeconds") is > 0 and var seconds) { target.Boot(seconds); }
         return target;
     }
 
@@ -1539,6 +1631,14 @@ internal sealed partial class DebugSession
         return target;
     }
 
+    // As on the VIC-20: the kernal tests RAM, about two seconds, and BASIC starts before a program loads.
+    private static C64DebugTarget LaunchC64(JsonObject args, bool loads)
+    {
+        C64DebugTarget target = C64DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
+        return target;
+    }
+
     // Send startup stops after the launch response when configurationDone arrived early.
     private void StartConfiguredLaunch()
     {
@@ -1572,7 +1672,7 @@ internal sealed partial class DebugSession
 
         // Continue skips the breakpoints where it starts, unless the stop left them unchecked, so that continuing
         // from a breakpoint moves on.
-        ushort pc = Cpu.ProgramCounter;
+        uint pc = Cpu.ProgramCounter;
         if (_stopOnEntry)
         {
             Stopped("entry");
@@ -1615,7 +1715,7 @@ internal sealed partial class DebugSession
         DebugFrame[] cpuFrames = FramesOf(thread);
         for (int cpu = 0; cpu < cpuFrames.Length; cpu++)
         {
-            ushort pc = cpuFrames[cpu].ProgramCounter;
+            uint pc = cpuFrames[cpu].ProgramCounter;
             if (_debug.Position(view, pc) is not { } position)
             {
                 frames.Add(new(cpu, pc, Line: null));
@@ -1660,20 +1760,31 @@ internal sealed partial class DebugSession
         int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;
         List<JsonNode?> frames = [];
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
+        // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step
+        // can end with the CPU held partway through an instruction, as the 64's 6510 is by the VIC-II's RDY during an
+        // RTS that has moved S past its caller's return address, a frame that ends only when the RTS does; there the
+        // tracker's own, from the last instruction it followed, judges them.
+        int? stackPointer = view.IsInstructionBoundary ? FramesOf(thread)[0].StackPointer : null;
+        IDebugCallStack calls = view.CallStack;
         for (int index = start; index < end; index++)
         {
-            (_, ushort pc, SourceLine? line) = display[index];
+            (int cpu, uint pc, SourceLine? line) = display[index];
 
-            // A macro body frame is named by its invocation; other frames by the closest label.
-            string name = line?.Name ?? _debug.Label(view, pc) ?? $"${pc:X4}";
+            // A macro body frame is named by its invocation; other frames by the closest label. A caller on a stack the
+            // CPU has moved away from is suspended, and comes back once the stack does.
+            string name = line?.Name ?? _debug.Label(view, pc) ?? $"${Hex(pc)}";
+            bool suspended = cpu != 0 && (stackPointer is { } shown ? calls.IsSuspended(cpu, shown) : calls.IsSuspended(cpu));
+            if (suspended) { name += " (suspended)"; }
             frames.Add(new JsonObject
             {
-                ["id"] = frameBase + index + 1, ["name"] = name, ["source"] = line is { } value ? new JsonObject
+                ["id"] = frameBase + index + 1, ["name"] = name,
+                ["presentationHint"] = suspended ? "subtle" : null,
+                ["source"] = line is { } value ? new JsonObject
 {
                     ["name"] = Path.GetFileName(value.Path), ["path"] = value.Path
 } : null,
                 ["line"] = line?.Line ?? 1, ["column"] = 1,
-                ["instructionPointerReference"] = Reference(ThreadBank(thread), pc)
+                ["instructionPointerReference"] = Reference(ThreadBank(thread), (int)pc)
             });
         }
 
@@ -1700,6 +1811,17 @@ internal sealed partial class DebugSession
             },
         ];
 
+        // The machine's chips, as they are now, beside the frame the machine stopped in.
+        if (FrameIndex(frameId) is (1, 0) && Target.Chips.Count != 0)
+        {
+            scopes.Add(new JsonObject
+            {
+                ["name"] = "Chips",
+                ["variablesReference"] = ChipScope,
+                ["expensive"] = false
+            });
+        }
+
         // The documented routine the frame is in: its summary names the scope, and its sections fill it.
         if (FrameTopic(frameId) is { } topic)
         {
@@ -1718,6 +1840,9 @@ internal sealed partial class DebugSession
 
     // Variables references at and above this are documentation scopes, by frame.
     private const int DocumentationScope = 100000;
+
+    // The Chips scope's variables reference; each chip's registers are the ones after it, by the chip's place.
+    private const int ChipScope = 500000;
 
     /// <summary>
     ///  Gets the <c>;;</c> summary of a name the program's or the ROMs' sources document, inheritance followed, as
@@ -1771,7 +1896,7 @@ internal sealed partial class DebugSession
         (int thread, int index) = FrameIndex(frameId);
         DisplayFrame[] display = DisplayOf(thread);
         if (index < 0 || index >= display.Length) { return null; }
-        ushort pc = display[index].Pc;
+        uint pc = display[index].Pc;
         IDebugTarget view = ThreadTarget(thread);
         DocumentationSet[] sets = [.. _debug.Modules.Select(module => module.Documentation)];
         (DocumentationTopic Topic, IDebugModule Module)? best = null;
@@ -1781,7 +1906,7 @@ internal sealed partial class DebugSession
             {
                 bool before = topic.Kind == DocumentationKind.Routine && topic.Value is { } value && value <= pc;
                 if (!before || (best is { } found && found.Topic.Value >= topic.Value)) { continue; }
-                if (DebugInfo.Active(module, view, pc)) { best = (topic, module); }
+                if (module.DocumentsAt(pc) && DebugInfo.Active(module, view, pc)) { best = (topic, module); }
             }
         }
 
@@ -1843,6 +1968,7 @@ internal sealed partial class DebugSession
     {
         if (reference >= PascalReferences) { return PascalVariablesOf(reference); }
         if (reference >= BasicReferences) { return BasicVariablesOf(reference); }
+        if (reference >= ChipScope) { return ChipVariables(reference - ChipScope); }
         if (reference > DocumentationScope) { return DocumentationVariables(reference - DocumentationScope); }
         List<JsonNode?> variables = [];
         int frameId = (reference + 1) / 2;
@@ -1891,6 +2017,29 @@ internal sealed partial class DebugSession
         return new JsonObject { ["variables"] = variables.ToJsonArray() };
     }
 
+    // The Chips scope (0): each chip with what it is doing; or a chip's registers (its place from 1).
+    private JsonObject ChipVariables(int index)
+    {
+        IReadOnlyList<DebugChip> chips = Target.Chips;
+        if (index < 0 || index > chips.Count) { throw new ArgumentOutOfRangeException(nameof(index)); }
+        IEnumerable<JsonObject> variables = index == 0
+            ? chips.Select((chip, place) => new JsonObject
+            {
+                ["name"] = chip.Name,
+                ["value"] = chip.Summary(),
+                ["variablesReference"] = ChipScope + place + 1
+            })
+            : chips[index - 1].Registers().Select(register => new JsonObject
+            {
+                ["name"] = register.Name,
+                ["value"] = register.Value,
+                ["variablesReference"] = 0,
+                ["memoryReference"] = register.Address is { } address ? Reference(chips[index - 1].Bank, address) : null
+            });
+
+        return new JsonObject { ["variables"] = variables.ToJsonArray() };
+    }
+
     // Whether a request is for the BASIC thread.
     private bool OnBasic(JsonObject args) => args.Int("threadId") == BasicThread && _target is not null && HasBasicThread;
 
@@ -1905,10 +2054,17 @@ internal sealed partial class DebugSession
         // breakpoints stop the step.
         IDebugTarget cpu = ThreadTarget(thread);
         bool running = ReferenceEquals(cpu, Cpu);
-        bool boundary = cpu.IsInstructionBoundary;
-        ushort start = boundary || !running ? cpu.ProgramCounter : _instructionStart;
-        bool check = Resume(boundary);
-        if (check && running && Hit(start) is { } waiting)
+
+        // A CPU waiting for an interrupt has not reached the instruction at its PC, as a halted Z80 waits at the one
+        // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
+        bool waits = cpu.IsWaiting;
+        bool boundary = cpu.IsInstructionBoundary && !waits;
+        uint start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
+
+        // After a data or beam stop the breakpoints at the PC of the CPU with the bus are still to be checked,
+        // whichever CPU steps.
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
+        if (check && Hit(Cpu.ProgramCounter) is { } waiting)
         {
             Stopped(waiting);
             return;
@@ -1932,23 +2088,88 @@ internal sealed partial class DebugSession
 
         // Stepping out of a macro body leaves its invocation; anywhere else it returns from the current call.
         bool inMacro = shown is { Length: > 1 };
-        var returnTarget = outOf && !inMacro ? cpu.CallStack.ReturnTarget() : null;
-        if (outOf && !inMacro && returnTarget is null)
+        // Step out watches its caller's frame, suspended or not, to see it return; the frames a step begins have this
+        // identity or a later one.
+        ulong? caller = outOf && !inMacro ? cpu.CallStack.Innermost : null;
+        if (outOf && !inMacro && caller is null)
         {
             throw new InvalidOperationException("No tracked caller is available for step out.");
         }
 
-        int depth = cpu.CallStack.Depth();
-        for (int count = 0; count < 1_000_000; count++)
+        if (caller is { } watched) { cpu.CallStack.Watch(watched); }
+        ulong begun = cpu.CallStack.Next;
+        ulong? heldSince = null;
+
+        // A step that starts held runs the held instruction once the device lets go.
+        bool startedHeld = Held(cpu);
+        for (int count = 0; count < StepInstructionBudget;)
         {
             IDebugTarget ran = Cpu;
-            if (!Execute() || StopOnCaptureOverflow()) { return; }
+            bool own = ReferenceEquals(ran, cpu);
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
+            // A SoftCard Z80 halted without the bus cannot be woken until it has the bus again, so the step stops
+            // there before the other CPU runs, unless the card starts it from zero when it next has the bus, as after
+            // the Apple's RESET: that step waits for the bus as for a hold. Only the Z80 stops here; any other
+            // waiting CPU's step waits for the bus and then for its wait, as below.
+            if (!own && cpu.IsWaiting && cpu is SoftCardDebugTarget { Card.RestartPending: false })
             {
-                if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } other)
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU runs while it has the bus, and the stepped one may run beside it: the 6502 finishing the
+            // instruction in which it gave the Z80 the bus, or starting its next as the Z80 finishes the one in which
+            // it gave the bus back, or the Z80 finishing that instruction beside the 6502.
+            if (!Execute(stepped: own ? null : cpu) || StopOnCaptureOverflow()) { return; }
+
+            // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
+            // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
+            // machine's time pauses the step. Where a hold the step started in ends, at a boundary, the step goes on
+            // into the held instruction; where one that began during the step ends, the step is judged as at any
+            // boundary. On the SoftCard, a CPU waiting for the other to give the bus back is held the same way, once
+            // it has not run beside it; one whose own instruction gave the bus away has finished it.
+            bool beside = !own && _steppedFinished;
+            bool stillHeld = Held(cpu) && (own ? ReferenceEquals(Cpu, cpu) : !beside);
+            bool deferred = own && !stillHeld && _holdReleased && startedHeld;
+            if (own && !stillHeld) { startedHeld = false; }
+            bool held = stillHeld || deferred;
+            if (stillHeld)
+            {
+                heldSince ??= Target.MachineTicks;
+                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                {
+                    Stopped(
+                        "pause",
+                        description: "The CPU is still held by a device; step or continue to go on.",
+                        threadId: ThreadOf(cpu));
+
+                    return;
+                }
+            }
+            else
+            {
+                // Each hold is timed from its start. The release of a hold the step started in is not an instruction.
+                heldSince = null;
+                if (!deferred) { count++; }
+            }
+
+            // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
+            // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
+            // and then as it would have; if nothing ends the wait, the budget pauses it.
+            if (!cpu.IsWaiting) { waits = false; }
+            else if (!waits && (own || beside))
+            {
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU's instruction, unless the stepped CPU finished one beside it: only its breakpoints can stop
+            // the step. While the stepping CPU is idle no instruction of its has finished, so the step neither ends nor
+            // meets a breakpoint of its own; a halted Z80 waits at a boundary, but has not reached the instruction
+            // there.
+            if (!(own || beside) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
+            {
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -1960,25 +2181,35 @@ internal sealed partial class DebugSession
             DebugFrame r = cpu.Frame;
             DebugPosition? now = _debug.Position(cpu, r.ProgramCounter);
 
-            // Step over and out never stop inside a call or interrupt entered during the step. A call returns at
-            // its return address, or past it when the routine skips inline data after the call.
-            int level = cpu.CallStack.Depth();
+            // Step over and out never stop inside a call or interrupt entered during the step while it is tracked,
+            // even suspended while its routine runs on another stack; one lost no longer holds them. Step out ends
+            // once its caller's frame returns, wherever that goes: its return address, past it when the routine skips
+            // inline data, or a rewritten address.
+            bool inner = cpu.CallStack.TrackedSince(begun);
+            FrameEnding? ending = caller is { } frame ? cpu.CallStack.Ending(frame) : null;
             bool complete = outOf
                 ? inMacro
-                    ? level <= depth && shown is not null && !Within(now, shown[1..], shown.Length)
-                    : returnTarget is { } target
-                        && r.StackPointer == target.StackPointer
-                        && (r.ProgramCounter == target.Address || level < depth)
+                    ? !inner && shown is not null && !Within(now, shown[1..], shown.Length)
+                    : ending == FrameEnding.Returned
                 : over
-                    ? level <= depth && !Within(now, shown, shown?.Length ?? 0)
+                    ? !inner && !Within(now, shown, shown?.Length ?? 0)
                     : shown is null || now is null || !Arrival(now).SequenceEqual(shown);
 
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
+                return;
+            }
+
+            // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
+            // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
+            // the CPU goes on from there with the bus.
+            if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.ProgramCounter, cpu) is { } mine)
+            {
+                Stopped(mine, ThreadOf(cpu));
                 return;
             }
 
@@ -1987,10 +2218,38 @@ internal sealed partial class DebugSession
                 Stopped("step", threadId: ThreadOf(cpu));
                 return;
             }
+
+            // A caller whose frame was overwritten, replaced or forgotten will not return to be met.
+            if (ending == FrameEnding.Lost)
+            {
+                Stopped(
+                    "step",
+                    description: "The tracked caller was lost: its stack was reused, it was abandoned when an outer call "
+                        + "returned, or a reset or stack overflow forgot it; step or continue from here.",
+                    threadId: ThreadOf(cpu));
+
+                return;
+            }
         }
 
-        throw new InvalidOperationException("Source stepping exceeded its explicit instruction budget.");
+        // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
+        Stopped(
+            "pause",
+            description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
+                + "instructions and waiting cycles; step or continue to go on.",
+            threadId: ThreadOf(cpu));
     }
+
+    // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
+    // other CPU's instructions count too, unless the stepped CPU waits for the bus. Cycles its own CPU is held by a
+    // device, or waits for the other to give the bus back, count toward HoldSeconds instead.
+    private const int StepInstructionBudget = 1_000_000;
+
+    // The machine time a step waits for a device to let its CPU go before it pauses.
+    private const double HoldSeconds = 5;
+
+    // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
+    private static bool Held(IDebugTarget cpu) => cpu.IsHeld || (cpu.IsIdle && !cpu.IsWaiting);
 
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
@@ -2019,13 +2278,14 @@ internal sealed partial class DebugSession
         return true;
     }
 
-    // Runs the rest of the current instruction, or the next one, or an interrupt's response. A Z80 interrupt
-    // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
-    private const int InstructionCycleBudget = 64;
-
-    private bool Execute(bool allowMediaSkip = false)
+    // Runs the rest of the current instruction, or the next one, or an interrupt's response, within the CPU's
+    // InstructionSteps. A Z80 interrupt response, which counts as an instruction, and an indexed bit instruction
+    // together stay under the 64 most CPUs take.
+    private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null)
     {
         Invalidate();
+        _holdReleased = false;
+        _steppedFinished = false;
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }
@@ -2044,26 +2304,34 @@ internal sealed partial class DebugSession
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
 
-        // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
-        bool responding = false;
+        // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
+        bool responding = !instruction && !atBoundary && cpu.IsTakingInterrupt;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
         bool hostLine = false;
 
-        // What the 6502 hit beside the Z80 counts toward the 6502's instruction, which goes on here.
-        if (_hostDataHits.Count != 0 && IsMachineCpu(cpu))
-        {
-            _dataHits.AddRange(_hostDataHits);
-            _hostDataHits.Clear();
-        }
+        // The stepped CPU, when the other has the bus, finishes an instruction beside it once it has left its boundary
+        // and reached the next, though it began held there: the Z80 as its count of finished instructions shows, the
+        // 6502 from its cycles beside the Z80, a one-cycle 65C02 NOP's fetch among them.
+        SoftCardDebugTarget? steppedZ80 = stepped as SoftCardDebugTarget;
+        ulong steppedFrom = steppedZ80?.Instructions ?? 0;
+        bool steppedLeft = stepped is { IsInstructionBoundary: false, IsIdle: false };
 
-        for (int count = 0; count < InstructionCycleBudget; count++)
+        int budget = cpu.InstructionSteps;
+        for (int count = 0; count < budget; count++)
         {
             if (cpu.CycleBreak() is { } beam && BeamStop(beam) is { } stop)
             {
                 Stopped(stop);
                 _unchecked = cpu.IsInstructionBoundary;
+                return false;
+            }
+
+            // A reset sequence ends at its handler with neither an instruction nor an interrupt's response: the
+            // watchpoints its vector reads hit stop there, as that reset's stop.
+            if (_dataHits.Count != 0 && IsMachineCpu(cpu) && cpu.IsInstructionBoundary && !DataStop(cpu))
+            {
                 return false;
             }
 
@@ -2093,12 +2361,19 @@ internal sealed partial class DebugSession
                     _z80TailMark = z80.TStates;
                 }
 
-                // The Z80's write that gave the bus back was its last access, so its data breakpoints apply now, on
-                // its own thread, before the 6502's breakpoint can take the stop.
-                if (_dataHits.Count != 0 && !DataStop(cpu)) { return false; }
                 if (Hit(Cpu.ProgramCounter) is { } resumed)
                 {
                     Stopped(resumed);
+                    return false;
+                }
+
+                // An automation run observes this boundary too: the run loop next sees the 6502 inside the instruction
+                // it starts here, so a stop at the address it resumes at would otherwise wait for it to come back. It
+                // comes after breakpoints, as in the run loop. No guest-demand key goes in from here; a keyboard read
+                // polls, so the run loop delivers at a later boundary where the run can advance (any boundary, for a
+                // scripted run). BASIC, Pascal and BRK stops are not checked at this boundary, with or without a run.
+                if (_interaction is { } run && ObserveInteraction(run, Cpu, boundary: true, canAdvance: false))
+                {
                     return false;
                 }
 
@@ -2107,10 +2382,16 @@ internal sealed partial class DebugSession
                 hostLine = true;
             }
 
-            ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
+            ushort? hostBoundary = host is { IsInstructionBoundary: true } ? (ushort)host.ProgramCounter : null;
+            bool wasWaiting = cpu.IsWaiting;
+            bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
             CountZ80Tail();
-            if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
+            ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
+            bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
+            if (host is not null
+                && (hostFetched || host is { IsInstructionBoundary: false, IsIdle: false })
+                && hostBoundary is { } hostAddress)
             {
                 // The 6502's stack has not moved on its response's first cycle, which pushes nothing.
                 LeaveFor(host, hostAddress, host.Frame.StackPointer, host.IsTakingInterrupt, met: null);
@@ -2126,39 +2407,71 @@ internal sealed partial class DebugSession
             }
 
             if (_frozen.Count is > 0 and <= FreezesChecked) { FreezeCycle(cpu); }
+            // Each access is the watchpoints of the CPU that made it, in the cycle or T-state it ran: the Z80's in its
+            // own steps, the 6502's in its own or beside the Z80.
             if (_watches.Count != 0)
             {
-                Watch(cpu.LastCycle, cpu is SoftCardDebugTarget z80 ? z80.Card.Processor.LastCycle : null);
-                if (cpu is SoftCardDebugTarget { HostCycle: { } beside })
+                if (cpu is SoftCardDebugTarget z80)
                 {
-                    Watch(beside, ownCycle: null, _hostDataHits);
+                    if (z80.Stepped) { WatchCoprocessor(z80); }
+                    if (z80.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
+                }
+                else if (cpu is not IZ80CardHost { Stepped: false })
+                {
+                    Watch(cpu.LastCycle, ownCycle: null, _dataHits);
                 }
             }
 
             bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
-            if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
+            if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }
+            if (_dataHits.Count != 0 && host is { IsInstructionBoundary: true } && !DataStop(host)) { return false; }
+            if (stepped is not null)
+            {
+                steppedLeft |= hostFetched || stepped is { IsInstructionBoundary: false, IsIdle: false };
+                _steppedFinished = steppedZ80 is not null
+                    ? steppedZ80.Instructions != steppedFrom
+                    : steppedLeft && stepped.IsInstructionBoundary;
+            }
+
+            if (instruction && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
+
+            // A wait or a device's hold can end at a boundary with neither an instruction nor an interrupt's response,
+            // as a masked interrupt ends SYNC or a disk controller lets HALT go; the caller checks the breakpoints there
+            // before the next instruction starts. A step goes on from a hold into the held instruction.
+            bool waitEnded = wasWaiting && !cpu.IsWaiting;
+            bool holdEnded = wasHeld && !Held(cpu);
+            if (cpu.IsInstructionBoundary && !responding && (waitEnded || holdEnded))
+            {
+                _holdReleased = holdEnded;
+                return HitsStop(cpu);
+            }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
-            if (responding && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            if (responding && cpu.IsInstructionBoundary) { return HitsStop(cpu); }
 
-            // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there.
-            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return _dataHits.Count == 0 || DataStop(cpu); }
+            // The stepped CPU finished its instruction beside this one, which may still be in the middle of its own.
+            if (_steppedFinished) { return true; }
+
+            // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there. Its
+            // instruction has not finished, so the watchpoints it hit wait for its end.
+            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return true; }
 
             // An idle CPU may stay so for any time, so its cycles go back to the run loop one at a time; the next
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
             // made its writes, so the watchpoints they hit stop now. A CPU idle at a boundary stays at it, with what
             // was checked there.
-            if (cpu.IsIdle) { return !instruction || _dataHits.Count == 0 || DataStop(cpu); }
+            if (cpu.IsIdle) { return !instruction || HitsStop(cpu); }
 
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.
             if (cpu.IsHeld) { return true; }
         }
 
-        throw new InvalidOperationException($"Instruction execution exceeded its {InstructionCycleBudget}-cycle budget.");
+        throw new InvalidOperationException($"Instruction execution exceeded its {budget}-step budget.");
     }
 
     // Counts the T-states the Z80 runs finishing its instruction beside the 6502 on that instruction's line, in
@@ -2181,7 +2494,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once.
+    // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once. A data
+    // breakpoint its vector reads hit has stopped there first, in Execute, and that stop took the reset's.
     private bool ResetStops()
     {
         if (!Target.TakeResetStop()) { return false; }
@@ -2206,15 +2520,16 @@ internal sealed partial class DebugSession
     private bool Observe(IDebugTarget cpu)
     {
         // Only a contract needs every register, so the rest of the frame is read only for one.
-        ushort pc = cpu.ProgramCounter;
+        uint pc = cpu.ProgramCounter;
         int stack = cpu.StackPointer;
         _instructionStart = pc;
         _instructionStack = stack;
         bool machineCpu = IsMachineCpu(cpu);
         if (machineCpu)
         {
-            ObserveBasic(pc);
-            ObservePascal(pc);
+            // BASIC and the p-machine run only on 16-bit CPUs.
+            ObserveBasic((ushort)pc);
+            ObservePascal((ushort)pc);
         }
 
         (string Path, int Line)? next = _debug.Position(cpu, pc)?.Chain[0] is { } line
@@ -2249,8 +2564,15 @@ internal sealed partial class DebugSession
             return true;
         }
 
-        (ushort Target, int Length)? call = Target.CallAt(pc);
-        _sourceCyclesDirty |= _callCycles.Observe(pc, call?.Length, stack, Target.CycleCount, _cycleSource);
+        (uint Target, int Length)? call = Target.CallAt(pc);
+        _sourceCyclesDirty |= _callCycles.Observe(
+            pc,
+            call?.Length,
+            stack,
+            Target.CycleCount,
+            _cycleSource,
+            Target.InstructionSet.AddressMask);
+
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
         if (_peek?.Target != _target) { _peek = Target.Peek; }
         if (_peek is { } peek && contracts.Observe(cpu.Frame, call, peek) is { Count: > 0 } broken)
@@ -2272,7 +2594,7 @@ internal sealed partial class DebugSession
 
     private void Continue()
     {
-        bool check = Resume(Cpu.IsInstructionBoundary);
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();
@@ -2333,10 +2655,11 @@ internal sealed partial class DebugSession
                             }
 
                             // Each check runs once at a boundary, and not again where an interrupt taken there
-                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at.
+                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
+                            // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
-                            ushort pc = cpu.ProgramCounter;
-                            bool boundary = cpu.IsInstructionBoundary;
+                            uint pc = cpu.ProgramCounter;
+                            bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
                             if (boundary && first) { PassBoundary(cpu, pc); }
@@ -2350,13 +2673,13 @@ internal sealed partial class DebugSession
                             if (basic && _basicToken != here)
                             {
                                 _basicToken = here;
-                                if (BasicStops(pc)) { return; }
+                                if (BasicStops((ushort)pc)) { return; }
                             }
 
                             if (basic && _pascalToken != here)
                             {
                                 _pascalToken = here;
-                                if (PascalStops(pc)) { return; }
+                                if (PascalStops((ushort)pc)) { return; }
                             }
 
                             // Continuing from a BRK stop runs the BRK.
@@ -2578,19 +2901,20 @@ internal sealed partial class DebugSession
     private DebugContracts? Contracts(string model, bool checkUses)
     {
         DocumentationSet[] sets = [.. _debug.Modules.Select(module => module.Documentation)];
-        List<(IDebugModule Module, Dictionary<ushort, DebugContract> Contracts)> modules = [];
+        List<(IDebugModule Module, Dictionary<uint, DebugContract> Contracts)> modules = [];
         foreach (IDebugModule module in _debug.Modules)
         {
             DocumentationResolver resolver = new(module.Documentation, sets);
             long? Symbol(string name) => module.TryResolve(name, out long value) ? value : null;
-            modules.Add((module, DebugContracts.Build(resolver, model, Target.Registers, Symbol)));
+            uint mask = Target.InstructionSet.AddressMask;
+            modules.Add((module, DebugContracts.Build(resolver, model, Target.Registers, Symbol, mask)));
         }
 
         if (modules.All(module => module.Contracts.Count == 0)) { return null; }
         return new DebugContracts(
             address =>
             {
-                foreach ((IDebugModule module, Dictionary<ushort, DebugContract> contracts) in modules)
+                foreach ((IDebugModule module, Dictionary<uint, DebugContract> contracts) in modules)
                 {
                     // A routine's contract holds only where its module is mapped and places the routine, as it places
                     // its source lines: a source map module only where memory holds the routine's first instruction
@@ -2608,7 +2932,8 @@ internal sealed partial class DebugSession
             },
             checkUses,
             Target.Registers,
-            Target.UsedRegisters);
+            Target.UsedRegisters,
+            Target.InstructionSet.AddressMask);
     }
 
     /// <summary>
@@ -2681,6 +3006,13 @@ internal sealed partial class DebugSession
     {
         foreach ((string name, JsonObject body) in Target.StatusEvents()) { Notify(name, body); }
         MediaActions.FlushOutput(Target.Devices);
+
+        // retro/serial: what each serial port a terminal watches sent since the last, as base64.
+        foreach ((string id, byte[] bytes) in MediaActions.TakeWatched(Target.Devices))
+        {
+            Notify("retro/serial", new JsonObject { ["id"] = id, ["data"] = Convert.ToBase64String(bytes) });
+        }
+
         NotifyDevices();
         NotifyMediaSpeed();
         NotifyHits();
@@ -2700,7 +3032,7 @@ internal sealed partial class DebugSession
         body["recovery"] = _journal is not null;
         if (_journal is { } journal)
         {
-            MediaActions.Recovery(body, Target.Devices, journal, TimeSpan.FromMilliseconds(s_checkpointMilliseconds));
+            MediaActions.Recovery(body, Target.Devices, journal, JournalCheckpoints.Interval);
         }
 
         return body;
@@ -2714,7 +3046,44 @@ internal sealed partial class DebugSession
         if (text == _devices) { return; }
         _devices = text;
         SayMediaWarnings();
+        KeepMachineFile(devices["configuration"]);
         Notify("retro/devices", devices);
+    }
+
+    // Writes the machine's cards and media into the machine file it was launched from, once they differ from what the
+    // machine was launched with, so a file is written when the machine's configuration changes and never by running it;
+    // a file that cannot be written is said once, and the machine runs on.
+    private void KeepMachineFile(JsonNode? configuration)
+    {
+        if (!_launchReady || _machineFile is not { Writes: true } file || configuration is not JsonObject captured)
+        {
+            return;
+        }
+
+        // Once changed, every change is written, a change back included; a library image saved changes its hash, which
+        // the file keeps, though the configuration is the same, and a write that failed is tried again at the next change
+        // the drives show.
+        if (_machineFileLaunched is not null)
+        {
+            bool same = captured.ToJsonString() == _machineFileLaunched;
+            if (!file.LibraryImagesChanged() && same && !_machineFileFailing) { return; }
+            if (!same) { _machineFileLaunched = null; }
+        }
+
+        try
+        {
+            file.Keep((JsonObject)captured.DeepClone(), PlaceFolders.System);
+            _machineFileFailing = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!_machineFileFailing)
+            {
+                Say($"Changes to the machine are not kept in {Path.GetFileName(file.Path)}: {exception.Message}");
+            }
+
+            _machineFileFailing = true;
+        }
     }
 
     // Says in the console why the machine cannot read media just put in, once for each insertion.

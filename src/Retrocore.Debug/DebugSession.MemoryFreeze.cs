@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -13,7 +14,7 @@ internal sealed partial class DebugSession
     // Apple II builds its bank records again when a card changes. A byte of memory as the CPU maps it keeps the area
     // its write reached when frozen, such as the language card's bank 2, and is held only while writes reach it there,
     // so switching to bank 1 does not write the value into bank 1.
-    private readonly Dictionary<(string? Bank, ushort Address), (byte Value, Enum? Area)> _frozen = [];
+    private readonly Dictionary<(string? Bank, uint Address), (byte Value, Enum? Area)> _frozen = [];
 
     // The most frozen bytes checked as each instruction that writes ends; more, as a whole screen frozen is, are held
     // at each slice, as checking them all after every store would slow the machine many times over.
@@ -50,17 +51,18 @@ internal sealed partial class DebugSession
 
     /// <summary>
     ///  Answers retro/memory/freeze: freezes bytes at values and thaws others, then lists the frozen bytes of the
-    ///  reference's space.
+    ///  reference's window.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>freeze</c> lists <c>{ offset, value }</c> and <c>thaw</c> offsets, from the reference. A frozen byte is
-    ///   written at once, and again as each instruction that writes ends, wherever it no longer holds its value, so the
-    ///   program never reads a value of its own there, however the write reached it: through another address for the
-    ///   same byte, as the Apple III's zero page or a SoftCard's translation give. The bytes are also written at the
-    ///   start of each slice the machine runs, for a device's own writes, and only then while more than 256 are frozen,
-    ///   as checking that many after every store would slow the machine many times over. Only bytes a write can reach
-    ///   now can be frozen.
+    ///   <c>freeze</c> lists <c>{ offset, value }</c> and <c>thaw</c> offsets, from the reference; the answer's
+    ///   <c>frozen</c> bytes are those in the reference's 64K window, at offsets in it. A frozen byte
+    ///   is written at once, and again as each instruction that writes ends, wherever it no longer holds its value, so
+    ///   the program never reads a value of its own there, however the write reached it: through another address for
+    ///   the same byte, as the Apple III's zero page or a SoftCard's translation give. The bytes are also written at
+    ///   the start of each slice the machine runs, for a device's own writes, and only then while more than 256 are
+    ///   frozen, as checking that many after every store would slow the machine many times over. Only bytes a write can
+    ///   reach now can be frozen.
     ///  </para>
     ///  <para>
     ///   A request is all or nothing: every byte is checked before any changes, and should a write still fail, the
@@ -70,16 +72,17 @@ internal sealed partial class DebugSession
     private JsonObject FreezeMemory(JsonObject args)
     {
         long start = MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
-        List<ushort> thaws = [];
+        long origin = CheckedAddress(start, bank) & ~(long)(ViewSize - 1);
+        List<uint> thaws = [];
         foreach (JsonNode? offset in args["thaw"] as JsonArray ?? [])
         {
-            thaws.Add(ByteAddress(start + (offset?.GetValue<long>() ?? throw new ArgumentException("A thawed byte needs an offset."))));
+            thaws.Add(ByteAddress(start + (offset?.GetValue<long>() ?? throw new ArgumentException("A thawed byte needs an offset.")), bank));
         }
 
-        List<(ushort Address, byte Value)> freezes = [];
+        List<(uint Address, byte Value)> freezes = [];
         foreach (JsonNode? item in args["freeze"] as JsonArray ?? [])
         {
-            ushort address = ByteAddress(start + (item.Long("offset") ?? throw new ArgumentException("A frozen byte needs an offset.")));
+            uint address = ByteAddress(start + (item.Long("offset") ?? throw new ArgumentException("A frozen byte needs an offset.")), bank);
             int value = item.Int("value") ?? throw new ArgumentException("A frozen byte needs a value.");
             if (value is < 0 or > 0xFF)
             {
@@ -94,7 +97,7 @@ internal sealed partial class DebugSession
             freezes.Add((address, (byte)value));
         }
 
-        foreach (ushort address in thaws)
+        foreach (uint address in thaws)
         {
             _frozen.Remove((bank?.Name, address));
         }
@@ -116,11 +119,13 @@ internal sealed partial class DebugSession
         return new JsonObject
         {
             ["frozen"] = _frozen
-                .Where(pair => string.Equals(pair.Key.Bank, bank?.Name, StringComparison.OrdinalIgnoreCase))
+                .Where(pair => string.Equals(pair.Key.Bank, bank?.Name, StringComparison.OrdinalIgnoreCase)
+                    && pair.Key.Address >= origin
+                    && pair.Key.Address < origin + ViewSize)
                 .OrderBy(pair => pair.Key.Address)
                 .Select(pair => (JsonNode?)new JsonObject
                 {
-                    ["address"] = pair.Key.Address,
+                    ["address"] = pair.Key.Address - origin,
                     ["value"] = pair.Value.Value
                 })
                 .ToJsonArray()
@@ -129,16 +134,16 @@ internal sealed partial class DebugSession
 
     // Freezes bytes, writing each at once; should a write fail, the bytes written and the freezes made go back as
     // they were.
-    private void Freeze(DebugMemoryBank? bank, List<(ushort Address, byte Value)> freezes)
+    private void Freeze(DebugMemoryBank? bank, List<(uint Address, byte Value)> freezes)
     {
-        List<(ushort Address, byte Old, (byte, Enum?)? Frozen)> done = [];
-        foreach ((ushort address, byte value) in freezes)
+        List<(uint Address, byte Old, (byte, Enum?)? Frozen)> done = [];
+        foreach ((uint address, byte value) in freezes)
         {
             byte old = MemoryByte(bank, address) ?? 0;
             (byte, Enum?)? before = _frozen.TryGetValue((bank?.Name, address), out (byte, Enum?) held) ? held : null;
             if (!Write(bank, address, value))
             {
-                foreach ((ushort written, byte restore, (byte, Enum?)? frozen) in Enumerable.Reverse(done))
+                foreach ((uint written, byte restore, (byte, Enum?)? frozen) in Enumerable.Reverse(done))
                 {
                     Write(bank, written, restore);
                     if (frozen is { } kept) { _frozen[(bank?.Name, written)] = kept; }
@@ -153,20 +158,22 @@ internal sealed partial class DebugSession
         }
     }
 
-    // An address within the CPU's 64K.
-    private static ushort ByteAddress(long address) => address is >= 0 and <= 0xFFFF
-        ? (ushort)address
-        : throw new ArgumentException("The bytes must be within the CPU's 64K.");
+    // An address within a bank, or the CPU's addresses.
+    private uint ByteAddress(long address, DebugMemoryBank? bank) => address >= 0 && address <= AddressMask(bank)
+        ? (uint)address
+        : throw new ArgumentException(bank is null
+            ? $"The bytes must be within the CPU's addresses, $0-${AddressMask(bank: null):X}."
+            : $"The bytes must be within {bank.Label}'s $0000-$FFFF.");
 
     // Whether a write can reach a byte now.
-    private bool Writable(DebugMemoryBank? bank, ushort address) => bank is null
+    private bool Writable(DebugMemoryBank? bank, uint address) => bank is null
         ? Target.CanPoke(address)
-        : bank.Writable(address);
+        : bank.Writable((ushort)address);
 
     // Writes a byte, reporting whether the write reached it.
-    private bool Write(DebugMemoryBank? bank, ushort address, byte value)
+    private bool Write(DebugMemoryBank? bank, uint address, byte value)
     {
-        if (bank is not null) { return bank.Poke?.Invoke(address, value) ?? false; }
+        if (bank is not null) { return bank.Poke?.Invoke((ushort)address, value) ?? false; }
         Target.Poke(address, value);
         return true;
     }
@@ -183,14 +190,14 @@ internal sealed partial class DebugSession
     }
 
     // Whether a freeze holds now: a byte of the CPU's memory waits while another area is mapped where it was frozen.
-    private bool Holds(Enum? area, ushort address) => area is null || Equals(Target.WriteArea(address), area);
+    private bool Holds(Enum? area, uint address) => area is null || Equals(Target.WriteArea(address), area);
 
     // Writes the frozen bytes back where the program changed them; one whose memory is mapped away waits, and one
     // whose bank is gone is thawed.
     private void ApplyFreezes()
     {
-        List<(string? Bank, ushort Address)>? gone = null;
-        foreach (((string? name, ushort address), (byte value, Enum? area)) in _frozen)
+        List<(string? Bank, uint Address)>? gone = null;
+        foreach (((string? name, uint address), (byte value, Enum? area)) in _frozen)
         {
             DebugMemoryBank? bank = FrozenBank(name, out bool missing);
             if (missing)
@@ -204,7 +211,7 @@ internal sealed partial class DebugSession
             Write(bank, address, value);
         }
 
-        foreach ((string? Bank, ushort Address) key in gone ?? [])
+        foreach ((string? Bank, uint Address) key in gone ?? [])
         {
             _frozen.Remove(key);
         }
@@ -212,9 +219,10 @@ internal sealed partial class DebugSession
         if (gone is not null) { _frozen.TrimExcess(); }
     }
 
-    // Whether an expression reads a frozen byte, as [$4100], [aux:$0400] or [$4100].w do, so a watch expression can
-    // say so. The address inside the brackets is read as the expression evaluator reads it, in the frame's CPU, so
-    // [16] is $0010, and a word's second byte wraps from $FFFF to $0000 as the evaluator's does.
+    // Whether an expression reads a frozen byte, as [$4100], [aux:$0400], [$4100].w or [$4100].l do, so a watch
+    // expression can say so. The address inside the brackets is read as the expression evaluator reads it, in the
+    // frame's CPU, so [16] is $0010, and a word's or long's later bytes wrap as the evaluator's do: at $FFFF in a bank
+    // or on a 16-bit CPU.
     private bool FrozenIn(string expression, int frameId)
     {
         if (_frozen.Count == 0 || MemoryExpression().Match(expression.Trim()) is not { Success: true } read)
@@ -224,14 +232,16 @@ internal sealed partial class DebugSession
 
         try
         {
-            ExpressionEvaluator evaluator = new(FrameTarget(frameId), _debug, read.Groups[1].Value, FrameRegisters(frameId));
+            IDebugTarget target = FrameTarget(frameId);
+            ExpressionEvaluator evaluator = new(target, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
+            uint mask = bank is null ? (cpu ? target.Machine : target).InstructionSet.AddressMask : 0xFFFF;
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }
-            if (address is < 0 or > 0xFFFF) { return false; }
-            int length = read.Groups[2].Success ? 2 : 1;
+            if (address < 0 || address > mask) { return false; }
+            int length = ReadLength(read);
             for (int index = 0; index < length; index++)
             {
-                ushort at = (ushort)(address + index);
+                uint at = (uint)(address + index) & mask;
                 if (_frozen.TryGetValue((bank?.Name, at), out (byte Value, Enum? Area) frozen) && Holds(frozen.Area, at))
                 {
                     return true;

@@ -47,7 +47,8 @@ Follow [the style guide](../../../docs/AssemblyStyle.md); it has the rules and c
 most often missed:
 
 - **Structure:** each routine is a `.proc`, and a family that shares code or entries is a `.scope`. Labels go
-  on their own line at column 0 with names for what happens there (`NextRow`, `NotFound`), never `ROUTINE_1` or
+  on their own line, at the routine's level inside a `.proc` (column 0 outside one), with names for what happens
+  there (`NextRow`, `NotFound`), never `ROUTINE_1` or
   an address (`L_F8C2`); drop a label nothing refers to, unless a document names it (then it stays, renamed, with
   `Also:`).
 - **Names:** PascalCase for routines, labels, variables, tables, macros and types; UPPER_SNAKE_CASE for constants,
@@ -81,7 +82,8 @@ most often missed:
   than a few words or a historical name (`;; Also: IBCMD (DOS33)` reaches `Iob::COMMAND`), a trailing `;;`
   otherwise, or the type's `Members:` when all its members are plain; never two of these. A member's topic and
   the quick fix use its qualified name; an anonymous `.union`'s members are the enclosing type's.
-- **Layout:** instructions four spaces in; each logical step a blank line and a short `;` heading at the code's
+- **Layout:** instructions four spaces in; everything inside a `.proc`, labels included, one level in from its
+  `.proc` line (a `.scope` doesn't indent); each logical step a blank line and a short `;` heading at the code's
   indentation; comments indented like their code; macro bodies one level in; a type's members one level in, a
   nested type's one more.
 - **Data:** tables through macros, with `.assert` where an entry's position matters; text as `.byte "TEXT"`;

@@ -25,12 +25,12 @@
     PUSH BC
     PUSH DE
     PUSH HL
-.if .defined(RC_MODEL_TRS80_MODEL4)
+    .if .defined(RC_MODEL_TRS80_MODEL4)
     LD C,A
     Svc DISPLAY_SVC
-.else
+    .else
     CALL DisplayCharacter
-.endif
+    .endif
     POP HL
     POP DE
     POP BC

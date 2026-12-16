@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+
 namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
@@ -12,5 +14,5 @@ internal sealed partial class DebugSession
     /// <param name="Cpu">The CPU frame index, whose registers the frame shows.</param>
     /// <param name="Pc">The frame's instruction address.</param>
     /// <param name="Line">The frame's source line, or null where no module describes the code.</param>
-    private readonly record struct DisplayFrame(int Cpu, ushort Pc, SourceLine? Line);
+    private readonly record struct DisplayFrame(int Cpu, uint Pc, SourceLine? Line);
 }

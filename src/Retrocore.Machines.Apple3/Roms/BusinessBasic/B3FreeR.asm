@@ -45,9 +45,9 @@
     lda Temporary                           ; the length goes last
     ldy #2
 
-;; Writes the length, then two zeros, into the information bytes at (<StringInformationPointer>).
-;; Also: FREIT1 (BB13)
-Loop:
+    ;; Writes the length, then two zeros, into the information bytes at (<StringInformationPointer>).
+    ;; Also: FREIT1 (BB13)
+    Loop:
     sta (StringInformationPointer),Y
     lda #0
     dey
@@ -90,12 +90,12 @@ Loop:
     bcs NotBelow
     adc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST ; below POINTER_PAGE_FIRST: up an X-byte step's worth of pages
     dey                                     ; from the X-byte below
-NotBelow:
+    NotBelow:
     cmp #POINTER_PAGE_LIMIT
     bcc InRange
     sbc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST ; POINTER_PAGE_LIMIT or above: down into the next X-byte
     iny
-InRange:
+    InRange:
     sec
     rts
 .endproc
@@ -112,7 +112,7 @@ InRange:
     bcc NoCarry
     iny
     iny
-NoCarry:
+    NoCarry:
     jsr NormalizePage
     clc
     rts
@@ -135,7 +135,7 @@ NoCarry:
     asl
     bcc NoStep
     dey                                     ; bit 7: one X-byte step less
-NoStep:
+    NoStep:
     lsr
     sta Delimiter
     pla
@@ -177,9 +177,9 @@ NoStep:
     pla
     inx
 
-;; Returns.
-;; Also: FIXRTSX (BB13)
-Done:
+    ;; Returns.
+    ;; Also: FIXRTSX (BB13)
+    Done:
     rts
 .endproc
 
@@ -224,7 +224,7 @@ Done:
     adc #POINTER_PAGE_FIRST
     bcc Done
     iny
-Done:
+    Done:
     rts
 .endproc
 
@@ -250,7 +250,7 @@ Done:
     bcs Done
     adc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST
     dey
-Done:
+    Done:
     plp
     rts
 .endproc
@@ -283,16 +283,16 @@ Done:
     bit ValueType
     bpl Numeric
     jmp Swap::ToTypeMismatch
-Numeric:
+    Numeric:
     jsr GetCurrentCharacter
     cmp #TOKEN_GOTO
     beq Test
     lda #TOKEN_THEN                         ; `THEN`, an escape token
     jsr RequireTwoByteToken
 
-;; Tests the condition: a long integer by all its bytes, a real by its exponent.
-;; Also: OKGOTO (BB13)
-Test:
+    ;; Tests the condition: a long integer by all its bytes, a real by its exponent.
+    ;; Also: OKGOTO (BB13)
+    Test:
     bit ValueType
     bvc TestReal                            ; not a long integer
     ldx #0
@@ -301,30 +301,30 @@ Test:
     jsr LongInteger::IsZero                 ; zero when all of Fac is
     bvs Branch                              ; always: LongInteger::IsZero leaves the overflow flag from the BIT
 
-;; Tests a real condition: an exponent of 0 is a zero.
-;; Also: EXPBYTC (BB13)
-TestReal:
+    ;; Tests a real condition: an exponent of 0 is a zero.
+    ;; Also: EXPBYTC (BB13)
+    TestReal:
     lda FacExponent
 
-;; Runs `THEN`'s part when the condition is true, or else looks for the `ELSE`.
-;; In: zero = set for false
-;; Also: ISATRUE (BB13)
-Branch:
+    ;; Runs `THEN`'s part when the condition is true, or else looks for the `ELSE`.
+    ;; In: zero = set for false
+    ;; Also: ISATRUE (BB13)
+    Branch:
     bne IfTrue
     ldy #$FF
 
-;; Scans the line for the `ELSE` that matches the `IF`, through Y; with none, goes on at the next line.
-;; In: IfDepth = the IFs still to match, Y = one before the next character to look at
-;; Also: ELSE1 (BB13)
-FindElse:
+    ;; Scans the line for the `ELSE` that matches the `IF`, through Y; with none, goes on at the next line.
+    ;; In: IfDepth = the IFs still to match, Y = one before the next character to look at
+    ;; Also: ELSE1 (BB13)
+    FindElse:
     iny
     lda (TextPointer),Y
     bne CheckToken
     jmp AdvanceTextPointer                  ; the line's end: on to the next line
 
-;; Counts an `IF` or `ELSE` in the scan; at the matching `ELSE`, goes on after it.
-;; Also: NOTEOL (BB13)
-CheckToken:
+    ;; Counts an `IF` or `ELSE` in the scan; at the matching `ELSE`, goes on after it.
+    ;; Also: NOTEOL (BB13)
+    CheckToken:
     cmp #TOKEN_IF
     beq NestedIf
     cmp #TOKEN_ELSE
@@ -336,9 +336,9 @@ CheckToken:
     bcc IfTrue::ToGoTo                      ; a line number: `GOTO` it
     bcs IfTrue::ToExecuteStatement
 
-;; Counts a nested `IF`, whose `ELSE` must be passed over.
-;; Also: PLSONE (BB13)
-NestedIf:
+    ;; Counts a nested `IF`, whose `ELSE` must be passed over.
+    ;; Also: PLSONE (BB13)
+    NestedIf:
     inc IfDepth
     bcs FindElse                            ; always
 .endproc
@@ -355,15 +355,15 @@ NestedIf:
     jsr GetCurrentCharacter
     bcs ToExecuteStatement
 
-;; Goes to the line number at <TextPointer>.
-;; Also: DOCOND1 (BB13)
-ToGoTo:
+    ;; Goes to the line number at <TextPointer>.
+    ;; Also: DOCOND1 (BB13)
+    ToGoTo:
     jmp GoTo
 
-;; Runs the statement at <TextPointer>, dropping <NextStatement>'s return address and backing <TextPointer> up so
-;; <NextStatement::SavePlace> reads it afresh.
-;; Also: DOCO (BB13)
-ToExecuteStatement:
+    ;; Runs the statement at <TextPointer>, dropping <NextStatement>'s return address and backing <TextPointer> up so
+    ;; <NextStatement::SavePlace> reads it afresh.
+    ;; Also: DOCO (BB13)
+    ToExecuteStatement:
     pla
     pla
     jsr BackUpTextPointer
@@ -387,16 +387,16 @@ ToExecuteStatement:
 ;; See: <SendCoordinate>, <Console::SendCodeAndPosition>
 ;; Also: WINDOW (BB13)
 .proc Window
-;; The console's code that releases the viewport to the full screen.
-RESET_VIEWPORT = 1
-;; The console's code that moves the cursor to the column and line in the two bytes after it.
-MOVE_CURSOR = $1A
-;; The console's code that makes the cursor's position the viewport's bottom right corner.
-SET_BOTTOM_RIGHT = 3
-;; The console's code that makes the cursor's position the viewport's top left corner.
-SET_TOP_LEFT = 2
-;; The console's code that moves the cursor to the line in the byte after it.
-MOVE_TO_LINE = 25
+    ;; The console's code that releases the viewport to the full screen.
+    RESET_VIEWPORT = 1
+    ;; The console's code that moves the cursor to the column and line in the two bytes after it.
+    MOVE_CURSOR = $1A
+    ;; The console's code that makes the cursor's position the viewport's bottom right corner.
+    SET_BOTTOM_RIGHT = 3
+    ;; The console's code that makes the cursor's position the viewport's top left corner.
+    SET_TOP_LEFT = 2
+    ;; The console's code that moves the cursor to the line in the byte after it.
+    MOVE_TO_LINE = 25
 
     jsr EvaluateByte
     stx WindowLeft
@@ -413,9 +413,9 @@ MOVE_TO_LINE = 25
     stx WindowLeft
     sta WindowRight
 
-;; Takes the second line and puts the larger line at the bottom.
-;; Also: NOTIN (BB13)
-SortLines:
+    ;; Takes the second line and puts the larger line at the bottom.
+    ;; Also: NOTIN (BB13)
+    SortLines:
     jsr CheckComma
     jsr EvaluateByte
     stx WindowTop
@@ -425,9 +425,9 @@ SortLines:
     stx WindowBottom
     sta WindowTop
 
-;; Sends the console the codes that set the viewport, then moves the cursor to the bottom line.
-;; Also: WINDER (BB13)
-SetViewport:
+    ;; Sends the console the codes that set the viewport, then moves the cursor to the bottom line.
+    ;; Also: WINDER (BB13)
+    SetViewport:
     lda #RESET_VIEWPORT
     jsr WriteConsoleCharacter
     lda #MOVE_CURSOR                        ; the cursor to the bottom right
@@ -462,6 +462,6 @@ SetViewport:
     sbc #1
     bcs Send
     lda #0
-Send:
+    Send:
     jmp WriteConsoleCharacter
 .endproc

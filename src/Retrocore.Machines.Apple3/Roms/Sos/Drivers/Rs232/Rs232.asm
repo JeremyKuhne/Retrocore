@@ -42,6 +42,7 @@
 ;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .RS232 1.30.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 ;; The device type in the device information block: a character device that reads and writes.
 DEVTYPE = $63
@@ -175,9 +176,9 @@ BITON3 = $08                        ;; bit 3 alone
 BITON4 = $10                        ;; bit 4 alone
 BITON6 = $40                        ;; bit 6 alone
 BITON7 = $80                        ;; bit 7 alone
-ASC_LF = $0A                        ;; line feed
-ASC_FF = $0C                        ;; form feed
-ASC_CR = $0D                        ;; carriage return
+ASC_LF = Ascii::LF                   ;; line feed
+ASC_FF = Ascii::FF                   ;; form feed
+ASC_CR = Ascii::CR                   ;; carriage return
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Comment record and device information block

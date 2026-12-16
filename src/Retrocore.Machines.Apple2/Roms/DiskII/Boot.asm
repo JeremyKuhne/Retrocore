@@ -202,19 +202,19 @@ STEP_COUNT = 80
 ;; The 32nd is $AB.
 .proc Boot
     ldx #$20
-.if SECTORS = 13
+    .if SECTORS = 13
     ldy #$00                        ; Y is the nibble tried; DEY makes the first $FF
 
-;; Tries the next nibble down.
-NextNibble:
+    ;; Tries the next nibble down.
+    NextNibble:
     lda #$03
     sta Scratch                     ; the pair of bits to test, from bits 0 and 1 up to bits 6 and 7
     clc
     dey
     tya
 
-;; Tests the next pair of bits.
-NextPair:
+    ;; Tests the next pair of bits.
+    NextPair:
     bit Scratch
     beq NextNibble                  ; two adjacent 0 bits
     rol Scratch
@@ -225,12 +225,12 @@ NextPair:
     txa
     sta ReadTranslate,y
     bne NextNibble
-.else
+    .else
     ldy #$00                        ; Y is the next six-bit value to give out
     ldx #$83 - $80                  ; X is the nibble less $80
 
-;; Tries the next nibble up.
-NextNibble:
+    ;; Tries the next nibble up.
+    NextNibble:
     stx Scratch
     txa
     asl a
@@ -240,8 +240,8 @@ NextNibble:
     eor #$FF
     and #$7E                        ; a 1 now marks each pair of adjacent 0 bits
 
-;; Shifts out the marks of adjacent 0 bits, rejecting the nibble at a second one.
-CountPairs:
+    ;; Shifts out the marks of adjacent 0 bits, rejecting the nibble at a second one.
+    CountPairs:
     bcs NotValid                    ; a second pair of adjacent 0 bits
     lsr a
     bne CountPairs
@@ -249,11 +249,11 @@ CountPairs:
     sta NibbleValues,x
     iny
 
-;; Goes on to the next nibble.
-NotValid:
+    ;; Goes on to the next nibble.
+    NotValid:
     inx
     bpl NextNibble
-.endif
+    .endif
 
     ; Finds the slot: calling the Monitor's RTS leaves the return address on the stack, and its high byte is this
     ; ROM's page, $Cn. Shifted left four times, n becomes the slot times 16. For 13 sectors the page is pushed again,
@@ -261,19 +261,19 @@ NotValid:
     jsr SaveRegisters::Return
     tsx
     lda StackPage,x
-.if SECTORS = 13
+    .if SECTORS = 13
     pha
-.endif
+    .endif
     asl a
     asl a
     asl a
     asl a
     sta SlotTimes16
     tax
-.if SECTORS = 13
+    .if SECTORS = 13
     lda #<(PostNibble - 1)
     pha
-.endif
+    .endif
 
     ; Sets the card to read, selects drive 1 and starts its motor.
     lda ReadMode,x
@@ -286,8 +286,8 @@ NotValid:
     ; turns off the phase before (X still indexes it) and turns on the next phase down: 0, 3, 2, 1, 0, 3, ...
     ldy #STEP_COUNT
 
-;; Takes one half-track step out.
-Seek:
+    ;; Takes one half-track step out.
+    Seek:
     lda Phase0Off,x
     tya
     and #$03
@@ -300,7 +300,7 @@ Seek:
     dey
     bpl Seek
 
-.if SECTORS = 13
+    .if SECTORS = 13
     ; Reads sector 0 into the boot sector's page. Only the sector is checked, not the track: the head is on track 0.
     lda #>BootSector
     sta BufferPointer + 1
@@ -308,7 +308,7 @@ Seek:
     sta BufferPointer
     sta Sector
     ; Falls into ReadSector.
-.else
+    .else
     ; Delay left A = 0: read sector 0 of track 0 into the boot sector's page.
     sta BufferPointer
     sta Sector
@@ -316,7 +316,7 @@ Seek:
     lda #>BootSector
     sta BufferPointer + 1
     ; Falls into ReadSector.
-.endif
+    .endif
 .endproc
 
 ;; Reads sector <Sector> into the page at <BufferPointer>, checking for 16 sectors that it is on track `Track`.
@@ -335,37 +335,37 @@ Seek:
 ;; <SlotTimes16>. While the sector count in <BootSector>'s first byte is not reached, it reads the next sector itself.
 ;; In: X = <SlotTimes16>
 .proc ReadSector
-.if SECTORS = 16
-.assert * = $C65C, "DOS 3.3 and ProDOS call the 16-sector ROM's sector reader at $Cn5C."
-.endif
+    .if SECTORS = 16
+    .assert * = $C65C, "DOS 3.3 and ProDOS call the 16-sector ROM's sector reader at $Cn5C."
+    .endif
     clc
 
-;; Saves the carry, which says which field is wanted.
-NextField:
+    ;; Saves the carry, which says which field is wanted.
+    NextField:
     php
 
     ; A nibble is complete once its top bit is 1: the loops on DataLatch wait for each one.
 
-;; Waits for a D5.
-WaitD5:
+    ;; Waits for a D5.
+    WaitD5:
     lda DataLatch,x
     bpl WaitD5
 
-;; Checks for the D5 that starts a prologue.
-CheckD5:
+    ;; Checks for the D5 that starts a prologue.
+    CheckD5:
     eor #PROLOGUE_FIRST
     bne WaitD5
 
-;; Waits for the AA after it.
-WaitAA:
+    ;; Waits for the AA after it.
+    WaitAA:
     lda DataLatch,x
     bpl WaitAA
     cmp #PROLOGUE_SECOND
     bne CheckD5                     ; not D5 AA; but this nibble may be the D5 of one
     nop                             ; timing: the next nibble is not ready yet
 
-;; Waits for the mark that says which field this is.
-WaitMark:
+    ;; Waits for the mark that says which field this is.
+    WaitMark:
     lda DataLatch,x
     bpl WaitMark
     cmp #ADDRESS_MARK
@@ -376,62 +376,62 @@ WaitMark:
     beq DataField
     bne ReadSector
 
-;; The address field holds the volume, track, sector and a checksum, each a byte in two 4-and-4 nibbles: the
-;; first holds the byte's odd bits, the second its even bits, each with the other bits set. The ROM reads the
-;; first three and checks the sector, left in A, and for 16 sectors the track, left in `FoundTrack`; the
-;; 13-sector ROM checks only the sector.
-AddressField:
+    ;; The address field holds the volume, track, sector and a checksum, each a byte in two 4-and-4 nibbles: the
+    ;; first holds the byte's odd bits, the second its even bits, each with the other bits set. The ROM reads the
+    ;; first three and checks the sector, left in A, and for 16 sectors the track, left in `FoundTrack`; the
+    ;; 13-sector ROM checks only the sector.
+    AddressField:
     ldy #$03
-.if SECTORS = 13
+    .if SECTORS = 13
     sty PassCount                   ; also the passes PostNibble makes
-.else
+    .else
 
-;; Keeps the byte just read, so that the track is left in <FoundTrack>.
-NextFieldByte:
+    ;; Keeps the byte just read, so that the track is left in <FoundTrack>.
+    NextFieldByte:
     sta FoundTrack
-.endif
+    .endif
 
-;; Waits for a byte's first nibble, its odd bits.
-WaitOdd:
+    ;; Waits for a byte's first nibble, its odd bits.
+    WaitOdd:
     lda DataLatch,x
     bpl WaitOdd
     rol a
     sta Scratch
 
-;; Waits for its second nibble, its even bits, and combines them.
-WaitEven:
+    ;; Waits for its second nibble, its even bits, and combines them.
+    WaitEven:
     lda DataLatch,x
     bpl WaitEven
     and Scratch
     dey
-.if SECTORS = 13
+    .if SECTORS = 13
     bne WaitOdd
-.else
+    .else
     bne NextFieldByte
-.endif
+    .endif
     plp
     cmp Sector
     bne ReadSector
-.if SECTORS = 16
+    .if SECTORS = 16
     lda FoundTrack
     cmp Track
     bne ReadSector
-.endif
+    .endif
     bcs NextField                   ; always: CMP set the carry, so the data field is next
 
-;; The data field: <LOW_BITS_SIZE> nibbles of low bits into <LowBits>, backwards, then 256 of the bytes' top bits
-;; (six for 16 sectors, five for 13) into the buffer, then a checksum nibble. Each nibble on the disk is its value
-;; exclusive-ored with the value before, so A, exclusive-ored with each decoded nibble in turn, runs as the values
-;; themselves.
-DataField:
+    ;; The data field: <LOW_BITS_SIZE> nibbles of low bits into <LowBits>, backwards, then 256 of the bytes' top bits
+    ;; (six for 16 sectors, five for 13) into the buffer, then a checksum nibble. Each nibble on the disk is its value
+    ;; exclusive-ored with the value before, so A, exclusive-ored with each decoded nibble in turn, runs as the values
+    ;; themselves.
+    DataField:
     ldy #LOW_BITS_SIZE
 
-;; Keeps the count of low-bits values left.
-LowBitsLoop:
+    ;; Keeps the count of low-bits values left.
+    LowBitsLoop:
     sty Scratch
 
-;; Waits for the next low-bits nibble.
-WaitLow:
+    ;; Waits for the next low-bits nibble.
+    WaitLow:
     ldy DataLatch,x
     bpl WaitLow
     eor ReadTranslate,y
@@ -440,12 +440,12 @@ WaitLow:
     sta LowBits,y
     bne LowBitsLoop
 
-;; Keeps the index of the next byte.
-HighBitsLoop:
+    ;; Keeps the index of the next byte.
+    HighBitsLoop:
     sty Scratch
 
-;; Waits for the next high-bits nibble.
-WaitHigh:
+    ;; Waits for the next high-bits nibble.
+    WaitHigh:
     ldy DataLatch,x
     bpl WaitHigh
     eor ReadTranslate,y
@@ -454,30 +454,30 @@ WaitHigh:
     iny
     bne HighBitsLoop
 
-;; The checksum nibble brings the running value to zero; any other value reads the sector again.
-WaitChecksum:
+    ;; The checksum nibble brings the running value to zero; any other value reads the sector again.
+    WaitChecksum:
     ldy DataLatch,x
     bpl WaitChecksum
     eor ReadTranslate,y
-.if SECTORS = 13
+    .if SECTORS = 13
     bne ReadSector
     rts                             ; with A = 0: to PostNibble on the boot's read, or the caller
-.else
+    .else
 
-;; Reads the sector again after a bad checksum, or reads the next one.
-ReadNext:
+    ;; Reads the sector again after a bad checksum, or reads the next one.
+    ReadNext:
     bne ReadSector
 
     ; Puts each byte's two low bits back, from LowBits: byte n takes them from LowBits + 85 - (n mod 86), shifting
     ; them out low bit first, so they arrive in the byte swapped back into order.
     ldy #$00
 
-;; Starts again at the last of the low-bits values.
-RestartLowBits:
+    ;; Starts again at the last of the low-bits values.
+    RestartLowBits:
     ldx #LOW_BITS_SIZE
 
-;; Puts the next byte's two low bits back.
-NextLowBits:
+    ;; Puts the next byte's two low bits back.
+    NextLowBits:
     dex
     bmi RestartLowBits
     lda (BufferPointer),y
@@ -500,7 +500,7 @@ NextLowBits:
     jmp BootSector + 1
 
     .byte $00, $00, $00, $00, $00   ; unused; the last, $CnFF = $00, says 16 sectors
-.endif
+    .endif
 .endproc
 .if SECTORS = 13
 
@@ -516,12 +516,12 @@ NextLowBits:
 .proc PostNibble
     tay
 
-;; Starts a pass.
-NextPass:
+    ;; Starts a pass.
+    NextPass:
     ldx #$00
 
-;; Rebuilds the next byte.
-NextByte:
+    ;; Rebuilds the next byte.
+    NextByte:
     lda LowBits,y
     lsr a
     rol SpareBit0,x
@@ -546,8 +546,8 @@ NextByte:
     bne Failed
     jmp BootSector + 1
 
-;; Prints ERR: the sector was not written for this ROM.
-Failed:
+    ;; Prints ERR: the sector was not written for this ROM.
+    Failed:
     jmp PrintError
 
     .byte $FF                       ; $CnFF = $FF says 13 sectors

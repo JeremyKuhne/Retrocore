@@ -4,7 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -73,7 +73,8 @@ public class Trs80Model2Tests
 
     /// <summary>
     ///  The boot ROM's program shows READY, takes the clock's NMI 30 times a second and each key through the CTC in
-    ///  mode 2, the daisy chain releasing the CTC at each RETI.
+    ///  mode 2, the daisy chain releasing the CTC at each RETI. The keyboard's first code is the <c>$FF</c> it sends at
+    ///  power-on.
     /// </summary>
     [TestMethod]
     public void TestRomTakesKeysAndTheClock()
@@ -91,9 +92,41 @@ public class Trs80Model2Tests
         machine.Bus.Keyboard.Type((byte)'B');
         machine.Bus.Keyboard.Type(0x1E);
         machine.Run(Trs80Model2Timing.ClockHertz / 10);
-        machine.Bus.Peek(0x4002).Should().Be(3);
+        machine.Bus.Peek(0x4002).Should().Be(4, "the keyboard's $FF at power-on and the three typed");
         machine.Bus.Peek(0x4000).Should().Be(0x1E);
         machine.Bus.Keyboard.IsTyping.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The clock's interrupt is a latch that every other vertical sync sets and reading <c>$FE</c> clears, and port
+    ///  <c>$FF</c>'s bit 5 only gates it onto the NMI line (the Model II Technical Reference Manual, the RTC and NMIRQ*
+    ///  logic: "The 60/30 Hz RTC signal clocks a high into the output of U16 pin 9 to generate an RTC interrupt (RTC
+    ///  INT) signal which is ANDed with ENABLE RTC INT"). So enabling the clock again after an acknowledged tick does
+    ///  not interrupt a second time, and a tick that came while it was disabled interrupts when it is enabled.
+    ///  Previously, each enable interrupted while the divided sync was high, and TRSDOS 2.0a's clock gained two seconds
+    ///  as it started.
+    /// </summary>
+    [TestMethod]
+    public void ClockLatchesEachTick()
+    {
+        Trs80Model2Bus bus = Create(new()).Bus;
+        bus.Out(0xFF, 0x20);
+        int ticks = 0;
+        while (!bus.NmiRequested && ticks++ < 3 * Trs80Model2Timing.CyclesPerFrame) { bus.Tick(); }
+        bus.NmiRequested.Should().BeTrue("the clock ticks every other frame");
+
+        bus.In(0xFE);
+        bus.NmiRequested.Should().BeFalse("reading $FE clears the latch");
+        bus.Out(0xFF, 0x00);
+        bus.Out(0xFF, 0x20);
+        bus.NmiRequested.Should().BeFalse("the tick was acknowledged");
+
+        // Three vertical syncs: the second ticks, and the third leaves the divided sync low.
+        bus.Out(0xFF, 0x00);
+        for (int i = 0; i < 3 * Trs80Model2Timing.CyclesPerFrame; i++) { bus.Tick(); }
+        bus.NmiRequested.Should().BeFalse("the clock's interrupt is disabled");
+        bus.Out(0xFF, 0x20);
+        bus.NmiRequested.Should().BeTrue("the tick that came while it was disabled is latched");
     }
 
     /// <summary>
@@ -131,7 +164,7 @@ public class Trs80Model2Tests
         {
             ushort pc = machine.Processor.Registers.PC;
             ProcessorExecutionResult result = machine.StepInstruction();
-            result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            result.Stop.Should().Be(StepStop.InstructionRetired);
             ((int)result.Cycles).Should().Be(cycles, $"the instruction at ${pc:X4}");
         }
 
@@ -176,7 +209,7 @@ public class Trs80Model2Tests
         bus.Out(0xF9, 0);
         bus.Read(0x0000).Should().Be(0x55, "the RAM under the ROM");
 
-        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.Unmapped, "no bank is selected at reset");
+        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.None, "no bank is selected at reset");
         bus.Out(0xFF, 0x01);
         bus.Write(0x8000, 0x11);
         bus.Out(0xFF, 0x02);
@@ -186,7 +219,7 @@ public class Trs80Model2Tests
         bus.Out(0xFF, 0x03);
         bus.Read(0x8000).Should().Be(0x00, "bank 3 is the last 32K of 128K");
         bus.Out(0xFF, 0x04);
-        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.Unmapped, "bank 4 is beyond 128K");
+        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.None, "bank 4 is beyond 128K");
         bus.Out(0xFF, 0x81);
         bus.Area(0xF800).Should().Be(Trs80Model2MemoryArea.Video);
         bus.Area(0xF7FF).Should().Be(Trs80Model2MemoryArea.Ram);
@@ -317,6 +350,60 @@ public class Trs80Model2Tests
         disk.Sides.Should().Be(2);
         disk.Format(2, 1, [new FloppySector(2, 1, 2, new byte[256], doubleDensity: true)]);
         disk.Sides.Should().Be(2, "reformatting a track on side 1 keeps it");
+    }
+
+    /// <summary>
+    ///  The PIO's port A shows, in bit 2, that the selected drive's door has opened since the drive was last selected,
+    ///  as the Technical Reference Manual's Table 7 gives it: a drive latches it as a disk goes in or comes out, shows
+    ///  it while selected, and clears it as it is deselected with a disk in, as Shugart's drives reset their disk
+    ///  change line. Writing the select again for the same drive is no deselect, as TRSDOS 1.2 does before each
+    ///  access.
+    /// </summary>
+    [TestMethod]
+    public void PortAShowsADiskChange()
+    {
+        Trs80Model2Machine machine = Create(new());
+        Trs80Model2Bus bus = machine.Bus;
+        const byte SelectDrive0 = 0xCE;
+        const byte SelectDrive1 = 0xCD;
+        const byte SelectNone = 0xCF;
+
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "no door has opened");
+        machine.Drives[1].Eject();
+        bus.Out(0xEF, SelectDrive1);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "ejecting from an empty drive opens no door");
+
+        machine.Drives[0].Insert(new FloppyDisk(), "first", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0, "drive 0 is not selected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "a disk went into drive 0 while it was deselected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "selecting the same drive again does not deselect it");
+        bus.Out(0xEF, SelectNone);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "no drive is selected");
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0, "deselecting drive 0 with its disk in cleared it");
+
+        machine.Drives[0].Insert(new FloppyDisk(), "second", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "the disk was swapped since drive 0 was last selected");
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0);
+
+        machine.Drives[0].Eject();
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "a drive deselected with its door open keeps the latch");
+        machine.Drives[0].Insert(new FloppyDisk(), "third", "IMD");
+        bus.Out(0xEF, SelectDrive1);
+        bus.Out(0xEF, SelectDrive0);
+        (bus.In(0xE0) & 0x04).Should().Be(0);
+
+        machine.Drives[1].Insert(new FloppyDisk(), "fourth", "IMD");
+        (bus.In(0xE0) & 0x04).Should().Be(0, "only the selected drive's latch is read");
+        bus.Out(0xEF, SelectDrive1);
+        (bus.In(0xE0) & 0x04).Should().Be(0x04, "drive 1 keeps its own latch");
     }
 
     /// <summary>
@@ -480,6 +567,28 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  The 6845 reads back R12-R17 as the HD6845S does, and keeps only the bits each register has: R12's six, and
+    ///  none of the light pen's, which only a strobe latches.
+    /// </summary>
+    [TestMethod]
+    public void CrtcReadsBackAsTheHd6845S()
+    {
+        Trs80Model2Bus bus = Create(new()).Bus;
+        foreach ((int register, byte written, byte read) in new (int, byte, byte)[]
+        {
+            (1, 80, 0), (9, 9, 0), (12, 0xFF, 0x3F), (13, 0x5A, 0x5A), (14, 0xC1, 0x01), (15, 0x77, 0x77),
+            (16, 0x12, 0x00), (17, 0x34, 0x00)
+        })
+        {
+            bus.Out(0xFC, (byte)register);
+            bus.Out(0xFD, written);
+            bus.In(0xFD).Should().Be(read, "R{0} written ${1:X2}", register, written);
+        }
+
+        bus.Video.StartAddress.Should().Be(0x3F5A);
+    }
+
+    /// <summary>
     ///  The 6845's registers set the picture: rows, scanlines, the start address and the cursor.
     /// </summary>
     [TestMethod]
@@ -600,7 +709,11 @@ public class Trs80Model2Tests
             new Trs80Model2Configuration(),
             new Trs80Model2Roms(result.Sections[0].Bytes.Span, new byte[Trs80Model2Roms.CharacterGeneratorSize]));
 
-        machine.Run(Trs80Model2Timing.ClockHertz / 20);
+        // The keyboard's $FF at power-on runs the handler through first.
+        for (int step = 0; step < 100_000 && machine.Bus.Peek(0x4004) == 0; step++) { machine.Run(10); }
+        machine.Bus.Peek(0x4004).Should().Be(1, "the power-on code's handler finished");
+        machine.Bus.Write(0x4003, 0);
+        machine.Bus.Write(0x4004, 0);
         machine.Bus.Keyboard.Type((byte)'A');
         for (int step = 0; step < 100_000 && machine.Bus.Peek(0x4003) == 0; step++) { machine.Run(10); }
         machine.Bus.Peek(0x4003).Should().Be(1, "the key's handler started");

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
+using Retrocore.Hosting;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -20,7 +22,7 @@ internal sealed partial class DebugSession
 
     // Every breakpoint by its group and key, so setting a group again keeps the ids and hits of those that stay.
     private readonly Dictionary<string, BreakpointState> _states = [];
-    private readonly Dictionary<ushort, List<BreakpointSite>> _breakpoints = [];
+    private readonly Dictionary<uint, List<BreakpointSite>> _breakpoints = [];
 
     // Scanline breakpoints, each at a beam position as a cycle within the video frame.
     private readonly List<(int Position, BreakpointState State)> _beamBreakpoints = [];
@@ -37,12 +39,18 @@ internal sealed partial class DebugSession
     private int _logged;
     private int _dropped;
 
-    // Data breakpoints the current instruction has hit, checked when it finishes.
+    // Data breakpoints the machine CPU's current instruction has hit, checked when it finishes, on its thread. The
+    // 6502's cycles beside a SoftCard's Z80 count here too.
     private readonly List<(BreakpointState Breakpoint, string Description)> _dataHits = [];
 
-    // The data breakpoints the 6502 hit while it ran beside a Z80 finishing its instruction: they belong to the 6502's
-    // instruction, so they wait for it to end on the 6502's own view.
-    private readonly List<(BreakpointState Breakpoint, string Description)> _hostDataHits = [];
+    // Data breakpoints the SoftCard Z80's current instruction has hit, checked when it finishes, on its thread: in
+    // either CPU's steps, as it finishes beside the 6502 after giving the bus back. They are dropped if that
+    // instruction is abandoned, by a reset that starts the Z80 from zero or the card's replacement, so they are kept
+    // with the card's view, its count of finished instructions and its restarts when the first was hit.
+    private readonly List<(BreakpointState Breakpoint, string Description)> _coprocessorDataHits = [];
+    private SoftCardDebugTarget? _coprocessorHitsOf;
+    private ulong _coprocessorHitsAfter;
+    private int _coprocessorHitsRestarts;
     private JsonObject? _functionRequest;
     private JsonObject? _instructionRequest;
     private JsonObject? _dataRequest;
@@ -73,11 +81,15 @@ internal sealed partial class DebugSession
     ///  On the Model III family, whether the launched machine has a BASIC thread: the Model III's and Model 4's BASIC
     ///  does when its ROM is one the SDK's source builds; the 4P's boot ROM has none.
     /// </param>
+    /// <param name="cpu">
+    ///  On the Model 400, the launched machine's CPU, whose break instruction the filter stops at.
+    /// </param>
     /// <returns>The filters.</returns>
     internal static (string Filter, string Label, string Description, bool Default)[] ExceptionFilters(
         string? machine,
         bool contracts = true,
-        bool basic = true)
+        bool basic = true,
+        string? cpu = null)
     {
         (string, string, string, bool) reset = (
             MachineResetFilter,
@@ -103,6 +115,12 @@ internal sealed partial class DebugSession
             BrkFilter,
             "BRK instructions",
             "Stops before a 6502 BRK runs that is not an SOS call, and at SOS's debug call, BRK $FE.",
+            true);
+
+        (string, string, string, bool) swi = (
+            BrkFilter,
+            "SWI instructions",
+            "Stops before a 6800 SWI runs.",
             true);
 
         (string, string, string, bool) scanline = (
@@ -139,14 +157,29 @@ internal sealed partial class DebugSession
             // A BRK on the VIC-20 goes to the kernal's BRK handler, which warm starts BASIC.
             DebugMachines.Vic20 => [reset, brk, .. checks, .. BasicFilters],
 
+            // And on the 64, the same.
+            DebugMachines.C64 => [reset, brk, .. checks, .. BasicFilters],
+
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],
 
             // The Altair has no ROM, BASIC or break instruction to stop in.
             DebugMachines.Altair => [reset, .. checks],
 
+            // The Model 400's monitors have no BASIC; its 6502 breaks with BRK and its 6800 with SWI.
+            DebugMachines.Osi400 => cpu == M6800Isa.Name ? [reset, swi, .. checks] : [reset, brk, .. checks],
+
             // BASIC and the MOS raise their errors with BRK.
             DebugMachines.Bbc => [reset, bbcBrk, .. checks, .. BasicFilters],
+
+            // The ColecoVision has no BASIC, and the Z80 no break instruction.
+            DebugMachines.ColecoVision => [reset, .. checks],
+
+            // Nor has the Adam, whose ROMs have no source to stop in yet.
+            DebugMachines.Adam => [reset, .. checks],
+
+            // The Lisa has no BASIC; its ROMs have no source to stop in.
+            DebugMachines.Lisa => [reset, .. checks],
 
             // The Atari has no beam position to stop at yet.
             DebugMachines.Atari => [reset, brk, .. checks, .. BasicFilters],
@@ -275,7 +308,7 @@ internal sealed partial class DebugSession
         _basicSites.Clear();
         _watches.Clear();
         _dataHits.Clear();
-        _hostDataHits.Clear();
+        _coprocessorDataHits.Clear();
         foreach (JsonObject request in _requested.Values.ToArray())
         {
             Breakpoints(request);
@@ -315,18 +348,33 @@ internal sealed partial class DebugSession
             state.Line = new(path, line);
             state.Location = $"{Path.GetFileName(path)}:{line}";
             int count = 0;
+            bool outside = false;
 
-            // A breakpoint belongs to each module that has code on the line, and stops only where that module applies.
+            // A breakpoint belongs to each module that has code on the line, and stops only where that module applies;
+            // code assembled for addresses the CPU doesn't have can never run.
             foreach (IDebugModule module in _debug.Modules)
             {
-                foreach (ushort address in module.Entries(path, line))
+                foreach (uint address in module.Entries(path, line))
                 {
+                    if (_target is not null && address > AddressMask(bank: null))
+                    {
+                        outside = true;
+                        continue;
+                    }
+
                     AddSite(address, new(module, state.Line, state));
                     count++;
                 }
             }
 
-            if (count == 0) { state.Problem ??= "No executable debug span on this line."; }
+            if (count == 0)
+            {
+                // Only a launched machine's CPU skips code outside its addresses.
+                state.Problem ??= outside
+                    ? $"The line's code is outside the CPU's addresses, $0-${AddressMask(bank: null):X}."
+                    : "No executable debug span on this line.";
+            }
+
             state.Response = new JsonObject
             {
                 ["id"] = state.Id,
@@ -380,7 +428,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            ushort? address = null;
+            uint? address = null;
             DebugMemoryBank? bank = null;
             if (_target is null)
             {
@@ -392,8 +440,8 @@ internal sealed partial class DebugSession
                 try
                 {
                     string rest = ExpressionEvaluator.SplitBank(Target, name.Trim(), out bank);
-                    address = checked((ushort)new ExpressionEvaluator(Target, _debug, rest, bank: bank).Evaluate());
-                    if (bank is not null && bank.Peek(address.Value) is null)
+                    address = CheckedAddress(new ExpressionEvaluator(Target, _debug, rest, bank: bank).Evaluate(), bank);
+                    if (bank is not null && bank.Peek((ushort)address.Value) is null)
                     {
                         state.Problem = $"{bank.Label} has no byte at ${address:X4}.";
                         address = null;
@@ -408,15 +456,15 @@ internal sealed partial class DebugSession
             if (address is { } value)
             {
                 AddSite(value, new(Module: null, Line: null, state, bank));
-                state.Location = $"{name} ({(bank is null ? "" : $"{bank.Name}:")}${value:X4})";
-                state.Address = value;
+                state.Location = $"{name} ({(bank is null ? "" : $"{bank.Name}:")}${Hex(value)})";
+                state.Address = (int)value;
             }
 
             state.Response = new JsonObject
             {
                 ["id"] = state.Id,
                 ["verified"] = state.Problem is null,
-                ["instructionReference"] = address is { } bound ? $"{SpaceOf(bank)}0x{bound:X4}" : null
+                ["instructionReference"] = address is { } bound ? $"{SpaceOf(bank)}0x{Hex(bound)}" : null
             };
 
             responses.Add(Describe(state, changed: false));
@@ -552,12 +600,16 @@ internal sealed partial class DebugSession
                 kept);
 
             state.Kind = "instruction breakpoint";
-            state.Location = $"{prefix}${address:X4}";
+            state.Location = $"{prefix}${Hex(address)}";
             if (problem is not null)
             {
                 state.Problem ??= problem;
             }
-            else if (address is < 0 or > 0xFFFF)
+            else if (_target is not null && (address < 0 || address > AddressMask(bank)))
+            {
+                state.Problem ??= $"The address is outside the CPU's addresses, $0-${AddressMask(bank):X}.";
+            }
+            else if (_target is null && address is < 0 or > 0xFFFF)
             {
                 state.Problem ??= "The address is outside the CPU's 64K.";
             }
@@ -567,7 +619,7 @@ internal sealed partial class DebugSession
             }
             else
             {
-                AddSite((ushort)address, new(Module: null, Line: null, state, bank));
+                AddSite((uint)address, new(Module: null, Line: null, state, bank));
                 state.Address = (int)address;
             }
 
@@ -575,7 +627,7 @@ internal sealed partial class DebugSession
             {
                 ["id"] = state.Id,
                 ["verified"] = state.Problem is null,
-                ["instructionReference"] = $"{SpaceOf(bank)}0x{address:X4}"
+                ["instructionReference"] = $"{SpaceOf(bank)}0x{Hex(address)}"
             };
 
             responses.Add(Describe(state, changed: false));
@@ -592,10 +644,38 @@ internal sealed partial class DebugSession
         _watches.Clear();
         _basicWatches.Clear();
         _basicWatchValues.Clear();
-        _dataHits.Clear();
-        _hostDataHits.Clear();
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
+        try
+        {
+            AddDataBreakpoints(args, kept, responses);
+        }
+        finally
+        {
+            // An instruction stopped part way keeps the hits of the watches still set and valid, even when the
+            // request fails part way, for when it finishes.
+            _dataHits.RemoveAll(hit => !Watched(hit.Breakpoint));
+            _coprocessorDataHits.RemoveAll(hit => !Watched(hit.Breakpoint));
+        }
+
+        Forget(DataGroup, kept);
+        return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
+    }
+
+    // Whether a data breakpoint is set and valid.
+    private bool Watched(BreakpointState state)
+    {
+        foreach (DataWatch watch in _watches)
+        {
+            if (watch.Breakpoint == state) { return state.Problem is null; }
+        }
+
+        return false;
+    }
+
+    // Sets each requested data breakpoint, with its response.
+    private void AddDataBreakpoints(JsonObject args, HashSet<string> kept, List<JsonObject> responses)
+    {
         foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
         {
             string id = breakpoint.String("dataId") ?? throw new ArgumentException("dataId is required.");
@@ -629,6 +709,16 @@ internal sealed partial class DebugSession
                     // Before launch there is no machine to name the bank; launch sets the breakpoints again.
                     if (_target is not null) { state.Problem ??= $"This machine has no memory bank '{name}'."; }
                 }
+                else if ((port && start > 0xFFFF) || (!port && _target is not null && start > AddressMask(bank)))
+                {
+                    // A start past the ports' or the space's addresses names nothing, as before ids took six digits.
+                    state.Problem ??= $"'{id}' is not a Retrocore data breakpoint.";
+                }
+                else if (!port && _target is not null && AddressMask(bank) > 0xFFFF && start + (long)length > AddressMask(bank) + 1L)
+                {
+                    // A CPU wider than 16 bits, as the Lisa's 68000, refuses bytes past its addresses.
+                    state.Problem ??= $"The bytes watched must be within the CPU's addresses, $0-${AddressMask(bank):X}.";
+                }
                 else if (state.Problem is null)
                 {
                     _watches.Add(new(start, length, port, access != "write", access != "read", state, bank));
@@ -638,9 +728,6 @@ internal sealed partial class DebugSession
             state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
             responses.Add(Describe(state, changed: false));
         }
-
-        Forget(DataGroup, kept);
-        return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
     }
 
     private static string Access(string access) => access switch
@@ -650,10 +737,12 @@ internal sealed partial class DebugSession
         _ => "write"
     };
 
-    private static string Describe(bool port, int start, int length, string? bank = null)
+    private string Describe(bool port, int start, int length, string? bank = null)
     {
         string prefix = port ? "port " : bank is null ? "" : $"{bank}:";
-        string digits = port && start + length <= 0x100 ? "X2" : "X4";
+        // The CPU's own memory takes as many digits as its addresses do, six on the Lisa's 68000.
+        bool wide = !port && bank is null && (_target?.InstructionSet.AddressMask ?? 0xFFFF) > 0xFFFF;
+        string digits = port && start + length <= 0x100 ? "X2" : wide ? "X6" : "X4";
         string first = start.ToString(digits, CultureInfo.InvariantCulture);
         if (length == 1) { return $"{prefix}${first}"; }
         string last = (start + length - 1).ToString(digits, CultureInfo.InvariantCulture);
@@ -666,8 +755,8 @@ internal sealed partial class DebugSession
     /// <remarks>
     ///  <para>
     ///   A memory variable watches its byte, and registers cannot be watched. An expression watches the bytes
-    ///   <c>[address]</c> or <c>[address].w</c> read, the byte at a label, or <c>port N</c>'s I/O port; an address
-    ///   from Add Data Breakpoint at Address watches the bytes it asks for.
+    ///   <c>[address]</c>, <c>[address].w</c> or <c>[address].l</c> read, the byte at a label, or <c>port N</c>'s I/O
+    ///   port; an address from Add Data Breakpoint at Address watches the bytes it asks for.
     ///  </para>
     /// </remarks>
     private JsonObject DataBreakpointInfo(JsonObject args)
@@ -701,9 +790,10 @@ internal sealed partial class DebugSession
             reason = exception.Message;
         }
 
-        if (watch is { } value && (value.Length < 1 || value.Start + value.Length > 0x10000))
+        if (watch is { } value && (value.Length < 1 || value.Start + value.Length > (value.Port ? 0x10000 : AddressMask(value.Bank) + 1L)))
         {
-            reason = "The bytes watched must be within the CPU's 64K.";
+            string within = value.Port || AddressMask(value.Bank) == 0xFFFF ? "the CPU's 64K" : $"the CPU's addresses, $0-${AddressMask(value.Bank):X}";
+            reason = $"The bytes watched must be within {within}.";
             watch = null;
         }
         else if (watch is { Bank: { } bank } banked && Missing(bank, banked.Start, banked.Length) is { } missing)
@@ -754,7 +844,7 @@ internal sealed partial class DebugSession
     private (bool, DebugMemoryBank?, int, int) AddressWatch(string name, int bytes)
     {
         long address = MemoryReference(name, out DebugMemoryBank? bank);
-        return (false, bank, checked((ushort)address), bytes);
+        return (false, bank, (int)CheckedAddress(address, bank), bytes);
     }
 
     // The first address of a range a bank has no byte for, or null when it has them all.
@@ -786,7 +876,7 @@ internal sealed partial class DebugSession
         if (MemoryExpression().Match(name) is { Success: true } memory)
         {
             long address = MemoryReference(memory.Groups[1].Value, out DebugMemoryBank? bank);
-            return (false, bank, checked((ushort)address), memory.Groups[2].Success ? 2 : 1);
+            return (false, bank, (int)CheckedAddress(address, bank), ReadLength(memory));
         }
 
         if (Target.Registers.Value(Target.Frame, name) is not null)
@@ -795,7 +885,7 @@ internal sealed partial class DebugSession
             return null;
         }
 
-        return (false, null, checked((ushort)Evaluate(name)), 1);
+        return (false, null, (int)CheckedAddress(Evaluate(name)), 1);
     }
 
     /// <summary>
@@ -818,7 +908,7 @@ internal sealed partial class DebugSession
                 ["location"] = state.Location,
                 ["path"] = state.Line?.Path,
                 ["line"] = state.Line?.Line,
-                ["address"] = state.Address is { } address ? $"0x{address:X4}" : null,
+                ["address"] = state.Address is { } address ? $"0x{Hex(address)}" : null,
                 ["verified"] = state.Problem is null,
                 ["hits"] = state.Hits,
                 ["condition"] = state.Condition,
@@ -880,7 +970,7 @@ internal sealed partial class DebugSession
         }
     }
 
-    private void AddSite(ushort address, BreakpointSite site)
+    private void AddSite(uint address, BreakpointSite site)
     {
         if (!_breakpoints.TryGetValue(address, out List<BreakpointSite>? sites))
         {
@@ -921,7 +1011,8 @@ internal sealed partial class DebugSession
         }
     }
 
-    private void Stopped(BreakpointStop stop) => Stopped(stop.Reason, stop.Ids, stop.Description, stop.Hidden);
+    private void Stopped(BreakpointStop stop, int? threadId = null) =>
+        Stopped(stop.Reason, stop.Ids, stop.Description, stop.Hidden, threadId: threadId);
 
     /// <summary>
     ///  Finds the breakpoints that stop at an address: each counts a hit where its module applies and its
@@ -929,15 +1020,39 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="pc">The instruction address.</param>
     /// <returns>The stop, or null.</returns>
-    private BreakpointStop? Hit(ushort pc)
+    private BreakpointStop? Hit(uint pc) => Hit(pc, Cpu);
+
+    /// <summary>
+    ///  Finds the breakpoints that stop a CPU at an address, as <see cref="Hit(uint)"/> does for the CPU with the
+    ///  bus: on the SoftCard, the other CPU can finish an instruction beside it.
+    /// </summary>
+    /// <param name="pc">The instruction address.</param>
+    /// <param name="cpu">The CPU at that address, between instructions.</param>
+    /// <returns>The stop, or null.</returns>
+    private BreakpointStop? Hit(uint pc, IDebugTarget cpu)
     {
         List<BreakpointSite> sites = _breakpoints.GetValueOrDefault(pc) ?? s_noSites;
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 
+        // Their conditions and log messages are evaluated on that CPU.
+        IDebugTarget? triggering = _triggering;
+        _triggering = cpu;
+        try
+        {
+            return Hit(pc, cpu, sites);
+        }
+        finally
+        {
+            _triggering = triggering;
+        }
+    }
+
+    // Finds the breakpoints at an address's sites that stop a CPU there.
+    private BreakpointStop? Hit(uint pc, IDebugTarget cpu, List<BreakpointSite> sites)
+    {
         // Breakpoints apply to the CPU running: an address with no bank or module is the machine CPU's, and a
         // coprocessor's are in its bank, such as z80:0x0100, or in its modules. Each is met once at a boundary, so
         // not again where an interrupt taken there returns, or while the CPU idles there.
-        IDebugTarget cpu = Cpu;
         long here = BoundaryToken(cpu, pc);
         bool machineCpu = IsMachineCpu(cpu);
         List<BreakpointState> stops = [];
@@ -994,8 +1109,6 @@ internal sealed partial class DebugSession
 
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
-    private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle) => Watch(hostCycle, ownCycle, _dataHits);
-
     private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle, List<(BreakpointState Breakpoint, string Description)> hits)
     {
         foreach (DataWatch watch in _watches)
@@ -1022,9 +1135,11 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            int address = watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address;
-            string place = Describe(watch.Port, address, length: 1, watch.Bank?.Name);
-            string description = write ? $"Wrote ${cycle.Value:X2} to {place}." : $"Read ${cycle.Value:X2} from {place}.";
+            int address = (int)(watch.Port && watch.Start + watch.Length <= 0x100 ? cycle.Address & 0xFF : cycle.Address);
+            // A word cycle, as a 68000's, names both its bytes and the word.
+            string place = Describe(watch.Port, address, length: cycle.IsWord ? 2 : 1, watch.Bank?.Name);
+            string value = cycle.IsWord ? $"${cycle.Value:X4}" : $"${cycle.Value:X2}";
+            string description = write ? $"Wrote {value} to {place}." : $"Read {value} from {place}.";
             hits.Add((watch.Breakpoint, description));
         }
     }
@@ -1046,12 +1161,16 @@ internal sealed partial class DebugSession
     // owns the stop, though the instruction may have handed the bus to the other CPU.
     private bool DataStop(IDebugTarget cpu)
     {
+        List<(BreakpointState Breakpoint, string Description)> hits =
+            cpu is SoftCardDebugTarget z80 ? CoprocessorHits(z80) : _dataHits;
+
+        if (hits.Count == 0) { return true; }
         List<BreakpointState> stops = [];
         string? description = null;
         _triggering = cpu;
         try
         {
-            foreach ((BreakpointState state, string seen) in _dataHits)
+            foreach ((BreakpointState state, string seen) in hits)
             {
                 if (!Triggers(state, seen, out string? error)) { continue; }
                 stops.Add(state);
@@ -1063,11 +1182,57 @@ internal sealed partial class DebugSession
             _triggering = null;
         }
 
-        _dataHits.Clear();
+        hits.Clear();
         if (stops.Count == 0) { return true; }
         Stopped("data breakpoint", [.. stops.Select(state => state.Id)], description, threadId: ThreadOf(cpu));
         _unchecked = true;
         return false;
+    }
+
+    // Stops for the data breakpoints a CPU's instruction hit, as DataStop does, at once when no CPU has any.
+    private bool HitsStop(IDebugTarget cpu) =>
+        (_dataHits.Count == 0 && _coprocessorDataHits.Count == 0) || DataStop(cpu);
+
+    // Notes the data breakpoints a Z80 T-state hits, in its own addresses or, through the card, the Apple's, for when
+    // its instruction finishes. The count of finished instructions is read after the T-state's boundary has counted,
+    // so a hit on an instruction's last T-state is stamped with the count after it: CoprocessorDataStop waits for the
+    // next instruction to end, and that hit stops instead where the Z80's own Execute returns at the boundary
+    // (instruction && cpu.IsInstructionBoundary). Moving that return, or this read, breaks it.
+    private void WatchCoprocessor(SoftCardDebugTarget z80)
+    {
+        List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(z80);
+        bool first = hits.Count == 0;
+        Watch(z80.LastCycle, z80.Card.Processor.LastCycle, hits);
+        if (!first || hits.Count == 0) { return; }
+        _coprocessorHitsOf = z80;
+        _coprocessorHitsAfter = z80.Instructions;
+        _coprocessorHitsRestarts = z80.Card.Restarts;
+    }
+
+    // The data breakpoints the Z80's current instruction has hit: none once a reset has started it from zero since,
+    // or for another card.
+    private List<(BreakpointState Breakpoint, string Description)> CoprocessorHits(SoftCardDebugTarget z80)
+    {
+        if (!ReferenceEquals(z80, _coprocessorHitsOf) || z80.Card.Restarts != _coprocessorHitsRestarts)
+        {
+            _coprocessorDataHits.Clear();
+        }
+
+        return _coprocessorDataHits;
+    }
+
+    // Stops for the data breakpoints the Z80's instruction hit once it has finished, whichever CPU's steps ran its end;
+    // they are dropped if a reset or the card's replacement abandoned it. Returns false when it stops.
+    private bool CoprocessorDataStop()
+    {
+        if (_coprocessorDataHits.Count == 0) { return true; }
+        if (_target?.Coprocessor is not SoftCardDebugTarget z80)
+        {
+            _coprocessorDataHits.Clear();
+            return true;
+        }
+
+        return CoprocessorHits(z80).Count == 0 || z80.Instructions == _coprocessorHitsAfter || DataStop(z80);
     }
 
     // The CPU a breakpoint's condition and message are evaluated on: the one data breakpoints are being applied for,
@@ -1233,7 +1398,7 @@ internal sealed partial class DebugSession
     private static bool IsEvaluationError(Exception exception) =>
         exception is FormatException or OverflowException or DivideByZeroException or ArgumentException;
 
-    [GeneratedRegex(@"^(?:(?<kind>mem|port)|bank:(?<bank>[a-zA-Z][a-zA-Z0-9]*)):(?<start>[0-9A-F]{1,4}):(?<length>\d{1,5})$")]
+    [GeneratedRegex(@"^(?:(?<kind>mem|port)|bank:(?<bank>[a-zA-Z][a-zA-Z0-9]*)):(?<start>[0-9A-F]{1,6}):(?<length>\d{1,8})$")]
     private static partial Regex DataId();
 
     [GeneratedRegex(@"^port\s+(.+)$", RegexOptions.IgnoreCase)]
@@ -1246,6 +1411,9 @@ internal sealed partial class DebugSession
     [GeneratedRegex(@"^sos(?:\s+(?<call>.+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex SystemCallBreakpoint();
 
-    [GeneratedRegex(@"^\[(.+)\](\.w)?$")]
+    // How many bytes a memory expression reads: a byte, a word for .w or a long for .l.
+    private static int ReadLength(Match read) => read.Groups[2].Value switch { ".w" => 2, ".l" => 4, _ => 1 };
+
+    [GeneratedRegex(@"^\[(.+)\](\.[wl])?$")]
     private static partial Regex MemoryExpression();
 }

@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Apple2;
 ///   writes go through the card.
 ///  </para>
 /// </remarks>
-public sealed class Z80CardBus : IProcessorBus, IIoBus
+public sealed class Z80CardBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     private readonly Z80Card _card;
     private readonly Apple2Bus? _apple2;

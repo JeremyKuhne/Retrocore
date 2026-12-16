@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Apple1;
 
@@ -18,7 +19,7 @@ namespace Retrocore.Machines.Apple1;
 ///   <c>$F000</c>-<c>$FFFF</c>. Everything else reads the high byte of the address.
 ///  </para>
 /// </remarks>
-public sealed class Apple1Bus : IProcessorBus
+public sealed class Apple1Bus : IBus<ushort, byte>
 {
     private const ushort CassetteStart = 0xC000;
     private const ushort CassetteEnd = 0xC200;
@@ -127,7 +128,7 @@ public sealed class Apple1Bus : IProcessorBus
         >= 0xD000 and < 0xE000 when (address & 0x10) != 0 => Apple1MemoryArea.Pia,
         >= CassetteStart and < CassetteStart + 0x100 when Cassette is not null => Apple1MemoryArea.CassetteInterface,
         >= CassetteStart + 0x100 and < CassetteEnd when Cassette is not null => Apple1MemoryArea.CassetteRom,
-        _ => Apple1MemoryArea.Unmapped
+        _ => Apple1MemoryArea.None
     };
 
     /// <summary>
@@ -157,7 +158,6 @@ public sealed class Apple1Bus : IProcessorBus
     {
         Terminal.Tick();
         Keyboard.Tick();
-        Pia.Tick();
         Cassette?.Tick();
     }
 
@@ -174,5 +174,5 @@ public sealed class Apple1Bus : IProcessorBus
     }
 
     // PB7 reads the terminal's busy line; the other port B lines are pulled up.
-    private void UpdateDisplayReady() => Pia.InputB = Terminal.Busy ? (byte)0xFF : (byte)0x7F;
+    private void UpdateDisplayReady() => Pia.PortBInput = Terminal.Busy ? (byte)0xFF : (byte)0x7F;
 }

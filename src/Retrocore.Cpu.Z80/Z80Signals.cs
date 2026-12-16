@@ -33,5 +33,12 @@ public enum Z80Signals : byte
     /// <summary>
     ///  WAIT: a memory or I/O access waits while it is asserted.
     /// </summary>
-    Wait = 8
+    Wait = 8,
+
+    /// <summary>
+    ///  BUSRQ: a bus request, sampled in the last T-state of each machine cycle. The processor then gives up the bus
+    ///  (BUSAK, <see cref="Z80Processor{TBus}.IsBusReleased"/>) and runs no T-states of its own until the
+    ///  request clears, and for one T-state after.
+    /// </summary>
+    BusRequest = 16
 }

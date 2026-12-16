@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -149,7 +151,7 @@ internal sealed class EmulatedApple3PascalSystem
     {
         TimeSpan duration = TimeSpan.FromSeconds(tenths / 10.0);
         if (_readSkip is { } skip) { skip.Run(duration); }
-        else { _machine.Run(duration); }
+        else { _machine.RunFor(duration); }
     }
 
     /// <summary>

@@ -31,6 +31,7 @@ public class MemoryAccessDataTests
     [DataRow("Wdc65C02", 65021)]
     [DataRow("Rockwell65C02", 65022)]
     [DataRow("Z80", 80)]
+    [DataRow("M6800", 6800)]
     [DataRow("M6809", 6809)]
     [DataRow("I8080", 8080)]
     [DataRow("I8085", 8085)]

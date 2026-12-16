@@ -43,7 +43,7 @@
     cmp #1
     bpl HaveIndex
     lda #1                                  ; a relational operator: the first entry
-HaveIndex:
+    HaveIndex:
     asl
     tax
     bit ValueType                           ; a string or a long integer needs more care
@@ -54,16 +54,17 @@ HaveIndex:
     tax
     bcc Dispatch
 
-;; Works out the sign of a real product or quotient, for the operator's routine.
-;; Also: NOTDBLP (BB13)
-NotLongInteger:
+    ;; Works out the sign of a real product or quotient, for the operator's routine.
+    ;; Also: NOTDBLP (BB13)
+    NotLongInteger:
     lda ArgSign
     eor FacSign
     sta ResultSign
 
-;; Calls the operator's routine, with A = the <Fac>'s exponent and zero set for a zero <Fac>, as the routines expect.
-;; Also: RDY2GO (BB13)
-Dispatch:
+    ;; Calls the operator's routine, with A = the <Fac>'s exponent and zero set for a zero <Fac>, as the routines
+    ;; expect.
+    ;; Also: RDY2GO (BB13)
+    Dispatch:
     lda OperatorRoutineTable-2,X
     sta FunctionJump+1
     lda OperatorRoutineTable-1,X
@@ -71,30 +72,30 @@ Dispatch:
     lda FacExponent
     jsr FunctionJump
 
-;; Pulls the operator that ended the operand back off the stack and goes on with the formula at
-;; <EvaluateExpression::WithOperator>.
-;; Also: FRMEV3 (BB13)
-Continue:
+    ;; Pulls the operator that ended the operand back off the stack and goes on with the formula at
+    ;; <EvaluateExpression::WithOperator>.
+    ;; Also: FRMEV3 (BB13)
+    Continue:
     pla
     jmp EvaluateExpression::WithOperator
 
-;; Takes a binary operator on two strings: `+` concatenates them and a relational operator compares them; any other is
-;; a syntax error.
-;; Also: ASTRNG (BB13)
-StringOperands:
+    ;; Takes a binary operator on two strings: `+` concatenates them and a relational operator compares them; any other
+    ;; is a syntax error.
+    ;; Also: ASTRNG (BB13)
+    StringOperands:
     cmp #OPERATOR_LONG_ROUTINES             ; +?
     beq JoinStrings
     cmp #2*OPERATOR_RELATIONAL_ENTRY        ; a relational operator?
     beq NotLongInteger
 
-;; Ends the statement with a syntax error.
-;; Also: EVALER (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: EVALER (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Concatenates the two strings, then goes on with the formula.
-;; Also: PLUSOK (BB13)
-JoinStrings:
+    ;; Concatenates the two strings, then goes on with the formula.
+    ;; Also: PLUSOK (BB13)
+    JoinStrings:
     jsr Strings::Concatenate
     jmp Continue
 .endproc
@@ -119,18 +120,18 @@ JoinStrings:
     jsr GetNextCharacter
     bcs NotDigit
 
-;; Reads a numeric constant: a long integer with <LongInteger::ReadNumber> when <ValueType> is above <VALUE_TYPE_ANY>,
-;; or a real with <Float::ReadNumber>.
-;; Also: ACONSTNT (BB13)
-ReadConstant:
+    ;; Reads a numeric constant: a long integer with <LongInteger::ReadNumber> when <ValueType> is above
+    ;; <VALUE_TYPE_ANY>, or a real with <Float::ReadNumber>.
+    ;; Also: ACONSTNT (BB13)
+    ReadConstant:
     lda ValueType
     cmp #VALUE_TYPE_ANY+1
     bcc ReadReal
     jmp LongInteger::ReadNumber
 
-;; Reads a real constant with <Float::ReadNumber>, ending the statement with a syntax error when it has no digits.
-;; Also: RLBNY (BB13)
-ReadReal:
+    ;; Reads a real constant with <Float::ReadNumber>, ending the statement with a syntax error when it has no digits.
+    ;; Also: RLBNY (BB13)
+    ReadReal:
     lda #VALUE_TYPE_REAL
     sta ValueType
     jsr Float::ReadNumber
@@ -138,10 +139,10 @@ ReadReal:
     bmi Operators::Apply::ToSyntaxError
     rts
 
-;; Takes an operand that does not start with a digit: an escape token, a reserved word, a variable, a period, a plus,
-;; a string literal, a minus or an opening parenthesis.
-;; Also: EVAL1 (BB13)
-NotDigit:
+    ;; Takes an operand that does not start with a digit: an escape token, a reserved word, a variable, a period, a
+    ;; plus, a string literal, a minus or an opening parenthesis.
+    ;; Also: EVAL1 (BB13)
+    NotDigit:
     cmp #TOKEN_ESCAPE                       ; a function, `FN` or `NOT`
     beq EvaluateEscapeToken
     cmp #TOKEN_END                          ; a reserved word
@@ -150,10 +151,10 @@ NotDigit:
     bcc NotVariable
     jmp EvaluateVariable
 
-;; Takes an operand that is not a variable: a constant that starts with a period, a unary plus, which is skipped, a
-;; string literal, or <EvaluateMinusOrParentheses>'s minus and parenthesis.
-;; Also: NOVAR (BB13)
-NotVariable:
+    ;; Takes an operand that is not a variable: a constant that starts with a period, a unary plus, which is skipped, a
+    ;; string literal, or <EvaluateMinusOrParentheses>'s minus and parenthesis.
+    ;; Also: NOVAR (BB13)
+    NotVariable:
     cmp #'.'
     beq ReadConstant
     cmp #'+'
@@ -181,9 +182,9 @@ NotVariable:
     inx                                     ; past the bank's last page: page POINTER_PAGE_FIRST of the next
     ldy #POINTER_PAGE_FIRST
 
-;; Makes the literal at A, Y and bank X a temporary string, then moves <TextPointer> past it.
-;; Also: STRTX2 (BB13)
-HaveAddress:
+    ;; Makes the literal at A, Y and bank X a temporary string, then moves <TextPointer> past it.
+    ;; Also: STRTX2 (BB13)
+    HaveAddress:
     jsr Strings::FromText
     jmp SetTextPointer
 .endproc
@@ -205,15 +206,15 @@ HaveAddress:
     bit ValueType
     bvc Real
     jmp NotLongInteger
-Real:
+    Real:
     lda FacExponent
     beq ReturnOne
     ldy #0
     .byte $2C                               ; BIT absolute skips ReturnOne's LDY
 
-;; Gives 1, for a zero operand, as a real.
-;; Also: RLONE (BB13)
-ReturnOne:
+    ;; Gives 1, for a zero operand, as a real.
+    ;; Also: RLONE (BB13)
+    ReturnOne:
     ldy #1
     jmp ReturnByte
 .endproc
@@ -352,9 +353,9 @@ ReturnOne:
     beq ReturnOne
     jmp LongInteger::SetFacToZero
 
-;; Gives 1 as a long integer, for a zero operand.
-;; Also: ISFALS (BB13)
-ReturnOne:
+    ;; Gives 1 as a long integer, for a zero operand.
+    ;; Also: ISFALS (BB13)
+    ReturnOne:
     jmp LongInteger::SetFacToOne
 .endproc
 
@@ -374,14 +375,14 @@ ReturnOne:
     bvc NegateReal                          ; a real
     jmp LongInteger::NegateFac
 
-;; Negates the real in the <Fac>.
-;; Also: CHGSGN (BB13)
-NegateReal:
+    ;; Negates the real in the <Fac>.
+    ;; Also: CHGSGN (BB13)
+    NegateReal:
     jmp Float::Negate
 
-;; Ends the statement with a syntax error.
-;; Also: SNERR6 (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: SNERR6 (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -427,9 +428,9 @@ ToSyntaxError:
 .proc EvaluateParenthesized
     jsr CheckOpenParenthesis
 
-;; Evaluates a formula and its closing parenthesis.
-;; Also: PARCHK2 (BB13)
-AfterOpen:
+    ;; Evaluates a formula and its closing parenthesis.
+    ;; Also: PARCHK2 (BB13)
+    AfterOpen:
     jsr EvaluateSubexpression
     ; Falls into CheckCloseParenthesis.
 .endproc
@@ -539,14 +540,14 @@ AfterOpen:
     jsr FindVariable::ForExpression
     ldx VariablePointerXByte
 
-;; Takes the value of the variable at A, Y and bank X into the <Fac>, by its type: a long integer's eight bytes, a
-;; real, an integer floated to a real, or, for a string, the pointer to its descriptor.
-;; In: A, Y = the variable's address, X = its bank, <ValueType> and IntegerType = its type
-;; Out: Fac = the value: for a string, the descriptor's address in <FacMantissa3>, <FacMantissa3>+1 and
-;;   <FacMantissa3XByte>
-;; See: <LongInteger::LoadFac>, <Float::LoadFac>, <ReturnSignedWord>
-;; Also: ISVRET2 (BB13)
-AtAddress:
+    ;; Takes the value of the variable at A, Y and bank X into the <Fac>, by its type: a long integer's eight bytes, a
+    ;; real, an integer floated to a real, or, for a string, the pointer to its descriptor.
+    ;; In: A, Y = the variable's address, X = its bank, <ValueType> and IntegerType = its type
+    ;; Out: Fac = the value: for a string, the descriptor's address in <FacMantissa3>, <FacMantissa3>+1 and
+    ;;   <FacMantissa3XByte>
+    ;; See: <LongInteger::LoadFac>, <Float::LoadFac>, <ReturnSignedWord>
+    ;; Also: ISVRET2 (BB13)
+    AtAddress:
     sta FacMantissa3
     sty FacMantissa3+1
     stx FacMantissa3XByte
@@ -557,9 +558,9 @@ AtAddress:
     stx FacExtension
     rts
 
-;; Copies a long integer variable's eight bytes into the <Fac>.
-;; Also: DBLVAR (BB13)
-LongIntegerVariable:
+    ;; Copies a long integer variable's eight bytes into the <Fac>.
+    ;; Also: DBLVAR (BB13)
+    LongIntegerVariable:
     jmp LongInteger::LoadFac
 .endproc
 
@@ -584,9 +585,9 @@ LongIntegerVariable:
     stx TextPointerXByte
     sty TextPointer+1
 
-;; Steps the low byte back.
-;; Also: DECTP1 (BB13)
-SamePage:
+    ;; Steps the low byte back.
+    ;; Also: DECTP1 (BB13)
+    SamePage:
     dec TextPointer
     pla
     tax
@@ -605,10 +606,10 @@ SamePage:
     bit IntegerType
     bpl NotInteger
 
-;; Floats an integer variable, its high byte first, into the <Fac>.
-;; See: <ReturnSignedWord>
-;; Also: GOOO2 (BB13)
-FloatInteger:
+    ;; Floats an integer variable, its high byte first, into the <Fac>.
+    ;; See: <ReturnSignedWord>
+    ;; Also: GOOO2 (BB13)
+    FloatInteger:
     ldy #0
     lda (FacMantissa3),Y
     tax
@@ -618,9 +619,9 @@ FloatInteger:
     txa
     jmp ReturnSignedWord
 
-;; Unpacks a real variable into the <Fac>.
-;; Also: GOOOOO (BB13)
-NotInteger:
+    ;; Unpacks a real variable into the <Fac>.
+    ;; Also: GOOOOO (BB13)
+    NotInteger:
     jmp Float::LoadFac
 .endproc
 
@@ -644,18 +645,18 @@ NotInteger:
     cmp #TOKEN_FN
     bne NotFn
     jmp Functions::Fn
-NotFn:
+    NotFn:
     cmp #TOKEN_NOT
     bne SyntaxError
     jmp Operators::Not
 
-;; Reads the arguments of a function from <FunctionTable> and calls it.
-;;
-;; For `LEFT$`, `RIGHT$`, `MID$` and `INSTR`, the stack holds, from the top: the byte argument, then the descriptor
-;; pointer of each string, low byte, high byte and bank, the last string first. `INSTR`'s byte is 1 when it is left
-;; out.
-;; Also: GOODFUN (BB13)
-Builtin:
+    ;; Reads the arguments of a function from <FunctionTable> and calls it.
+    ;;
+    ;; For `LEFT$`, `RIGHT$`, `MID$` and `INSTR`, the stack holds, from the top: the byte argument, then the descriptor
+    ;; pointer of each string, low byte, high byte and bank, the last string first. `INSTR`'s byte is 1 when it is left
+    ;; out.
+    ;; Also: GOODFUN (BB13)
+    Builtin:
     asl
     pha
     tax
@@ -696,25 +697,25 @@ Builtin:
     ldx #1                                  ; no start: 1
     bne HaveByte                            ; always
 
-;; Moves past the comma before the byte argument.
-;; Also: NORMFUN (BB13)
-SkipComma:
+    ;; Moves past the comma before the byte argument.
+    ;; Also: NORMFUN (BB13)
+    SkipComma:
     jsr GetNextCharacter
 
-;; Reads the byte argument, then calls the function with it on the stack.
-;; Also: NORMFN2 (BB13)
-ReadByteArgument:
+    ;; Reads the byte argument, then calls the function with it on the stack.
+    ;; Also: NORMFN2 (BB13)
+    ReadByteArgument:
     jsr EvaluateByte
-HaveByte:
+    HaveByte:
     pla
     tay
     txa
     pha
     jmp Dispatch
 
-;; Reads a one-argument function's argument in parentheses, of the type the function takes, then calls it.
-;; Also: OKNORM (BB13)
-OneArgument:
+    ;; Reads a one-argument function's argument in parentheses, of the type the function takes, then calls it.
+    ;; Also: OKNORM (BB13)
+    OneArgument:
     cpx #2*TOKEN_LEN-256
     bcc NumericArgument                     ; a number
     cpx #2*TOKEN_CONV-256
@@ -722,25 +723,25 @@ OneArgument:
     lda #VALUE_TYPE_ANY                     ; `CONV` and its kin: any type
     .byte $2C                               ; BIT absolute skips the next LDA
 
-;; Wants a string argument.
-;; Also: ISASTRNG (BB13)
-StringArgument:
+    ;; Wants a string argument.
+    ;; Also: ISASTRNG (BB13)
+    StringArgument:
     lda #VALUE_TYPE_STRING
     .byte $2C                               ; BIT absolute skips the next LDA
 
-;; Wants a numeric argument, then reads the argument.
-;; Also: ISABIN (BB13)
-NumericArgument:
+    ;; Wants a numeric argument, then reads the argument.
+    ;; Also: ISABIN (BB13)
+    NumericArgument:
     lda #VALUE_TYPE_REAL
     sta ValueType
     jsr EvaluateParenthesized::AfterOpen
     pla
     tay
 
-;; Calls the function from <FunctionTable>.
-;; In: Y = the function's token times two
-;; Also: FINGO (BB13)
-Dispatch:
+    ;; Calls the function from <FunctionTable>.
+    ;; In: Y = the function's token times two
+    ;; Also: FINGO (BB13)
+    Dispatch:
     lda FunctionTable-TOKEN_FIRST_FUNCTION-TOKEN_FIRST_FUNCTION+256,Y
     sta FunctionJump+1
     lda FunctionTable-TOKEN_FIRST_FUNCTION-TOKEN_FIRST_FUNCTION+257,Y
@@ -778,15 +779,15 @@ Dispatch:
     lda FacExponent
     bne LoadTrue
 
-;; Gives 0 as a real.
-;; Also: GIVE0 (BB13)
-LoadFalse:
+    ;; Gives 0 as a real.
+    ;; Also: GIVE0 (BB13)
+    LoadFalse:
     ldy #0
     .byte $2C                               ; BIT absolute skips LoadTrue's LDY
 
-;; Gives 1 as a real.
-;; Also: GIVE1 (BB13)
-LoadTrue:
+    ;; Gives 1 as a real.
+    ;; Also: GIVE1 (BB13)
+    LoadTrue:
     ldy #1
     jmp ReturnByte
 .endproc
@@ -809,9 +810,9 @@ LoadTrue:
     tax
     jmp NumberResult
 
-;; Compares two strings.
-;; Also: STRCMP (BB13)
-CompareStrings:
+    ;; Compares two strings.
+    ;; Also: STRCMP (BB13)
+    CompareStrings:
     jsr Strings::ReleaseFac                 ; the right string
     php                                     ; whether its temporary was freed
     sta NewDescriptor                       ; its length
@@ -838,31 +839,31 @@ CompareStrings:
     ldx NewDescriptor                       ; the left is longer: compare the right's length
     lda #$100-1
 
-;; Keeps the result the lengths give, for when the shorter string matches the start of the longer.
-;; Also: STASGN (BB13)
-SetLengthOrder:
+    ;; Keeps the result the lengths give, for when the shorter string matches the start of the longer.
+    ;; Also: STASGN (BB13)
+    SetLengthOrder:
     sta FacSign
     ldy #$FF
     inx
 
-;; Compares the next character, or takes the lengths' result when there are no more.
-;; Also: NXTCMP (BB13)
-NextByte:
+    ;; Compares the next character, or takes the lengths' result when there are no more.
+    ;; Also: NXTCMP (BB13)
+    NextByte:
     iny
     dex
     bne CompareByte
     ldx FacSign
 
-;; Turns a comparison result in X, -1, 0 or 1, into the relation's bit, with the carry set for -1.
-;; Also: QCOMP (BB13)
-NumberResult:
+    ;; Turns a comparison result in X, -1, 0 or 1, into the relation's bit, with the carry set for -1.
+    ;; Also: QCOMP (BB13)
+    NumberResult:
     bmi ApplyMask                           ; the carry is set for -1
     clc
     bcc ApplyMask                           ; always
 
-;; Compares one character of the two strings.
-;; Also: GETCMP (BB13)
-CompareByte:
+    ;; Compares one character of the two strings.
+    ;; Also: GETCMP (BB13)
+    CompareByte:
     lda (ArgMantissa3),Y
     cmp (NewDescriptor+1),Y
     beq NextByte
@@ -870,10 +871,10 @@ CompareByte:
     bcs ApplyMask
     ldx #1                                  ; the left is less
 
-;; Turns the comparison's result into 1 or 0 by the relation in <RelationMask>.
-;; In: X = $FF when the left is greater, 0 when equal, 1 when less, carry = set for $FF
-;; Also: DOCMP (BB13)
-ApplyMask:
+    ;; Turns the comparison's result into 1 or 0 by the relation in <RelationMask>.
+    ;; In: X = $FF when the left is greater, 0 when equal, 1 when less, carry = set for $FF
+    ;; Also: DOCMP (BB13)
+    ApplyMask:
     inx                                     ; -1, 0 and 1 become bits 1, 2 and 4
     txa
     rol
@@ -881,9 +882,9 @@ ApplyMask:
     beq FreeStrings
     lda #1
 
-;; Frees the two strings' space after a string comparison, then floats the result.
-;; Also: GOFLOT (BB13)
-FreeStrings:
+    ;; Frees the two strings' space after a string comparison, then floats the result.
+    ;; Also: GOFLOT (BB13)
+    FreeStrings:
     bit ValueType
     bpl ToFloat                             ; numbers
     sta CollectorStep                       ; the result
@@ -902,8 +903,8 @@ FreeStrings:
     jsr Strings::FreeFacIfReleased
     lda CollectorStep
 
-;; Floats the comparison's result, 1 or 0.
-;; Also: GFLOT1 (BB13)
-ToFloat:
+    ;; Floats the comparison's result, 1 or 0.
+    ;; Also: GFLOT1 (BB13)
+    ToFloat:
     jmp Float::ConvertSignedByte
 .endproc

@@ -10,9 +10,9 @@ Retrocore runs the TRS-80's other Z80 machines beside the [Model I](Trs80ModelI.
 The SDK has native sources for every ROM these machines run with a known good dump, byte-identical to the chips
 (see [ROMs](#roms)), so stepping into a ROM debugs at its source whether built from the SDK or loaded from a matching
 dump. The real ROMs boot to their prompts, and the Model III, 4 and 4P and the Model II boot their DOSes from disk
-images (see [DOSes](#doses)). See [What is not done yet](#what-is-not-done-yet). The Model II's keyboard has its own processor and ROM (MAME's
-`65-1991.z4`), which are not run here: the emulated keyboard queues its codes directly, as its documentation
-is remembered to give them rather than as its ROM sends them ([the Model II](#the-model-ii-12-and-16)).
+images (see [DOSes](#doses)). See [What is not done yet](#what-is-not-done-yet). The Model II's keyboard has its own
+processor and ROM (MAME's `65-1991.z4`), which are not run here: the emulated keyboard follows its ROM's scan a row at
+a time, sending the codes and keeping the timing the ROM gives, REPEAT among them ([the keyboard](#the-keyboard)).
 
 ## The Model III, 4 and 4P
 
@@ -64,7 +64,7 @@ which `INKEY$` then gets.
 **Disks.** The FD1793 is the Model I's controller in WD179x mode: both densities, 179x step rates and record types. A
 drive select with bit 6 set holds the Z80 in WAIT until the controller asks for data or finishes, as Model III DOSes
 use for double density. Either ends the wait until drive select sets it again, so the NMI handler's read of the
-status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK or IMD images
+status after INTRQ, which clears INTRQ, is not held: the ROM's boot reads the boot sector this way. Selecting a drive runs the motors for 3 seconds. Four drives take JV1, JV3, DMK, IMD or Teledisk (TD0) images
 (see [Disk images](#disk-images)).
 
 **Cassette.** Tapes play and record from CAS images through port `$FF`, with the motor on port `$EC` bit 1, at either
@@ -83,15 +83,15 @@ The Model 4P has no cassette port.
 | --- | --- | --- |
 | Boot ROM | `$0000`-`$07FF` | 2K, over RAM until port `$F9` bit 0 is cleared. |
 | RAM | `$0000`-`$7FFF`, and a bank at `$8000` | 32 to 512K in 32K banks: the first always low, and port `$FF` bits 0-3 choose the bank above (0 is none). |
-| Video | `$F800`-`$FFFF` | 2K of video RAM, while port `$FF` bit 7 maps it; an MC6845 at `$FC`-`$FD` shows 80x24 (or 40x24 with bit 4), with bit 7 of a code inverse and the 6845's cursor. Bit 6 blanks it. |
+| Video | `$F800`-`$FFFF` | 2K of video RAM, while port `$FF` bit 7 maps it; a 6845 at `$FC`-`$FD` shows 80x24 (or 40x24 with bit 4), with bit 7 of a code inverse and the 6845's cursor. Bit 6 blanks it. Its registers keep the bits the 6845 keeps, and R12-R17 read back, as on Hitachi's HD6845S rather than Motorola's; R16 and R17, the light pen, read 0, as nothing strobes it. |
 | Keyboard | `$FC` | The keyboard's codes, latched; the latch raises the CTC's channel 3 trigger. |
-| Clock | `$FE` | Each vertical sync toggles it; with `$FF` bit 5 it raises an NMI 30 times a second, which reading `$FE` acknowledges. |
-| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ and a two-sided disk; port B is the printer, the `printer` device. |
+| Clock | `$FE` | Every other vertical sync latches its interrupt, 30 times a second, and reading `$FE` clears the latch; `$FF` bit 5 only gates the latch onto the NMI line, so enabling it again does not repeat a tick that was acknowledged, and takes one that came while it was off (the Technical Reference Manual's RTC and NMIRQ* logic). |
+| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ (bit 0), a two-sided disk (bit 1) and a door opened since the drive was last selected (bit 2), each 1 when true, as the Technical Reference Manual's Table 7 gives them. Each drive latches its [disk change](#disk-change) as a disk goes in or comes out, shows it while selected, and clears it as it is deselected with a disk in; port B is the printer, the `printer` device. In bit control mode a port interrupts only when its inputs make its condition go from false to true, as Zilog's [Z80-PIO Technical Manual](https://archive.org/details/Zilog_Z80-PIO_Technical_Manual) (1977, section 5.4) gives it, not when a control word is written while the condition already holds. |
 | FD1791 | `$E4`-`$E7`, drive select `$EF` | 8-inch drives at 360 rpm, both densities. Drive select: bits 0-3 the drive (active low), bit 6 clear side 1, bit 7 double density. |
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
 | SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
 | Hard disk board | `$C0`-`$CF` | Not fitted: the ports read zero, which the boot ROMs that boot from a hard disk take as no board. |
-| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, end-of-block interrupts and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). With status affecting the vector, an end-of-block interrupt's vector has bits 1-2 set to 10, as Zilog's DMA gives them. |
+| DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, transfers, searches and both, end-of-block and match interrupts, and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). A search only reads its source and writes nothing; a search compares each byte with the match byte, ignoring the bits the mask sets, and can stop on a match. With status affecting the vector, an interrupt's vector has bits 1-2 set to its cause, 01 a match and 10 the end of a block, as Zilog's DMA gives them. |
 
 The peripherals interrupt in mode 2 through the Z80 daisy chain, from the CTC through the SIO and DMA to the PIO: the
 requesting device puts its vector on the bus, and holds off the devices after it until its routine returns with
@@ -100,12 +100,106 @@ ignores: an NMI taken before an `ED`-prefixed instruction, whose handler starts 
 `RETI`. The chips' manuals describe their decoding that way, but no trace of the chips confirms it
 ([bus timing](#bus-timing-and-reti)).
 
-The keyboard sends ASCII, with CTRL giving `$01`-`$1A`, BREAK `$03`, BACKSPACE `$08`, TAB `$09`, ENTER `$0D`, ESC
-`$1B`, the arrows `$1C`-`$1F` (left, right, up, down), HOLD `$00`, and F1 and F2 `$01` and `$02`. These follow the
-Model II's documentation as remembered rather than its keyboard's ROM, so they need checking against a real ROM.
-
 The Model 16, 16B and Tandy 6000 add a 68000 board, which is not emulated: they run what a Model II or 12 runs, such as
-TRSDOS-II, and not TRS-XENIX.
+TRSDOS-II, and not TRS-XENIX. The Model 16's TRSDOS-II 4.2 boots here with 512K (`ramKilobytes` 512), not 64K.
+
+### Disk change
+
+Port A's bit 2 is the selected drive's disk change signal (`DSKCHG*` on the drive cable, active low, which the board
+inverts). The [Model II Technical Reference Manual](https://archive.org/details/Model_II_Technical_Reference_Manual_1980_Radio_Shack)'s
+Table 7 says it "indicates that the selected drive has had its door opened since it was last selected". The drive
+keeps it: Shugart's
+[SA800/801](https://archive.org/details/SA800-801_Diskette_Drive_OEM_Manual_1977_Shugart) (section 7.10) and
+[SA850/851](https://archive.org/details/bitsavers_shugartSA8ManualNov80_3348887) (section 7.8) OEM manuals give the
+line true "when Drive Select is activated if while deselected the drive has gone from a Ready to a Not Ready (Door
+Open) condition", reset "on the true to false transition of Drive Select if the drive has gone Ready". So here:
+
+- Putting a disk in a drive or taking it out, from the Drives view, the debugger's media actions or a launch, latches
+  that drive's signal; ejecting from an empty drive does nothing.
+- Port A shows only the selected drive's signal.
+- Selecting another drive, or none, clears the signal of the drive deselected when it has a disk in, as Shugart's
+  drives reset it only "if the drive has gone Ready"; a drive left empty keeps it. Writing the select again for the
+  same drive is no deselect, as on the board's latch.
+
+Two cases follow the Technical Reference Manual's door-opened wording rather than Shugart's rule (a drive going from
+Ready to Not Ready while deselected): a disk swapped while its drive is selected is latched, where a Shugart drive latches
+only while deselected (and a real swap takes long enough for the drive to read not ready meanwhile), and a disk put
+into an empty drive is latched, where a Shugart drive, already not ready, would not latch. Which the Model II's drives
+do is unchecked.
+
+TRSDOS 1.2 reads the bit before each access (its routine at `$0CF5`): set, it restores the drive, reads the disk's
+description from track 0 again, and then deselects every drive (`$4F` to `$EF`), which clears the signal. With a disk
+swapped in drive 1 between two `DIR :1` listings, it restores drive 1 before the second, where with the same disk left
+in it seeks straight to the directory (`Trs80Model2RomTests.NoticesASwappedDisk`). TRSDOS 2.0a and 2.0b restore before
+each listing either way. The boot ROMs never read the bit. Version 5 selects each drive in turn, then none, before it
+boots from drive 0, so a disk put in drive 0 before the boot reads as unchanged by the time the DOS starts; versions 1,
+2 and 3 deselect only after an error, so with them the DOS's first access to drive 0 sees it changed, as for a disk put
+in while the ROM asks for one, and TRSDOS 1.2 reads its description again then.
+
+### The keyboard
+
+The keyboard has its own processor, an Intel 8021 with the ROM `65-1991` (MAME's `65-1991.z4`). It scans twelve rows
+of eight keys and sends each key's code to the main board a bit at a time; the board latches it for port `$FC`.
+`Trs80Model2Keyboard` does what the ROM does without running the 8021: it reads a row at a time, at the cycles the
+ROM's instructions take, and keeps the ROM's state, so the codes and the cycles they latch on match the ROM's, which
+`Trs80Model2KeyboardTests.HeldKeysMatchTheKeyboardRom` checks by running the ROM on an 8021 with its cycles counted.
+MAME does not run the 8021: its `trs80m2kb` device is disabled, and MAME's generic keyboard latches each typed
+character's ASCII directly, so it is no check on the codes.
+
+Keys come two ways. The screen holds the Model II's keys down on the matrix while the host's are, by their place on
+the keyboard (the debugger's `trs80m2/key` request, with a key's name, such as `A`, `ENTER` or `REPEAT`, and whether it
+is down), so the scan finds them as it finds real keys. A key goes up only on the session it went down on: when the
+screen moves to another debug session, or closes, the keys held on the one it leaves are let go there (`releaseAll`),
+and the screen's Repeat button comes up; a screen showing another machine sends no Model II keys. Text pasted, typed
+by the debugger or by a launch's keys arrives as codes, each a key pressed and let go once the program has taken the
+one before, so none is dropped.
+
+The ROM looks a key's code up in one of four tables, at `$200`, `$280`, `$300` and `$380`, by the key's position:
+
+| Held | Table | Letters | Other main keys |
+| --- | --- | --- | --- |
+| Nothing | `$200` | lowercase | their own code: `1`, `-`, `{`, ... |
+| CAPS on | `$280` | uppercase, with bit 7 set | their own code with bit 7 set |
+| SHIFT, or LOCK on | `$300` | uppercase | the shifted code: `!`, `_`, `[`, ... |
+| CTRL | `$380` | `$01`-`$1A` | the shifted code with bit 7 set, but `\|`, `\`, `~` and DEL for 0, 9, 6 and - |
+
+CTRL comes first, then SHIFT or LOCK, then CAPS. The keypad, SPACE, BREAK `$03`, BACKSPACE `$08`, TAB `$09`,
+ENTER `$0D`, ESC `$1B`, the arrows `$1C`-`$1F` (left, right, up, down), HOLD `$00`, and F1 and F2 `$01` and `$02`
+send the same code whatever is held. Each press of CAPS turns it on or off; LOCK stays on until a SHIFT is pressed.
+The brackets' keys send `{` and `}` alone and `[` and `]` with SHIFT. Every code from `$00` to `$7F` has a key but
+`` ` `` (`$60`), which no table holds, so typing it does nothing. TRSDOS 1.2 and 2.0 clear bit 7 of every code they
+read, so to them CAPS gives uppercase letters and the plain digits and punctuation.
+
+The keyboard keeps up to seven codes in an eight-place ring and sends one at the end of each scan of its keys, once the
+program has taken the last; the board latches it about 3 ms later. The 8021's cycle is 10 µs (30 of its clocks, about 3
+MHz from an inductor across its crystal inputs, so not exact), and a scan in which no key changes takes 377 cycles,
+3.77 ms, 85 more every third time it ages its list of the keys just pressed. Sending adds 294 cycles. A program that
+takes each code at once gets one about every 6.7 ms. A key other than a modifier going down puts its code in the
+ring and holds back the send at the end of that scan. A key let go while it is still on the list of the last eight
+pressed is not seen to go up until the list ages it out, a pushed `$FF` every third aging call, so a key pressed again
+less than about 60 to 85 ms after it first went down sends once (longer in about the first 0.2 s after power-on,
+before the list first ages). More than seven codes waiting drops the rest.
+
+Its first scan ends 5.6 ms after power-on and sends `$FF`: the ROM never sets its ring's tail, which its reset fills
+with `$FF` like the rest of its RAM, so the ring reads as holding the `$FF` at its last place. The board latches it
+8.6 ms after power-on. Every version of the boot ROM drops it unread as it waits for the drives (`SETTLE`, reading
+`$FC` while the keyboard has a code), about 0.68 s after power-on, so no DOS sees it: TRSDOS 1.2, 2.0a and 2.0b,
+TRSDOS-II 4.2 and LS-DOS 6.3.1 boot and list their directories as they did without it, TRSDOS and TRSDOS-II still
+write a file, and all of them still match MAME, which sends none, through their directory listings. The reset switch
+here resets the Z80 and its board, not the keyboard, so the keyboard sends it once, at power-on.
+
+The keyboard does not repeat a held key on its own. Holding REPEAT with the last key pressed still down starts the
+8021's timer at `$40`, counting every 32 cycles, and each end of a scan that finds it overflowed (192 counts, 61 ms)
+sends the last code sent again: the first about 61 ms after the key's own, then about every 64 ms. While the latch is
+full the code goes into the ring instead. It is the last code sent, not the key's, so with the latch left full since
+power-on REPEAT sends `$FF`. With REPEAT down and the last key up, the ROM's end of a scan adds its flags to themselves
+where it means to copy them (`ADDC A,R2` at `$00E1` rather than `MOV A,R2`, one bit apart, which a bad dump could
+also explain, though there is no second dump to check), and this keyboard does the same: REPEAT with
+SHIFT turns LOCK on, which stays on until a SHIFT is pressed again; with CAPS on, keys pressed while REPEAT is down
+come from the shifted table; and with CTRL the flag that the last key is down comes on, so the last code repeats with
+no key down, and later with REPEAT alone, until a key is pressed and let go. On the screen, Alt and the Repeat button
+hold REPEAT. `Trs80Model2KeyboardTests` checks the table against the ROM, the codes typed and left out, the timing,
+and held keys, REPEAT among them, against the ROM run on an 8021.
 
 ### Bus timing and RETI
 
@@ -181,7 +275,7 @@ IORQ, data, IEI and IEO lines on such sequences.
 
 ## Disk images
 
-These machines, like the Model I, read four formats, by extension or, for `.dsk`, by contents:
+These machines, like the Model I, read five formats, by extension or, for `.dsk`, by contents:
 
 | Format | Notes |
 | --- | --- |
@@ -189,18 +283,23 @@ These machines, like the Model I, read four formats, by extension or, for `.dsk`
 | JV3 | Sector tables with density, side and record type per sector. |
 | DMK | Raw tracks with their ID marks' offsets, single and double density. |
 | IMD | ImageDisk, the usual format for Model II disks: FM and MFM, compressed, deleted and bad sectors. |
+| TD0 | Teledisk, read only: normal (`TD`) and packed with Teledisk 2's advanced compression (`td`), its comment, raw, pattern and run-length sectors, FM and MFM, deleted and bad sectors. A sector skipped as unused or with no data field is left off its track, and one Teledisk read twice over a turn is kept once. A disk read from one saves as another format, such as IMD. |
 
-A changed disk saves to its image in its own format, or as JV3, DMK or IMD, and on the Model III and 4 as JV1 (`.dsk`,
-`.jv1`) where it fits ([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks,
-gaps and ID offsets, or its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image
-is at 250 kbps, or at 500 kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
+A changed disk saves to its image in its own format, but for a Teledisk image, which is read only. Any disk saves as DMK,
+and as JV3 or IMD, and on the Model III and 4 as JV1 (`.dsk`, `.jv1`), where it fits
+([Devices.md](Devices.md#the-debug-protocol)). A DMK or IMD image keeps its layout: its tracks, gaps and ID offsets, or
+its comment, modes and compression, so an unchanged disk saves byte for byte. A new IMD image is at 250 kbps, or at 500
+kbps, an 8-inch drive's, when a track holds more than a 5¼-inch track does.
 
 ## DOSes
 
 These boot from drive 0, take the date and list their directories, on the SDK's ROMs (`BootsItsDos` in
-`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`). The images are not in the repository: the test reads them from `trs80-disks` in the external data
-folder (`RETROCORE_CACHE`, or `Retrocore` in the user's profile) and is inconclusive without them. They are from the
-Internet Archive.
+`Trs80Model3RomTests`, and for the Model II in `Trs80Model2RomTests`, with LS-DOS 6.3.1's in
+`Trs80Model2Tests.BootsLsDos`). Each writes a file that its image, saved back, boots with and lists (`DosSavesAFile` in
+each). TRSDOS-II 4.2 boots with 512K (`Trs80Model2RomTests.BootsTrsdosII`) and writes a file too; its Teledisk image is
+only read, so the disk saves as IMD (`Trs80Model2RomTests.TrsdosIISavesAFile`). The images are not in the repository:
+the test reads them from `trs80-disks` in the external data folder (`RETROCORE_CACHE`, or `Retrocore` in the user's
+profile) and is inconclusive without them. They are from the Internet Archive.
 
 | Machine | DOS | File | Internet Archive item | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -217,10 +316,40 @@ The item names are the download pages' last path segment, `https://archive.org/d
 The Model II's DOSes are not among those items. They are in MAME's `trs80m2` software list, in the Internet Archive item
 `MAME_0.202_Software_List_ROMs_merged`, as `trs80m2.zip` (SHA-256 `813f8840…`). That holds a zip for each entry, named
 below with the file in it. The fixtures keep them under new names. TRSDOS 1.2, 2.0a and 2.0b boot, take the date and
-time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME at their prompt in MAME 0.264 and
-0.289 (`Trs80Model3OracleTests.Model2DosMatchesMame`). LS-DOS 6.3.1 boots, takes the date and lists its directory
-(`Trs80Model2Tests.BootsLsDos`), but is not yet compared with MAME. TRSDOS-II 4.2 is a Teledisk image, which the media
-library does not read (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+time and list their directories (`Trs80Model2RomTests.BootsItsDos`), and match MAME 0.289 through the listing
+(`Trs80Model3OracleTests.Model2DosMatchesMame`). Each copies a file on its one disk with `COPY HERZ50:0 TO SAVED:0` (on
+2.0 `LPII` in place of `HERZ50`; 2.0 asks for the source and destination disks in turn), and the image saved back boots
+and lists it (`Trs80Model2RomTests.DosSavesAFile`). TRSDOS checks each sector it writes by reading it back through a DMA
+search, with port A at its own code; while the DMA wrote what a search read, that overwrote TRSDOS's seek routine, and
+the copy stopped with `ERROR 128`, where MAME 0.289's, given the same keys by hand, finishes. LS-DOS 6.3.1 boots, takes
+the date and lists its directory (`Trs80Model2Tests.BootsLsDos`), and matches MAME 0.289 through the listing
+(`Trs80Model3OracleTests.Model2LsDosMatchesMame`), which runs it in MAME from an IMD copy. It dumps memory to a new
+file with `DUMP SAVED/CMD (START=X'7000',END=X'70FF',TRA=X'7000')`, and the DMK image saved back keeps its length,
+header and every track's IDAM pointers, and boots and lists it (`Trs80Model2RomTests.DosSavesAFile`); MAME 0.289, given
+the same keys, lists the file the same way (`Model2LsDosMatchesMame`, its second row). TRSDOS-II 4.2 is a Teledisk
+image, which reads whole (`TelediskTests.ReadsTrsdosII`) and boots with 512K, takes the date and time and lists its
+directory (`Trs80Model2RomTests.BootsTrsdosII`). Its `BOOT16` loads the Model 16's 68000 program, `Program Loaded`, and
+then stops with `*** 68000 Memory Fault at Page Address = 00000000 *** Boot ABORTED`, as there is no 68000 board, here
+or in MAME's `trs80m2`; TRSDOS-II carries on to its prompt. It matches MAME 0.289 through its listing, but for the time
+in the heading (`Trs80Model3OracleTests.Model2TrsdosIIMatchesMame`), with MAME reading an IMD copy of the image, as MAME
+refuses the Teledisk image itself ([Comparing with MAME](#comparing-with-mame)). It copies a file on its one disk with
+`COPY BIGBEN:0 TO SAVED:0`, asking for the source and destination disks in turn as TRSDOS 2.0 does; MAME 0.289's does
+the same with the same keys. A Teledisk image is only read, so saving the disk back to it answers `readOnly`; saved as
+IMD, it boots and lists the file (`Trs80Model2RomTests.TrsdosIISavesAFile`). It puts its stack in bank 15, the last 32K
+bank, so with 64K it stops after `Loading`, here and in MAME: here it runs into `$0038` (see the
+[backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2).
+
+Each of the Model III's and 4's DOSes writes a file, `SAVED/CMD`, and the image the disk is saved to boots and lists
+it (`Trs80Model3RomTests.DosSavesAFile`). TRSDOS 1.3, 6.0 and 6.2 and LS-DOS 6.3 dump memory to it, and SMAL-LDOS,
+which has no `DUMP`, copies a file to it. TRSDOS 1.3's `DUMP` takes its addresses as bare hexadecimal,
+`DUMP SAVED/CMD (START=7000,END=70FF,TRA=7000)`. Given TRSDOS 6's `X'7000'` it stops with `ERROR 11`, which its
+manual lists as an illegal command parameter
+([Model III Disk System Owner's Manual](https://archive.org/details/Model_3_Disk_System_Owners_Manual_1980_Tandy_a),
+`DUMP` and the error codes), and writes nothing (`Trs80Model3RomTests.Trsdos13DumpRejectsHexNotation`).
+TRSDOS 1.3's `COPY` from drive 0 to drive 0 copies with one disk, asking for the source and destination disks in turn,
+and finishes once each prompt is answered with ENTER. In MAME 0.289's `trs80m3`, checked by hand, `DUMP` gives the
+same `ERROR 11` and `COPY` asks for the same disks: no test runs TRSDOS 1.3's `COPY`, nor does an oracle test run
+`DUMP` or `COPY`.
 
 TRSDOS's boot code checks the machine before it loads the DOS. One check copies 80 bytes to video RAM with the DMA,
 interrupting at the block's end with status affecting the vector, and waits for the routine at that vector; a vector
@@ -260,8 +389,9 @@ behavior was found by booting each image here, and the comparison with MAME agre
 
 Level II on the Model I reads a letter alone as uppercase and with shift as lowercase, so there a lowercase letter is
 typed with shift. Level I, on the Model III or the Model I, reads shift and a letter as its control code, so there
-every letter is typed as its key alone and comes out in uppercase, and ` has no key. The Model II types ASCII, with the
-codes its documentation is remembered to give ([the Model II](#the-model-ii-12-and-16)).
+every letter is typed as its key alone and comes out in uppercase, and ` has no key. The Model II types the codes as
+written, those its keyboard sends: every ASCII code but `` ` ``, and the codes with bit 7 set that CAPS and CTRL give
+([the keyboard](#the-keyboard)).
 
 ## ROMs
 
@@ -290,18 +420,24 @@ launch runs a `.level1.bas` file. Neither ROM reads the other's tapes; a tape re
 console and the Drives view say so, as on the [Model I](Trs80ModelI.md#the-machine). The Model 4 has only the Model III
 ROM, so its warning for a Level I tape names the machines that play one.
 
-Dumps are under MAME's names, in `romDirectory` (or `RETROCORE_TRS80_ROMS`), or its `trs80m3`, `trs80m4`,
-`trs80m4p`, `trs80m2` or `trs80m16` folder:
+The ROMs are MAME's dumps or the SDK's build of the same chips, by the [Model I's rule](Trs80ModelI.md#roms):
+`roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, else `RETROCORE_TRS80_ROMS`, else the cache's
+`trs80-roms\extract`. The SDK's builds are byte-identical to the Model III's revision C ROM, the Model 4's, the 4P's,
+`u54.u11` and the character generators. The dumps are under MAME's names, in the folder or its `trs80m3`,
+`trs80m4`, `trs80m4p`, `trs80m2` or `trs80m16` folder:
 
 | Machine | System ROM | Character generator |
 | --- | --- | --- |
 | Model III | `8041364.u104`, `8040332.u105` and `8040316c.u106` (or `8040316b.u106`), or one 14K `trs80m3.rom`; Level I's is `8040032.u104` | `8044316a.u36` |
-| Model 4 | `trs80m4.rom`, or the Model III's | `8044316a.u36` |
+| Model 4 | `trs80m4.rom`, or the Model III's in a folder `romDirectory` or `RETROCORE_TRS80_ROMS` names | `8044316a.u36` |
 | Model 4P | `8075332.u69` | `8049007.u103` |
 | Model II, 12, 16 | The newest of `u54.u11`, `cpu_fc86.u11`, `cpu_2119.u11`, `cpu_11be.u11`, `8047316.u11` and `8043216.u11`, or the one `bootRom` names | `8043316.u9` |
 
-A launch with a ROM directory that lacks a system ROM fails and names the file it is missing; a character generator
-missing from it is built from its source.
+A launch with a ROM directory, or `RETROCORE_TRS80_ROMS`, that lacks the machine's system ROM, or holds a part or a
+character generator of the wrong size, fails and names the file. Under `auto` the cache's folder in that state gives
+the SDK's build instead, so one folder can hold some machines' sets and not others; it serves a Model 4 only its own
+`trs80m4.rom`, as the Model III's parts are not the Model 4's ROM. A character generator missing from the dumps'
+folder is built from its source. `bootRom` names a dump, so it needs the dumps.
 
 ## Debugging
 
@@ -316,12 +452,11 @@ The machines are in the Run and Debug dropdown and **Retrocore: Start Machine…
     "name": "Model 4: TRSDOS 6",
     "machine": "trs80-model3",
     "model": "4",
-    "romDirectory": "${env:RETROCORE_TRS80_ROMS}",
     "disks": ["${workspaceFolder}/disks/trsdos6.dsk"]
 }
 ```
 
-The options are `romDirectory`, `sdkRoms`, `rom` (Model III: `level2`, the default, or `level1`), `ramKilobytes`, `disks`, `diskController` (the Model III family's; on when disks are
+The options are `roms`, `romDirectory`, `sdkRoms`, `rom` (Model III: `level2`, the default, or `level1`), `ramKilobytes`, `disks`, `diskController` (the Model III family's; on when disks are
 given), `cassette` and `fastCassette` (Model III and 4), `fastDisk` (Model II: flat out while the controller works),
 `bootRom` (Model II), `bootSeconds`, `screen` and `speed`. A `source` or `program` loads at `$7000`.
 
@@ -330,8 +465,11 @@ view, as the Model I's is ([Debugging](Trs80ModelI.md#debugging)): changed while
 48 KB under either ROM) stay, and Level I takes out the disks and the disk controller; while it runs, the ROM row
 starts the machine again with the other ROM, after asking.
 
-The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR), and ASCII on the
-Model II (Esc is BREAK, the arrows `$1C`-`$1F`), with buttons for BREAK, HOLD, F1 and F2. **Machine reset** stops at
+The display panel types the Model I's keys on the Model III family (Esc is BREAK, Home is CLEAR). On the Model II it
+holds the keys down on the keyboard's matrix while the host's keys are down, by their place on the keyboard (Esc is
+BREAK, Caps Lock is CAPS, and Alt or the Repeat button is REPEAT), types the character of a key with no place there,
+and, while the Ctrl button is latched, the next key's character as a control character; it has buttons for BREAK,
+HOLD, F1 and F2 ([the keyboard](#the-keyboard)). **Machine reset** stops at
 `$0066` on the Model III family, whose reset button raises the NMI, and at `$0000` on the Model II, whose reset switch
 resets the Z80. The **Drives** view shows the cassette and drives.
 
@@ -348,10 +486,12 @@ has Level I's, as [above](#level-i).
 | `Trs80Model3Tests` | The Model III's map, clock interrupt and its mask, keyboard and NMI; the clock's 30 and 60 Hz; typed letters' keys, with shift for uppercase, and on Level I without shift; the Model 4's maps, paging, speed and 80x24; the 4P's boot ROM; the FD1793 with wait and NMI, INTRQ ending the wait; the cassette motor. |
 | `Trs80RomSourceTests` | Each source builds to its ROM's SHA-256, and with the dumps, byte for byte. |
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
-| `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
-| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories. |
-| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)). |
-| `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b on the Model II booting and taking the date and time. See [Comparing with MAME](#comparing-with-mame). |
+| `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI, and its latch that enabling does not repeat; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk and a disk change; IMD and DMK images. |
+| `Trs80Model2KeyboardTests` | The keys' codes alone, with CAPS, SHIFT and CTRL against the keyboard ROM's tables (with the `trs80m2` set); the codes typed and those no key sends; the `$FF` at power-on; a code sent at the end of a scan once the last is taken, and latched about 3 ms later; the aging every third call lengthening the scan; REPEAT sending the last code again, with CTRL with no key down, and a typed code stopping it; keys found by name; and keys held, tapped, rolled over, held with REPEAT, SHIFT, CAPS and CTRL and with the latch full, the codes and the cycles they latch on against the ROM run on an 8021 (with the `trs80m2` set). |
+| `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories, and each copying a file that its image, saved back, boots with and lists; LS-DOS 6.3.1 dumping memory to a file that its DMK image, saved back, boots with and lists; TRSDOS 1.2 noticing a disk swapped in drive 1 by its disk change signal; and TRSDOS-II 4.2, with 512K, from its Teledisk image, taking the date and time and listing its directory, and copying a file that the disk, saved as IMD, boots with and lists. |
+| `TelediskTests` | Teledisk images built in the test, normal and packed (by `LzhufCompressor`, a port of LZHUF.C's compressor), with every sector encoding and flag, the comment, damaged images refused, finding one by its contents and saving it as IMD; and TRSDOS-II 4.2's image read whole, pinned by digest, when it is in `trs80-disks`. |
+| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes, and its block length and counters, a length of 0 moving 65,537 bytes ([bus timing](#bus-timing-and-reti)); a search writing nothing, and a search and transfer stopping on a match, its vector giving the cause. |
+| `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b, LS-DOS 6.3.1 and, with 512K, TRSDOS-II 4.2 on the Model II booting, taking the date and listing their directories, LS-DOS 6.3.1 also after writing a file. See [Comparing with MAME](#comparing-with-mame). |
 | [`tools/Test-Trs80Model3Dap.mjs`](../tools/Test-Trs80Model3Dap.mjs) | Each machine launching from stand-in dumps it writes, and the Model III and II from the SDK's sources, with source in the stack trace; the missing-dump error, threads, hardware rows, and the Model II's reset stop. |
 
 ## Comparing with MAME
@@ -359,10 +499,11 @@ has Level I's, as [above](#level-i).
 `Trs80Model3OracleTests` runs MAME with [`tools/Trs80Model3Oracle.lua`](../tools/Trs80Model3Oracle.lua). The script
 types the same keystrokes at the same emulated seconds and dumps the screen's video RAM, from MAME's `:videoram` or
 `:video_ram` share. The machine here runs the SDK's builds of the same ROMs over the same devices' time, counting 2 MHz
-T-states while the Model 4 runs at 4 MHz. The screens must then match, cell for cell. MAME comes from
-`RETROCORE_MAME`, `mame/mame` or `mame/mame.exe` in the external data folder, or a Linux package's (`apt install
-mame` puts it in `/usr/games`). The tests target MAME 0.289; Ubuntu 24.04's package is 0.264, which passes all but
-the DMK images' tests. Retrocore's cloud environment sets up 0.289 from Ubuntu 26.10's package as
+T-states while the Model 4 runs at 4 MHz. The screens must then match, cell for cell. MAME comes from `RETROCORE_MAME`,
+`mame/mame` or `mame/mame.exe` in the external data folder, or a Linux package's (`apt install mame` puts it in
+`/usr/games`). The tests target MAME 0.289; Ubuntu 24.04's package is 0.264, which passes all but the DMK images' tests
+and the Model II's LS-DOS, which in 0.264 has not asked for the date by the time it is typed. Retrocore's cloud
+environment's setup script unpacks MAME 0.289's package, with its libraries, from Ubuntu's `stonking` release archive as
 `/usr/local/bin/mame-0.289`, in `RETROCORE_MAME`. Its ROM sets, `trs80m3`, `trs80m4` and `trs80m2`, are in
 `trs80-roms/mame`. Without its set the Model 4's tests build MAME's `trs80m4` set from the SDK's sources, after checking
 that the builds have the SHA-1s MAME lists for it (`mame -listroms trs80m4`), and the others are inconclusive.
@@ -371,7 +512,9 @@ What the comparison has to allow for:
 
 - **Drives.** MAME's Model III and 4 drives are a configuration switch, off by default: its controller then reads
   `$FF` and the ROM starts BASIC. The DOS tests turn the switch on. The BASIC tests run without the controller here.
-  With the switch on and drive 0 empty, MAME's ROM waits at `Diskette?`, as this one does.
+  With the switch on and drive 0 empty, MAME's ROM waits at `Diskette?`, as this one does. MAME's `trs80m3` has two
+  drives and the Model III here four, so TRSDOS 1.3's banner shows `Number of Drives = 2` there and `4` here; the
+  comparison's last screen, after `DIR`, no longer shows the banner.
 - **Images.** TRSDOS 1.3 and 6.0 run from both their DMK images and their IMD copies. MAME 0.264 does not read the
   DMK images, so with it the two DMK tests fail, and only the IMD copies' tests cover those DOSes.
 - **Keys.** MAME types an uppercase letter with shift and a lowercase one without, as `Trs80Keyboard.Type` does for
@@ -404,25 +547,44 @@ What the comparison has to allow for:
   so the screens it compares may come at different times.
 - **The Model II's boot ROM** is chosen by MAME's BIOS name: `c8ff`, `2bff`, `2119` and `9733` for versions 1, 2, 3
   and 5.
-- **The Model II's TRSDOS in MAME**, 0.264 and 0.289 alike, asks for the date after about 30 seconds, where it asks here
-  after about 16. In its first 30 seconds MAME's TRSDOS 1.2 restores the drive in single density and seeks again 17
-  times, where here it does once; until then the two give the controller the same commands at nearly the same times. So
-  the keys wait for MAME, and as TRSDOS 1.2 in MAME is as slow to list its directory, whose heading shows the time, the
-  comparison stops at `TRSDOS READY`.
+- **The Model II's port A in MAME.** MAME's `trs80m2` reads the drive's two-sided and disk change signals into the
+  PIO's port A as the drive gives them, active low, where the Technical Reference Manual's Table 7 (port `E0H`) gives
+  1 for a two-sided diskette and 1 for a door opened since the drive was last selected. So in MAME a single-sided
+  diskette reads as two-sided and every drive as opened. TRSDOS 1.2 then restores the drive before each access that
+  checks it (its routine at `$0CF5`, whose `IN` at `$0D19` reads port A, takes bit 2 set as a changed disk), 17 times
+  in its first 30 seconds where it does so once here, so it asked for the date after about 30 seconds, where it asks
+  here after about 16, and was as slow to list its directory. The script corrects MAME (`RETRO_FLIP`, `E0,06`) on
+  every Model II run with a disk (an empty drive reads 0 for both in MAME, as one that has held no disk does here),
+  and MAME's TRSDOS 1.2 then asks for the date after about 17 seconds. LS-DOS 6.3.1 lists its directory either way.
+  The correction only inverts MAME's line, so bit 2 reads 1 for a changed disk on both sides; this side's latch clears
+  as the drive is deselected ([Disk change](#disk-change)), and what clears MAME's is unchecked. The comparisons with
+  a disk swap none and run version 5 of the boot ROM, so this side's latch is clear by the time the DOS starts.
+- **The Model II's clock in MAME.** MAME raises the clock's NMI whenever `$FF` enables it while the divided vertical
+  sync is high, though reading `$FE` acknowledged that tick, where the Technical Reference Manual's RTC and NMIRQ* logic
+  latches each tick and only gates the latch with `$FF` bit 5. TRSDOS enables it again around its disk accesses as it
+  starts, so MAME's clock gains two or three seconds there. The seconds of the time in TRSDOS's directory heading may
+  differ; the comparison takes them from MAME's, once both show a time in the same place. TRSDOS-II writes `$FF`
+  hundreds of times a second as it boots and runs `BOOT16`, and MAME 0.289 then reads `$FE` up to about 280 times a
+  second, where 30 ticks come (counted with a Lua tap; it reads it 30 times in a quiet second), and gains over a minute:
+  its listing's heading showed `12.01.41` where this side's showed `12.00.24`, 24 seconds after the time was set. MAME
+  0.264's, run by hand, showed `12.01.44`. So the TRSDOS-II comparison checks the heading's time here against the time
+  since the clock was set and takes the whole time from MAME's.
+- **The Model II's keys** are each typed at their own time, a tenth of a second apart, as MAME's natural keyboard
+  would type the string, so the date and time are set at the same moment on both sides.
+- **The Model II's LS-DOS image.** MAME's `trs80m2` reads no DMK image (its software list marks `lsdos631`
+  unsupported), so MAME runs an IMD copy of `M2LSDOS631.dmk` that the media library writes, and this side the DMK
+  image.
+- **TRSDOS-II's image.** MAME 0.264 and 0.289 refuse `M16TRSDOS42.td0` for cylinder 72 side 1
+  (`Incorrect layout on track 72 head 1`), which Teledisk listed over more than one turn, so MAME runs an IMD copy that
+  the media library writes from the image as read here, with `-ramsize 512K`, and this side the Teledisk image.
 
 ## What is not done yet
 
-- **The Model II's DOSes.** LS-DOS 6.3.1 is not yet compared with MAME, and TRSDOS-II 4.2 is a Teledisk image,
-  which the media library does not read (see the [backlog](backlog/Trs80Model3AndModel2.md#stages), stage 2). The
-  comparison with MAME covers TRSDOS up to its prompt, not its directory; TRSDOS writing a file is untested; and the
-  keyboard codes need checking against its keyboard's ROM ([the Model II](#the-model-ii-12-and-16)).
 - **The Model II's boot ROM version 4**, MAME's `cpu_fc86` of 1982-11-18, which MAME lists with no good dump known,
   so `Model2Boot.asm` has no source for it.
 - **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, and what the
-  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)). The DMA's searches
-  and matches are not modeled.
+  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)), the DMA's interrupt on
+  RDY, and force ready ending when the DMA stops.
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**
-- **TRSDOS 1.3 writing**: its `DUMP` stops with `ERROR 11` after reading its directory, before it writes a sector,
-  and its `COPY` does not finish.

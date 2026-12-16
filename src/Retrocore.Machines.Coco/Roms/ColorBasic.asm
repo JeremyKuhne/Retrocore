@@ -36,6 +36,7 @@ COCO3 = 0
 .assert (COCO3 = 0) | (VERSION = 12), "The CoCo 3's Color BASIC is 1.2, patched."
 
 .cpu M6809
+.include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
 .if COCO3
@@ -473,13 +474,13 @@ SIGNON:
     .byte "1.3"
 .endif
 .if VERSION < 12
-    .byte $0D, "(C) 1980 TANDY", 0
+    .byte Ascii::CR, "(C) 1980 TANDY", 0
 .else
-    .byte $0D, "(C) 1982 TANDY", 0
+    .byte Ascii::CR, "(C) 1982 TANDY", 0
 .endif
 ;; Microsoft's name, ended by a zero.
 MSFT:
-    .byte "MICROSOFT", $0D, 0
+    .byte "MICROSOFT", Ascii::CR, 0
 ;; Reads a character from the console, as <CONIN> does, without bit 7.
 ;;
 ;; Out:  A = the character
@@ -935,7 +936,7 @@ CONTAB:
     .byte $09, $5D                  ; right arrow, shifted ]
     .byte $20, $20                  ; space bar
     .byte $30, $12                  ; 0, shifted for the case toggle
-    .byte $0D, $0D                  ; ENTER
+    .byte Ascii::CR, Ascii::CR      ; ENTER
     .byte $0C, $5C                  ; CLEAR, shifted \
     .byte $03, $03                  ; BREAK
     .byte $40, $13                  ; @, shifted Control-S
@@ -1038,7 +1039,7 @@ PRINTR_BIT:
 .endif
     BSR SERMRK                      ; the stop bit
     PULS CC,A
-    CMPA #$0D
+    CMPA #Ascii::CR
     BEQ PRINTR_CR
     INC LPTPOS
     LDB LPTPOS
@@ -1094,7 +1095,7 @@ SCRCHR_SAVED:
     STA ,-X
     BRA SCRCHR_CURSOR
 SCRCHR_ENTER:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE SCRCHR_TEXT
     LDX CURPOS
 SCRCHR_BLANK:
@@ -1209,7 +1210,7 @@ LINEIN_BREAK:
     ORCC #$01                       ; BREAK: the carry set
     BEQ LINEIN_DONE
 LINEIN_ENTER:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE LINEIN_CHAR
 LINEIN_END:
     CLRA                            ; the carry clear
@@ -2613,10 +2614,10 @@ MSGIN:
     .byte " IN ", 0
 ;; The prompt: OK on a line of its own.
 MSGOK:
-    .byte $0D, "OK", $0D, 0
+    .byte Ascii::CR, "OK", Ascii::CR, 0
 ;; BREAK, on a line of its own.
 MSGBRK:
-    .byte $0D, "BREAK", 0
+    .byte Ascii::CR, "BREAK", 0
 ;; Searches the stack for the FOR of a loop: the one whose variable is in <VARDES>, or with <VARDES> zero the
 ;; innermost, whose variable it then sets.
 ;;
@@ -3316,7 +3317,7 @@ LINGET_DONE:
 
 ;; ?REDO, asking for INPUT's line again.
 MSGRDO:
-    .byte "?REDO", $0D, 0
+    .byte "?REDO", Ascii::CR, 0
 
 ;; Handles an item INPUT or READ could not use: ?FD ERROR from a file, ?SN ERROR in the DATA's line for READ,
 ;; and for INPUT ?REDO and the INPUT statement again.
@@ -3487,7 +3488,7 @@ INPRD_EXIT:
 
 ;; ?EXTRA IGNORED, after an INPUT line with values left over.
 MSGXTR:
-    .byte "?EXTRA IGNORED", $0D, 0
+    .byte "?EXTRA IGNORED", Ascii::CR, 0
 ;; Runs NEXT, or NEXT v1,v2: steps the loop's variable and goes back to the loop's body, or ends the loop when the
 ;; variable has passed the end.
 ;;
@@ -5062,7 +5063,7 @@ PRINTL_NEXT:
     BNE PRINTL_ITEM
 ;; Ends the line: prints a carriage return.
 PRNTCR:
-    LDA #$0D
+    LDA #Ascii::CR
     BRA OUTCH
 
 ;; Starts a new line unless the device is at the start of one.

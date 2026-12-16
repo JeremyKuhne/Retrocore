@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Debug;
+using Retrocore.Hosting;
 using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Tests;
@@ -23,7 +23,7 @@ internal sealed class PetRoutineMachine
     public const ushort Returned = Caller + 3;
 
     private readonly AssemblyResult _build;
-    private readonly RecordingBus _bus = new();
+    private readonly RecordingBus<ushort, byte> _bus = new();
 
     /// <summary>
     ///  Loads a PET build from the inputs <see cref="BasicNames"/> gives.
@@ -46,7 +46,7 @@ internal sealed class PetRoutineMachine
     /// <summary>
     ///  Gets the processor.
     /// </summary>
-    public Processor<RecordingBus> Cpu { get; }
+    public Processor<RecordingBus<ushort, byte>> Cpu { get; }
 
     /// <summary>
     ///  Gets the memory.

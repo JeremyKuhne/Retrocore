@@ -1,0 +1,112 @@
+# The Apple Lisa 2
+
+Retrocore's Lisa 2 is [`LisaMachine`](../src/Retrocore.Machines.Lisa/LisaMachine.cs): Apple's 1984 Lisa, a 5 MHz 68000
+with 1 MB of memory behind an MMU, a 720-by-364 black-and-white screen, a keyboard and mouse read by a COP421, a 400K
+Sony floppy drive run by a 6504, a ProFile hard disk on the parallel port, and a speaker. It runs Apple's own ROMs,
+which you supply, and boots LisaTest, the Lisa Office System and MacWorks from disk images. This guide covers launching
+it under the debugger and what debugging it shows. [The plan](backlog/M68000-Lisa.md) has the hardware's details and
+what comes next.
+
+## Launching
+
+**Retrocore: Start Machine…** in the editor and Start Machine in the desktop app list the Lisa as Apple Lisa 2, which
+starts as it is or with a floppy disk image in its drive, and a project's target can name `lisa` as its machine, with
+`68000` as its CPU: a `bare` program loads at `$020000`, as a launch's does, and runs only once a segment maps that
+memory (below). The screen keeps its shape, its dots two wide by three tall, and dims as the Lisa sets its contrast
+(dark while the boot ROM tests the screen's memory, dimmer as the Office System dims an idle screen, as LisaEm's notes
+have it); the key bar's Reset presses the reset switch on the back, and Return, Backspace and Tab type the Lisa's
+keys, as letters, digits and symbols do.
+
+A launch configuration with `"machine": "lisa"` starts a Lisa 2. It needs MAME's `lisa2`, `lisa2fdc` and `lisavideo`
+ROM sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_LISA_ROMS`, else the cache's
+`lisa-roms/extract` folder; each chip may be in that folder or in its set's folder there:
+
+| Chip | MAME's file | Set |
+| --- | --- | --- |
+| Boot ROM, high bytes and low bytes (revision H) | `341-0175-h`, `341-0176-h` | `lisa2` |
+| Video state PROM | `341-0229-a.rom` | `lisavideo` |
+| COP421 firmware (keyboard, mouse, clock and power) | `341-0064a.u9f` | `lisa2` |
+| Floppy disk controller program ROM | `341-0290-b` | `lisa2fdc` |
+| Floppy disk state machine PROM | `341-0172-a` | `lisa2` |
+| Sun Remarketing's floppy disk controller ROM, for `floppyDrive` `800K` only | `341-8003-b` | none (`sun800k`) |
+
+The SDK has no sources for the chips other than the boot ROM, so `roms` cannot be `sdk`, and the launch fails, saying
+what it needs, without the dumps.
+
+The SDK has a source of the boot ROM, [`BootRom.asm`](../src/Retrocore.Machines.Lisa/Roms/BootRom.asm), which
+assembles byte for byte to revision H and is converted throughout, from the vectors to the data
+([its log](conversions/LisaBootRom.md)). When the dump is revision H, the debugger maps it to that source: the call
+stack shows the ROM's routines and lines, their names evaluate, and breakpoints set in its files bind. The copy beside
+the debug host is used, or the folder `sdkRoms` names, such as the repository's `src/Retrocore.Machines.Lisa/Roms`.
+
+| Option | What it does |
+| --- | --- |
+| `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive. |
+| `floppyDrive` | `400K` (the default) or `800K`: the Lisa 2's single-sided drive, or the double-sided drive of Sun Remarketing's 800K upgrade with its floppy disk controller ROM, 341-8003-B, which MAME has no set for (the plans repository keeps a dump in `lisa-roms/extract/sun800k`). MacWorks Plus reads 800K Macintosh disks, such as System 6's, in it; the boot ROM still boots only from 400K disks, so MacWorks Plus boots from its 400K disk first. |
+| `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
+| `parameterMemory` | A file that keeps the floppy disk controller's 1K of RAM between sessions, as the Lisa's battery does: parameter memory, where the boot ROM keeps the startup device and the Office System its configuration, is in it. When the file exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). |
+| `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. The clock keeps the year as 0-15 from 1980, so the year moves by twelve years at a time into 1983-1994, which keeps the day of the year and leap years (but for a century year that isn't a leap year, such as 2100). |
+| `sound` | `speaker` (the default) or `off`: what the display panel plays, the speaker, which the keyboard VIA's CB2 tone drives at the volume on its PB1-PB3, 0 silent to 7 the loudest. Sound plays in time only at the machine's real speed. |
+| `serialLines` | `ready` (the default) or `none`: whether the serial ports' far end is a ready device, asserting each port's DCD and CTS, or nothing plugged in, asserting neither. |
+| `bootSeconds` | How long to run before stopping, from the reset entry; without it, the launch stops at the entry. |
+| `screen` | `white` (the default), `green` or `amber`. |
+
+The machine starts with the power off. The launch runs until the COP turns the power on, about 75 ms with Apple's
+firmware, and the 68000 takes its reset exception, then stops at the boot ROM's entry, `$FE00F6` with revision H. With
+a ProFile that holds a system, the boot ROM boots from it; with only a floppy disk, from the disk. The ProFile takes a
+real one's time for each block: its seek, half a turn of the disk and the block's sector. A ProFile the Office System
+was installed on starts again only with the parameter memory its installer set up (without it the system stops with
+error 10738, no driver for the boot device), so keep a `parameterMemory` file with it.
+
+A launch's program (`source` or `program`) loads into main memory at its physical address, `$020000` by default,
+past the MMU, and the PC is set to that address. It runs from there only once a segment maps that memory. In setup mode,
+as the 68000 leaves reset, an address with bits 14-16 clear, as `$020000` is, bypasses the MMU and reads the boot ROM.
+
+Both drives save to their images. The floppy disk saves as a DiskCopy 4.2 image, to its own file or with Save As to a
+`.image` or `.dc42`. The ProFile saves to its own file as the kind of image it held, whatever the file is named: raw
+blocks stay raw, and a DiskCopy image (as LisaEm writes them) stays DiskCopy with its name. Save As picks the kind by
+the new file's name instead: raw blocks to a `.image`, and a DiskCopy image to a `.dc42`, with the name of the DiskCopy
+image the disk came from, or `-not a Macintosh disk-` for one that came from raw blocks. A changed disk is kept across a
+crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
+disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
+
+The two serial ports, `serialA` and `serialB`, are the serial controller's channels A and B. What a channel sends goes
+to the file its port's **Record** names, each character as its last bit leaves. What the host **sends** to a port
+reaches the channel's receiver a character's time apart, at the rate and format its transmitter is set to (the Lisa's
+software sets both sides alike; with no rate set, back to back), each once the receiver is on and has none waiting, as a
+line with flow control sends them; while the receiver is off, looped back, or held off by the controller's auto enables
+without DCD, they wait. The far end is a ready device by default, asserting each port's DCD and CTS, so software that
+waits for carrier or clear to send, or sets the controller's auto enables, gets on; with `serialLines` `none` it asserts
+neither, as with nothing plugged in. The ports' DTR and RTS outputs aren't acted on.
+
+## Debugging
+
+Addresses are the 68000's 24-bit logical addresses, translated by the MMU as the 68000's mode reads them now:
+supervisor mode's in context 0, user mode's in the current context, and before the boot ROM sets the MMU up, setup
+mode's, where the ROM is at every address with bits 14-16 clear. A breakpoint at an address meets whatever is mapped
+there when the 68000 gets to it. The Variables view shows `D0`-`D7`, `A0`-`A7` (A7 the active stack pointer), `USP`,
+`SSP`, `PC`, `SR` and `CCR`, and expressions read memory as `[address]`, `[address].w` or `[address].l`.
+
+The call stack follows `JSR`, `BSR` and `TRAP` on the user and supervisor stacks, and the interrupts, traces, bus and
+address errors and the exceptions an instruction takes (`CHK`, a division by zero, an illegal opcode) as frames on the
+supervisor stack ([`M68000CallStack`](../src/Retrocore.Hosting/M68000CallStack.cs)). Scrolling back in the
+Disassembly view finds the instructions before an address on even addresses, as the 68000's are, and lists words that
+are no instruction as `.dbyt`.
+
+The keyboard types ASCII through the Lisa's keys, holding Shift for capitals; the Lisa has no control key. It is a US
+keyboard: its COP reports the US layout (`$BF`). The `lisa/mouse` request moves the mouse `dx` steps right and `dy`
+steps down and sets its button with `pressed`. Each step moves the Office System's pointer about one and a half dots
+across, or one line down. In the editor's display, click the screen to capture your mouse as the Lisa's mouse, and press
+Esc to let it go; in the desktop app, moving the pointer over the screen moves the Lisa's mouse, and its left button is
+the Lisa's. The window's pointer is hidden over the screen, and the Lisa's own pointer can drift from it once the Lisa's
+stops at the screen's edge. A reset presses the reset switch on the back, which resets the boards, the floppy disk
+controller and the 68000, keeping memory, as a double bus fault does.
+
+Retrocore Memory shows the 68000's 16M a 64K window at a time, with six-digit addresses: the window the address it
+opens at is in, such as the boot ROM's at `$FE0000`. Going to an address in another window opens that window in its
+place.
+
+Data breakpoints watch any of the 68000's addresses, a word read or write matching either of its bytes.
+
+Unless `checkContracts` is `off`, the debugger checks the boot ROM's `;; Keeps:` comments, such as `SendCopsCommand`'s
+`Keeps: d0-d4, a0-a2`, each time a call to the routine returns.

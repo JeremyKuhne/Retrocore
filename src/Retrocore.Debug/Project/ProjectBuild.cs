@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
+using Retrocore.Hosting.Project;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -132,7 +134,7 @@ internal static partial class ProjectBuild
         int entry = FirstOwnAddress(target, result, files) ?? segments[0].Address;
         if (target.Project.Entry is { } label)
         {
-            entry = result.Symbols.TryGetValue(label, out long value) && value is >= 0 and <= 0xFFFF
+            entry = result.Symbols.TryGetValue(label, out long value) && value >= 0 && value < Top(target)
                 ? (int)value
                 : throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: the entry '{label}' is not an address the sources define.");
@@ -210,6 +212,9 @@ internal static partial class ProjectBuild
         return !relinked.Success || placed.End(relinked) <= last ? (placed, relinked) : null;
     }
 
+    // One past the target's CPU's highest address: $10000 for the 8-bit CPUs, $1000000 for the 68000's 24 bits.
+    private static long Top(ProjectTarget target) => CpuCatalog.InstructionSets[target.Cpu.AssemblerName].AddressMask + 1L;
+
     // The options, with the target's memory map, or null when its machine has none: the program loads at the map's
     // load address, and with no linker configuration of its own, links by the map's
     // (MemoryMap.LinkerConfiguration), which the build writes to obj/<target>/memory.cfg.
@@ -221,7 +226,7 @@ internal static partial class ProjectBuild
             linkerConfiguration = new(map.LinkerConfiguration(target), MadeConfigurationPath(target));
         }
 
-        return new(target.Cpu.AssemblerName, origin, 0x10000 - origin)
+        return new(target.Cpu.AssemblerName, origin, (int)(Top(target) - origin))
         {
             Dialect = AssemblyDialect.Native,
             SourceResolver = resolver,
@@ -276,7 +281,7 @@ internal static partial class ProjectBuild
             .ThenBy(symbol => symbol.Name, StringComparer.Ordinal))
         {
             string kind = symbol.IsConstant ? "constant" : "label";
-            string value = symbol.Value is >= 0 and <= 0xFFFF ? $"${symbol.Value:X4}" : symbol.Value.ToString(CultureInfo.InvariantCulture);
+            string value = symbol.Value >= 0 && symbol.Value < Top(target) ? $"${symbol.Value:X4}" : symbol.Value.ToString(CultureInfo.InvariantCulture);
             map.WriteFormatted($"  {symbol.Name,-24} {value} {kind}\n");
         }
 
@@ -354,8 +359,8 @@ internal static partial class ProjectBuild
         }
     }
 
-    // Every .cpu left after preprocessing that names one of the project CPUs must name one the machine has. The
-    // assembler judges the rest, such as Pcode, whose macros write p-code under the 6502.
+    // Every real CPU named by a .cpu left after preprocessing must be one the machine has. The assembler judges
+    // unknown names and macro-only sets such as Pcode, whose macros write p-code under the 6502.
     private static void CheckCpus(ProjectTarget target, AssemblyProject project)
     {
         List<string> errors = [];
@@ -364,7 +369,8 @@ internal static partial class ProjectBuild
             if (statement.Kind != AssemblyStatementKind.Cpu) { continue; }
             string name = statement.Operand.Text.Trim();
             ProjectCpu machine = ProjectTarget.MachineCpu(target.Machine, target.Environment);
-            if (ProjectCpu.Find(name) is not { } cpu || machine.Runs(cpu)) { continue; }
+            if (ProjectCpu.Allows(name, [machine.AssemblerName])) { continue; }
+
             string where = statement.Location is { } location ? $"{location.Path}({location.Line + 1}): " : "";
             errors.Add(
                 $"{where}.cpu {name} names a CPU target {target.Name} lacks: its machine, {target.Machine.Id}, runs {machine} code.");

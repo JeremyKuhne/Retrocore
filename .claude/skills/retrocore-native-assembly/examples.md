@@ -19,7 +19,7 @@ DisplayCharacter = $0033
 ;; Out: HL = just past its zero
 ;; Uses: A
 .proc PrintString
-Loop:
+    Loop:
     ld a,[hl]
     inc hl
     or a
@@ -71,7 +71,7 @@ Loop:
     sta Store + 2
     ldx #0
     lda #0
-Store:
+    Store:
     sta $FF00,x
     inx
     bne Store

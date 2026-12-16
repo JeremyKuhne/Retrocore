@@ -9,13 +9,15 @@ using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Desktop;
 
 /// <summary>
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
-///  the Alt keys for the Apple keys, Shift+Insert to paste, and a click to give the mouse to a mouse card.
+///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
+///  over the picture as the Lisa's mouse.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -43,6 +45,12 @@ internal sealed class ScreenView : Control
     private bool _pointerHidden;
     private static readonly Cursor s_hidden = new(StandardCursorType.None);
 
+    // The Lisa's mouse: where the pointer last was over the picture, or anywhere while its button is down, and the
+    // steps not yet sent, as fractions of one.
+    private Point? _lastPointer;
+    private double _stepsRight;
+    private double _stepsDown;
+
     /// <summary>
     ///  Creates the screen for a machine.
     /// </summary>
@@ -64,7 +72,11 @@ internal sealed class ScreenView : Control
             _frameSeen = 0;
             Array.Clear(_held);
             Array.Clear(_latched);
+
+            // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
+            _stickKeys.Clear();
             _mouseDown = false;
+            ForgetSteps();
             HidePointer(hide: false);
             KeysChanged?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
@@ -228,12 +240,12 @@ internal sealed class ScreenView : Control
     private Rect PictureRect(WriteableBitmap bitmap)
     {
         double width = bitmap.PixelSize.Width;
-        double aspect = Aspect(_host.KeyMapName);
+        double aspect = Aspect(_host.KeyMapName, bitmap.PixelSize.Height);
         double height = width / aspect;
         Size area = Sharp ? SizingArea ?? Bounds.Size : Bounds.Size;
         Size size;
         double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        (double across, double down) = SharpBase(_host.KeyMapName, width);
+        (double across, double down) = SharpBase(_host.KeyMapName, width, bitmap.PixelSize.Height);
         double times = Math.Floor(Math.Min(area.Width * device / across, area.Height * device / down));
         if (Sharp && times >= 1)
         {
@@ -253,11 +265,13 @@ internal sealed class ScreenView : Control
     // Each machine's picture at 1x in Sharp, in device pixels, as the display panel's sharpBase has them: each dot a
     // whole number of pixels across and down in the screen's shape. The IIe's rows are twice as tall as its dots are
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
-    // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide.
-    private static (double Across, double Down) SharpBase(string machine, double width) => machine switch
+    // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
+    // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL; the Lisa's dots are 2 wide by 3 tall, as
+    // its screen's dots are two-thirds as wide as tall; the ColecoVision's and Adam's 280x216 frame doubles.
+    private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
-        "trs80-model3" or "altair" => (640, 480),
+        "trs80-model3" or "altair" or "osi400" => (640, 480),
         "trs80-model2" => (640, 576),
         "kaypro2" => (560, 480),
         "trs80-model100" => (720, 192),
@@ -265,17 +279,33 @@ internal sealed class ScreenView : Control
         "bbc" => (704, 576),
         "pet" => (640, 400),
         "vic20" => width == 224 ? (672, 592) : (600, 496),
+        "c64" => (width * 2, height * 2),
         "atari800" => (752, 480),
+        "lisa" => (1440, 1092),
+        "colecovision" or "adam" => (560, 432),
         _ => (560, 384),
     };
 
-    // The width to height of each machine's picture, as the display panel's aspect map has them.
-    private static double Aspect(string machine) => machine switch
+    // The width to height of each machine's picture, as the display panel's aspect map has them; the 64's dots are
+    // square, so its picture is as wide and tall as its frame.
+    private static double Aspect(string machine, double height) => machine switch
     {
+        "c64" => 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
-        "trs80-model1" or "trs80-model3" or "trs80-model2" or "coco" or "altair" or "kaypro2" or "atari800" or "vic20" => 4.0 / 3.0,
+        "trs80-model1"
+            or "trs80-model3"
+            or "trs80-model2"
+            or "coco"
+            or "altair"
+            or "osi400"
+            or "kaypro2"
+            or "atari800"
+            or "vic20"
+            or "colecovision"
+            or "adam" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
+        "lisa" => 1440.0 / 1092.0,
         _ => 280.0 / 192.0,
     };
 
@@ -286,8 +316,8 @@ internal sealed class ScreenView : Control
         Focus();
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !OverPicture(e)) { return; }
 
-        // The left button over the picture is the card's. Avalonia captures the pointer while it is down, so its
-        // release comes here wherever the pointer is.
+        // The left button over the picture is the mouse card's, or the Lisa's mouse's. Avalonia captures the pointer
+        // while it is down, so its release comes here wherever the pointer is.
         if (PlaceMouse(e, pressed: true))
         {
             _mouseDown = true;
@@ -315,6 +345,7 @@ internal sealed class ScreenView : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        if (!_mouseDown) { ForgetSteps(); }
         HidePointer(hide: false);
     }
 
@@ -323,6 +354,11 @@ internal sealed class ScreenView : Control
     // over the space around it or in a drag that leaves the window, the mouse stays at the picture's nearest edge.
     private bool PlaceMouse(PointerEventArgs e, bool? pressed = null)
     {
+        if (_host.Running && _bitmap is not null && _host.HasSteppingMouse)
+        {
+            return StepMouse(e, _bitmap, pressed);
+        }
+
         if (_host.MouseSlot == 0 || !_host.Running || _bitmap is null)
         {
             HidePointer(hide: false);
@@ -339,6 +375,41 @@ internal sealed class ScreenView : Control
         // The program draws its own pointer once it turns the mouse on, so the window's is hidden over the picture.
         HidePointer(on && picture.Contains(at));
         return true;
+    }
+
+    // The Lisa's mouse moves by steps, not to a place: the pointer's movement over the picture, or anywhere while its
+    // button is down, becomes steps, each about one and a half of the screen's dots across and one down, as the Office
+    // System moves its pointer (see LisaMouse). The Lisa draws its own pointer, so the window's is hidden over the
+    // picture; the two can drift apart where the Lisa's stops at the screen's edge.
+    private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed)
+    {
+        Rect picture = PictureBounds;
+        Point at = e.GetPosition(this);
+        bool over = picture.Contains(at);
+        if (_lastPointer is { } last)
+        {
+            _stepsRight += (at.X - last.X) / Math.Max(1, picture.Width) * bitmap.PixelSize.Width / DotsPerStepAcross;
+            _stepsDown += (at.Y - last.Y) / Math.Max(1, picture.Height) * bitmap.PixelSize.Height;
+        }
+
+        _lastPointer = over || _mouseDown || pressed == true ? at : null;
+        int right = (int)Math.Truncate(_stepsRight);
+        int down = (int)Math.Truncate(_stepsDown);
+        _stepsRight -= right;
+        _stepsDown -= down;
+        if (right != 0 || down != 0 || pressed is not null) { _host.StepMouse(right, down, pressed); }
+        HidePointer(over);
+        return true;
+    }
+
+    // The Lisa's dots one of its mouse's steps moves the Office System's pointer across.
+    private const double DotsPerStepAcross = 1.5;
+
+    private void ForgetSteps()
+    {
+        _lastPointer = null;
+        _stepsRight = 0;
+        _stepsDown = 0;
     }
 
     private bool OverPicture(PointerEventArgs e) => _bitmap is not null && PictureBounds.Contains(e.GetPosition(this));
@@ -359,15 +430,30 @@ internal sealed class ScreenView : Control
         if (_mouseDown)
         {
             _mouseDown = false;
-            _host.PlaceMouse(across: null, down: null, pressed: false);
+            ForgetSteps();
+            if (_host.HasSteppingMouse)
+            {
+                _host.StepMouse(0, 0, pressed: false);
+            }
+            else
+            {
+                _host.PlaceMouse(across: null, down: null, pressed: false);
+            }
         }
 
-        // A key let go while the screen lacks the keyboard never says so, so a held Apple key lets go here.
+        // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick
+        // lets go here.
         for (int button = 0; button < 2; button++)
         {
             if (!_held[button]) { continue; }
             _held[button] = false;
             SendButton(button);
+        }
+
+        if (_stickKeys.Count != 0)
+        {
+            _stickKeys.Clear();
+            SendStick();
         }
     }
 
@@ -377,9 +463,89 @@ internal sealed class ScreenView : Control
         KeysChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    ///  Gets or sets the 64's control port the numeric keypad drives as a joystick, 1 or 2, or 0 for none. Changing it
+    ///  lets go of the old port's switches.
+    /// </summary>
+    internal int JoystickPort
+    {
+        get => _joystickPort;
+        set
+        {
+            if (_joystickPort != 0) { _host.Joystick(_joystickPort, CommodoreJoystick.None); }
+            _stickKeys.Clear();
+            _joystickPort = value;
+        }
+    }
+
+    // The keypad's keys and what each pushes, by physical key so Num Lock does not matter: 8, 2, 4 and 6 a direction,
+    // 7, 9, 1 and 3 two, and 0, 5 or the keypad's Enter fire.
+    private static readonly Dictionary<PhysicalKey, CommodoreJoystick> s_stick = new()
+    {
+        [PhysicalKey.NumPad8] = CommodoreJoystick.Up,
+        [PhysicalKey.NumPad2] = CommodoreJoystick.Down,
+        [PhysicalKey.NumPad4] = CommodoreJoystick.Left,
+        [PhysicalKey.NumPad6] = CommodoreJoystick.Right,
+        [PhysicalKey.NumPad7] = CommodoreJoystick.Up | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad9] = CommodoreJoystick.Up | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad1] = CommodoreJoystick.Down | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad3] = CommodoreJoystick.Down | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad0] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPad5] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire
+    };
+
+    // The ColecoVision's first controller: the arrows its joystick, Space or Z the left fire button and X the right,
+    // by retro/joystick's names; its keypad's digits, * and # are typed.
+    private static readonly Dictionary<PhysicalKey, string> s_coleco = new()
+    {
+        [PhysicalKey.ArrowUp] = "up",
+        [PhysicalKey.ArrowDown] = "down",
+        [PhysicalKey.ArrowLeft] = "left",
+        [PhysicalKey.ArrowRight] = "right",
+        [PhysicalKey.Space] = "fire",
+        [PhysicalKey.Z] = "fire",
+        [PhysicalKey.X] = "fire2"
+    };
+
+    private int _joystickPort;
+    private readonly HashSet<PhysicalKey> _stickKeys = [];
+
+    // Whether a key is the keypad's joystick, or the ColecoVision's controller, now, and the keys held then push the
+    // port's stick.
+    private bool StickKey(KeyEventArgs e, bool down)
+    {
+        bool coleco = _host.KeyMapName == "colecovision" && s_coleco.ContainsKey(e.PhysicalKey);
+        if (!coleco && (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)))
+        {
+            return false;
+        }
+
+        bool changed = down ? _stickKeys.Add(e.PhysicalKey) : _stickKeys.Remove(e.PhysicalKey);
+        if (changed) { SendStick(); }
+        e.Handled = true;
+        return true;
+    }
+
+    // Sends the port's stick as the keys held push it.
+    private void SendStick()
+    {
+        if (_host.KeyMapName == "colecovision")
+        {
+            _host.Controller(1, _stickKeys.Select(held => s_coleco[held]).Distinct());
+            return;
+        }
+
+        CommodoreJoystick stick = CommodoreJoystick.None;
+        foreach (PhysicalKey held in _stickKeys) { stick |= s_stick[held]; }
+        _host.Joystick(_joystickPort, stick);
+    }
+
     /// <inheritdoc/>
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (StickKey(e, down: true)) { return; }
+
         // The Alt keys hold the Apple keys, or the II's game-port buttons, while they are down.
         if (e.Key is Key.LeftAlt or Key.RightAlt && _host.HasButtons)
         {
@@ -424,6 +590,8 @@ internal sealed class ScreenView : Control
     /// <inheritdoc/>
     protected override void OnKeyUp(KeyEventArgs e)
     {
+        if (StickKey(e, down: false)) { return; }
+
         if (e.Key is Key.LeftAlt or Key.RightAlt && _host.HasButtons)
         {
             int button = e.Key == Key.LeftAlt ? 0 : 1;
@@ -448,7 +616,7 @@ internal sealed class ScreenView : Control
             else if (character == '£' && _host.KeyMapName == "bbc")
             {
                 // The BBC Micro's £ is its own key, SHIFT with _, whose code its character set shows as £.
-                Type(Retrocore.Debug.DebugSession.BbcPound);
+                Type(Retrocore.Hosting.BbcDebugTarget.Pound);
             }
         }
 

@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Atari;
 ///   <c>$D500-$D7FF</c>, missing RAM) <c>$FF</c>.
 ///  </para>
 /// </remarks>
-public sealed class AtariBus : IProcessorBus
+public sealed class AtariBus : IBus<ushort, byte>
 {
     private const byte PageRam = 0;
     private const byte PageRom = 1;
@@ -316,13 +316,13 @@ public sealed class AtariBus : IProcessorBus
     {
         >= 0xD800 => address >= 0xE000 ? AtariMemoryArea.OperatingSystem : AtariMemoryArea.FloatingPoint,
         >= 0xD000 => AtariMemoryArea.Io,
-        >= 0xC000 => AtariMemoryArea.Empty,
+        >= 0xC000 => AtariMemoryArea.None,
         _ => _pages[address >> 8] switch
         {
             PageLeft => AtariMemoryArea.LeftCartridge,
             PageRight => AtariMemoryArea.RightCartridge,
             PageRam => AtariMemoryArea.Ram,
-            _ => AtariMemoryArea.Empty
+            _ => AtariMemoryArea.None
         }
     };
 
@@ -368,6 +368,11 @@ public sealed class AtariBus : IProcessorBus
         }
 
         Pokey.SerialInputLevel = level;
+
+        // Ends a C2 pulse, so CA2Output and CB2Output read true. The PIA can't end it lazily on the CPU's count, which
+        // stops while ANTIC takes cycles. Nothing here watches a pulse: the cassette motor (CA2) and the command line
+        // (CB2) answer only to the manual mode.
+        _ = Pia.Tick();
     }
 
     // The Atari wires A0 to the PIA's port select and A1 to its control select: $D300 PORTA, $D301 PORTB,

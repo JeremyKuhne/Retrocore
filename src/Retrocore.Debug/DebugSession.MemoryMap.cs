@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -10,7 +11,7 @@ namespace Retrocore.Debug;
 internal sealed partial class DebugSession
 {
     /// <summary>
-    ///  Answers retro/memory/map: a memory view's space as the machine's regions and as what memory reads now.
+    ///  Answers retro/memory/map: a memory view's window as the machine's regions and as what memory reads now.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -22,22 +23,26 @@ internal sealed partial class DebugSession
     ///   the CPU reads the bank there now, and whether it is <c>written</c>, as the CPU can write a bank it does not
     ///   read, such as the IIe's auxiliary RAM with RAMWRT on. A bank's runs split at its parts, the pieces one switch
     ///   puts in the CPU's view, such as the IIe's alternate zero page and stack, which name them. A bank's gaps are
-    ///   <c>none</c>. A coprocessor's view, whose addresses are its own, has neither.
+    ///   <c>none</c>. A coprocessor's view, whose addresses are its own, has neither. Starts are offsets in the window,
+    ///   and a region is cut to the window.
     ///  </para>
     /// </remarks>
     private JsonObject MemoryMap(JsonObject args)
     {
-        MemoryReference(Required(args, "memoryReference"), out DebugMemoryBank? bank);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        long end = origin + ViewSize;
         JsonArray regions = [];
         JsonArray areas = [];
         if (bank?.InstructionSet is not null) { return new JsonObject { ["regions"] = regions, ["areas"] = areas }; }
 
         foreach (DebugRegion region in Target.Regions)
         {
+            long first = Math.Max(origin, region.Start), last = Math.Min(end, (long)region.Start + region.Length);
+            if (first >= last) { continue; }
             regions.Add((JsonNode)new JsonObject
             {
-                ["start"] = region.Start,
-                ["length"] = region.Length,
+                ["start"] = first - origin,
+                ["length"] = last - first,
                 ["name"] = region.Name,
                 ["kind"] = region.Kind
             });
@@ -46,10 +51,11 @@ internal sealed partial class DebugSession
         (string Name, string Kind, bool Mapped, bool Written)? run = null;
         int start = 0;
         // Every byte, as some areas are a byte or two, such as the Model III's printer registers at $37E8.
-        for (int address = 0; address <= 0x10000; address++)
+        for (int address = 0; address <= ViewSize; address++)
         {
-            (string Name, string Kind, bool Mapped, bool Written)? here = address == 0x10000 ? null : MapArea(bank, (ushort)address);
-            if (here == run && address != 0x10000) { continue; }
+            uint at = (uint)(origin + address);
+            (string Name, string Kind, bool Mapped, bool Written)? here = address == ViewSize ? null : MapArea(bank, at);
+            if (here == run && address != ViewSize) { continue; }
             if (run is { } previous)
             {
                 areas.Add((JsonNode)new JsonObject
@@ -72,10 +78,11 @@ internal sealed partial class DebugSession
 
     // What an address reads now: in the CPU's view, the area there; in a bank's, the bank's part there, and whether
     // the CPU reads and writes it there, or none where the bank has no byte.
-    private (string Name, string Kind, bool Mapped, bool Written) MapArea(DebugMemoryBank? bank, ushort address)
+    private (string Name, string Kind, bool Mapped, bool Written) MapArea(DebugMemoryBank? bank, uint inSpace)
     {
-        Enum read = Target.ReadArea(address);
-        if (bank is null) { return (AreaName(read), Target.KindAt(address), true, true); }
+        Enum read = Target.ReadArea(inSpace);
+        if (bank is null) { return (AreaName(read), Target.KindAt(inSpace), true, true); }
+        ushort address = (ushort)inSpace;
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
         bool reads = bank.ReadBy(Target, address), writes = bank.WrittenBy(Target, address);
         string part = bank.PartAt?.Invoke(address) ?? bank.Label;

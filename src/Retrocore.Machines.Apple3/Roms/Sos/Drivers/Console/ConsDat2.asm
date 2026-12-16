@@ -59,25 +59,27 @@ B_REG = $FFEF                       ;; the bank register
 ; Characters and keys
 ; ---------------------------------------------------------------------------------------------------------------------
 
-ASC_NUL = $00
-ASC_SOH = $01
-ASC_STX = $02
-ASC_ETX = $03
-ASC_ENQ = $05
-ASC_ACK = $06
-ASC_BS = $08
-ASC_HT = $09
-ASC_LF = $0A
-ASC_VT = $0B
-ASC_FF = $0C
-ASC_CR = $0D
-ASC_NAK = $15
-ASC_CAN = $18
-ASC_ESC = $1B
-ASC_FS = $1C
-ASC_GS = $1D
-ASC_US = $1F
-ASC_SP = $20
+.include <ascii.inc>
+
+ASC_NUL = Ascii::NUL
+ASC_SOH = Ascii::SOH
+ASC_STX = Ascii::STX
+ASC_ETX = Ascii::ETX
+ASC_ENQ = Ascii::ENQ
+ASC_ACK = Ascii::ACK
+ASC_BS = Ascii::BS
+ASC_HT = Ascii::HT
+ASC_LF = Ascii::LF
+ASC_VT = Ascii::VT
+ASC_FF = Ascii::FF
+ASC_CR = Ascii::CR
+ASC_NAK = Ascii::NAK
+ASC_CAN = Ascii::CAN
+ASC_ESC = Ascii::ESC
+ASC_FS = Ascii::FS
+ASC_GS = Ascii::GS
+ASC_US = Ascii::US
+ASC_SP = Ascii::SP
 LARROW = ASC_BS                     ;; the left-arrow key's code
 RARROW = ASC_NAK                    ;; the right-arrow key's code
 UARROW = ASC_VT                     ;; the up-arrow key's code

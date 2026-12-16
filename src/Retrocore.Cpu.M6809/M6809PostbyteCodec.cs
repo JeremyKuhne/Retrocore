@@ -51,9 +51,9 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
     }
 
     /// <inheritdoc/>
-    public override ushort Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, ushort nextAddress) =>
+    public override uint Decode(OperandFieldKind kind, ReadOnlySpan<byte> operand, uint nextAddress) =>
         kind == OperandFieldKind.IndexedPostbyte
-            ? M6809Postbyte.DecodeIndexedValue(operand[0], ByteAt(operand, 1), ByteAt(operand, 2), nextAddress)
+            ? M6809Postbyte.DecodeIndexedValue(operand[0], ByteAt(operand, 1), ByteAt(operand, 2), (ushort)nextAddress)
             : operand[0];
 
     /// <inheritdoc/>
@@ -70,14 +70,14 @@ internal sealed class M6809PostbyteCodec : PostbyteCodec
     public override void Format(
         OperandFieldKind kind,
         ReadOnlySpan<byte> operand,
-        ushort nextAddress,
+        uint nextAddress,
         Span<char> buffer,
         ref int length)
     {
         switch (kind)
         {
             case OperandFieldKind.IndexedPostbyte:
-                M6809Postbyte.FormatIndexed(operand[0], ByteAt(operand, 1), ByteAt(operand, 2), nextAddress, buffer, ref length);
+                M6809Postbyte.FormatIndexed(operand[0], ByteAt(operand, 1), ByteAt(operand, 2), (ushort)nextAddress, buffer, ref length);
                 return;
             case OperandFieldKind.RegisterPair:
                 M6809Postbyte.FormatRegisterPair(operand[0], buffer, ref length);

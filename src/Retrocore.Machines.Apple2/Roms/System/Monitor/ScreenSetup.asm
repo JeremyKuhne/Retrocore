@@ -19,7 +19,7 @@ MIXED_TEXT_TOP = 20
 ;; Out: SavedStatus = 0
 ;; Also: INIT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc InitDisplay
-.assert * = $FB2F, "InitDisplay must stay at $FB2F."
+    .assert * = $FB2F, "InitDisplay must stay at $FB2F."
     lda #0
     sta SavedStatus
     lda HiResOff
@@ -32,7 +32,7 @@ MIXED_TEXT_TOP = 20
 ;; At $FB39.
 ;; Also: SETTXT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetText
-.assert * = $FB39, "SetText must stay at $FB39."
+    .assert * = $FB39, "SetText must stay at $FB39."
     lda TextOn
     lda #0
     beq SetWindow
@@ -43,7 +43,7 @@ MIXED_TEXT_TOP = 20
 ;; At $FB40. The text window is the four lines below the graphics.
 ;; Also: SETGR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetGraphics
-.assert * = $FB40, "SetGraphics must stay at $FB40."
+    .assert * = $FB40, "SetGraphics must stay at $FB40."
     lda TextOff
     lda MixedOn
     jsr LowRes::ClearTop
@@ -60,21 +60,21 @@ MIXED_TEXT_TOP = 20
 ;; Out: WindowTop = A, WindowLeft = 0, WindowWidth = the display's width, WindowBottom = 24, CV = the bottom line
 ;; Also: SETWND (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc SetWindow
-.assert * = $FB4B, "SetWindow must stay at $FB4B."
+    .assert * = $FB4B, "SetWindow must stay at $FB4B."
     sta WindowTop
     lda #0
     sta WindowLeft
-.if MONITOR = MONITOR_IIE
+    .if MONITOR = MONITOR_IIE
 
     ; The firmware does the rest, for 40 or 80 columns.
     ldy #FIRMWARE_SET_WINDOW
     bne CallFirmware
-.else
+    .else
 
     ; 40 columns.
     lda #SCREEN_WIDTH
     sta WindowWidth
-.endif
+    .endif
 
     ; The full screen's bottom, and the cursor on its last line. On the IIe nothing reaches these six bytes.
     lda #SCREEN_LINES
@@ -90,7 +90,7 @@ MIXED_TEXT_TOP = 20
 ;; Out: CV = A, TextBase/TextBaseHigh = its base address (<VerticalTab>)
 ;; Also: TABV (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc VerticalTabTo
-.assert * = $FB5B, "VerticalTabTo must stay at $FB5B."
+    .assert * = $FB5B, "VerticalTabTo must stay at $FB5B."
     sta CV
     jmp VerticalTab
 .endproc

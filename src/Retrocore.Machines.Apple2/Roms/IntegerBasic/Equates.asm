@@ -15,20 +15,22 @@
 
 ; Characters, without bit 7. The code adds $80 to them, as the Apple II's text has bit 7 set.
 
+.include <ascii.inc>
+
 ;; Control-C, which stops a running program or input.
 ;; Also: ETX (IBSM)
-CONTROL_C = $03
+CONTROL_C = Ascii::ETX
 
 ;; A carriage return, the Return key.
 ;; Also: CR (IBSM)
-CARRIAGE_RETURN = $0D
+CARRIAGE_RETURN = Ascii::CR
 
 ;; A blank (a space).
-BLANK = $20
+BLANK = Ascii::SP
 
 ;; A double quote.
 ;; Also: DQT (IBSM)
-DOUBLE_QUOTE = $22
+DOUBLE_QUOTE = '"'
 
 ; Tokens: the values the tokenizer stores, which the code tests or writes. Each token's routine is in the verb tables
 ; (VerbTables.asm), which list them all.

@@ -36,6 +36,12 @@ public sealed record DeviceInfo
     public IReadOnlyList<string> SaveFormats { get; init; } = [];
 
     /// <summary>
+    ///  Gets the file extensions a recording can be made to, without dots, for a recorder that records to fewer than it
+    ///  saves; empty when it records to those it saves (or, saving none, those it takes).
+    /// </summary>
+    public IReadOnlyList<string> RecordFormats { get; init; } = [];
+
+    /// <summary>
     ///  Gets what the host can do to the device's media.
     /// </summary>
     public MediaOperations Operations { get; init; }

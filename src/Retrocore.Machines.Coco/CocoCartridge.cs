@@ -8,7 +8,7 @@ namespace Retrocore.Machines.Coco;
 ///  A ROM pack in the cartridge port: up to 16 KB at <c>$C000-$FEFF</c>, which starts itself by tying the CART line
 ///  to the Q clock, so PIA 1's CB1 sees edges and Color BASIC's FIRQ handler jumps to <c>$C000</c>.
 /// </summary>
-public sealed class CocoCartridge
+public sealed class CocoCartridge : CocoPak
 {
     /// <summary>
     ///  The most bytes the port maps.
@@ -55,4 +55,15 @@ public sealed class CocoCartridge
     /// <param name="offset">The offset.</param>
     /// <returns>The byte.</returns>
     internal byte Read(int offset) => _rom[offset % _rom.Length];
+
+    /// <inheritdoc/>
+    internal override CocoCartridge CtsRom => this;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A pack that starts itself ties CART to Q; another leaves it alone.
+    ///  </para>
+    /// </remarks>
+    internal override bool? Cart(bool q) => Autostart ? q : null;
 }

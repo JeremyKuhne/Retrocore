@@ -6,6 +6,7 @@
 ;; Level2.asm.
 
 .cpu Z80
+.feature string_escapes
 
 DISPLAY_CHAR = $0033                ;; shows the character in A at the cursor
 
@@ -24,4 +25,4 @@ DONE:
     JR DONE
 
 MESSAGE:
-    .byte "HELLO FROM THE Z80", $0D, 0
+    .asciiz "HELLO FROM THE Z80\r"

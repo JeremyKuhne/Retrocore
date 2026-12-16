@@ -68,6 +68,6 @@ GameCloseReference:
     sta GameCloseReference
     MliCall READ_CALL, GameRead
     MliCall CLOSE_CALL, GameClose
-Done:
+    Done:
     rts
 .endproc

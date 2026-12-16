@@ -11,6 +11,7 @@ internal ref struct AssemblyNameReferences
 {
     private readonly ReadOnlyMemory<char> _text;
     private readonly bool _qualified;
+    private readonly bool _stringEscapes;
     private int _next;
 
     /// <summary>
@@ -20,10 +21,12 @@ internal ref struct AssemblyNameReferences
     /// <param name="qualified">
     ///  Whether scoped names form one reference token rather than individual substitution tokens.
     /// </param>
-    internal AssemblyNameReferences(ReadOnlyMemory<char> text, bool qualified = true)
+    /// <param name="stringEscapes">Whether double-quoted strings can contain escaped characters.</param>
+    internal AssemblyNameReferences(ReadOnlyMemory<char> text, bool qualified = true, bool stringEscapes = false)
     {
         _text = text;
         _qualified = qualified;
+        _stringEscapes = stringEscapes;
     }
 
     /// <summary>
@@ -50,8 +53,8 @@ internal ref struct AssemblyNameReferences
             if (character == ';') { return false; }
             if (character is '\'' or '"')
             {
-                while (_next < text.Length && text[_next] != character) { _next++; }
-                if (_next < text.Length) { _next++; }
+                int close = AssemblySyntax.ClosingQuote(text, _next, character, _stringEscapes);
+                _next = close < 0 ? text.Length : close + 1;
                 continue;
             }
 

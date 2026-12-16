@@ -51,11 +51,11 @@ at 40 characters, and the line after the last scrolls the screen up. The cursor 
 space; here it changes every 16 frames. `ClearScreen` is the keyboard's CLEAR SCREEN switch.
 
 **Cassette.** The ACI times the half cycles of the tape's square wave in software, so a tape
-([`Apple1Tape`](../src/Retrocore.Machines.Apple1/Apple1Tape.cs)) is the length of each half cycle in 6502
-cycles. Tapes come from and go to WAV files (8 or 16-bit PCM, the first channel; written as a 16-bit square
-wave), and `Apple1Tape.FromData` makes the recording the ACI's W command would make of some bytes. The interface
-has no motor control: a tape plays from the moment it is loaded, and records each change of the output while it
-is loaded to record.
+([`Apple1Tape`](../src/Retrocore.Machines.Apple1/Apple1Tape.cs)) is the length of each half cycle in 6502 cycles. Tapes
+come from and go to WAV files (8, 16, 24 or 32-bit PCM or 32-bit float, the first channel; written as a 16-bit square
+wave), and `Apple1Tape.FromData` makes the recording the ACI's W command would make of some bytes. The interface has no
+motor control: a tape plays from the moment it is loaded, and records each change of the output while it is loaded to
+record.
 
 To load a tape, start the ACI from the Monitor with `C100R`, then give the range at its `*` prompt:
 
@@ -166,7 +166,8 @@ launch configuration names it with `"machine": "apple1"`. Its options are:
 | `screen` | `green` | The monitor: `green`, `white` (black and white) or `amber`. The display panel's **Screen** changes it. |
 | `loadBasic` | true | Apple-1 BASIC in the $E000 bank at power-on, as if its tape had been loaded; `E000R` starts it. Needs `highRam`. |
 | `basic` | | An Apple-1 BASIC file (`.apple1.bas`, or `REM retrocore apple1` on its first line) to load and run. |
-| `romDirectory` | `RETROCORE_APPLE1_ROMS` | Dumps to use in place of the SDK's builds: `wozmon.bin`, `aci.bin` and `basic.bin`. |
+| `roms` | `auto` | `auto`: the Monitor's dump when it is found, else the SDK's build of the same PROMs; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. |
+| `romDirectory` | `RETROCORE_APPLE1_ROMS`, else the cache's `apple1-roms` | Dumps to use in place of the SDK's builds: `wozmon.bin`, which must be there, and `aci.bin` and `basic.bin` where they are and the launch fits them (the SDK builds the others). One of the wrong size refuses the launch from a folder the launch names; from the cache, the whole set is passed over for the SDK's build. The Machine view's ROM row says when the Monitor is the SDK's build. |
 | `bootSeconds` | 0.05 with a program | How long the Monitor runs before a program loads, setting up the PIA. |
 
 `WozMonitor.asm` and `Aci.asm` debug as ROM modules, so a breakpoint on `ECHO` stops as each character goes to

@@ -39,7 +39,7 @@ internal static class DocumentationMarkdown
             }
             else if (section.Name == "Also" && section.Items.Count != 0)
             {
-                IEnumerable<string> items = section.Items.Select(item => Also(item, resolver.Bibliography));
+                IEnumerable<string> items = section.Items.Select(HistoricalName);
                 parts.Add($"{heading}: {string.Join(", ", items)}");
             }
             else if (section.Items.Count != 0)
@@ -90,22 +90,11 @@ internal static class DocumentationMarkdown
     private static string Title(string name) => name == "See" ? "See also" : name;
 
     /// <summary>
-    ///  Renders an <c>Also:</c> item: the historical name, then the documents that give it, as in
-    ///  "<c>`COUT` (Apple II Reference Manual, Apple Computer, 1978)</c>".
+    ///  Renders only the historical name of an <c>Also:</c> item in a symbol hover.
     /// </summary>
     /// <param name="item">The item, <c>NAME (KEYS)</c>.</param>
-    /// <param name="bibliography">The documents the keys name, or null to show the keys.</param>
     /// <returns>The Markdown.</returns>
-    internal static string Also(string item, DocumentationBibliography? bibliography)
-    {
-        if (DocumentationAlso.Parse(item) is not { } also) { return $"`{item}`"; }
-        if (also.Sources.Count == 0) { return $"`{also.Name}`"; }
-        IEnumerable<string> sources = also.Sources.Select(key => bibliography?.Find(key) is { } source
-            ? source.Link.Length != 0 ? $"[{source.Description}]({source.Link})" : source.Description
-            : key);
-
-        return $"`{also.Name}` ({string.Join("; ", sources)})";
-    }
+    internal static string HistoricalName(string item) => $"`{DocumentationAlso.Parse(item)?.Name ?? item}`";
 
     private static string Item(
         string item,

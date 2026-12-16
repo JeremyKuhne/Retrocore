@@ -18,13 +18,13 @@ WAIT_LOOP_COUNT = $11
 ;; Also: SEEK (WK11)
 .proc StepArm
 
-;; The half-track the arm is stepping from.
-;; Also: PRVTRK (WK11)
-OldPosition = DiskTemp
+    ;; The half-track the arm is stepping from.
+    ;; Also: PRVTRK (WK11)
+    OldPosition = DiskTemp
 
-;; The steps taken so far.
-;; Also: LOOPC (WK11)
-StepsTaken = DiskTemp2
+    ;; The steps taken so far.
+    ;; Also: LOOPC (WK11)
+    StepsTaken = DiskTemp2
 
     ; Nothing to do if the arm is there.
     stx StepSlot
@@ -34,9 +34,9 @@ StepsTaken = DiskTemp2
     lda #0
     sta StepsTaken
 
-;; Steps the arm a half-track nearer, unless it is there.
-;; Also: SEEKLP (WK11)
-NextStep:
+    ;; Steps the arm a half-track nearer, unless it is there.
+    ;; Also: SEEKLP (WK11)
+    NextStep:
     lda ArmPosition
     sta OldPosition
     sec
@@ -46,22 +46,22 @@ NextStep:
     eor #$FF
     inc ArmPosition
     bcc Ramp
-StepDown:
+    StepDown:
     adc #$FE
     dec ArmPosition
 
     ; Y = the steps from the move's start or end, whichever is nearer, up to STEP_RAMP - 1.
-Ramp:
+    Ramp:
     cmp StepsTaken
     bcc CheckRamp
     lda StepsTaken
-CheckRamp:
+    CheckRamp:
     cmp #STEP_RAMP
     bcs SwitchPhases
     tay
 
     ; Turn the new half-track's phase on and, once it has held, the old one's off.
-SwitchPhases:
+    SwitchPhases:
     sec
     jsr SwitchArmPhase
     lda StepOnTimes,y
@@ -75,21 +75,21 @@ SwitchPhases:
     bne NextStep
 
     ; Let the arm settle for 256 units, with A = 0, then turn its phase off.
-Arrived:
+    Arrived:
     jsr DiskWait
     clc
 
-;; Turns the phase for <ArmPosition>'s half-track on or off.
-;; In: carry = set for on, StepSlot = the slot times 16
-;; Out: X = <StepSlot>
-;; Also: ONPH (WK11)
-SwitchArmPhase:
+    ;; Turns the phase for <ArmPosition>'s half-track on or off.
+    ;; In: carry = set for on, StepSlot = the slot times 16
+    ;; Out: X = <StepSlot>
+    ;; Also: ONPH (WK11)
+    SwitchArmPhase:
     lda ArmPosition
 
-;; Turns the phase for a half-track on or off: phase A AND 3.
-;; In: A = the half-track, carry = set for on, StepSlot = the slot times 16
-;; Out: X = <StepSlot>
-SwitchPhase:
+    ;; Turns the phase for a half-track on or off: phase A AND 3.
+    ;; In: A = the half-track, carry = set for on, StepSlot = the slot times 16
+    ;; Out: X = <StepSlot>
+    SwitchPhase:
     and #3
     rol a
     ora StepSlot
@@ -97,9 +97,9 @@ SwitchPhase:
     lda DiskPhase0Off,x
     ldx StepSlot
 
-;; Returns once the arm is on the track.
-;; Also: SEEKEX (WK11)
-Return:
+    ;; Returns once the arm is on the track.
+    ;; Also: SEEKEX (WK11)
+    Return:
     rts
 .endproc
 
@@ -111,7 +111,7 @@ Return:
 .proc DiskWait
     ; Wait a unit.
     ldx #WAIT_LOOP_COUNT
-Delay:
+    Delay:
     dex
     bne Delay
 
@@ -119,7 +119,7 @@ Delay:
     inc MotorTimer
     bne Counted
     inc MotorTimer+1
-Counted:
+    Counted:
     sec
     sbc #1
     bne DiskWait
@@ -148,15 +148,15 @@ StepOffTimes:
     ; Clear TwoBitParts.
     ldy #TWO_BIT_BYTES
     lda #0
-Clear:
+    Clear:
     sta TwoBitParts-1,y
     dey
     bne Clear
 
     ; A pass over 86 bytes, X from the last of TwoBitParts down.
-NextPass:
+    NextPass:
     ldx #TWO_BIT_BYTES - 1
-NextByte:
+    NextByte:
     lda (SectorPointer),y
     and #HIGH_SIX_BITS
     sta ScratchBuffer,y
@@ -193,11 +193,11 @@ DriveSlots:
     ; The drive pair.
     lsr a
 
-;; Checks that a drive pair's slot holds a Disk II.
-;; In: A = the drive pair, 0-2 for slots 6, 5 and 4
-;; Out: X = 0 and zero = set when it does, or else X = <DISK_ERROR_NO_DRIVE>
-;; Keeps: Y
-CheckDrivePair:
+    ;; Checks that a drive pair's slot holds a Disk II.
+    ;; In: A = the drive pair, 0-2 for slots 6, 5 and 4
+    ;; Out: X = 0 and zero = set when it does, or else X = <DISK_ERROR_NO_DRIVE>
+    ;; Keeps: Y
+    CheckDrivePair:
     cmp #DRIVE_PAIRS
     bcs NoDrive
 
@@ -210,8 +210,8 @@ CheckDrivePair:
     tax
     beq Done
 
-NoDrive:
+    NoDrive:
     ldx #DISK_ERROR_NO_DRIVE
-Done:
+    Done:
     rts
 .endproc

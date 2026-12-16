@@ -31,11 +31,17 @@ public sealed class OutputDevice : IOutputDevice
     /// </summary>
     public const int FlushThreshold = 4096;
 
+    /// <summary>
+    ///  How many bytes wait for the host while it watches, before later ones are left out of what it is shown.
+    /// </summary>
+    public const int WatchLimit = 64 * 1024;
+
     private List<byte> _held = [];
     private Stream? _file;
     private string? _label;
     private string _format = "";
     private string? _warning;
+    private List<byte>? _watched;
 
     /// <summary>
     ///  Creates the device with no file.
@@ -119,11 +125,41 @@ public sealed class OutputDevice : IOutputDevice
     public long Written { get; private set; }
 
     /// <summary>
+    ///  Gets or sets whether the host watches what the machine sends, as a terminal shows it: while it does, the bytes
+    ///  are kept for <see cref="TakeWatched"/> too, up to <see cref="WatchLimit"/> of them, beside going to the file or
+    ///  being held. Setting it false forgets those not taken.
+    /// </summary>
+    public bool Watched
+    {
+        get => _watched is not null;
+        set => _watched = value ? _watched ?? [] : null;
+    }
+
+    /// <summary>
+    ///  Takes the bytes the machine sent since the last take while <see cref="Watched"/>.
+    /// </summary>
+    /// <returns>The bytes, empty when there are none or the host does not watch.</returns>
+    public byte[] TakeWatched()
+    {
+        if (_watched is not { Count: > 0 } watched) { return []; }
+        byte[] bytes = [.. watched];
+        watched.Clear();
+        return bytes;
+    }
+
+    /// <summary>
+    ///  Gets or sets the far end of a serial port's line, which the host sends characters into, or null for a printer
+    ///  or a port that takes none from the host.
+    /// </summary>
+    public ISerialInput? Input { get; set; }
+
+    /// <summary>
     ///  Takes a byte the machine sends.
     /// </summary>
     /// <param name="value">The byte.</param>
     public void Send(byte value)
     {
+        if (_watched is { Count: < WatchLimit } watched) { watched.Add(value); }
         _held.Add(value);
         if (_held.Count >= FlushThreshold) { Flush(); }
     }

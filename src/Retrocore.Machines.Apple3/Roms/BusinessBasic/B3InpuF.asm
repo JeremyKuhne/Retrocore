@@ -48,9 +48,9 @@ ERROR_EXTRA_IGNORED = 253
     sta CurrentLine
     sty CurrentLine+1
 
-;; Ends the statement with a syntax error.
-;; Also: SNERR4 (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: SNERR4 (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -71,8 +71,8 @@ ToSyntaxError:
     bmi FromConsole
     jmp TypeMismatchError
 
-;; Asks again, unless `ON ERR` takes the error.
-FromConsole:
+    ;; Asks again, unless `ON ERR` takes the error.
+    FromConsole:
     bit OnErrorActive                       ; ON ERR on?
     bpl PrintReenter
     ldy CurrentLine+1
@@ -81,9 +81,9 @@ FromConsole:
     ldx #ERROR_REENTER
     jmp ReportError
 
-;; Prints ?REENTER and runs the `INPUT` statement again from its start.
-;; Also: DOAGIN (BB13)
-PrintReenter:
+    ;; Prints ?REENTER and runs the `INPUT` statement again from its start.
+    ;; Also: DOAGIN (BB13)
+    PrintReenter:
     lda #<(RetryMessage)
     ldx #0
     ldy #>(RetryMessage)
@@ -106,9 +106,9 @@ PrintReenter:
     sta TextPointer
     sty TextPointer+1
 
-;; Returns, for `INPUT`.
-;; Also: GTRTS (BB13)
-Done:
+    ;; Returns, for `INPUT`.
+    ;; Also: GTRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -129,8 +129,8 @@ Done:
     bne KeepReference
     ldx Console::LineParameters+1           ; else the console's
 
-;; Reads from the reference number in X, or from the file after `#`.
-KeepReference:
+    ;; Reads from the reference number in X, or from the file after `#`.
+    KeepReference:
     stx Console::KeyReference
     cmp #'#'
     bne StartLoop
@@ -138,9 +138,9 @@ KeepReference:
     sta Console::KeyReference
     jsr CheckSemicolon
 
-;; Starts the variable loop with no data, the zero at <InputBuffer>+1, so each variable reads a key.
-;; Also: GOTREF (BB13)
-StartLoop:
+    ;; Starts the variable loop with no data, the zero at <InputBuffer>+1, so each variable reads a key.
+    ;; Also: GOTREF (BB13)
+    StartLoop:
     ldx #<(InputBuffer+1)
     ldy #>(InputBuffer+1)
     lda #$80                                ; no terminators
@@ -174,16 +174,16 @@ StartLoop:
     beq PrintPrompt
     lda #';'                                ; not a comma: it must be a semicolon
 
-;; Checks the comma or semicolon after the prompt, prints the prompt, and reads the line.
-;; Also: INPAOK (BB13)
-PrintPrompt:
+    ;; Checks the comma or semicolon after the prompt, prints the prompt, and reads the line.
+    ;; Also: INPAOK (BB13)
+    PrintPrompt:
     jsr CheckCharacter
     jsr PrintString
     jmp ReadInputLine
 
-;; Takes `INPUT# n;` from a file, or prints the `?` prompt.
-;; Also: NOTQT0 (BB13)
-CheckFile:
+    ;; Takes `INPUT# n;` from a file, or prints the `?` prompt.
+    ;; Also: NOTQT0 (BB13)
+    CheckFile:
     cmp #'#'
     bne QuestionPrompt
     ror FileAccessMode
@@ -199,14 +199,14 @@ CheckFile:
     sta InputBuffer-1
     jmp AssignInputList
 
-;; Prints the `?` prompt.
-;; Also: NOTQTI (BB13)
-QuestionPrompt:
+    ;; Prints the `?` prompt.
+    ;; Also: NOTQTI (BB13)
+    QuestionPrompt:
     jsr PrintQuestionMark
 
-;; Reads `INPUT`'s line from the console into <InputBuffer>, with a comma before it.
-;; Also: NOTQTII (BB13)
-ReadInputLine:
+    ;; Reads `INPUT`'s line from the console into <InputBuffer>, with a comma before it.
+    ;; Also: NOTQTII (BB13)
+    ReadInputLine:
     ldx #0
     stx InQuotes                            ; commas end items
     dex
@@ -249,9 +249,9 @@ ReadInputLine:
     bne StartLoop
     jmp ReadFile
 
-;; Starts `READ`'s variable loop.
-;; Also: READON (BB13)
-StartLoop:
+    ;; Starts `READ`'s variable loop.
+    ;; Also: READON (BB13)
+    StartLoop:
     lda #0
     sta InQuotes
     lda #INPUT_MODE_READ
@@ -287,9 +287,9 @@ StartLoop:
     stx InputPointerXByte
     sty InputPointer+1
 
-;; Takes the next variable of the list; for `INPUT` and `GET`, the last one takes the data with no terminators.
-;; Also: INLOOP (BB13)
-NextVariable:
+    ;; Takes the next variable of the list; for `INPUT` and `GET`, the last one takes the data with no terminators.
+    ;; Also: INLOOP (BB13)
+    NextVariable:
     jsr FindVariableToAssign                ; the variable's address in AssignedVariable
     bit InputMode
     bmi SwitchToData                        ; READ
@@ -298,10 +298,10 @@ NextVariable:
     lda #$80                                ; the last variable: no terminators
     sta InQuotes
 
-;; Moves <TextPointer> to the data, keeping the list's place in <VariableListPointer>, and takes the next item; at the
-;; end of the data, `GET` reads a key, `READ` finds the next `DATA` statement, and `INPUT` reads another line.
-;; Also: INLP2 (BB13)
-SwitchToData:
+    ;; Moves <TextPointer> to the data, keeping the list's place in <VariableListPointer>, and takes the next item; at
+    ;; the end of the data, `GET` reads a key, `READ` finds the next `DATA` statement, and `INPUT` reads another line.
+    ;; Also: INLP2 (BB13)
+    SwitchToData:
     jsr SaveTextPointer
     ldx InputPointer
     ldy InputPointer+1
@@ -331,33 +331,33 @@ SwitchToData:
     jsr AssignFac
     jmp CheckTerminator
 
-;; Gets more data: `READ` looks for the next `DATA`, `INPUT` reads another line from its file or the console.
-;; Also: QDATA (BB13)
-SourceEmpty:
+    ;; Gets more data: `READ` looks for the next `DATA`, `INPUT` reads another line from its file or the console.
+    ;; Also: QDATA (BB13)
+    SourceEmpty:
     bmi ToSearchData                        ; READ
     bit OutputFileNumber
     bmi AskForMore                          ; the console
     jsr Files::ReadTextLine
     jmp SetCursor
 
-;; Asks for more with `??`.
-;; Also: QD11 (BB13)
-AskForMore:
+    ;; Asks for more with `??`.
+    ;; Also: QD11 (BB13)
+    AskForMore:
     jsr PrintQuestionMark
     jsr PromptAndInputLine
 
-;; Points <TextPointer> at the new line.
-;; In: X, Y = the line's place (low, high)
-;; Also: DATBK (BB13)
-SetCursor:
+    ;; Points <TextPointer> at the new line.
+    ;; In: X, Y = the line's place (low, high)
+    ;; Also: DATBK (BB13)
+    SetCursor:
     stx TextPointer
     lda InputPointerXByte
     sta TextPointerXByte
     sty TextPointer+1
 
-;; Takes the item after the separator: a number, or a string.
-;; Also: DATBK1 (BB13)
-NextValue:
+    ;; Takes the item after the separator: a number, or a string.
+    ;; Also: DATBK1 (BB13)
+    NextValue:
     ldy #1
     jsr AdvanceTextPointer                  ; past the separator
     bit ValueType
@@ -367,22 +367,22 @@ NextValue:
     inx                                     ; GET (never here: its data stays the zero)
     stx TextPointer
 
-;; Takes the string up to the data's end, with no terminators.
-;; Also: NOTERMS (BB13)
-NoDelimiters:
+    ;; Takes the string up to the data's end, with no terminators.
+    ;; Also: NOTERMS (BB13)
+    NoDelimiters:
     lda #0
     sta Delimiter
     beq StringAtCursor
 
-;; Goes on looking for `READ`'s next `DATA` statement.
-;; Also: DTLP1 (BB13)
-ToSearchData:
+    ;; Goes on looking for `READ`'s next `DATA` statement.
+    ;; Also: DTLP1 (BB13)
+    ToSearchData:
     jmp SearchData
 
-;; Chooses the string's terminators: a quote for a quoted string, a comma otherwise, none for the last variable of
-;; `INPUT`.
-;; Also: SETQUT (BB13)
-SetDelimiters:
+    ;; Chooses the string's terminators: a quote for a quoted string, a comma otherwise, none for the last variable of
+    ;; `INPUT`.
+    ;; Also: SETQUT (BB13)
+    SetDelimiters:
     ldy #0
     lda (TextPointer),y
     sta Delimiter
@@ -393,15 +393,15 @@ SetDelimiters:
     lda #','
     sta Delimiter
 
-;; Starts the string at <TextPointer> itself.
-;; Also: RESETC (BB13)
-StringAtCursor:
+    ;; Starts the string at <TextPointer> itself.
+    ;; Also: RESETC (BB13)
+    StringAtCursor:
     clc
 
-;; Makes a string of the item and assigns it.
-;; In: A = <EndDelimiter>'s terminator, carry = set to start after <TextPointer> (past a quote)
-;; Also: NOWGET (BB13)
-MakeString:
+    ;; Makes a string of the item and assigns it.
+    ;; In: A = <EndDelimiter>'s terminator, carry = set to start after <TextPointer> (past a quote)
+    ;; Also: NOWGET (BB13)
+    MakeString:
     sta EndDelimiter
     lda TextPointer
     ldx TextPointerXByte
@@ -414,25 +414,25 @@ MakeString:
     inx
     ldy #POINTER_PAGE_FIRST
 
-;; Makes the string, moves <TextPointer> past it and assigns it.
-;; Also: NOWGE1 (BB13)
-HaveAddress:
+    ;; Makes the string, moves <TextPointer> past it and assigns it.
+    ;; Also: NOWGE1 (BB13)
+    HaveAddress:
     jsr Strings::FromTextUntil
     jsr SetTextPointer
     jsr AssignString
     jmp CheckTerminator
 
-;; Takes a number: an empty `INPUT` line, or an `INPUT` item with no digits, asks again.
-;; In: overflow = set for a long integer, as <ValueType>'s BIT sets it
-;; Also: NUMINS (BB13)
-ConvertNumber:
+    ;; Takes a number: an empty `INPUT` line, or an `INPUT` item with no digits, asks again.
+    ;; In: overflow = set for a long integer, as <ValueType>'s BIT sets it
+    ;; Also: NUMINS (BB13)
+    ConvertNumber:
     pha
     lda InputBuffer
     beq EmptyNumber                         ; an empty line
 
-;; Reads the number, a long integer through <LongInteger::ReadNumber> or a real through <Float::ReadNumber>.
-;; Also: NUMINS2 (BB13)
-ReadNumber:
+    ;; Reads the number, a long integer through <LongInteger::ReadNumber> or a real through <Float::ReadNumber>.
+    ;; Also: NUMINS2 (BB13)
+    ReadNumber:
     pla
     bvs ReadLongInteger                     ; a long integer
     jsr Float::ReadNumber
@@ -444,24 +444,24 @@ ReadNumber:
     bmi EmptyNumber                         ; no digits
     pla
 
-;; Stores the number as a real or an integer, as the variable is.
-;; Also: NUMINS3 (BB13)
-StoreValue:
+    ;; Stores the number as a real or an integer, as the variable is.
+    ;; Also: NUMINS3 (BB13)
+    StoreValue:
     lda IntegerType
     jsr StoreNumber
 
-;; Checks what ends the item, a terminator or a comma, then keeps the data's place and takes the next variable.
-;; Also: STRDN2 (BB13)
-CheckTerminator:
+    ;; Checks what ends the item, a terminator or a comma, then keeps the data's place and takes the next variable.
+    ;; Also: STRDN2 (BB13)
+    CheckTerminator:
     jsr GetCurrentCharacter
     beq TerminatorOk
     cmp #','
     beq TerminatorOk
     jmp HandleBadInput
 
-;; Keeps the data's place in <InputPointer>, goes back to the list, and takes the next variable or ends.
-;; Also: TRMOK (BB13)
-TerminatorOk:
+    ;; Keeps the data's place in <InputPointer>, goes back to the list, and takes the next variable or ends.
+    ;; Also: TRMOK (BB13)
+    TerminatorOk:
     lda TextPointer
     ldx TextPointerXByte
     ldy TextPointer+1
@@ -474,28 +474,28 @@ TerminatorOk:
     jsr CheckComma
     jmp NextVariable
 
-;; Reads a long integer and stores it.
-;; Also: NUMBCD (BB13)
-ReadLongInteger:
+    ;; Reads a long integer and stores it.
+    ;; Also: NUMBCD (BB13)
+    ReadLongInteger:
     jsr LongInteger::ReadNumber
     jsr StoreLongInteger
     jmp CheckTerminator
 
-;; Handles a missing number: `INPUT` asks again; `READ` and `GET` go on to read it.
-;;
-;; The empty-line test reads <InputBuffer> even for `READ`, whose data is elsewhere, so `READ` comes here for nothing at
-;; times.
-;; Also: MAYBAD (BB13)
-EmptyNumber:
+    ;; Handles a missing number: `INPUT` asks again; `READ` and `GET` go on to read it.
+    ;;
+    ;; The empty-line test reads <InputBuffer> even for `READ`, whose data is elsewhere, so `READ` comes here for
+    ;; nothing at times.
+    ;; Also: MAYBAD (BB13)
+    EmptyNumber:
     lsr DigitsSeen
     lda InputMode
     bne ReadNumber
     jmp DiscardAndRetryInput
 
-;; Looks for the next `DATA` statement, from <TextPointer>, keeping its line number in <DataLine>.
-;; Errors: OUT OF DATA at the program's end
-;; Also: DATLOP (BB13)
-SearchData:
+    ;; Looks for the next `DATA` statement, from <TextPointer>, keeping its line number in <DataLine>.
+    ;; Errors: OUT OF DATA at the program's end
+    ;; Also: DATLOP (BB13)
+    SearchData:
     jsr FindStatementEnd                    ; the statement's end
     iny
     tax
@@ -505,8 +505,8 @@ SearchData:
     bne NextDataLine
     jmp ReportError
 
-;; Takes the next line's number.
-NextDataLine:
+    ;; Takes the next line's number.
+    NextDataLine:
     iny
     lda (TextPointer),y                     ; the line number's low byte
     sta DataLine
@@ -515,9 +515,9 @@ NextDataLine:
     iny
     sta DataLine+1
 
-;; Checks the statement's first byte for `DATA`, and takes its first item when it is.
-;; Also: NOWLIN (BB13)
-CheckStatement:
+    ;; Checks the statement's first byte for `DATA`, and takes its first item when it is.
+    ;; Also: NOWLIN (BB13)
+    CheckStatement:
     lda (TextPointer),y
     tax
     jsr AdvanceTextPointer
@@ -527,12 +527,13 @@ CheckStatement:
     jsr BackUpTextPointer
     jmp NextValue
 
-;; Ends the variable loop: `READ` keeps its place in <DataPointer>; `INPUT` and `GET` check that the data is used up.
-;;
-;; Data left over prints ?EXTRA IGNORED through <ReportMessage>, which ends at <ReadyForCommand>; with `ON ERR` the
-;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
-;; Also: VAREND (BB13)
-ListDone:
+    ;; Ends the variable loop: `READ` keeps its place in <DataPointer>; `INPUT` and `GET` check that the data is used
+    ;; up.
+    ;;
+    ;; Data left over prints ?EXTRA IGNORED through <ReportMessage>, which ends at <ReadyForCommand>; with `ON ERR` the
+    ;; program goes to its line with error <ERROR_EXTRA_IGNORED> instead.
+    ;; Also: VAREND (BB13)
+    ListDone:
     lda #0
     sta InQuotes
     lda InputPointer
@@ -542,9 +543,9 @@ ListDone:
     bpl CheckExtra
     jmp Statements::Restore::SetDataPointer ; READ
 
-;; Checks for data left over.
-;; Also: VARY0 (BB13)
-CheckExtra:
+    ;; Checks for data left over.
+    ;; Also: VARY0 (BB13)
+    CheckExtra:
     ldy #0
     lda (InputPointer),y                    ; the end should be a zero
     beq RestoreOutput
@@ -557,17 +558,17 @@ CheckExtra:
     beq PrintExtraIgnored
     jmp ReportError
 
-;; Prints ?EXTRA IGNORED and the line.
-;; Also: INPVAR0 (BB13)
-PrintExtraIgnored:
+    ;; Prints ?EXTRA IGNORED and the line.
+    ;; Also: INPVAR0 (BB13)
+    PrintExtraIgnored:
     lda #<(ExtraIgnoredMessage)
     ldx #0
     ldy #>(ExtraIgnoredMessage)
     jmp ReportMessage
 
-;; Sends output back to its usual place, after `INPUT#`.
-;; Also: INPRTS (BB13)
-RestoreOutput:
+    ;; Sends output back to its usual place, after `INPUT#`.
+    ;; Also: INPRTS (BB13)
+    RestoreOutput:
     lda OutputFileNumber+1
     sta OutputFileNumber
     rts
@@ -624,14 +625,14 @@ RetryMessage:
     bvs ToLongInteger
     jmp Functions::Val
 
-;; Returns: a string variable takes the string as it is.
-;; Also: ISSTRIN (BB13)
-IsString:
+    ;; Returns: a string variable takes the string as it is.
+    ;; Also: ISSTRIN (BB13)
+    IsString:
     rts
 
-;; Turns the string into a long integer.
-;; Also: ISLONG (BB13)
-ToLongInteger:
+    ;; Turns the string into a long integer.
+    ;; Also: ISLONG (BB13)
+    ToLongInteger:
     jmp LongInteger::StringToLong
 .endproc
 
@@ -659,9 +660,9 @@ ToLongInteger:
     sty AssignedVariable
     beq SearchFrame                         ; AssignedVariable zero: the newest entry
 
-;; Finds the loop variable's offset and type, the key of its `FOR` entry.
-;; Also: GETFOR (BB13)
-WithVariable:
+    ;; Finds the loop variable's offset and type, the key of its `FOR` entry.
+    ;; Also: GETFOR (BB13)
+    WithVariable:
     jsr FindVariableToAssign
     jsr Variables::VariableOffset
     lda ArrayElementFound
@@ -674,18 +675,18 @@ WithVariable:
     jsr Memory::PackPages
     sta AssignedVariable+1
 
-;; Finds the `FOR` entry.
-;; Also: STXFOR (BB13)
-SearchFrame:
+    ;; Finds the `FOR` entry.
+    ;; Also: STXFOR (BB13)
+    SearchFrame:
     jsr FindForFrame
     beq AddStep
     ldx #ERROR_NEXT_WITHOUT_FOR
     jmp ReportError
 
-;; Cuts the stack to the entry, then adds the step to the variable's value.
-;; In: X = the entry's place on the stack
-;; Also: HAVFOR (BB13)
-AddStep:
+    ;; Cuts the stack to the entry, then adds the step to the variable's value.
+    ;; In: X = the entry's place on the stack
+    ;; Also: HAVFOR (BB13)
+    AddStep:
     lda #$FE                                ; the packed offset's X-byte
     sta AssignedVariableXByte
     txs
@@ -715,17 +716,17 @@ AddStep:
     jsr LoadNumericVariable::FloatInteger   ; and the variable into the Fac
     jmp AddAndCompare
 
-;; Takes a real variable's value into <Arg>.
-;; Also: HAVFLT (BB13)
-RealVariable:
+    ;; Takes a real variable's value into <Arg>.
+    ;; Also: HAVFLT (BB13)
+    RealVariable:
     ldy AssignedVariable+1
     ldx AssignedVariableXByte
     lda AssignedVariable
     jsr Float::LoadArg
 
-;; Adds, compares with the limit, stores the new value, and loops or ends.
-;; Also: HAVSUM (BB13)
-AddAndCompare:
+    ;; Adds, compares with the limit, stores the new value, and loops or ends.
+    ;; Also: HAVSUM (BB13)
+    AddAndCompare:
     lda ArgSign
     eor FacSign
     sta ResultSign
@@ -758,18 +759,18 @@ AddAndCompare:
     adc StackTop + ForEntry::TEXT_BANK,x
     sta TextPointerXByte
 
-;; Goes on with the next statement: the one after the `FOR`, or after the `NEXT` when the loop ends.
-;; Also: NEWSGO (BB13)
-ToNextStatement:
+    ;; Goes on with the next statement: the one after the `FOR`, or after the `NEXT` when the loop ends.
+    ;; Also: NEWSGO (BB13)
+    ToNextStatement:
     jmp NextStatement
 
-;; Takes the entry off the stack; after a comma, goes on with the next variable.
-;;
-;; The JSR to <Statements::Next::WithVariable> stands in for <NextStatement>'s return address, which <FindForFrame>
-;; passes over; <WithVariable> does not return.
-;; In: carry = set
-;; Also: LOOPDN (BB13)
-EndLoop:
+    ;; Takes the entry off the stack; after a comma, goes on with the next variable.
+    ;;
+    ;; The JSR to <Statements::Next::WithVariable> stands in for <NextStatement>'s return address, which <FindForFrame>
+    ;; passes over; <WithVariable> does not return.
+    ;; In: carry = set
+    ;; Also: LOOPDN (BB13)
+    EndLoop:
     txa
     adc #FOR_FRAME_SIZE-1                   ; FOR_FRAME_SIZE, with the carry
     tax
@@ -825,20 +826,20 @@ EndLoop:
     bvs Mismatch                            ; a long integer passes neither
     bcs Mismatch
 
-;; Returns, for the checks.
-;; Also: CHKOK (BB13)
-Done:
+    ;; Returns, for the checks.
+    ;; Also: CHKOK (BB13)
+    Done:
     rts
     bvc Mismatch                            ; never reached
 
-;; Passes a string when a string is wanted.
-;; Also: DOCSTR (BB13)
-IsString:
+    ;; Passes a string when a string is wanted.
+    ;; Also: DOCSTR (BB13)
+    IsString:
     bcs Done
 
-;; Ends the statement with `TYPE MISMATCH`.
-;; Also: CHKERR (BB13)
-Mismatch:
+    ;; Ends the statement with `TYPE MISMATCH`.
+    ;; Also: CHKERR (BB13)
+    Mismatch:
     ldx #ERROR_TYPE_MISMATCH
     jmp ReportError
 .endproc
@@ -879,24 +880,24 @@ Mismatch:
     lda #2
     sta OperatorStackTop
 
-;; Keeps both stacks as they are, so a formula in parentheses (from <EvaluateSubexpression>) stacks on the one outside
-;; it.
-;; Also: FRMEVL1A (BB13)
-KeepingStacks:
+    ;; Keeps both stacks as they are, so a formula in parentheses (from <EvaluateSubexpression>) stacks on the one
+    ;; outside it.
+    ;; Also: FRMEVL1A (BB13)
+    KeepingStacks:
     lda ValueType                           ; the type wanted, checked at the end
     pha
     jsr BackUpTextPointer                   ; back one, for EvaluateOperand's GetNextCharacter
 
-;; Takes a value, then the operator after it: a character of <OperatorSymbols>, or an escape token's second byte;
-;; anything else ends the formula.
-;; Also: FRMEVL1 (BB13)
-NextOperand:
+    ;; Takes a value, then the operator after it: a character of <OperatorSymbols>, or an escape token's second byte;
+    ;; anything else ends the formula.
+    ;; Also: FRMEVL1 (BB13)
+    NextOperand:
     jsr EvaluateOperand
 
-;; The return address <EvaluateExpression::NextOperand>'s JSR pushes, which <Modules::FinishFunction> checks for after a
-;; function.
-;; Also: EVALRET (BB13)
-OperandReturn = * - 1
+    ;; The return address <EvaluateExpression::NextOperand>'s JSR pushes, which <Modules::FinishFunction> checks for
+    ;; after a function.
+    ;; Also: EVALRET (BB13)
+    OperandReturn = * - 1
     jsr GetCurrentCharacter
     ldy #0
     ldx #OPERATOR_COUNT
@@ -907,24 +908,24 @@ OperandReturn = * - 1
     iny
     lda (TextPointer),y                     ; the escape token's second byte
 
-;; Looks the operator up in <OperatorSymbols>, from its end.
-;; Also: FNDOPR (BB13)
-FindOperator:
+    ;; Looks the operator up in <OperatorSymbols>, from its end.
+    ;; Also: FNDOPR (BB13)
+    FindOperator:
     cmp OperatorSymbols-1,x
     beq FoundOperator
     dex
     bne FindOperator
 
-;; Takes the end of the formula as the operator.
-;; Also: NOOPR (BB13)
-NoOperator:
+    ;; Takes the end of the formula as the operator.
+    ;; Also: NOOPR (BB13)
+    NoOperator:
     ldx #OPERATOR_COUNT
     dey
 
-;; Moves past the escape token's first byte, and gathers the relational operators into <RelationMask>.
-;; In: X = the operator's place in <OperatorSymbols>, Y = 1 for an escape token
-;; Also: FOUNDOP (BB13)
-FoundOperator:
+    ;; Moves past the escape token's first byte, and gathers the relational operators into <RelationMask>.
+    ;; In: X = the operator's place in <OperatorSymbols>, Y = 1 for an escape token
+    ;; Also: FOUNDOP (BB13)
+    FoundOperator:
     pha
     clc
     txa
@@ -935,17 +936,17 @@ FoundOperator:
     bmi CheckRelation
     jsr GetNextCharacter                    ; the escape token's first byte
 
-;; Takes a relational operator's characters, or goes on with another operator.
-;; Also: FOP2 (BB13)
-CheckRelation:
+    ;; Takes a relational operator's characters, or goes on with another operator.
+    ;; Also: FOP2 (BB13)
+    CheckRelation:
     cpx #OPERATOR_LAST_RELATIONAL+1
     bcs ComparePrecedence
     ldx #0
     stx RelationMask
 
-;; Adds a relational character's bit to <RelationMask>; the same one twice is a syntax error.
-;; Also: GTRLOP (BB13)
-NextRelation:
+    ;; Adds a relational character's bit to <RelationMask>; the same one twice is a syntax error.
+    ;; Also: GTRLOP (BB13)
+    NextRelation:
     cmp #'>'+1
     bcs EndRelations
     cmp #'<'
@@ -960,22 +961,22 @@ NextRelation:
     jsr GetNextCharacter
     jmp NextRelation
 
-;; Ends the relational operator: its bits are its number.
-;; Also: NOGTRL (BB13)
-EndRelations:
+    ;; Ends the relational operator: its bits are its number.
+    ;; Also: NOGTRL (BB13)
+    EndRelations:
     jsr BackUpTextPointer
     lda RelationMask
 
-;; Goes on with the operator in A; B3EvalG.asm comes back here after doing one.
-;; Also: FRMEVLZ (BB13)
-WithOperator:
+    ;; Goes on with the operator in A; B3EvalG.asm comes back here after doing one.
+    ;; Also: FRMEVLZ (BB13)
+    WithOperator:
     tax
 
-;; Does the pending operator first when its precedence is at least the new one's; otherwise pushes the new one and its
-;; left operand, and takes the next value.
-;; In: X = the operator's number
-;; Also: NOTREL (BB13)
-ComparePrecedence:
+    ;; Does the pending operator first when its precedence is at least the new one's; otherwise pushes the new one and
+    ;; its left operand, and takes the next value.
+    ;; In: X = the operator's number
+    ;; Also: NOTREL (BB13)
+    ComparePrecedence:
     ldy OperatorStackTop
     lda OperatorStack-1,y
     and #PRECEDENCE_BITS                    ; the pending operator's precedence
@@ -994,26 +995,26 @@ ComparePrecedence:
     lda OperatorStack-3,y                   ; the formula's end over the bottom's zero: done
     beq CheckResultType
 
-;; Keeps the verb stack's new top, unless it has grown too deep.
-;; Also: NT1 (BB13)
-KeepVerbTop:
+    ;; Keeps the verb stack's new top, unless it has grown too deep.
+    ;; Also: NT1 (BB13)
+    KeepVerbTop:
     sty OperatorStackTop
     cpy #OPERATOR_STACK_SIZE
     bcc PushOperand
     jmp FormulaTooComplexError
 
-;; Pushes the <Fac> on the noun stack, nine bytes.
-;; Also: STKOK (BB13)
-PushOperand:
+    ;; Pushes the <Fac> on the noun stack, nine bytes.
+    ;; Also: STKOK (BB13)
+    PushOperand:
     lda OperandStackTop
     adc #NOUN_SIZE                          ; carry is clear
     sta OperandStackTop
     tay
     ldx #NOUN_SIZE-2
 
-;; Copies the <Fac>'s eight bytes, then <FacMantissa3XByte> under them.
-;; Also: PSHFAC (BB13)
-PushFacByte:
+    ;; Copies the <Fac>'s eight bytes, then <FacMantissa3XByte> under them.
+    ;; Also: PSHFAC (BB13)
+    PushFacByte:
     lda FacExponent,x
     sta OperandStack-1,y
     dey
@@ -1023,31 +1024,31 @@ PushFacByte:
     sta OperandStack-1,y
     jmp NextOperand
 
-;; Ends the statement with a syntax error.
-;; Also: SNERR5 (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: SNERR5 (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Ends the formula, checking its type against the one wanted.
-;; Also: EXPRDN2 (BB13)
-CheckResultType:
+    ;; Ends the formula, checking its type against the one wanted.
+    ;; Also: EXPRDN2 (BB13)
+    CheckResultType:
     pla                                     ; the type wanted
     cmp #VALUE_TYPE_ANY
     beq Return                              ; any
     eor ValueType
     bne ToTypeMismatch
 
-;; Returns, for <EvaluateExpression>.
-;; Also: EXPRDN3 (BB13)
-Return:
+    ;; Returns, for <EvaluateExpression>.
+    ;; Also: EXPRDN3 (BB13)
+    Return:
     rts
 
-;; Does the pending operator: pulls its left operand off the noun stack into <Arg> and the operator off the verb stack,
-;; checking that the two operands' types agree; B3EvalG.asm goes on to do it.
-;; In: X = the new operator, carry = set
-;; Errors: TYPE MISMATCH when the operands' types differ
-;; Also: DOLAST (BB13)
-PopOperand:
+    ;; Does the pending operator: pulls its left operand off the noun stack into <Arg> and the operator off the verb
+    ;; stack, checking that the two operands' types agree; B3EvalG.asm goes on to do it.
+    ;; In: X = the new operator, carry = set
+    ;; Errors: TYPE MISMATCH when the operands' types differ
+    ;; Also: DOLAST (BB13)
+    PopOperand:
     txa
     pha                                     ; the new operator, for later
     lda OperandStackTop
@@ -1056,9 +1057,9 @@ PopOperand:
     sta OperandStackTop
     ldx #NOUN_SIZE-1
 
-;; Copies the eight bytes into <Arg>, then <FacMantissa3XByte>'s byte into <ArgMantissa3XByte>.
-;; Also: PLLARG (BB13)
-PullArgByte:
+    ;; Copies the eight bytes into <Arg>, then <FacMantissa3XByte>'s byte into <ArgMantissa3XByte>.
+    ;; Also: PLLARG (BB13)
+    PullArgByte:
     lda OperandStack-1,y
     sta Arg-1,x
     dey
@@ -1078,25 +1079,25 @@ PullArgByte:
     eor Temporary
     beq TakeOperator
 
-;; Ends the statement with `TYPE MISMATCH`.
-;; Also: CANTFIX (BB13)
-ToTypeMismatch:
+    ;; Ends the statement with `TYPE MISMATCH`.
+    ;; Also: CANTFIX (BB13)
+    ToTypeMismatch:
     jmp RequireString::Mismatch
 
-;; Takes the operator's number into A and <RelationMask>, for <Operators::Apply>.
-;; Also: GETOP (BB13)
-TakeOperator:
+    ;; Takes the operator's number into A and <RelationMask>, for <Operators::Apply>.
+    ;; Also: GETOP (BB13)
+    TakeOperator:
     lda OperatorStack,y
     sta RelationMask
     .assert * = Operators::Apply, "TakeOperator must fall into Operators::Apply, at the start of B3EvalG.asm."
     ; Falls into Operators::Apply.
 
-;; The bits of a verb stack entry's second byte that hold the operator's precedence.
-PRECEDENCE_BITS = $3F
+    ;; The bits of a verb stack entry's second byte that hold the operator's precedence.
+    PRECEDENCE_BITS = $3F
 
-;; The bits of a verb stack entry's second byte that hold the left operand's type, as <ValueType>'s bits 7 and 6.
-TYPE_BITS = $C0
+    ;; The bits of a verb stack entry's second byte that hold the left operand's type, as <ValueType>'s bits 7 and 6.
+    TYPE_BITS = $C0
 
-;; The bytes of a noun stack entry: <FacMantissa3XByte>, then the eight bytes from <FacExponent>.
-NOUN_SIZE = 9
+    ;; The bytes of a noun stack entry: <FacMantissa3XByte>, then the eight bytes from <FacExponent>.
+    NOUN_SIZE = 9
 .endproc

@@ -420,14 +420,14 @@ internal static class MachineCatalog
         ["trs80-model100"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
         ["tandy102"] = new(["pdd1", "pdd2"], ["wav", "ba", "do", "co"], [], [], DiskOption: "tpdd"),
         ["apple1"] = new([], ["wav"], [], []),
-        ["coco1"] = new(["dsk"], ["cas", "wav"], [], []),
-        ["coco2"] = new(["dsk"], ["cas", "wav"], [], []),
-        ["coco3"] = new(["dsk"], ["cas", "wav"], [], []),
+        ["coco1"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
+        ["coco2"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
+        ["coco3"] = new(["dsk"], ["cas", "wav"], ["ccc", "rom"], []),
         ["pet2001-basic2"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet2001"] = new([], s_commodoreTapes, [], [], "cassette1"),
         ["pet4032"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
         ["pet4032-business"] = new(s_commodoreDisks, s_commodoreTapes, [], [], "cassette1"),
-        ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
+        ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
         ["c64"] = new(s_commodoreDisks, s_commodoreTapes, ["crt", "bin"], []),
         ["bbcb"] = new(["ssd", "dsd"], ["uef"], [], []),
         ["bbca"] = new([], ["uef"], [], []),
@@ -538,14 +538,16 @@ internal static class MachineCatalog
 
         if (media.Cartridges.Count != 0)
         {
-            // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
-            // the ColecoVision's and the Adam's slot is their games'.
+            // Only Atari's left slot shares BASIC; the other machines have a separate cartridge port or expansion slot.
             string detail = kind switch
             {
-                "vic20" or "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on",
+                "vic20" => "Plugs it into the expansion port; one that starts itself runs at power-on",
+                "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only",
+                "coco" => "Plugs it into the cartridge port at launch; a ROM pack can start itself",
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
-                _ => "Plugs it into the left slot in place of BASIC",
+                "atari800" => "Plugs it into the left slot in place of BASIC",
+                _ => "Plugs it into the cartridge slot",
             };
 
             choices.Add(new(StartKind.Cartridge, "A cartridge", detail, media.Cartridges));
@@ -579,8 +581,8 @@ internal static class MachineCatalog
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
     ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
-    ///  in the expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and an Atari's takes BASIC's slot
-    ///  (<c>basicCartridge: "none"</c>).
+    ///  in the expansion port beside BASIC, a CoCo's in its cartridge port, a ColecoVision's or Adam's in its slot,
+    ///  and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="kind">What it starts with.</param>
@@ -627,7 +629,7 @@ internal static class MachineCatalog
                 break;
             case StartKind.Cartridge:
                 configuration["cartridge"] = path;
-                if (family is not ("vic20" or "c64" or "colecovision" or "adam")) { configuration["basicCartridge"] = "none"; }
+                if (family == "atari800") { configuration["basicCartridge"] = "none"; }
                 break;
         }
 
@@ -636,7 +638,7 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
-    ///  one that starts with disks keeps its drives, and one with a cartridge in BASIC's slot keeps BASIC out.
+    ///  one that starts with disks keeps its drives, and an Atari with a cartridge in BASIC's slot keeps BASIC out.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>

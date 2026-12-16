@@ -108,10 +108,18 @@ public sealed partial class DesktopStartMediaTests
             .Should().BeEquivalentTo("osi400-6502", "osi400-6800");
 
         StartChoice Choice(string id, StartKind kind) => MachineCatalog.StartChoices(Machine(id)).Single(choice => choice.Kind == kind);
-        Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on");
+        Choice("c64", StartKind.Cartridge).Detail.Should().Be("Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
+        Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
         Choice("adam", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot and starts it, as the cartridge reset switch does");
+        foreach (string id in (string[])["coco1", "coco2", "coco3"])
+        {
+            Choice(id, StartKind.Cartridge).Formats.Should().Equal("ccc", "rom");
+            Choice(id, StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge port at launch; a ROM pack can start itself");
+        }
+
+        Choice("vic20", StartKind.Cartridge).Formats.Should().Contain("b0");
         Choice("c64", StartKind.Tape).Detail.Should().Be("Puts it in the Datasette, with PLAY down");
         Choice("coco2", StartKind.Tape).Detail.Should().Be("Puts it in the cassette player");
         Choice("vic20", StartKind.Disk).Detail.Should().Be("Puts it in a 1541 on the serial bus as device 8");
@@ -153,6 +161,15 @@ public sealed partial class DesktopStartMediaTests
         Started("vic20", StartKind.Cartridge, "/carts/game.a0")
             .Should().Be("cartridge=/carts/game.a0");
 
+        Started("vic20", StartKind.Cartridge, "/carts/game.b0")
+            .Should().Be("cartridge=/carts/game.b0");
+
+        foreach (string id in (string[])["coco1", "coco2", "coco3"])
+        {
+            Started(id, StartKind.Cartridge, "/carts/game.ccc").Should().Be("cartridge=/carts/game.ccc");
+            Started(id, StartKind.Cartridge, "/carts/game.rom").Should().Be("cartridge=/carts/game.rom");
+        }
+
         Started("trs80-model100", StartKind.Disk, "/disks/work.pdd1")
             .Should().Be("tpdd=/disks/work.pdd1");
 
@@ -172,6 +189,9 @@ public sealed partial class DesktopStartMediaTests
         JsonObject named = MachineCatalog.Configuration(Machine("c64"), StartKind.Cartridge, "/carts/GAME.CRT");
         Text(named, "name").Should().Be("Commodore 64: GAME.CRT");
         MachineCatalog.Find(named).Should().Be(Machine("c64"));
+
+        MachineCatalog.Configuration(Machine("colecovision"), StartKind.Cartridge, "/carts/game.col")
+            .ContainsKey("basicCartridge").Should().BeFalse("the ColecoVision has no BASIC cartridge slot");
 
         // The bare machine is the catalog's configuration, with or without a path.
         MachineCatalog.Configuration(Machine("c64"), StartKind.Machine, path: null).ToJsonString()
@@ -361,6 +381,19 @@ public sealed partial class DesktopStartMediaTests
         using (MachineHost coco = new(MachineCatalog.Configuration(Machine("coco2"), StartKind.Disk, cocoDisk)))
         {
             Mounted(coco, DeviceKind.FloppyDrive).Should().Contain(Path.GetFileName(cocoDisk));
+        }
+
+        string cocoCartridge = Write("game.ccc", new byte[8192]);
+        using (MachineHost coco = new(MachineCatalog.Configuration(Machine("coco2"), StartKind.Cartridge, cocoCartridge)))
+        {
+            Row(coco, "cartridge").Should().Be("ROM pack, 8 KB");
+            coco.Configuration.ContainsKey("basicCartridge").Should().BeFalse("the CoCo's BASIC is in its own ROM");
+        }
+
+        string vicCartridge = Write("game.b0", new byte[4096]);
+        using (MachineHost vic = new(MachineCatalog.Configuration(Machine("vic20"), StartKind.Cartridge, vicCartridge)))
+        {
+            Row(vic, "cartridge").Should().Contain(Path.GetFileName(vicCartridge), "the picker accepts a $B000 chip");
         }
 
         // An 8 KB cartridge: the 64's at $8000 and the Atari's in the left slot, in place of BASIC.

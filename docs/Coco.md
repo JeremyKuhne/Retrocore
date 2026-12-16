@@ -66,7 +66,9 @@ leaves the recording changed against the `.cas`, which the recovery journal keep
 the tape as a `.cas` does and writes it as that sound; recording the DAC's raw samples was not added, since the recorder
 already reads back everything Color BASIC writes, and the sound written from those bytes loads the same.
 
-**Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false.
+**Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false. Start Machine
+offers `.ccc` and `.rom` images on every CoCo model. ROM packs are launch inputs here; no save-back is implied.
+The disk controller and RS-232 Pak are hardware paks, not ROM-only cartridges.
 
 **Serial ports.** See [Serial ports](#serial-ports) below.
 
@@ -392,7 +394,8 @@ The options are:
   `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
-- `cartridge` and `autostart`: a ROM pack image;
+- `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
+  to true. It is fitted at launch; live hot-swap is not implemented here;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
 - `multiPak`: the [Multi-Pak](#the-cartridge-port-and-the-multi-pak), `{ "slots": [...], "switch": 1-4 }`, in place of

@@ -124,6 +124,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(coco?.configuration.model, id);
         assert.deepEqual(coco?.diskFormats, ["dsk"]);
         assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
+        assert.deepEqual(coco?.cartridgeFormats, ["ccc", "rom"], "every CoCo takes a ROM pack");
     }
     for (const id of ["pet2001-basic2", "pet2001"]) {
         const pet = machineById(id);
@@ -154,7 +155,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(vic20?.tapeOption, undefined, "its one Datasette is cassette");
     assert.deepEqual(vic20?.programFormats, ["prg", "bin"]);
     assert.deepEqual(vic20?.basicDialects, ["cbmbasic"]);
-    assert.deepEqual(vic20?.cartridgeFormats, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"]);
+    assert.deepEqual(vic20?.cartridgeFormats, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.option), ["video", "ramExpansion", "sound"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");
     const c64 = machineById("c64");

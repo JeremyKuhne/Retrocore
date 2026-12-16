@@ -142,11 +142,14 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file);
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
-     the VIC-20 and the 64, a cartridge in the expansion port; on the ColecoVision, a cartridge in its slot;
+     the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
+     cartridge port; on the ColecoVision and Adam, a cartridge in its slot;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 
-   The open editor's file is offered first when the machine can run it.
+   The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
+   ROM-only hot-swap without save-back is separate work. Unsupported hardware and volatile cartridge state remain
+   launch-only.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
@@ -1277,7 +1280,8 @@ interrupts on the 6809's S stack. The machine is configured by:
   monitor, with `$FF98`'s burst phase bit clear)
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
-- `cartridge` and `autostart`, a ROM pack;
+- `cartridge` and `autostart`, a `.ccc` or `.rom` ROM pack; Start Machine offers both on every CoCo model. It is
+  fitted at launch, with no save-back; live hot-swap is not implemented here;
 - `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
   `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
   `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
@@ -1424,8 +1428,9 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   them) or `off`;
 - `screen`: `color` (the default), `white`, `green` or `amber`;
 - `cartridge`: a cartridge in the expansion port, a file or a list of its chips: MAME's
-  chip files, named for where they go (such as `game.a0` and `game.20`), a `.prg` at
-  its address, or a VICE `.crt`. One that signs itself at `$A000` starts at power-on;
+  chip files, named for where they go (such as `game.a0`, `game.b0` and `game.20`), a `.prg` at
+  its address, or a VICE `.crt`. Start Machine offers `.b0` for `$B000`. One that signs itself at `$A000` starts
+  at power-on; cartridge RAM is volatile and is not saved back;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down.
   A `.prg` or the programs in a `.t64` go in as the tape SAVE writes. `fastCassette`
   (on by default) runs flat out while the cassette motor runs;
@@ -1492,7 +1497,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `cartridge`: a `.crt` (any type the 64 has: normal, the bank-switching ones, the
   Action Replay, the Final Cartridges and EasyFlash) or a raw 8K or 16K ROM, with
-  `cartridgeUltimax` for a raw 4K or 8K Ultimax one;
+  `cartridgeUltimax` for a raw 4K or 8K Ultimax one. Unsupported CRT hardware is refused; cartridges with volatile
+  RAM or freezer state remain launch-only and are not saved back; EasyFlash's flash is read as ROM;
 - `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build

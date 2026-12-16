@@ -10,7 +10,9 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <param name="Disks">The disk images it boots or mounts (<c>diskFormats</c>).</param>
 /// <param name="Tapes">The tapes it plays (<c>tapeFormats</c>).</param>
-/// <param name="Cartridges">The cartridge images it plugs in (<c>cartridgeFormats</c>).</param>
+/// <param name="Cartridges">
+///  The cartridge images it plugs in at launch (<c>cartridgeFormats</c>); no save-back is implied.
+/// </param>
 /// <param name="Executables">The executables it boots from a disk built for them (<c>executableFormats</c>).</param>
 /// <param name="TapeOption">
 ///  The launch option a tape goes in (<c>tapeOption</c>): <c>cassette</c> unless it says.

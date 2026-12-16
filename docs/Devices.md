@@ -63,8 +63,12 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 
-Cartridges are launch-time ROMs, not listed devices: the VIC-20 and C64 use their expansion ports, and the
-ColecoVision its cartridge slot. They are not hot-swapped or saved through the media actions.
+Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
+VIC-20 and C64 their expansion ports, Atari its cartridge slots, and the ColecoVision and Adam their cartridge slots.
+This catalog step does not implement live hot-swap. ROM-only hot-swap without save-back is separate work;
+where a format names unsupported cartridge hardware it is refused, and cartridges with volatile RAM or other runtime
+state remain launch-only. That state is not written back, journalled or offered Undo; flash is not saved back either. CoCo
+disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 

@@ -53,7 +53,7 @@ export interface Machine {
     basicDisk?: string;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
-    /** The cartridge images it plugs in (cartridge), in place of its BASIC; none by default. */
+    /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
     cartridgeFormats?: string[];
     /** Whether a launch can put a program on a fresh DOS disk (dos). */
     dos: boolean;
@@ -716,6 +716,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -741,6 +742,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -764,6 +766,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -863,7 +866,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
         basicDialects: ["cbmbasic"],
-        cartridgeFormats: ["a0", "20", "40", "60", "70", "prg", "crt", "bin"],
+        cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
     },

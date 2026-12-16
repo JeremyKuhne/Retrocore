@@ -135,7 +135,7 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II](docs/Kaypro.md) · [ColecoVision](docs/backlog/ColecoAdam.md) ·
+  [Kaypro II](docs/Kaypro.md) · [ColecoVision and Coleco Adam](docs/backlog/ColecoAdam.md) ·
   Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
@@ -143,8 +143,9 @@ Hardware details, system sources, media formats, and launch options are covered 
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
-The Lisa 2 and ColecoVision are in both Start Machine catalogs and require dumps to launch: the Lisa's full ROM set
-(only its boot ROM has an SDK source, for debugging), and the ColecoVision's OS7 (no SDK source).
+The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs and require dumps to launch: the Lisa's
+full ROM set (only its boot ROM has an SDK source, for debugging), the ColecoVision's OS7, and the Adam's `adam` and
+`adam_kb` sets (no SDK sources for the Coleco machines).
 
 ## Documentation
 

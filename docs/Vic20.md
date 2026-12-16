@@ -59,7 +59,8 @@ writes; they can be saved as TAP or WAV, not back to the original archive.
 address, and VICE `.crt` images. Any other file is a `.prg` when its first two bytes are a block's start or middle and
 the rest is whole 1K pages, and otherwise a chip at `$A000`. A chip that fills a whole power-of-two part of its block
 repeats through the block, and a cartridge whose ROM at `$A004` reads `A0CBM` starts at power-on. Any RAM a cartridge
-brings is added.
+brings is added; it is volatile and is not saved back. Start Machine offers `.b0` for a chip at `$B000`, as well as
+the other chip extensions. Cartridges are launch inputs here; live hot-swap is not implemented.
 
 **Drives.** 1541s and 1540s on the serial bus as devices 8 to 11, each with its own 6502, 2K of RAM, two VIAs and the
 gate array that reads and writes GCR, running its own DOS from MAME's `c1541` or `c1540` set, or without them from the

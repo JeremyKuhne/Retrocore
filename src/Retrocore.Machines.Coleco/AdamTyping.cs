@@ -6,8 +6,8 @@ namespace Retrocore.Machines.Coleco;
 
 /// <summary>
 ///  Types characters on the Adam's keyboard, one T-state at a time on the machine's thread, in the order typed: each
-///  key is held for <see cref="HoldCycles"/> T-states (RETURN for <see cref="ReturnCycles"/>), and let go for as long
-///  as the next key's step before that key goes down; a character that needs SHIFT has it held alone for
+///  key waits its step, <see cref="HoldCycles"/> T-states (RETURN's <see cref="ReturnCycles"/>), after the last is let
+///  go or from being typed while idle, then is held for its step; a character that needs SHIFT has it held alone for
 ///  <see cref="ShiftCycles"/> first.
 /// </summary>
 /// <remarks>
@@ -72,6 +72,9 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         _lastReturn = code == '\r';
         if (lineFeedAfterReturn) { return true; }
         if (Key(code) is not { } key) { return false; }
+
+        // Typed while idle, a key waits its step before it goes down, as MAME's first key does.
+        if (!IsActive) { _remaining = Step(key.Key); }
         _keys.Enqueue(key);
         return true;
     }
@@ -95,8 +98,8 @@ public sealed class AdamTyping(AdamKeyboard keyboard)
         {
             keyboard.SetTyped(key: null, shift: false);
             _holding = false;
-            // MAME waits the next key's step before pressing it.
-            _remaining = _keys.TryPeek(out (AdamKey Key, bool Shift) next) ? Step(next.Key) : HoldCycles;
+            // MAME waits the next key's step before pressing it, and with none left is idle.
+            _remaining = _keys.TryPeek(out (AdamKey Key, bool Shift) next) ? Step(next.Key) : 0;
             return;
         }
 

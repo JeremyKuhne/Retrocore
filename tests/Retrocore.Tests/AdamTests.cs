@@ -222,9 +222,9 @@ public class AdamTests
 
     /// <summary>
     ///  A shifted character holds SHIFT alone for <see cref="AdamTyping.ShiftCycles"/>, then the key with it for
-    ///  <see cref="AdamTyping.HoldCycles"/>, then lets both go for <see cref="AdamTyping.HoldCycles"/>; the keyboard's
-    ///  columns show the typed keys in their rows. RETURN's steps are <see cref="AdamTyping.ReturnCycles"/>, a key
-    ///  waits its own step after the last is let go, and a line feed after a carriage return types nothing.
+    ///  <see cref="AdamTyping.HoldCycles"/>, then lets both go; the keyboard's columns show the typed keys in their
+    ///  rows. RETURN's steps are <see cref="AdamTyping.ReturnCycles"/>, a key waits its own step before it goes down,
+    ///  after the last is let go or typed while idle, and a line feed after a carriage return types nothing.
     /// </summary>
     [TestMethod]
     public void TypingHoldsShiftFirst()
@@ -235,7 +235,10 @@ public class AdamTests
         typing.Type('Q').Should().BeTrue();
         typing.Type('\u00E9').Should().BeFalse();
         typing.Pending.Should().Be(1);
+        typing.IsActive.Should().BeTrue();
 
+        Tick(typing, AdamTyping.HoldCycles - 1);
+        Columns(pins, row: 10).Should().Be(0xFF, "a key typed while idle waits its step");
         typing.Tick();
         Columns(pins, row: 10).Should().Be(0xFE, "SHIFT goes down alone");
         Columns(pins, row: 2).Should().Be(0xFF);
@@ -246,15 +249,13 @@ public class AdamTests
         Columns(pins, row: 10).Should().Be(0xFF, "both are let go");
         Columns(pins, row: 2).Should().Be(0xFF);
         typing.Pending.Should().Be(0);
-        typing.IsActive.Should().BeTrue("the key is let go for a while before the next");
-        Tick(typing, AdamTyping.HoldCycles);
-        typing.IsActive.Should().BeFalse();
+        typing.IsActive.Should().BeFalse("with no key left, typing is idle");
 
         typing.Type('a').Should().BeTrue();
         typing.Type('\r').Should().BeTrue();
         typing.Type('\n').Should().BeTrue();
         typing.Pending.Should().Be(2, "the line feed goes with the carriage return");
-        typing.Tick();
+        Tick(typing, AdamTyping.HoldCycles);
         Columns(pins, row: 3).Should().Be(0xFE, "A is down");
         Tick(typing, AdamTyping.HoldCycles);
         Columns(pins, row: 3).Should().Be(0xFF);
@@ -266,8 +267,7 @@ public class AdamTests
         Columns(pins, row: 6).Should().Be(0x7F);
         typing.Tick();
         Columns(pins, row: 6).Should().Be(0xFF);
-        Tick(typing, AdamTyping.HoldCycles);
-        typing.IsActive.Should().BeFalse("with no key left, the last is let go for the usual step");
+        typing.IsActive.Should().BeFalse();
 
         machine.Bus.Keyboard.SetKey(AdamKey.Home, down: true);
         Columns(pins, row: 12).Should().Be(0xFE);

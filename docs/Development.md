@@ -190,11 +190,39 @@ Code, and normal terminals.
 | `RETROCORE_KAYPRO` | Kaypro II dumps and disks for tests and `tools\Test-KayproDap.mjs`: `81-149c.rom`, `81-146a.bin`, `cpm22-rom149.img` (CP/M 2.2), and `MBasic.img` (default `<cache>\kaypro`). |
 | `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above; default `<cache>\kaypro`, where the debug host also looks); optional (`roms` chooses). |
 | `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, SoftCard, ColecoVision, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
-| `RETROCORE_TEST_CACHE` | Processor test suites fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git` (default `<cache>\processor-tests`). |
+| `RETROCORE_TEST_CACHE` | Processor test suites: those fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git`, and the W65C816 fixtures you supply (below); default `<cache>\processor-tests`. |
 | `RETROCORE_ZEXDOC` | Set to any value to run ZEXDOC in addition to ZEXALL. Skipped by default because ZEXALL runs the same instructions and checks all flags; ZEXDOC only isolates whether a ZEXALL failure is in undocumented flags. |
 | `RETROCORE_CC65`, `RETROCORE_CA65_CORPUS`, `RETROCORE_CA65_ASMINC` | Directory containing `ca65` and `ld65`, optional `rom4x` ca65 source corpus, and `cc65`'s `asminc` header directory for the ca65 differential and SDK tests. |
 | `RETROCORE_MERLIN32`, `RETROCORE_MERLIN_CORPUS` | Merlin 32 executable and approved source corpus for the Merlin differential tests. |
 | `RETROCORE_VSCODE` | VS Code executable (`Code.exe` on Windows) for the extension's editor tests; unset, they download a pinned VS Code. |
+
+The W65C816 fixture reader (`W65C816SingleStepFileTests`) reads fixture bytes only from a cache you supply; nothing in
+the repository downloads them. It uses SingleStepTests/65816 at the revision in
+[`W65C816Corpus.pin`](../tests/Retrocore.Tests/W65C816Corpus.pin), laid out as
+`<test cache>\<pin>\v1\<opcode>.<e|n>.json` (lower-case opcode; `e` emulation, `n` native) with
+`<test cache>\<pin>\manifest.json` recording
+`{"pin":"<pin>","files":[{"path":"v1/ea.e.json","sha":"<Git blob SHA-1>","size":<bytes>}]}` for each fixture
+present. Each `path` is exactly `v1/<opcode>.<e|n>.json`, with a lower-case two-digit hexadecimal opcode, or the
+upstream `LICENCE`; any other path is invalid. Take each `sha` and `size` from the checked-in
+[`W65C816Corpus.index`](../tests/Retrocore.Tests/W65C816Corpus.index), not from the local copy. Every supplied
+manifest row, including unrequested rows, must match the index. The reader checks the requested file's length before
+allocating and its Git blob hash over the bytes as stored, both against the trusted index.
+
+To repin, update `W65C816Corpus.pin` and `W65C816Corpus.index` together. Use the official Git commit and its
+immutable tree metadata: the index starts with `pin <commit>` and `tree <tree>`, followed by one `path sha size`
+row per blob in ordinal path order, including `LICENCE` and both modes for all 256 opcodes. Only metadata belongs
+in the index, not fixture contents. Update the representative trust tests if their upstream rows change.
+
+The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or unset uses `<cache>\processor-tests`,
+and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
+path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
+drive path. Invalid UTF-8, ill-formed escaped Unicode and duplicate JSON properties fail in both the manifest and
+the fixtures, even in ignored names or strings. Directory links, including Windows junctions, must resolve to
+directories; links at manifest and fixture paths must resolve to regular files. On Linux and macOS `/bin/sh`'s
+`test -f` checks the file type before opening a cache file. With a missing manifest or entry, the reader checks the
+requested fixture's type without opening it. Missing data makes the test Inconclusive (not a pass) only if the
+checked paths are otherwise valid. Invalid data, mismatched fixture size or hash, relative overrides, dangling
+links and wrong entry types fail.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

@@ -208,11 +208,13 @@ copy. The reader requires an absolute `RETROCORE_TEST_CACHE` override; empty or 
 and other processor suites keep their existing path handling. The reader removes `.` and `..` segments from the cache
 path as text before checking or opening anything. Use a directory outside the checkout; on Windows, an ordinary local
 drive path. The reader checks the manifest's pin and paths, then the fixture's length against the manifest before
-allocating, then its Git blob hash over the bytes as stored. Invalid UTF-8 and duplicate JSON properties fail in both
-the manifest and the fixtures. Directory links, including Windows junctions, must resolve to directories; links at
-manifest and fixture paths must resolve to regular files. On Linux and macOS `/bin/sh`'s `test -f` checks the file
-type before opening a cache file. A genuinely missing manifest, manifest entry or fixture makes the test Inconclusive
-(not a pass). Invalid data, mismatched fixture size or hash, relative overrides, dangling links and wrong entry types fail.
+allocating, then its Git blob hash over the bytes as stored. Invalid UTF-8, ill-formed escaped Unicode and duplicate
+JSON properties fail in both the manifest and the fixtures, even in ignored names or strings. Directory links,
+including Windows junctions, must resolve to directories; links at manifest and fixture paths must resolve to
+regular files. On Linux and macOS `/bin/sh`'s `test -f` checks the file type before opening a cache file. With a
+missing manifest or entry, the reader checks the requested fixture's type without opening it. Missing data makes
+the test Inconclusive (not a pass) only if the checked paths are otherwise valid. Invalid data, mismatched fixture
+size or hash, relative overrides, dangling links and wrong entry types fail.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

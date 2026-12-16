@@ -68,13 +68,19 @@ internal static class W65C816SingleStepFile
         string fixtureDirectory = Path.Join(root, "v1");
         RequireCacheDirectories(fixtureDirectory);
         string manifestPath = Path.Join(root, "manifest.json");
+        string fixturePath = Path.Join(fixtureDirectory, file);
         string? expectedHash = null;
         int expectedSize = 0;
         string supply = $"Supply SingleStepTests/65816 at {pin} as docs\\Development.md describes.";
-        using (FileStream index = OpenCacheFile(manifestPath,
-            $"The W65C816 fixture manifest is missing ({manifestPath}). {supply}"))
-        using (JsonDocument manifest = ReadManifest(index))
+        using (FileStream? index = TryOpenCacheFile(manifestPath))
         {
+            if (index is null)
+            {
+                _ = CacheFileIsPresent(fixturePath);
+                Assert.Inconclusive($"The W65C816 fixture manifest is missing ({manifestPath}). {supply}");
+            }
+
+            using JsonDocument manifest = ReadManifest(index);
             JsonElement manifestRoot = manifest.RootElement;
             if (manifestRoot.ValueKind != JsonValueKind.Object
                 || !manifestRoot.TryGetProperty("pin", out JsonElement manifestPin)
@@ -129,11 +135,15 @@ internal static class W65C816SingleStepFile
 
         if (expectedHash is null)
         {
+            _ = CacheFileIsPresent(fixturePath);
             Assert.Inconclusive($"Fixture {relativePath} is not listed in {manifestPath}. {supply}");
         }
 
-        using FileStream fixture = OpenCacheFile(Path.Join(fixtureDirectory, file),
-            $"Fixture {relativePath} is absent from the external cache ({root}). {supply}");
+        using FileStream? fixture = TryOpenCacheFile(fixturePath);
+        if (fixture is null)
+        {
+            Assert.Inconclusive($"Fixture {relativePath} is absent from the external cache ({root}). {supply}");
+        }
 
         long actualSize = fixture.Length;
         if (actualSize != expectedSize)
@@ -166,12 +176,38 @@ internal static class W65C816SingleStepFile
 
     private static JsonDocument ParseJson(ReadOnlyMemory<byte> bytes)
     {
-        if (!Utf8.IsValid(bytes.Span))
+        ReadOnlySpan<byte> utf8 = bytes.Span;
+        if (!Utf8.IsValid(utf8))
         {
             throw new JsonException("W65C816 JSON must be valid UTF-8.");
         }
 
+        // JsonDocument decodes text lazily. Only Unicode escapes can hide lone surrogates in valid UTF-8.
+        if (utf8.IndexOf("\\u"u8) >= 0)
+        {
+            ValidateEscapedText(utf8);
+        }
+
         return JsonDocument.Parse(bytes, s_strict);
+    }
+
+    private static void ValidateEscapedText(ReadOnlySpan<byte> utf8)
+    {
+        Utf8JsonReader reader = new(utf8);
+        while (reader.Read())
+        {
+            if (reader.ValueIsEscaped && reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName)
+            {
+                try
+                {
+                    _ = reader.GetString();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    throw new JsonException("W65C816 JSON strings and property names must be well-formed Unicode.", exception);
+                }
+            }
+        }
     }
 
     private static string GetCache()
@@ -229,32 +265,43 @@ internal static class W65C816SingleStepFile
         }
     }
 
-    private static FileStream OpenCacheFile(string path, string missingMessage)
+    private static bool CacheFileIsPresent(string path)
+    {
+        if (GetCacheEntryAttributes(path) is not { } attributes)
+        {
+            return false;
+        }
+
+        if ((attributes & FileAttributes.Directory) != 0
+            || (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()
+                ? !IsRegularUnixCacheFile(path)
+                : (attributes & FileAttributes.ReparsePoint) != 0
+                    && File.ResolveLinkTarget(path, returnFinalTarget: true) is { } target
+                    && !File.Exists(target.FullName)))
+        {
+            throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.");
+        }
+
+        return true;
+    }
+
+    private static FileStream? TryOpenCacheFile(string path)
     {
         try
         {
-            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-            {
-                // Detect a missing entry separately from test -f, which follows links.
-                _ = File.GetAttributes(path);
-                if (!IsRegularUnixCacheFile(path))
-                {
-                    throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.");
-                }
-            }
-
-            return File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return CacheFileIsPresent(path)
+                ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete)
+                : null;
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            // A dangling link is reported as not found by the open, but its own entry still exists.
+            // A link may have become dangling between the type check and the open.
             if (GetCacheEntryAttributes(path) is not null)
             {
                 throw new InvalidDataException($"W65C816 cache entry is not a regular file: {path}.", exception);
             }
 
-            Assert.Inconclusive(missingMessage);
-            throw;
+            return null;
         }
     }
 

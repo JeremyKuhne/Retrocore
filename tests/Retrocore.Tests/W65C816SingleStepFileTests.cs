@@ -88,6 +88,33 @@ public sealed class W65C816SingleStepFileTests
     }
 
     /// <summary>
+    ///  Fixture strings and property names must be well-formed even in ignored metadata.
+    /// </summary>
+    /// <param name="metadata">The ignored JSON object containing escaped text.</param>
+    /// <param name="valid">Whether all of its escapes form valid Unicode.</param>
+    [TestMethod]
+    [DataRow("""{"unused":"\uD800"}""", false)]
+    [DataRow("""{"unused":"\uDC00"}""", false)]
+    [DataRow("""{"\uD800":null}""", false)]
+    [DataRow("""{"\uD83D\uDC00":"\uD83D\uDC00"}""", true)]
+    public void ChecksFixtureEscapedUnicode(string metadata, bool valid)
+    {
+        const string state = """{"pc":0,"s":0,"p":0,"a":0,"x":0,"y":0,"dbr":0,"d":0,"pbr":0,"e":0,"ram":[]}""";
+        byte[] fixture = Encoding.UTF8.GetBytes(
+            $$"""[{"name":"\uD83D\uDC00","metadata":{{metadata}},"initial":{{state}},"final":{{state}},"cycles":[]}]""");
+
+        if (valid)
+        {
+            W65C816SingleStepFile.Read(fixture).Should().ContainSingle().Which.Name.Should().Be("\U0001F400");
+        }
+        else
+        {
+            Action read = () => W65C816SingleStepFile.Read(fixture);
+            read.Should().Throw<JsonException>();
+        }
+    }
+
+    /// <summary>
     ///  Rejects output strings that do not use the documented fixture pin and RWB alphabets.
     /// </summary>
     /// <param name="outputs">The invalid cycle output string.</param>
@@ -359,6 +386,7 @@ public sealed class W65C816SingleStepFileTests
     [DataRow("manifest")]
     [DataRow("entry")]
     [DataRow("other-entries")]
+    [DataRow("unlisted-file")]
     [DataRow("v1")]
     [DataRow("fixture")]
     public void MissingFixtureIsInconclusive(string missing)
@@ -367,6 +395,7 @@ public sealed class W65C816SingleStepFileTests
         try
         {
             string root = WriteCache(cache.FullName);
+            string path = Path.Join(root, "v1", "ea.e.json");
             switch (missing)
             {
                 case "manifest":
@@ -381,24 +410,77 @@ public sealed class W65C816SingleStepFileTests
 
                     break;
                 case "other-entries":
-                    File.WriteAllText(
-                        Path.Join(root, "manifest.json"),
-                        $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"LICENCE","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/ea.n.json","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/00.e.json","sha":"{{EmptyBlobHash}}","size":0}]}""");
-
+                    WritePartialManifest(root);
+                    Directory.CreateDirectory(Path.Join(root, "v1", "ea.n.json"));
+                    break;
+                case "unlisted-file":
+                    WritePartialManifest(root);
+                    File.Delete(path);
                     break;
                 case "fixture":
-                    File.Delete(Path.Join(root, "v1", "ea.e.json"));
+                    File.Delete(path);
                     break;
                 case "v1":
                     Directory.Delete(Path.Join(root, "v1"), recursive: true);
                     break;
             }
 
+            // On Windows this proves the reader can skip the unindexed fixture without opening it.
+            using FileStream? locked = OperatingSystem.IsWindows() && missing is "manifest" or "entry" or "other-entries"
+                ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None)
+                : null;
+
             Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
 
             read.Should().Throw<AssertInconclusiveException>()
                 .WithMessage($"*Supply SingleStepTests/65816 at {W65C816SingleStepFile.Pin} as docs\\Development.md describes.")
                 .Which.Message.Should().NotContainAny("Fetch", "download");
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An absent manifest or an omitted entry cannot hide an invalid requested fixture path.
+    /// </summary>
+    /// <param name="missingManifest">Whether the manifest itself is absent.</param>
+    /// <param name="dangling">Whether the fixture path is a dangling link instead of a directory.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void RejectsInvalidUnindexedFixture(bool missingManifest, bool dangling)
+    {
+        DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
+        try
+        {
+            string root = WriteCache(cache.FullName);
+            if (missingManifest)
+            {
+                File.Delete(Path.Join(root, "manifest.json"));
+            }
+            else
+            {
+                WritePartialManifest(root);
+            }
+
+            string path = Path.Join(root, "v1", "ea.e.json");
+            File.Delete(path);
+            if (dangling)
+            {
+                CreateFileLink(path, "missing-target");
+            }
+            else
+            {
+                Directory.CreateDirectory(path);
+            }
+
+            Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+            read.Should().Throw<InvalidDataException>()
+                .WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
         finally
         {
@@ -676,17 +758,33 @@ public sealed class W65C816SingleStepFileTests
     }
 
     /// <summary>
-    ///  A UTF-8 byte-order mark at the beginning of a valid manifest remains supported.
+    ///  The manifest validates ignored strings and names, but accepts paired escapes and a UTF-8 preamble.
     /// </summary>
+    /// <param name="metadata">The ignored JSON object containing escaped text.</param>
+    /// <param name="valid">Whether all of its escapes form valid Unicode.</param>
     [TestMethod]
-    public void ReadsManifestWithUtf8Preamble()
+    [DataRow("""{"unused":"\uD800"}""", false)]
+    [DataRow("""{"\uDC00":null}""", false)]
+    [DataRow("""{"\uD83D\uDC00":"\uD83D\uDC00"}""", true)]
+    public void ChecksManifestEscapedUnicode(string metadata, bool valid)
     {
         DirectoryInfo cache = Directory.CreateTempSubdirectory("retrocore-w65c816-");
         try
         {
             string manifest = Path.Join(WriteCache(cache.FullName), "manifest.json");
-            File.WriteAllBytes(manifest, [.. Encoding.UTF8.Preamble, .. File.ReadAllBytes(manifest)]);
-            W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().BeEmpty();
+            byte[] bytes = Encoding.UTF8.GetBytes(
+                $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"v1/ea.e.json","sha":"{{EmptyBlobHash}}","size":0}],"metadata":{{metadata}}}""");
+
+            File.WriteAllBytes(manifest, [.. Encoding.UTF8.Preamble, .. bytes]);
+            if (valid)
+            {
+                W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().BeEmpty();
+            }
+            else
+            {
+                Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
+                read.Should().Throw<JsonException>();
+            }
         }
         finally
         {
@@ -712,14 +810,7 @@ public sealed class W65C816SingleStepFileTests
             Directory.CreateDirectory(path);
 
             Action read = () => W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName);
-            if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-            {
-                read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
-            }
-            else
-            {
-                read.Should().Throw<UnauthorizedAccessException>();
-            }
+            read.Should().Throw<InvalidDataException>().WithMessage($"W65C816 cache entry is not a regular file: {path}.");
         }
         finally
         {
@@ -785,14 +876,7 @@ public sealed class W65C816SingleStepFileTests
             string path = manifest ? Path.Join(root, "manifest.json") : Path.Join(root, "v1", "ea.e.json");
             string target = path + ".target";
             File.Move(path, target);
-            try
-            {
-                File.CreateSymbolicLink(path, Path.GetFileName(target));
-            }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
-            {
-                Assert.Inconclusive($"Symbolic links are unavailable: {exception.Message}");
-            }
+            CreateFileLink(path, Path.GetFileName(target));
 
             W65C816SingleStepFile.ReadFixture("ea", 'e', cache.FullName).Should().Equal(bytes);
             File.Delete(target);
@@ -810,11 +894,13 @@ public sealed class W65C816SingleStepFileTests
     ///  A Unix file link to a directory or FIFO is invalid, and must not be opened or reported missing.
     /// </summary>
     /// <param name="fifo">Whether the link targets a FIFO instead of a directory.</param>
+    /// <param name="omitted">Whether the manifest omits the requested fixture.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
     [Timeout(10000)]
-    public void RejectsLinksToNonRegularUnixCacheFiles(bool fifo)
+    public void RejectsLinksToNonRegularUnixCacheFiles(bool fifo, bool omitted)
     {
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
         {
@@ -825,6 +911,11 @@ public sealed class W65C816SingleStepFileTests
         try
         {
             string root = WriteCache(cache.FullName);
+            if (omitted)
+            {
+                WritePartialManifest(root);
+            }
+
             string path = Path.Join(root, "v1", "ea.e.json");
             string target = Path.Join(cache.FullName, "target");
             if (fifo)
@@ -917,6 +1008,18 @@ public sealed class W65C816SingleStepFileTests
         return W65C816SingleStepFile.Read(Encoding.UTF8.GetBytes(fixture))[0].Cycles[0];
     }
 
+    private static void CreateFileLink(string path, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(path, target);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            Assert.Inconclusive($"Symbolic links are unavailable: {exception.Message}");
+        }
+    }
+
     private static void CreateDirectoryLink(string path, string target)
     {
         if (!OperatingSystem.IsWindows())
@@ -956,5 +1059,12 @@ public sealed class W65C816SingleStepFileTests
         }));
 
         return root;
+    }
+
+    private static void WritePartialManifest(string root)
+    {
+        File.WriteAllText(
+            Path.Join(root, "manifest.json"),
+            $$"""{"pin":"{{W65C816SingleStepFile.Pin}}","files":[{"path":"LICENCE","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/ea.n.json","sha":"{{EmptyBlobHash}}","size":0},{"path":"v1/00.e.json","sha":"{{EmptyBlobHash}}","size":0}]}""");
     }
 }

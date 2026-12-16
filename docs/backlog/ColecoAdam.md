@@ -121,7 +121,7 @@ What is missing:
 - the TMS9918 family;
 - the 6801 (instructions, on-chip ports, timer, serial interface, modes);
 - the master 6801's DMA path into the Z80's RAM. MAME writes the RAM at once and doesn't stop the Z80; phase 0 reads
-  the schematics for how the board arbitrates (the Z80 core has no BUSRQ input yet);
+  the schematics for how the board arbitrates (the Z80 core has BUSRQ since phase 4's first part);
 - the ColecoVision controllers and the Adam keyboard's matrix;
 - the Data Pack's tape transport and `.ddp` images;
 - Adam disk images (`.dsk`: 1 KB blocks as two 512-byte sectors, in the 8-sector interleave 1, 6, 3, 8, 5, 2, 7, 4,
@@ -176,6 +176,10 @@ disk (its status is the oracle's limit), and how the master 6801's DMA holds the
   sheet are still to fetch.
 - **The master 6801's DMA:** the Technical Reference Manual (section 2) has the MIOC assert the Z80's BUSRQ for it,
   "generally" the only device that does. MAME doesn't model BUSRQ. Phase 4 adds BUSRQ and BUSAK to the Z80 core.
+  Built 2026-12-16 in the core: `Z80Signals.BusRequest`, sampled at the end of each machine cycle, and
+  `Z80Processor.IsBusReleased`; the Adam drives it in phase 4's next part. In MAME's trace of the master's firmware
+  (its byte read at `$F800`), the master's P2 bit 0 (_DMA) is an output, low, for about 20 E cycles around each byte
+  it moves.
 
 ### 1. The VDP and the sound chip
 

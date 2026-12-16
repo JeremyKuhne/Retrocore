@@ -134,7 +134,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         set
         {
             const Z80Signals Interrupts = Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt;
-            const Z80Signals Valid = Z80Signals.Reset | Interrupts | Z80Signals.Wait;
+            const Z80Signals Valid = Z80Signals.Reset | Interrupts | Z80Signals.Wait | Z80Signals.BusRequest;
 
             _state.Signals = (value & ~Valid) == 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
@@ -169,6 +169,26 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     ///  Gets whether the processor waits in <c>HALT</c> for an interrupt or reset, running refresh cycles.
     /// </summary>
     public bool IsWaiting => _state.Halted;
+
+    /// <summary>
+    ///  Gets whether the processor has given up the bus to BUSRQ (BUSAK is asserted): its T-states then do nothing
+    ///  until <see cref="Z80Signals.BusRequest"/> clears, and for one T-state after.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80 samples BUSRQ in the last T-state of each machine cycle and releases the bus from the next (Z80 CPU
+    ///   User Manual, "Bus Request/Acknowledge Cycle"), and takes the bus back a T-state after the request clears. Here
+    ///   a request is taken at the end of each machine cycle the core models, which doesn't always match the chip's:
+    ///   extra internal T-states that extend an opcode fetch or a memory cycle are their own cycle, so a request can
+    ///   be taken between the access and them, where the chip, whose cycle includes them, takes it after; and the
+    ///   seven internal T-states of <c>ADD HL,rr</c>, <c>ADC HL,rr</c> and <c>SBC HL,rr</c> are one cycle here and two
+    ///   (four and three) on the chip, so a request after the fourth waits for the seventh. A released processor keeps
+    ///   its <see cref="Status"/>, and <see cref="StepInstruction"/> doesn't count its idle T-states as reaching a
+    ///   boundary. A RESET edge while released takes the bus back, and a request still held is taken again at the end
+    ///   of the first machine cycle after it.
+    ///  </para>
+    /// </remarks>
+    public bool IsBusReleased => _state.BusReleased;
 
     /// <summary>
     ///  Gets whether the WAIT line held the last T-state's access.
@@ -229,6 +249,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         _state.Operation = Z80Operation.None;
         _state.Continuation = Z80Continuation.None;
         _state.Halted = false;
+        _state.BusReleased = false;
         _state.PendingNmi = false;
         _state.Status = ProcessorExecutionStatus.Running;
     }
@@ -293,6 +314,15 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     {
         if (_state.Signals != _state.PreviousSignals) { SampleSignals(); }
         _state.CycleCount++;
+        if (_state.BusReleased)
+        {
+            // The T-state that first sees BUSRQ inactive still floats the bus; the processor takes it back on the
+            // next one.
+            _state.Activity = BusOperation.None;
+            if ((_state.Signals & Z80Signals.BusRequest) == 0) { _state.BusReleased = false; }
+            return;
+        }
+
         if (_state.Cycle == Z80MachineCycle.None) { Begin(); }
         Tick();
     }
@@ -322,8 +352,10 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
                 return new() { Stop = StepStop.Waiting, Cycles = _state.CycleCount - start };
             }
 
+            // A T-state without the bus, the one that takes it back included, doesn't reach a boundary.
+            bool released = _state.BusReleased;
             StepCycle();
-            if (IsInstructionBoundary)
+            if (IsInstructionBoundary && !released)
             {
                 return new()
                 {
@@ -533,6 +565,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
                 _state.Activity = BusOperation.None;
                 _state.Cycle = Z80MachineCycle.None;
                 _state.T = 0;
+                SampleBusRequest();
                 return;
             case Fetch + 3:
             case NonMaskableFetch + 4:
@@ -571,7 +604,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
         _state.Activity = BusOperation.None;
         _state.Cycle = Z80MachineCycle.None;
         _state.T = 0;
+        SampleBusRequest();
         Continue();
+    }
+
+    // BUSRQ, sampled in a machine cycle's last T-state, releases the bus from the next one.
+    private void SampleBusRequest()
+    {
+        if ((_state.Signals & Z80Signals.BusRequest) != 0) { _state.BusReleased = true; }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -98,6 +98,79 @@ public class Z80CoreTests
     }
 
     /// <summary>
+    ///  BUSRQ, sampled in a machine cycle's last T-state, holds the processor off the bus from the next until it is
+    ///  released; a T-state later the instruction finishes in its own T-states.
+    /// </summary>
+    [TestMethod]
+    public void BusRequestHoldsTheProcessorBetweenMachineCycles()
+    {
+        // LD A,($8000)
+        Z80Processor<Z80TestBus> cpu = Create(0x3A, 0x00, 0x80);
+        cpu.Bus.Memory[0x8000] = 0x42;
+        cpu.StepCycle();
+        cpu.Signals = Z80Signals.BusRequest;
+        for (int index = 0; index < 3; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeTrue("the opcode fetch ended");
+
+        byte refresh = cpu.Registers.R;
+        for (int index = 0; index < 10; index++)
+        {
+            cpu.StepCycle();
+            cpu.LastCycle.Operation.Should().Be(BusOperation.None);
+        }
+
+        cpu.Registers.R.Should().Be(refresh);
+        cpu.Bus.Memory[0x8000] = 0x55;
+        cpu.Signals = Z80Signals.None;
+        cpu.StepInstruction().Cycles.Should().Be(10, "a T-state to take the bus back, then the three reads left");
+        cpu.IsBusReleased.Should().BeFalse();
+        cpu.Registers.A.Should().Be(0x55, "the read came after the release");
+        cpu.CycleCount.Should().Be(24);
+    }
+
+    /// <summary>
+    ///  A halted processor gives up the bus at the end of a refresh cycle and stops refreshing until released.
+    /// </summary>
+    [TestMethod]
+    public void BusRequestHoldsAHaltedProcessor()
+    {
+        // HALT
+        Z80Processor<Z80TestBus> cpu = Create(0x76);
+        cpu.StepInstruction();
+        cpu.Signals = Z80Signals.BusRequest;
+        for (int index = 0; index < 4; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeTrue();
+        byte refresh = cpu.Registers.R;
+        for (int index = 0; index < 8; index++) { cpu.StepCycle(); }
+        cpu.Registers.R.Should().Be(refresh);
+
+        cpu.Signals = Z80Signals.None;
+        for (int index = 0; index < 4; index++) { cpu.StepCycle(); }
+        cpu.IsBusReleased.Should().BeFalse();
+        cpu.Registers.R.Should().Be((byte)(refresh + 1));
+        cpu.IsWaiting.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Released at an instruction boundary, the processor's idle T-states don't count as an instruction retired.
+    /// </summary>
+    [TestMethod]
+    public void StepInstructionWaitsOutABusRequest()
+    {
+        // NOP / NOP
+        Z80Processor<Z80TestBus> cpu = Create(0x00, 0x00);
+        cpu.Signals = Z80Signals.BusRequest;
+        cpu.StepInstruction().Cycles.Should().Be(4, "the first NOP retires as the bus is given up");
+        cpu.IsBusReleased.Should().BeTrue();
+        cpu.StepInstruction(10).Stop.Should().Be(StepStop.BudgetExhausted);
+        cpu.Signals = Z80Signals.None;
+        ProcessorExecutionResult result = cpu.StepInstruction();
+        result.Stop.Should().Be(StepStop.InstructionRetired);
+        result.Cycles.Should().Be(5);
+        cpu.Registers.PC.Should().Be(2);
+    }
+
+    /// <summary>
     ///  HALT refreshes at the next address without running it, until an interrupt returns past it.
     /// </summary>
     [TestMethod]

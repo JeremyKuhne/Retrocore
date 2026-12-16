@@ -42,6 +42,11 @@ public sealed class AdamKeyboard
     public M6801Microcomputer<AdamNoBus, AdamKeyboardPins> Processor { get; }
 
     /// <summary>
+    ///  Gets the 6801's pins: the matrix and the network.
+    /// </summary>
+    internal AdamKeyboardPins Pins => _pins;
+
+    /// <summary>
     ///  Presses or releases a key.
     /// </summary>
     /// <param name="row">The row, 0 to 12.</param>
@@ -55,6 +60,25 @@ public sealed class AdamKeyboard
         ArgumentOutOfRangeException.ThrowIfGreaterThan(column, 7);
         _pins.SetKey(row, column, down);
     }
+
+    /// <summary>
+    ///  Presses or releases a key.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="down">Whether the key is down.</param>
+    public void SetKey(AdamKey key, bool down)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative((int)key, nameof(key));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)key, Rows * 8, nameof(key));
+        _pins.SetKey((int)key >> 3, (int)key & 7, down);
+    }
+
+    /// <summary>
+    ///  Holds a typed key, apart from the keys pressed: with SHIFT or without, or none.
+    /// </summary>
+    /// <param name="key">The key, or null for none.</param>
+    /// <param name="shift">Whether SHIFT is held with it.</param>
+    internal void SetTyped(AdamKey? key, bool shift) => _pins.SetTyped(key, shift);
 
     /// <summary>
     ///  Releases every key.

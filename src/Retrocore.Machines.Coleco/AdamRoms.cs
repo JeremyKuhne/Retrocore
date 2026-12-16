@@ -26,6 +26,11 @@ public sealed class AdamRoms
     public const int MicrocontrollerSize = 0x800;
 
     /// <summary>
+    ///  The disk drive's firmware's size.
+    /// </summary>
+    public const int DiskSize = AdamDiskBus.RomSize;
+
+    /// <summary>
     ///  Creates the set.
     /// </summary>
     /// <param name="os7">OS7, the ColecoVision's 8K ROM (U2).</param>
@@ -36,6 +41,7 @@ public sealed class AdamRoms
     /// <param name="dataPack">
     ///  The Digital Data Pack controller 6801's ROM (U24), or empty for an Adam without the drive.
     /// </param>
+    /// <param name="disk">The disk drive's firmware (its U10), or empty for an Adam without disk drives.</param>
     /// <exception cref="ArgumentException">A ROM has the wrong size.</exception>
     public AdamRoms(
         ReadOnlySpan<byte> os7,
@@ -43,7 +49,8 @@ public sealed class AdamRoms
         ReadOnlySpan<byte> eos,
         ReadOnlySpan<byte> master,
         ReadOnlySpan<byte> keyboard,
-        ReadOnlySpan<byte> dataPack = default)
+        ReadOnlySpan<byte> dataPack = default,
+        ReadOnlySpan<byte> disk = default)
     {
         Check(os7, ColecoRoms.Os7Size, nameof(os7));
         Check(smartWriter, SmartWriterSize, nameof(smartWriter));
@@ -51,12 +58,14 @@ public sealed class AdamRoms
         Check(master, MicrocontrollerSize, nameof(master));
         Check(keyboard, MicrocontrollerSize, nameof(keyboard));
         if (!dataPack.IsEmpty) { Check(dataPack, MicrocontrollerSize, nameof(dataPack)); }
+        if (!disk.IsEmpty) { Check(disk, DiskSize, nameof(disk)); }
         Os7 = os7.ToArray();
         SmartWriter = smartWriter.ToArray();
         Eos = eos.ToArray();
         Master = master.ToArray();
         Keyboard = keyboard.ToArray();
         DataPack = dataPack.ToArray();
+        Disk = disk.ToArray();
     }
 
     /// <summary>
@@ -90,11 +99,25 @@ public sealed class AdamRoms
     public ReadOnlyMemory<byte> DataPack { get; }
 
     /// <summary>
-    ///  Gets the set without the Digital Data Pack controller, for an Adam with only the keyboard on its network.
+    ///  Gets the disk drive's firmware, empty without disk drives.
     /// </summary>
-    /// <returns>The set without the drive.</returns>
-    public AdamRoms WithoutDataPack() =>
-        new(Os7.Span, SmartWriter.Span, Eos.Span, Master.Span, Keyboard.Span);
+    public ReadOnlyMemory<byte> Disk { get; }
+
+    /// <summary>
+    ///  Gets the set with only the drives asked for, for an Adam with fewer devices on its network.
+    /// </summary>
+    /// <param name="dataPack">Whether to keep the Digital Data Pack controller's ROM.</param>
+    /// <param name="disk">Whether to keep the disk drive's firmware.</param>
+    /// <returns>The set.</returns>
+    public AdamRoms Keeping(bool dataPack, bool disk) =>
+        new(
+            Os7.Span,
+            SmartWriter.Span,
+            Eos.Span,
+            Master.Span,
+            Keyboard.Span,
+            dataPack ? DataPack.Span : default,
+            disk ? Disk.Span : default);
 
     /// <summary>
     ///  Loads the ROMs by MAME's names from a folder of dumps: OS7 (<c>os7.u2</c>), SmartWriter revision 57
@@ -102,7 +125,9 @@ public sealed class AdamRoms
     ///  (<c>eos 6 rev 57 08dd.u22</c>) and the master's ROM (<c>master rev a 174b.u6</c>), in the folder or its
     ///  <c>adam</c> folder, the keyboard's (<c>keyboard.u2</c>), in the folder or its <c>adam_kb</c> folder, and,
     ///  where it is there, the Digital Data Pack controller's (<c>tape rev a 8865.u24</c>), in the folder or its
-    ///  <c>adam_ddp</c> folder; without it the Adam has no Data Pack drive.
+    ///  <c>adam_ddp</c> folder, without which the Adam has no Data Pack drive, and the disk drive's
+    ///  (<c>adam disk u10 ad 31 rev a 09-27-84.u10</c>), in the folder or its <c>adam_fdc</c> folder, without which it
+    ///  has no disk drive.
     /// </summary>
     /// <param name="directory">The folder.</param>
     /// <returns>The ROMs.</returns>
@@ -136,7 +161,8 @@ public sealed class AdamRoms
             Rom("adam", "eos 6 rev 57 08dd.u22"),
             Rom("adam", "master rev a 174b.u6"),
             Rom("adam_kb", "keyboard.u2"),
-            Find("adam_ddp", "tape rev a 8865.u24"));
+            Find("adam_ddp", "tape rev a 8865.u24"),
+            Find("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"));
     }
 
     private static void Check(ReadOnlySpan<byte> rom, int size, string name)

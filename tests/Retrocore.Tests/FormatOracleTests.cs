@@ -348,8 +348,8 @@ public sealed class FormatOracleTests
     }
 
     /// <summary>
-    ///  Malformed FLUX markers are refused separately from a valid FLUX chunk; a version-3 bitstream without markers
-    ///  remains readable.
+    ///  A single FLUX field is inconsistent metadata; an actual FLUX chunk or both fields remain unsupported, and a
+    ///  version-3 bitstream without markers remains readable.
     /// </summary>
     [TestMethod]
     public void WozMalformedFluxMarkersAreExplicit()
@@ -366,8 +366,14 @@ public sealed class FormatOracleTests
             info[20] = 3;
             BinaryPrimitives.WriteUInt16LittleEndian(info.AsSpan(field), 1);
             FixWozCrc(info);
-            FluentActions.Invoking(() => WozDisk.Load(info)).Should().Throw<NotSupportedException>()
-                .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+            FluentActions.Invoking(() => WozDisk.Load(info)).Should().Throw<InvalidDataException>()
+                .WithMessage("WOZ 2.1 FLUX metadata is inconsistent: both Flux Block and Largest Flux Track must be set.");
+
+            byte[] mixed = WozFluxVector();
+            mixed.AsSpan(field == 66 ? 68 : 66, 2).Clear();
+            FixWozCrc(mixed);
+            FluentActions.Invoking(() => WozDisk.Load(mixed)).Should().Throw<InvalidDataException>()
+                .WithMessage("WOZ 2.1 FLUX metadata is inconsistent: both Flux Block and Largest Flux Track must be set.");
         }
 
         byte[] both = WozVector(canonical: true);
@@ -376,6 +382,12 @@ public sealed class FormatOracleTests
         BinaryPrimitives.WriteUInt16LittleEndian(both.AsSpan(68), 1);
         FixWozCrc(both);
         FluentActions.Invoking(() => WozDisk.Load(both)).Should().Throw<NotSupportedException>()
+            .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
+
+        byte[] chunkOnly = WozFluxVector();
+        chunkOnly.AsSpan(66, 4).Clear();
+        FixWozCrc(chunkOnly);
+        FluentActions.Invoking(() => WozDisk.Load(chunkOnly)).Should().Throw<NotSupportedException>()
             .WithMessage("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
 
         byte[] bitstream = WozVector(canonical: true);

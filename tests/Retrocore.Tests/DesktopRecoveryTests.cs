@@ -47,7 +47,7 @@ public sealed class DesktopRecoveryTests
     public void AStoppedMachineKeepsItsChangedDiskForItsNextStart()
     {
         string woz = Woz("stopped.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using (MachineSession session = Session(woz, settings))
         {
             session.Start();
@@ -65,7 +65,7 @@ public sealed class DesktopRecoveryTests
         }
 
         // The app closes and starts again with the same settings.
-        using (MachineSession again = Session(woz, Reload(settings)))
+        using (MachineSession again = Session(woz, settings))
         {
             again.Crashed.Should().BeNull("the last run ended cleanly");
             State(again).Kept.Should().BeTrue("the off machine has the disk the last run kept");
@@ -90,10 +90,10 @@ public sealed class DesktopRecoveryTests
     public void AKilledMachineIsOfferedAndRecovered()
     {
         string woz = Woz("killed.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         Crash(woz, settings);
 
-        using MachineSession again = Session(woz, Reload(settings));
+        using MachineSession again = Session(woz, settings);
         JsonObject crashed = again.Crashed ?? throw new InvalidOperationException("The run that ended is not offered.");
         (crashed["disks"] ?? throw new InvalidOperationException("No disks.")).AsArray().Select(disk => disk?.GetValue<string>()).Should().Equal(woz);
         (crashed["name"] ?? throw new InvalidOperationException("No name.")).GetValue<string>().Should().Be("Apple IIe (enhanced)");
@@ -120,10 +120,10 @@ public sealed class DesktopRecoveryTests
     public void DiscardingAKilledMachinesDiskLetsItGo()
     {
         string woz = Woz("discarded.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         Crash(woz, settings);
 
-        using (MachineSession again = Session(woz, Reload(settings)))
+        using (MachineSession again = Session(woz, settings))
         {
             again.Crashed.Should().NotBeNull();
             again.ResolveCrash(recover: false).Should().BeTrue();
@@ -134,7 +134,7 @@ public sealed class DesktopRecoveryTests
             again.Invoking(session => session.ResolveCrash(recover: true)).Should().Throw<InvalidOperationException>("there is nothing left to decide");
         }
 
-        File.Exists(Path.Join(RecoveryJournal.Root, settings.RecoveryId, "journal.json")).Should().BeFalse();
+        File.Exists(Path.Join(RecoveryJournal.Root, Id(settings), "journal.json")).Should().BeFalse();
     }
 
     /// <summary>
@@ -145,10 +145,10 @@ public sealed class DesktopRecoveryTests
     public void StartingAKilledMachineAdoptsWhatItKept()
     {
         string woz = Woz("adopted.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         Crash(woz, settings);
 
-        using MachineSession again = Session(woz, Reload(settings));
+        using MachineSession again = Session(woz, settings);
         again.Crashed.Should().NotBeNull();
         again.Start();
         again.Crashed.Should().BeNull("the machine's session has the journal now");
@@ -164,7 +164,7 @@ public sealed class DesktopRecoveryTests
     public void DiscardingWhatAStopKeptNamesWhatWasAsked()
     {
         string woz = Woz("stop-discarded.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using MachineSession session = Session(woz, settings);
         session.Start();
         Lock(session);
@@ -181,75 +181,99 @@ public sealed class DesktopRecoveryTests
     }
 
     /// <summary>
-    ///  Switching to another machine while a run that ended is offered empties the journal and ends the offer, so
-    ///  nothing can recover what the switch let go.
+    ///  Switching to another machine while a run that ended is offered sets that machine aside with its journal, as it
+    ///  was left, rather than emptying it: the new machine, a quick start of its own, has nothing to decide, and the
+    ///  machine set aside is offered with what its run kept.
     /// </summary>
     [TestMethod]
-    public void SwitchingEndsTheOfferOfAKilledMachine()
+    public void SwitchingSetsAKilledMachineAside()
     {
         string woz = Woz("offered.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         Crash(woz, settings);
+        string id = Id(settings);
 
-        using MachineSession again = Session(woz, Reload(settings));
+        using MachineSession again = Session(woz, settings);
         again.Crashed.Should().NotBeNull();
-        again.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus")), saved: null);
-        again.Crashed.Should().BeNull();
+        again.Switch(IIPlus());
+        again.Crashed.Should().BeNull("the machine shown now is another, with a journal of its own");
         again.Invoking(session => session.ResolveCrash(recover: true)).Should().Throw<InvalidOperationException>();
-        Disks(settings).Should().BeEmpty();
+        Disks(id).Should().HaveCount(1, "the machine set aside keeps what its run kept");
+        again.SetAside.Select(offer => offer["id"]?.GetValue<string>()).Should().Equal(id);
+        Id(settings).Should().NotBe(id);
     }
 
     /// <summary>
-    ///  A Stop whose machine cannot be built again leaves the machine in place, without the journal, which keeps its
-    ///  changed disk; switching to another machine then still empties it, so the new one gets nothing of the old one's.
+    ///  A Stop whose machine cannot be built again, as its file cannot be read, leaves the machine in place, without
+    ///  the journal, which keeps its changed disk; switching to another machine then sets it aside with that journal, and
+    ///  the new one, a quick start of its own, gets nothing of the old one's.
     /// </summary>
     [TestMethod]
-    public void AMachineLeftInPlaceByAFailedStopLeavesNothingForTheNext()
+    public void AMachineLeftInPlaceByAFailedStopKeepsItsJournal()
     {
         string woz = Woz("left.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using MachineSession session = Session(woz, settings);
+        string id = Id(settings);
         session.Start();
         Lock(session);
 
-        // The machine cannot be built again: its configuration now names a machine the host does not know.
-        JsonNode? machine = session.Configuration["machine"]?.DeepClone();
-        session.Configuration["machine"] = "no-such-machine";
+        // The machine cannot be built again: its file is not a machine file for a moment.
+        string file = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        string text = File.ReadAllText(file);
+        File.WriteAllText(file, "not a machine");
         session.Invoking(stopping => stopping.Stop()).Should().Throw<ArgumentException>();
-        session.Configuration["machine"] = machine;
+        File.WriteAllText(file, text);
         session.Running.Should().BeTrue("the machine left in place runs on");
         session.Host.HasJournal.Should().BeFalse("it let go of the journal as it stopped");
-        session.Host.LetGoOfJournal.Should().BeTrue("so the next machine, another, empties it");
-        Disks(settings).Should().HaveCount(1, "the journal keeps the changed disk");
+        session.Host.LetGoOfJournal.Should().BeTrue();
+        Disks(id).Should().HaveCount(1, "the journal keeps the changed disk");
 
-        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus")), saved: null);
+        session.Switch(IIPlus());
         session.Host.HasJournal.Should().BeTrue();
-        Disks(settings).Should().BeEmpty("the old machine's disk is not the new one's");
+        Disks(Id(settings)).Should().BeEmpty("the new machine's journal is its own");
+        Disks(id).Should().HaveCount(1, "the old machine's disk stays in its journal");
+        session.SetAside.Select(offer => offer["id"]?.GetValue<string>()).Should().Equal(id);
     }
 
     /// <summary>
-    ///  Switching to another machine, after the person was asked about the changed disk, empties the journal, so the
-    ///  new machine finds nothing of the old one's.
+    ///  Switching to another machine keeps the machine shown, with its changed disk in its journal, as a recent quick
+    ///  start set aside: offered as the app starts, and shown again with the disk back, changed, setting the other aside
+    ///  only while its journal keeps something.
     /// </summary>
     [TestMethod]
-    public void SwitchingMachinesEmptiesTheJournal()
+    public void SwitchingMachinesSetsTheOldOneAside()
     {
         string woz = Woz("switched.woz");
-        DesktopSettings settings = Settings();
-        string id;
+        DesktopUser settings = Settings();
+        string id = Stopped(woz, settings);
+        string other;
         using (MachineSession session = Session(woz, settings))
         {
-            session.Start();
-            Lock(session);
-            session.Stop();
-            id = settings.RecoveryId ?? throw new InvalidOperationException("No recovery id.");
-            Disks(settings).Should().HaveCount(1);
-
-            session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus")), saved: null);
+            Disks(id).Should().HaveCount(1);
+            session.Switch(IIPlus());
             session.Host.HasJournal.Should().BeTrue();
+            other = Id(settings);
+            other.Should().NotBe(id, "the machine switched to is a quick start of its own");
         }
 
-        File.Exists(Path.Join(RecoveryJournal.Root, id, "journal.json")).Should().BeFalse("the old machine's disks went with it");
+        Disks(id).Should().HaveCount(1, "the old machine's disk stays with it");
+        using (MachineSession session = Session(woz, settings))
+        {
+            session.Name.Should().Be("Apple II Plus", "the app starts with the machine shown last");
+            JsonObject offer = session.SetAside.Should().ContainSingle().Subject;
+            (offer["id"]?.GetValue<string>()).Should().Be(id);
+            (offer["name"]?.GetValue<string>()).Should().Be("Apple IIe (enhanced)");
+            session.ShowSetAside(id);
+            Id(settings).Should().Be(id);
+            State(session).Kept.Should().BeTrue("the disk its journal kept is back in its drive");
+            Media(State(session)).Changed.Should().BeTrue();
+            session.SetAside.Should().BeEmpty("the machine shown before kept nothing, so nothing is set aside");
+            session.Invoking(showing => showing.ShowSetAside(other)).Should().Throw<InvalidOperationException>();
+        }
+
+        (new MachineLibrary(settings.Places).List([])["recent"] as JsonArray ?? []).Select(entry => entry?["id"]?.GetValue<string>())
+            .Should().Contain([id, other], "both are recent quick starts");
     }
 
     /// <summary>
@@ -260,7 +284,7 @@ public sealed class DesktopRecoveryTests
     public void TheAppAndADebugSessionNeverBothTakeAJournal()
     {
         string woz = Woz("shared.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using (MachineSession session = Session(woz, settings))
         {
             session.Start();
@@ -279,7 +303,7 @@ public sealed class DesktopRecoveryTests
             client.Request("launch", Launch(woz, settings));
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeTrue("the debug session has the journal");
 
-            using MachineSession second = Session(woz, Reload(settings));
+            using MachineSession second = Session(woz, settings);
             second.Host.HasJournal.Should().BeFalse();
             second.KeepsChanges.Should().BeFalse("so Stop and closing ask about its changed disks");
             second.Problems.Should().Contain(problem => problem.Contains("Another Retrocore session keeps this machine's recovery journal", StringComparison.Ordinal));
@@ -303,7 +327,7 @@ public sealed class DesktopRecoveryTests
         }
 
         string woz = Woz("row.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using MachineSession session = Session(woz, settings);
         session.Start();
         Lock(session);
@@ -336,8 +360,9 @@ public sealed class DesktopRecoveryTests
             ["ramImage"] = image
         };
 
-        DesktopSettings settings = Settings();
-        using MachineSession session = new(configuration, saved: null, settings, keep: true);
+        configuration["model"] = "100";
+        DesktopUser settings = Settings();
+        using MachineSession session = new(settings.Settings, DesktopMachines.Load(settings.Places), named: configuration);
         session.Host.SoundOn = false;
         session.Start();
         for (int i = 0; i < 200 && session.Host.CycleCount < 2 * 2_457_600; i++) { Thread.Sleep(50); }
@@ -348,14 +373,14 @@ public sealed class DesktopRecoveryTests
 
     /// <summary>
     ///  A machine whose journal cannot be taken as it starts runs without one: it keeps none of its changed disks, so
-    ///  Stop and closing ask about every one, and the window is told; switching to another machine still empties
+    ///  Stop and closing ask about every one, and the window is told; switching to another machine sets it aside with
     ///  the journal it let go of, which keeps what the machine's last stop kept.
     /// </summary>
     [TestMethod]
     public void AJournalThatCannotBeTakenAsTheMachineStartsKeepsNothing()
     {
         string woz = Woz("unclaimed.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using MachineSession session = Session(woz, settings);
         session.Start();
         Lock(session);
@@ -373,8 +398,10 @@ public sealed class DesktopRecoveryTests
         Media(State(session)).Changed.Should().BeTrue("the machine has the disk the last stop kept");
         Directory.Delete(blocked);
 
-        session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus")), saved: null);
-        Disks(settings).Should().BeEmpty("the journal the old machine let go of is not the new one's");
+        string id = Id(settings);
+        session.Switch(IIPlus());
+        Disks(settings).Should().BeEmpty("the new machine's journal is its own");
+        Disks(id).Should().HaveCount(1, "the old machine keeps what its last stop kept");
         session.Host.HasJournal.Should().BeTrue();
     }
 
@@ -386,7 +413,7 @@ public sealed class DesktopRecoveryTests
     public void ALastCommitThatFailsKeepsTheLastCheckpoint()
     {
         string woz = Woz("last-commit.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         using MachineSession session = Session(woz, settings);
         session.Start();
         Lock(session);
@@ -411,51 +438,31 @@ public sealed class DesktopRecoveryTests
     }
 
     /// <summary>
-    ///  A <c>--machine</c> start of another machine sets the saved one aside with its journal, which keeps its changed
-    ///  disk and is offered as the app starts; shown again, the machine has the disk back, changed, and the machine
-    ///  shown is set aside in turn only while its journal keeps something.
+    ///  A <c>--machine</c> start of another machine is a new quick start, and sets the machine shown aside with its
+    ///  journal, which keeps its changed disk and is offered as the app starts, the next time too, until the person
+    ///  decides.
     /// </summary>
     [TestMethod]
-    public void AMachineStartSetsTheSavedMachineAside()
+    public void AMachineStartSetsTheShownMachineAside()
     {
         string woz = Woz("aside.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         string id = Stopped(woz, settings);
 
-        DesktopSettings named = Reload(settings);
-        JsonObject other = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
-        named.ShowNamed(other);
-        named.RecoveryId.Should().BeNull("the machine named takes a journal of its own");
-        named.SetAside.Select(entry => entry.RecoveryId).Should().Equal(id);
-
-        using (MachineSession session = new(other, saved: null, named, keep: true))
+        using (MachineSession session = new(settings.Settings, DesktopMachines.Load(settings.Places), named: IIPlus()))
         {
             session.Host.SoundOn = false;
+            Id(settings).Should().NotBe(id, "the machine named takes a journal of its own");
             JsonObject offer = session.SetAside.Should().ContainSingle().Subject;
             (offer["id"] ?? throw new InvalidOperationException("No id.")).GetValue<string>().Should().Be(id);
             (offer["disks"] ?? throw new InvalidOperationException("No disks.")).AsArray().Select(disk => disk?.GetValue<string>()).Should().Equal(woz);
             (offer["name"] ?? throw new InvalidOperationException("No name.")).GetValue<string>().Should().Be("Apple IIe (enhanced)");
         }
 
-        // The app starts again, with the named machine kept: the machine set aside is still offered.
-        DesktopSettings again = Reload(named);
-        again.SetAside.Select(entry => entry.RecoveryId).Should().Equal(id);
-        string shown = again.RecoveryId ?? throw new InvalidOperationException("No recovery id.");
-        using (MachineSession session = new(again.Machine ?? other, again.MachineState, again, keep: true))
-        {
-            session.Host.SoundOn = false;
-            session.Changed += (_, _) => session.Host.SoundOn = false;
-            session.ShowSetAside(id);
-            again.RecoveryId.Should().Be(id);
-            session.Name.Should().Be("Apple IIe (enhanced)");
-            State(session).Kept.Should().BeTrue("the disk its journal kept is back in its drive");
-            Media(State(session)).Changed.Should().BeTrue();
-            session.SetAside.Should().BeEmpty("the machine shown kept nothing, so nothing is set aside");
-            again.SetAside.Should().BeEmpty();
-            session.Invoking(showing => showing.ShowSetAside(shown)).Should().Throw<InvalidOperationException>();
-        }
-
-        Reload(again).RecoveryId.Should().Be(id, "the settings keep the machine shown with its own id");
+        // The app starts again, with the named machine shown: the machine set aside is still offered.
+        using MachineSession again = Session(woz, settings);
+        again.Name.Should().Be("Apple II Plus");
+        again.SetAside.Select(offer => offer["id"]?.GetValue<string>()).Should().Equal(id);
     }
 
     /// <summary>
@@ -466,20 +473,19 @@ public sealed class DesktopRecoveryTests
     [TestMethod]
     public void ACrashAnswerIsForTheMachineItWasAbout()
     {
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         Crash(Woz("aside-crashed.woz"), settings);
-        string aside = settings.RecoveryId ?? throw new InvalidOperationException("No recovery id.");
+        string aside = Id(settings);
 
         // A --machine start of the IIe with another disk, which also ends without stopping.
-        DesktopSettings named = Reload(settings);
         string woz = Woz("shown-crashed.woz");
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         configuration["diskImage"] = woz;
-        named.ShowNamed(configuration);
-        Crash(woz, named);
-        string shown = named.RecoveryId ?? throw new InvalidOperationException("No recovery id.");
+        new MachineSession(settings.Settings, DesktopMachines.Load(settings.Places), named: configuration).Dispose();
+        Crash(woz, settings);
+        string shown = Id(settings);
 
-        using MachineSession session = Session(woz, Reload(named));
+        using MachineSession session = Session(woz, settings);
         (session.Crashed?["id"]?.GetValue<string>()).Should().Be(shown);
         session.ShowSetAside(aside);
         (session.Crashed?["id"]?.GetValue<string>()).Should().Be(aside, "the machine put back is offered as one found starting is");
@@ -500,13 +506,10 @@ public sealed class DesktopRecoveryTests
     public void AMachineSetAsideIsDiscardedOnlyAsAsked()
     {
         string woz = Woz("aside-discarded.woz");
-        DesktopSettings settings = Settings();
+        DesktopUser settings = Settings();
         string id = Stopped(woz, settings);
 
-        DesktopSettings named = Reload(settings);
-        JsonObject other = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
-        named.ShowNamed(other);
-        using MachineSession session = new(other, saved: null, named, keep: true);
+        using MachineSession session = new(settings.Settings, DesktopMachines.Load(settings.Places), named: IIPlus());
         session.Host.SoundOn = false;
         session.DiscardSetAside(id, "0000000000000000").Should().BeFalse("the journal is not at that revision");
         Disks(id).Should().HaveCount(1, "nothing was let go");
@@ -514,48 +517,7 @@ public sealed class DesktopRecoveryTests
         session.DiscardSetAside(id, revision).Should().BeTrue();
         Disks(id).Should().BeEmpty();
         session.SetAside.Should().BeEmpty();
-        Reload(named).SetAside.Should().BeEmpty("the settings no longer set it aside");
-    }
-
-    /// <summary>
-    ///  A <c>--machine</c> start that names a machine set aside takes that machine's id back, and sets the one kept
-    ///  until then aside; the settings keep both as the app starts again.
-    /// </summary>
-    [TestMethod]
-    public void AMachineNamedAgainTakesItsIdBack()
-    {
-        DesktopSettings settings = Settings();
-        JsonObject first = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
-        JsonObject other = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
-        settings.Machine = first;
-        settings.RecoveryId = "desktop-first";
-
-        settings.ShowNamed(other);
-        settings.RecoveryId.Should().BeNull();
-        JsonNode.DeepEquals(settings.Machine, other).Should().BeTrue("the machine named is the one kept from here");
-        settings.RecoveryId = "desktop-other";
-
-        settings.MachineState = new JsonObject { ["cards"] = new JsonObject() };
-        JsonObject? state = settings.ShowNamed(first);
-        settings.RecoveryId.Should().Be("desktop-first", "the machine named was set aside with its own id");
-        state.Should().BeNull("the first machine was set aside with no cards and media of its own");
-        settings.SetAside.Select(entry => entry.RecoveryId).Should().Equal("desktop-other");
-
-        DesktopSettings again = Reload(settings);
-        again.RecoveryId.Should().Be("desktop-first");
-        SetAsideMachine aside = again.SetAside.Should().ContainSingle().Subject;
-        aside.RecoveryId.Should().Be("desktop-other");
-        JsonNode.DeepEquals(aside.Machine, other).Should().BeTrue();
-        (aside.MachineState?["cards"]).Should().NotBeNull("its cards and media are set aside with it");
-
-        again.ShowNamed(first);
-        again.SetAside.Should().ContainSingle("naming the machine kept sets nothing aside");
-
-        // Named again, the other machine takes its id and its cards and media back, and the first is set aside.
-        JsonObject? back = again.ShowNamed(other);
-        (back?["cards"]).Should().NotBeNull("a machine named again is set up with its cards and media");
-        again.RecoveryId.Should().Be("desktop-other");
-        again.SetAside.Select(entry => entry.RecoveryId).Should().Equal("desktop-first");
+        DesktopMachines.Load(settings.Places).SetAside.Should().BeEmpty("the app no longer sets it aside");
     }
 
     /// <summary>
@@ -587,28 +549,28 @@ public sealed class DesktopRecoveryTests
 
     // A folder in place of a file the journal writes, so writing it fails as a file system refusing it would; the
     // test deletes it to let the journal write again.
-    private static string Block(DesktopSettings settings, string file)
+    private static string Block(DesktopUser settings, string file)
     {
-        string path = Path.Join(RecoveryJournal.Root, settings.RecoveryId, file);
+        string path = Path.Join(RecoveryJournal.Root, Id(settings), file);
         Directory.CreateDirectory(path);
         return path;
     }
 
     // The machine kept in the settings, with the WOZ, run, its disk changed, and stopped: its journal keeps the disk.
-    private static string Stopped(string woz, DesktopSettings settings)
+    private static string Stopped(string woz, DesktopUser settings)
     {
         using MachineSession session = Session(woz, settings);
         session.Start();
         Lock(session);
         session.Stop();
-        return settings.RecoveryId ?? throw new InvalidOperationException("No recovery id.");
+        return Id(settings);
     }
 
     // The Disk II drive the WOZ is in.
     private const string Drive = "disk1";
 
     // A run that ends as its process ends: the disk changed, kept by a checkpoint, and nothing written after.
-    private static void Crash(string woz, DesktopSettings settings)
+    private static void Crash(string woz, DesktopUser settings)
     {
         MachineSession session = Session(woz, settings);
         session.Start();
@@ -617,12 +579,19 @@ public sealed class DesktopRecoveryTests
         session.Host.Abandon();
     }
 
-    // The app's machine, an enhanced IIe with the WOZ in its first drive, kept in the settings with its journal.
-    private static MachineSession Session(string woz, DesktopSettings settings)
+    // The app's machine, the one it showed last, or an enhanced IIe with the WOZ in its first drive, made a quick start,
+    // with its journal.
+    private static MachineSession Session(string woz, DesktopUser settings)
     {
-        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
-        configuration["diskImage"] = woz;
-        MachineSession session = new(settings.Machine ?? configuration, settings.MachineState, settings, keep: true);
+        DesktopMachines machines = DesktopMachines.Load(settings.Places);
+        JsonObject? named = null;
+        if (machines.MachineFile is null)
+        {
+            named = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+            named["diskImage"] = woz;
+        }
+
+        MachineSession session = new(settings.Settings, machines, named: named);
 
         // No sound: the tests' machines run at once, and none needs the host's audio device.
         session.Host.SoundOn = false;
@@ -630,13 +599,20 @@ public sealed class DesktopRecoveryTests
         return session;
     }
 
+    // The Apple II Plus, as Switch Machine sets it up.
+    private static JsonObject IIPlus() => MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iiplus"));
+
+    // The recovery id of the machine the app shows, its machine file's id.
+    private static string Id(DesktopUser settings) =>
+        MachineFile.Read(DesktopMachines.Load(settings.Places).MachineFile ?? throw new InvalidOperationException("No machine shown.")).Id;
+
     // A debug launch of the same machine with the app's recovery id.
-    private static JsonObject Launch(string woz, DesktopSettings settings) => new()
+    private static JsonObject Launch(string woz, DesktopUser settings) => new()
     {
         ["machine"] = "apple2",
         ["model"] = "iie-enhanced",
         ["diskImage"] = woz,
-        ["recoveryId"] = settings.RecoveryId,
+        ["recoveryId"] = Id(settings),
         ["stopOnEntry"] = true,
     };
 
@@ -650,28 +626,8 @@ public sealed class DesktopRecoveryTests
         }
     }
 
-    // Settings in a file of their own, as the app keeps them.
-    private static DesktopSettings Settings()
-    {
-        string path = Path.Join(s_root, $"settings-{Guid.NewGuid():N}.json");
-        DesktopSettings settings = DesktopSettings.Load(path);
-        lock (s_paths) { s_paths[settings] = path; }
-        return settings;
-    }
-
-    // The same settings read again, as the app's next start reads them.
-    private static DesktopSettings Reload(DesktopSettings settings)
-    {
-        settings.Save().Should().BeTrue();
-        string path;
-        lock (s_paths) { path = s_paths[settings]; }
-        DesktopSettings again = DesktopSettings.Load(path);
-        lock (s_paths) { s_paths[again] = path; }
-        return again;
-    }
-
-    // Each test's settings file.
-    private static readonly Dictionary<DesktopSettings, string> s_paths = [];
+    // A user of the app of their own.
+    private static DesktopUser Settings() => DesktopUser.In(s_root);
 
     // Changes the disk as the person does, through the app: the lock, which a WOZ keeps, is a change to save.
     private static void Lock(MachineSession session)
@@ -687,13 +643,12 @@ public sealed class DesktopRecoveryTests
         session.Host.DeviceStates().FirstOrDefault(device => device.Id == Drive) ?? throw new InvalidOperationException("The machine has no first drive.");
 
     // The journal's session.json, as its last session or a decision left it.
-    private static JsonObject Session(DesktopSettings settings) =>
-        JsonNode.Parse(File.ReadAllText(Path.Join(RecoveryJournal.Root, settings.RecoveryId, "session.json")))?.AsObject()
+    private static JsonObject Session(DesktopUser settings) =>
+        JsonNode.Parse(File.ReadAllText(Path.Join(RecoveryJournal.Root, Id(settings), "session.json")))?.AsObject()
             ?? throw new InvalidOperationException("No session.");
 
     // The disks the journal names.
-    private static JsonArray Disks(DesktopSettings settings) =>
-        Disks(settings.RecoveryId ?? throw new InvalidOperationException("No recovery id."));
+    private static JsonArray Disks(DesktopUser settings) => Disks(Id(settings));
 
     // The disks a journal names, by its id.
     private static JsonArray Disks(string id)

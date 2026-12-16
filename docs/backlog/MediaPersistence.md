@@ -1087,6 +1087,8 @@ After the reviews:
      a checkpoint, offered off and recovered, discarded, or adopted by starting; switching empties the journal; the app
      and an in-process debug session never both take one id; the drive row's recovery line; the shared checkpoints with
      a host whose machine is gone).
+     (Replaced on 2026-12-15 by machine files' sixth phase: a machine's recovery id is its machine file's id, and a
+     `--machine` start makes a new quick start.)
    - **The ATR's lock (built).** An Atari disk loads with its `.atr`'s lock, bit 0 of the header's flags at offset 15
      (APE's read-only flag, which atari800 reads as any bit set there; checked against atari800's `AFILE_ATR_Header`
      and `SIO_Mount`, and the ATR format notes APE's flag comes from). `AtariDisk` is an `IImageLock`, its ATR writes
@@ -1112,6 +1114,8 @@ After the reviews:
      about every changed disk, and a later switch still emptying it; a journal that cannot be written, with a folder
      where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
      keeping the disk as of the last checkpoint).
+     (Replaced on 2026-12-15 by machine files' sixth phase: local data's `desktop.json` names the machine files set
+     aside, and `ShowNamed` is gone.)
    - **Slot 7's device (built).** Slot 7's block storage, now named the Retrocore Block Controller
      (`RetrocoreBlockController`, `Apple2BlockStorage` before; `blockController` is its device id, `diskController`
      value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
@@ -1162,7 +1166,8 @@ After the reviews:
      are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
      loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
      than one (its machines become recent quick starts, each with its recovery id, in place of `desktop.machine`,
-     `machineState`, `recoveryId` and `setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11)); and a
+     `machineState`, `recoveryId` and `setAside`: [decided 2026-12-11](MachineFiles.md#decided-2026-12-11); built
+     2026-12-15 with machine files' sixth phase); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare, the
@@ -1242,10 +1247,10 @@ After the reviews:
    files](MachineFiles.md#phases)' fourth phase. A machine file's id becomes the recovery id its launches use, with
    machine files' second and third phases. Retrocore Desktop's machines become recent quick starts, each with its
    recovery id, in place of `desktop.machine`, `machineState`, `recoveryId` and `setAside`, which are not carried over
-   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase; a library's lock comes
-   with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language server copies a cleanly
-   stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a launch on another PC takes
-   it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
+   ([decided 2026-12-14](MachineFiles.md#decided-2026-12-14)), with machine files' sixth phase, built 2026-12-15; a
+   library's lock comes with their fifth. **Mirror built 2026-12-15**, with machine files' fourth phase: the language
+   server copies a cleanly stopped machine file's journal into its `Unsaved\` folder as VS Code's session ends, and a
+   launch on another PC takes it in ([the rules](MachineFiles.md#whose-a-copy-is-and-what-a-crash-leaves)).
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.
 8. **Later.** Write-through, under [its conditions](#write-through); a `.d13` writer; WAV to CAS; the Altair's
    disks, which follow this model from the start.

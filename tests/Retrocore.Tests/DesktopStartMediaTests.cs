@@ -350,7 +350,7 @@ public sealed partial class DesktopStartMediaTests
     {
         JsonObject configuration = MachineCatalog.Configuration(Machine("apple2-iiplus"));
         configuration["diskController"] = "diskII";
-        using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
+        using MachineSession session = new(configuration, DesktopSettings.Load(path: null));
         DeviceState drive = session.Host.DeviceStates().First(device => device.Kind == DeviceKind.FloppyDrive);
         drive.Info.Formats.Should().Contain("d13");
         drive.Info.SaveFormats.Should().NotContain("d13", "a .d13 cannot be saved back to its image; a changed one can be saved as a .woz, which keeps it");
@@ -388,7 +388,7 @@ public sealed partial class DesktopStartMediaTests
         {
             string path = Path.Join(folder, name);
             JsonObject configuration = MachineCatalog.Configuration(Machine(id), kind, path);
-            using MachineSession session = new(configuration, saved: null, DesktopSettings.Load(path: null), keep: false);
+            using MachineSession session = new(configuration, DesktopSettings.Load(path: null));
             session.Problems.Should().Contain($"{path} is gone, so the machine is built without it.", id);
             session.Configuration.ToJsonString().Should().Be(configuration.ToJsonString(), "the kept configuration still names the file");
         }

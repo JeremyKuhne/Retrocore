@@ -14,7 +14,8 @@ Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retire
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
 the off machine and a project target run a machine file and write it as its cards and media change. [Phase 3](#phases)
 was built the same day: the language server's machine library, the extension's Machines view, quick starts, stars
-and Save as Machine..., and VS Code's media history settings kept in step with `settings.json`'s.
+and Save as Machine..., and VS Code's media history settings kept in step with `settings.json`'s. [Phase 6](#phases),
+Retrocore Desktop on machine files, was built on 2026-12-15.
 
 ## What there is
 
@@ -24,8 +25,8 @@ and Save as Machine..., and VS Code's media history settings kept in step with `
 | A launch configuration's recovery id, which names its journal | workspace state, `retrocore.recoveryId:<folder>\|<name>`, made the first time it launches, unless the configuration gives `recoveryId`; `retrocore.recoveryOwner:<id>` remembers whose each id is |
 | The machine shown while off, and a setup changed while off | workspace state, `retrocore.offMachine` and `retrocore.lastSetup` ([offMachine.ts](../../extension/src/offMachine.ts)), with `retrocore.recoveryTarget:<id>` for a journal's machine; since phase 3 Start Machine's machines are recent quick starts, machine files of their own |
 | Favorites: a setup (catalog machine, settings, what it runs), a name, a description and a saved machine | the `retrocore.favorites` setting, user or workspace, until phase 3 replaced it with machine files and the Machines view ([machineFiles.ts](../../extension/src/machineFiles.ts)), their stars in `settings.json` |
-| The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests; Retrocore Desktop has none of its own (on, 1 GB) |
-| Retrocore Desktop's settings, its one machine (launch configuration, cards and media), that machine's recovery id, and the machines set aside | Retrocore's roaming `settings.json`, under `desktop`: `machine`, `machineState`, `recoveryId` (`desktop-` and a GUID) and `setAside` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)) |
+| The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests and keeps in step with `settings.json`'s `media.history`; Retrocore Desktop reads that as it starts and writes it from its Settings view, since phase 6 |
+| Retrocore Desktop's settings, its machine shown, and the machines set aside | Its settings in Retrocore's roaming `settings.json`, under `desktop` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)); since phase 6 its machines are machine files, the one shown and those set aside named in local data's `desktop.json` ([DesktopMachines.cs](../../src/Retrocore.Desktop/DesktopMachines.cs)); until then `desktop` held `machine`, `machineState`, `recoveryId` and `setAside` |
 | Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs), which [LocalData.cs](../../src/Retrocore.Hosting/LocalData.cs) uses) |
 | Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Hosting/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) take it from [RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs); the `tools\` scripts each work it out) |
 
@@ -65,8 +66,8 @@ also where people look. Local AppData holds what churns or belongs to one PC: th
 chunks would keep OneDrive uploading, and a list of folder paths means nothing on another PC.
 
 **Roaming settings hold no paths**, as paths are one PC's: those are in `locations.json`. Retrocore Desktop's
-`desktop.machine`, `machineState` and `setAside` hold paths today; they leave `settings.json` when it moves onto
-machine files ([phase 6](#phases)).
+`desktop.machine`, `machineState` and `setAside` held paths; they left `settings.json` when it moved onto machine files
+([phase 6](#phases)), and the machine files it shows are named in local data's `desktop.json`.
 
 `RETROCORE_CACHE` keeps working, and keeps its default, `%USERPROFILE%\Retrocore` ([decided
 2026-12-11](#decided-2026-12-11)), though a user then has a `Retrocore` folder in their profile beside the one in
@@ -330,11 +331,11 @@ A library is a folder of images, organized however its owner likes, with one `li
 }
 ```
 
-Retrocore Desktop already writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
-under `desktop`, which it writes whole. No host uses the shared `media` settings from it yet: VS Code keeps its
-`retrocore.media.history.*` in step with `media.history` ([below](#settings-and-locations)) and sends them to the
-hosts with the extension's requests, and the checkpoint's interval is the hosts' own (30 seconds, or
-`RETROCORE_CHECKPOINT_SECONDS` for tests).
+Retrocore Desktop writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
+under `desktop`, which it writes whole. VS Code keeps its `retrocore.media.history.*` in step with `media.history`
+([below](#settings-and-locations)) and sends them to the hosts with the extension's requests; Retrocore Desktop reads
+`media.history` as it starts and writes it from its Settings view (phase 6), and the checkpoint's interval is the hosts'
+own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
 
 `locations.json`, local:
 
@@ -404,11 +405,10 @@ read as none, VS Code's default. The other `media` settings above have no VS Cod
   anything; those wait until saved or discarded.
 - **Retrocore Desktop** ([its plan](Desktop.md)) opens `.machine.retrocore` files, by file association and from its own
   list of the data folders' machines and the recent quick starts, and writes them as the debug host does. Its Start
-  Machine is a quick start, and so are the machine it shows and those it sets aside
+  Machine is a quick start, and so are the machine it shows and those it sets aside unless saved
   ([decided 2026-12-11](#decided-2026-12-11)), each with its recovery id, in place of the `desktop.machine`,
-  `machineState`, `recoveryId` and `setAside` it keeps in `settings.json` until then, which are not carried over
-  ([decided 2026-12-14](#decided-2026-12-14)); a machine shown again is one of them rather than a `--machine` start's
-  match.
+  `machineState`, `recoveryId` and `setAside` it kept in `settings.json` before phase 6, which are not carried over
+  ([decided 2026-12-14](#decided-2026-12-14)); a `--machine` start is a new quick start, not a match of one before.
 - **AppleSharp** did not move onto machine files: it was retired on 2026-12-13
   ([decided 2026-12-11](#decided-2026-12-11)).
 
@@ -609,6 +609,42 @@ configuration's recovery id only then, as the configuration no longer launches w
    recent quick starts rather than `settings.json`'s, with **Save as Machine...**; the old `desktop` keys are not read
    ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code opens
    and runs in Retrocore Desktop with its unsaved media, and the reverse.
+
+   **Built 2026-12-15.** The app shows a machine file: one it is given (`retrocore-desktop <file>`, as the file
+   association opens one), else the one it showed last, else a new quick start of the Apple IIe; a `--machine` start,
+   Start Machine and Switch Machine make a new recent quick start (`MachineLibrary.Create` with `recent`) from the
+   launch configuration (`DesktopSetup`). It sets each up through `MachineFileStart`, as the debug host's launch does,
+   so another PC's copy in `Unsaved\` is taken in, and the host holds the file's recovery journal under the file's id.
+   Local data's `desktop.json` names the file shown and those set aside: a machine left while its journal keeps
+   anything is set aside, offered as the app starts and shown again by its file. A setting changed while off is written
+   into the file's `options` first, then the machine is rebuilt; cards and media are written into its `state` with
+   `MachineFileStart.Keep`, as the machine stops, changes and the app closes. After a clean stop, a recovery decision,
+   a discard, a switch and closing, the app copies the machine's journal into `Unsaved\` (`UnsavedMirror.TryMirror`) on
+   a background chain, which closing waits for. The pane's **Machines** section lists the starred machines, each data
+   folder's and the recent quick starts, as the extension's Machines view does, with **Star**, **Show This Machine**,
+   **Open Machine File...** and **Save as Machine...**, which moves a quick start, shown and off or set aside, into the
+   default data folder (`MachineLibrary.Keep`). The published app associates `.retrocore` (Windows reads a machine
+   file's extension from its last dot) with itself for the user on Windows (`HKEY_CURRENT_USER\Software\Classes`, the
+   default only when nothing else is), each time it starts; a `.retrocore` that is not a machine file is said and not
+   opened. Save As and a tape's Record start in the machine's `Disks\` or `Tapes\`, as the extension's do. Its Settings
+   view has **History** and **History size**, written to `media.history` in `settings.json`, which it reads as it
+   starts. The old `desktop` keys are not read, and are dropped the next time the app writes its settings.
+
+   `DesktopMachineFileTests` checks a machine made in VS Code (the language server's create, a debug session changing
+   its disk) opening in the app with its disk changed and kept, a clean stop mirroring it, the app's quick start
+   launching in the debug host with its disk changed, a copied folder starting on a PC with no journal, settings and
+   media written into the file, Save as Machine... of a quick start shown and of one set aside and refused for one
+   another process has, a running machine kept as another is shown, a library file not opened, stars, and a path given
+   with other separators; `DesktopRecoveryTests` the journal across switches and crashes;
+   `DesktopFileAssociationTests` the association, in a test key of its own. Run by hand on 2026-12-15 on Windows with
+   the Debug build and its own settings, local data and data folder: a machine made through the language server and
+   changed by a debug session (a WOZ's protection, as a `.dsk` keeps none) opened from the command line, ran with its
+   disk `changed · kept from the last run`, was listed under its data folder, starred (`machines.starred` written,
+   **Starred** listed), stopped (its `Unsaved\` written), and set aside when a `--machine` quick start was shown; that
+   quick start's disk, changed in the app, launched in the debug host changed. The run read the window through UI
+   Automation, as the session had no screen to capture: Save as Machine... and Open Machine File... were not opened
+   there (the section's **More Actions...** offers UI Automation no Invoke), the association was not registered (the
+   Debug build leaves it to the published app), and the History settings were not changed there.
 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
    ROM library, under other names, starts with them, and a launch's explicit paths still win.
 

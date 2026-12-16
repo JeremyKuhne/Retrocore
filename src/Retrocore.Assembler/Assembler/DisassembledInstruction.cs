@@ -177,10 +177,7 @@ public readonly struct DisassembledInstruction
     ///  Gets a direct branch, jump or call target, including one the opcode implies, such as the 8085's
     ///  <c>RSTV</c> to <c>$40</c>; the target is normalized to the CPU address bus. Indirect pointers are never resolved.
     /// </summary>
-    public uint? DirectTarget =>
-        Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
-            ? GetDirectTarget() & InstructionSet.AddressMask
-            : null;
+    public uint? DirectTarget => GetDirectTarget(out _);
 
     /// <summary>
     ///  Gets whether this is an undocumented encoding, such as an NMOS 6502's illegal opcodes and alternate
@@ -383,50 +380,76 @@ public readonly struct DisassembledInstruction
 
     private uint? GetRelativeTarget()
     {
-        OperandForm form = Form;
-        int relative = form.RelativeField;
-        if (relative >= 0) { return Field(relative); }
+        int field = RelativeTargetField(Form);
+        return field >= 0 ? Field(field) : null;
+    }
+
+    private int RelativeTargetField(OperandForm form)
+    {
+        if (form.RelativeField >= 0) { return form.RelativeField; }
 
         if (InstructionSet.HasOpcodePatterns)
         {
-            int target = ExtendedField(form, ExtensionReference.Target);
-            return target >= 0 ? Field(target) : null;
+            return ExtendedField(form, ExtensionReference.Target);
         }
 
-        return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
+        return PostbyteReference == PostbyteReference.Target ? 0 : -1;
     }
 
-    private uint? GetDirectTarget()
+    /// <summary>
+    ///  Gets the direct control target and which field, if any, supplied it.
+    /// </summary>
+    /// <param name="targetField">Receives the field index, or -1 for an implied or unknown target.</param>
+    /// <returns>The normalized target, or null.</returns>
+    internal uint? GetDirectTarget(out int targetField)
     {
+        targetField = -1;
+        if (Flow is not (DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch))
+        {
+            return null;
+        }
+
         OperandForm form = Form;
-        int relative = form.RelativeField;
-        if (relative < 0) { return RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget; }
-        if (relative == 0 && form.Role == OperandRole.Pointer) { return null; }
+        int relative = RelativeTargetField(form);
+        if (relative < 0)
+        {
+            return (AbsoluteTarget(form, out targetField) ?? Encoding.FixedTarget) & InstructionSet.AddressMask;
+        }
+
+        if (form.RelativeField == 0 && form.Role == OperandRole.Pointer) { return null; }
 
         uint address = Field(relative);
-        return form.AddressBank switch
+        uint? target = form.AddressBank switch
         {
             IsaBankSource.None or IsaBankSource.Program => address,
             IsaBankSource.Zero => address & ProgramCounterMask(InstructionSet),
             _ => null
         };
+
+        if (target is not null) { targetField = relative; }
+        return target & InstructionSet.AddressMask;
     }
 
     // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
-    private uint? AbsoluteTarget()
+    private uint? AbsoluteTarget(OperandForm form, out int targetField)
     {
-        OperandForm form = Form;
+        targetField = -1;
         if (InstructionSet.HasOpcodePatterns)
         {
             // A jump or call to an absolute address, such as the 68000's JMP [$FC0000].
             int absolute = ExtendedField(form, ExtensionReference.Address);
-            if (absolute >= 0) { return Field(absolute); }
+            if (absolute >= 0)
+            {
+                targetField = absolute;
+                return Field(absolute);
+            }
         }
 
         if (form.FieldCount != 1) { return null; }
         OperandFieldKind field = form.Field(0);
         if (field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)
         {
+            targetField = 0;
             return Operand;
         }
 
@@ -435,7 +458,7 @@ public readonly struct DisassembledInstruction
             return null;
         }
 
-        return form.AddressBank switch
+        uint? target = form.AddressBank switch
         {
             IsaBankSource.Program => InProgramBank(InstructionSet, Operand),
             IsaBankSource.Zero => Operand & ProgramCounterMask(InstructionSet),
@@ -444,6 +467,9 @@ public readonly struct DisassembledInstruction
             IsaBankSource.None when field == OperandFieldKind.Word && form.Role == OperandRole.Memory => Operand,
             _ => null
         };
+
+        if (target is not null) { targetField = 0; }
+        return target;
     }
 
     /// <summary>

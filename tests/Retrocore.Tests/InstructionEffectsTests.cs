@@ -407,6 +407,35 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  Knowing the mode does not make an out-of-range complete count representable.
+    /// </summary>
+    /// <param name="fixedBytes">The fixed contribution.</param>
+    /// <param name="narrow">Whether M chooses the one-byte contribution.</param>
+    /// <param name="count">The complete count, or null when it exceeds the supported range.</param>
+    [TestMethod]
+    [DataRow(254, true, 255)]
+    [DataRow(253, false, 255)]
+    [DataRow(254, false, null)]
+    [DataRow(255, false, null)]
+    public void ModeDependentStackCountsRespectTheRepresentationLimit(int fixedBytes, bool narrow, int? count)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers S:16 P:8
+            flags P Z=1
+            stack S
+            effects SAVE reads S writes S push m
+            effects :Implied reads S writes S push {{fixedBytes}}
+            [forms]
+            Implied ""
+            [Cpu]
+            10 SAVE Implied
+            """).InstructionSets["Cpu"];
+
+        Effects(set, 0x10).BytesPushed(new(E: false, M: narrow, X: null)).Should().Be(count);
+    }
+
+    /// <summary>
     ///  A count that an undecoded postbyte gives is unknown, while the decoded postbyte and the other direction's
     ///  fixed count stay known.
     /// </summary>
@@ -444,7 +473,9 @@ public class InstructionEffectsTests
     [DataRow("push 1", "push $2", "sysmask", null, "*stack count*'$1'*")]
     [DataRow("push 1", "push $1", "pair", null, "*register-list operand*")]
     [DataRow("push 255", "push 1", "sysmask", null, "*combined stack count exceeds 255*")]
+    [DataRow("push 1", "push Aux $1", "sysmask", null, "*different stack registers*")]
     [DataRow("push 1", "push $1", "sysmask", 2, null)]
+    [DataRow("push 1", "push Same $1", "sysmask", 2, null)]
     [DataRow("push 255", "push $1", "sysmask", null, null)]
     public void PostbyteStackCountsCannotCertifyPartialResults(
         string instructionEffect,
@@ -455,11 +486,13 @@ public class InstructionEffectsTests
     {
         string text = $$"""
             [isa]
-            registers A:8 S:16 CC:8
+            registers A:8 S:16 U:16 CC:8
             flags CC Z=2
             stack S
+            register-alias Aux U 0 16
+            register-alias Same S 0 16
             effects SAVE reads A S writes S {{instructionEffect}}
-            effects :Save reads A S writes S {{formEffect}}
+            effects :Save reads A S U writes S U {{formEffect}}
             [forms]
             Save "{}" fields={{field}}
             [Cpu]

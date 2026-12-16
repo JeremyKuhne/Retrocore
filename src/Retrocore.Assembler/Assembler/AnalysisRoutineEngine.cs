@@ -5,6 +5,7 @@
 using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 using Retrocore.Machines;
+using System.Numerics;
 
 namespace Retrocore.Assembler;
 
@@ -132,9 +133,7 @@ internal sealed class AnalysisRoutineEngine
         _widths = new int[SlotCount];
         for (int bit = 0; bit < set.Description.EffectRegisters.Count; bit++)
         {
-            string name = set.Description.EffectRegisters[bit];
-            IsaRegister? register = set.Description.Registers.FirstOrDefault(candidate => candidate.Name == name);
-            _widths[bit] = (int)((1L << (register?.Bits ?? 8)) - 1);
+            _widths[bit] = (int)((1L << set.EffectRegisterWidth(bit)) - 1);
         }
 
         for (int bit = 0; bit < 8; bit++) { _widths[FlagSlot + bit] = 1; }
@@ -854,7 +853,11 @@ internal sealed class AnalysisRoutineEngine
             int width = 0;
             for (int bit = 0; bit < 32; bit++)
             {
-                if ((readLeaves & (1u << bit)) != 0) { width += _widths[bit] == 0xFF ? 1 : 2; }
+                if ((readLeaves & (1u << bit)) != 0)
+                {
+                    int bits = BitOperations.PopCount((uint)_widths[bit]);
+                    width += (bits + InstructionEncoding.BitsPerByte - 1) / InstructionEncoding.BitsPerByte;
+                }
             }
 
             for (int offset = 0; direct && offset < Math.Max(width, 1); offset++)

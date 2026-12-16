@@ -47,14 +47,7 @@ public class AnalysisSoundnessTests
             12 RET Implied
             """).InstructionSets["Cpu"];
 
-        const ushort Origin = 0x1000;
-        byte[] memory = new byte[0x10000];
-        bool[] defined = new bool[memory.Length];
-        byte[] image = [0x10, 0x11, 0x12];
-        image.CopyTo(memory, Origin);
-        Array.Fill(defined, value: true, Origin, image.Length);
-        AnalysisRoutineEngine engine = new(set, memory, defined, _ => null, _ => null);
-        AnalysisRoutineSummary summary = engine.Analyze(Origin);
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x11, 0x12]);
         if (incompleteAt is { } address)
         {
             summary.Incomplete.Should().Contain("CPU mode");
@@ -68,6 +61,60 @@ public class AnalysisSoundnessTests
             summary.Returns.Should().BeTrue();
             summary.ChangesCallerStack.Should().BeFalse();
         }
+    }
+
+    /// <summary>
+    ///  An explicitly sized effect part can overwrite a byte saved at the next address.
+    /// </summary>
+    /// <param name="bits">The register's declared width.</param>
+    /// <param name="offset">The low byte of the store below the saved byte at $0100.</param>
+    /// <param name="alias">Whether the width is declared as an alias rather than a register.</param>
+    /// <param name="kept">Whether the byte was outside the store.</param>
+    [TestMethod]
+    [DataRow(16, (byte)0xFF, true, false)]
+    [DataRow(24, (byte)0xFE, true, false)]
+    [DataRow(16, (byte)0xFF, false, false)]
+    [DataRow(16, (byte)0xFE, true, true)]
+    public void StoresUseExplicitEffectRegisterWidths(int bits, byte offset, bool alias, bool kept)
+    {
+        string storage = alias ? "W:32" : $"Stored:{bits}";
+        string part = alias ? $"register-alias Stored W 0 {bits}\nparts W=Stored,High" : "";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 {{storage}} P:8
+            flags P Z=1
+            {{part}}
+            access write SAVE STORE
+            access read LOAD
+            flow return RET
+            effects SAVE reads A
+            effects STORE reads Stored
+            effects LOAD writes A
+            effects RET none
+            [forms]
+            Address "{}" fields=word memory
+            Implied ""
+            [Cpu]
+            10 SAVE Address
+            11 STORE Address
+            12 LOAD Address
+            20 RET Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x00, 0x01, 0x11, offset, 0x00, 0x12, 0x00, 0x01, 0x20]);
+        summary.Returns.Should().BeTrue();
+        summary.Incomplete.Should().BeNull();
+        ((summary.KeptRegisters & set.Description.RegisterMask("A")) != 0).Should().Be(kept);
+    }
+
+    private static AnalysisRoutineSummary AnalyzeEffects(InstructionSet set, ReadOnlySpan<byte> image)
+    {
+        const ushort Origin = 0x1000;
+        byte[] memory = new byte[0x10000];
+        bool[] defined = new bool[memory.Length];
+        image.CopyTo(memory.AsSpan(Origin));
+        Array.Fill(defined, value: true, Origin, image.Length);
+        return new AnalysisRoutineEngine(set, memory, defined, _ => null, _ => null).Analyze(Origin);
     }
 
     /// <summary>

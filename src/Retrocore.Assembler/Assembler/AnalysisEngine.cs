@@ -599,7 +599,8 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The newly accepted instruction.</param>
     private void AddReferences(in DisassembledInstruction instruction)
     {
-        if (instruction.DirectTarget is { } target)
+        uint? directTarget = instruction.GetDirectTarget(out int targetField);
+        if (directTarget is { } target)
         {
             DisassemblyReferenceKind kind = instruction.Flow switch
             {
@@ -614,9 +615,7 @@ internal sealed class AnalysisEngine
         OperandForm form = instruction.Form;
         if (_set.HasOpcodePatterns)
         {
-            AddExtensionReferences(in instruction, form);
-            // A plain PC-relative field still follows the ordinary address and bank rules.
-            if (form.RelativeField != 0) { return; }
+            AddExtensionReferences(in instruction, form, targetField);
         }
 
         if (form.HasPostbyte)
@@ -636,7 +635,7 @@ internal sealed class AnalysisEngine
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
             }
-            else if (instruction.DirectTarget is null)
+            else if (directTarget is null)
             {
                 DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
                 {
@@ -674,7 +673,7 @@ internal sealed class AnalysisEngine
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
             AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && (form.RelativeField > 0 || instruction.DirectTarget is null))
+        else if (form.Role == OperandRole.Memory && targetField != 0)
         {
             // A direct target is already recorded, but a separate leading memory operand still names a cell.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
@@ -695,14 +694,17 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="instruction">The newly accepted instruction.</param>
     /// <param name="form">The instruction's operand form.</param>
-    private void AddExtensionReferences(in DisassembledInstruction instruction, OperandForm form)
+    /// <param name="targetField">The field already recorded as the control target, or -1.</param>
+    private void AddExtensionReferences(in DisassembledInstruction instruction, OperandForm form, int targetField)
     {
-        uint? target = instruction.DirectTarget;
         for (int index = 0; index < form.FieldCount; index++)
         {
-            if (instruction.GetExtensionReference(index) == ExtensionReference.None) { continue; }
+            if (index == targetField || instruction.GetExtensionReference(index) == ExtensionReference.None)
+            {
+                continue;
+            }
+
             uint address = instruction.Field(index) & _set.AddressMask;
-            if (address == target) { continue; }
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
             {
                 MemoryAccess.Write => DisassemblyReferenceKind.Write,

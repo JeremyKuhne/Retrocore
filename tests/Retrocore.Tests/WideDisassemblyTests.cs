@@ -450,28 +450,37 @@ public class WideDisassemblyTests
     ///  The first field's memory or pointer role does not stand in for a later branch target.
     /// </summary>
     /// <param name="role">The leading operand's role.</param>
+    /// <param name="patterns">Whether the opcodes are bit patterns.</param>
     [TestMethod]
-    [DataRow("pointer")]
-    [DataRow("memory")]
-    public void BranchAfterAnAddressFieldKeepsBothReferences(string role)
+    [DataRow("pointer", false)]
+    [DataRow("memory", false)]
+    [DataRow("pointer", true)]
+    [DataRow("memory", true)]
+    public void BranchAfterAnAddressFieldKeepsBothReferences(string role, bool patterns)
     {
+        string entries = patterns ? "0000_0000_0000_0001 TEST Branch\n0000_0000_0000_0010 STOP Implied"
+            : "10 TEST Branch\n20 STOP Implied";
+
         InstructionSet set = IsaParser.Parse($$"""
             [isa]
+            endian big
             flow branch TEST
             flow stop STOP
             [forms]
             Branch "{},{}" fields=byte,rel8 {{role}}
             Implied ""
             [Cpu]
-            10 TEST Branch
-            20 STOP Implied
+            {{entries}}
             """).InstructionSets["Cpu"];
 
-        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x42, 0x01, 0x20, 0x20], 0x1000, set));
-        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1003u, 0x1004u);
+        byte[] image = patterns ? [0x00, 0x01, 0x42, 0x02, 0x00, 0x02, 0x00, 0x02] : [0x10, 0x42, 0x01, 0x20, 0x20];
+        uint fallThrough = patterns ? 0x1004u : 0x1003u;
+        uint target = patterns ? 0x1006u : 0x1004u;
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, set));
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, fallThrough, target);
         result.References.Should().Equal(
             new DisassemblyReference(0x1000, 0x0042, DisassemblyReferenceKind.Read),
-            new DisassemblyReference(0x1000, 0x1004, DisassemblyReferenceKind.Branch));
+            new DisassemblyReference(0x1000, target, DisassemblyReferenceKind.Branch));
     }
 
     /// <summary>
@@ -952,6 +961,37 @@ public class WideDisassemblyTests
         result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(jump ? (uint)target : null);
         DisassemblyReferenceKind kind = jump ? DisassemblyReferenceKind.Jump : DisassemblyReferenceKind.Read;
         result.References.Should().Equal(new DisassemblyReference(0x121000, (uint)target, kind));
+    }
+
+    /// <summary>
+    ///  A codec operand keeps its write reference even if a separate branch targets the same address.
+    /// </summary>
+    /// <param name="address">The low byte of the separate write address.</param>
+    [TestMethod]
+    [DataRow((byte)0x07)]
+    [DataRow((byte)0x09)]
+    public void ExtensionWriteAndBranchCanNameTheSameAddress(byte address)
+    {
+        InstructionSet set = IsaParser.Parse(
+            """
+            [isa]
+            endian big
+            address-bits 24
+            flow branch TEST
+            access write TEST
+            [forms]
+            Mixed "{},{}" fields=ext,rel8
+            [Cpu]
+            0100_1110_11mmmmmm TEST Mixed $1=m:all.w
+            """,
+            extensions: _ => M68000ExtensionCodec.Instance).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x4E, 0xF8, 0x10, address, 0x02], 0x1000, set));
+        result.References.Should().BeEquivalentTo(
+        [
+            new DisassemblyReference(0x1000, 0x1007, DisassemblyReferenceKind.Branch),
+            new DisassemblyReference(0x1000, 0x1000u + address, DisassemblyReferenceKind.Write)
+        ]);
     }
 
     /// <summary>

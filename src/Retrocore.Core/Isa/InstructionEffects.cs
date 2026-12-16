@@ -133,8 +133,8 @@ public readonly record struct InstructionEffects
     /// </summary>
     /// <param name="state">The state when the stack frame is pushed.</param>
     /// <returns>
-    ///  The unconditional count, or null if the effects or width are unknown, including an undecoded postbyte
-    ///  (see <see cref="InstructionSet.Effects(int, byte)"/>).
+    ///  The unconditional count, or null if the effects or width are unknown, an undecoded postbyte gives the
+    ///  count (see <see cref="InstructionSet.Effects(int, byte)"/>), or the total exceeds 255 bytes.
     /// </returns>
     public int? BytesPushed(IsaDecodeState state) => IsKnown ? Count(Pushed, PushWidth, state) : null;
 
@@ -143,17 +143,22 @@ public readonly record struct InstructionEffects
     /// </summary>
     /// <param name="state">The state when the instruction runs, not the state that created a saved frame.</param>
     /// <returns>
-    ///  The unconditional count, or null if the effects or width are unknown, including an undecoded postbyte
-    ///  (see <see cref="InstructionSet.Effects(int, byte)"/>).
+    ///  The unconditional count, or null if the effects or width are unknown, an undecoded postbyte gives the
+    ///  count (see <see cref="InstructionSet.Effects(int, byte)"/>), or the total exceeds 255 bytes.
     /// </returns>
     public int? BytesPulled(IsaDecodeState state) => IsKnown ? Count(Pulled, PullWidth, state) : null;
 
-    private static int? Count(byte count, IsaStateWidth width, IsaDecodeState state) => width switch
+    private static int? Count(byte count, IsaStateWidth width, IsaDecodeState state)
     {
-        IsaStateWidth.Fixed => count,
-        IsaStateWidth.Postbyte => null,
-        _ => count + state.ByteCount(width)
-    };
+        int? total = width switch
+        {
+            IsaStateWidth.Fixed => count,
+            IsaStateWidth.Postbyte => null,
+            _ => count + state.ByteCount(width)
+        };
+
+        return total is <= byte.MaxValue ? total : null;
+    }
 
     /// <summary>
     ///  Gets the number of bytes pushed on the paths that push, as a conditional call's return address; 0 when

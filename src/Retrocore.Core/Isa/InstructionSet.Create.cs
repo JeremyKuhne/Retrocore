@@ -388,6 +388,13 @@ public sealed partial class InstructionSet
 
     private static InstructionEffects Combine(InstructionEffects effects, InstructionEffects other)
     {
+        byte stack = effects.StackRegisterPlusOne;
+        byte otherStack = other.StackRegisterPlusOne;
+        if (stack != 0 && otherStack != 0 && stack != otherStack)
+        {
+            throw new FormatException("An instruction's effects cannot combine counts for different stack registers.");
+        }
+
         uint written = effects.RegistersWritten | other.RegistersWritten;
         byte flagsWritten = (byte)(effects.FlagsWritten | other.FlagsWritten);
         InstructionEffects combined = effects with
@@ -410,7 +417,7 @@ public sealed partial class InstructionSet
             PullWidth = CombineWidth(effects.PullWidth, other.PullWidth),
             MayPush = AddStackCounts(effects.MayPush, other.MayPush),
             MayPull = AddStackCounts(effects.MayPull, other.MayPull),
-            StackRegisterPlusOne = effects.StackRegisterPlusOne != 0 ? effects.StackRegisterPlusOne : other.StackRegisterPlusOne,
+            StackRegisterPlusOne = stack != 0 ? stack : otherStack,
             ConditionFlags = effects.ConditionFlags != 0 ? effects.ConditionFlags : other.ConditionFlags,
             ConditionTable = effects.ConditionFlags != 0 ? effects.ConditionTable : other.ConditionTable
         };

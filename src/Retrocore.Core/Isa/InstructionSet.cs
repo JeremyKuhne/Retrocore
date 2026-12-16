@@ -412,7 +412,10 @@ public sealed partial class InstructionSet
         {
             int to = SingleBit(destination == -1 ? field.First : destination == -2 ? field.Second : 0);
             int from = SingleBit(source == -1 ? field.First : source == -2 ? field.Second : 0);
-            if (to >= 0 && from >= 0 && to != from && Width(to) == Width(from)) { named = named.WithCopy(to, from); }
+            if (to >= 0 && from >= 0 && to != from && EffectRegisterWidth(to) == EffectRegisterWidth(from))
+            {
+                named = named.WithCopy(to, from);
+            }
         }
 
         InstructionEffects combined = Combine(effects, named);
@@ -428,8 +431,12 @@ public sealed partial class InstructionSet
             resolved && width == IsaStateWidth.Postbyte ? IsaStateWidth.Fixed : width;
     }
 
-    // A register's width in bits, by its bit in the effects' registers; an unsized part is 8 bits.
-    private int Width(int bit)
+    /// <summary>
+    ///  Gets a declared register or alias width, or eight bits for an unsized part.
+    /// </summary>
+    /// <param name="bit">The register's bit in the effect mask.</param>
+    /// <returns>The width in bits.</returns>
+    internal int EffectRegisterWidth(int bit)
     {
         string name = Description.EffectRegisters[bit];
         foreach (IsaRegister register in Description.Registers)

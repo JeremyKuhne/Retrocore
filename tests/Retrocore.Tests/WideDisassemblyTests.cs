@@ -681,6 +681,45 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A forward label must not force a wider encoding before the assembler can resolve it.
+    /// </summary>
+    /// <param name="qualification">The wide form's optional bank qualifier.</param>
+    /// <param name="cpu">The set whose widths are available.</param>
+    /// <param name="origin">The image's start address.</param>
+    /// <param name="forward">Whether the load precedes its target.</param>
+    /// <param name="operand">The expected symbolic operand.</param>
+    [TestMethod]
+    [DataRow("bank=dbr", "Both", 0x10, true, "z:D_0012")]
+    [DataRow("bank=dbr", "NearOnly", 0x10, true, "D_0012")]
+    [DataRow("bank=dbr", "Both", 0x10, false, "D_0010")]
+    [DataRow("", "Both", 0xFD, true, "z:D_00FF")]
+    public void ExportPreservesWidthBeforeForwardLabelsResolve(string qualification, string cpu, int origin, bool forward, string operand)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            [forms]
+            Wide "{}" fields=word memory {{qualification}}
+            Near "{}" fields=byte memory narrow-of=Wide
+            Implied ""
+            [Both]
+            10 LOAD Wide
+            20 LOAD Near
+            30 NOP Implied
+            [NearOnly]
+            20 LOAD Near
+            30 NOP Implied
+            """);
+
+        byte[] image = forward ? [0x20, (byte)(origin + 2), 0x30] : [0x30, 0x20, (byte)origin];
+        DisassemblyResult result = Disassembler.Analyze(new(image, origin, description.InstructionSets[cpu]));
+        string source = result.ExportSource();
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+        source.Should().Contain($"\n    LOAD {operand}\n");
+    }
+
+    /// <summary>
     ///  Export preserves instructions whose operand encoding native assembly cannot yet reproduce.
     /// </summary>
     /// <param name="form">The operand syntax and field layout.</param>
@@ -801,6 +840,39 @@ public class WideDisassemblyTests
             AssemblyResult missing = assembler.Assemble(new AssemblySource(".cpu Cpu\nEXT $1234\n"), result.Options);
             missing.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("codec");
         }
+    }
+
+    /// <summary>
+    ///  Pattern operand normalization must not rebind an exported target to a different equate.
+    /// </summary>
+    /// <param name="name">The original target's symbol.</param>
+    /// <param name="operand">The exact exported operand.</param>
+    [TestMethod]
+    [DataRow("SP", "$1234")]
+    [DataRow("SPARE", "SPARE")]
+    public void PatternExportDoesNotRebindNormalizedSymbols(string name, string operand)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            endian big
+            flow jump OP
+            [forms]
+            Word "{}" fields=word memory
+            [Cpu]
+            0000_0000_0000_0001 OP Word
+            """);
+
+        byte[] image = [0x00, 0x01, 0x12, 0x34];
+        AnalysisProject project = new(image, 0x1000, description.InstructionSets["Cpu"]);
+        project.Symbols.Add(0x1234, name);
+        project.Symbols.Add(0x1236, "A7");
+        DisassemblyResult result = Disassembler.Analyze(project);
+        string source = result.ExportSource();
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+        source.Should().Contain($"\n    OP {operand}\n");
     }
 
     /// <summary>

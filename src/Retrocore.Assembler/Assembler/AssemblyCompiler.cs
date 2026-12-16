@@ -1247,16 +1247,21 @@ internal static partial class AssemblyCompiler
     /// <param name="encoding">The decoded encoding.</param>
     /// <param name="operand">The exported operand text.</param>
     /// <param name="symbols">The final addresses of the exported labels and equates.</param>
+    /// <param name="firstPassSymbols">The symbols known when the first layout pass reaches this instruction.</param>
     /// <param name="address">The instruction's original address.</param>
-    /// <returns>Whether native syntax selects the decoded form.</returns>
+    /// <param name="needsNarrowPrefix">Whether only the first pass selected another width.</param>
+    /// <returns>Whether native syntax selects the decoded form on both passes.</returns>
     internal static bool MatchesExportedOperand(
         InstructionSet codes,
         OperandFormMatcher matcher,
         IsaEncoding encoding,
         ReadOnlyMemory<char> operand,
         AssemblySymbols symbols,
-        int address)
+        AssemblySymbols firstPassSymbols,
+        int address,
+        out bool needsNarrowPrefix)
     {
+        needsNarrowPrefix = false;
         int mnemonic = encoding.Mnemonic;
         int form = encoding.Form;
         if (!codes.HasOpcodePatterns && codes.Exclusion(mnemonic) is not null) { return false; }
@@ -1279,8 +1284,19 @@ internal static partial class AssemblyCompiler
         ReadOnlyMemory<char> expression = matcher.Expression(statement.EncodingOperand, wide);
         try
         {
-            return TryValue(expression, symbols, address, statement.Line, out long value)
-                && SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(codes.Forms[narrow], value), in statement) == form;
+            OperandForm narrowForm = codes.Forms[narrow];
+            if (!TryValue(expression, symbols, address, statement.Line, out long value, out bool contextual)
+                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm, value), in statement) != form)
+            {
+                return false;
+            }
+
+            if (!contextual) { return true; }
+            bool known = TryValue(expression, firstPassSymbols, address, statement.Line, out long firstValue);
+            needsNarrowPrefix = SelectAddressForm(
+                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm, firstValue), in statement) != form;
+
+            return !needsNarrowPrefix;
         }
         catch (AssemblyError)
         {

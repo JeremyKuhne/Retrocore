@@ -32,18 +32,22 @@ internal static class DisassemblyExporter
         char[] operandBuffer = new char[Disassembler.InstructionTextBufferSize];
         Dictionary<uint, string> symbols = result.SymbolMap;
         AssemblySymbols nativeSymbols = new(symbols.Count);
+        AssemblySymbols firstPassSymbols = new(symbols.Count);
         Dictionary<uint, string> comments = result.CommentMap;
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
         source.Append($".cpu {codes.Name}\n");
         long endAddress = result.Origin + (long)result.Image.Length;
         string digits = $"X{codes.AddressDigits}";
         string absolutePrefix = codes.Description.AngleWidths ? ">" : "a:";
+        string narrowPrefix = codes.Description.AngleWidths ? "<" : "z:";
+        int prefixSpace = Math.Max(absolutePrefix.Length, narrowPrefix.Length);
 
         // Outside-image symbols need equates; labels are emitted only when their actual image bytes are visited.
         foreach (KeyValuePair<uint, string> pair in symbols.OrderBy(pair => pair.Key))
         {
             nativeSymbols.SetValue(pair.Value, pair.Key);
             if (pair.Key >= result.Origin && pair.Key < endAddress) { continue; }
+            firstPassSymbols.SetValue(pair.Value, pair.Key);
             source.Append($"{pair.Value} = ${pair.Key.ToString(digits, CultureInfo.InvariantCulture)}\n");
         }
 
@@ -67,6 +71,7 @@ internal static class DisassemblyExporter
 
             if (symbols.TryGetValue(address, out string? symbol))
             {
+                firstPassSymbols.SetValue(symbol, address);
                 source.Append($"{symbol}:\n");
             }
 
@@ -110,7 +115,8 @@ internal static class DisassemblyExporter
                         // An opcode-pattern instruction's immediates and displacements stay numbers.
                         native.Append(text[position..end]);
                     }
-                    else if (symbols.TryGetValue(target, out string? name))
+                    else if (symbols.TryGetValue(target, out string? name)
+                        && (!codes.HasOpcodePatterns || AssemblyCompiler.PreservesPatternSymbol(name.AsMemory())))
                     {
                         if (matcher.IsLiteral(codes, instruction.Encoding.Mnemonic, name) || matcher.IsPatternName(name))
                         {
@@ -135,18 +141,23 @@ internal static class DisassemblyExporter
                 int separator = nativeLine.IndexOf(' ');
                 int operandStart = separator < 0 ? nativeLine.Length : separator + 1;
                 ReadOnlySpan<char> operand = nativeLine[operandStart..];
-                int capacity = absolutePrefix.Length + operand.Length;
+                int capacity = prefixSpace + operand.Length;
                 if (capacity > operandBuffer.Length) { Array.Resize(ref operandBuffer, capacity); }
-                operand.CopyTo(operandBuffer.AsSpan(absolutePrefix.Length));
-                ReadOnlyMemory<char> candidate = operandBuffer.AsMemory(absolutePrefix.Length, operand.Length);
+                operand.CopyTo(operandBuffer.AsSpan(prefixSpace));
+                ReadOnlyMemory<char> candidate = operandBuffer.AsMemory(prefixSpace, operand.Length);
                 IsaEncoding encoding = instruction.Encoding;
-                bool matches = AssemblyCompiler.MatchesExportedOperand(codes, matcher, encoding, candidate, nativeSymbols, (int)address);
-                if (!matches && !operand.IsEmpty && !codes.HasOpcodePatterns && instruction.Form.Narrow >= 0)
+                bool matches = AssemblyCompiler.MatchesExportedOperand(
+                    codes, matcher, encoding, candidate, nativeSymbols, firstPassSymbols, (int)address, out bool needsNarrowPrefix);
+
+                if (!matches && !operand.IsEmpty && !codes.HasOpcodePatterns && (needsNarrowPrefix || instruction.Form.Narrow >= 0))
                 {
-                    // Retry a wide instruction with the same explicit prefix that will be written to the source.
-                    absolutePrefix.AsSpan().CopyTo(operandBuffer);
-                    candidate = operandBuffer.AsMemory(0, capacity);
-                    matches = AssemblyCompiler.MatchesExportedOperand(codes, matcher, encoding, candidate, nativeSymbols, (int)address);
+                    // Pin the decoded width if an unresolved forward label or relaxation would change it.
+                    string prefix = needsNarrowPrefix ? narrowPrefix : absolutePrefix;
+                    int prefixStart = prefixSpace - prefix.Length;
+                    prefix.AsSpan().CopyTo(operandBuffer.AsSpan(prefixStart));
+                    candidate = operandBuffer.AsMemory(prefixStart, operand.Length + prefix.Length);
+                    matches = AssemblyCompiler.MatchesExportedOperand(
+                        codes, matcher, encoding, candidate, nativeSymbols, firstPassSymbols, (int)address, out _);
                 }
 
                 if (matches)

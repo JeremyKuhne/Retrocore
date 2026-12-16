@@ -79,6 +79,14 @@ internal static partial class AssemblyCompiler
         return false;
     }
 
+    /// <summary>
+    ///  Gets whether a proposed operand symbol keeps its spelling during pattern normalization.
+    /// </summary>
+    /// <param name="symbol">The symbol to substitute for a numeric address.</param>
+    /// <returns>Whether native pattern syntax preserves the symbol.</returns>
+    internal static bool PreservesPatternSymbol(ReadOnlyMemory<char> symbol) =>
+        StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
+
     // Rewrites each SP that stands alone, outside quotes, as A7.
     private static ReadOnlyMemory<char> StackPointerAsA7(ReadOnlyMemory<char> operand)
     {

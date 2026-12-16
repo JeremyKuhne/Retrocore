@@ -16,10 +16,10 @@
 ;; start of each loop of eight, where the Disk II's does in states 2 and A.
 ;;
 ;; Sources: Sather's Understanding the Apple II (1983) chapter 9, for the Disk II's sequencer, and the dump itself; the
-;; names are this source's own (Sather's for the commands are CLR, NOP, SL0, SL1, SR and LD). LisaFloppyController
+;; names are this source's own (Sather's names for the commands are CLR, NOP, SL0, SL1, SR and LD). LisaFloppyController
 ;; runs the PROM as the controller does.
 ;;
-;; Maintained by hand. LisaPromSourceTests check that it assembles byte-identically to the PROM (MAME's 341-0172-a).
+;; Maintained by hand. LisaChipSourceTests check that it assembles byte-identically to the PROM (MAME's 341-0172-a).
 
 ;; An entry that clears the data latch to 0 and goes to {state}: command $0 ($1-$7 are the same, unused).
 ;; Parameters: state = the state to go to next, $0-$F

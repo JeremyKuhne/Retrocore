@@ -49,7 +49,7 @@ public sealed class LisaChipSourceTests
     /// <param name="chip">The dump's name in the set.</param>
     [TestMethod]
     [DataRow("VideoStateProm.asm", LisaVideo.StatePromSize, "lisavideo", "341-0229-a.rom")]
-    [DataRow("FloppyStateProm.asm", LisaFloppyController.StatePromSize, "lisa2fdc", "341-0172-a")]
+    [DataRow("FloppyStateProm.asm", LisaFloppyController.StatePromSize, "lisa2", "341-0172-a")]
     public void SourceMatchesTheDump(string file, int size, string set, string chip)
     {
         byte[] expected = LisaVideoProms.Load(set, chip);

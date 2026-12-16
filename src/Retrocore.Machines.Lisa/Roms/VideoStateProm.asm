@@ -5,18 +5,18 @@
 ;; lasts 16 pixels of the 20.37504 MHz dot clock, four 68000 clocks. A step reads the PROM at its count within the line
 ;; (address bits 0-5), video address bit 8 (bit 6) and video address bit 14 (bit 7), and the byte it reads says what the
 ;; step does: the constants below name its bits. A step that fetches a word counts the video address up, so the address
-;; bits the PROM sees are how far the picture has come: bit 14 sets once the 364 lines of 45 words have nearly filled
-;; the 16K words below it, which starts the vertical retrace, and the frame ends in the line where bit 8 sets again, 256
+;; bits the PROM sees are how far the picture has come: bit 14 sets 4 words past the 364 lines of 45 words, at the
+;; 16K words below it, which starts the vertical retrace, and the frame ends in the line where bit 8 sets again, 256
 ;; words later. The frame is 371 lines of 56 steps, 720 by 364 pixels on screen, about 61.3 frames a second.
 ;;
-;; Bit 7 of each byte is a bit of the machine's serial number, which the boot ROM's <ReadSerialNumber> reads through
-;; the status register during the retrace; every Lisa's PROM differs in that bit (MAME's notes on the dump), so this
-;; source gives the serial number of the machine MAME's dump came from.
+;; Bit 7 of each byte is a bit of the machine's serial number, which the boot ROM's <ReadSerialNumber> reads as bit 15
+;; of the MMU register reads it times from the start of the retrace; every Lisa's PROM differs in that bit (MAME's notes
+;; on the dump), so this source gives the serial number of the machine MAME's dump came from.
 ;;
 ;; Sources: the Lisa Hardware Reference Manual (May 1983) sections 2.8 and 4.5, MAME's lisavideo.cpp; the names are
 ;; this source's own. LisaVideo runs the PROM as the video board does.
 ;;
-;; Maintained by hand. LisaPromSourceTests check that it assembles byte-identically to the PROM (MAME's
+;; Maintained by hand. LisaChipSourceTests check that it assembles byte-identically to the PROM (MAME's
 ;; 341-0229-a.rom).
 
 ; What a step does, the PROM's bits 0 to 6. Bits 1, 4 and 5 are active low: set, they are off.
@@ -85,8 +85,8 @@ UNREACHED = END_LINE | NO_VERTICAL_SYNC | END_FRAME | NO_COMPOSITE_SYNC | NO_RET
 .endmacro
 
 ;; Emits the 64 steps of a picture line, for either value of video address bit 8, which the picture's lines ignore:
-;; 45 words fetched from count 0, horizontal sync around them, composite sync from $2E to $32, and the line's end at
-;; $37.
+;; 45 words fetched from count 0, horizontal sync over their first 7 and last 2 and after them, composite sync from
+;; $2E to $32, and the line's end at $37.
 .macro PictureLine
     Steps SERIAL_PICTURE, 7, PICTURE | HORIZONTAL_SYNC           ; $00-$06
     Steps SERIAL_PICTURE, 36, PICTURE                            ; $07-$2A
@@ -107,9 +107,9 @@ StepCount .set 0
     PictureLine
     PictureLine
 
-    ; Video address bit 14 set and bit 8 clear: vertical sync, through the five lines after the picture and into the
-    ; sixth, with the retrace interrupt requested. Each line fetches 42 words, so the address reaches bit 8 in the
-    ; sixth line.
+    ; Video address bit 14 set and bit 8 clear: vertical sync, with the retrace interrupt requested, from count $04 of
+    ; the line after the picture (its first 4 words, at the picture's table, set bit 14), through the next five lines
+    ; of 42 words, and into the sixth, where the count $08 word sets bit 8.
     Alternate SERIAL_RETRACE, 3, HORIZONTAL_SYNC                 ; $00-$05
     Steps SERIAL_RETRACE, 1, FETCH | HORIZONTAL_SYNC             ; $06
     Steps SERIAL_RETRACE, 34, FETCH                              ; $07-$28

@@ -653,7 +653,13 @@ public static partial class IsaParser
             }
             else if (token is "memory" or "pointer")
             {
-                role = token == "memory" ? OperandRole.Memory : OperandRole.Pointer;
+                OperandRole declared = token == "memory" ? OperandRole.Memory : OperandRole.Pointer;
+                if (role != OperandRole.None && role != declared)
+                {
+                    throw Error(number, "Conflicting 'memory' and 'pointer' roles.");
+                }
+
+                role = declared;
             }
             else if (token == "reverse-fields")
             {

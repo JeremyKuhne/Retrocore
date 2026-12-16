@@ -11,7 +11,8 @@ namespace Retrocore.Assembler;
 /// </summary>
 /// <remarks>
 ///  The image is contiguous in address order. For an instruction set whose PC wraps more narrowly than its
-///  address bus, an image that spans program banks fails analysis.
+///  address bus, an image that spans program banks fails analysis. Analysis does not infer CPU mode; an
+///  instruction that needs mode information to determine its width is preserved as data.
 /// </remarks>
 public sealed class AnalysisProject
 {

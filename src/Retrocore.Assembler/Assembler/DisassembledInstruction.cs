@@ -435,7 +435,8 @@ public readonly struct DisassembledInstruction
         {
             (IsaBankSource.Program, OperandFieldKind.Word) => InProgramBank(InstructionSet, Operand),
             (IsaBankSource.Encoded, OperandFieldKind.Long) => Operand,
-            (IsaBankSource.None or IsaBankSource.Zero, OperandFieldKind.Word) when form.Role == OperandRole.Memory => Operand,
+            (IsaBankSource.Zero, OperandFieldKind.Word) => Operand,
+            (IsaBankSource.None, OperandFieldKind.Word) when form.Role == OperandRole.Memory => Operand,
             _ => null
         };
     }

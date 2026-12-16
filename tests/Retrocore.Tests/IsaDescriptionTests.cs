@@ -150,16 +150,19 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
-    ///  Contradictory bank declarations cannot make operand interpretation depend on token order.
+    ///  Contradictory bank or role declarations cannot make operand interpretation depend on token order.
     /// </summary>
-    /// <param name="modifiers">The form's bank metadata.</param>
+    /// <param name="modifiers">The form's address metadata.</param>
     /// <param name="qualifier">The conflicting qualifier, if any.</param>
     [TestMethod]
     [DataRow("bank=dbr bank=pbr", "bank=")]
     [DataRow("bank=pbr bank=dbr", "bank=")]
     [DataRow("pointer pointer-bank=dbr pointer-bank=pbr", "pointer-bank=")]
     [DataRow("bank=pbr bank=pbr", null)]
-    public void ConflictingBankQualifiersAreRejected(string modifiers, string? qualifier)
+    [DataRow("memory pointer pointer-bank=pbr", "memory")]
+    [DataRow("pointer memory pointer-bank=pbr", "memory")]
+    [DataRow("pointer pointer pointer-bank=pbr", null)]
+    public void ConflictingAddressQualifiersAreRejected(string modifiers, string? qualifier)
     {
         string text = $$"""
             [isa]

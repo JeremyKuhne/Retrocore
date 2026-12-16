@@ -416,6 +416,37 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A memory access can use a displacement without naming a static cell.
+    /// </summary>
+    /// <param name="field">The kind of memory operand.</param>
+    /// <param name="operand">The expected exported operand text.</param>
+    /// <param name="isAddress">Whether the operand names the cell directly.</param>
+    [TestMethod]
+    [DataRow("byte", "At80", true)]
+    [DataRow("disp8", "-$80", false)]
+    public void MemoryDisplacementsDoNotCreateStaticReferences(string field, string operand, bool isAddress)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            [forms]
+            Memory "{}" fields={{field}} memory
+            [Cpu]
+            10 LOAD Memory
+            """);
+
+        byte[] image = [0x10, 0x80];
+        AnalysisProject project = new(image, 0x1000, description.InstructionSets["Cpu"]);
+        project.Symbols.Add(0x0080, "At80");
+        DisassemblyResult result = Disassembler.Analyze(project);
+        result.References.Should().Equal(isAddress ? [new(0x1000, 0x0080, DisassemblyReferenceKind.Read)] : []);
+        string source = result.ExportSource();
+        source.Should().Contain($"\n    LOAD {operand}\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
     ///  Analysis keeps decoded direct targets, not guessed absolute addresses for bank-qualified operands.
     /// </summary>
     /// <param name="opcode">The opcode using the encoded word $0004.</param>
@@ -500,6 +531,7 @@ public class WideDisassemblyTests
     [TestMethod]
     [DataRow("5C800000", 0x001000, 0x000080, "$5C, $80, $00, $00")]
     [DataRow("4C8000", 0x121000, 0x120080, "$4C, $80, $00")]
+    [DataRow("4D8000", 0x121000, 0x000080, "$4D, $80, $00")]
     public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int origin, int target, string data)
     {
         IsaDescription description = IsaParser.Parse("""
@@ -507,14 +539,16 @@ public class WideDisassemblyTests
             address-bits 16
             address-bits in Wide 24
             pc-wrap-bits 16
-            flow jump FAR NEAR
+            flow jump FAR NEAR ZERO
             [forms]
             Immediate "#{}" fields=byte
             Near "{}" fields=word bank=pbr
+            Zero "{}" fields=word bank=zero
             Far "{}" fields=long bank=encoded
             [Wide]
             A9 LOAD Immediate
             4C NEAR Near
+            4D ZERO Zero
             5C FAR Far
             """);
 
@@ -1098,6 +1132,30 @@ public class WideDisassemblyTests
         (read, written).Should().Be((5, 3));
         instructions[1].ToString().Should().Be("LOAD #$1234");
         instructions[2].Address.Should().Be(0x1004u);
+    }
+
+    /// <summary>
+    ///  Analysis preserves the undecoded tail without confusing unknown mode with a missing operand byte.
+    /// </summary>
+    /// <param name="hex">The complete or truncated instruction bytes.</param>
+    /// <param name="code">The expected diagnostic.</param>
+    [TestMethod]
+    [DataRow("10", "RCDIS006")]
+    [DataRow("1012", "RCDIS012")]
+    [DataRow("CB111234", "RCDIS012")]
+    public void AnalysisDistinguishesUnavailableModeFromTruncation(string hex, string code)
+    {
+        IsaDescription description = IsaParser.Parse(ModeIsa);
+        byte[] image = Convert.FromHexString(hex);
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets["Cpu"]));
+        result.Success.Should().BeTrue();
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be(code);
+        result.Instructions.Should().BeEmpty();
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
     /// <summary>

@@ -118,6 +118,16 @@ public sealed class OperandForm
     public int FieldCount => _fields.Length;
 
     /// <summary>
+    ///  Gets whether the first plain field can carry an address rather than a displacement or other value.
+    /// </summary>
+    internal bool HasAddressOperand => _fields.Length != 0
+        && _fields[0] is OperandFieldKind.Byte
+            or OperandFieldKind.Word
+            or OperandFieldKind.Long
+            or OperandFieldKind.Relative8
+            or OperandFieldKind.Relative16;
+
+    /// <summary>
     ///  Gets the index of the first relative field, or -1 when there is none.
     /// </summary>
     public int RelativeField { get; } = -1;

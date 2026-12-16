@@ -353,15 +353,18 @@ internal sealed class AnalysisEngine
             }
 
             uint address = _project.Origin + (uint)offset;
-            if (!Disassembler.TryDecode(
-                _project.Image.Span[
-                    offset..end],
-                address,
-                _set,
-                out DisassembledInstruction instruction))
+            ReadOnlySpan<byte> bytes = _project.Image.Span[offset..end];
+            if (!Disassembler.TryDecode(bytes, address, _set, out DisassembledInstruction instruction))
             {
-                // This trace preserves the tail instead of guessing that an operand byte starts another instruction.
-                _diagnostics.Add(new("RCDIS006", address, "A truncated instruction was preserved as data."));
+                // Check the shortest mode only to distinguish missing state from an actually incomplete instruction.
+                bool needsMode = _set.TryDecode(bytes, new(E: true, M: null, X: null), out int encoding, out int minimumSize)
+                    && bytes.Length >= minimumSize
+                    && _set.Forms[_set.Encodings[encoding].Form].StateWidth != IsaStateWidth.Fixed;
+
+                _diagnostics.Add(needsMode
+                    ? new("RCDIS012", address, "An instruction needs CPU mode information and was preserved as data.")
+                    : new("RCDIS006", address, "A truncated instruction was preserved as data."));
+
                 return;
             }
 
@@ -505,15 +508,8 @@ internal sealed class AnalysisEngine
         return form.HasPostbyte
             ? instruction.PostbyteReference == PostbyteReference.Pointer
             : form is { Role: OperandRole.Pointer, FieldCount: > 0, IsIndexed: false, IsRegisterRelative: false }
-                && (HasAddressOperand(form) || instruction.GetExtensionReference(0) != ExtensionReference.None);
+                && (form.HasAddressOperand || instruction.GetExtensionReference(0) != ExtensionReference.None);
     }
-
-    private static bool HasAddressOperand(OperandForm form) => form.FieldCount != 0
-        && form.Field(0) is OperandFieldKind.Byte
-            or OperandFieldKind.Word
-            or OperandFieldKind.Long
-            or OperandFieldKind.Relative8
-            or OperandFieldKind.Relative16;
 
     /// <summary>
     ///  Follows the pointer of an indirect jump, such as <c>JMP (abs)</c> or <c>JMP [abs]</c>, whose bytes lie
@@ -654,7 +650,7 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        if (form.IsRegisterRelative) { return; }
+        if (!form.HasAddressOperand || form.IsRegisterRelative) { return; }
         if (form.IsBankQualified)
         {
             IsaBankSource bank = form.Role switch
@@ -670,13 +666,9 @@ internal sealed class AnalysisEngine
 
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
-            // A jump through a register, such as the Z80's JP [HL], encodes no address.
-            if (HasAddressOperand(form))
-            {
-                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
-            }
+            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
         }
-        else if (form.Role == OperandRole.Pointer && HasAddressOperand(form))
+        else if (form.Role == OperandRole.Pointer)
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
             AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);

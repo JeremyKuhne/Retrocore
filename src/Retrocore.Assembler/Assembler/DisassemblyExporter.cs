@@ -312,6 +312,6 @@ internal static class DisassemblyExporter
 
         return form.HasPostbyte
             ? instruction.PostbyteReference == PostbyteReference.None
-            : form.IsRegisterRelative || (form.Role == OperandRole.None && form.RelativeField < 0);
+            : form.IsRegisterRelative || (form.RelativeField < 0 && (form.Role == OperandRole.None || !form.HasAddressOperand));
     }
 }

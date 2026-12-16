@@ -8,10 +8,10 @@
 ;;
 ;; The text is kept in a text store split at the cursor: a front buffer holds what is before it and a back buffer
 ;; what is after (PUT_BEFORE, TAKE_AFTER and the like), and 1K blocks page out to the rest of RAM and the memory
-;; expander's (BLOCK_TABLE). The workspace (WORKSPACE) holds the text on the screen, 20 rows of 36 cells, a line
-;; taking up to three rows, and the page view, a shrunk picture of the page, draws it; its last three rows are the
-;; screen line, the cursor's (SCREEN_LINE_FLAGS). The moving window shows 20 rows of 80 cells instead. Files, the
-;; keyboard, the printer and the screen go through EOS's jump table.
+;; expander's (BLOCK_TABLE). The workspace (WORKSPACE) holds the text on the screen, 20 rows of 36 cells with a
+;; line taking up to three rows, which the page view, a shrunk picture of the page, draws. Its last three rows are
+;; the screen line (SCREEN_LINE_FLAGS), the line the cursor is on. The moving window shows 20 rows of 80 cells
+;; instead. Files, the keyboard, the printer and the screen go through EOS's jump table.
 ;;
 ;; Coleco documented none of SmartWriter's names, so they are the SDK's own, after what each routine does; EOS's
 ;; entries and variables have EOS's source's names (ADAMTRM's).
@@ -82,7 +82,8 @@ KEY_HANDLER = $83A1
 KEY_RETURN = $83A3
 LAST_KEYPAD_KEY = $83A5
 ANSWER_LIMIT = $83A6
-;; 0 = all sounds, 1 = partial (no clicks), 2 = off (only the bell, the margin stop and the error sound).
+;; 0 = all sounds; 1 = partial: no key clicks, sound 13 or escape sound; 2 = off: only the bell, the margin stop
+;; and the error sound.
 SOUND_MODE = $83A7
 INIT_CLEARED_BYTE = $83E7
 ;; A byte for each of 80 columns: 1 where a tab stop is.
@@ -1715,7 +1716,7 @@ SOUND_ON:
     XOR A
     LD [SOUND_MODE],A
     RET
-;; Makes the sounds partial, without the clicks (SOUND_MODE 1).
+;; Makes the sounds partial: no key clicks, sound 13 or escape sound (SOUND_MODE 1).
 SOUND_PARTIAL:
     LD A,$01
     LD [SOUND_MODE],A
@@ -3201,7 +3202,8 @@ VERTICAL_MARGINS_ESCAPE:
     CALL MOVE_BOTTOM_MARGIN_MARKER
     SCF
     RET
-;; Leaves the vertical margins menu, wrapping the text again (REFORMAT_TEXT) if the margins changed.
+;; Leaves the vertical margins menu, wrapping the text again (REFORMAT_TEXT) when the top margin changed, or when
+;; the bottom line didn't: its test is the other way round from the top margin's.
 VERTICAL_MARGINS_DONE:
     LD A,[SAVED_TOP_MARGIN]
     LD HL,TOP_MARGIN
@@ -13993,7 +13995,8 @@ IS_SPACE_CHAR:
     RET Z
     CP $A0
     RET
-;; Clears the 0s and spaces at the end of LINE_BUFFER, then puts a space after its last character.
+;; Clears the 0s and spaces at the end of LINE_BUFFER, then puts a space after its last character unless that is a
+;; Return or page end.
 TRIM_LINE_BUFFER:
     LD HL,LINE_BUFFER
     LD A,$59
@@ -14015,7 +14018,7 @@ TRIM_LINE_BUFFER_CLEAR:
     LD [HL],$00
     DEC HL
     JR TRIM_LINE_BUFFER_BACK
-;; SCROLL_UP_LINE, wrapping the bottom line's last word after it.
+;; SCROLL_UP_LINE, then wrapping the last word of the row above the screen line into it (WRAP_WORD_ABOVE).
 SCROLL_UP_AND_WRAP:
     LD A,$01
     LD [WRAP_AFTER_SCROLL],A

@@ -64,20 +64,10 @@ public sealed partial class InstructionSet
 
         rules.ValidateAddresses(set.AddressBits, name, scopes);
 
-        if (postbytes is not null || extensions is not null)
+        bool codecGeometryValidated = postbytes is not null || extensions is not null;
+        if (codecGeometryValidated)
         {
-            if (set.AddressBits != description.AddressBits)
-            {
-                throw new FormatException(
-                    $"Instruction set '{name}': address-bits {set.AddressBits} cannot override the family width {description.AddressBits} when using a postbyte or extension-word codec.");
-            }
-
-            if (set.PcWrapBits < set.AddressBits)
-            {
-                throw new FormatException(
-                    $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {set.AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{name}'.");
-            }
-
+            set.ValidateCodecGeometry(rules);
             RequireCodecWidth(postbytes?.RequiredAddressBits);
             RequireCodecWidth(extensions?.RequiredAddressBits);
 
@@ -128,7 +118,20 @@ public sealed partial class InstructionSet
                     $"Instruction set '{name}': postbyte form '{form.Name}' needs a contiguous byte opcode.");
             }
 
-            if (form.IsBankQualified && (form.HasPostbyte || form.Fields.Contains(OperandFieldKind.Extended)))
+            if (form.HasPostbyte && set.AddressBits > 16)
+            {
+                throw new FormatException($"Instruction set '{name}': postbyte forms cannot use more than 16 address bits.");
+            }
+
+            bool usesCodec = form.HasPostbyte || form.Fields.Contains(OperandFieldKind.Extended);
+            if (usesCodec && !codecGeometryValidated)
+            {
+                // Generators validate selected layouts without having a runtime codec instance.
+                set.ValidateCodecGeometry(rules);
+                codecGeometryValidated = true;
+            }
+
+            if (form.IsBankQualified && usesCodec)
             {
                 throw new FormatException(
                     $"Instruction set '{name}': bank-qualified form '{form.Name}' cannot use a postbyte or extension-word codec.");
@@ -161,10 +164,16 @@ public sealed partial class InstructionSet
 
                 // A postbyte field's registers come from the codec per decoded postbyte, an indexed one's always.
                 bool named = rule.Slots != 0 || (form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte);
-                if (postbytes is not null && form.HasPostbyte && named && set.PostbyteTable(form.Field(0), postbytes))
+                if (postbytes is not null && form.HasPostbyte && named)
                 {
-                    effects = effects with { DependsOnPostbyte = true };
-                    (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                    EffectRegisterMap registers = rules.EffectRegisters
+                        ?? throw new InvalidOperationException("Postbyte effects require an effect register map.");
+
+                    if (set.PostbyteTable(form.Field(0), postbytes, registers))
+                    {
+                        effects = effects with { DependsOnPostbyte = true };
+                        (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                    }
                 }
             }
 
@@ -199,6 +208,21 @@ public sealed partial class InstructionSet
 
         set.Freeze();
         return set;
+    }
+
+    private void ValidateCodecGeometry(IsaRules rules)
+    {
+        if (AddressBits != Description.AddressBits)
+        {
+            throw new FormatException(
+                $"Instruction set '{Name}': address-bits {AddressBits} cannot override the family width {Description.AddressBits} when using a postbyte or extension-word codec.");
+        }
+
+        if (PcWrapBits < AddressBits)
+        {
+            throw new FormatException(
+                $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{Name}'.");
+        }
     }
 
     private void ValidateModeOpcodePrefixes()

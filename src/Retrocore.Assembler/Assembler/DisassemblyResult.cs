@@ -178,8 +178,8 @@ public sealed class DisassemblyResult
     /// <remarks>
     ///  Bank-qualified forms, plain relative operands outside the native 16-bit geometry, and unsupported
     ///  field layouts remain bytes. An instruction also remains bytes if the exported operand text does not
-    ///  select the decoded form across layout passes, even with an explicit width prefix. Addresses whose symbol
-    ///  would change under native operand normalization remain numeric.
+    ///  select the decoded form across layout passes, even with an explicit width prefix, or a substituted symbol
+    ///  changes the codec's emitted bytes. Addresses whose symbol would change under normalization remain numeric.
     /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);

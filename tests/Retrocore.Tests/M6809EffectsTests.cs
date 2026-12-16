@@ -95,6 +95,46 @@ public class M6809EffectsTests
     }
 
     /// <summary>
+    ///  Postbyte expansion cannot claim known effects while dropping an explicit register alias.
+    /// </summary>
+    /// <param name="parts">Whether the alias has a whole effect-register bit.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PostbyteEffectsCannotDropAnExplicitAlias(bool parts)
+    {
+        string part = parts ? "parts W=A,High" : "";
+        string text = $$"""
+            [isa]
+            endian big
+            registers W:16 B:8 CC:8
+            flags CC Z=2
+            register-alias A W 0 8
+            {{part}}
+            effects TFR reads $1 writes $2 copies $2=$1
+            [forms]
+            Pair "{}" fields=pair exclusive
+            [Cpu]
+            1F TFR Pair
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => M6809PostbyteCodec.Instance);
+        if (!parts)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage("*postbyte*alias 'A'*whole effect-register parts*");
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            InstructionEffects move = Effects(set, [0x1F, 0x89]);
+            move.RegistersRead.Should().Be(set.Description.RegisterMask("A")).And.NotBe(0);
+            move.RegistersWritten.Should().Be(set.Description.RegisterMask("B"));
+            move.CopyCount.Should().Be(1);
+        }
+    }
+
+    /// <summary>
     ///  Runs every MC6809 encoding, with random valid postbytes, from random states on the core, which the
     ///  functional, cycle and interrupt programs and the undocumented-behaviour tests check, and checks the data
     ///  both ways, as the 6502 family's test does: what is not written keeps its value, constants take theirs,

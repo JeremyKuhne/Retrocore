@@ -88,6 +88,7 @@ internal static class DisassemblyExporter
 
                 ReadOnlySpan<char> text = formatted[..length];
                 native.Clear();
+                bool substituted = false;
                 int position = 0;
                 while (position < text.Length)
                 {
@@ -118,6 +119,7 @@ internal static class DisassemblyExporter
                     else if (symbols.TryGetValue(target, out string? name)
                         && (!codes.HasOpcodePatterns || AssemblyCompiler.PreservesPatternSymbol(name.AsMemory())))
                     {
+                        substituted = true;
                         if (matcher.IsLiteral(codes, instruction.Encoding.Mnemonic, name) || matcher.IsPatternName(name))
                         {
                             // Bare A selects accumulator addressing, and a bare HL the register; A+0 and HL+0 keep the
@@ -145,9 +147,12 @@ internal static class DisassemblyExporter
                 if (capacity > operandBuffer.Length) { Array.Resize(ref operandBuffer, capacity); }
                 operand.CopyTo(operandBuffer.AsSpan(prefixSpace));
                 ReadOnlyMemory<char> candidate = operandBuffer.AsMemory(prefixSpace, operand.Length);
-                IsaEncoding encoding = instruction.Encoding;
+                ReadOnlySpan<byte> patternBytes = codes.HasOpcodePatterns && substituted
+                    ? result.Image.Span.Slice(offset, instruction.Size) : [];
+
                 bool matches = AssemblyCompiler.MatchesExportedOperand(
-                    codes, matcher, encoding, candidate, nativeSymbols, firstPassSymbols, (int)address, out bool needsNarrowPrefix);
+                    codes, matcher, instruction.EncodingId, candidate, nativeSymbols, firstPassSymbols, (int)address,
+                    patternBytes, out bool needsNarrowPrefix);
 
                 if (!matches && !operand.IsEmpty && !codes.HasOpcodePatterns && (needsNarrowPrefix || instruction.Form.Narrow >= 0))
                 {
@@ -157,7 +162,7 @@ internal static class DisassemblyExporter
                     prefix.AsSpan().CopyTo(operandBuffer.AsSpan(prefixStart));
                     candidate = operandBuffer.AsMemory(prefixStart, operand.Length + prefix.Length);
                     matches = AssemblyCompiler.MatchesExportedOperand(
-                        codes, matcher, encoding, candidate, nativeSymbols, firstPassSymbols, (int)address, out _);
+                        codes, matcher, instruction.EncodingId, candidate, nativeSymbols, firstPassSymbols, (int)address, [], out _);
                 }
 
                 if (matches)

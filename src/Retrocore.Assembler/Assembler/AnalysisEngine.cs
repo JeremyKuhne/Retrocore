@@ -615,7 +615,8 @@ internal sealed class AnalysisEngine
         if (_set.HasOpcodePatterns)
         {
             AddExtensionReferences(in instruction, form);
-            return;
+            // A plain PC-relative field still follows the ordinary address and bank rules.
+            if (form.RelativeField != 0) { return; }
         }
 
         if (form.HasPostbyte)

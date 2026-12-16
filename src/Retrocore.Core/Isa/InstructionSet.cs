@@ -453,13 +453,18 @@ public sealed partial class InstructionSet
     /// </summary>
     /// <param name="kind">The field kind.</param>
     /// <param name="codec">The set's codec.</param>
+    /// <param name="map">The set's effect registers and aliases.</param>
     /// <returns>Whether the codec describes the kind's effects.</returns>
-    private bool PostbyteTable(OperandFieldKind kind, PostbyteCodec codec)
+    private bool PostbyteTable(OperandFieldKind kind, PostbyteCodec codec, EffectRegisterMap map)
     {
         PostbyteEffects[]?[] tables = _postbyteTables ??= new PostbyteEffects[]?[(int)OperandFieldKind.UserStackMask + 8];
         if ((uint)kind >= (uint)tables.Length) { return false; }
         if (tables[(int)kind] is not null) { return true; }
-        Func<string, uint> registers = Description.RegisterMask;
+        Func<string, uint> registers = name => map.IsUnrepresentableAlias(name)
+            ? throw new FormatException(
+                $"Instruction set '{Name}': postbyte register alias '{name}' does not cover whole effect-register parts.")
+            : map.Mask(name);
+
         if (!codec.TryGetEffects(kind, 0, registers, out _)) { return false; }
         PostbyteEffects[] table = new PostbyteEffects[256];
         for (int postbyte = 0; postbyte < table.Length; postbyte++)

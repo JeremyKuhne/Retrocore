@@ -285,6 +285,13 @@ internal sealed class AnalysisRoutineEngine
                 return;
             }
 
+            if (effects.BytesPushed(state: default) is null || effects.BytesPulled(state: default) is null)
+            {
+                breaks |= instruction.Flow == DisassemblyFlow.Break;
+                Stop("its stack count depends on unavailable CPU mode or operand information", pc, stack: true);
+                return;
+            }
+
             if (IsM6800Family(_set) && instruction.InstructionName is "SWI" or "WAI")
             {
                 breaks |= instruction.InstructionName == "SWI";

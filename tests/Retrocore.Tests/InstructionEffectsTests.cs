@@ -394,6 +394,19 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  Missing effects do not prove an instruction leaves the stack unchanged.
+    /// </summary>
+    [TestMethod]
+    public void MissingEffectsDoNotImplyKnownStackCounts()
+    {
+        InstructionSet set = Retrocore.Cpu.M68000.M68000Isa.InstructionSet;
+        Disassembler.TryDecode([0x4E, 0xB8, 0x00, 0x20], 0x1000, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Effects.IsKnown.Should().BeFalse();
+        instruction.Effects.BytesPushed(state: default).Should().BeNull();
+        instruction.Effects.BytesPulled(state: default).Should().BeNull();
+    }
+
+    /// <summary>
     ///  A count that an undecoded postbyte gives is unknown, while the decoded postbyte and the other direction's
     ///  fixed count stay known.
     /// </summary>

@@ -133,20 +133,20 @@ public readonly record struct InstructionEffects
     /// </summary>
     /// <param name="state">The state when the stack frame is pushed.</param>
     /// <returns>
-    ///  The unconditional count, or null if its width is unknown or an undecoded postbyte gives it (see
-    ///  <see cref="InstructionSet.Effects(int, byte)"/>).
+    ///  The unconditional count, or null if the effects or width are unknown, including an undecoded postbyte
+    ///  (see <see cref="InstructionSet.Effects(int, byte)"/>).
     /// </returns>
-    public int? BytesPushed(IsaDecodeState state) => Count(Pushed, PushWidth, state);
+    public int? BytesPushed(IsaDecodeState state) => IsKnown ? Count(Pushed, PushWidth, state) : null;
 
     /// <summary>
     ///  Gets the number of bytes the instruction pulls, if the required state is known.
     /// </summary>
     /// <param name="state">The state when the instruction runs, not the state that created a saved frame.</param>
     /// <returns>
-    ///  The unconditional count, or null if its width is unknown or an undecoded postbyte gives it (see
-    ///  <see cref="InstructionSet.Effects(int, byte)"/>).
+    ///  The unconditional count, or null if the effects or width are unknown, including an undecoded postbyte
+    ///  (see <see cref="InstructionSet.Effects(int, byte)"/>).
     /// </returns>
-    public int? BytesPulled(IsaDecodeState state) => Count(Pulled, PullWidth, state);
+    public int? BytesPulled(IsaDecodeState state) => IsKnown ? Count(Pulled, PullWidth, state) : null;
 
     private static int? Count(byte count, IsaStateWidth width, IsaDecodeState state) => width switch
     {

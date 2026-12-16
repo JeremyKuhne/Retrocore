@@ -23,7 +23,7 @@ namespace Retrocore.Isa;
 public abstract class PostbyteCodec
 {
     /// <summary>
-    ///  Gets the codec's required address width, or null if it takes the instruction family's width.
+    ///  Gets the codec's required address width, or null if it takes the family's supported width (up to 16 bits).
     /// </summary>
     public virtual int? RequiredAddressBits => null;
 

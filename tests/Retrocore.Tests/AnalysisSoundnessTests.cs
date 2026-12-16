@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Documentation;
+using Retrocore.Isa;
 using Retrocore.Machines;
 
 namespace Retrocore.Tests;
@@ -15,6 +16,60 @@ namespace Retrocore.Tests;
 [TestClass]
 public class AnalysisSoundnessTests
 {
+    /// <summary>
+    ///  Stateless analysis cannot match a partial variable-width frame as if it were the complete frame.
+    /// </summary>
+    /// <param name="effect">An optional mode-dependent addition to a fixed push or pull.</param>
+    /// <param name="incompleteAt">Where analysis must stop, or null for a fixed frame.</param>
+    [TestMethod]
+    [DataRow("", null)]
+    [DataRow("effects :Save reads A S writes S push m", 0x1000)]
+    [DataRow("effects :Restore reads S writes A S pull x", 0x1001)]
+    public void UnknownStackWidthsDoNotProveAReturn(string effect, int? incompleteAt)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 S:16 P:8
+            flags P Z=1
+            stack S
+            flow return RET
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects RET reads S writes S pull 2
+            {{effect}}
+            [forms]
+            Save ""
+            Restore ""
+            Implied ""
+            [Cpu]
+            10 SAVE Save
+            11 RESTORE Restore
+            12 RET Implied
+            """).InstructionSets["Cpu"];
+
+        const ushort Origin = 0x1000;
+        byte[] memory = new byte[0x10000];
+        bool[] defined = new bool[memory.Length];
+        byte[] image = [0x10, 0x11, 0x12];
+        image.CopyTo(memory, Origin);
+        Array.Fill(defined, value: true, Origin, image.Length);
+        AnalysisRoutineEngine engine = new(set, memory, defined, _ => null, _ => null);
+        AnalysisRoutineSummary summary = engine.Analyze(Origin);
+        if (incompleteAt is { } address)
+        {
+            summary.Incomplete.Should().Contain("CPU mode");
+            summary.IncompleteAt.Should().Be((ushort)address);
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+            summary.ChangesCallerStack.Should().BeFalse();
+        }
+    }
+
     /// <summary>
     ///  A store through a pointer may change any byte of memory, as the Z80's <c>LD [HL],B</c> does.
     /// </summary>

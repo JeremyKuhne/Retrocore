@@ -1240,30 +1240,33 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Checks which form the native assembler selects from the exported syntax and layout expression.
+    ///  Checks the exported syntax and width choice, and the bytes when a symbol may change a codec operand.
     /// </summary>
     /// <param name="codes">The selected instruction set.</param>
     /// <param name="matcher">The set's operand matcher.</param>
-    /// <param name="encoding">The decoded encoding.</param>
+    /// <param name="encoding">The decoded encoding's ID.</param>
     /// <param name="operand">The exported operand text.</param>
     /// <param name="symbols">The final addresses of the exported labels and equates.</param>
     /// <param name="firstPassSymbols">The symbols known when the first layout pass reaches this instruction.</param>
     /// <param name="address">The instruction's original address.</param>
+    /// <param name="patternBytes">The original bytes for a pattern with a substituted symbol, or empty.</param>
     /// <param name="needsNarrowPrefix">Whether only the first pass selected another width.</param>
-    /// <returns>Whether native syntax selects the decoded form on both passes.</returns>
+    /// <returns>Whether the native syntax preserves the instruction.</returns>
     internal static bool MatchesExportedOperand(
         InstructionSet codes,
         OperandFormMatcher matcher,
-        IsaEncoding encoding,
+        int encoding,
         ReadOnlyMemory<char> operand,
         AssemblySymbols symbols,
         AssemblySymbols firstPassSymbols,
         int address,
+        ReadOnlySpan<byte> patternBytes,
         out bool needsNarrowPrefix)
     {
         needsNarrowPrefix = false;
-        int mnemonic = encoding.Mnemonic;
-        int form = encoding.Form;
+        IsaEncoding decoded = codes.Encodings[encoding];
+        int mnemonic = decoded.Mnemonic;
+        int form = decoded.Form;
         if (!codes.HasOpcodePatterns && codes.Exclusion(mnemonic) is not null) { return false; }
 
         LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand) { Mnemonic = mnemonic };
@@ -1276,7 +1279,9 @@ internal static partial class AssemblyCompiler
 
         if (!statement.HasNarrowForm)
         {
-            return statement.Form == form && (!statement.ForcesZeroPage || codes.Forms[form].IsNarrow);
+            return statement.Form == form
+                && (!statement.ForcesZeroPage || codes.Forms[form].IsNarrow)
+                && (patternBytes.IsEmpty || MatchesPatternBytes(ref statement, codes, matcher, encoding, symbols, address, patternBytes));
         }
 
         int wide = statement.Form;

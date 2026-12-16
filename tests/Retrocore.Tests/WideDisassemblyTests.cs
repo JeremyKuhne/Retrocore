@@ -894,6 +894,33 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  A plain PC-relative memory operand keeps its program-bank reference in both opcode layouts.
+    /// </summary>
+    /// <param name="opcode">The byte or bit-pattern opcode.</param>
+    /// <param name="hex">The complete instruction in wire order.</param>
+    /// <param name="target">The address of the referenced cell.</param>
+    [TestMethod]
+    [DataRow("0A", "0A05", 0x121007)]
+    [DataRow("0000_0000_0000_1010", "000A05", 0x121008)]
+    public void PlainRelativeMemoryUsesItsBankInPatternSets(string opcode, string hex, int target)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            endian big
+            address-bits 24
+            pc-wrap-bits 16
+            [forms]
+            Relative "{}" fields=rel8 memory bank=pbr
+            [Cpu]
+            {{opcode}} LOAD Relative
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new(Convert.FromHexString(hex), 0x121000, set));
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().BeNull();
+        result.References.Should().Equal(new DisassemblyReference(0x121000, (uint)target, DisassemblyReferenceKind.Read));
+    }
+
+    /// <summary>
     ///  An unavailable extension codec does not shadow a fixed form or crash layout and export.
     /// </summary>
     /// <param name="hasCodec">Whether the competing extension form is available.</param>

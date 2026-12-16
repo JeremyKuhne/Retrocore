@@ -86,9 +86,16 @@ internal sealed class EffectRegisterMap
     /// <param name="name">The name used by the effects.</param>
     /// <param name="line">The effects declaration's line number.</param>
     /// <returns>The mask, or zero when the name is not a register or alias.</returns>
-    internal uint EffectMask(string name, int line) => _unrepresentable?.Contains(name) == true
+    internal uint EffectMask(string name, int line) => IsUnrepresentableAlias(name)
         ? throw new FormatException($"Line {line}: Register alias '{name}' does not cover whole effect-register parts.")
         : Mask(name);
+
+    /// <summary>
+    ///  Gets whether an explicit alias cannot be represented by the effect bits.
+    /// </summary>
+    /// <param name="name">The register name or alias.</param>
+    /// <returns>Whether the alias is declared but does not cover whole effect-register parts.</returns>
+    internal bool IsUnrepresentableAlias(string name) => _unrepresentable?.Contains(name) == true;
 
     /// <summary>
     ///  Looks up a register or alias that stands for exactly one effect register.

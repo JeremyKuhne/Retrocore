@@ -397,8 +397,9 @@ internal static partial class InstructionInstance
             {
                 meaning = $"bit {effects.OperandBit(flag.Bit)} of the operand";
             }
-            else if (effects.Pulled != 0)
+            else if (effects.BytesPulled(state: default) is not 0)
             {
+                // A pull can restore flags even when its byte count depends on CPU mode.
                 meaning = "restored from the stack";
             }
             else if (ReferenceEquals(set.Description, M6809Isa.Description)

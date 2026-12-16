@@ -167,9 +167,21 @@ internal static partial class AssemblyCompiler
             return encoding;
         }
 
+        length = PatternLength(codes, matcher, encoding, form, statement.EncodingOperand);
+        statement.LiteralValue = length;
+        return encoding;
+    }
+
+    private static int PatternLength(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int encoding,
+        OperandForm form,
+        ReadOnlyMemory<char> operand)
+    {
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
-        PatternHoles(matcher, statement.EncodingOperand, form, holes);
-        length = codes.Size(encoding);
+        PatternHoles(matcher, operand, form, holes);
+        int length = codes.Size(encoding);
         for (int field = 0; field < form.FieldCount; field++)
         {
             if (form.Field(field) != OperandFieldKind.Extended) { continue; }
@@ -178,8 +190,38 @@ internal static partial class AssemblyCompiler
             length += codec.GetSize(parsed);
         }
 
-        statement.LiteralValue = length;
-        return encoding;
+        return length;
+    }
+
+    private static bool MatchesPatternBytes(
+        ref LayoutStatement statement,
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int encoding,
+        AssemblySymbols symbols,
+        int address,
+        ReadOnlySpan<byte> original)
+    {
+        OperandForm form = codes.Forms[statement.Form];
+        if (PatternLength(codes, matcher, encoding, form, statement.EncodingOperand) != original.Length)
+        {
+            return false;
+        }
+
+        statement.Encoding = encoding;
+        statement.Address = address;
+        statement.Size = original.Length;
+        Span<byte> emitted = stackalloc byte[original.Length];
+        try
+        {
+            EmitPattern(in statement, codes, matcher, symbols, emitted);
+        }
+        catch (AssemblyError)
+        {
+            return false;
+        }
+
+        return emitted.SequenceEqual(original);
     }
 
     /// <summary>

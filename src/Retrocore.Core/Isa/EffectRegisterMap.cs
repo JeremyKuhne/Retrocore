@@ -161,6 +161,7 @@ internal sealed class EffectRegisterMap
                 {
                     // A same-named part represents the slice only on its declared backing register.
                     mask = whole & (1u << part);
+                    if (mask != 0) { CheckPartOverlap(alias, whole, aliases); }
                 }
                 else
                 {
@@ -178,6 +179,26 @@ internal sealed class EffectRegisterMap
                 }
 
                 break;
+            }
+        }
+    }
+
+    private void CheckPartOverlap(IsaRegisterAlias alias, uint whole, IReadOnlyList<IsaRegisterAlias> aliases)
+    {
+        int end = alias.Offset + alias.Bits;
+        foreach (IsaRegisterAlias other in aliases)
+        {
+            if (other.Name == alias.Name) { break; }
+            if (other.Register != alias.Register || other.Offset >= end || other.Offset + other.Bits <= alias.Offset)
+            {
+                continue;
+            }
+
+            int part = Names.IndexOf(other.Name);
+            if (part >= 0 && (whole & (1u << part)) != 0)
+            {
+                throw new FormatException(
+                    $"Line {alias.Line}: Effect-register parts '{other.Name}' and '{alias.Name}' overlap in '{alias.Register}'.");
             }
         }
     }

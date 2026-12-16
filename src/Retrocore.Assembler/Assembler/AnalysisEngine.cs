@@ -648,7 +648,8 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        if (form.IsRegisterRelative) { return; }
+        // A PC-relative first field already gives an address; other bank-qualified operands are just encoded values.
+        if (form.IsRegisterRelative || (form.IsBankQualified && form.RelativeField != 0)) { return; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             // A jump through a register, such as the Z80's JP [HL], encodes no address.

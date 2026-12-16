@@ -11,4 +11,5 @@ namespace Retrocore.Isa;
 /// <param name="Register">The underlying register.</param>
 /// <param name="Offset">The least significant bit of the view.</param>
 /// <param name="Bits">The width of the view.</param>
-internal sealed record IsaRegisterAlias(string Name, string Register, int Offset, int Bits);
+/// <param name="Line">The line declaring the view.</param>
+internal sealed record IsaRegisterAlias(string Name, string Register, int Offset, int Bits, int Line);

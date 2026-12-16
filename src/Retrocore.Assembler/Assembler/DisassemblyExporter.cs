@@ -193,11 +193,22 @@ internal static class DisassemblyExporter
             return false;
         }
 
-        if (instruction.Form.AddressBank is IsaBankSource.Program or IsaBankSource.Encoded
-            && instruction.DirectTarget is not null)
+        // The assembler cannot emit bank-qualified operands or write fields in reversed wire order yet.
+        OperandForm form = instruction.Form;
+        if (form.IsBankQualified || (form.FieldCount != 0 && form.FieldOffset(0) != 0))
         {
-            // The assembler does not yet support bank-qualified direct operands.
             return false;
+        }
+
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (form.Field(index) is OperandFieldKind.Long
+                or OperandFieldKind.Signature
+                or OperandFieldKind.ImmediateM
+                or OperandFieldKind.ImmediateX)
+            {
+                return false;
+            }
         }
 
         if (codes.HasOpcodePatterns && !IsExact(in instruction, codes))

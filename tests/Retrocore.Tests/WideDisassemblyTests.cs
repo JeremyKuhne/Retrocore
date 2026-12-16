@@ -345,15 +345,58 @@ public class WideDisassemblyTests
 
         result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
         result.Diagnostics.Should().BeEmpty();
+        result.References.Should().BeEmpty();
         if (vector)
         {
-            result.References.Should().BeEmpty();
             result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1005u, 0x1006u);
         }
         else
         {
-            result.References.Should().Equal(new DisassemblyReference(0x1000, 0x1003, DisassemblyReferenceKind.IndirectJump));
             result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1005u, 0x1006u);
+        }
+    }
+
+    /// <summary>
+    ///  Analysis keeps decoded direct targets, not guessed absolute addresses for bank-qualified operands.
+    /// </summary>
+    /// <param name="opcode">The opcode using the encoded word $0004.</param>
+    /// <param name="text">The readable instruction with its encoded operand.</param>
+    /// <param name="direct">Whether the decoder supplies a direct control target.</param>
+    [TestMethod]
+    [DataRow((byte)0x10, "JMP ($0004)", false)]
+    [DataRow((byte)0x11, "STORE $0004", false)]
+    [DataRow((byte)0x12, "NEAR $0004", true)]
+    public void BankQualifiedOperandsDoNotGuessAbsoluteReferences(byte opcode, string text, bool direct)
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow indirect-jump JMP
+            flow jump NEAR
+            access write STORE
+            [forms]
+            Pointer "({})" fields=word pointer pointer-bank=pbr bank=pointer
+            Store "{}" fields=word memory bank=dbr
+            Near "{}" fields=word bank=pbr
+            [Cpu]
+            10 JMP Pointer
+            11 STORE Store
+            12 NEAR Near
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([opcode, 0x04, 0x00], 0x560000, set));
+        DisassembledInstruction instruction = result.Instructions.Should().ContainSingle().Which;
+        instruction.Operand.Should().Be(4u);
+        instruction.ToString().Should().Be(text);
+        instruction.DirectTarget.Should().Be(direct ? 0x560004u : null);
+        if (direct)
+        {
+            result.References.Should().Equal(new DisassemblyReference(0x560000, 0x560004, DisassemblyReferenceKind.Jump));
+        }
+        else
+        {
+            result.References.Should().BeEmpty();
         }
     }
 
@@ -423,6 +466,50 @@ public class WideDisassemblyTests
         string source = result.ExportSource();
         source.Should().Be($".cpu Wide\nL_{target:X6} = ${target:X6}\n.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
 
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  Export preserves instructions whose operand encoding native assembly cannot yet reproduce.
+    /// </summary>
+    /// <param name="form">The operand syntax and field layout.</param>
+    /// <param name="operandHex">The raw operand bytes.</param>
+    /// <param name="decoded">The decoded instruction text, or null when mode state is required.</param>
+    [TestMethod]
+    [DataRow("\"{}\" fields=long memory bank=encoded", "563400", "LOAD $003456")]
+    [DataRow("\"{}\" fields=word memory bank=dbr", "5634", "LOAD $3456")]
+    [DataRow("\"#{}\" fields=long", "563412", "LOAD #$123456")]
+    [DataRow("\"{}\" fields=signature", "9A", "LOAD $9A")]
+    [DataRow("\"{},{}\" fields=byte,byte reverse-fields", "1234", "LOAD $34,$12")]
+    [DataRow("\"#{}\" fields=m", "56", null)]
+    public void ExportPreservesUnsupportedOperandBytes(string form, string operandHex, string? decoded)
+    {
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            [forms]
+            Operand {{form}}
+            [Cpu]
+            AF LOAD Operand
+            """);
+
+        byte[] image = Convert.FromHexString("AF" + operandHex);
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, description.InstructionSets["Cpu"]));
+        if (decoded is null)
+        {
+            result.Instructions.Should().BeEmpty();
+        }
+        else
+        {
+            result.Instructions.Should().ContainSingle().Which.ToString().Should().Be(decoded);
+        }
+
+        string source = result.ExportSource();
+        string data = string.Join(", ", image.Select(value => $"${value:X2}"));
+        source.Should().Contain($"\n    .byte {data}\n");
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);

@@ -42,6 +42,7 @@ namespace Retrocore.Isa;
 ///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
 ///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> must
 ///   fit each set whose encodings use it, after any mnemonic-and-form override.
+///   Explicit register aliases named as effect <c>parts</c> of the same register must not overlap.
 ///  </para>
 /// </remarks>
 public static partial class IsaParser
@@ -572,7 +573,7 @@ public static partial class IsaParser
             throw Error(number, "Expected 'register-alias Alias Register offset bits' for a unique view inside a declared register, before any effects line.");
         }
 
-        rules.RegisterAliases.Add(new(tokens[1], register.Name, offset, bits));
+        rules.RegisterAliases.Add(new(tokens[1], register.Name, offset, bits, number));
     }
 
     private static void ModeVectors(List<string> tokens, int number, IsaRules rules)

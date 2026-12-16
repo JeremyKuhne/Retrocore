@@ -270,6 +270,54 @@ public class InstructionEffectsTests
     }
 
     /// <summary>
+    ///  Aliases can overlap as views, but cannot be independent effect parts of the same register.
+    /// </summary>
+    /// <param name="parts">The effect part declaration, if any.</param>
+    /// <param name="high">The second part's explicit layout, if declared.</param>
+    /// <param name="overlap">Whether the two independent effect parts overlap.</param>
+    [TestMethod]
+    [DataRow("parts A=Lo,Hi", "register-alias Hi A 4 8", true)]
+    [DataRow("parts A=Lo,Hi", "register-alias Hi A 8 8", false)]
+    [DataRow("", "register-alias Hi A 4 8", false)]
+    [DataRow("parts A=Lo,Hi", "", false)]
+    public void ExplicitEffectPartsMustNotOverlap(string parts, string high, bool overlap)
+    {
+        string text = $$"""
+            [isa]
+            registers A:16 P:8
+            flags P Z=1
+            {{parts}}
+            register-alias Lo A 0 8
+            {{high}}
+            effects LOAD writes A
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (overlap)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 6:*parts 'Lo' and 'Hi' overlap in 'A'*");
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        uint written = Effects(description.InstructionSets["Cpu"], 0xEA).RegistersWritten;
+        written.Should().Be(description.RegisterMask("A")).And.NotBe(0);
+        if (parts.Length != 0)
+        {
+            uint low = description.RegisterMask("Lo");
+            uint upper = description.RegisterMask("Hi");
+            low.Should().NotBe(0);
+            upper.Should().NotBe(0);
+            (low & upper).Should().Be(0);
+            written.Should().Be(low | upper);
+        }
+    }
+
+    /// <summary>
     ///  Effects cannot claim a partial slice of an atomic register or of either of its named parts.
     /// </summary>
     /// <param name="parts">Whether the backing register is split into bytes.</param>

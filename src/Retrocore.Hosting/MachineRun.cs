@@ -69,7 +69,8 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
     ///  Adds the run to a machine's launch options, as the extension's Start Machine does: a source, a program or BASIC
     ///  stops on entry; an Apple II's disk is its <c>diskImage</c> and any other machine's the first of its
     ///  <c>disks</c>, which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's
-    ///  cartridge goes in the expansion port beside BASIC, and any other's takes BASIC's slot; a source on a DOS disk
+    ///  cartridge goes in the expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and any other's takes
+    ///  BASIC's slot; a source on a DOS disk
     ///  runs without stopping.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
@@ -112,7 +113,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 break;
             case "cartridge":
                 launch["cartridge"] = Path;
-                if (machine.Machine is not ("vic20" or "c64"))
+                if (machine.Machine is not ("vic20" or "c64" or "colecovision" or "adam"))
                 {
                     launch["basicCartridge"] = "none";
                 }

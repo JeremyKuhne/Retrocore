@@ -82,7 +82,8 @@ internal static class TargetDefines
         ["osi400-6800"] = 1,
         ["kaypro2"] = 64,
         ["lisa"] = 1024,
-        ["colecovision"] = 1
+        ["colecovision"] = 1,
+        ["adam"] = 64
     };
 
     // Each family's text screen as its ROM starts it, columns by rows: the Model 4 and 4P start in the Model III's

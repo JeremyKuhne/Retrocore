@@ -322,6 +322,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                             : machine === "atari800" ? model ?? "Atari 800"
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "lisa" ? "Apple Lisa 2"
+                                : machine === "adam" ? "Coleco Adam"
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
@@ -330,7 +331,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             || machine === "pet" || machine === "lisa" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
-                    || machine === "colecovision" ? "coco" : "apple2";
+                    || machine === "colecovision" || machine === "adam" ? "coco" : "apple2";
         // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
         const running = typeof body === "object" && body !== null && "running" in body && body.running === true;
         const screen = running ? phosphor : "off";

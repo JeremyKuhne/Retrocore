@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Coleco;
 
@@ -27,7 +28,10 @@ namespace Retrocore.Machines.Coleco;
 ///  </para>
 /// </remarks>
 public sealed class AdamMachine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IAudioSource, IMemoryInspection
 {
+    private static readonly string[] s_memoryAreas = Enum.GetNames<AdamMemoryArea>();
+
     /// <summary>
     ///  The 6801s' E clock, in hertz.
     /// </summary>
@@ -66,6 +70,16 @@ public sealed class AdamMachine
     ///  its oracle runs turn it off.
     /// </summary>
     public bool BusRequests { get; set; } = true;
+
+    /// <summary>
+    ///  Gets the devices that take media: none yet.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices { get; } = [];
+
+    /// <summary>
+    ///  Gets the last T-state.
+    /// </summary>
+    public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
     ///  Runs one Z80 T-state, and the 6801s' E cycles that fall in it.
@@ -146,4 +160,121 @@ public sealed class AdamMachine
         Processor.Reset();
         Bus.Reset(game);
     }
+
+    // Typed characters and keys go to the keyboard: printable ASCII and the control characters AdamTyping takes, and
+    // from AdamTyping.KeyCodes each key by its place in the matrix.
+    int IKeyboard.MaximumCode => 0xFF;
+
+    bool IKeyboard.Type(int code) => Bus.Typing.Type(code);
+
+    int? IKeyboard.Pending => Bus.Typing.Pending;
+
+    string IMachine.Id => "adam";
+
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    IVideoSource IMachine.Video => Bus.Video;
+
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    byte IMachine.Peek(uint address) => Bus.Peek((ushort)address);
+
+    int IMachine.MemoryArea(uint address) => (int)Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => Kind((AdamMemoryArea)area);
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Bus.Typing.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ColecoTiming.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ColecoTiming.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The computer reset switch: see <see cref="Reset()"/>.
+    ///  </para>
+    /// </remarks>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(uint address) => Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The slot reads nothing without a cartridge, or past the end of a cartridge without bank switching.
+    ///  </para>
+    /// </remarks>
+    MemoryKind IMemoryInspection.KindAt(uint address)
+    {
+        AdamMemoryArea area = Bus.AreaAt((ushort)address);
+        bool empty = area == AdamMemoryArea.Cartridge
+            && (Bus.Cartridge is not { } cartridge
+                || (!cartridge.IsBanked && (ushort)address - 0x8000 >= cartridge.Size));
+
+        return empty ? MemoryKind.None : Kind(area);
+    }
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is AdamMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(uint address) => Bus.AreaAt((ushort)address) == AdamMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address))
+        {
+            throw new ArgumentException($"${address:X4} is not RAM.", nameof(address));
+        }
+
+        Bus.Write((ushort)address, value);
+    }
+
+    private static MemoryKind Kind(AdamMemoryArea area) => area switch
+    {
+        AdamMemoryArea.Ram => MemoryKind.Ram,
+        AdamMemoryArea.Expansion => MemoryKind.None,
+        _ => MemoryKind.Rom
+    };
 }

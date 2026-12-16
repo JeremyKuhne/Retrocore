@@ -260,6 +260,37 @@ internal static class KeyMap
             [Key.Back] = 8,
             [Key.Tab] = 9
         },
+
+        // The Adam's keys that type no character are 128 plus their place in its matrix (AdamKey), as MAME maps a
+        // PC's keys to them: F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET,
+        // Page Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE and Caps Lock LOCK.
+        ["adam"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.F1] = 0x81,
+            [Key.F2] = 0x82,
+            [Key.F3] = 0x83,
+            [Key.F4] = 0x84,
+            [Key.F5] = 0x85,
+            [Key.F6] = 0x86,
+            [Key.F7] = 0x80,
+            [Key.F8] = 0x87,
+            [Key.F9] = 0xE0,
+            [Key.Up] = 0xC0,
+            [Key.Right] = 0xC1,
+            [Key.Down] = 0xC2,
+            [Key.Left] = 0xC3,
+            [Key.Insert] = 0xBD,
+            [Key.Home] = 0xBE,
+            [Key.PageUp] = 0xBF,
+            [Key.Delete] = 0xC5,
+            [Key.End] = 0xC6,
+            [Key.PageDown] = 0xC7,
+            [Key.CapsLock] = 0xD8
+        },
     };
 
     /// <summary>

@@ -371,6 +371,16 @@ const colecoExpansion: MachineChoice = {
     default: false
 };
 
+const adamSound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SN76489A's three tones and noise, as the TV plays them", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 const colecoSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1079,6 +1089,20 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
         choices: [colecoVideo, colecoExpansion, colecoSound]
+    },
+    // The Adam runs MAME's dumps of SmartWriter and EOS (revision 57), OS7 and the 6801s' firmware, from romDirectory
+    // (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract), and starts SmartWriter, or a cartridge's game.
+    {
+        id: "adam",
+        label: "Coleco Adam",
+        detail: "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
+        configuration: { machine: "adam" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        cartridgeFormats: ["col", "rom", "bin"],
+        dos: false,
+        choices: [adamSound]
     }
 ];
 

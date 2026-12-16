@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "coleco-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "coleco-reset", "adam-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -609,7 +609,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1111,7 +1111,30 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam"/, "the Atari has the Sound button");
+});
+
+test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
+    const { posted, screen, byId, window } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "adam", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const key of ["Enter", "Escape", "ArrowUp", "ArrowLeft", "Insert", "Home", "PageUp", "Delete", "End", "PageDown", "CapsLock", "a"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
+    }
+    assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code),
+        [13, 27, 192, 195, 189, 190, 191, 197, 198, 199, 216, 97], "MAME's keys for MOVE/COPY, STORE/GET, CLEAR, INSERT, PRINT, DELETE and LOCK");
+    assert.match((byId.get("hint") as Element).textContent, /Insert: MOVE\/COPY/);
+    byId.get("adam-reset")?.dispatch("click", { shiftKey: false });
+    assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
+
+    const html = webviewHtml("NONCE");
+    const bar = html.slice(html.indexOf('<span class="keys" data-machine="adam">'));
+    for (const [code, name] of [[129, "I"], [134, "VI"], [128, "Wild Card"], [135, "Undo"], [224, "Home"], [216, "Lock"]] as const) {
+        assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
+    }
 });
 
 test("the panel's keys reach the machine up to code 259, for the BBC Micro's and Atari's keys, RESTORE and Freeze", () => {

@@ -281,8 +281,15 @@ Built 2026-12-16 (phase 4, third part): `AdamKey`, the keys by their places in t
 `AdamTyping`, which types characters as MAME's natural keyboard does: SHIFT a step before its key, steps of three
 frames (RETURN's twelve). The keyboard's firmware takes one change at a time (row 12 down, then about 10 ms to
 settle). A line with capitals, digits and symbols typed into SmartWriter shows as MAME's, dot for dot
-(`AdamOracleTests`). Next: the Adam in the catalog, the desktop and the debugger (phase 6), or the Data Pack and
-disks (phase 5).
+(`AdamOracleTests`). Next: the Adam in the catalog, the desktop and the debugger, then the Data Pack (phase 5).
+Built 2026-12-16 (phase 4, last part): the Adam in Start Machine, the display panel, the Desktop, projects and the
+debugger (`AdamDebugTarget`, machine `adam`), from MAME's `adam` and `adam_kb` sets in `romDirectory`,
+`RETROCORE_COLECO_ROMS` or the cache's `coleco-roms/extract`. It starts SmartWriter, or a cartridge as the cartridge
+reset switch does; a program loads into RAM wherever the memory map has it ($8000-$FFFF as SmartWriter maps it).
+Typed characters go to the keyboard, and the keys that type nothing are 128 plus their place in the matrix, on the
+PC keys MAME gives them (F1-F6 the smart keys, F7 WILD CARD, F8 UNDO, F9 HOME, Insert MOVE/COPY, Home STORE/GET, Page
+Up CLEAR, Delete INSERT, End PRINT, Page Down DELETE, Caps Lock LOCK); game controllers hold the hand controllers.
+Next: the Data Pack (phase 5).
 
 ### 3. The 6801
 

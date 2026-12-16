@@ -76,11 +76,13 @@ export function runChoices(machine: Machine): RunChoice[] {
 
     if (machine.cartridgeFormats !== undefined && machine.cartridgeFormats.length !== 0) {
         // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
-        // the ColecoVision's slot is the only place its games come from.
+        // the ColecoVision's slot is the only place its games come from, as the Adam's is for its cartridge games.
         const detail = machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
             ? "Plugs it into the expansion port; one that starts itself runs at power-on"
             : machine.configuration.machine === "colecovision"
                 ? "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once"
+                : machine.configuration.machine === "adam"
+                    ? "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does"
                 : "Plugs it into the left slot in place of BASIC";
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
     }
@@ -214,9 +216,9 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             break;
         case "cartridge":
             // An Atari's cartridge takes the left slot, so BASIC comes out whatever revision the options chose; the
-            // VIC-20's goes in the expansion port beside BASIC, and the ColecoVision has no BASIC.
+            // VIC-20's goes in the expansion port beside BASIC, and the ColecoVision and Adam have no BASIC in ROM.
             Object.assign(configuration, machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
-                || machine.configuration.machine === "colecovision"
+                || machine.configuration.machine === "colecovision" || machine.configuration.machine === "adam"
                 ? { cartridge: path }
                 : { cartridge: path, basicCartridge: "none" });
             break;

@@ -12,7 +12,8 @@ namespace Retrocore.Tests;
 ///  Keeps native MC6809 syntax and decoding but withholds some or all postbyte effects.
 /// </summary>
 /// <param name="otherEffects">Whether other postbytes retain their normal effects.</param>
-internal sealed class SparseM6809EffectsCodec(bool otherEffects) : PostbyteCodec
+/// <param name="omitted">A valid postbyte whose effects are missing, if any.</param>
+internal sealed class SparseM6809EffectsCodec(bool otherEffects, byte? omitted = 0xE0) : PostbyteCodec
 {
     private static readonly PostbyteCodec s_codec = M6809PostbyteCodec.Instance;
 
@@ -78,7 +79,10 @@ internal sealed class SparseM6809EffectsCodec(bool otherEffects) : PostbyteCodec
     public override bool TryGetEffects(OperandFieldKind kind, byte postbyte, Func<string, uint> registers, out PostbyteEffects effects)
     {
         effects = default;
-        // $E0 is ,S+: decoding succeeds even when the stack-pointer write is undocumented.
-        return otherEffects && postbyte != 0xE0 && s_codec.TryGetEffects(kind, postbyte, registers, out effects);
+        Span<byte> operand = stackalloc byte[3] { postbyte, 0, 0 };
+        return otherEffects
+            && postbyte != omitted
+            && s_codec.TryGetSize(kind, operand, out _)
+            && s_codec.TryGetEffects(kind, postbyte, registers, out effects);
     }
 }

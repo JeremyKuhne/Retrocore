@@ -164,6 +164,7 @@ public class AnalysisSoundnessTests
     [DataRow(true, false, false)]
     [DataRow(true, true, true)]
     [DataRow(true, false, true)]
+    [DataRow(false, false, true)]
     public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes, bool wrapper)
     {
         IsaDescription description = AccessRoutineIsa(repeats, writes, Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
@@ -171,8 +172,34 @@ public class AnalysisSoundnessTests
         byte postbyte = wrapper ? (byte)0x64 : (byte)0x62;
         AnalysisRoutineSummary summary = AnalyzeAccessCaller(set, wrapper, postbyte);
 
-        summary.ChangesCallerStack.Should().Be(writes);
-        summary.Returns.Should().Be(!writes);
+        bool incompleteStack = writes || repeats;
+        summary.ChangesCallerStack.Should().Be(incompleteStack);
+        summary.Returns.Should().Be(!incompleteStack);
+    }
+
+    /// <summary>
+    ///  An unexamined continuation can write the caller's stack even after a read-only instruction.
+    /// </summary>
+    /// <param name="prefixKind">The instruction before the store.</param>
+    /// <param name="wrapper">Whether a frameless wrapper calls the routine.</param>
+    [TestMethod]
+    [DataRow("repeat", false)]
+    [DataRow("repeat", true)]
+    [DataRow("mode", true)]
+    [DataRow("plain", true)]
+    public void AnUnexaminedContinuationDoesNotPreserveTheCallersStack(string prefixKind, bool wrapper)
+    {
+        IsaDescription description = AccessRoutineIsa(
+            repeats: false,
+            writes: true,
+            Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance,
+            repeatPrefix: prefixKind == "repeat");
+
+        ReadOnlySpan<byte> prefix = prefixKind == "mode" ? [0x15, 0x00, 0x00] : [0x16, 0x84];
+        byte postbyte = wrapper ? (byte)0x64 : (byte)0x62;
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(description.InstructionSets["Cpu"], wrapper, postbyte, prefix);
+        summary.ChangesCallerStack.Should().BeTrue();
+        summary.Returns.Should().BeFalse();
     }
 
     /// <summary>
@@ -207,9 +234,9 @@ public class AnalysisSoundnessTests
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
-    private static IsaDescription AccessRoutineIsa(bool repeats, bool writes, PostbyteCodec codec)
+    private static IsaDescription AccessRoutineIsa(bool repeats, bool writes, PostbyteCodec codec, bool repeatPrefix = false)
     {
-        string repeat = repeats ? "flow repeat ACCESS" : "";
+        string repeat = repeats ? "flow repeat ACCESS" : repeatPrefix ? "flow repeat READ" : "";
         string access = writes ? "write" : "read";
         return IsaParser.Parse(
             $$"""
@@ -227,25 +254,34 @@ public class AnalysisSoundnessTests
             effects CALL reads S writes S push 2
             effects RET reads S writes S pull 2
             effects ACCESS reads A
+            effects MODE writes A
+            effects READ reads A
             [forms]
             Implied ""
             Address "{}" fields=word memory
             Indexed "{}" fields=indexed memory indexed
+            Immediate "#{}" fields=m
             [Cpu]
             10 SAVE Implied
             11 CALL Address
             12 RESTORE Implied
             13 RET Implied
             14 ACCESS Indexed
+            15 MODE Immediate
+            16 READ Indexed
             """,
             _ => codec);
     }
 
-    private static AnalysisRoutineSummary AnalyzeAccessCaller(InstructionSet set, bool wrapper, byte postbyte)
+    private static AnalysisRoutineSummary AnalyzeAccessCaller(
+        InstructionSet set,
+        bool wrapper,
+        byte postbyte,
+        ReadOnlySpan<byte> prefix = default)
     {
         byte[] image = wrapper
-            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, 0x14, postbyte, 0x13]
-            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x14, postbyte, 0x13];
+            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, .. prefix, 0x14, postbyte, 0x13]
+            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, .. prefix, 0x14, postbyte, 0x13];
 
         return AnalyzeEffects(set, image, calleeAddress: 0x1006, nestedCalleeAddress: wrapper ? (ushort)0x100A : null);
     }

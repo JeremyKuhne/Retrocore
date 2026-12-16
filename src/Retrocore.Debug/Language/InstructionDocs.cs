@@ -222,9 +222,22 @@ internal static partial class InstructionDocs
     {
         byte documented = DocumentedFlags(set.Description);
         ref readonly InstructionEffects effects = ref set.Effects(encoding);
+        PostbyteCodec? codec = effects.DependsOnPostbyte ? set.Postbytes : null;
+        OperandForm form = set.Forms[set.GetEncoding(encoding).Form];
+        Span<byte> operand = stackalloc byte[DisassembledInstruction.MaximumPostbyteField];
+        operand.Clear();
         SortedSet<(int Count, byte? Flags)> distinct = [];
         for (int postbyte = 0; postbyte < (effects.DependsOnPostbyte ? 256 : 1); postbyte++)
         {
+            if (codec is not null)
+            {
+                operand[0] = (byte)postbyte;
+                if (!codec.TryGetSize(form.Field(0), operand, out int size) || size <= 0 || size > operand.Length)
+                {
+                    continue;
+                }
+            }
+
             InstructionEffects decoded = set.Effects(encoding, (byte)postbyte);
             if (effects.DependsOnPostbyte && !decoded.IsKnown)
             {
@@ -236,6 +249,7 @@ internal static partial class InstructionDocs
             distinct.Add((System.Numerics.BitOperations.PopCount(changed), changed));
         }
 
+        if (effects.DependsOnPostbyte && distinct.Count == 0) { distinct.Add((int.MaxValue, null)); }
         return distinct;
     }
 

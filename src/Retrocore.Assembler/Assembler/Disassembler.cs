@@ -204,6 +204,17 @@ public static partial class Disassembler
     }
 
     /// <summary>
+    ///  Distinguishes missing mode bits from an instruction incomplete even in the shortest mode.
+    /// </summary>
+    /// <param name="bytes">The bytes at the undecoded instruction.</param>
+    /// <param name="set">The CPU's instruction set.</param>
+    /// <returns>Whether mode state is needed to decode these bytes.</returns>
+    internal static bool NeedsDecodeMode(ReadOnlySpan<byte> bytes, InstructionSet set) =>
+        set.TryDecode(bytes, new(E: true, M: null, X: null), out int encoding, out int minimumSize)
+            && bytes.Length >= minimumSize
+            && set.Forms[set.Encodings[encoding].Form].StateWidth != IsaStateWidth.Fixed;
+
+    /// <summary>
     ///  Formats a complete instruction without modifying a short destination.
     /// </summary>
     /// <param name="instruction">The decoded value.</param>

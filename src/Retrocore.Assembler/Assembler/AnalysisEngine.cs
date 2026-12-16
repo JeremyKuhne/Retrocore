@@ -356,12 +356,7 @@ internal sealed class AnalysisEngine
             ReadOnlySpan<byte> bytes = _project.Image.Span[offset..end];
             if (!Disassembler.TryDecode(bytes, address, _set, out DisassembledInstruction instruction))
             {
-                // Check the shortest mode only to distinguish missing state from an actually incomplete instruction.
-                bool needsMode = _set.TryDecode(bytes, new(E: true, M: null, X: null), out int encoding, out int minimumSize)
-                    && bytes.Length >= minimumSize
-                    && _set.Forms[_set.Encodings[encoding].Form].StateWidth != IsaStateWidth.Fixed;
-
-                _diagnostics.Add(needsMode
+                _diagnostics.Add(Disassembler.NeedsDecodeMode(bytes, _set)
                     ? new("RCDIS012", address, "An instruction needs CPU mode information and was preserved as data.")
                     : new("RCDIS006", address, "A truncated instruction was preserved as data."));
 

@@ -248,9 +248,18 @@ internal sealed class AnalysisRoutineEngine
             }
 
             AnalysisRoutineState state = states[pc].Copy();
-            if (!TryDecode(pc, out DisassembledInstruction instruction))
+            if (!TryDecode(pc, out DisassembledInstruction instruction, out bool needsMode))
             {
-                Stop(_foreignCode?[pc] == true ? "it enters code for another CPU" : "it runs into bytes the source does not assemble", pc);
+                if (needsMode)
+                {
+                    Stop("an instruction's size depends on unavailable CPU mode", pc, stack: true);
+                }
+                else
+                {
+                    Stop(_foreignCode?[pc] == true
+                        ? "it enters code for another CPU" : "it runs into bytes the source does not assemble", pc);
+                }
+
                 continue;
             }
 
@@ -294,13 +303,8 @@ internal sealed class AnalysisRoutineEngine
 
             if (flow == DisassemblyFlow.Repeat)
             {
-                // The first store's address does not bound later iterations.
-                MemoryAccess access = _set.EncodingAccess(instruction.EncodingId);
-                bool changesStack = effects.StackRegister >= 0
-                    || ((effects.RegistersWritten | effects.RegistersMayWrite) & _stackRegisters) != 0
-                    || access is MemoryAccess.Write or MemoryAccess.ReadWrite;
-
-                Stop("it repeats with no known iteration count", pc, stack: changesStack);
+                // Even a read-only repeat leaves an unexamined continuation that may write the stack.
+                Stop("it repeats with no known iteration count", pc, stack: true);
                 return;
             }
 
@@ -768,7 +772,10 @@ internal sealed class AnalysisRoutineEngine
     /// <param name="pc">The address.</param>
     /// <param name="instruction">Receives the instruction.</param>
     /// <returns>Whether the bytes there are an instruction the source assembles.</returns>
-    internal bool TryDecode(ushort pc, out DisassembledInstruction instruction)
+    internal bool TryDecode(ushort pc, out DisassembledInstruction instruction) =>
+        TryDecode(pc, out instruction, out _);
+
+    private bool TryDecode(ushort pc, out DisassembledInstruction instruction, out bool needsMode)
     {
         Span<byte> bytes = stackalloc byte[8];
         int count = 0;
@@ -777,7 +784,9 @@ internal sealed class AnalysisRoutineEngine
             bytes[count] = _memory[(ushort)(pc + count)];
         }
 
-        return Disassembler.TryDecode(bytes[..count], pc, _set, out instruction);
+        bool decoded = Disassembler.TryDecode(bytes[..count], pc, _set, out instruction);
+        needsMode = !decoded && Disassembler.NeedsDecodeMode(bytes[..count], _set);
+        return decoded;
     }
 
     // An instruction that does not call, return or jump: its pushes and pulls, stores and loads at fixed addresses,

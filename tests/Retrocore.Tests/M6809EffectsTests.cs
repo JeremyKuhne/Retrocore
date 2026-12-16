@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6809;
+using Retrocore.Debug.Language;
 using Retrocore.Isa;
 using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags);
 using Outcome = (
@@ -175,6 +176,35 @@ public class M6809EffectsTests
             Effects(set, [0xEA]).FlagsWritten.Should().Be(0x0C);
             Effects(set, [0x35, 0x01]).FlagsWritten.Should().Be(0x0C);
         }
+    }
+
+    /// <summary>
+    ///  Only legal postbytes contribute possible flag outcomes to instruction documentation.
+    /// </summary>
+    /// <param name="omitValid">Whether a valid postbyte lacks its effect metadata.</param>
+    /// <param name="flags">The expected flag summary.</param>
+    [TestMethod]
+    [DataRow(false, "Z")]
+    [DataRow(true, "Z or unknown, by operands")]
+    public void FlagSummaryDistinguishesInvalidAndUnknownPostbytes(bool omitValid, string flags)
+    {
+        InstructionSet set = IsaParser.Parse(
+            """
+            [isa]
+            registers A:8 X:16 S:16 CC:8
+            flags CC Z=2 N=3
+            flag Z zero "Zero."
+            flag N negative "Negative."
+            effects LDA writes A zero
+            [forms]
+            Indexed "{}" fields=indexed memory indexed
+            [Cpu]
+            A6 LDA Indexed
+            """,
+            _ => new SparseM6809EffectsCodec(otherEffects: true, omitted: omitValid ? (byte)0xE0 : null)).InstructionSets["Cpu"];
+
+        var brief = InstructionDocs.Brief("LDA", set) ?? throw new AssertFailedException("Expected instruction documentation.");
+        brief.Flags.Should().Be(flags);
     }
 
     /// <summary>

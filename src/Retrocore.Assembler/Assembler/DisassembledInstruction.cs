@@ -152,11 +152,11 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets a relative target, which may be the address of an indirect pointer. Relative operand fields wrap
-    ///  at the instruction set's PC width, retaining the instruction's bank when the bus is wider. Codecs supply
-    ///  their own target arithmetic.
+    ///  Gets the PC-relative address before applying a form's bank qualification. It can name an indirect
+    ///  pointer rather than a control-flow target. Relative fields wrap at the set's PC width; codecs supply
+    ///  their own arithmetic. Use <see cref="DirectTarget"/> for a known control-flow address.
     /// </summary>
-    public uint? RelativeTarget => GetRelativeTarget(includePointer: true);
+    public uint? RelativeTarget => GetRelativeTarget();
 
     /// <summary>
     ///  Gets what the instruction's postbyte field refers to, or <see cref="PostbyteReference.None"/> when its
@@ -179,8 +179,7 @@ public readonly struct DisassembledInstruction
     /// </summary>
     public uint? DirectTarget =>
         Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
-            ? (GetRelativeTarget(includePointer: false) ?? AbsoluteTarget() ?? Encoding.FixedTarget)
-                & InstructionSet.AddressMask
+            ? GetDirectTarget() & InstructionSet.AddressMask
             : null;
 
     /// <summary>
@@ -332,9 +331,11 @@ public readonly struct DisassembledInstruction
 
     private uint InProgramBank(InstructionSet set, uint offset)
     {
-        uint mask = uint.MaxValue >> (32 - set.PcWrapBits);
+        uint mask = ProgramCounterMask(set);
         return (Address & ~mask) | (offset & mask);
     }
+
+    private static uint ProgramCounterMask(InstructionSet set) => uint.MaxValue >> (32 - set.PcWrapBits);
 
     // An ext field's bits of the opcode word.
     private uint OpcodeBits(InstructionSet set, int index) =>
@@ -380,14 +381,11 @@ public readonly struct DisassembledInstruction
     private byte LastOpcodeByte(IsaEncoding encoding, OperandForm form) =>
         GetByte(encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size));
 
-    private uint? GetRelativeTarget(bool includePointer)
+    private uint? GetRelativeTarget()
     {
         OperandForm form = Form;
         int relative = form.RelativeField;
-        if (relative >= 0 && (includePointer || form.Role != OperandRole.Pointer))
-        {
-            return Field(relative);
-        }
+        if (relative >= 0) { return Field(relative); }
 
         if (InstructionSet.HasOpcodePatterns)
         {
@@ -396,6 +394,22 @@ public readonly struct DisassembledInstruction
         }
 
         return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
+    }
+
+    private uint? GetDirectTarget()
+    {
+        OperandForm form = Form;
+        int relative = form.RelativeField;
+        if (relative < 0) { return RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget; }
+        if (form.Role == OperandRole.Pointer) { return null; }
+
+        uint address = Field(relative);
+        return form.AddressBank switch
+        {
+            IsaBankSource.None or IsaBankSource.Program => address,
+            IsaBankSource.Zero => address & ProgramCounterMask(InstructionSet),
+            _ => null
+        };
     }
 
     // An absolute jump, call or branch to an encoded address, or a restart's fixed one.

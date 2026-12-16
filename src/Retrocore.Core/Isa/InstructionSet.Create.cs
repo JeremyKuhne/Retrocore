@@ -64,11 +64,19 @@ public sealed partial class InstructionSet
 
         rules.ValidateAddresses(set.AddressBits, name, scopes);
 
-        // Codecs compute their targets across the whole bus, so they cannot honor a narrower program-bank wrap.
-        if (set.PcWrapBits < set.AddressBits && (postbytes is not null || extensions is not null))
+        if (postbytes is not null || extensions is not null)
         {
-            throw new FormatException(
-                $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {set.AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{name}'.");
+            if (set.AddressBits != description.AddressBits)
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': address-bits {set.AddressBits} cannot override the family width {description.AddressBits} when using a postbyte or extension-word codec.");
+            }
+
+            if (set.PcWrapBits < set.AddressBits)
+            {
+                throw new FormatException(
+                    $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {set.AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{name}'.");
+            }
         }
 
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }

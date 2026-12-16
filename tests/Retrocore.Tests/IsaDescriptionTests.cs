@@ -89,6 +89,22 @@ public class IsaDescriptionTests
     }
 
     /// <summary>
+    ///  A register alias cannot begin before its backing register.
+    /// </summary>
+    [TestMethod]
+    public void RegisterAliasesRejectNegativeOffsets()
+    {
+        Action parse = () => IsaParser.Parse("""
+            [isa]
+            registers A:16
+            register-alias Bad A -1 8
+            [Cpu]
+            """);
+
+        parse.Should().Throw<FormatException>().WithMessage("Line 3:*register-alias*");
+    }
+
+    /// <summary>
     ///  Overrides and entry points have the same scope, while unscoped vectors must fit every set.
     /// </summary>
     [TestMethod]

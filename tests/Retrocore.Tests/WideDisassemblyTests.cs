@@ -281,19 +281,23 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A direct relative call names its callee; an indirect one references its pointer only when its bank is known.
+    ///  A relative call only produces a reference when its effective bank is known.
     /// </summary>
     /// <param name="modifiers">The relative form's address metadata.</param>
-    /// <param name="direct">Whether the call names the callee directly.</param>
-    /// <param name="hasReference">Whether the relative address is a known address for this form.</param>
+    /// <param name="target">The direct call target, if one is known.</param>
+    /// <param name="pointerReference">Whether the pointer cell is known.</param>
     [TestMethod]
-    [DataRow("pointer pointer-bank=pbr bank=pointer", false, true)]
-    [DataRow("pointer pointer-bank=dbr bank=pointer", false, false)]
-    [DataRow("pointer pointer-bank=zero bank=pbr", false, false)]
-    [DataRow("bank=pbr", true, true)]
-    public void RelativeCallsOnlyReferenceKnownAddresses(string modifiers, bool direct, bool hasReference)
+    [DataRow("pointer pointer-bank=pbr bank=pointer", null, true)]
+    [DataRow("pointer pointer-bank=dbr bank=pointer", null, false)]
+    [DataRow("pointer pointer-bank=zero bank=pbr", null, false)]
+    [DataRow("", 0x120004u, false)]
+    [DataRow("bank=pbr", 0x120004u, false)]
+    [DataRow("bank=zero", 0x000004u, false)]
+    [DataRow("bank=dbr", null, false)]
+    [DataRow("bank=encoded", null, false)]
+    public void RelativeCallsOnlyReferenceKnownAddresses(string modifiers, uint? target, bool pointerReference)
     {
-        InstructionSet set = IsaParser.Parse($$"""
+        IsaDescription description = IsaParser.Parse($$"""
             [isa]
             address-bits 24
             pc-wrap-bits 16
@@ -302,22 +306,29 @@ public class WideDisassemblyTests
             Relative "{}" fields=rel8 {{modifiers}}
             [Cpu]
             10 CALL Relative
-            """).InstructionSets["Cpu"];
+            """);
 
-        DisassemblyResult result = Disassembler.Analyze(new AnalysisProject([0x10, 0x04], 0x12FFFE, set));
+        byte[] image = [0x10, 0x04];
+        DisassemblyResult result = Disassembler.Analyze(new AnalysisProject(image, 0x12FFFE, description.InstructionSets["Cpu"]));
         result.Success.Should().BeTrue();
         DisassembledInstruction call = result.Instructions.Should().ContainSingle().Which;
         call.RelativeTarget.Should().Be(0x120004u);
-        call.DirectTarget.Should().Be(direct ? 0x120004u : null);
-        if (hasReference)
+        call.DirectTarget.Should().Be(target);
+        if (target is not null || pointerReference)
         {
             result.References.Should().Equal(new DisassemblyReference(
-                0x12FFFE, 0x120004, direct ? DisassemblyReferenceKind.Call : DisassemblyReferenceKind.Read));
+                0x12FFFE, target ?? 0x120004u, pointerReference ? DisassemblyReferenceKind.Read : DisassemblyReferenceKind.Call));
         }
         else
         {
             result.References.Should().BeEmpty();
         }
+
+        string source = result.ExportSource();
+        source.Should().Contain("\n    .byte $10, $04\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
     /// <summary>
@@ -729,6 +740,59 @@ public class WideDisassemblyTests
             postbyte ? null : _ => PatternTestCodec.Instance);
 
         parse.Should().Throw<FormatException>().WithMessage($"Line {(postbyte ? 3 : 4)}:*codec*'Cpu'*");
+    }
+
+    /// <summary>
+    ///  A set using a native codec cannot change the address width declared by its family.
+    /// </summary>
+    /// <param name="postbyte">Whether the set uses the MC6809 rather than the 68000 codec.</param>
+    /// <param name="bits">The selected set width.</param>
+    /// <param name="supported">Whether the width preserves the codec's geometry.</param>
+    [TestMethod]
+    [DataRow(true, 8, false)]
+    [DataRow(true, 16, true)]
+    [DataRow(true, 24, false)]
+    [DataRow(false, 16, false)]
+    [DataRow(false, 24, true)]
+    [DataRow(false, 32, false)]
+    public void CodecBackedSetsKeepTheirFamilyAddressWidth(bool postbyte, int bits, bool supported)
+    {
+        string text = postbyte
+            ? $$"""
+                [isa]
+                endian big
+                address-bits 16
+                address-bits in Cpu {{bits}}
+                [forms]
+                Indexed "{}" fields=indexed
+                [Cpu]
+                6E JMP Indexed
+                """
+            : $$"""
+                [isa]
+                endian big
+                address-bits 24
+                address-bits in Cpu {{bits}}
+                [forms]
+                Branch "{}" fields=ext
+                [Cpu]
+                0110_0000_dddddddd BRA Branch $1=d:branch
+                """;
+
+        IsaDescription Parse() => IsaParser.Parse(
+            text,
+            postbyte ? _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance : null,
+            postbyte ? null : _ => M68000ExtensionCodec.Instance);
+
+        if (supported)
+        {
+            Parse().InstructionSets["Cpu"].AddressBits.Should().Be(bits);
+        }
+        else
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage("*'Cpu'*address-bits*codec*");
+        }
     }
 
     /// <summary>

@@ -914,7 +914,7 @@ EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
 EmuDisable: SAD_ LMRSH1, :EmuUpdateWw;             MAGIC shifts T's 1 in: 100000B, interrupts off.
 EmuBitBltRamCheck: SINK_ S0, BUSODD, :EmuBitBltFetchSize; BUSODD (M undriven, reading 1s: no RAM) picks EmuBitBltNoRam.
 EmuBitBltFetchDest: L_ T_ 4, :EmuBitBltFetch;      Words 4 and 5: DLX and DTY.
-EmuBitBltDone: AC1_ L, :EmuPcCheck;                AC1 gets L (0 when finished); PC CALL's return (9.2.1).
+EmuBitBltDone: AC1_ L, :EmuPcCheck;                AC1 gets L (0 when finished, DH-AC1 if negative); PC CALL's return.
 EmuBitBltFetch: MAR_ AC2+T, :EmuBitBltFetchDispatch; T and M: the pair's first word number; MD then gives T+1.
 EmuBitBltNoRam: SINK_ R0, TASK, :EmuNoparTrap;     No RAM: BITBLT traps like an unused opcode (3.1).
 EmuBitBltFetchSize: L_ T_ 6, :EmuBitBltFetch;      Words 6 and 7: DW and DH.
@@ -993,7 +993,7 @@ EmuBitBltDestY: L_ R10+T, :EmuBitBltSaveDestY;
 EmuBitBltSaveDestY: R10_ L, L_ 0+1, TASK, :EmuBitBltTwoPasses; R10: the destination's first line.
 EmuBitBltTwoPasses: S5_ M, :EmuBitBltSourcePass;   S5 1: addresses for the source, then the destination.
 EmuBitBltSourcePass: L_ S4, :EmuBitBltPassY;
-EmuBitBltPassY: AC1_ L, :EmuBitBltSourceTable;     AC1: the line, times BMR.
+EmuBitBltPassY: AC1_ L, :EmuBitBltSourceTable;     AC1: the line, to multiply by BMR.
 EmuBitBltSourceTable: T_ 10, :EmuBitBltSourceX;    Words 8 and 9 (10B, 11B): SBCA and SBMR.
 EmuBitBltSourceX: L_ S3, :EmuBitBltFetchBitMap;
 EmuBitBltFetchBitMap: MAR_ AC2+T, :EmuBitBltPassX; BCA and BMR.

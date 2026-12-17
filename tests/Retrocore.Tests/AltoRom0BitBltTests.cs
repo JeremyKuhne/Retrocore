@@ -161,7 +161,7 @@ public class AltoRom0BitBltTests
                 return;
             }
 
-            if (step + 1 == interruptAfter)
+            if (interruptAfter > 0 && step == interruptAfter)
             {
                 alto.R[4] = 1;
             }

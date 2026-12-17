@@ -395,26 +395,31 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
-    ///  The end of a code pin does not resolve an unknown immediate width, but a separate pin can start a new trace.
+    ///  An incomplete code pin does not resolve the next instruction, but a separate pin can start a new trace.
     /// </summary>
+    /// <param name="pinSize">The number of immediate-instruction bytes in the first pin.</param>
     /// <param name="pinStop">Whether the last opcode has its own explicit entry boundary.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
-    public void LinearAnalysisDoesNotGuessAfterAnUndecodedCodePin(bool pinStop)
+    [DataRow(2, false)]
+    [DataRow(2, true)]
+    [DataRow(1, false)]
+    [DataRow(1, true)]
+    public void LinearAnalysisDoesNotGuessAfterAnUndecodedCodePin(int pinSize, bool pinStop)
     {
-        AnalysisProject project = new([0xA9, 0x34, 0xEA, 0xDB], 0x12FFFE, W65C816Isa.Set)
+        int origin = pinSize == 1 ? 0x12FFFF : 0x12FFFE;
+        uint stop = pinSize == 1 ? 0x120002u : 0x120001u;
+        AnalysisProject project = new([0xA9, 0xEA, 0xEA, 0xDB], origin, W65C816Isa.Set)
         {
             Mode = DisassemblyMode.Linear
         };
 
-        project.Regions.Add(new(0x12FFFE, 2, AnalysisRegionKind.Code));
-        if (pinStop) { project.Regions.Add(new(0x120001, 1, AnalysisRegionKind.Code)); }
+        project.Regions.Add(new(origin, pinSize, AnalysisRegionKind.Code));
+        if (pinStop) { project.Regions.Add(new((int)stop, 1, AnalysisRegionKind.Code)); }
 
         DisassemblyResult result = Disassembler.Analyze(project);
 
-        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
-        result.Instructions.Select(instruction => instruction.Address).Should().Equal(pinStop ? [0x120001u] : []);
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be(pinSize == 1 ? "RCDIS006" : "RCDIS012");
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(pinStop ? [stop] : []);
         result.ExportSource().Should().NotContain("    NOP\n");
         Reassemble(result);
     }
@@ -440,6 +445,30 @@ public sealed class W65C816AnalysisTests
             .Equal(0x120000u, 0x120001u, 0x12FFFCu, 0x12FFFFu);
 
         result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  An incomplete inline argument is not a contradicting code reservation or a new instruction boundary.
+    /// </summary>
+    /// <param name="terminated">Whether a terminator is required.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LinearAnalysisLeavesIncompleteInlineArgumentsRaw(bool terminated)
+    {
+        AnalysisProject project = new([0x20, 0x00, 0x90, 0xEA, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            Mode = DisassemblyMode.Linear
+        };
+
+        project.Calls[0x129000] = terminated ? AnalysisCall.InlineZeroTerminated : AnalysisCall.InlineBytes(3);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
+        result.Instructions.Should().ContainSingle().Which.Address.Should().Be(0x128000);
+        result.ExportSource().Should().Contain("\n    .byte $EA, $DB\n");
         Reassemble(result);
     }
 

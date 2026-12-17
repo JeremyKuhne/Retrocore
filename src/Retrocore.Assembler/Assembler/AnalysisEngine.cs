@@ -61,7 +61,7 @@ internal sealed class AnalysisEngine
     private int _referenceCount;
     private readonly List<DisassemblyDiagnostic> _diagnostics = [];
     private List<(int Start, int Size)>? _instructionPins;
-    private BitArray? _undecodedModePins;
+    private BitArray? _undecodedCodePins;
 
     /// <summary>
     ///  Creates independent analysis state.
@@ -352,7 +352,7 @@ internal sealed class AnalysisEngine
         {
             _cancellationToken.ThrowIfCancellationRequested();
             int offset = _map.StorageOffset(cursor);
-            if (!pinned && linear && _undecodedModePins?[offset] == true) { return; }
+            if (!pinned && linear && _undecodedCodePins?[offset] == true) { return; }
             if (BlocksCode(offset, pinned))
             {
                 // Inferred flow cannot reinterpret owned bytes; a linear scan can skip them and resume later.
@@ -378,10 +378,10 @@ internal sealed class AnalysisEngine
                     ? new("RCDIS012", address, "An instruction needs CPU mode information and was preserved as data.")
                     : new("RCDIS006", address, "A truncated instruction was preserved as data."));
 
-                if (pinned && needsMode && _project.Mode == DisassemblyMode.Linear)
+                if (pinned && _project.Mode == DisassemblyMode.Linear && _map.BankSize != 0)
                 {
                     // This pin supplies a starting address, not the length of the undecoded instruction.
-                    (_undecodedModePins ??= new(_length))[offset] = true;
+                    (_undecodedCodePins ??= new(_length))[offset] = true;
                 }
 
                 return;
@@ -458,7 +458,11 @@ internal sealed class AnalysisEngine
                     if (inline < 0 || !PinData(next, inline))
                     {
                         Conflict(next, "Inline subroutine arguments run past the image or overlap pinned code or an instruction.");
-                        if (!linear || (!pinned && _map.BankSize == 0)) { return; }
+                        if (!linear
+                            || (_map.BankSize == 0 ? !pinned : inline < 0))
+                        {
+                            return;
+                        }
                     }
                     else
                     {

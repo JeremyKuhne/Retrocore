@@ -103,6 +103,7 @@ effects JML         writes PBR
 effects MVN MVP     reads A X Y index-width                       writes A X Y DBR
 
 # Frame sizes are resolved at each instruction's entry. A saved frame retains its original push size.
+# Even fixed-size stack transfers update S differently in emulation mode.
 effects PHA         reads A S accumulator-width E writes S push m
 effects PHX         reads X S index-width E       writes S push x
 effects PHY         reads Y S index-width E       writes S push x
@@ -111,18 +112,18 @@ effects PLX         reads S index-width E         writes X S negative zero pull 
 effects PLY         reads S index-width E         writes Y S negative zero pull x
 effects RTI         reads S E                     writes S P may-write PBR X Y pull e
 effects BRK COP     reads S E P PBR               writes S PBR interrupt=1 decimal=0 push e
-effects PHP         reads P S                     writes S push 1
-effects PHB         reads DBR S                   writes S push 1
-effects PHD         reads D S                     writes S push 2
-effects PHK         reads PBR S                   writes S push 1
+effects PHP         reads P S E                   writes S push 1
+effects PHB         reads DBR S E                 writes S push 1
+effects PHD         reads D S E                   writes S push 2
+effects PHK         reads PBR S E                 writes S push 1
 effects PLP         reads S E                     writes S P may-write X Y pull 1
-effects PLB         reads S                       writes S DBR negative zero pull 1
-effects PLD         reads S                       writes S D negative zero pull 2
-effects PEA PEI PER reads S                       writes S push 2
-effects JSR         reads S                       writes S push 2
-effects JSL         reads S PBR                   writes S PBR push 3
-effects RTS         reads S                       writes S pull 2
-effects RTL         reads S                       writes S PBR pull 3
+effects PLB         reads S E                     writes S DBR negative zero pull 1
+effects PLD         reads S E                     writes S D negative zero pull 2
+effects PEA PEI PER reads S E                     writes S push 2
+effects JSR         reads S E                     writes S push 2
+effects JSL         reads S PBR E                 writes S PBR push 3
+effects RTS         reads S E                     writes S pull 2
+effects RTL         reads S E                     writes S PBR pull 3
 effects :Accumulator reads A writes AL may-write B
 effects :Absolute reads DBR
 effects :AbsoluteIndexedX reads DBR X
@@ -130,11 +131,12 @@ effects :AbsoluteIndexedY reads DBR Y
 effects :AbsoluteLongIndexedX reads X
 effects :AbsoluteIndexedIndirect reads PBR X
 effects :DirectPage :DirectPageIndirectLong :StackDirectIndirect reads D
-effects :DirectPageIndirect reads D DBR
-effects :DirectPageIndexedX reads D X
-effects :DirectPageIndexedY :DirectPageIndirectLongIndexedY reads D Y
-effects :DirectPageIndexedIndirect reads D DBR X
-effects :DirectPageIndirectIndexedY reads D DBR Y
+effects :DirectPageIndirect reads D DBR E
+effects :DirectPageIndexedX reads D X E
+effects :DirectPageIndexedY reads D Y E
+effects :DirectPageIndirectLongIndexedY reads D Y
+effects :DirectPageIndexedIndirect reads D DBR X E
+effects :DirectPageIndirectIndexedY reads D DBR Y E
 effects :StackRelative reads S
 effects :StackRelativeIndirectIndexedY reads S DBR Y
 

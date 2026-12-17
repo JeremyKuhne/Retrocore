@@ -267,6 +267,29 @@ public class W65C816IsaTests
     }
 
     /// <summary>
+    ///  Emulation affects stack updates and direct-page wrapping, but not every direct-page form.
+    /// </summary>
+    /// <param name="opcode">The opcode whose effect is checked.</param>
+    /// <param name="readsEmulation">Whether changing E can change the stack update or address.</param>
+    [TestMethod]
+    [DataRow(0x08, true)] // PHP
+    [DataRow(0x60, true)] // RTS
+    [DataRow(0xB5, true)] // LDA dp,X
+    [DataRow(0xB6, true)] // LDX dp,Y
+    [DataRow(0xA1, true)] // LDA (dp,X)
+    [DataRow(0xB2, true)] // LDA (dp)
+    [DataRow(0xB1, true)] // LDA (dp),Y
+    [DataRow(0xA5, false)] // LDA dp
+    [DataRow(0xB7, false)] // LDA [dp],Y
+    public void EffectsAccountForEmulationWrapping(int opcode, bool readsEmulation)
+    {
+        InstructionSet set = W65C816Isa.Set;
+        uint emulation = set.Description.RegisterMask("E");
+        set.TryDecode([(byte)opcode], out int encoding).Should().BeTrue();
+        ((set.Effects(encoding).RegistersRead & emulation) != 0).Should().Be(readsEmulation);
+    }
+
+    /// <summary>
     ///  An accumulator operation can preserve B without preserving any of the flags it always sets.
     /// </summary>
     /// <param name="opcode">An opcode that writes AL and may write B.</param>

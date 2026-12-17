@@ -43,8 +43,10 @@ Jeremy's standing rule (2026-12-16): implement from documentation first, not by 
 4. **Oracles are compared by behavior.** ContrAlto 2 and MAME run as programs that produce traces, screens and test
    cases. When Retrocore and an oracle differ, the documents decide, and the plan records what each says.
 
-The plan takes its values from the documents: the clock, the display's size and rates and the words
-per scan line are the *Hardware Manual*'s sections 1, 2 and 4.
+The plan takes its values from the documents: the clock is in the *Hardware Manual*'s sections 2 and 3.1, and the
+display's size, rates and words per scan line are in its sections 1 and 4. The first draft took the clock and screen
+values from MAME's GPL-2.0+ `alto2.cpp`; those were discarded, the values in the tables below were taken from the
+manual, and a reviewer who had not seen that file checked each one against it.
 
 ## The hardware
 
@@ -104,7 +106,7 @@ code.
 | Xerox's microcode sources (`AltoIICode3.mu`, `AltoCode24.mu`, `AltoConsts23.mu`, on Bitsavers and in the Computer History Museum's Alto archive) | Xerox's; the Museum's archive is offered for non-commercial use. Not an open license | Names only, kept in the plans repository for checking the SDK source's historical names, as Apple's and Coleco's listings are; never imported or quoted. |
 | ContrAlto 2 (`github.com/jdersch/Contralto2`, C#) | BSD-3-Clause (Living Computers: Museum+Labs and Josh Dersch), in each file's header or, for the 8 of 83 C# files without one, the repository's LICENSE | An oracle run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its `.mu`, ROM and disk image files are Xerox's, not BSD. |
 | MAME `src/devices/cpu/alto2/*` and `src/devices/machine/diablo_hd.*` | BSD-3-Clause, every file (Juergen Buchmueller) | As ContrAlto 2's code: read after the design to check, credited for what it teaches beyond the documents. |
-| MAME `src/mame/xerox/alto2.cpp` (the `alto2` driver) | **GPL-2.0+** | Never read. MAME as a whole runs as an oracle program. |
+| MAME `src/mame/xerox/alto2.cpp` (the `alto2` driver) | **GPL-2.0+** | Not read again (see [How it is designed](#how-it-is-designed)). MAME as a whole runs as an oracle program. |
 | ContrAlto 1 (`github.com/livingcomputermuseum/ContrAlto`) | AGPL-3.0 | Never read; ContrAlto 2 replaces it. |
 | LCM+L's IFS (`github.com/livingcomputermuseum/IFS`), Pup file, boot and gateway services | AGPL-3.0 | Never read. Run as a separate server for the Ethernet's tests. |
 | Ken Shirriff's articles on restoring an Alto (2016-2017) | Articles | Facts, read after the documents. |

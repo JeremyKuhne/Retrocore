@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 public sealed class FormatOracleTests
 {
     private const string TwoImgHash = "C19C77D73DAA2719C45FF35E1D5F520FDDC914284DAEA82214C7E81FCCC2D9D2";
-    private const string ProDosCatalogHash = "113642B82304C26D985AF52F15437674682803C66BD37EE95CC8876CEA3A7597";
+    private const string ProDosCatalogHash = "6CD7125517347418ADFE670A46B01408A065E7282D69CD1BC43837CB4C9A7CF2";
     private const uint WozInputCrc = 0xC191CFE0;
     private const uint WozOutputCrc = 0xA72A1EE4;
     private const uint WozFluxCrc = 0x69E41A96;
@@ -168,6 +168,13 @@ public sealed class FormatOracleTests
         blocks[header + 0x22] = 0xC3;
         blocks[header + 0x23] = 0x27;
         blocks[header + 0x24] = 0x0D;
+        ReadOnlySpan<byte> reserved =
+        [
+            0x75, blocks[header + 0x20], blocks[header + 0x21], 0, 0xC3,
+            blocks[header + 0x23], blocks[header + 0x24], 0
+        ];
+
+        reserved.CopyTo(blocks.AsSpan(header + 0x14));
         BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x25), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x27), bitmapBlock);
         BinaryPrimitives.WriteUInt16LittleEndian(blocks.AsSpan(header + 0x29), 281);
@@ -193,6 +200,9 @@ public sealed class FormatOracleTests
         byte[] file = TwoImgVector(blocks, order: 1);
         blocks.Length.Should().Be(140 * 1024 + 512);
         Hash(file).Should().Be(ProDosCatalogHash);
+        blocks.AsSpan(header + 0x14, 8).ToArray().Should().Equal(0x75, 0, 0, 0, 0xC3, 0x27, 0x0D, 0);
+        blocks[header + 0x15].Should().Be(blocks[header + 0x20]);
+        blocks[header + 0x16].Should().Be(blocks[header + 0x21]);
         BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x25)).Should().Be(1);
         BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x27)).Should().Be(bitmapBlock);
         BinaryPrimitives.ReadUInt16LittleEndian(blocks.AsSpan(header + 0x29)).Should().Be(281);

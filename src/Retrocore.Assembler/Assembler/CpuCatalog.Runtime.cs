@@ -7,6 +7,7 @@ using Retrocore.Cpu.M6502;
 using Retrocore.Cpu.M68000;
 using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 
@@ -21,7 +22,7 @@ public static class CpuCatalog
 
     /// <summary>
     ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>M6800</c>, <c>M6809</c>, <c>I8080</c>,
-    ///  <c>M68000</c>, <c>Pcode</c> or <c>Cop421</c>; names ignore case.
+    ///  <c>M68000</c>, <c>W65C816</c>, <c>Pcode</c> or <c>Cop421</c>; names ignore case.
     /// </summary>
     public static IReadOnlyDictionary<string, InstructionSet> InstructionSets => s_sets;
 
@@ -46,6 +47,8 @@ public static class CpuCatalog
                 sets.Add(pair.Key, pair.Value);
             }
         }
+
+        sets.Add(W65C816Isa.Name, W65C816Isa.Set);
 
         // Apple Pascal's p-code has no instructions here: Pcode.asm's macros write it, and only under .cpu Pcode.
         sets.Add(MacroCpus.Pcode, InstructionSet.MacroOnly(MacroCpus.Pcode, M6502Isa.Description));

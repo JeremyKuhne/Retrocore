@@ -307,6 +307,7 @@ internal sealed partial class SourceMapModule : IDebugModule
     private static uint? EncodedAddress(ReadOnlySpan<byte> bytes, uint address, InstructionSet isa)
     {
         if (!Disassembler.TryDecode(bytes, address, isa, out DisassembledInstruction instruction)) { return null; }
+        if (isa.PcWrapBits < isa.AddressBits) { return instruction.MemoryOperandAddress(); }
         OperandForm form = instruction.Form;
         if (form.FieldCount == 0) { return null; }
         if (form.HasPostbyte)

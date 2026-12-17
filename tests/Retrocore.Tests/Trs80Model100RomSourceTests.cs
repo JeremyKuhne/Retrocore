@@ -40,6 +40,25 @@ public sealed class Trs80Model100RomSourceTests
     }
 
     /// <summary>
+    ///  The SDK assembly path must not supply W65C816 instructions as Model 100 firmware.
+    /// </summary>
+    [TestMethod]
+    public void Model100FirmwareRejectsBankedCpu()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, ".cpu W65C816\n    jml $128000\n");
+            Action assemble = () => Trs80Model100SdkModules.Assemble(path, Trs80Model100Variant.Model100);
+            assemble.Should().Throw<InvalidDataException>().WithMessage("*W65C816*machine*");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  With the ROMs, each build compares byte for byte, naming the first byte that differs; inconclusive without
     ///  them.
     /// </summary>

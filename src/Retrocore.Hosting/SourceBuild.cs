@@ -35,10 +35,18 @@ internal static class SourceBuild
         IReadOnlyList<string>? supportedCpus = null)
     {
         string path = Path.GetFullPath(source);
-        // The image reaches to the top of the starting CPU's addresses: 64K, or the 68000's 16 MB.
-        long top = CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set) ? set.AddressMask + 1L : 0x10000;
-        AssemblyOptions options = new(cpu, origin, (int)(top - origin))
+        CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set);
+        int top = (int)(set?.AddressMask + 1L ?? 0x10000);
+        if (origin < 0 || origin >= top)
         {
+            throw new InvalidDataException($"The load origin ${origin:X} is outside the starting CPU {cpu}'s addresses ($0-${top - 1:X}).");
+        }
+
+        int bankSize = AssemblyAddressRange.BankSize(set);
+        // Explicit .org gaps can span banks. At the top of the bus, leave room to diagnose an actual wrap.
+        AssemblyOptions options = new(cpu, origin, Math.Max(top - origin, bankSize), allowPcWrap: bankSize != 0)
+        {
+            TrimDefaultSection = bankSize != 0,
             Dialect = dialect ?? AssemblyDialect.Native,
             SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
             SdkPaths = [SdkModules.SdkDirectory],
@@ -64,6 +72,38 @@ internal static class SourceBuild
 
         if (!result.Success) { throw Errors(result.Diagnostics); }
         return result;
+    }
+
+    /// <summary>
+    ///  Assembles machine-bound source without admitting a banked CPU from the tooling catalog.
+    /// </summary>
+    /// <param name="source">The firmware or patch source.</param>
+    /// <param name="options">The machine's assembly options.</param>
+    /// <returns>The assembly result or an unsupported CPU diagnostic.</returns>
+    internal static AssemblyResult AssembleForMachine(AssemblySource source, AssemblyOptions options)
+    {
+        AssemblyParseResult parsed = Assembler.Assembler.Parse(source, options);
+        if (!parsed.Success) { return Assembler.Assembler.Failed(parsed); }
+        if (BankedCpu(options.Cpu) is { } starting) { return Unsupported(starting, location: null); }
+
+        foreach (AssemblyStatement statement in parsed.Project.Statements)
+        {
+            if (statement.Kind == AssemblyStatementKind.Cpu
+                && statement.Label is null
+                && BankedCpu(statement.Operand.Text.Trim()) is { } banked)
+            {
+                return Unsupported(banked, statement.Location);
+            }
+        }
+
+        return new Assembler.Assembler().Assemble(parsed.Project, options);
+
+        static InstructionSet? BankedCpu(string name) =>
+            CpuCatalog.InstructionSets.TryGetValue(name, out InstructionSet? set) && AssemblyAddressRange.BankSize(set) != 0
+                ? set : null;
+
+        AssemblyResult Unsupported(InstructionSet set, AssemblyLocation? location) =>
+            Assembler.Assembler.Failed(new(parsed.Project, [new($"Banked {set.Name} source is not supported on this machine.", location)]));
     }
 
     private static InvalidDataException Errors(IEnumerable<AssemblyDiagnostic> diagnostics) => new(string.Join(
@@ -132,6 +172,14 @@ internal static class SourceBuild
         result.Sections.Where(section => section.Bytes.Length != 0);
 
     /// <summary>
+    ///  Finds the banked instruction set in emitted code or data, including one selected in the source.
+    /// </summary>
+    /// <param name="result">The assembly output.</param>
+    /// <returns>The banked set, or null for flat output.</returns>
+    internal static InstructionSet? BankedSet(AssemblyResult result) => result.SourceMap
+        .FirstOrDefault(entry => entry.Size != 0 && AssemblyAddressRange.BankSize(entry.InstructionSet) != 0)?.InstructionSet;
+
+    /// <summary>
     ///  Gets each emitted load range, without the unused rest of a native image.
     /// </summary>
     /// <param name="result">The assembly output.</param>
@@ -162,17 +210,34 @@ internal static class SourceBuild
     ///  Gets the single output file's bytes.
     /// </summary>
     /// <param name="result">The assembly output.</param>
+    /// <param name="loadOrigin">The requested physical load origin for banked raw output, if supplied.</param>
     /// <returns>The linker or Merlin output file, or the only section that holds bytes.</returns>
     /// <exception cref="InvalidDataException">The output is nonlinear or has several files or sections.</exception>
-    internal static ReadOnlyMemory<byte> OutputBytes(AssemblyResult result)
+    internal static ReadOnlyMemory<byte> OutputBytes(AssemblyResult result, int? loadOrigin = null)
     {
         if (result.Sections.Any(section => section.HasNonlinearLoad))
         {
             throw new InvalidDataException("Raw output cannot describe nonlinear load addresses.");
         }
 
-        if (result.Files.Count == 1) { return result.Files.Values.Single(); }
+        InstructionSet? banked = BankedSet(result);
+        if (banked is null && result.Files.Count == 1) { return result.Files.Values.Single(); }
+
         AssemblySection[] sections = [.. Loadable(result)];
+        if (banked is not null)
+        {
+            if (result.Files.Count != 0 || sections.Length != 1)
+            {
+                throw new InvalidDataException($"Raw output for banked {banked.Name} requires one linear native section, not a linker or Merlin file.");
+            }
+
+            if (loadOrigin is int origin && sections[0].Origin != origin)
+            {
+                throw new InvalidDataException(
+                    $"Raw output loads at ${sections[0].Origin:X}, not the requested origin ${origin:X}. Use the physical load address as --origin.");
+            }
+        }
+
         return sections.Length == 1
             ? sections[0].Bytes
             : throw new InvalidDataException("The output has several sections; a linker configuration must place them in one file.");

@@ -333,6 +333,11 @@ internal static partial class PascalCommand
     private static byte[] AssembleCodeFile(string source)
     {
         AssemblyResult result = SourceBuild.Assemble(source, dialect: null, cpu: "Mos6502", origin: 0, linkerConfiguration: null);
+        if (SourceBuild.BankedSet(result) is { } set)
+        {
+            throw new InvalidDataException($"A Pascal code file cannot contain banked {set.Name} source.");
+        }
+
         (int address, ReadOnlyMemory<byte> bytes) = SourceBuild.Emitted(result).Single();
         if (address != 0) { throw new InvalidDataException("A code file's source starts at address 0."); }
         return bytes.ToArray();

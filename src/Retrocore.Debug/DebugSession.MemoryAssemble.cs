@@ -206,7 +206,7 @@ internal sealed partial class DebugSession
         };
 
         string equate = $"{name} = {text[(space + 1)..].Trim()}\n";
-        AssemblyResult value = new Assembler.Assembler().Assemble(new AssemblySource(equate, "line"), options);
+        AssemblyResult value = SourceBuild.AssembleForMachine(new AssemblySource(equate, "line"), options);
         if (!value.Success || !value.Symbols.TryGetValue(name, out long target)) { return null; }
         return target is >= 0 and <= 0x38 && target % 8 == 0 ? $"RST {target / 8}" : null;
     }
@@ -234,7 +234,7 @@ internal sealed partial class DebugSession
             PredefinedSymbols = symbols
         };
 
-        return new Assembler.Assembler().Assemble(new AssemblySource("    " + text + "\n", "line"), options);
+        return SourceBuild.AssembleForMachine(new AssemblySource("    " + text + "\n", "line"), options);
     }
 
     // A name in an operand, such as KBD, COUT+1's COUT, RamTest::GallopMaskHigh, Main::@again, ::COUT or z:CH's CH; not a number

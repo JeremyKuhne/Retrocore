@@ -24,13 +24,6 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     internal Retrocore.Isa.InstructionSet Set { get; } = CpuCatalog.Get(Cpu);
 
     /// <summary>
-    ///  Tests whether an address is one of the program's bytes.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>Whether the program holds it.</returns>
-    internal bool Contains(uint address) => address >= Origin && address < (long)Origin + Image.Length;
-
-    /// <summary>
     ///  Makes an analysis project of the program, its hints and the machine's names for addresses it uses.
     /// </summary>
     /// <param name="machine">The machine's names; the hints' names win over them.</param>
@@ -40,16 +33,16 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     {
         CheckWidth();
         AnalysisProject project = new(Image, Origin, Set) { CpuVectors = Hints.CpuVectors };
+        AnalysisImageMap map = project.ImageMap;
 
         // Marks made while debugging can be anywhere in memory, such as on a ROM routine the program calls; only
         // what falls in the image is the disassembler's.
         foreach ((uint start, int length) in Hints.Data)
         {
-            long from = Math.Max(start, Origin);
-            long to = Math.Min(start + (long)length, Origin + (long)Image.Length);
-            if (from < to)
+            PinIntersection(start, length, project.Origin, map.FirstSpanLength);
+            if (map.FirstSpanLength < map.Length)
             {
-                project.Regions.Add(new AnalysisRegion((int)from, (int)(to - from), AnalysisRegionKind.Data));
+                PinIntersection(start, length, map.AddressAtOffset(map.FirstSpanLength), map.Length - map.FirstSpanLength);
             }
         }
 
@@ -58,31 +51,46 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
 
         // Code marked is one instruction pinned as code, so nothing found automatically, such as a CPU vector, claims
         // its bytes; analysis goes on from where the instruction does.
-        List<uint> entries = [.. Hints.Entries.Where(entry => Contains(entry) && !InData(project, entry)).Distinct().Order()];
-        List<uint> after = [];
-        long claimed = -1;
-        foreach (uint entry in entries)
+        List<int> entries = [];
+        foreach (uint entry in Hints.Entries)
         {
-            if (entry < claimed) { continue; }
-            int offset = (int)(entry - Origin);
-            if (!Disassembler.TryDecode(Image.AsSpan(offset), entry, Set, out DisassembledInstruction instruction)
-                || offset + instruction.Size > Image.Length
-                || Enumerable.Range(0, instruction.Size).Any(index => InData(project, entry + (uint)index)))
+            if (map.TryOffset(entry, out int offset) && !InData(project, entry)) { entries.Add(offset); }
+        }
+
+        List<uint> after = [];
+        int claimed = -1;
+        int firstPin = map.Length;
+        foreach (int offset in entries.Distinct().Order())
+        {
+            if (offset < claimed) { continue; }
+            if (!map.TryDecode(Image, offset, map.Length, circular: true, Set, out DisassembledInstruction instruction, out _)
+                || Enumerable.Range(0, instruction.Size).Any(index => InData(project, map.AddressAtOffset(offset + index))))
             {
                 continue;
             }
 
-            claimed = entry + instruction.Size;
-            project.Regions.Add(new AnalysisRegion((int)entry, instruction.Size, AnalysisRegionKind.Code));
-            foreach (long next in Continuations(instruction, claimed))
+            int end = offset + instruction.Size;
+            if (end - map.Length > firstPin) { continue; }
+            firstPin = Math.Min(firstPin, offset);
+            claimed = end;
+            uint entry = map.AddressAtOffset(offset);
+            if (end > map.Length || map.AddressAtOffset(end - 1) != entry + instruction.Size - 1)
             {
-                // Past the top of memory the CPU goes on at the bottom, as the analysis does.
-                uint wrapped = (uint)(next & Set.AddressMask);
-                if (Contains(wrapped) && !InData(project, wrapped)) { after.Add(wrapped); }
+                // A region is a linear address range. An exact instruction pin can claim both sides of the seam.
+                (project.PinnedInstructions ??= []).Add(entry);
+                continue;
+            }
+
+            project.Regions.Add(new AnalysisRegion((int)entry, instruction.Size, AnalysisRegionKind.Code));
+            foreach (int next in Continuations(instruction, claimed, map))
+            {
+                if (map.BankSize != 0 && !map.IsCompleteBank && next >= map.Length) { continue; }
+                uint address = map.AddressAtOffset(next) & Set.AddressMask;
+                if (map.TryOffset(address, out _) && !InData(project, address)) { after.Add(address); }
             }
         }
 
-        foreach (uint entry in entries.Concat(after).Where(entry => !project.EntryPoints.Contains(entry)))
+        foreach (uint entry in entries.Select(map.AddressAtOffset).Concat(after).Where(entry => !project.EntryPoints.Contains(entry)))
         {
             project.EntryPoints.Add(entry);
         }
@@ -90,12 +98,22 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
         foreach ((uint address, AnalysisCall call) in Hints.Calls) { project.Calls[address] = call; }
         foreach ((uint address, string name) in machine) { project.Symbols[address] = name; }
         foreach ((uint address, string name) in Hints.Names) { project.Symbols[address] = name; }
-        foreach ((uint address, string comment) in Hints.Comments.Where(pair => Contains(pair.Key)))
+        foreach ((uint address, string comment) in Hints.Comments.Where(pair => map.TryOffset(pair.Key, out _)))
         {
             project.Comments[address] = comment;
         }
 
         return project;
+
+        void PinIntersection(uint start, int length, uint address, int count)
+        {
+            uint from = Math.Max(start, address);
+            long to = Math.Min(start + (long)length, address + (long)count);
+            if (from < to)
+            {
+                project.Regions.Add(new AnalysisRegion((int)from, (int)(to - from), AnalysisRegionKind.Data));
+            }
+        }
     }
 
     // Hints read addresses of up to 24 bits; each must fit the program's CPU, a data range's end too.
@@ -112,7 +130,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     // Where analysis goes on after an instruction pinned as code, which it does not follow itself: the next, unless a
     // call's subroutine never returns or returns past inline bytes, as the hints say and the analysis would take them;
     // a conditional call goes on to both.
-    private List<long> Continuations(DisassembledInstruction instruction, long next)
+    private List<int> Continuations(DisassembledInstruction instruction, int next, AnalysisImageMap map)
     {
         if (!instruction.Flow.CanFallThrough()) { return []; }
         if (instruction.Flow != DisassemblyFlow.Call
@@ -122,8 +140,8 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
             return [next];
         }
 
-        List<long> found = instruction.Encoding.IsConditional ? [next] : [];
-        if (call.Kind != AnalysisCallKind.NoReturn && InlineLength(call, next) is >= 0 and var inline)
+        List<int> found = instruction.Encoding.IsConditional ? [next] : [];
+        if (call.Kind != AnalysisCallKind.NoReturn && InlineLength(call, next, map) is >= 0 and var inline)
         {
             found.Add(next + inline);
         }
@@ -132,11 +150,16 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     }
 
     // The inline bytes a hinted subroutine reads after its call, or -1 where a zero-terminated run has no end.
-    private int InlineLength(AnalysisCall call, long next)
+    private int InlineLength(AnalysisCall call, int offset, AnalysisImageMap map)
     {
         if (call.Kind == AnalysisCallKind.InlineBytes) { return call.InlineLength; }
-        int offset = (int)(next - Origin);
         int terminator = offset < Image.Length ? Image.AsSpan(offset).IndexOf((byte)0) : -1;
+        if (terminator < 0 && map.IsCompleteBank)
+        {
+            int head = Image.AsSpan(0, offset).IndexOf((byte)0);
+            if (head >= 0) { terminator = Image.Length - offset + head; }
+        }
+
         return terminator < 0 ? -1 : terminator + 1;
     }
 

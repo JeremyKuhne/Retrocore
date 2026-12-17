@@ -23,7 +23,7 @@ internal static partial class AssemblyCompiler
     {
         List<LayoutSection> sections = [with(capacity: 1)];
         bool configured = project.DeclaredSections is { Count: > 0 };
-        sections.Add(new(DefaultSectionName, options.Origin, options.ImageSize, line: 0, trim: configured));
+        sections.Add(new(DefaultSectionName, options.Origin, options.ImageSize, line: 0, trim: configured || options.TrimDefaultSection));
         if (sectionCount == 0 && !configured)
         {
             LayoutSection section = sections[0];

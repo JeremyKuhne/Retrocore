@@ -12,8 +12,8 @@ using NativeAssembler = Retrocore.Assembler.Assembler;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Tests the injected instruction set against the W65C816S data sheet's addressing modes and opcode matrix
-///  (§3 and Table 5-4). The default assembler does not expose this CPU.
+///  Tests W65C816 assembly and layout against the W65C816S data sheet's addressing modes and opcode matrix
+///  (§3 and Table 5-4).
 /// </summary>
 [TestClass]
 public sealed class W65C816AssemblerTests
@@ -25,13 +25,17 @@ public sealed class W65C816AssemblerTests
         });
 
     /// <summary>
-    ///  The default assembler still refuses the injected CPU's name.
+    ///  The default assembler selects W65C816 by its starting name or a native directive.
     /// </summary>
+    /// <param name="cpu">The starting CPU name.</param>
+    /// <param name="header">A CPU switch in the source, or no header.</param>
     [TestMethod]
-    public void DefaultAssemblerDoesNotRecognizeW65C816()
+    [DataRow("w65c816", "")]
+    [DataRow("Mos6502", ".CPU w65c816\n")]
+    public void DefaultAssemblerSelectsW65C816(string cpu, string header)
     {
-        new NativeAssembler().Assemble(new AssemblySource("nop"), new(W65C816Isa.Name, 0x8000, 1))
-            .Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("Unknown CPU");
+        AssemblyResult result = new NativeAssembler().Assemble(new AssemblySource(header + "jml $128000"), new(cpu, 0x128000, 4));
+        AssertBytes(result, [0x5C, 0x00, 0x80, 0x12]);
     }
 
     /// <summary>

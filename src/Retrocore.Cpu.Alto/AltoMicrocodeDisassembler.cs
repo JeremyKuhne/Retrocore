@@ -113,7 +113,7 @@ public sealed class AltoMicrocodeDisassembler
             int address = (rSelect << 3) | bs;
             if (_constants.Length == 0)
             {
-                // BS 4-7 select the constant ROM too; their words are normally all ones (2.2).
+                // BS 4-7 select the constant ROM too; with no ROM given, their words are taken as all ones.
                 if (constant)
                 {
                     busParts.Add($"CONST[{Octal(address)}]");

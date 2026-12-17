@@ -66,17 +66,11 @@ public interface ICartridgeSlot : IDevice
     void AcknowledgeReset();
 
     /// <summary>
-    ///  Acknowledges a reset requested for a particular mount, without clearing a newer mount's requirement.
+    ///  Acknowledges a reset requested for a particular mount. Implementations must check the generation and clear
+    ///  the requirement atomically with inserts and ejects, so a stale acknowledgement cannot clear a newer mount's
+    ///  requirement.
     /// </summary>
     /// <param name="mountGeneration">The generation the reset was requested for.</param>
     /// <exception cref="InvalidOperationException">Another mount is now in the slot.</exception>
-    void AcknowledgeReset(int mountGeneration)
-    {
-        if (mountGeneration != MountGeneration)
-        {
-            throw new InvalidOperationException($"Another mount is in {Info.Name} since the reset was requested.");
-        }
-
-        AcknowledgeReset();
-    }
+    void AcknowledgeReset(int mountGeneration);
 }

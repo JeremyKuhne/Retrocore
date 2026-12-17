@@ -18,10 +18,13 @@ namespace Retrocore.Machines.Devices;
 /// </remarks>
 public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartridge : class
 {
+    private readonly Lock _lock = new();
     private readonly CartridgeSlotCapabilities _capabilities;
     private readonly Action<TCartridge>? _validate;
-    private readonly Func<bool>? _resetRequired;
+    private readonly Func<bool>? _resetPolicy;
     private CartridgeMount<TCartridge>? _mount;
+    private int _mountGeneration;
+    private bool _resetPending;
 
     /// <summary>
     ///  Creates a slot, optionally with the cartridge chosen at launch.
@@ -81,9 +84,9 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
         Info = info.Operations == operations ? info : info with { Operations = operations };
         _capabilities = capabilities;
         _validate = validate;
-        _resetRequired = resetRequired;
+        _resetPolicy = resetRequired;
         _mount = initial;
-        MountGeneration = DeviceMountGenerations.Next();
+        _mountGeneration = DeviceMountGenerations.Next();
     }
 
     /// <inheritdoc/>
@@ -96,7 +99,7 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
     public DeviceInfo Info { get; }
 
     /// <inheritdoc/>
-    public MediaState? Media => _mount is { } mount
+    public MediaState? Media => Mount is { } mount
         ? new(mount.Label, mount.Format, WriteProtected: true, Changed: false)
         : null;
 
@@ -104,29 +107,54 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
     public virtual DeviceActivity Activity => DeviceActivity.Idle;
 
     /// <inheritdoc/>
-    public CartridgeSlotCapabilities Capabilities => _capabilities
-        | (_resetRequired?.Invoke() == true ? CartridgeSlotCapabilities.ResetRequired : CartridgeSlotCapabilities.None);
+    public CartridgeSlotCapabilities Capabilities
+    {
+        get
+        {
+            if (_resetPolicy is null) { return _capabilities; }
+            CartridgeSlotCapabilities capabilities = _capabilities & ~CartridgeSlotCapabilities.ResetRequired;
+            return _resetPolicy() ? capabilities | CartridgeSlotCapabilities.ResetRequired : capabilities;
+        }
+    }
 
     /// <inheritdoc/>
-    public int MountGeneration { get; private set; }
+    public int MountGeneration
+    {
+        get
+        {
+            lock (_lock) { return _mountGeneration; }
+        }
+    }
 
     /// <inheritdoc/>
-    public bool ResetRequired { get; private set; }
+    public bool ResetRequired
+    {
+        get
+        {
+            lock (_lock) { return _resetPending; }
+        }
+    }
 
     /// <inheritdoc/>
-    public string? Board => _mount?.Board;
+    public string? Board => Mount?.Board;
 
     /// <inheritdoc/>
-    public string? Source => _mount?.Source;
+    public string? Source => Mount?.Source;
 
     /// <inheritdoc/>
-    public string? SourceHash => _mount?.SourceHash;
+    public string? SourceHash => Mount?.SourceHash;
 
     /// <inheritdoc/>
-    public TCartridge? Cartridge => _mount?.Cartridge;
+    public TCartridge? Cartridge => Mount?.Cartridge;
 
     /// <inheritdoc/>
-    public CartridgeMount<TCartridge>? Mount => _mount;
+    public CartridgeMount<TCartridge>? Mount
+    {
+        get
+        {
+            lock (_lock) { return _mount; }
+        }
+    }
 
     /// <inheritdoc/>
     public void Insert(
@@ -144,11 +172,14 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
 
         CartridgeMount<TCartridge> mount = new(cartridge, label, format, board, source, sourceHash);
         _validate?.Invoke(cartridge);
-        bool reset = (Capabilities & CartridgeSlotCapabilities.ResetRequired) != 0;
-        int generation = DeviceMountGenerations.Next();
-        _mount = mount;
-        MountGeneration = generation;
-        ResetRequired |= reset;
+        lock (_lock)
+        {
+            bool reset = (Capabilities & CartridgeSlotCapabilities.ResetRequired) != 0;
+            int generation = DeviceMountGenerations.Next();
+            _mount = mount;
+            _mountGeneration = generation;
+            _resetPending |= reset;
+        }
     }
 
     /// <inheritdoc/>
@@ -159,26 +190,35 @@ public class CartridgeSlot<TCartridge> : ICartridgeSlot<TCartridge> where TCartr
             throw new NotSupportedException($"{Info.Name} does not support runtime cartridge eject.");
         }
 
-        if (_mount is null) { return false; }
-        bool reset = (Capabilities & CartridgeSlotCapabilities.ResetRequired) != 0;
-        int generation = DeviceMountGenerations.Next();
-        _mount = null;
-        MountGeneration = generation;
-        ResetRequired |= reset;
-        return true;
+        lock (_lock)
+        {
+            if (_mount is null) { return false; }
+            bool reset = (Capabilities & CartridgeSlotCapabilities.ResetRequired) != 0;
+            int generation = DeviceMountGenerations.Next();
+            _mount = null;
+            _mountGeneration = generation;
+            _resetPending |= reset;
+            return true;
+        }
     }
 
     /// <inheritdoc/>
-    public void AcknowledgeReset() => ResetRequired = false;
+    public void AcknowledgeReset()
+    {
+        lock (_lock) { _resetPending = false; }
+    }
 
     /// <inheritdoc/>
     public void AcknowledgeReset(int mountGeneration)
     {
-        if (mountGeneration != MountGeneration)
+        lock (_lock)
         {
-            throw new InvalidOperationException($"Another mount is in {Info.Name} since the reset was requested.");
-        }
+            if (mountGeneration != _mountGeneration)
+            {
+                throw new InvalidOperationException($"Another mount is in {Info.Name} since the reset was requested.");
+            }
 
-        AcknowledgeReset();
+            _resetPending = false;
+        }
     }
 }

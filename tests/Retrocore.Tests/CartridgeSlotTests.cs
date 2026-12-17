@@ -135,6 +135,61 @@ public sealed partial class CartridgeSlotTests
     }
 
     /// <summary>
+    ///  An acknowledgement for A waits for an in-flight replacement and cannot clear B's reset.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task ResetAcknowledgementWaitsForAnInFlightReplacement()
+    {
+        TimeSpan timeout = TimeSpan.FromSeconds(10);
+        using ManualResetEventSlim checking = new();
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim started = new();
+        bool pause = false;
+        FakeSlot slot = new(capabilities: HotSwap | CartridgeSlotCapabilities.ResetRequired, resetRequired: () =>
+        {
+            if (Volatile.Read(ref pause))
+            {
+                checking.Set();
+                release.Wait(timeout).Should().BeTrue("the test releases the replacement");
+            }
+
+            return true;
+        });
+
+        slot.Insert("A", "A.rom", "ROM");
+        int old = slot.MountGeneration;
+        Volatile.Write(ref pause, value: true);
+        Task insertion = Task.Run(() => slot.Insert("B", "B.rom", "ROM"));
+        Task acknowledgement = Task.CompletedTask;
+        try
+        {
+            checking.Wait(timeout).Should().BeTrue("the replacement reached the reset policy");
+            ICartridgeSlot contract = slot;
+            acknowledgement = Task.Run(() =>
+            {
+                started.Set();
+                contract.AcknowledgeReset(old);
+            });
+
+            started.Wait(timeout).Should().BeTrue("the acknowledgement started");
+            acknowledgement.Wait(TimeSpan.FromSeconds(1)).Should().BeFalse("the replacement still owns the slot");
+        }
+        finally
+        {
+            release.Set();
+            await insertion.WaitAsync(timeout).ConfigureAwait(continueOnCapturedContext: false);
+        }
+
+        InvalidOperationException failure = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => acknowledgement.WaitAsync(timeout));
+
+        failure.Message.Should().Contain("since the reset was requested");
+        slot.Cartridge.Should().Be("B");
+        slot.ResetRequired.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  An unselected slot can change without reset; a selected slot latches a reset even if selection later moves.
     /// </summary>
     [TestMethod]
@@ -157,6 +212,31 @@ public sealed partial class CartridgeSlotTests
         slot.ResetRequired.Should().BeTrue("a later unselected change cannot clear the pending reset");
         slot.AcknowledgeReset();
         slot.ResetRequired.Should().BeFalse();
+        slot.Eject().Should().BeTrue();
+        slot.ResetRequired.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A supplied reset predicate overrides the fixed capability for both advertisement and mutations.
+    /// </summary>
+    [TestMethod]
+    public void ResetPredicateOverridesTheFixedCapability()
+    {
+        bool selected = false;
+        FakeSlot slot = new(capabilities: HotSwap | CartridgeSlotCapabilities.ResetRequired, resetRequired: () => selected);
+        slot.Capabilities.Should().Be(HotSwap);
+        slot.Insert("first", "first.rom", "ROM");
+        slot.ResetRequired.Should().BeFalse();
+
+        selected = true;
+        slot.Capabilities.Should().Be(HotSwap | CartridgeSlotCapabilities.ResetRequired);
+        slot.Insert("second", "second.rom", "ROM");
+        slot.ResetRequired.Should().BeTrue();
+
+        selected = false;
+        slot.Capabilities.Should().Be(HotSwap);
+        slot.ResetRequired.Should().BeTrue("the earlier selected change still awaits reset");
+        slot.AcknowledgeReset();
         slot.Eject().Should().BeTrue();
         slot.ResetRequired.Should().BeFalse();
     }

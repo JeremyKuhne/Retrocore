@@ -266,8 +266,8 @@ $XREG$R7;                        The instruction cycled 8 for a RAM trap (8.6); 
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
 ; starts at EmuStart: it fetches at PC (plus SKIP), goes to the interrupt check when NWW has a channel and interrupts
 ; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words. In the S
-; group, EmuNopar dispatches 61000B-61026B on DISP; 61027B and up, and the unused codes (through EmuRamTrap or
-; EmuTrap), trap at EmuTrap1 (3.1, 8.6).
+; group, EmuNopar dispatches 61000B-61026B on DISP and sends 61027B and up to EmuTrap1; other unused opcodes reach
+; it through EmuRamTrap, or EmuTrap for 77400B-77777B (3.1, 8.6).
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
 DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
@@ -324,7 +324,7 @@ ParityTask: T_ 10, :ParDisableErrors;              The count: 10B picks ParSaveS
 DiskWordTask: L_ R31+T, RWC, :KwdSetAddress;       From R31+T, past the block, down to R31.
 DvtReadInterruptMask: T_ MD, :DvtMergeInterrupts;  The mask.
 EmuStart: MAR_ T_ PC+SKIP, :EmuCheckInterrupts;    Fetches at PC, or PC+1 when SKIP is set (3.4).
-EmuPcHigh: T_ XREG, SWMODE, BUS, :EmuNovem;       XREG: PC AND 777B; SWMODE, BUS: as in JMPRAM.
+EmuPcCallJump: T_ XREG, SWMODE, BUS, :EmuNovem;    To PC AND 777B, in the bank SWMODE picks (8.4).
 A22: XREG_ L, L_ 0+1, :EmuCycleStart;
 DvtMergeInterrupts: L_ NWWORT, :DvtFetchCursorLocation; ORed into NWW, it interrupts once a field.
 DhtNewDcb: T_ 37400, :DhtNewDcbMode;
@@ -699,7 +699,7 @@ A603: T_ XREG, :A1273;
 A604: L_ XREG, :A1240;
 A605: MAR_ R35, :A1016;
 EmuBlockData: XREG_ L, L_ T, :EmuBlockCountStore;
-EmuPcCheck: T_ 777, :EmuPcCheckSum;
+EmuPcCheck: T_ 777, :EmuPcCheckSum;                PC CALL's return (9.2.1).
 EmuBlockInterrupt: PC_ L, :EmuPcCheck;             PC backs up to the BLT or BLKS (3.1).
 EmuBlockLoop: SINK_ R0, :EmuDir;
 EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J), 3-SH (A) or S codes (3.4).
@@ -866,7 +866,7 @@ EmuBlockStore: MD_ XREG, :EmuBlockNww;
 EmuBlockNww: L_ NWW, BUS=0, :EmuBlockBackUp;       BUS=0 picks EmuBlockNext when NWW is 0.
 EmuBlockBackUp: L_ PC-1, SH<0, :EmuBlockPending;   SH<0 (interrupts off) picks EmuBlockLoop.
 EmuPcCheckSum: L_ PC+T+1, :EmuPcCheckLow;          Carries when PC is 177000B or above.
-EmuPcCheckLow: L_ PCANDT, TASK, ALUCY, :EmuPcCheckEnd; ALUCY (EmuPcCheckSum's carry) picks EmuPcHigh.
+EmuPcCheckLow: L_ PCANDT, TASK, ALUCY, :EmuPcCheckEnd; ALUCY (EmuPcCheckSum's carry) picks EmuPcCallJump.
 EmuPcCheckEnd: XREG_ L, :EmuStart;
 EmuNovem: SINK_ R0, :EmulatorTask;                 NOVEM (0) ORed with the BUS, in SWMODE's bank (8.4).
 EmuRdramData: L_ 177777, TASK, :EmuLoadStore;      The halfword ANDs onto this bus (8.5).

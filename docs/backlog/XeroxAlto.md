@@ -480,7 +480,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   4000B. CYCLE rotates by MAGIC shifts and byte cycles (left up to 4, or 8 then 1 to 3 either way, or right up to 4) and
   returns through a SAD dispatch, 0 for its own store. DIR and DIRS set NWW[0] (DIRS skips when it was clear); EIR and
   BRI clear it and take the interrupt check, which ORs WW back in. BLT and BLKS count AC3 up to 0, backing PC up when an
-  interrupt waits and interrupts are on. Both, either way, WRTRAM and parts of MUL and DIV leave through a check that,
-  when PC is 177000B or above (ALUCY), jumps through SWMODE to PC AND 777B, as JMPRAM does; the manual does not describe
-  it. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE, DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and
-  XMSTA are as 3.1 and 8.5 give them. MUL, DIV, CONVERT, BITBLT and boot follow.
+  interrupt waits and interrupts are on. Both, either way, and parts of MUL and DIV leave through 9.2.1's PC CALL
+  return: the main loop, or, when PC is 177000B or above (ALUCY), PC AND 777B in the bank SWMODE picks. WRTRAM leaves
+  through it too, which 9.2.1 doesn't list. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE,
+  DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. MUL, DIV, CONVERT, BITBLT and boot follow.

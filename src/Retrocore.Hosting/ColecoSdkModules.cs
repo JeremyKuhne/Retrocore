@@ -9,8 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
-///  Adam's EOS, byte-identical to the first half of its chip, and for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip.
+///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
+///  the second half of EOS's chip, and for the firmware of the Adam's keyboard 6801, byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -28,6 +28,16 @@ internal static class ColecoSdkModules
     ///  Gets SmartWriter's source file name.
     /// </summary>
     internal const string SmartWriterSource = "SmartWriter.asm";
+
+    /// <summary>
+    ///  Gets the keyboard firmware's source file name.
+    /// </summary>
+    internal const string KeyboardSource = "Keyboard.asm";
+
+    /// <summary>
+    ///  Gets where a 2K 6801 firmware ROM is: the top of the 6801's memory.
+    /// </summary>
+    internal const int FirmwareOrigin = 0xF800;
 
     /// <summary>
     ///  Gets the size of SmartWriter: its three 8K ROMs and the second half of EOS's chip, the lower 32K at power-on.
@@ -85,10 +95,19 @@ internal static class ColecoSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterImageSize);
 
-    private static AssemblyResult Assemble(string path, int origin, int size)
+    /// <summary>
+    ///  Assembles the keyboard 6801's firmware.
+    /// </summary>
+    /// <param name="path">The <c>Keyboard.asm</c> source.</param>
+    /// <returns>The 2K assembly at <see cref="FirmwareOrigin"/>, byte-identical to the keyboard's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleKeyboard(string path) =>
+        Assemble(path, FirmwareOrigin, AdamRoms.MicrocontrollerSize, "M6801");
+
+    private static AssemblyResult Assemble(string path, int origin, int size, string cpu = "Z80")
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Z80", origin, size)
+        AssemblyOptions options = new(cpu, origin, size)
         {
             SourceResolver = new FileAssemblySourceResolver()
         };

@@ -26,8 +26,9 @@ namespace Retrocore.Hosting;
 ///   The WOZ fields are as the WOZ 2.1 reference gives them (applesaucefdc.com/woz/reference2): <c>META</c> is UTF-8
 ///   rows of a key, a tab and a value, each ending in a line feed, with several values split by <c>|</c>; <c>INFO</c>
 ///   version 2 and later gives the compatible hardware as bits at byte 40 of the chunk and the required memory in KB at
-///   byte 42. The 2MG header is as the 2IMG format's description gives it: the comment's offset and length at 32 and 36,
-///   and the data's order at 12, by which the data's catalog is read.
+///   byte 42. The 2MG header is as
+///   <see href="https://ciderpress2.com/formatdoc/TwoIMG-notes.html">CiderPress II's 2IMG format notes</see> give it:
+///   the comment's offset and length at 32 and 36, and the data's order at 12, by which the data's catalog is read.
 ///  </para>
 /// </remarks>
 internal static partial class ImageMetadata

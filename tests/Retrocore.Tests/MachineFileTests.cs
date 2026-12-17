@@ -322,10 +322,18 @@ public sealed partial class MachineFileTests
     [DataRow("apple2-iiplus", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "apple2", "model": "iiplus", "stopOnEntry": false, "diskImage": "a.dsk" }""")]
     [DataRow("kaypro2", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "kaypro2", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("bbcb", """{ "kind": "disk", "path": "a.ssd" }""", """{ "machine": "bbc", "model": "bbcb", "stopOnEntry": false, "disks": ["a.ssd"], "boot": true }""")]
+    [DataRow("trs80-model100", """{ "kind": "disk", "path": "a.pdd1" }""", """{ "machine": "trs80-model100", "model": "100", "stopOnEntry": false, "tpdd": "a.pdd1" }""")]
+    [DataRow("tandy102", """{ "kind": "disk", "path": "a.pdd2" }""", """{ "machine": "trs80-model100", "model": "102", "stopOnEntry": false, "tpdd": "a.pdd2" }""")]
     [DataRow("pet4032", """{ "kind": "tape", "path": "a.tap" }""", """{ "machine": "pet", "model": "pet4032", "stopOnEntry": false, "cassette1": "a.tap" }""")]
+    [DataRow("pet4032", """{ "kind": "disk", "path": "a.d67" }""", """{ "machine": "pet", "model": "pet4032", "stopOnEntry": false, "disks": ["a.d67"] }""")]
     [DataRow("coco2", """{ "kind": "tape", "path": "a.cas" }""", """{ "machine": "coco", "model": "coco2", "stopOnEntry": false, "cassette": "a.cas" }""")]
+    [DataRow("coco2", """{ "kind": "cartridge", "path": "a.ccc" }""", """{ "machine": "coco", "model": "coco2", "stopOnEntry": false, "cartridge": "a.ccc" }""")]
     [DataRow("atari800", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "atari800", "model": "atari800", "stopOnEntry": false, "cartridge": "a.rom", "basicCartridge": "none" }""")]
+    [DataRow("atari400", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "atari800", "model": "atari400", "stopOnEntry": false, "cartridge": "a.rom", "basicCartridge": "none" }""")]
+    [DataRow("vic20", """{ "kind": "cartridge", "path": "a.b0" }""", """{ "machine": "vic20", "stopOnEntry": false, "cartridge": "a.b0" }""")]
     [DataRow("c64", """{ "kind": "cartridge", "path": "a.crt" }""", """{ "machine": "c64", "stopOnEntry": false, "cartridge": "a.crt" }""")]
+    [DataRow("colecovision", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "colecovision", "stopOnEntry": false, "cartridge": "a.col" }""")]
+    [DataRow("adam", """{ "kind": "cartridge", "path": "a.col" }""", """{ "machine": "adam", "stopOnEntry": false, "cartridge": "a.col" }""")]
     [DataRow("atari400", """{ "kind": "executable", "path": "a.xex" }""", """{ "machine": "atari800", "model": "atari400", "stopOnEntry": false, "executable": "a.xex" }""")]
     [DataRow("apple1", """{ "kind": "source", "path": "a.asm" }""", """{ "machine": "apple1", "stopOnEntry": true, "source": "a.asm" }""")]
     [DataRow("altair", """{ "kind": "program", "path": "a.com" }""", """{ "machine": "altair", "stopOnEntry": true, "program": "a.com" }""")]
@@ -427,8 +435,8 @@ public sealed partial class MachineFileTests
     }
 
     /// <summary>
-    ///  Each catalog machine's tape goes in the launch option the extension's catalog names for it, and the runs are
-    ///  made as <c>startFlow.ts</c>'s <c>setupConfiguration</c> makes them, which these lines of it show.
+    ///  Each catalog machine's disk and tape go in the launch options the extension's catalog names for it, and the
+    ///  runs are made as <c>startFlow.ts</c>'s <c>setupConfiguration</c> makes them, which these lines of it show.
     /// </summary>
     [TestMethod]
     public void RunsMatchTheExtensions()
@@ -439,8 +447,10 @@ public sealed partial class MachineFileTests
         {
             string id = entry.Groups["id"].Value;
             Match tapeOption = TapeOption().Match(entry.Groups["body"].Value);
+            Match diskOption = DiskOption().Match(entry.Groups["body"].Value);
             CatalogMachine machine = CatalogMachine.Find(id) ?? throw new AssertFailedException($"The hosts' catalog has no {id}.");
             machine.TapeOption.Should().Be(tapeOption.Success ? tapeOption.Groups["option"].Value : "cassette", id);
+            machine.DiskOption.Should().Be(diskOption.Success ? diskOption.Groups["option"].Value : "disks", id);
             checkedMachines++;
         }
 
@@ -452,12 +462,14 @@ public sealed partial class MachineFileTests
         startFlow.Should().Contain("Object.assign(configuration, { program: path, stopOnEntry: true });");
         startFlow.Should().Contain("Object.assign(configuration, { basic: path, stopOnEntry: true });");
         startFlow.Should().Contain("if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];");
-        startFlow.Should().Contain("""machine.configuration.machine === "apple2" ? { diskImage: path } : { disks: [path] }""");
+        startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
+        startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");
         startFlow.Should().Contain("""configuration[machine.tapeOption ?? "cassette"] = path;""");
         startFlow.Should().Contain("Object.assign(configuration, { executable: path });");
-        startFlow.Should().Contain("""machine.configuration.machine === "vic20" || machine.configuration.machine === "c64""");
+        startFlow.Should().Contain("machine.configuration.machine === \"atari800\"");
         startFlow.Should().Contain("{ cartridge: path, basicCartridge: \"none\" }");
+        startFlow.Should().Contain(": { cartridge: path });");
         startFlow.Should().Contain("""Object.assign(configuration, { source: path, dos: setup.dos ?? "3.3", stopOnEntry: false });""");
         File.ReadAllText(Path.Join(s_repository, "extension", "src", "machines.ts"))
             .Should().Contain("{ type: \"retrocore\", request: \"launch\", name, ...machine.configuration, stopOnEntry: false }");
@@ -492,4 +504,7 @@ public sealed partial class MachineFileTests
 
     [GeneratedRegex("\\btapeOption: \"(?<option>[^\"]+)\"")]
     private static partial Regex TapeOption();
+
+    [GeneratedRegex("\\bdiskOption: \"(?<option>[^\"]+)\"")]
+    private static partial Regex DiskOption();
 }

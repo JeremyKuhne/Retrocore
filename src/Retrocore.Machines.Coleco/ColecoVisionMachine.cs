@@ -76,7 +76,7 @@ public sealed class ColecoVisionMachine
     public Z80Processor<ColecoBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the devices that take media: none yet, as cartridges go in through <see cref="ColecoBus.Cartridge"/>.
+    ///  Gets the devices that take media: none, as cartridges are launch-time ROMs in <see cref="ColecoBus.Cartridge"/>.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; } = [];
 

@@ -32,5 +32,10 @@ public enum DeviceKind : byte
     /// <summary>
     ///  A serial port's output: bytes the machine sends, which the host sends to a file (<see cref="IOutputDevice"/>).
     /// </summary>
-    SerialPort
+    SerialPort,
+
+    /// <summary>
+    ///  A cartridge slot that holds ROM-only media (<see cref="ICartridgeSlot"/>).
+    /// </summary>
+    Cartridge
 }

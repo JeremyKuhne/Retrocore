@@ -39,6 +39,8 @@ export interface Machine {
     configuration: Record<string, string>;
     /** The disk images it boots or mounts, as file extensions without the dot. */
     diskFormats: string[];
+    /** The launch option a disk goes in; disks unless it says, as a one-file list only for disks. */
+    diskOption?: string;
     /** The tapes it plays. */
     tapeFormats: string[];
     /** The launch option a tape it starts with goes in; cassette unless it says. */
@@ -51,7 +53,7 @@ export interface Machine {
     basicDisk?: string;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
-    /** The cartridge images it plugs in (cartridge), in place of its BASIC; none by default. */
+    /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
     cartridgeFormats?: string[];
     /** Whether a launch can put a program on a fresh DOS disk (dos). */
     dos: boolean;
@@ -453,6 +455,7 @@ export const machines: readonly Machine[] = [
         detail: "65C02, 128 KB, 80 columns and MouseText",
         configuration: { machine: "apple2", model: "iie-enhanced" },
         diskFormats: appleDisks,
+        diskOption: "diskImage",
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
@@ -464,6 +467,7 @@ export const machines: readonly Machine[] = [
         detail: "6502, 128 KB and 80 columns",
         configuration: { machine: "apple2", model: "iie" },
         diskFormats: appleDisks,
+        diskOption: "diskImage",
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
@@ -475,6 +479,7 @@ export const machines: readonly Machine[] = [
         detail: "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
         configuration: { machine: "apple2", model: "iiplus" },
         diskFormats: appleDisks,
+        diskOption: "diskImage",
         tapeFormats: [],
         basicDialects: ["applesoft"],
         dos: true,
@@ -486,6 +491,7 @@ export const machines: readonly Machine[] = [
         detail: "6502, Integer BASIC and the original Monitor, 48 KB",
         configuration: { machine: "apple2", model: "ii" },
         diskFormats: appleDisks,
+        diskOption: "diskImage",
         tapeFormats: [],
         basicDialects: ["integer"],
         dos: true,
@@ -656,7 +662,8 @@ export const machines: readonly Machine[] = [
         label: "TRS-80 Model 100",
         detail: "80C85 at 2.4 MHz, a 240x64 LCD and 32 KB",
         configuration: { machine: "trs80-model100", model: "100" },
-        diskFormats: [],
+        diskFormats: ["pdd1", "pdd2"],
+        diskOption: "tpdd",
         tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
@@ -667,7 +674,8 @@ export const machines: readonly Machine[] = [
         label: "Tandy 102",
         detail: "The Model 100 with its revised ROM: 80C85, a 240x64 LCD and 32 KB",
         configuration: { machine: "trs80-model100", model: "102" },
-        diskFormats: [],
+        diskFormats: ["pdd1", "pdd2"],
+        diskOption: "tpdd",
         tapeFormats: ["wav", "ba", "do", "co"],
         basicDialects: ["model100"],
         dos: false,
@@ -719,6 +727,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -744,6 +753,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -767,6 +777,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
+        cartridgeFormats: ["ccc", "rom"],
         dos: false,
         choices: [
             {
@@ -834,7 +845,7 @@ export const machines: readonly Machine[] = [
         label: "Commodore PET 4032",
         detail: "6502, BASIC 4 with its disk commands, 32 KB, the graphics keyboard and a 4040 disk drive",
         configuration: { machine: "pet", model: "pet4032" },
-        diskFormats: ["d64", "g64"],
+        diskFormats: ["d64", "d67", "g64"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
@@ -847,7 +858,7 @@ export const machines: readonly Machine[] = [
         label: "Commodore PET 4032 (business keyboard)",
         detail: "6502, BASIC 4 with its disk commands, 32 KB, the business keyboard and a 4040 disk drive",
         configuration: { machine: "pet", model: "pet4032-business" },
-        diskFormats: ["d64", "g64"],
+        diskFormats: ["d64", "d67", "g64"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
@@ -866,7 +877,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
         basicDialects: ["cbmbasic"],
-        cartridgeFormats: ["a0", "20", "40", "60", "70", "prg", "crt", "bin"],
+        cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
     },
@@ -1088,7 +1099,8 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // or for NTSC with no folder named and none in the cache the SDK's build, and the cartridge's image; typed digits, * and # press the first controller's keypad.
+    // or for NTSC with no folder named and none in the cache the SDK's build; PAL needs its dump. A cartridge starts in
+    // its slot; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
         label: "ColecoVision",
@@ -1125,7 +1137,7 @@ export function machineById(id: string): Machine | undefined {
 
 /**
  * A launch configuration that starts a machine as it is: booting, with the debug host packaged with the extension and
- * the SDK's ROMs unless the environment names dumps.
+ * the SDK's ROMs where available; PAL ColecoVision and the Adam still need dumps.
  */
 export function launchConfiguration(machine: Machine, name = `${machine.label} (Retrocore)`): Record<string, unknown> {
     return { type: "retrocore", request: "launch", name, ...machine.configuration, stopOnEntry: false };

@@ -4,6 +4,10 @@
 
 using Retrocore.Debug.Project;
 using Retrocore.Hosting;
+using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media.Commodore;
+using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -129,6 +133,62 @@ public sealed class MachineFileLaunchTests
         project.Arguments.ContainsKey("diskImage").Should().BeFalse();
         project.Arguments.ContainsKey("stopOnEntry").Should().BeFalse("the project launch stops at the entry as it says");
         project.Overrides.Should().BeEmpty("project and target say what to build, not what the machine is");
+    }
+
+    /// <summary>
+    ///  A machine-file disk run mounts its TPDD image on either host, not a generic disk list: a PDD1 or PDD2 is
+    ///  selected by the file's format, and the SDK ROMs need no fixture.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="model">The disk's drive model.</param>
+    /// <param name="extension">Its image's extension.</param>
+    [TestMethod]
+    [DataRow("trs80-model100", TpddModel.Tpdd1, "pdd1")]
+    [DataRow("trs80-model100", TpddModel.Tpdd2, "pdd2")]
+    [DataRow("tandy102", TpddModel.Tpdd1, "pdd1")]
+    [DataRow("tandy102", TpddModel.Tpdd2, "pdd2")]
+    public void AMachineFileDiskRunMountsItsTpdd(string machine, TpddModel model, string extension)
+    {
+        string image = Path.Join(_folder, $"work.{extension}");
+        File.WriteAllBytes(image, TpddDisk.Create(model).ToImage());
+        MachineFile file = MachineFile.Create("Portable", machine);
+        file.Options = new JsonObject { ["roms"] = "sdk" };
+        file.Run = new MachineRun("disk", image);
+        string path = Write(file, "Portable");
+
+        MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders());
+        ((string?)start.Arguments["tpdd"]).Should().Be(image);
+        start.Arguments.ContainsKey("disks").Should().BeFalse();
+        IDebugTarget target = OffMachine.Build(start.Arguments);
+        Trs80Model100DiskDrive drive = target.Devices.OfType<Trs80Model100DiskDrive>().Single();
+        drive.Connected.Should().BeTrue();
+        drive.Disk?.Model.Should().Be(model);
+        drive.Media?.Label.Should().Be(image);
+        drive.Media?.Format.Should().Be(extension.ToUpperInvariant());
+    }
+
+    /// <summary>
+    ///  The PET 4032's machine-file disk run mounts D67 in its default 4040, which reads D67 though it saves D64.
+    /// </summary>
+    [TestMethod]
+    public void APet4032MachineFileDiskRunMountsD67()
+    {
+        string image = Path.Join(_folder, "work.d67");
+        File.WriteAllBytes(image, new byte[D67Format.Size]);
+        MachineFile file = MachineFile.Create("PET", "pet4032");
+        file.Options = new JsonObject { ["roms"] = "sdk" };
+        file.Run = new MachineRun("disk", image);
+        string path = Write(file, "PET");
+
+        MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders());
+        JsonArray disks = start.Arguments["disks"] as JsonArray ?? throw new AssertFailedException("No disks.");
+        disks.Should().ContainSingle();
+        ((string?)disks[0]).Should().Be(image);
+        IDebugTarget target = OffMachine.Build(start.Arguments);
+        CommodoreFloppyDrive drive = target.Devices.OfType<CommodoreFloppyDrive>().Single(device => device.Id == "disk8-0");
+        drive.Media?.Label.Should().Be(image);
+        drive.Media?.Format.Should().Be("D67");
+        drive.Info.SaveFormats.Should().Equal("g64", "d64");
     }
 
     /// <summary>

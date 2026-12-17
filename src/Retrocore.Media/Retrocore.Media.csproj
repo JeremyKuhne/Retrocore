@@ -11,4 +11,8 @@
     <InternalsVisibleTo Include="Retrocore.Perf" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+  </ItemGroup>
+
 </Project>

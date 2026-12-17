@@ -24,7 +24,7 @@ public class DebugTargetStopTests
         byte[] system = new byte[0x3000];
         system[0] = 0x76;
         Trs80Machine machine = new(new Trs80Configuration(), new Trs80Roms(system, new byte[Trs80Roms.CharacterGeneratorSize]));
-        IDebugTarget target = new Trs80DebugTarget(machine, revision: null);
+        Trs80DebugTarget target = new(machine, revision: null);
 
         target.IsIdle.Should().BeFalse();
         for (int cycle = 0; cycle < 1000; cycle++) { target.StepCycle(); }
@@ -123,7 +123,7 @@ public class DebugTargetStopTests
     {
         Apple1Machine machine = Apple1();
         machine.Bus.Write(0x0000, 0x02);
-        IDebugTarget target = new Apple1DebugTarget(machine);
+        Apple1DebugTarget target = new(machine);
 
         Action step = () =>
         {

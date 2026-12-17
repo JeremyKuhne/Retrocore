@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///   boundaries, so an instruction the Z80 finishes after handing the bus back still counts.
 ///  </para>
 /// </remarks>
-internal sealed class SoftCardDebugTarget : IDebugTarget
+internal sealed class SoftCardDebugTarget : DebugTargetBase
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
@@ -167,19 +167,19 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public string ThreadName { get; }
+    public override string ThreadName { get; }
 
     /// <inheritdoc/>
-    public string Cpu => "Z80";
+    public override string Cpu => "Z80";
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => Z80Isa.InstructionSet;
+    public override InstructionSet InstructionSet => Z80Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle
+    public override ProcessorCycle LastCycle
     {
         get
         {
@@ -192,13 +192,13 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public DebugFrame Frame => Trs80DebugTarget.FrameOf(Card.Processor.Registers);
+    public override DebugFrame Frame => Trs80DebugTarget.FrameOf(Card.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => Card.Processor.Registers.SP;
+    public override int StackPointer => Card.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => Card.Processor.Registers.PC;
         set
@@ -217,10 +217,10 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   T-state.
     ///  </para>
     /// </remarks>
-    public bool IsInstructionBoundary => Card.Processor.IsInstructionBoundary || Card.WaitingAtInstruction;
+    public override bool IsInstructionBoundary => Card.Processor.IsInstructionBoundary || Card.WaitingAtInstruction;
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => Card.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => Card.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -228,7 +228,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   A halted Z80 runs a refresh fetch every four T-states without leaving the instruction after its HALT.
     ///  </para>
     /// </remarks>
-    public bool IsIdle => Card.Processor.IsWaiting;
+    public override bool IsIdle => Card.Processor.IsWaiting;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -236,10 +236,10 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   While the 6502 has the bus, WAIT holds the Z80 at its next access, until the 6502 gives the bus back.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => !Card.OwnsBus && !Card.Running;
+    public override bool IsHeld => !Card.OwnsBus && !Card.Running;
 
     /// <inheritdoc/>
-    public bool InInstruction => !IsInstructionBoundary;
+    public override bool InInstruction => !IsInstructionBoundary;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -248,10 +248,10 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   own are <see cref="TStates"/>.
     ///  </para>
     /// </remarks>
-    public ulong CycleCount => _host.CycleCount;
+    public override ulong CycleCount => _host.CycleCount;
 
     /// <inheritdoc/>
-    public IMachineClock Clock => _host.Clock;
+    public override IMachineClock Clock => _host.Clock;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -259,25 +259,25 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   The host machine's, whose addresses <see cref="KindAt"/> translates the Z80's into.
     ///  </para>
     /// </remarks>
-    public IMemoryInspection MemoryInspection => _host.MemoryInspection;
+    public override IMemoryInspection MemoryInspection => _host.MemoryInspection;
 
     /// <inheritdoc/>
-    public int ClockHertz => _host.ClockHertz;
+    public override int ClockHertz => _host.ClockHertz;
 
     /// <inheritdoc/>
-    public ulong MachineTicks => _host.MachineTicks;
+    public override ulong MachineTicks => _host.MachineTicks;
 
     /// <inheritdoc/>
-    public double MachineHertz => _host.MachineHertz;
+    public override double MachineHertz => _host.MachineHertz;
 
     /// <inheritdoc/>
-    public int CyclesWithin(ulong ticks, int maximum) => _host.CyclesWithin(ticks, maximum);
+    public override int CyclesWithin(ulong ticks, int maximum) => _host.CyclesWithin(ticks, maximum);
 
     /// <inheritdoc/>
-    public bool Accelerated => _host.Accelerated;
+    public override bool Accelerated => _host.Accelerated;
 
     /// <inheritdoc/>
-    public IDebugCallStack CallStack
+    public override IDebugCallStack CallStack
     {
         get
         {
@@ -292,16 +292,16 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   CP/M's transient program area.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x0100;
+    public override int DefaultLoadAddress => 0x0100;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => SoftCardMemoryArea.Z80;
+    public override Enum ProgramArea => SoftCardMemoryArea.Z80;
 
     /// <inheritdoc/>
-    public string ContractModel => "SoftCard";
+    public override string ContractModel => "SoftCard";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
 
     /// <inheritdoc/>
     /// <remarks>
@@ -309,32 +309,32 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   The Apple's zero page, where CP/M passes registers to the 6502.
     ///  </para>
     /// </remarks>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Apple zero page", 0xF000, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Apple zero page", 0xF000, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyList<DebugMemoryBank> Banks => _host.Banks;
+    public override IReadOnlyList<DebugMemoryBank> Banks => _host.Banks;
 
     /// <inheritdoc/>
-    public IDebugTarget Machine => _host;
+    public override IDebugTarget Machine => _host;
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => _host.Screens;
+    public override IReadOnlyList<string> Screens => _host.Screens;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _host.Screen;
         set => _host.Screen = value;
     }
 
     /// <inheritdoc/>
-    public byte Peek(uint address) => Card.Peek((ushort)address);
+    public override byte Peek(uint address) => Card.Peek((ushort)address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(uint address) => SoftCardMemoryArea.Z80;
+    public override Enum ReadArea(uint address) => SoftCardMemoryArea.Z80;
 
     /// <inheritdoc/>
-    public int? PointsTo(IsaRegister register, long value) =>
+    public override int? PointsTo(IsaRegister register, long value) =>
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
@@ -344,7 +344,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   6502 finishes the instruction in which it gave the Z80 the bus, the Z80 waits and fetches nothing.
     ///  </para>
     /// </remarks>
-    public bool StepCycle()
+    public override bool StepCycle()
     {
         ulong before = TStates;
         _host.StepTState();
@@ -364,7 +364,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     internal ProcessorCycle? HostCycle => _host.Stepped ? _host.LastCycle : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address)
+    public override (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -376,22 +376,22 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public void Poke(uint address, byte value) => _host.Poke(Card.Translate((ushort)address), value);
+    public override void Poke(uint address, byte value) => _host.Poke(Card.Translate((ushort)address), value);
 
     /// <inheritdoc/>
-    public bool CanPoke(uint address) => _host.CanPoke(Card.Translate((ushort)address));
+    public override bool CanPoke(uint address) => _host.CanPoke(Card.Translate((ushort)address));
 
     /// <inheritdoc/>
-    public string KindAt(uint address) => _host.KindAt(Card.Translate((ushort)address));
+    public override string KindAt(uint address) => _host.KindAt(Card.Translate((ushort)address));
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _host.CharacterSet;
+    public override Machines.ICharacterSet? CharacterSet => _host.CharacterSet;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || bytes.Length > 0x10000 - address)
         {
@@ -405,64 +405,66 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
     }
 
     /// <inheritdoc/>
-    public bool HasBeam => _host.HasBeam;
+    public override bool HasBeam => _host.HasBeam;
 
     /// <inheritdoc/>
-    public void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.SetBeamBreaks(positions);
+    public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.SetBeamBreaks(positions);
 
     /// <inheritdoc/>
-    public int? CycleBreak() => _host.CycleBreak();
+    public override int? CycleBreak() => _host.CycleBreak();
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware() => _host.Hardware();
+    public override IReadOnlyList<HardwareRow> Hardware() => _host.Hardware();
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running) => _host.DisplayState(running);
+    public override JsonObject DisplayState(bool running) => _host.DisplayState(running);
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo() => _host.RenderVideo();
+    public override ReadOnlySpan<byte> RenderVideo() => _host.RenderVideo();
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => _host.VideoSize;
+    public override (int Width, int Height) VideoSize => _host.VideoSize;
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
-    public JsonObject? TakeAudio() => _host.TakeAudio();
+    public override JsonObject? TakeAudio() => _host.TakeAudio();
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
-    public bool TakeAudio(out PcmBlock block) => _host.TakeAudio(out block);
+    public override bool TakeAudio(out PcmBlock block) => _host.TakeAudio(out block);
 
     /// <inheritdoc/>
-    public bool Key(int code) => _host.Key(code);
+    public override bool Key(int code) => _host.Key(code);
 
     /// <inheritdoc/>
-    public void Reset() => _host.Reset();
+    public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>
-    public bool TakeResetStop() => _host.TakeResetStop();
+    public override bool TakeResetStop() => _host.TakeResetStop();
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Requests;
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Requests;
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => _host.StatusEvents();
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => _host.StatusEvents();
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _host.Devices;
+    public override IReadOnlyList<IDevice> Devices => _host.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args) => _host.DeviceAction(device, action, args);
+    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
+        _host.DeviceAction(device, action, args);
 
     /// <inheritdoc/>
-    public void HardwareAction(string id, string action, JsonObject args) => _host.HardwareAction(id, action, args);
+    public override void HardwareAction(string id, string action, JsonObject args) =>
+        _host.HardwareAction(id, action, args);
 
     /// <inheritdoc/>
-    public JsonObject? Cards() => _host.Cards();
+    public override JsonObject? Cards() => _host.Cards();
 
     /// <inheritdoc/>
-    public IEnumerable<string> RestoreCards(JsonObject cards) => _host.RestoreCards(cards);
+    public override IEnumerable<string> RestoreCards(JsonObject cards) => _host.RestoreCards(cards);
 }

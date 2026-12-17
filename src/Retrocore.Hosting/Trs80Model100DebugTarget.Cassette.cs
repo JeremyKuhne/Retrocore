@@ -24,10 +24,10 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Bus.CassetteDrive.Activity != DeviceActivity.Idle;
+    public override bool Accelerated => FastCassette && _machine.Bus.CassetteDrive.Activity != DeviceActivity.Idle;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)
@@ -69,7 +69,7 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }

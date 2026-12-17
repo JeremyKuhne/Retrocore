@@ -225,10 +225,10 @@ internal sealed partial class Trs80DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
+    public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)

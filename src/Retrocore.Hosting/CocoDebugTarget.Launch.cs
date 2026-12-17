@@ -279,7 +279,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
+    public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)

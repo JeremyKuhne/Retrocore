@@ -33,7 +33,7 @@ public class CocoTimingTests
     public void MachineSecondHasTheSameFieldRate(CocoModel model, bool fast)
     {
         CocoMachine machine = Create(model);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         RecordingAudioTests audio = new();
         machine.Bus.Audio.Sink = audio;
         if (fast) { machine.Bus.Sam.Write(0xFFD9); }
@@ -68,7 +68,7 @@ public class CocoTimingTests
     public void MixedSpeedFieldEndsAtItsMachineTimeBoundary(CocoModel model)
     {
         CocoMachine machine = Create(model);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         CocoGime? gime = machine.Bus.Gime;
         // $105 lines, plus the 1986 GIME's two, are the GIME's 263-line field. The timer is loaded first: enabling a
         // stopped timer's interrupt raises it.
@@ -103,7 +103,7 @@ public class CocoTimingTests
     public void MixedSpeedsAccumulateTimeWithoutChangingCycleCounts(CocoModel model)
     {
         CocoMachine machine = Create(model);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         target.RunCycles(101);
         target.MachineTicks.Should().Be(202);
         machine.Bus.Sam.Write(0xFFD9);
@@ -131,7 +131,7 @@ public class CocoTimingTests
     {
         CocoMachine machine = Create(model);
         machine.Bus.Sam.Write(0xFFD7);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         ulong expected = 0;
         int slow = 0;
         for (int cycle = 0; cycle < 1000; cycle++)
@@ -230,7 +230,7 @@ public class CocoTimingTests
     public void DebugBootUsesMachineTime(bool fast)
     {
         CocoMachine machine = Create(CocoModel.Coco2);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         if (fast) { machine.Bus.Sam.Write(0xFFD9); }
         DebugSession session = Session(target);
 
@@ -255,7 +255,7 @@ public class CocoTimingTests
     [TestMethod]
     public void CycleBudgetsFitTheirMachineTicks()
     {
-        IDebugTarget coco = new CocoDebugTarget(Create(CocoModel.Coco2));
+        CocoDebugTarget coco = new(Create(CocoModel.Coco2));
         coco.CyclesWithin(255, 256).Should().Be(127);
         coco.CyclesWithin(512, 256).Should().Be(255);
         coco.CyclesWithin(10_000, 256).Should().Be(256);
@@ -264,7 +264,7 @@ public class CocoTimingTests
         coco.CycleCount.Should().Be(127);
         coco.MachineTicks.Should().Be(254);
 
-        IDebugTarget bbc = new BbcDebugTarget(new BbcMachine(new BbcRoms(new byte[0x4000], new byte[960])));
+        BbcDebugTarget bbc = new(new BbcMachine(new BbcRoms(new byte[0x4000], new byte[960])));
         bbc.CyclesWithin(255, 256).Should().Be(255);
         bbc.CyclesWithin(0, 256).Should().Be(1);
     }
@@ -276,7 +276,7 @@ public class CocoTimingTests
     public void DebugPacingAndMeasurementUseElapsedMachineTime()
     {
         CocoMachine machine = Create(CocoModel.Coco2);
-        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoDebugTarget target = new(machine);
         DebugSession session = Session(target);
         Invoke(session, "StartMeasuring");
         Set(session, "_measureTime", Stopwatch.GetTimestamp() - Stopwatch.Frequency);

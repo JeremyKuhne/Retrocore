@@ -45,7 +45,7 @@ internal sealed partial class KayproDebugTarget
     private byte[] _gone = [];
 
     /// <inheritdoc/>
-    public BasicDialect? Basic => BasicDialect.Mbasic;
+    public override BasicDialect? Basic => BasicDialect.Mbasic;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -53,7 +53,7 @@ internal sealed partial class KayproDebugTarget
     ///   Only while MBASIC is in memory: CP/M loads it from a disk, and other programs use the same memory.
     ///  </para>
     /// </remarks>
-    public BasicRom? BasicRom => MbasicActive ? _mbasicRom : null;
+    public override BasicRom? BasicRom => MbasicActive ? _mbasicRom : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -61,7 +61,7 @@ internal sealed partial class KayproDebugTarget
     ///   <see cref="BasicRom"/> checks GONE's bytes in RAM, where MBASIC stays while the BIOS banks the ROM in.
     ///  </para>
     /// </remarks>
-    public bool BasicRomInMemory => true;
+    public override bool BasicRomInMemory => true;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -69,7 +69,7 @@ internal sealed partial class KayproDebugTarget
     ///   From RAM, as the BIOS may have the ROM banked over CURLIN.
     ///  </para>
     /// </remarks>
-    public int BasicCurrentLine => Word(MbasicMemory.CURLIN);
+    public override int BasicCurrentLine => Word(MbasicMemory.CURLIN);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -77,7 +77,7 @@ internal sealed partial class KayproDebugTarget
     ///   MBASIC's source, before CP/M has loaded it from the disk.
     ///  </para>
     /// </remarks>
-    public bool HasBasicSource => _mbasicRom is not null;
+    public override bool HasBasicSource => _mbasicRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -85,7 +85,7 @@ internal sealed partial class KayproDebugTarget
     ///   CP/M boots, and the launch's command starts MBASIC from a disk.
     ///  </para>
     /// </remarks>
-    public double BasicBootSeconds => 60;
+    public override double BasicBootSeconds => 60;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -93,19 +93,19 @@ internal sealed partial class KayproDebugTarget
     ///   A key would reach CP/M's command line before MBASIC starts.
     ///  </para>
     /// </remarks>
-    public bool PressesReturnForPrompt => false;
+    public override bool PressesReturnForPrompt => false;
 
     /// <inheritdoc/>
-    public int BasicTextPointer => _machine.Processor.Registers.HL;
+    public override int BasicTextPointer => _machine.Processor.Registers.HL;
 
     /// <inheritdoc/>
-    public int BasicStack => Word(MbasicMemory.SAVSTK);
+    public override int BasicStack => Word(MbasicMemory.SAVSTK);
 
     /// <inheritdoc/>
-    public int BasicLiveStack => _machine.Processor.Registers.SP;
+    public override int BasicLiveStack => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public int BasicForSize => ForEntrySize;
+    public override int BasicForSize => ForEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -113,7 +113,7 @@ internal sealed partial class KayproDebugTarget
     ///   From the stack NEWSTT saved as the statement began, past FOR's and WHILE's entries.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {
@@ -143,7 +143,7 @@ internal sealed partial class KayproDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.E;
         string message = s_errors.TryGetValue(code, out string? text) ? text : "Unprintable error";
@@ -158,7 +158,7 @@ internal sealed partial class KayproDebugTarget
     ///   there.
     ///  </para>
     /// </remarks>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         int saved = MicrosoftSavedText.For(Word, Word(MbasicMemory.TXTTAB), textPointer);
         BasicPoke(MbasicMemory.SAVTXT, (byte)saved);
@@ -177,7 +177,7 @@ internal sealed partial class KayproDebugTarget
     ///   string temporaries are freed; direct mode is marked. The ROM is banked out, as the BIOS leaves it.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         ushort stack = (ushort)(Word(MbasicMemory.TOPMEM) - 2);
         BasicPoke(stack, 0);
@@ -205,7 +205,7 @@ internal sealed partial class KayproDebugTarget
     ///   machine code steps over.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address)
+    public override bool InRom(uint address)
     {
         if (_machine.Bus.Area((ushort)address) == KayproMemoryArea.Rom) { return true; }
         if (!MbasicActive) { return false; }
@@ -260,10 +260,10 @@ internal sealed partial class KayproDebugTarget
     ///   RAM, as MBASIC's variables and program are there even while the BIOS has the ROM banked in.
     ///  </para>
     /// </remarks>
-    public byte BasicPeek(ushort address) => _machine.Bus.PeekRam(address);
+    public override byte BasicPeek(ushort address) => _machine.Bus.PeekRam(address);
 
     /// <inheritdoc/>
-    public void BasicPoke(ushort address, byte value) => _machine.Bus.PokeRam(address, value);
+    public override void BasicPoke(ushort address, byte value) => _machine.Bus.PokeRam(address, value);
 
     private int Word(int address) => BasicPeek((ushort)address) | (BasicPeek((ushort)(address + 1)) << 8);
 }

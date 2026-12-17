@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AtariDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>
 {
     private const byte JsrOpcode = 0x20;
 
@@ -86,7 +86,7 @@ internal sealed partial class AtariDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal AtariMachine Machine => _machine;
+    internal new AtariMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette motor runs.
@@ -111,28 +111,28 @@ internal sealed partial class AtariDebugTarget
     internal bool SdkBasic { get; set; }
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Model == AtariModel.Atari400 ? "400 6502" : "800 6502";
+    public override string ThreadName => _machine.Model == AtariModel.Atari400 ? "400 6502" : "800 6502";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -144,7 +144,7 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -152,7 +152,7 @@ internal sealed partial class AtariDebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -160,13 +160,13 @@ internal sealed partial class AtariDebugTarget
     ///   ANTIC holds the 6502's RDY line from a write to <c>WSYNC</c> to the next scan line's end, up to 114 cycles.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadyStall) != 0;
+    public override bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadyStall) != 0;
 
     /// <inheritdoc/>
-    public ulong MachineTicks => (ulong)_machine.Bus.Cycles;
+    public override ulong MachineTicks => (ulong)_machine.Bus.Cycles;
 
     /// <inheritdoc/>
-    public bool HasOwnMachineClock => true;
+    public override bool HasOwnMachineClock => true;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -174,7 +174,7 @@ internal sealed partial class AtariDebugTarget
     ///   The machine runs as fast as it can while the cassette motor runs, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Cassette.Motor;
+    public override bool Accelerated => FastCassette && _machine.Cassette.Motor;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -183,19 +183,19 @@ internal sealed partial class AtariDebugTarget
     ///   screen on a 48K machine.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x2000;
+    public override int DefaultLoadAddress => 0x2000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => AtariMemoryArea.Ram;
+    public override Enum ProgramArea => AtariMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Atari";
+    public override string ContractModel => "Atari";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -203,7 +203,7 @@ internal sealed partial class AtariDebugTarget
     ///   The cartridge windows are named by what the bus maps there now: a cartridge, RAM, or nothing.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugRegion> Regions =>
+    public override IReadOnlyList<DebugRegion> Regions =>
     [
         new("Zero page", 0x0000, 0x100, "ram"),
         new("Stack", 0x0100, 0x100, "ram"),
@@ -219,10 +219,10 @@ internal sealed partial class AtariDebugTarget
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -230,7 +230,7 @@ internal sealed partial class AtariDebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
@@ -243,7 +243,8 @@ internal sealed partial class AtariDebugTarget
     ///   Only the final CPU step can cross the budget, including any DMA that precedes it.
     ///  </para>
     /// </remarks>
-    public void RunWithinMachineTicks(ulong ticks, int maximum) => Run(Math.Max(1, maximum), Math.Max(1UL, ticks));
+    public override void RunWithinMachineTicks(ulong ticks, int maximum) =>
+        Run(Math.Max(1, maximum), Math.Max(1UL, ticks));
 
     private void Run(int maximum, ulong ticks)
     {
@@ -259,20 +260,20 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is AtariMemoryArea.OperatingSystem
+    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) is AtariMemoryArea.OperatingSystem
         or AtariMemoryArea.FloatingPoint
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > 0x10000)
         {
@@ -295,7 +296,7 @@ internal sealed partial class AtariDebugTarget
     ///   built for its revision, and only while that slot is mapped.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = AtariSdkModules.SdkDirectory(directory);
         if (!File.Exists(Path.Join(sdk, "Os.asm"))) { return; }
@@ -362,13 +363,13 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         string[] rows = _machine.ReadTextScreen();
         return new JsonObject
@@ -378,7 +379,7 @@ internal sealed partial class AtariDebugTarget
             ["columns"] = rows.Length == 0 ? 40 : rows[0].Length,
             ["rows"] = rows.ToJsonArray(),
             ["cycles"] = CycleCount,
-            ["video"] = VideoState(),
+            ["video"] = VideoObject(),
             ["media"] = MediaState(),
             ["sound"] = SoundMode,
             ["screen"] = _screen,
@@ -388,17 +389,17 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -406,10 +407,10 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Width, _machine.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Width, _machine.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         bool pal = _machine.Bus.Standard == AtariVideoStandard.Pal;
         return
@@ -513,7 +514,7 @@ internal sealed partial class AtariDebugTarget
         _ => new("Nothing mapped here", start, length, "none")
     };
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Width,
         ["height"] = _machine.Height,
@@ -525,7 +526,7 @@ internal sealed partial class AtariDebugTarget
     {
         _machine.Render(_pixels, scanned);
         DebugScreens.Show(_pixels, _screen);
-        JsonObject frame = VideoState();
+        JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;
     }

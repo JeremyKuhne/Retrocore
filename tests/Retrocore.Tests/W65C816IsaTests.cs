@@ -408,13 +408,6 @@ public class W65C816IsaTests
             .Should().Equal(("AL", "A", 0, 8), ("B", "A", 8, 8), ("C", "A", 0, 16));
     }
 
-    /// <summary>
-    ///  The descriptor is not selectable through the default toolchain catalog.
-    /// </summary>
-    [TestMethod]
-    public void DescriptorIsNotInTheDefaultCpuCatalog() =>
-        CpuCatalog.InstructionSets.Should().NotContainKey(W65C816Isa.Name);
-
     private static (string Form, int Length) Expected(int opcode, string mode, bool narrowM, bool narrowX) => mode switch
     {
         "i" => ("Implied", 1),

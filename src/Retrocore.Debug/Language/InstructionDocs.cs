@@ -94,6 +94,7 @@ internal static partial class InstructionDocs
     };
 
     private static readonly Dictionary<ProcessorVariant, Dictionary<string, List<(AddressMode Mode, byte Code)>>> s_encodings = [];
+    private static readonly InstructionSet s_w65c816 = CpuCatalog.Get("W65C816");
 
     /// <summary>
     ///  Gets every documented mnemonic.
@@ -116,7 +117,8 @@ internal static partial class InstructionDocs
             || s_m6809.ContainsKey(name)
             || s_i8080.ContainsKey(name)
             || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
-            || M6800Isa.M6801InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
+            || M6800Isa.M6801InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic
+            || s_w65c816.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
 
     /// <summary>
     ///  Gets an instruction's description, or null when the name is not a mnemonic.
@@ -132,8 +134,7 @@ internal static partial class InstructionDocs
     /// <param name="mnemonic">The mnemonic, such as LDA, BBR3 or LDIR.</param>
     /// <param name="set">The CPU's instruction set, whose encodings to list.</param>
     /// <returns>
-    ///  Markdown text; null for a macro-only CPU, such as <c>Pcode</c>, whose macros say what they are, and for a
-    ///  CPU whose opcodes are bit patterns, such as the 68000, whose mnemonics have no documentation yet.
+    ///  Markdown text, or null for a CPU without mnemonic documentation, such as Pcode, the 68000 or the W65C816.
     /// </returns>
     internal static string? Describe(string mnemonic, InstructionSet set) => set switch
     {
@@ -142,7 +143,8 @@ internal static partial class InstructionDocs
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6800Isa.Description) => DescribeM6800(mnemonic, set),
-        _ => DescribeM6502(mnemonic, M6502Isa.VariantOf(set))
+        _ when ReferenceEquals(set.Description, M6502Isa.Description) => DescribeM6502(mnemonic, M6502Isa.VariantOf(set)),
+        _ => null
     };
 
     /// <summary>
@@ -160,12 +162,20 @@ internal static partial class InstructionDocs
             return m6800Summary is null ? null : (m6800Summary, MnemonicFlags(mnemonic, set));
         }
 
-        Dictionary<string, string> docs = s_docs;
+        Dictionary<string, string> docs;
         string key = mnemonic;
         if (ReferenceEquals(set.Description, Z80Isa.Description)) { docs = s_z80; }
         else if (ReferenceEquals(set.Description, M6809Isa.Description)) { docs = s_m6809; }
         else if (ReferenceEquals(set.Description, I8080Isa.Description)) { docs = s_i8080; }
-        else if (mnemonic.Length == 4 && char.IsAsciiDigit(mnemonic[3])) { key = mnemonic[..3]; }
+        else if (ReferenceEquals(set.Description, M6502Isa.Description))
+        {
+            docs = s_docs;
+            if (mnemonic.Length == 4 && char.IsAsciiDigit(mnemonic[3])) { key = mnemonic[..3]; }
+        }
+        else
+        {
+            return null;
+        }
 
         return docs.TryGetValue(key, out string? summary) ? (summary, MnemonicFlags(mnemonic, set)) : null;
     }
@@ -353,17 +363,14 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> MnemonicsFor(InstructionSet set) => set switch
     {
         { IsMacroOnly: true } => [],
-        { HasOpcodePatterns: true } => Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),
-        _ when ReferenceEquals(set.Description, Z80Isa.Description)
-            || ReferenceEquals(set.Description, I8080Isa.Description) =>
-            Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),
+        _ when ReferenceEquals(set.Description, M6502Isa.Description) => MnemonicsFor(M6502Isa.VariantOf(set)),
         _ when ReferenceEquals(set.Description, M6800Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
             .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO"]),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
             .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO", "LBHS", "LBLO"]),
-        _ => MnemonicsFor(M6502Isa.VariantOf(set))
+        _ => Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName)
     };
 
     private static List<(AddressMode Mode, byte Code)> Encodings(ProcessorVariant variant, string mnemonic) =>

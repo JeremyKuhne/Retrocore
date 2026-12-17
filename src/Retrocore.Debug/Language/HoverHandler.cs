@@ -104,7 +104,8 @@ internal sealed class HoverHandler
 
         // An 8-bit CPU's .w suffix forces absolute or extended addressing; the instruction is the same. A 68000
         // mnemonic's size suffix is part of its name.
-        InstructionSet lineSet = SourceText.InstructionSetOf(lines, line);
+        bool current = analysis is not null && _workspace.IsCurrent(analysis, path);
+        InstructionSet lineSet = SourceText.InstructionSetOf(lines, line, path, current ? analysis : null);
         string mnemonic = !lineSet.HasOpcodePatterns && word.Word.EndsWith(".w", StringComparison.OrdinalIgnoreCase)
             ? word.Word[..^2]
             : word.Word;
@@ -114,7 +115,7 @@ internal sealed class HoverHandler
         // CPU, so only the current one describes it. The lines were read before this check, and an edit records its
         // text and schedules its assembly at once, so open text newer than the analysis always fails it.
         string? instance = null;
-        if (operation && !expanded && analysis is not null && _workspace.IsCurrent(analysis, path))
+        if (operation && !expanded && current && analysis is not null)
         {
             instance = InstructionInstance.Describe(
                 analysis, TargetName(analysis.Root), () => OtherBuilds(analysis, path, line), path, line, mnemonic, lines[line]);

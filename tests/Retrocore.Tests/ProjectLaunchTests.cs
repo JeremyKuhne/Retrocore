@@ -135,6 +135,40 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A name known to assembly does not make the W65C816 available to a launch or turn a high load into low RAM.
+    /// </summary>
+    [TestMethod]
+    public void StandaloneLaunchRejectsW65C816SourcesAndHighRawLoads()
+    {
+        string source = Write("main.s", ".cpu W65C816\n    jml $128000");
+        JsonObject launch = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iiplus",
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["bootSeconds"] = 0,
+            ["source"] = source
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", launch).Should().Contain(".cpu W65C816").And.Contain("this machine lacks");
+
+        launch.Remove("source");
+        string binary = Path.Join(_folder, "main.bin");
+        File.WriteAllBytes(binary, [0x5C, 0x00, 0x80, 0x12]);
+        launch["program"] = binary;
+        launch["loadAddress"] = 0x128000;
+        client.Fails("launch", launch).Should().Contain("$128000").And.Contain("outside the CPU's addresses");
+        launch["loadAddress"] = 0xFFFE;
+        client.Fails("launch", launch).Should().Contain("$10001").And.Contain("outside the CPU's addresses");
+
+        launch["dos"] = "3.3";
+        client.Fails("launch", launch).Should().Contain("linear 16-bit address range");
+    }
+
+    /// <summary>
     ///  An 8080 source runs on the Z80 SoftCard, including addresses translated into the Apple's main RAM.
     /// </summary>
     [TestMethod]

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Documentation;
+using Retrocore.Isa;
 
 namespace Retrocore.Debug.Language;
 
@@ -37,6 +38,22 @@ internal static class SourceText
         }
 
         return M6502Isa.Get(ProcessorVariant.Mos6502);
+    }
+
+    /// <summary>
+    ///  Gets the CPU to use for language help, honoring a banked CPU switch across includes or preprocessing.
+    /// </summary>
+    /// <param name="lines">The file's lines.</param>
+    /// <param name="line">The zero-based line.</param>
+    /// <param name="path">The file's path.</param>
+    /// <param name="current">The current analysis, if available.</param>
+    /// <returns>The CPU's instruction set.</returns>
+    internal static InstructionSet InstructionSetOf(string[] lines, int line, string path, SourceAnalysis? current)
+    {
+        InstructionSet written = InstructionSetOf(lines, line);
+        InstructionSet? parsed = current?.InstructionSetAt(path, line, out _);
+        return parsed is not null && (parsed.PcWrapBits < parsed.AddressBits || written.PcWrapBits < written.AddressBits)
+            ? parsed : written;
     }
 
     /// <summary>

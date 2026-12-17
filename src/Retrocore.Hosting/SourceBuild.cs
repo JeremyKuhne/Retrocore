@@ -35,10 +35,19 @@ internal static class SourceBuild
         IReadOnlyList<string>? supportedCpus = null)
     {
         string path = Path.GetFullPath(source);
-        // The image reaches to the top of the starting CPU's addresses: 64K, or the 68000's 16 MB.
-        long top = CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set) ? set.AddressMask + 1L : 0x10000;
-        AssemblyOptions options = new(cpu, origin, (int)(top - origin))
+        CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set);
+        int top = (int)(set?.AddressMask + 1L ?? 0x10000);
+        if (origin < 0 || origin >= top)
         {
+            throw new InvalidDataException($"The load origin ${origin:X} is outside the starting CPU {cpu}'s addresses ($0-${top - 1:X}).");
+        }
+
+        int bankSize = AssemblyAddressRange.BankSize(set);
+        // Unused padding in a partial program bank would itself wrap. Lay out up to a bank, then check the
+        // occupied load ranges; do not make a short linear program nonlinear by padding its default section.
+        AssemblyOptions options = new(cpu, origin, AssemblyAddressRange.Capacity(origin, top, bankSize), allowPcWrap: bankSize != 0)
+        {
+            TrimDefaultSection = bankSize != 0,
             Dialect = dialect ?? AssemblyDialect.Native,
             SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
             SdkPaths = [SdkModules.SdkDirectory],
@@ -132,6 +141,14 @@ internal static class SourceBuild
         result.Sections.Where(section => section.Bytes.Length != 0);
 
     /// <summary>
+    ///  Finds the banked instruction set in emitted code or data, including one selected in the source.
+    /// </summary>
+    /// <param name="result">The assembly output.</param>
+    /// <returns>The banked set, or null for flat output.</returns>
+    internal static InstructionSet? BankedSet(AssemblyResult result) => result.SourceMap
+        .FirstOrDefault(entry => entry.Size != 0 && AssemblyAddressRange.BankSize(entry.InstructionSet) != 0)?.InstructionSet;
+
+    /// <summary>
     ///  Gets each emitted load range, without the unused rest of a native image.
     /// </summary>
     /// <param name="result">The assembly output.</param>
@@ -171,8 +188,15 @@ internal static class SourceBuild
             throw new InvalidDataException("Raw output cannot describe nonlinear load addresses.");
         }
 
-        if (result.Files.Count == 1) { return result.Files.Values.Single(); }
+        InstructionSet? banked = BankedSet(result);
+        if (banked is null && result.Files.Count == 1) { return result.Files.Values.Single(); }
+
         AssemblySection[] sections = [.. Loadable(result)];
+        if (banked is not null && (result.Files.Count != 0 || sections.Length != 1))
+        {
+            throw new InvalidDataException($"Raw output for banked {banked.Name} requires one linear native section, not a linker or Merlin file.");
+        }
+
         return sections.Length == 1
             ? sections[0].Bytes
             : throw new InvalidDataException("The output has several sections; a linker configuration must place them in one file.");

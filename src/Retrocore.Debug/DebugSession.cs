@@ -994,13 +994,18 @@ internal sealed partial class DebugSession
         if (parts.Count == 0) { throw new ArgumentException("The program is empty."); }
 
         int start = parts.Min(part => part.Address);
-        int end = parts.Max(part => part.Address + part.Bytes.Length);
+        long end = parts.Max(part => part.Address + (long)part.Bytes.Length);
+        if (start is < 0 or > ushort.MaxValue || end > ushort.MaxValue + 1L)
+        {
+            throw new ArgumentException("The DOS program must fit in a linear 16-bit address range.");
+        }
+
         if (entry is { } given && given != start)
         {
             throw new ArgumentException("With dos, the program starts at its first address, where BRUN runs it.");
         }
 
-        byte[] image = new byte[end - start];
+        byte[] image = new byte[(int)(end - start)];
         foreach ((int address, ReadOnlyMemory<byte> bytes) in parts)
         {
             bytes.Span.CopyTo(image.AsSpan(address - start));
@@ -1378,7 +1383,10 @@ internal sealed partial class DebugSession
             }
             else
             {
-                Target.Load(address, File.ReadAllBytes(program));
+                byte[] image = File.ReadAllBytes(program);
+                _ = CheckedAddress(address);
+                if (image.Length != 0) { _ = CheckedAddress(address + (long)image.Length - 1); }
+                Target.Load(address, image);
                 Target.ProgramCounter = CheckedAddress(args.Int("entryAddress") ?? address);
             }
         }

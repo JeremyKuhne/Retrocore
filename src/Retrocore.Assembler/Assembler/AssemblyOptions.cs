@@ -113,6 +113,11 @@ public sealed class AssemblyOptions
     public int ImageSize { get; }
 
     /// <summary>
+    ///  Gets whether the default section ends at its last emitted byte rather than filling its capacity.
+    /// </summary>
+    internal bool TrimDefaultSection { get; init; }
+
+    /// <summary>
     ///  Gets the default address-width policy. Native sources shrink unless explicitly overridden.
     /// </summary>
     public AssemblyWidthPolicy WidthPolicy

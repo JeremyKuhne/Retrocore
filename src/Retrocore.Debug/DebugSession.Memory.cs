@@ -136,7 +136,19 @@ internal sealed partial class DebugSession
     private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank)
     {
         long address = MemoryReference(Required(args, "memoryReference"), out bank);
+        RequireLinearDebugSpace(bank);
         return CheckedAddress(address, bank) & ~(long)(ViewSize - 1);
+    }
+
+    // The window and its instruction/data marks use linear offsets. A bank-local PC could map a readable run's
+    // decoded bytes or references elsewhere, before the run or in a different window.
+    private void RequireLinearDebugSpace(DebugMemoryBank? bank)
+    {
+        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        if (set.PcWrapBits < set.AddressBits)
+        {
+            throw new NotSupportedException($"Linear debugger windows do not support banked {set.Name} address spaces.");
+        }
     }
 
     // The reference that names an address, in a bank or as the CPU maps it.

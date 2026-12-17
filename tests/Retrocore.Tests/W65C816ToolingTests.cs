@@ -1,0 +1,256 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using System.Diagnostics;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The fixed-width W65C816 toolchain as invoked on the command line.
+/// </summary>
+[TestClass]
+public sealed class W65C816ToolingTests
+{
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
+    private string _folder = "";
+
+    /// <summary>
+    ///  Gives each subprocess test its own files.
+    /// </summary>
+    [TestInitialize]
+    public void Initialize() => _folder = Directory.CreateTempSubdirectory("retrocore-816-cli-").FullName;
+
+    /// <summary>
+    ///  Removes the subprocess inputs and outputs.
+    /// </summary>
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_folder, recursive: true);
+
+    /// <summary>
+    ///  A named CPU assembles above 64 KiB, exports a native CPU header, and reproduces all bytes, including an
+    ///  immediate whose width cannot be decoded. The CLI still needs the starting CPU for the supplied origin.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task LinearBankRoundTripsThroughCommands()
+    {
+        File.WriteAllText(Path.Join(_folder, "input.asm"), """
+            .cpu W65C816
+            .org $128000
+                lda l:$123456
+                bra Next
+            Next:
+                sep #$20
+                .byte $A9, $EA, $DB
+            """);
+
+        byte[] expected = [0xAF, 0x56, 0x34, 0x12, 0x80, 0x00, 0xE2, 0x20, 0xA9, 0xEA, 0xDB];
+        var assemble = await Run("--assemble", "input.asm", "input.bin", "--cpu", "w65c816", "--origin", "$128000");
+        assemble.Code.Should().Be(0, assemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "input.bin")).Should().Equal(expected);
+        File.ReadAllText(Path.Join(_folder, "input.dbg")).Should().Contain("0x128000");
+
+        var export = await Run("--disassemble", "input.bin", "export.asm", "--cpu", "W65C816", "--origin", "$128000");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        string source = File.ReadAllText(Path.Join(_folder, "export.asm"));
+        source.Should().Contain(".cpu W65C816").And.Contain(".org $128000")
+            .And.Contain("BRA L_128006").And.Contain(".byte $A9, $EA, $DB").And.NotContain("STP");
+
+        var defaultCpu = await Run("--assemble", "export.asm", "rejected.bin", "--origin", "$128000");
+        defaultCpu.Code.Should().Be(1);
+        defaultCpu.Error.Should().Contain("Mos6502").And.Contain("$128000");
+        NoOutput("rejected");
+
+        var reassemble = await Run("--assemble", "export.asm", "export.bin", "--cpu", "W65C816", "--origin", "$128000");
+        reassemble.Code.Should().Be(0, reassemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "export.bin")).Should().Equal(expected);
+    }
+
+    /// <summary>
+    ///  The CLI checks a wrapped export's bytes using mapped layout, but cannot write them as a linear binary.
+    /// </summary>
+    /// <param name="origin">The last address in the selected bank.</param>
+    /// <param name="dataAddress">The corresponding wrapped address inside that bank.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("$12FFFF", "$120000")]
+    [DataRow("$FFFFFF", "$FF0000")]
+    public async Task WrappedImageExportsButCannotBecomeRawOutput(string origin, string dataAddress)
+    {
+        File.WriteAllBytes(Path.Join(_folder, "wrapped.bin"), [0xEA, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), $$"""{"data":[{"start":"{{dataAddress}}","length":1}]}""");
+        var export = await Run("--disassemble", "wrapped.bin", "wrapped.asm", "--cpu", "W65C816", "--origin", origin, "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.").And.Contain($"{dataAddress}-{dataAddress}");
+        File.ReadAllText(Path.Join(_folder, "wrapped.asm")).Should().Contain("NOP").And.Contain(".byte $DB").And.NotContain("STP");
+
+        var reassemble = await Run("--assemble", "wrapped.asm", "rejected.bin", "--cpu", "W65C816", "--origin", origin);
+        reassemble.Code.Should().Be(1);
+        reassemble.Error.Should().Contain("nonlinear load addresses");
+        NoOutput("rejected");
+    }
+
+    /// <summary>
+    ///  A code hint at the wrap can pin a branch without publishing a mnemonic that assembly could not place there.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task CodeHintClaimsInstructionThatWrapsInTheTopBank()
+    {
+        File.WriteAllBytes(Path.Join(_folder, "wrap.bin"), [0x80, 0x00, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), """{"entries":["$FFFFFF"]}""");
+        var export = await Run("--disassemble", "wrap.bin", "wrap.asm", "--cpu", "W65C816", "--origin", "$FFFFFF", "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        File.ReadAllText(Path.Join(_folder, "wrap.asm")).Should().Contain(".byte $80").And.Contain("L_FF0001:").And.Contain("STP");
+    }
+
+    /// <summary>
+    ///  An explicit linear origin gap keeps its load addresses even at a bank boundary.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task RawOutputCanCrossBanksWithAnExplicitLinearOrigin()
+    {
+        File.WriteAllText(Path.Join(_folder, "cross.asm"), ".org $130000\n    nop\n");
+        var assemble = await Run("--assemble", "cross.asm", "cross.bin", "--cpu", "W65C816", "--origin", "$12FFFF");
+        assemble.Code.Should().Be(0, assemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "cross.bin")).Should().Equal(0x00, 0xEA);
+    }
+
+    /// <summary>
+    ///  The raw command does not concatenate physically separate bank ranges as though they were one load.
+    /// </summary>
+    /// <param name="linked">Whether a linker configuration places the sections in the output file.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public async Task DisjointSectionsHaveNoRawLoad(bool linked)
+    {
+        string section = linked ? ".section Tail" : ".section Tail, $138000, 1";
+        File.WriteAllText(Path.Join(_folder, "split.asm"), $"    nop\n{section}\n    stp\n");
+        string[] args = ["--assemble", "split.asm", "split.bin", "--cpu", "W65C816", "--origin", "$128000"];
+        if (linked)
+        {
+            File.WriteAllText(Path.Join(_folder, "link.cfg"), """
+                MEMORY {
+                    Bank1: start = $128000, size = 1, file = %O;
+                    Bank2: start = $138000, size = 1, file = %O;
+                }
+                SEGMENTS { CODE: load = Bank1, type = ro; Tail: load = Bank2, type = ro; }
+                """);
+
+            args = [.. args, "--config", "link.cfg"];
+        }
+
+        var assemble = await Run(args);
+        assemble.Code.Should().Be(1);
+        assemble.Error.Should().Contain("one linear native section");
+        NoOutput("split");
+    }
+
+    /// <summary>
+    ///  The CLI refuses an input bigger than the program bank instead of wrapping onto bytes it has already read.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task OversizeImageHasNoSingleBankExport()
+    {
+        File.WriteAllBytes(Path.Join(_folder, "oversize.bin"), new byte[0x10001]);
+        var export = await Run("--disassemble", "oversize.bin", "oversize.asm", "--cpu", "W65C816", "--origin", "$128000");
+        export.Code.Should().Be(1);
+        export.Error.Should().Contain("one W65C816 program bank (65536 bytes)");
+        File.Exists(Path.Join(_folder, "oversize.asm")).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  An immediate whose width requires M or X diagnoses even after a status instruction.
+    /// </summary>
+    /// <param name="mnemonic">An operation with a state-dependent immediate.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("lda")]
+    [DataRow("ldx")]
+    public async Task UnknownWidthDoesNotWriteOutput(string mnemonic)
+    {
+        File.WriteAllText(Path.Join(_folder, "mode.asm"), $"    sep #$30\n    {mnemonic} #$12\n");
+        var assemble = await Run("--assemble", "mode.asm", "mode.bin", "--cpu", "W65C816", "--origin", "$128000");
+        assemble.Code.Should().Be(1);
+        assemble.Error.Should().Contain("M/X CPU mode");
+        NoOutput("mode");
+    }
+
+    /// <summary>
+    ///  The Pascal code-file consumer is not a W65C816 output format.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task PascalCodeFileRefusesBankedSource()
+    {
+        File.WriteAllText(Path.Join(_folder, "pascal.asm"), ".cpu W65C816\n    nop\n");
+        var assemble = await Run("--pascal", "assemble", "pascal.asm", "pascal.code");
+        assemble.Code.Should().Be(1);
+        assemble.Error.Should().Contain("banked W65C816");
+        File.Exists(Path.Join(_folder, "pascal.code")).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Existing flat CPUs still use their own address limits and default padding.
+    /// </summary>
+    /// <param name="cpu">The CPU's command-line name.</param>
+    /// <param name="origin">A load origin near the top of its address space.</param>
+    /// <param name="source">Its instruction.</param>
+    /// <param name="hex">The instruction and expected padding bytes.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("Mos6502", "$FFFD", "nop", "EA0000")]
+    [DataRow("Z80", "$FFFD", "ret", "C90000")]
+    [DataRow("M68000", "$FFFFFC", "nop", "4E710000")]
+    public async Task FlatRawOutputKeepsItsPadding(string cpu, string origin, string source, string hex)
+    {
+        File.WriteAllText(Path.Join(_folder, "flat.asm"), source);
+        var assemble = await Run("--assemble", "flat.asm", "flat.bin", "--cpu", cpu, "--origin", origin);
+        assemble.Code.Should().Be(0, assemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "flat.bin")).Should().Equal(Convert.FromHexString(hex));
+    }
+
+    private void NoOutput(string stem)
+    {
+        File.Exists(Path.Join(_folder, stem + ".bin")).Should().BeFalse();
+        File.Exists(Path.Join(_folder, stem + ".dbg")).Should().BeFalse();
+    }
+
+    private async Task<(int Code, string Output, string Error)> Run(params string[] args)
+    {
+        ProcessStartInfo start = new("dotnet")
+        {
+            ArgumentList = { typeof(DisassembleCommand).Assembly.Location },
+            WorkingDirectory = _folder,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        foreach (string arg in args) { start.ArgumentList.Add(arg); }
+        using Process host = Process.Start(start) ?? throw new AssertFailedException("Could not start the Retrocore host.");
+        Task<string> output = host.StandardOutput.ReadToEndAsync();
+        Task<string> error = host.StandardError.ReadToEndAsync();
+        try
+        {
+            await host.WaitForExitAsync().WaitAsync(s_timeout);
+            return (host.ExitCode, await output, await error);
+        }
+        finally
+        {
+            if (!host.HasExited)
+            {
+                host.Kill();
+                await host.WaitForExitAsync().WaitAsync(s_timeout);
+            }
+        }
+    }
+}

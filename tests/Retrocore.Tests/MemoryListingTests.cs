@@ -6,8 +6,13 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Cpu.Z80;
 using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Machines.Apple2;
+using System.Reflection;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -17,6 +22,59 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class MemoryListingTests
 {
+    /// <summary>
+    ///  The actual inspector request refuses a banked PC set before reading the bank's seam or interpreting pins in
+    ///  a linear window. Other sets can still inspect the same storage.
+    /// </summary>
+    [TestMethod]
+    public void InspectorRejectsBankedInstructionSet()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iiplus",
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["bootSeconds"] = 0
+        });
+
+        var target = (IDebugTarget)(typeof(DebugSession).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(client.Session) ?? throw new AssertFailedException("No launch target."));
+
+        int reads = 0;
+        byte? Peek(ushort address)
+        {
+            reads++;
+            return address switch { 0xFFFE => 0x80, 0xFFFF => 0x00, _ => null };
+        }
+
+        DebugMemoryBank bank = new("probe", "Synthetic PC seam", [Apple2MemoryArea.MainRam], [(0xFFFE, 2)],
+            Peek, Poke: null, InstructionSet: W65C816Isa.Set);
+
+        var banks = (List<DebugMemoryBank>)target.Banks;
+        banks.Add(bank);
+        JsonObject request = new()
+        {
+            ["memoryReference"] = "probe:0xFFFE",
+            ["address"] = 0xFFFE,
+            ["starts"] = new JsonArray(0xFFFE)
+        };
+
+        client.Fails("retro/memory/inspect", request).Should().Contain("banked W65C816");
+        client.Fails("disassemble", new JsonObject
+        {
+            ["memoryReference"] = "probe:0xFFFE",
+            ["instructionCount"] = 1
+        }).Should().Contain("banked W65C816");
+
+        reads.Should().Be(0);
+
+        banks[^1] = bank with { InstructionSet = M6502Isa.Get(ProcessorVariant.Wdc65C02) };
+        client.Request("retro/memory/inspect", (JsonObject)request.DeepClone()).Object("instruction").String("text").Should().StartWith("BRA");
+    }
+
     /// <summary>
     ///  A 6809 direct-page operand is an offset in DP's page: with DP at $12, <c>LDA $34</c> accesses $1234, which
     ///  its label names in place of the $34 the text shows; with the page unknown it names nothing.

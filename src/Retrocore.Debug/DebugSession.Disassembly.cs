@@ -29,6 +29,7 @@ internal sealed partial class DebugSession
     {
         string reference = Required(args, "memoryReference");
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Int("offset") ?? 0);
+        RequireLinearDebugSpace(bank);
 
         // A bank disassembles as if it were mapped, with the lines and labels of the modules whose code is there.
         IDebugMemory memory = bank is null ? Target : new BankMemory(bank);

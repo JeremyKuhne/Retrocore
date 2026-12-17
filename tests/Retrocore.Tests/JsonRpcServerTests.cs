@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Hosting;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -111,6 +112,117 @@ public sealed class JsonRpcServerTests
             Request(1, "echo", parameters: null));
 
         messages.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The actual stdio server completes W65C816 instructions and uses assembled bytes, not 6502 help, in hover.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task W65C816StdioCompletesAndHoversInItsOwnCpu()
+    {
+        ProcessStartInfo start = new("dotnet")
+        {
+            ArgumentList = { typeof(LanguageHost).Assembly.Location, "--language-server" },
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        TimeSpan timeout = TimeSpan.FromSeconds(30);
+        using Process host = Process.Start(start) ?? throw new AssertFailedException("Could not start the language server.");
+        Stream input = host.StandardInput.BaseStream;
+        Task<string> errors = host.StandardError.ReadToEndAsync();
+        MessageFraming wire = new(host.StandardOutput.BaseStream, Stream.Null);
+        try
+        {
+            Send(Request(1, "initialize", new JsonObject { ["capabilities"] = new JsonObject() }));
+            (await Read(message => message.Int("id") == 1)).Object("result").Object("capabilities")
+                .Bool("hoverProvider").Should().BeTrue();
+
+            Send(Notification("initialized", []));
+
+            string path = Path.Join(AppContext.BaseDirectory, $"W65C816Stdio-{Guid.NewGuid():N}.asm");
+            string uri = DocumentUri.FromFileSystemPath(path).Text;
+            Send(Notification("textDocument/didOpen", new JsonObject
+            {
+                ["textDocument"] = new JsonObject
+                {
+                    ["uri"] = uri,
+                    ["languageId"] = LanguageHost.LanguageId,
+                    ["version"] = 1,
+                    ["text"] = ".cpu W65C816\n.section Program, $128000, 8, 0, 1\n.if 0\n.cpu Mos6502\n.endif\n    lda l:$123456\n    jml $128000"
+                }
+            }));
+
+            JsonObject? published = (await Read(message => message.String("method") == "textDocument/publishDiagnostics")).Object("params");
+            published.String("uri").Should().Be(uri);
+            published.Array("diagnostics").Should().BeEmpty();
+
+            Send(Request(2, "textDocument/completion", Position(6, 4)));
+            JsonArray completions = (await Reply(2)).Array("result") ?? [];
+            completions.Select(item => item.String("label")).Should().Contain(["jml", "sep", ".cpu"]).And.NotContain("lax");
+
+            Send(Request(3, "textDocument/hover", Position(5, 5)));
+            string? hover = (await Reply(3)).Object("result").Object("contents").String("value");
+            hover.Should().Be("`$128000`: `AF 56 34 12` (4 bytes)");
+
+            JsonObject modes = new()
+            {
+                ["cpu"] = "W65C816",
+                ["mnemonic"] = "LDA"
+            };
+
+            Send(Request(4, "retrocore/instructionModes", modes));
+            (await Reply(4)).Object("result").String("markdown").Should().BeNull();
+
+            Send(Request(5, "shutdown", parameters: null));
+            _ = await Reply(5);
+            Send(Notification("exit", parameters: null));
+            await host.WaitForExitAsync().WaitAsync(timeout);
+            host.ExitCode.Should().Be(0);
+            (await errors).Should().BeEmpty();
+
+            JsonObject Position(int line, int character) => new()
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
+            };
+        }
+        finally
+        {
+            if (!host.HasExited)
+            {
+                host.Kill();
+                await host.WaitForExitAsync().WaitAsync(timeout);
+            }
+        }
+
+        void Send(byte[] message)
+        {
+            input.Write(message);
+            input.Flush();
+        }
+
+        async Task<JsonObject> Reply(int id)
+        {
+            JsonObject response = await Read(message => message.Int("id") == id);
+            response["error"].Should().BeNull();
+            response.ContainsKey("result").Should().BeTrue();
+            return response;
+        }
+
+        Task<JsonObject> Read(Func<JsonObject, bool> matches) => Task.Run(() =>
+        {
+            while (wire.Read() is { } message)
+            {
+                if (matches(message)) { return message; }
+            }
+
+            throw new AssertFailedException("The language server closed stdout before replying.");
+        }).WaitAsync(timeout);
     }
 
     private static async Task<List<JsonObject>> Serve(Action<JsonRpcServer> register, params byte[][] messages)

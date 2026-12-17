@@ -325,17 +325,8 @@ internal static partial class AssemblyCompiler
             ref LayoutStatement statement = ref statements[index];
             if (statement.Kind == LayoutOperation.Instruction)
             {
-                ReadOnlySpan<char> mnemonic = project.Statements[statement.Line].OperationMemory.Span;
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
-
-                // A bit-pattern set's sizes are mnemonics of their own, as the 68000's MOVE.W and BRA.W.
-                if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase) && !selected.HasOpcodePatterns)
-                {
-                    statement.ForcesAbsolute = true;
-                    mnemonic = mnemonic[..^2];
-                }
-
-                statement.Mnemonic = selected.GetMnemonic(mnemonic);
+                ResolveInstructionMnemonic(selected, project.Statements[statement.Line].OperationMemory.Span, ref statement);
                 ClassifyOperand(selected, matchers?[statement.CpuIndex] ?? matcher, ref statement);
                 shrinkBudget += ShrinkBytes(in statement, selected);
             }
@@ -1303,11 +1294,11 @@ internal static partial class AssemblyCompiler
     /// <param name="form">The operand form.</param>
     /// <returns>Whether native syntax can encode the form.</returns>
     internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form) =>
-        SupportsNativeForm(codes, form, assembling: false);
+        SupportsNativeForm(codes, form, assembling: IsBanked(codes));
 
     private static bool SupportsNativeForm(InstructionSet codes, OperandForm form, bool assembling)
     {
-        // Export keeps the conservative fallback until it can preserve banks and operand widths.
+        // Flat export retains its conservative field support; banked export verifies the emitted bytes.
         if ((form.IsBankQualified && !(assembling && IsBanked(codes))) || (form.ReverseFields && !assembling))
         {
             return false;

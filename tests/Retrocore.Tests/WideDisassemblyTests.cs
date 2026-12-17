@@ -101,18 +101,18 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A linear image can end at a program-bank boundary, but analysis cannot trace through it.
+    ///  File order follows the PC window, while a flat set continues linearly across a 16-bit boundary.
     /// </summary>
     /// <param name="origin">The start of the two-byte image.</param>
     /// <param name="pcBits">The width of sequential address arithmetic on the 24-bit bus.</param>
     /// <param name="mode">The analysis strategy.</param>
-    /// <param name="success">Whether the image stays within one program bank.</param>
+    /// <param name="next">The expected address of the second byte.</param>
     [TestMethod]
-    [DataRow(0x12FFFF, 16, DisassemblyMode.Flow, false)]
-    [DataRow(0x12FFFF, 16, DisassemblyMode.Linear, false)]
-    [DataRow(0x12FFFE, 16, DisassemblyMode.Flow, true)]
-    [DataRow(0x12FFFF, 24, DisassemblyMode.Flow, true)]
-    public void AnalysisRejectsImagesThatCrossAProgramBank(int origin, int pcBits, DisassemblyMode mode, bool success)
+    [DataRow(0x12FFFF, 16, DisassemblyMode.Flow, 0x120000)]
+    [DataRow(0x12FFFF, 16, DisassemblyMode.Linear, 0x120000)]
+    [DataRow(0x12FFFE, 16, DisassemblyMode.Flow, 0x12FFFF)]
+    [DataRow(0x12FFFF, 24, DisassemblyMode.Flow, 0x130000)]
+    public void AnalysisPlacesImagesUsingTheSetsPcGeometry(int origin, int pcBits, DisassemblyMode mode, int next)
     {
         InstructionSet set = IsaParser.Parse($$"""
             [isa]
@@ -128,20 +128,11 @@ public class WideDisassemblyTests
 
         AnalysisProject project = new([0x10, 0x20], origin, set) { Mode = mode };
         DisassemblyResult result = Disassembler.Analyze(project);
-        result.Success.Should().Be(success);
-        if (success)
-        {
-            result.Diagnostics.Should().BeEmpty();
-            result.Instructions.Select(instruction => instruction.Address).Should().Equal((uint)origin, (uint)origin + 1);
-        }
-        else
-        {
-            DisassemblyDiagnostic diagnostic = result.Diagnostics.Should().ContainSingle().Which;
-            diagnostic.Code.Should().Be("RCDIS011");
-            diagnostic.Address.Should().Be((uint)origin);
-            result.Instructions.Should().BeEmpty();
-            result.Regions.Should().ContainSingle().Which.Kind.Should().Be(AnalysisRegionKind.Unexplored);
-        }
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction((uint)origin, out DisassembledInstruction first).Should().BeTrue();
+        first.Mnemonic.Should().Be("LOOP");
+        result.TryGetInstruction((uint)next, out DisassembledInstruction second).Should().BeTrue();
+        second.Mnemonic.Should().Be("NOP");
     }
 
     /// <summary>
@@ -281,21 +272,106 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Absolute and relative memory references use the declared bank, not an unknown bank or register offset.
+    /// </summary>
+    [TestMethod]
+    public void QualifiedMemoryReferencesUseTheirDeclaredBanks()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            access write PUT PUTREL
+            [forms]
+            Program "{}" fields=word memory bank=pbr
+            Zero "{}" fields=word memory bank=zero
+            RelativeProgram "{}" fields=rel8 memory bank=pbr
+            RelativeZero "{}" fields=rel8 memory bank=zero
+            Data "{}" fields=word memory bank=dbr
+            Register "{}" fields=word memory register-relative bank=zero
+            [Cpu]
+            10 GET Program
+            11 PUT Zero
+            12 GETREL RelativeProgram
+            13 PUTREL RelativeZero
+            14 UNKNOWN Data
+            15 OFFSET Register
+            """);
+
+        byte[] image = Convert.FromHexString("10341211341212021300143412153412");
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Cpu"]));
+
+        result.References.Should().Equal(
+            new DisassemblyReference(0x121008, 0x00100A, DisassemblyReferenceKind.Write),
+            new DisassemblyReference(0x121003, 0x001234, DisassemblyReferenceKind.Write),
+            new DisassemblyReference(0x121006, 0x12100A, DisassemblyReferenceKind.Read),
+            new DisassemblyReference(0x121000, 0x121234, DisassemblyReferenceKind.Read));
+
+        string source = result.ExportSource();
+        source.Should().Contain("PUTREL D_00100A");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A pointer and branch can name the same cell without changing the equal-valued middle operand.
+    /// </summary>
+    [TestMethod]
+    public void PointerValueAndBranchFieldsStayDistinctAtTheSameAddress()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow branch BRA
+            [forms]
+            Test "({}),{}" fields=word,byte pointer pointer-bank=zero bank=pbr
+            Relative "{}" fields=rel8 bank=zero
+            [Cpu]
+            10 TEST Test
+            20 BRA Relative
+            """);
+
+        byte[] image = [0x10, 0x38, 0, 0x38, 0x20, 2];
+        AnalysisProject project = new(image, 0x120030, description.InstructionSets["Cpu"]);
+        project.Symbols[0x38] = "Cell";
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.References.Should().Equal(
+            new DisassemblyReference(0x120030, 0x38, DisassemblyReferenceKind.Read),
+            new DisassemblyReference(0x120034, 0x38, DisassemblyReferenceKind.Branch));
+
+        string source = result.ExportSource();
+        source.Should().Contain("TEST (Cell),$38").And.Contain("BRA Cell");
+        NativeAssembler assembler = new(description.InstructionSets);
+        AssemblyResult original = assembler.Assemble(new AssemblySource(source), result.Options);
+        original.Diagnostics.Should().BeEmpty();
+        original.Sections[0].Bytes.ToArray().Should().Equal(image);
+
+        string edited = source.Replace("Cell = $000038", "Cell = $000039", StringComparison.Ordinal);
+        AssemblyResult moved = assembler.Assemble(new AssemblySource(edited), result.Options);
+        moved.Diagnostics.Should().BeEmpty();
+        moved.Sections[0].Bytes.ToArray().Should().Equal(0x10, 0x39, 0, 0x38, 0x20, 3);
+    }
+
+    /// <summary>
     ///  A relative call only produces a reference when its effective bank is known.
     /// </summary>
     /// <param name="modifiers">The relative form's address metadata.</param>
     /// <param name="target">The direct call target, if one is known.</param>
-    /// <param name="pointerReference">Whether the pointer cell is known.</param>
+    /// <param name="pointer">The pointer cell, if known.</param>
+    /// <param name="native">The native spelling, or null if only raw bytes can preserve this encoding.</param>
     [TestMethod]
-    [DataRow("pointer pointer-bank=pbr bank=pointer", null, true)]
-    [DataRow("pointer pointer-bank=dbr bank=pointer", null, false)]
-    [DataRow("pointer pointer-bank=zero bank=pbr", null, false)]
-    [DataRow("", 0x120004u, false)]
-    [DataRow("bank=pbr", 0x120004u, false)]
-    [DataRow("bank=zero", 0x000004u, false)]
-    [DataRow("bank=dbr", null, false)]
-    [DataRow("bank=encoded", null, false)]
-    public void RelativeCallsOnlyReferenceKnownAddresses(string modifiers, uint? target, bool pointerReference)
+    [DataRow("pointer pointer-bank=pbr bank=pointer", null, 0x120004u, null)]
+    [DataRow("pointer pointer-bank=dbr bank=pointer", null, null, null)]
+    [DataRow("pointer pointer-bank=zero bank=pbr", null, 0x000004u, "CALL D_000004")]
+    [DataRow("", 0x120004u, null, null)]
+    [DataRow("bank=pbr", 0x120004u, null, "CALL L_120004")]
+    [DataRow("bank=zero", 0x000004u, null, "CALL L_000004")]
+    [DataRow("bank=dbr", null, null, null)]
+    [DataRow("bank=encoded", null, null, null)]
+    public void RelativeCallsOnlyReferenceKnownAddresses(string modifiers, uint? target, uint? pointer, string? native)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
@@ -314,10 +390,10 @@ public class WideDisassemblyTests
         DisassembledInstruction call = result.Instructions.Should().ContainSingle().Which;
         call.RelativeTarget.Should().Be(0x120004u);
         call.DirectTarget.Should().Be(target);
-        if (target is not null || pointerReference)
+        if ((target ?? pointer) is uint address)
         {
             result.References.Should().Equal(new DisassemblyReference(
-                0x12FFFE, target ?? 0x120004u, pointerReference ? DisassemblyReferenceKind.Read : DisassemblyReferenceKind.Call));
+                0x12FFFE, address, pointer.HasValue ? DisassemblyReferenceKind.Read : DisassemblyReferenceKind.Call));
         }
         else
         {
@@ -325,23 +401,29 @@ public class WideDisassemblyTests
         }
 
         string source = result.ExportSource();
-        source.Should().Contain("\n    .byte $10, $04\n");
+        source.Should().Contain($"\n    {native ?? ".byte $10, $04"}\n");
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
     /// <summary>
-    ///  Bank-qualified pointers and banked hardware vectors are not read as flat long words.
+    ///  Banked pointers and vectors require a known layout; an unknown destination bank is not followed.
     /// </summary>
     /// <param name="pcBits">The width of sequential address arithmetic on the 24-bit bus.</param>
     /// <param name="bank">The indirect form's bank metadata.</param>
     /// <param name="vector">Whether the pointer is a declared vector rather than an indirect operand.</param>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="pointer">The expected address of the pointer cell.</param>
+    /// <param name="follow">Whether to expect a reference to the stored target.</param>
     [TestMethod]
-    [DataRow(16, "pointer-bank=zero bank=pbr", false)]
-    [DataRow(24, "pointer-bank=zero", false)]
-    [DataRow(16, "", true)]
-    public void BankQualifiedPointersAndBankedVectorsStayUnresolved(int pcBits, string bank, bool vector)
+    [DataRow(16, "pointer-bank=zero bank=pbr", false, 0x1000, 0x1003u, true)]
+    [DataRow(16, "pointer-bank=pbr bank=pbr", false, 0x121000, 0x121003u, true)]
+    [DataRow(16, "pointer-bank=zero bank=pbr", false, 0x121000, 0x1003u, false)]
+    [DataRow(16, "pointer-bank=zero bank=dbr", false, 0x1000, 0x1003u, false)]
+    [DataRow(24, "pointer-bank=zero", false, 0x1000, 0x1003u, false)]
+    [DataRow(16, "", true, 0x1000, 0x1003u, true)]
+    public void PointerCellsAndTargetsUseSeparateBankSources(int pcBits, string bank, bool vector, int origin, uint pointer, bool follow)
     {
         string vectors = vector ? "vectors 1003" : "";
         InstructionSet set = IsaParser.Parse($$"""
@@ -360,20 +442,28 @@ public class WideDisassemblyTests
             EA NOP Implied
             """).InstructionSets["Cpu"];
 
-        AnalysisProject project = new([0x10, 0x03, 0x10, 0x05, 0x10, 0x20, 0xEA], 0x1000, set);
+        AnalysisProject project = new([0x10, 0x03, 0x10, 0x05, 0x10, 0x20, 0xEA], origin, set);
         if (vector) { project.EntryPoints.Clear(); }
         DisassemblyResult result = Disassembler.Analyze(project);
 
-        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
         result.Diagnostics.Should().BeEmpty();
-        result.References.Should().BeEmpty();
-        if (vector)
+        uint target = (uint)origin + 5;
+        if (!vector && pcBits == 16)
         {
-            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1005u, 0x1006u);
+            result.References.Should().Contain(new DisassemblyReference((uint)origin, pointer, DisassemblyReferenceKind.IndirectJump));
+        }
+
+        if (follow)
+        {
+            result.References.Should().Contain(new DisassemblyReference(pointer, target, DisassemblyReferenceKind.Vector));
+            result.TryGetInstruction(target, out _).Should().BeTrue();
+            result.Regions.Should().ContainSingle(region => region.Kind == AnalysisRegionKind.Data)
+                .Which.Address.Should().Be(pointer);
         }
         else
         {
-            result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1005u, 0x1006u);
+            result.References.Should().NotContain(reference => reference.Kind == DisassemblyReferenceKind.Vector);
+            result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
         }
     }
 
@@ -521,16 +611,16 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Analysis keeps decoded direct targets, not guessed absolute addresses for bank-qualified operands.
+    ///  Analysis distinguishes a pointer fetch in PBR from a direct target and an unknown DBR address.
     /// </summary>
     /// <param name="opcode">The opcode using the encoded word $0004.</param>
     /// <param name="text">The readable instruction with its encoded operand.</param>
-    /// <param name="direct">Whether the decoder supplies a direct control target.</param>
+    /// <param name="kind">The reference kind, if the bank is known.</param>
     [TestMethod]
-    [DataRow((byte)0x10, "JMP ($0004)", false)]
-    [DataRow((byte)0x11, "STORE $0004", false)]
-    [DataRow((byte)0x12, "NEAR $0004", true)]
-    public void BankQualifiedOperandsDoNotGuessAbsoluteReferences(byte opcode, string text, bool direct)
+    [DataRow((byte)0x10, "JMP ($0004)", DisassemblyReferenceKind.IndirectJump)]
+    [DataRow((byte)0x11, "STORE $0004", null)]
+    [DataRow((byte)0x12, "NEAR $0004", DisassemblyReferenceKind.Jump)]
+    public void BankQualifiedOperandsDoNotGuessAbsoluteReferences(byte opcode, string text, DisassemblyReferenceKind? kind)
     {
         InstructionSet set = IsaParser.Parse("""
             [isa]
@@ -553,10 +643,10 @@ public class WideDisassemblyTests
         DisassembledInstruction instruction = result.Instructions.Should().ContainSingle().Which;
         instruction.Operand.Should().Be(4u);
         instruction.ToString().Should().Be(text);
-        instruction.DirectTarget.Should().Be(direct ? 0x560004u : null);
-        if (direct)
+        instruction.DirectTarget.Should().Be(kind == DisassemblyReferenceKind.Jump ? 0x560004u : null);
+        if (kind is { } reference)
         {
-            result.References.Should().Equal(new DisassemblyReference(0x560000, 0x560004, DisassemblyReferenceKind.Jump));
+            result.References.Should().Equal(new DisassemblyReference(0x560000, 0x560004, reference));
         }
         else
         {
@@ -596,24 +686,24 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Export keeps a bank-qualified direct target's label and emits its original encoding as data.
+    ///  Export uses the bank-qualified target's label only when the original encoding can keep all its bits.
     /// </summary>
     /// <param name="hex">The jump's encoding in wire order, after an immediate load.</param>
     /// <param name="pcBits">The width of the program-bank offset.</param>
     /// <param name="origin">The start of the image.</param>
     /// <param name="target">The decoded external jump target, if the bank is known.</param>
-    /// <param name="data">The expected byte directive's operands.</param>
+    /// <param name="exported">The exact native instruction or byte directive expected from export.</param>
     [TestMethod]
-    [DataRow("5C800000", 16, 0x001000, 0x000080, "$5C, $80, $00, $00")]
-    [DataRow("4C8000", 16, 0x121000, 0x120080, "$4C, $80, $00")]
-    [DataRow("4D8000", 16, 0x121000, 0x000080, "$4D, $80, $00")]
-    [DataRow("4C8012", 8, 0x121000, 0x121080, "$4C, $80, $12")]
-    [DataRow("4D8012", 8, 0x121000, 0x000080, "$4D, $80, $12")]
-    [DataRow("4E80", 16, 0x121000, 0x120080, "$4E, $80")]
-    [DataRow("4F80", 16, 0x121000, 0x000080, "$4F, $80")]
-    [DataRow("5080", 16, 0x121000, null, "$50, $80")]
-    [DataRow("51801234", 8, 0x121000, 0x000080, "$51, $80, $12, $34")]
-    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int pcBits, int origin, int? target, string data)
+    [DataRow("5C800000", 16, 0x001000, 0x000080, "FAR l:L_000080")]
+    [DataRow("4C8000", 16, 0x121000, 0x120080, "NEAR a:L_120080")]
+    [DataRow("4D8000", 16, 0x121000, 0x000080, "ZERO a:L_000080")]
+    [DataRow("4C8012", 8, 0x121000, 0x121080, ".byte $4C, $80, $12")]
+    [DataRow("4D8012", 8, 0x121000, 0x000080, ".byte $4D, $80, $12")]
+    [DataRow("4E80", 16, 0x121000, 0x120080, "SHORTNEAR L_120080")]
+    [DataRow("4F80", 16, 0x121000, 0x000080, "SHORTZERO L_000080")]
+    [DataRow("5080", 16, 0x121000, null, "SHORTDATA $80")]
+    [DataRow("51801234", 8, 0x121000, 0x000080, ".byte $51, $80, $12, $34")]
+    public void ExportKeepsBankQualifiedDirectEncodingBytes(string hex, int pcBits, int origin, int? target, string exported)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
@@ -647,7 +737,7 @@ public class WideDisassemblyTests
         result.Instructions[1].DirectTarget.Should().Be((uint?)target);
         string source = result.ExportSource();
         string equate = target is { } address ? $"L_{address:X6} = ${address:X6}\n" : "";
-        source.Should().Be($".cpu Wide\n{equate}.org ${origin:X6}\n    LOAD #$80\n    .byte {data}\n");
+        source.Should().Be($".cpu Wide\n{equate}.org ${origin:X6}\n    LOAD #$80\n    {exported}\n");
 
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
@@ -885,19 +975,20 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  Export preserves instructions whose operand encoding native assembly cannot yet reproduce.
+    ///  Export uses fixed-width C1 encodings but leaves unknown mode widths as data.
     /// </summary>
     /// <param name="form">The operand syntax and field layout.</param>
     /// <param name="operandHex">The raw operand bytes.</param>
     /// <param name="decoded">The decoded instruction text, or null when mode state is required.</param>
+    /// <param name="exported">The expected exported instruction or byte directive.</param>
     [TestMethod]
-    [DataRow("\"{}\" fields=long memory bank=encoded", "563400", "LOAD $003456")]
-    [DataRow("\"{}\" fields=word memory bank=dbr", "5634", "LOAD $3456")]
-    [DataRow("\"#{}\" fields=long", "563412", "LOAD #$123456")]
-    [DataRow("\"{}\" fields=signature", "9A", "LOAD $9A")]
-    [DataRow("\"{},{}\" fields=byte,byte reverse-fields", "1234", "LOAD $34,$12")]
-    [DataRow("\"#{}\" fields=m", "56", null)]
-    public void ExportRemainsConservativeForFixedWidthBankedAssemblyForms(string form, string operandHex, string? decoded)
+    [DataRow("\"{}\" fields=long memory bank=encoded", "563400", "LOAD $003456", "LOAD l:D_003456")]
+    [DataRow("\"{}\" fields=word memory bank=dbr", "5634", "LOAD $3456", "LOAD a:$3456")]
+    [DataRow("\"#{}\" fields=long", "563412", "LOAD #$123456", "LOAD #$123456")]
+    [DataRow("\"{}\" fields=signature", "9A", "LOAD $9A", "LOAD $9A")]
+    [DataRow("\"{},{}\" fields=byte,byte reverse-fields", "1234", "LOAD $34,$12", "LOAD $34,$12")]
+    [DataRow("\"#{}\" fields=m", "56", null, ".byte $AF, $56")]
+    public void ExportUsesExactFixedWidthBankedAssemblyForms(string form, string operandHex, string? decoded, string exported)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
@@ -921,23 +1012,46 @@ public class WideDisassemblyTests
         }
 
         string source = result.ExportSource();
-        string data = string.Join(", ", image.Select(value => $"${value:X2}"));
-        source.Should().Contain($"\n    .byte {data}\n");
+        source.Should().Contain($"\n    {exported}\n");
         AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
         assembled.Diagnostics.Should().BeEmpty();
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
 
-        string native = source.Replace($".byte {data}", decoded ?? "LOAD #$56", StringComparison.Ordinal);
-        AssemblyResult nativeAssembly = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
         if (decoded is null)
         {
+            string native = source.Replace(exported, "LOAD #$56", StringComparison.Ordinal);
+            AssemblyResult nativeAssembly = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
             nativeAssembly.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("M/X CPU mode");
         }
-        else
-        {
-            nativeAssembly.Diagnostics.Should().BeEmpty();
-            nativeAssembly.Sections[0].Bytes.ToArray().Should().Equal(image);
-        }
+    }
+
+    /// <summary>
+    ///  Banked export cannot spell a distinct byte opcode with a suffix the assembler treats as a width.
+    /// </summary>
+    [TestMethod]
+    public void BankedExportPreservesOpcodesCollidingWithNativeWidthSuffixes()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            [forms]
+            Cell "{}" fields=word memory bank=pbr
+            [Cpu]
+            10 LOAD.W Cell
+            11 LOAD Cell
+            """);
+
+        byte[] image = [0x10, 0x34, 0x12, 0x11, 0x34, 0x12];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Cpu"]));
+
+        result.Instructions.Select(instruction => instruction.Mnemonic).Should().Equal("LOAD.W", "LOAD");
+        string source = result.ExportSource();
+        source.Should().Contain("\n    .byte $10, $34, $12\n").And.NotContain("    LOAD.W ");
+        source.Should().Contain("\n    LOAD a:D_121234\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
     }
 
     /// <summary>

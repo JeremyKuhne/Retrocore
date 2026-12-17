@@ -1096,6 +1096,18 @@ holding no output (BSS).
 The disassembler writes native syntax, and its export reassembles to the same bytes. Undocumented aliases that
 the assembler would encode differently export as `.byte`.
 
+When given a banked instruction set directly, analysis takes at most one program bank of bytes in file order.
+The PC wraps within that bank. Flow can return from the end of storage to its start only when the full bank is
+present; a partial image does not supply missing bytes. Explicit code and data reservations take precedence over
+inferred code, vector and pointer data, and inline call arguments. Static references distinguish pointer reads,
+memory operands and control targets; an unknown data bank or register-relative offset does not name a cell.
+
+Export keeps file order and uses symbols only where the native assembler can reproduce the original encoding.
+Instructions crossing the bank or file seam, and those whose width needs unknown CPU mode, remain `.byte`.
+A code reservation does not establish a following instruction boundary if its width cannot be decoded.
+Reassembly of wrapped output needs the same instruction set and a loader that respects mapped load ranges.
+This does not register W65C816 in the default toolchain or infer its M, X, or data bank state.
+
 ## Limits
 
 | Limit | Default |

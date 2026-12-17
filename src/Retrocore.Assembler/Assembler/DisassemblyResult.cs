@@ -33,6 +33,7 @@ public sealed class DisassemblyResult
         DisassemblyDiagnostic[] diagnostics)
     {
         Image = project.Image;
+        ImageMap = project.ImageMap;
         Origin = project.Origin;
         InstructionSet = project.InstructionSet;
         _instructions = instructions;
@@ -46,7 +47,7 @@ public sealed class DisassemblyResult
         Comments = new ReadOnlyDictionary<uint, string>(CommentMap);
         Diagnostics = Array.AsReadOnly(diagnostics);
         Success = !diagnostics.Any(diagnostic => diagnostic.IsError);
-        Options = new(InstructionSet.Name, (int)Origin, Image.Length);
+        Options = new(InstructionSet.Name, (int)Origin, Image.Length, allowPcWrap: ImageMap.FirstSpanLength < Image.Length);
     }
 
     /// <summary>
@@ -58,6 +59,11 @@ public sealed class DisassemblyResult
     ///  Gets the address-ordered instructions for internal sequential walks.
     /// </summary>
     internal ReadOnlySpan<DisassembledInstruction> InstructionSpan => _instructions;
+
+    /// <summary>
+    ///  Gets the mapping retained from the analyzed image.
+    /// </summary>
+    internal AnalysisImageMap ImageMap { get; }
 
     /// <summary>
     ///  Gets the symbol map behind <see cref="Symbols"/>, avoiding interface dispatch on hot internal lookups.
@@ -95,7 +101,7 @@ public sealed class DisassemblyResult
     public IReadOnlyList<DisassembledInstruction> Instructions { get; }
 
     /// <summary>
-    ///  Gets a gap-free classification of the image.
+    ///  Gets a gap-free classification in image order, with a new range at a program-bank wrap.
     /// </summary>
     public IReadOnlyList<AnalysisRegion> Regions { get; }
 
@@ -103,8 +109,8 @@ public sealed class DisassemblyResult
     ///  Gets references sorted by target, then source and kind.
     /// </summary>
     /// <remarks>
-    ///  Bank-qualified raw operands are not treated as absolute data or pointer addresses. A bank-qualified
-    ///  PC-relative reference names a cell only if the form uses the program bank to access it.
+    ///  Known bank-qualified operands name their memory base or pointer cell. An unknown data bank or
+    ///  register-relative offset does not name a cell.
     /// </remarks>
     public IReadOnlyList<DisassemblyReference> References { get; }
 
@@ -136,6 +142,18 @@ public sealed class DisassemblyResult
     /// <returns>Whether an instruction starts there.</returns>
     public bool TryGetInstruction(uint address, out DisassembledInstruction instruction)
     {
+        int index = InstructionIndex(address);
+        instruction = index < _instructions.Length && _instructions[index].Address == address ? _instructions[index] : default;
+        return instruction.Size != 0;
+    }
+
+    /// <summary>
+    ///  Finds the first instruction at or above an address in the sorted instruction index.
+    /// </summary>
+    /// <param name="address">The lowest address sought.</param>
+    /// <returns>The index, or the instruction count if none starts that high.</returns>
+    internal int InstructionIndex(uint address)
+    {
         // Lower-bound search distinguishes an exact start from an address inside another instruction.
         int low = 0;
         int high = _instructions.Length;
@@ -146,8 +164,7 @@ public sealed class DisassemblyResult
             else { high = middle; }
         }
 
-        instruction = low < _instructions.Length && _instructions[low].Address == address ? _instructions[low] : default;
-        return instruction.Size != 0;
+        return low;
     }
 
     /// <summary>
@@ -176,10 +193,10 @@ public sealed class DisassemblyResult
     ///  Exports annotated native source with byte fallbacks for noncanonical encodings.
     /// </summary>
     /// <remarks>
-    ///  Bank-qualified forms, plain relative operands outside the native 16-bit geometry, and unsupported
-    ///  field layouts remain bytes. An instruction also remains bytes if the exported operand text does not
-    ///  select the decoded form across layout passes, even with an explicit width prefix, or a substituted symbol
-    ///  changes the codec's emitted bytes. Addresses whose symbol would change under normalization remain numeric.
+    ///  Bank-qualified instructions can name the known target of each field when native syntax preserves the
+    ///  encoding. Instructions crossing the bank or file seam, unknown-width instructions and unsupported or
+    ///  noncanonical encodings remain bytes. Rebuilding an image that wraps in a program bank requires a
+    ///  mapped-load assembly path, not a linear loader.
     /// </remarks>
     /// <returns>Source that round-trips with <see cref="Options"/>.</returns>
     public string ExportSource() => DisassemblyExporter.Export(this);

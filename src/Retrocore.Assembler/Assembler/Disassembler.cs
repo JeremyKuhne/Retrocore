@@ -220,8 +220,13 @@ public static partial class Disassembler
     /// <param name="instruction">The decoded value.</param>
     /// <param name="destination">The text destination.</param>
     /// <param name="charsWritten">The complete length, or zero.</param>
+    /// <param name="fields">Optional storage for each formatted field's text range.</param>
     /// <returns>Whether the complete text fit.</returns>
-    internal static bool TryFormat(in DisassembledInstruction instruction, Span<char> destination, out int charsWritten)
+    internal static bool TryFormat(
+        in DisassembledInstruction instruction,
+        Span<char> destination,
+        out int charsWritten,
+        Span<Range> fields = default)
     {
         if (instruction.Size == 0) { throw new InvalidOperationException("The instruction has not been decoded."); }
         // Scratch output keeps a short destination untouched; no partial instruction text escapes.
@@ -252,7 +257,9 @@ public static partial class Disassembler
                         buffer[length++] = ' ';
                     }
 
+                    int fieldStart = length;
                     AppendField(in instruction, buffer, ref length, form.Field(field), field);
+                    if (field < fields.Length) { fields[field] = fieldStart..length; }
                     field++;
                 }
                 while (list && field < form.FieldCount);

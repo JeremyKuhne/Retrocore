@@ -18,6 +18,88 @@ internal static partial class AssemblyCompiler
         symbols.LocationKind = IsBanked(set) ? new(1 << set.PcWrapBits) : ExpressionAddressKind.Qualified;
     }
 
+    private static void ResolveInstructionMnemonic(
+        InstructionSet set, ReadOnlySpan<char> mnemonic, ref LayoutStatement statement)
+    {
+        // A bit-pattern set's sizes are mnemonics of their own, as in the 68000's MOVE.W and BRA.W.
+        if (!set.HasOpcodePatterns && mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase))
+        {
+            statement.ForcesAbsolute = true;
+            mnemonic = mnemonic[..^2];
+        }
+
+        statement.Mnemonic = set.GetMnemonic(mnemonic);
+    }
+
+    /// <summary>
+    ///  Checks a banked export candidate with the same width selection and emitter used for assembly.
+    /// </summary>
+    /// <param name="set">The selected instruction set.</param>
+    /// <param name="matcher">The set's operand matcher.</param>
+    /// <param name="encoding">The decoded encoding ID.</param>
+    /// <param name="operand">The candidate operand text.</param>
+    /// <param name="symbols">The final label and equate values.</param>
+    /// <param name="firstPassSymbols">The symbols known at this point on the first pass.</param>
+    /// <param name="address">The instruction's logical address.</param>
+    /// <param name="scratch">Reusable space for the encoded candidate.</param>
+    /// <param name="expected">The original instruction bytes.</param>
+    /// <returns>Whether the spelling preserves the original form and bytes.</returns>
+    internal static bool MatchesBankedExportedOperand(
+        InstructionSet set,
+        OperandFormMatcher matcher,
+        int encoding,
+        ReadOnlyMemory<char> operand,
+        AssemblySymbols symbols,
+        AssemblySymbols firstPassSymbols,
+        int address,
+        byte[] scratch,
+        ReadOnlySpan<byte> expected)
+    {
+        IsaEncoding decoded = set.Encodings[encoding];
+        LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand)
+        {
+            Size = expected.Length,
+            Address = address
+        };
+
+        ResolveInstructionMnemonic(set, set.MnemonicName(decoded.Mnemonic).AsSpan(), ref statement);
+        if (statement.Mnemonic == InstructionSet.UnknownMnemonic || set.Exclusion(statement.Mnemonic) is not null)
+        {
+            return false;
+        }
+
+        ClassifyOperand(set, matcher, ref statement);
+        if (statement.Form == OperandFormMatcher.NoForm) { return false; }
+        int finalProgram = symbols.Programs.Count;
+        int firstProgram = firstPassSymbols.Programs.Count;
+        try
+        {
+            LayoutStatement first = statement;
+            int firstForm = SelectBankedForm(set, matcher, ref first, firstPassSymbols, address, allowShrink: true);
+            int finalForm = SelectBankedForm(set, matcher, ref statement, symbols, address, allowShrink: true);
+            if (!set.TryGet(first.Mnemonic, firstForm, out int firstEncoding)
+                || firstEncoding != encoding
+                || !set.TryGet(statement.Mnemonic, finalForm, out int finalEncoding)
+                || finalEncoding != encoding)
+            {
+                return false;
+            }
+
+            statement.Encoding = finalEncoding;
+            Emit(in statement, set, matcher, symbols, scratch);
+            return expected.SequenceEqual(scratch.AsSpan(0, expected.Length));
+        }
+        catch (AssemblyError)
+        {
+            return false;
+        }
+        finally
+        {
+            symbols.Programs.Truncate(finalProgram);
+            firstPassSymbols.Programs.Truncate(firstProgram);
+        }
+    }
+
     // Width selection never changes the mnemonic. In particular JSR and JSL save different return frames.
     private static int SelectBankedForm(
         InstructionSet set,

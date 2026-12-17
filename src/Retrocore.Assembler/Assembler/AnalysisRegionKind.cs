@@ -20,7 +20,7 @@ public enum AnalysisRegionKind : byte
     Code,
 
     /// <summary>
-    ///  The caller has explicitly classified this range as data.
+    ///  The caller or analysis has reserved this range as data.
     /// </summary>
     Data
 }

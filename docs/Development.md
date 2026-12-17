@@ -187,8 +187,10 @@ throughput alone is not the acceptance test.
 ## External files
 
 Copyrighted ROM dumps, disk images, and third-party test corpora are never committed to this repository. Tests and
-scripts look for them via environment variables or under `%USERPROFILE%\Retrocore`; any test missing an external input
-reports **inconclusive** rather than failing.
+scripts look for them via environment variables or under `%USERPROFILE%\Retrocore`. Where a machine's ROM has an SDK
+source, a test that runs the ROM takes the SDK's byte-identical build when the dump is missing, so it still runs; only
+tests of the dumps themselves, and oracles, need the dumps. Any test missing another external input reports
+**inconclusive** rather than failing.
 
 This folder lives outside `AppData` on purpose: packaged Windows apps virtualize `%LOCALAPPDATA%` into a private
 `AppData\Local\Packages\...\LocalCache` folder, so files written by shells they launch are invisible to Explorer, VS

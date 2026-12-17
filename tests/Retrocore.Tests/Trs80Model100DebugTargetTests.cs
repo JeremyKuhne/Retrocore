@@ -17,8 +17,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests that run the ROM launch with it, read as <see cref="Trs80Model100RomTests"/> does, and are
-///   inconclusive without it, CSAVE and CLOAD among them; those that need nothing of it, the cassette's recordings fed
+///   The tests that run the ROM launch with it, read as <see cref="Trs80Model100RomTests"/> does (the dump, else the
+///   SDK's build), CSAVE and CLOAD among them; those that need nothing of it, the cassette's recordings fed
 ///   to it directly and the session's end, run on a ROM of zeros.
 ///  </para>
 /// </remarks>

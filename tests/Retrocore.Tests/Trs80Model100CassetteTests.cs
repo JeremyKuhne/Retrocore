@@ -205,7 +205,7 @@ public sealed class Trs80Model100CassetteTests
     /// <summary>
     ///  A program the ROM saves with CSAVE goes on tape in the blocks MAME 0.264 records (a leader of $55, $7F, a
     ///  header of $D3 and the name, then a data block of $8D and the program), and another machine's ROM loads it
-    ///  back with CLOAD; inconclusive without the user's ROM.
+    ///  back with CLOAD.
     /// </summary>
     [TestMethod]
     public void CsaveAndCloadRoundTrip()
@@ -241,8 +241,7 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
-    ///  The files on a CSAVE's recording read back as RAM holds them, and a tape made of them is the same file again;
-    ///  inconclusive without the user's ROM.
+    ///  The files on a CSAVE's recording read back as RAM holds them, and a tape made of them is the same file again.
     /// </summary>
     [TestMethod]
     public void RecordedFilesReadBack()
@@ -276,7 +275,7 @@ public sealed class Trs80Model100CassetteTests
 
     /// <summary>
     ///  A recording of CSAVE "MY PRG", a name with a space the ROM allows and a file's tape does not, saves as its .BA
-    ///  file, the recording a loss; inconclusive without the user's ROM.
+    ///  file, the recording a loss.
     /// </summary>
     [TestMethod]
     public void RecordedSpacedNameSaves()
@@ -340,7 +339,7 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
-    ///  A tape made of a .BA file loads with CLOAD and runs; inconclusive without the user's ROM.
+    ///  A tape made of a .BA file loads with CLOAD and runs.
     /// </summary>
     [TestMethod]
     public void BasicFileTapeLoads()
@@ -351,8 +350,7 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
-    ///  A tape made of a .CO file loads with CLOADM at its address, below the top of memory CLEAR sets; inconclusive
-    ///  without the user's ROM.
+    ///  A tape made of a .CO file loads with CLOADM at its address, below the top of memory CLEAR sets.
     /// </summary>
     [TestMethod]
     public void MachineFileTapeLoads()
@@ -364,7 +362,7 @@ public sealed class Trs80Model100CassetteTests
 
     /// <summary>
     ///  A tape made of a .DO file reads through OPEN "CAS:", across its 256-byte blocks (three of 700 bytes), to the
-    ///  end of the text, also when the text fills its last block; inconclusive without the user's ROM.
+    ///  end of the text, also when the text fills its last block.
     /// </summary>
     /// <param name="length">The text's length.</param>
     [TestMethod]
@@ -554,7 +552,7 @@ public sealed class Trs80Model100CassetteTests
     }
 
     /// <summary>
-    ///  BASIC's BEEP sounds the buzzer; inconclusive without the user's ROM.
+    ///  BASIC's BEEP sounds the buzzer.
     /// </summary>
     [TestMethod]
     public void BeepSounds()

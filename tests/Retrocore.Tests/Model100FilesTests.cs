@@ -292,7 +292,7 @@ public sealed class Model100FilesTests
 
     /// <summary>
     ///  Files written into a Model 100's RAM at the menu lie byte for byte as the ROM's own SAVE, SAVEM and OPEN leave
-    ///  them, and the ROM runs and reads them; inconclusive without the user's ROM.
+    ///  them, and the ROM runs and reads them.
     /// </summary>
     /// <param name="rom">The ROM's file, the Model 100's or the Tandy 102's.</param>
     [TestMethod]

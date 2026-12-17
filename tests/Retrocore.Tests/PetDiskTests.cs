@@ -12,9 +12,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 4040 dual drive on the PET's IEEE-488 bus, running its own DOS and controller ROMs. It needs MAME's
-///  <c>c4040</c> set with the PET sets, and the <c>pet_flop</c> software list's <c>2040demo</c> in
-///  <c>%USERPROFILE%\Retrocore\pet-media</c>.
+///  The 4040 dual drive on the PET's IEEE-488 bus, running its own DOS and controller ROMs. Its ROMs are MAME's
+///  <c>c4040</c> and PET sets, or the SDK's builds without them; it needs the <c>pet_flop</c> software list's
+///  <c>2040demo</c> in <c>%USERPROFILE%\Retrocore\pet-media</c>.
 /// </summary>
 [TestClass]
 public class PetDiskTests
@@ -63,28 +63,13 @@ public class PetDiskTests
         ExternalTestData.Root, "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
 
     /// <summary>
-    ///  Makes a PET, BASIC 2 unless asked, with one 4040 as device 8, or marks the test inconclusive without the
-    ///  dumps.
+    ///  Makes a PET, BASIC 2 unless asked, with one 4040 as device 8, on the dumps or the SDK's builds.
     /// </summary>
     /// <param name="ramKilobytes">The PET's RAM.</param>
     /// <param name="model">The model.</param>
     /// <returns>The machine.</returns>
-    internal static PetMachine Machine(int ramKilobytes = 32, PetModel model = PetModel.Pet2001Basic2)
-    {
-        string drive = Path.Join(PetMachineTests.RomRoot, "c4040");
-        string pet = PetMachineTests.RomDirectory(model);
-        if (!File.Exists(Path.Join(drive, "901468-14.uj1"))
-            || !File.Exists(Path.Join(pet, PetMachineTests.KernalChip(model))))
-        {
-            Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's PET sets and c4040 unzipped.");
-        }
-
-        return new(
-            PetRoms.LoadFromDirectory(pet, model),
-            model,
-            ramKilobytes,
-            Cbm4040Roms.LoadFromDirectory(drive));
-    }
+    internal static PetMachine Machine(int ramKilobytes = 32, PetModel model = PetModel.Pet2001Basic2) =>
+        new(PetMachineTests.Roms(model), model, ramKilobytes, PetMachineTests.Drive4040Roms());
 
     /// <summary>
     ///  Reads the 2040 demo disk's D64 image, or marks the test inconclusive without it.

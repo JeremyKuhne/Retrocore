@@ -116,7 +116,8 @@ powers the machine off and on.
 ## Testing
 
 `AtariMachineTests`, `PokeyTests`, `AtariTimingTests`, `AtariDiskTests`, `Atari810Tests`, `AtariTapeTests` and
-`AtariCartridgeTests` cover the machine. `AtariOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`
+`AtariCartridgeTests` cover the machine, on MAME's `a800` set and Atari BASIC's cartridges when they are there and
+otherwise on the SDK's builds of the OS, the floating point package, the 810's firmware and BASIC. `AtariOsSourceTests`, `AtariFloatingPointSourceTests`, `AtariBasicSourceTests`
 and `Atari810SourceTests` pin each source's builds by digest, compare them with dumps when they are there, lint them,
 and run the machine on their builds (the OS's with the floating point dump). `AtariBasicDialectTests` checks the
 dialect against the ROM running on the machine.

@@ -8,12 +8,12 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Lisa 2's floppy disk controller reading real Lisa disks: its 6504 program (341-0290-B) and disk state machine
-///  PROM (341-0172-A) from MAME's sets, the disks DiskCopy 4.2 images from the TOSEC Apple Lisa set.
+///  PROM (341-0172-A) from MAME's sets or the SDK's builds, the disks DiskCopy 4.2 images from the TOSEC Apple Lisa
+///  set.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests are inconclusive without <c>RETROCORE_LISA_ROMS</c> (MAME's <c>lisa2</c> and <c>lisa2fdc</c> sets
-///   unzipped, each in its folder) or <c>RETROCORE_LISA_DISKS</c> (the images). MAME can't check this: its controller
+///   The tests are inconclusive without <c>RETROCORE_LISA_DISKS</c> (the images). MAME can't check this: its controller
 ///   has no disk data path.
 ///  </para>
 ///  <para>

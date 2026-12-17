@@ -165,8 +165,8 @@ What each test needs:
   `Sn76489Tests`, `AcornTapeTests`, `AcornDiskImageTests`, `BbcBasicDialectTests` (on the ROMs built from the
   sources), and the DAP script, which runs its source parts on the built ROMs (`roms` `sdk`) and the rest on the ROMs
   the debug host chooses. These are what CI runs.
-- **MAME's `bbcb` ROM set** (`RETROCORE_BBC_ROMS`): `BbcMachineTests`, the tape and disk tests that use its machine,
-  the source tests that compare with the dumps or run a machine from each build. Without it they are inconclusive,
-  not passed.
+- **MAME's `bbcb` ROM set** (`RETROCORE_BBC_ROMS`): the source tests that compare with the dumps or run a machine
+  from each build. Without it they are inconclusive, not passed. `BbcMachineTests` and the tape and disk tests that
+  use its machine run on the set when it is there and otherwise on the SDK's builds, with DNFS for the disk tests.
 - **MAME's `bbcb_cass` and `bbcb_flop` software lists** (in `bbc-media`): the cases on the Welcome tape and disk.
 - **MAME itself:** `BbcOracleTests`.

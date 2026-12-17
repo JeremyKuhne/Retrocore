@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines.Trs80Model100;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 namespace Retrocore.Tests;
@@ -12,14 +14,14 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROMs are Microsoft's and Tandy's, so they are not in the repository: the tests read <c>m100.bin</c> and
-///   <c>t102.bin</c>, the US Model 100's and Tandy 102's ROMs (MAME's <c>m100rom.m12</c> and <c>m102rom.m12</c>),
-///   from <c>RETROCORE_TRS80M100_ROMS</c> or the <c>trs80m100-roms</c> folder of the external test data, and are
-///   inconclusive without them. What the tests expect was checked against MAME 0.264's <c>trsm100</c> and
-///   <c>tandy102</c> (2026-11-26): the menu and its bytes free at 8, 16, 24 and 32 KB on the Model 100 and at 24
-///   and 32 KB on the 102, the only sizes MAME's <c>tandy102</c> offers; the 102 at 8 and 16 KB is expected to show
-///   the Model 100's figures, which is not checked against MAME. Also BASIC's banner, and the LCD, which matched
-///   MAME's screen dot for dot at the menu but for the clock's seconds.
+///   The ROMs' dumps are Microsoft's and Tandy's, so they are not in the repository: the tests read <c>m100.bin</c> and
+///   <c>t102.bin</c>, the US Model 100's and Tandy 102's ROMs (MAME's <c>m100rom.m12</c> and <c>m102rom.m12</c>), from
+///   <c>RETROCORE_TRS80M100_ROMS</c> or the <c>trs80m100-roms</c> folder of the external test data, and without them
+///   run on the SDK's builds, which have the same digests. What the tests expect was checked against MAME 0.264's
+///   <c>trsm100</c> and <c>tandy102</c> (2026-11-26): the menu and its bytes free at 8, 16, 24 and 32 KB on the Model
+///   100 and at 24 and 32 KB on the 102, the only sizes MAME's <c>tandy102</c> offers; the 102 at 8 and 16 KB is
+///   expected to show the Model 100's figures, which is not checked against MAME. Also BASIC's banner, and the LCD,
+///   which matched MAME's screen dot for dot at the menu but for the clock's seconds.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -165,22 +167,52 @@ public sealed class Trs80Model100RomTests
     }
 
     /// <summary>
-    ///  Reads a ROM from the external test data, checking its digest.
+    ///  Gets a model's ROM: the dump from the external test data, else the SDK's build of it, which is byte-identical
+    ///  (its digest is checked either way).
     /// </summary>
-    /// <param name="name">The file name.</param>
+    /// <param name="name">The file name, <c>m100.bin</c> or <c>t102.bin</c>.</param>
     /// <returns>The ROM.</returns>
     internal static byte[] Rom(string name)
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_TRS80M100_ROMS") is { Length: > 0 } configured
-            ? configured
-            : Path.Join(ExternalTestData.Root, "trs80m100-roms");
+        string path = DumpPath(name);
+        byte[] rom = File.Exists(path) ? File.ReadAllBytes(path) : SdkRom(name);
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(s_digests[name], "{0} should have MAME's dump's digest", name);
+        return rom;
+    }
 
-        string path = Path.Join(directory, name);
+    /// <summary>
+    ///  Reads a ROM's dump from the external test data, checking its digest; inconclusive without it. Only tests of
+    ///  the dump itself need this; the rest take <see cref="Rom"/>.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The ROM.</returns>
+    internal static byte[] DumpRom(string name)
+    {
+        string path = DumpPath(name);
         if (!File.Exists(path)) { Assert.Inconclusive($"The Model 100's ROM ({path}) is missing."); }
         byte[] rom = File.ReadAllBytes(path);
         Convert.ToHexString(SHA256.HashData(rom)).Should().Be(s_digests[name], "{0} should be MAME's dump", name);
         return rom;
     }
+
+    private static string DumpPath(string name)
+    {
+        string directory = Environment.GetEnvironmentVariable("RETROCORE_TRS80M100_ROMS") is { Length: > 0 } configured
+            ? configured
+            : Path.Join(ExternalTestData.Root, "trs80m100-roms");
+
+        return Path.Join(directory, name);
+    }
+
+    // The SDK's build of a model's ROM, assembled once per run.
+    private static byte[] SdkRom(string name) => s_sdkRoms.GetOrAdd(name, static file =>
+    {
+        Trs80Model100Variant model = file == Tandy102 ? Trs80Model100Variant.Tandy102 : Trs80Model100Variant.Model100;
+        string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(directory: null), Trs80Model100SdkModules.Source);
+        return Trs80Model100SdkModules.Assemble(source, model).Sections[0].Bytes.ToArray();
+    }).ToArray();
+
+    private static readonly ConcurrentDictionary<string, byte[]> s_sdkRoms = new();
 
     /// <summary>
     ///  Builds a machine and runs it to the menu, the clock set so the date is not the host's.

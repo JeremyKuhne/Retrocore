@@ -16,7 +16,8 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The Emulation disk is in <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>, and the
-///   DOS 3.3 System Master in <c>iie-disks</c> beside it; the test is inconclusive without them or the ROM.
+///   DOS 3.3 System Master in <c>iie-disks</c> beside it; the test is inconclusive without them. The ROM
+///   is the dump or the SDK's build (<see cref="Apple3MachineTests.Roms"/>).
 ///  </para>
 /// </remarks>
 [TestClass]

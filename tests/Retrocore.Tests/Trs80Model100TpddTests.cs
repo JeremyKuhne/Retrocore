@@ -13,8 +13,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROM and TS-DOS are the user's, so the tests are inconclusive without them: the ROM from the
-///   <c>trs80m100-roms</c> folder of the external test data, and TS-DOS 4.10's loader, <c>TS-DOS.100</c>, and the disks
+///   TS-DOS is the user's, so the tests are inconclusive without it; the ROM is the dump in the <c>trs80m100-roms</c>
+///   folder of the external test data, or the SDK's build. TS-DOS 4.10's loader is <c>TS-DOS.100</c>, and the disks
 ///   from its <c>trs80m100-tpdd</c> folder. TS-DOS goes in as its users put it in, by <c>RUN "COM:98N1E"</c> and the
 ///   loader sent down the line, with the drive unplugged; then the drive is plugged in with a disk or folder, and
 ///   TS-DOS's menus are driven by their keys and read off the screen.

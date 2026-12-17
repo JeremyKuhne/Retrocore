@@ -9,9 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  <see cref="CbmDosDisk"/>'s disks: their sectors read back through the D64 and GCR layout code, and, where MAME's
-///  <c>c4040</c> set is in <c>RETROCORE_PET_ROMS</c>, through the emulated 4040's own DOS on a PET built from the
-///  SDK's sources. Those tests are inconclusive without the set.
+///  <see cref="CbmDosDisk"/>'s disks: their sectors read back through the D64 and GCR layout code, and through the
+///  emulated 4040's own DOS on a PET built from the SDK's sources, the 4040's ROMs MAME's <c>c4040</c> set in
+///  <c>RETROCORE_PET_ROMS</c> or the SDK's builds.
 /// </summary>
 [TestClass]
 public class CbmDosDiskTests
@@ -251,17 +251,9 @@ public class CbmDosDiskTests
         screen.Should().Contain(line => line.TrimEnd() == "=HELLO", string.Join('\n', screen));
     }
 
-    // A PET built from the SDK's sources with a 4040 as device 8, or inconclusive without the drive's dumps.
-    private static PetMachine Machine(PetModel model)
-    {
-        string drive = Path.Join(PetMachineTests.RomRoot, "c4040");
-        if (!File.Exists(Path.Join(drive, "901468-14.uj1")))
-        {
-            Assert.Inconclusive("The 4040's ROMs are dumps: set RETROCORE_PET_ROMS to a folder with MAME's c4040 set.");
-        }
-
-        return new(PetSdkModules.BuildRoms(model, PetSources), model, 32, Cbm4040Roms.LoadFromDirectory(drive));
-    }
+    // A PET built from the SDK's sources with a 4040 as device 8: the drive's dumps, else the SDK's build of them.
+    private static PetMachine Machine(PetModel model) =>
+        new(PetSdkModules.BuildRoms(model, PetSources), model, 32, PetMachineTests.Drive4040Roms());
 
     private static byte[] Sector(byte[] image, int track, int sector) =>
         image.AsSpan((GcrLayout.FirstSector(track) + sector) * 256, 256).ToArray();

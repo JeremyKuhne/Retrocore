@@ -448,7 +448,14 @@ public sealed class LisaDebugTargetTests
     [TestMethod]
     public void AppleRomsStopAtTheBootRomsEntry()
     {
-        _ = LisaRoms.CreateMachineOrSkip();
+        // Apple's dumps, not the SDK's builds: inconclusive without every chip the launch reads.
+        string[] chips = ["lisa2/341-0175-h", "lisa2/341-0176-h", LisaRoms.VideoProm, LisaRoms.CopRom, LisaRoms.FloppyRom];
+        chips = [.. chips, LisaRoms.FloppyStateProm];
+        if (!chips.All(chip => File.Exists(Path.Join(LisaVideoProms.Directory, chip))))
+        {
+            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped.");
+        }
+
         LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = LisaVideoProms.Directory });
         target.ProgramCounter.Should().Be(0xFE_00F6);
         target.Boot(1);

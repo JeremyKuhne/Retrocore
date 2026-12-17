@@ -69,7 +69,7 @@ public sealed class Trs80Model100RomSourceTests
     [DataRow(Trs80Model100Variant.Tandy102, "t102.bin")]
     public void SourceComparesWithTheDump(Trs80Model100Variant model, string name)
     {
-        byte[] rom = Trs80Model100RomTests.Rom(name);
+        byte[] rom = Trs80Model100RomTests.DumpRom(name);
         ReadOnlySpan<byte> bytes = Trs80Model100SdkModules.Assemble(Source(), model).Sections[0].Bytes.Span;
         int first = bytes.CommonPrefixLength(rom);
         first.Should().Be(rom.Length, $"the first difference is at ${first:X4}");

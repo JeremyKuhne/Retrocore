@@ -18,9 +18,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The drives' ROMs are MAME's <c>c1541</c> and <c>c1540</c> sets, unzipped beside the VIC-20's; the disks are its
-///   <c>vic1001_flop</c> list, under <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>. The tests that need them are
-///   inconclusive without them.
+///   The drives' ROMs are MAME's <c>c1541</c> and <c>c1540</c> sets, unzipped beside the VIC-20's, or the SDK's builds
+///   without them; the disks are its <c>vic1001_flop</c> list, under
+///   <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>. The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -55,7 +55,7 @@ public class Vic20DiskTests
     }
 
     /// <summary>
-    ///  Makes a machine with a drive as device 8, at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine with a drive as device 8, at power-on, on the dumps or the SDK's builds.
     /// </summary>
     /// <param name="model">The drive, <c>1541</c> or <c>1540</c>.</param>
     /// <param name="standard">The video standard.</param>
@@ -63,18 +63,7 @@ public class Vic20DiskTests
     internal static (Vic20Machine Machine, Cbm1541 Drive) Machine(string model = "1541", VicVideoStandard standard = VicVideoStandard.Ntsc)
     {
         Vic20Machine machine = Vic20MachineTests.Machine(standard);
-        string directory = Path.Join(Vic20MachineTests.RomRoot, "c" + model);
-        string[] chips = model == "1540" ? ["325302-01.uab4", "325303-01.uab5"] : ["325302-01.uab4", "901229-06 aa.uab5"];
-        if (!chips.All(chip => File.Exists(Path.Join(directory, chip))))
-        {
-            Assert.Inconclusive($"MAME's c{model} set is missing.");
-        }
-
-        Cbm1541Roms roms = model == "1540"
-            ? Cbm1541Roms.Load1540FromDirectory(directory)
-            : Cbm1541Roms.Load1541FromDirectory(directory);
-
-        return (machine, machine.AddDisk(roms));
+        return (machine, machine.AddDisk(CbmDriveRoms.Load(Path.Join(Vic20MachineTests.RomRoot, "c" + model), model)));
     }
 
     /// <summary>
@@ -103,7 +92,7 @@ public class Vic20DiskTests
     public void DrivesListTheirOwnDisksAndSeeAChange()
     {
         (Vic20Machine machine, Cbm1541 first) = Machine();
-        Cbm1541 second = machine.AddDisk(Cbm1541Roms.Load1541FromDirectory(Path.Join(Vic20MachineTests.RomRoot, "c1541")), 9);
+        Cbm1541 second = machine.AddDisk(CbmDriveRoms.Load(Path.Join(Vic20MachineTests.RomRoot, "c1541")), 9);
         machine.Disks.Select(unit => unit.Address).Should().Equal(8, 9);
         machine.Devices.Should().Equal(machine.Cassette, first.Drive, second.Drive);
 

@@ -11,8 +11,9 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 810 at the hardware level: its firmware formats, parks its head and times out on an empty drive, as the
-///  Altirra Hardware Reference Manual (10.5, 10.9) describes. DOS 2.0S's master disk and the firmware come from
-///  <c>%USERPROFILE%\Retrocore</c>; the tests are inconclusive without them.
+///  Altirra Hardware Reference Manual (10.5, 10.9) describes. DOS 2.0S's master disk comes from
+///  <c>%USERPROFILE%\Retrocore</c>, and the tests are inconclusive without it; the firmware is MAME's <c>atari810</c>
+///  set or the SDK's build, but <see cref="LayoutFollowsTheFirmwaresOrder"/> needs the dumps.
 /// </summary>
 [TestClass]
 public class Atari810Tests

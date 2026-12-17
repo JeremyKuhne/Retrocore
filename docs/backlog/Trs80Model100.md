@@ -288,7 +288,7 @@ Covington's names kept as historical names. Covington's map is a second set of n
 
 - The 81C55, HD44102 and uPD1990AC against their data sheets, as the 6850 was.
 - Boot and keystroke tests against MAME's `trsm100`: the menu's text, bytes free, a BASIC program's output, the
-  clock's display. Inconclusive, not passing, without the ROM in the external fixture root.
+  clock's display. Without the ROM in the external fixture root, they run on the SDK's build (2026-12-17).
 - The ROM's SDK source pinned by digest: CRC32 `730a3611`, SHA-1 `094dbc4a…bb25d` for the US Model 100.
 - The 8085's interrupt timing exercised by the real key scan; the cassette against MAME's WAV output (checked by hand
   in phase 3: each machine's `CLOAD` read the other's `CSAVE`).

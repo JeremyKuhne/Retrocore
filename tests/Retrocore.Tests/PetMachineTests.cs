@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
@@ -9,9 +11,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The PET 2001 and 4032 on their own ROMs, which need the dumps: MAME's <c>pet2001</c>, <c>pet2001n</c>,
-///  <c>pet4016</c> and <c>pet4032b</c> sets, unzipped, in <c>RETROCORE_PET_ROMS</c> (a folder holding them) or
-///  <c>%USERPROFILE%\Retrocore\pet-roms\extract</c>.
+///  The PET 2001 and 4032 on their own ROMs: MAME's <c>pet2001</c>, <c>pet2001n</c>, <c>pet4016</c> and
+///  <c>pet4032b</c> sets, unzipped, in <c>RETROCORE_PET_ROMS</c> (a folder holding them) or
+///  <c>%USERPROFILE%\Retrocore\pet-roms\extract</c>, else the SDK's byte-identical build.
 /// </summary>
 [TestClass]
 public class PetMachineTests
@@ -49,22 +51,54 @@ public class PetMachineTests
     };
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's byte-identical build.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ramKilobytes">4, 8, 16 or 32.</param>
     /// <returns>The machine.</returns>
-    internal static PetMachine Machine(PetModel model = PetModel.Pet2001Basic2, int ramKilobytes = 8)
+    internal static PetMachine Machine(PetModel model = PetModel.Pet2001Basic2, int ramKilobytes = 8) =>
+        new(Roms(model), model, ramKilobytes);
+
+    /// <summary>
+    ///  Gets a model's ROMs: MAME's set, or the SDK's byte-identical build of the chips without it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static PetRoms Roms(PetModel model)
     {
         string directory = RomDirectory(model);
-        if (!File.Exists(Path.Join(directory, KernalChip(model))))
-        {
-            Assert.Inconclusive(
-                "Set RETROCORE_PET_ROMS to a folder with MAME's pet2001, pet2001n, pet4016 and pet4032b sets unzipped.");
-        }
-
-        return new(PetRoms.LoadFromDirectory(directory, model), model, ramKilobytes);
+        return File.Exists(Path.Join(directory, KernalChip(model)))
+            ? PetRoms.LoadFromDirectory(directory, model)
+            : s_sdkRoms.GetOrAdd(model, static pet => PetSdkModules.BuildRoms(pet));
     }
+
+    /// <summary>
+    ///  Gets the 4040's ROMs: MAME's <c>c4040</c> set, or the SDK's byte-identical build of its chips without it.
+    /// </summary>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static Cbm4040Roms Drive4040Roms()
+    {
+        string drive = Path.Join(RomRoot, "c4040");
+        return File.Exists(Path.Join(drive, "901468-14.uj1"))
+            ? Cbm4040Roms.LoadFromDirectory(drive)
+            : s_sdk4040.Value;
+    }
+
+    /// <summary>
+    ///  Gets the 2040's ROMs: MAME's <c>c2040</c> set, or the SDK's byte-identical build of its chips without it.
+    /// </summary>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static Cbm4040Roms Drive2040Roms()
+    {
+        string drive = Path.Join(RomRoot, "c2040");
+        return File.Exists(Path.Join(drive, "901468-06.ul1"))
+            ? Cbm4040Roms.Load2040FromDirectory(drive)
+            : s_sdk2040.Value;
+    }
+
+    private static readonly ConcurrentDictionary<PetModel, PetRoms> s_sdkRoms = new();
+    private static readonly Lazy<Cbm4040Roms> s_sdk4040 = new(() => Cbm4040SdkModules.BuildRoms());
+    private static readonly Lazy<Cbm4040Roms> s_sdk2040 = new(() => Cbm4040SdkModules.Build2040Roms());
 
     /// <summary>
     ///  Runs until the screen shows <c>READY.</c>, for up to ten emulated seconds.

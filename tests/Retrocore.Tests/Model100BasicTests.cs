@@ -107,8 +107,7 @@ public sealed class Model100BasicTests
     }
 
     /// <summary>
-    ///  The dialect's keywords are the Model 100's ROM's table at $0080, one token each from $80 to $FF; inconclusive
-    ///  without the user's ROM.
+    ///  The dialect's keywords are the Model 100's ROM's table at $0080, one token each from $80 to $FF.
     /// </summary>
     /// <param name="rom">The ROM's file.</param>
     [TestMethod]
@@ -131,7 +130,7 @@ public sealed class Model100BasicTests
 
     /// <summary>
     ///  The Model 100's ROM stores typed lines as the library tokenizes them, and the library reads the program back
-    ///  from its RAM; inconclusive without the user's ROM.
+    ///  from its RAM.
     /// </summary>
     [TestMethod]
     public void TheRomStoresWhatTheLibraryTokenizes()
@@ -157,8 +156,7 @@ public sealed class Model100BasicTests
     }
 
     /// <summary>
-    ///  A program written through the library over the one BASIC has open runs, and the files after it move with it;
-    ///  inconclusive without the user's ROM.
+    ///  A program written through the library over the one BASIC has open runs, and the files after it move with it.
     /// </summary>
     [TestMethod]
     public void WrittenProgramsRun()
@@ -181,7 +179,7 @@ public sealed class Model100BasicTests
 
     /// <summary>
     ///  BASIC is at its prompt after RETURN on the menu's first entry, and not at the menu, in TEXT or while a program
-    ///  runs; inconclusive without the user's ROM.
+    ///  runs.
     /// </summary>
     [TestMethod]
     public void BasicsPromptIsSeenOnlyInBasic()
@@ -209,8 +207,7 @@ public sealed class Model100BasicTests
 
     /// <summary>
     ///  The debugger reads the variables and the FOR loop as the ROM leaves them, its numbers BCD and double precision
-    ///  unless DEF'd or suffixed, and a value it writes reads back through BASIC's own PRINT; inconclusive without the
-    ///  user's ROM.
+    ///  unless DEF'd or suffixed, and a value it writes reads back through BASIC's own PRINT.
     /// </summary>
     [TestMethod]
     public void VariablesAreTheRoms()
@@ -264,7 +261,7 @@ public sealed class Model100BasicTests
     /// <summary>
     ///  The debugger's evaluator gives what BASIC's own PRINT does: a single's arithmetic and the functions in double
     ///  precision, 14 digits; integers kept by + - and *; CINT truncating; the logical operators' precedences. Only
-    ///  the ROM's own square root and the like may differ, in the last digit. Inconclusive without the user's ROM.
+    ///  the ROM's own square root and the like may differ, in the last digit.
     /// </summary>
     [TestMethod]
     public void ExpressionsAreTheRoms()

@@ -48,7 +48,7 @@ public static partial class Disassembler
     ///  Disassembles a complete image of any CPU linearly, preserving truncated tails as data.
     /// </summary>
     /// <param name="image">The input image.</param>
-    /// <param name="origin">The non-wrapping load address.</param>
+    /// <param name="origin">The first CPU address in file order; banked images wrap within its program bank.</param>
     /// <param name="set">The CPU's instruction set.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The owned analysis snapshot.</returns>

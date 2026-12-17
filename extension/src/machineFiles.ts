@@ -63,17 +63,17 @@ function everyEntry(list: MachineList): MachineEntry[] {
 function tooltip(entry: MachineEntry): vscode.MarkdownString {
     const text = new vscode.MarkdownString(`**${escape(entryName(entry))}**`);
     if (entry.problem !== undefined) {
-        text.appendMarkdown(`\n\nCannot be read: ${escape(entry.problem)}`);
+        text.appendMarkdown(`\n\nCannot read file: ${escape(entry.problem)}`);
     } else {
         if (entry.description !== undefined) text.appendMarkdown(`\n\n${escape(entry.description)}`);
         const setup = entrySetup(entry);
         text.appendMarkdown(`\n\n${escape(setup === undefined ? entry.machine ?? "" : describeSetup({ ...setup, name: undefined }))}`);
         const cards = Object.entries(entry.cards ?? {}).filter(([, card]) => card !== "empty");
-        if (cards.length !== 0) text.appendMarkdown(`\n\nCards: ${cards.map(([slot, card]) => `${escape(String(card))} in slot ${slot}`).join(", ")}`);
+        if (cards.length !== 0) text.appendMarkdown(`\n\nCards: ${cards.map(([slot, card]) => `${escape(String(card))} (slot ${slot})`).join(", ")}`);
         for (const [drive, media] of Object.entries(entry.media ?? {})) {
             if (media?.path !== undefined) text.appendMarkdown(`\n\n- ${escape(drive)}: ${escape(media.path)}`);
         }
-        if (entry.readOnly === true) text.appendMarkdown("\n\nOf a newer Retrocore: this one starts it but does not change it.");
+        if (entry.readOnly === true) text.appendMarkdown("\n\nRead-only (newer file format).");
     }
     text.appendMarkdown(`\n\n${escape(entry.path)}`);
     return text;
@@ -130,19 +130,17 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
                 const data = node.folder;
                 const item = new vscode.TreeItem(path.basename(data.path) || data.path, vscode.TreeItemCollapsibleState.Expanded);
                 item.id = `folder/${data.path}`;
-                item.description = [data.default ? "default" : undefined, data.missing ? "not there" : undefined].filter(part => part !== undefined).join(" · ");
-                item.tooltip = data.missing
-                    ? `${data.path}: not there now, as a drive or share that is not connected.`
-                    : `${data.path}: a data folder, which keeps machines in its Machines folder.`;
+                item.description = [data.default ? "default" : undefined, data.missing ? "unavailable" : undefined].filter(part => part !== undefined).join(" · ");
+                item.tooltip = data.missing ? `${data.path} (unavailable)` : data.path;
                 item.iconPath = new vscode.ThemeIcon(data.missing ? "warning" : "folder");
                 item.contextValue = "dataFolder";
                 return item;
             }
             const labels = { starred: "Starred", workspace: "Workspace", recent: "Recent" };
             const tips = {
-                starred: "The machines you starred, kept in your roaming settings.",
-                workspace: "The machine files in this workspace, shared with its project.",
-                recent: "The machines Start Machine started lately; Save as Machine... keeps one."
+                starred: "Starred machines",
+                workspace: "Machine files in this workspace",
+                recent: "Recently started machines. Use Save as Machine... to save one."
             };
             const item = new vscode.TreeItem(labels[node.group], vscode.TreeItemCollapsibleState.Expanded);
             item.id = `group/${node.group}`;
@@ -155,7 +153,7 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
         item.id = `machine/${node.under}/${entry.path}`;
         const shown = this.shown();
         const state = shown !== undefined && samePath(shown, entry.path)
-            ? vscode.debug.activeDebugSession?.type === "retrocore" ? "running" : "set up"
+            ? vscode.debug.activeDebugSession?.type === "retrocore" ? "running" : "current"
             : undefined;
         const machine = entry.machine === undefined ? undefined : machineById(entry.machine)?.label ?? entry.machine;
         item.description = [entry.description ?? machine, state].filter(part => part !== undefined).join(" · ");
@@ -166,7 +164,7 @@ class MachinesTree implements vscode.TreeDataProvider<Node> {
             ? "machineFile problem"
             : ["machineFile", entry.starred === true ? "starred" : "unstarred", quick ? "quickStart" : "kept", entry.readOnly === true ? "readOnly" : "writable"].join(" ");
         item.resourceUri = vscode.Uri.file(entry.path);
-        if (entry.problem === undefined) item.command = { command: "retrocore.machines.load", title: "Set Up This Machine", arguments: [node] };
+        if (entry.problem === undefined) item.command = { command: "retrocore.machines.load", title: "Open Machine", arguments: [node] };
         return item;
     }
 }
@@ -257,7 +255,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         // Said only where it is seen; the Machine view's star asks before the language server may be up. Tried again
         // while it is seen, as the language server may still be starting.
         if (list === undefined && view.visible) {
-            view.message = `The machines cannot be listed: ${listError}`;
+            view.message = `Could not list machines: ${listError}`;
             if (retry === undefined && tries < 12) {
                 tries++;
                 retry = setTimeout(() => {
@@ -275,7 +273,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 if (entry.starred === true) starredIds.add(entry.id);
                 else starredIds.delete(entry.id);
             }
-            view.message = list.locationsError === undefined ? undefined : `locations.json cannot be read: ${list.locationsError}`;
+            view.message = list.locationsError === undefined ? undefined : `Could not read locations.json: ${list.locationsError}`;
         }
         tree.redraw();
         changed.fire();
@@ -370,7 +368,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 name, ...setupFields(setup), recent: true, ...machineState === undefined ? {} : { machineState }
             });
         } catch (thrown) {
-            error(`${name} could not be started: ${failure(thrown)}`);
+            error(`Could not start ${name}: ${failure(thrown)}`);
             return false;
         }
         void refresh();
@@ -382,10 +380,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.machines.new", async (machineId?: unknown, given?: unknown) => {
         const chosen = typeof machineId === "string" ? machineById(machineId)
             : (await vscode.window.showQuickPick(machines.map(candidate => ({ label: candidate.label, detail: candidate.detail, machine: candidate })),
-                { title: "New Machine", placeHolder: "Which machine?" }))?.machine;
+                { title: "New Machine", placeHolder: "Select a machine" }))?.machine;
         if (chosen === undefined) return undefined;
         const name = typeof given === "string" ? given
-            : await vscode.window.showInputBox({ title: "New Machine", prompt: "Its name", value: chosen.label, validateInput: text => text.trim() === "" ? "A machine needs a name." : undefined });
+            : await vscode.window.showInputBox({ title: "New Machine", prompt: "Machine name", value: chosen.label, validateInput: text => text.trim() === "" ? "Enter a machine name." : undefined });
         if (name === undefined || name.trim() === "") return undefined;
         try {
             const entry = await languageRequest<MachineEntry>("retrocore/machines/create", { name: name.trim(), machine: chosen.id });
@@ -393,7 +391,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             await load(entry.path);
             return entry.path;
         } catch (thrown) {
-            error(`the machine could not be made: ${failure(thrown)}`);
+            error(`Could not create machine: ${failure(thrown)}`);
             return undefined;
         }
     }));
@@ -443,23 +441,23 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const file = typeof given === "string" ? given : typeof given === "object" && given !== null && "entry" in given ? (given as { entry: MachineEntry }).entry.path : shownFile();
         const named = typeof said === "string" ? said : undefined;
         const ask = async (value: string): Promise<string | undefined> => named ?? (await vscode.window.showInputBox({
-            title: "Save as Machine", prompt: "Its name, which names its folder in the default data folder", value,
-            validateInput: text => text.trim() === "" ? "A machine needs a name." : undefined
+            title: "Save as Machine", prompt: "Machine name", value,
+            validateInput: text => text.trim() === "" ? "Enter a machine name." : undefined
         }))?.trim();
 
         if (file !== undefined) {
             const entry = await find(file);
             const list = await current();
             if (list === undefined) {
-                error(`the machines cannot be listed${listError === undefined ? "." : `: ${listError}`}`);
+                error(`Could not list machines${listError === undefined ? "." : `: ${listError}`}`);
                 return undefined;
             }
             if (entry === undefined) {
-                error(`${file} is not there, or cannot be read as a machine.`);
+                error(`Cannot read machine file: ${file}`);
                 return undefined;
             }
             if (!list.recent.some(recent => samePath(recent.path, entry.path))) {
-                void vscode.window.showInformationMessage(`Retrocore: ${entryName(entry)} is already kept, in ${path.dirname(entry.path)}.`);
+                void vscode.window.showInformationMessage(`Retrocore: ${entryName(entry)} is already saved in ${path.dirname(entry.path)}.`);
                 return entry.path;
             }
             const name = await ask(entryName(entry));
@@ -469,17 +467,17 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
                 await moved(entry.path, kept.path);
                 await refresh();
                 if (off.target?.source.kind === "file" && samePath(off.target.source.path, entry.path)) await off.select(fileTarget(kept.path, entryName(kept)));
-                if (named === undefined) void vscode.window.showInformationMessage(`Retrocore: saved ${entryName(kept)} in ${path.dirname(kept.path)}.`);
+                if (named === undefined) void vscode.window.showInformationMessage(`Retrocore: Saved ${entryName(kept)} to ${path.dirname(kept.path)}.`);
                 return kept.path;
             } catch (thrown) {
-                error(`${entryName(entry)} could not be saved: ${failure(thrown)}`);
+                error(`Could not save ${entryName(entry)}: ${failure(thrown)}`);
                 return undefined;
             }
         }
 
         const machine = unsaved();
         if (machine === undefined) {
-            error("there is no machine to save: set one up or start one first. Machines Retrocore's catalog lacks cannot be saved.");
+            error("No compatible machine is selected to save.");
             return undefined;
         }
         // What only a launch resolves, such as ${file}, no machine file keeps: a setup that still has one is not saved,
@@ -487,7 +485,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const launchOnly = (value: unknown): boolean =>
             /\$\{(?!workspaceFolder\}|workspaceFolderBasename\}|userHome\}|env:)[^}]*\}/.test(JSON.stringify(value) ?? "");
         if (launchOnly(setupFields(machine.setup))) {
-            error(`${machine.setup.name ?? "The machine"} runs what only a launch resolves, which a machine file cannot keep: start it, or give it a path, to save it.`);
+            error(`${machine.setup.name ?? "This machine"} uses dynamic launch variables that cannot be saved to a machine file.`);
             return undefined;
         }
         // What the file holds, which its launch.json entry gives up when it launches the file: what the setup writes, the
@@ -514,8 +512,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const launch = machine.launch;
         const moves = launch === undefined || machine.project || !movable ? false
             : typeof useFile === "boolean" ? useFile
-                : await vscode.window.showInformationMessage(`Launch ${launch.name} from the new machine file?`,
-                    { modal: true, detail: "Yes puts the file in its launch.json entry, in place of the machine it describes, and its kept disks go with it. No leaves the entry as it is." },
+                : await vscode.window.showInformationMessage(`Update "${launch.name}" in launch.json to use the new machine file?`,
+                    { modal: true, detail: "Yes points the launch configuration at the new machine file and carries over unsaved media. No leaves launch.json unchanged." },
                     "Yes", "No") === "Yes";
         const id = moves && typeof machine.recoveryId === "string" ? machine.recoveryId : undefined;
         try {
@@ -531,10 +529,10 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             }
             await refresh();
             if (vscode.debug.activeDebugSession?.type !== "retrocore") await off.select(fileTarget(entry.path, entryName(entry)));
-            if (named === undefined) void vscode.window.showInformationMessage(`Retrocore: saved ${entryName(entry)} in ${path.dirname(entry.path)}.`);
+            if (named === undefined) void vscode.window.showInformationMessage(`Retrocore: Saved ${entryName(entry)} to ${path.dirname(entry.path)}.`);
             return entry.path;
         } catch (thrown) {
-            error(`${name} could not be saved: ${failure(thrown)}`);
+            error(`Could not save ${name}: ${failure(thrown)}`);
             return undefined;
         }
     }));
@@ -549,8 +547,8 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             const shown = shownFile();
             entry = shown === undefined ? undefined : await find(shown);
             if (shown !== undefined && entry?.id === undefined) {
-                error(entry?.problem === undefined ? `${shown} is not there, or cannot be read as a machine.`
-                    : `${shown} cannot be read as a machine: ${entry.problem.replace(/(?<![.!?])$/, ".").replace(/^\s*\.$/, "its file is not valid.")}`);
+                error(entry?.problem === undefined ? `Cannot read machine file: ${shown}`
+                    : `Cannot read ${shown}: ${entry.problem.replace(/(?<![.!?])$/, ".").replace(/^\s*\.$/, "invalid machine file.")}`);
                 return false;
             }
             if (entry === undefined && starred) {
@@ -564,7 +562,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             if (starred) starredIds.add(entry.id);
             else starredIds.delete(entry.id);
         } catch (thrown) {
-            error(`${entryName(entry)} could not be ${starred ? "starred" : "unstarred"}: ${failure(thrown)}`);
+            error(`Could not ${starred ? "star" : "unstar"} ${entryName(entry)}: ${failure(thrown)}`);
             return false;
         }
         await refresh();
@@ -581,7 +579,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
             if (off.target?.source.kind === "file" && samePath(off.target.source.path, entry.path)) await off.select(fileTarget(updated.path, entryName(updated)));
             return updated;
         } catch (thrown) {
-            error(`${entryName(entry)} could not be changed: ${failure(thrown)}`);
+            error(`Could not update ${entryName(entry)}: ${failure(thrown)}`);
             return undefined;
         }
     };
@@ -591,11 +589,11 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const entry = await find(given);
         if (entry === undefined) return false;
         if (running(entry.path)) {
-            error(`${entryName(entry)} is running; stop it to rename it.`);
+            error(`Stop ${entryName(entry)} before renaming it.`);
             return false;
         }
         const name = typeof text === "string" ? text : await vscode.window.showInputBox({
-            title: `Rename ${entryName(entry)}`, value: entryName(entry), validateInput: value => value.trim() === "" ? "A machine needs a name." : undefined
+            title: `Rename ${entryName(entry)}`, value: entryName(entry), validateInput: value => value.trim() === "" ? "Enter a machine name." : undefined
         });
         if (name === undefined || name.trim() === "" || name.trim() === entryName(entry)) return false;
         return await update(entry, { name: name.trim() }) !== undefined;
@@ -605,7 +603,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const entry = await find(given);
         if (entry === undefined) return false;
         const said = typeof text === "string" ? text : await vscode.window.showInputBox({
-            title: `Describe ${entryName(entry)}`, prompt: "Empty for none", value: entry.description ?? ""
+            title: `Describe ${entryName(entry)}`, prompt: "Optional description (leave empty to clear)", value: entry.description ?? ""
         });
         if (said === undefined) return false;
         return await update(entry, { description: said.trim() === "" ? null : said.trim() }) !== undefined;
@@ -617,7 +615,7 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         const entry = await find(given);
         if (entry === undefined) return false;
         if (running(entry.path)) {
-            error(`${entryName(entry)} is running; stop it to remove it.`);
+            error(`Stop ${entryName(entry)} before removing it.`);
             return false;
         }
         const list = await current();
@@ -637,19 +635,19 @@ export function registerMachineFiles(context: vscode.ExtensionContext, off: OffM
         if (confirmed !== true) {
             const remove = "Move to Trash";
             const answer = await vscode.window.showWarningMessage(`Remove ${entryName(entry)}?`,
-                { modal: true, detail: own ? `Its folder, ${target}, with its disks, goes to the trash.` : `${target} goes to the trash.` }, remove);
+                { modal: true, detail: own ? `Moves ${target} and its media files to the trash.` : `Moves ${target} to the trash.` }, remove);
             if (answer !== remove) return false;
         }
         try {
             await vscode.workspace.fs.delete(vscode.Uri.file(target), { recursive: true, useTrash: true });
         } catch (trashed) {
             const remove = "Delete";
-            if (confirmed !== true && await vscode.window.showWarningMessage(`${entryName(entry)} cannot go to the trash: ${failure(trashed)}`,
-                { modal: true, detail: `Delete ${target} for good? It cannot be put back.` }, remove) !== remove) return false;
+            if (confirmed !== true && await vscode.window.showWarningMessage(`Could not move ${entryName(entry)} to the trash: ${failure(trashed)}`,
+                { modal: true, detail: `Permanently delete ${target}? This cannot be undone.` }, remove) !== remove) return false;
             try {
                 await vscode.workspace.fs.delete(vscode.Uri.file(target), { recursive: true, useTrash: false });
             } catch (thrown) {
-                error(`${entryName(entry)} could not be removed: ${failure(thrown)}`);
+                error(`Could not remove ${entryName(entry)}: ${failure(thrown)}`);
                 return false;
             }
         }

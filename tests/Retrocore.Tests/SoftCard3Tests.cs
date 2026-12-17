@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The CP/M test needs the disk in <c>RETROCORE_SOFTCARD3</c> or <c>%USERPROFILE%\Retrocore\softcard3</c>, and
-///   the Apple III's ROM; it is inconclusive without them. The PROM's test needs MAME's <c>softcard3.rom</c> in the
-///   same folder's <c>extract</c>.
+///   The CP/M test needs the disk in <c>RETROCORE_SOFTCARD3</c> or <c>%USERPROFILE%\Retrocore\softcard3</c>, and is
+///   inconclusive without it; the Apple III's ROM is the dump or the SDK's build. The PROM's test needs MAME's
+///   <c>softcard3.rom</c> in the same folder's <c>extract</c>.
 ///  </para>
 /// </remarks>
 [TestClass]

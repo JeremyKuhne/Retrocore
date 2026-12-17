@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 ///  keyboard, the Datasette, a cartridge, and 1540 and 1541 drives on the serial bus.
 /// </summary>
 internal sealed partial class Vic20DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>
 {
     /// <inheritdoc cref="Vic20Machine.RestoreKey"/>
     internal const int RestoreKey = Vic20Machine.RestoreKey;
@@ -67,7 +67,7 @@ internal sealed partial class Vic20DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal Vic20Machine Machine => _machine;
+    internal new Vic20Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the Datasette's motor runs with a key down.
@@ -85,31 +85,32 @@ internal sealed partial class Vic20DebugTarget
     internal string? CartridgeName { get; set; }
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Standard == VicVideoStandard.Ntsc ? "VIC-20 6502" : "VIC-20 (PAL) 6502";
+    public override string ThreadName =>
+        _machine.Standard == VicVideoStandard.Ntsc ? "VIC-20 6502" : "VIC-20 (PAL) 6502";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public ICharacterSet? CharacterSet => _characters;
+    public override ICharacterSet? CharacterSet => _characters;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -121,7 +122,7 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -129,7 +130,7 @@ internal sealed partial class Vic20DebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -137,7 +138,7 @@ internal sealed partial class Vic20DebugTarget
     ///   The machine runs as fast as it can while the Datasette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
+    public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -147,7 +148,7 @@ internal sealed partial class Vic20DebugTarget
     ///   <c>$1000</c> and BASIC starts at <c>$1201</c>, still below it.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x1400;
+    public override int DefaultLoadAddress => 0x1400;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -155,22 +156,22 @@ internal sealed partial class Vic20DebugTarget
     ///   All RAM, the built-in 5K and the expansion's, as <see cref="ReadArea"/> reports it.
     ///  </para>
     /// </remarks>
-    public Enum ProgramArea => Vic20MemoryArea.Ram;
+    public override Enum ProgramArea => Vic20MemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Vic20";
+    public override string ContractModel => "Vic20";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -191,12 +192,12 @@ internal sealed partial class Vic20DebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -206,7 +207,7 @@ internal sealed partial class Vic20DebugTarget
     ///   RESTORE take.
     ///  </para>
     /// </remarks>
-    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -216,11 +217,11 @@ internal sealed partial class Vic20DebugTarget
     ///   debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address) =>
+    public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget((ushort)address);
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
         {
@@ -238,7 +239,7 @@ internal sealed partial class Vic20DebugTarget
     ///   <c>$E47B</c>, the kernal from <c>$E47C</c>.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         if (!File.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
@@ -297,13 +298,13 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         string[] rows = TextRows();
         return new JsonObject
@@ -313,7 +314,7 @@ internal sealed partial class Vic20DebugTarget
             ["columns"] = _machine.Vic.Columns,
             ["rows"] = rows.ToJsonArray(),
             ["cycles"] = CycleCount,
-            ["video"] = VideoState(),
+            ["video"] = VideoObject(),
             ["media"] = MediaState(),
             ["sound"] = SoundMode,
             ["screen"] = _screen,
@@ -323,17 +324,17 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Vic.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -341,10 +342,10 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         Vic20Machine machine = _machine;
         bool ntsc = machine.Standard == VicVideoStandard.Ntsc;
@@ -475,7 +476,7 @@ internal sealed partial class Vic20DebugTarget
         if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
     }
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Vic.Width,
         ["height"] = _machine.Vic.Height,
@@ -487,7 +488,7 @@ internal sealed partial class Vic20DebugTarget
     {
         _machine.Vic.Render(_pixels, scanned);
         DebugScreens.Show(_pixels, _screen);
-        JsonObject frame = VideoState();
+        JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;
     }

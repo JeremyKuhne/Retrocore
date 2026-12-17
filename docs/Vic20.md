@@ -167,8 +167,9 @@ X, which the kernal's errors 1 to 9 share.
 | [`tools/Test-Vic20BasicDap.mjs`](../tools/Test-Vic20BasicDap.mjs) | A BASIC file on the BASIC thread unexpanded on NTSC and PAL, and with 3K, 8K and 32K on NTSC: stopping on entry, stepping, a GOSUB's frame, variables and the FOR loop, the program as text, an error, Step Into on SYS, and one hit for each statement though an interrupt returns to GONE. |
 | [`tools/Test-Vic20Dap.mjs`](../tools/Test-Vic20Dap.mjs) | The debugger end to end: BASIC from the sources, breakpoints in BASIC's and the kernal's sources with the call stack, the colour picture, the reset stop, RUN/STOP and RESTORE, a program recorded on tape and saved as TAP, loaded back, a `.prg` on two expansions and a source launched, the free bytes unexpanded and with 3K, 8K and 32K, and PAL. A blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second drive added and removed, with MAME's `c1541` set when it is there and the SDK's build of the DOS when it is not. |
 
-The ROM-source builds, the debug target's tests and the DAP scripts need nothing external. The other tests are
-inconclusive without their fixtures. `<root>` is `RETROCORE_CACHE`, or `%USERPROFILE%\Retrocore`:
+The ROM-source builds, the debug target's tests and the DAP scripts need nothing external. The machine, cartridge,
+tape and disk tests run on MAME's sets when they are there and otherwise on the SDK's builds of the same chips, the
+1541's and 1540's included. The other tests are inconclusive without their fixtures. `<root>` is `RETROCORE_CACHE`, or `%USERPROFILE%\Retrocore`:
 
 - MAME 0.264's `vic20`, `vic20p`, `c1540` and `c1541` sets, from the
   [MAME ROM sets on archive.org](https://archive.org/download/mame-0.264-roms-non-merged/): unzipped, each in its

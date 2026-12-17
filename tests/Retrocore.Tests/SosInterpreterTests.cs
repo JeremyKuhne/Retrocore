@@ -17,8 +17,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The emulation test needs the Apple III's boot ROM dump (<c>RETROCORE_APPLE3_ROMS</c>), and the tests that read
-///   Apple's interpreters need its disks (<c>RETROCORE_APPLE3_DISKS</c>); each is inconclusive without them.
+///   The emulation test runs on the Apple III's boot ROM dump (<c>RETROCORE_APPLE3_ROMS</c>) or the SDK's build, and
+///   the tests that read Apple's interpreters need its disks (<c>RETROCORE_APPLE3_DISKS</c>); each is inconclusive
+///   without them.
 ///  </para>
 /// </remarks>
 [TestClass]

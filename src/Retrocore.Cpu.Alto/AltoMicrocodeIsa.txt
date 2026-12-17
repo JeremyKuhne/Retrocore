@@ -1,0 +1,17 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Xerox Alto's microcoded processor, as a debugger sees it: its registers. The microinstructions are 32-bit words
+# of fields, not opcodes, so this description has no instruction encodings; AltoMicrocodeDisassembler writes them.
+# Reference: Alto Hardware Manual (Xerox, May 1979), sections 2, 3.4 and 8, and appendix A.
+#
+# PC is the address of the microinstruction about to run, in BANK (0 ROM0, 1 ROM1, 2-4 RAM0-RAM2), for TASK; NEXTTASK
+# is the task the next fetch is for. A debug frame shows these twelve (it holds 24). The debug view also
+# reads, by name, R0-R37, S1-S37 (S0 reads as M) and MPC0-MPC17, each task's micro program counter: their numbers are
+# octal, as the Alto's documents write them. MD is not a register: memory returns it when it is read.
+
+[isa]
+endian big
+address-bits 10
+registers PC:10 BANK:3 TASK:4 NEXTTASK:4 T:16 L:16 M:16 MAR:16 IR:16 SKIP:1 CARRY:1 ALUC0:1

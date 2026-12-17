@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///  text screen, keyboard, cassette, sound and disks.
 /// </summary>
 internal sealed partial class CocoDebugTarget
-    : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>
 {
     private static readonly DebugRegisters s_registers = new(M6809Isa.Description);
 
@@ -49,7 +49,7 @@ internal sealed partial class CocoDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal CocoMachine Machine => _machine;
+    internal new CocoMachine Machine => _machine;
 
     /// <summary>
     ///  Gets the cassette recorder, which a colorbasic target's tape goes in.
@@ -62,7 +62,7 @@ internal sealed partial class CocoDebugTarget
     internal Machines.Chips.FloppyDrive? BootDrive => _machine.Bus.DiskController?.Drives[0];
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Model switch
+    public override string ThreadName => _machine.Model switch
     {
         CocoModel.Coco1 => "CoCo 1 6809",
         CocoModel.Coco2 => "CoCo 2 6809",
@@ -70,10 +70,10 @@ internal sealed partial class CocoDebugTarget
     };
 
     /// <inheritdoc/>
-    public string Cpu => M6809Isa.Name;
+    public override string Cpu => M6809Isa.Name;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -88,13 +88,13 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public DebugFrame Frame => FrameOf(_machine.Processor.Registers);
+    public override DebugFrame Frame => FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.S;
+    public override int StackPointer => _machine.Processor.Registers.S;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
@@ -106,7 +106,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -114,7 +114,7 @@ internal sealed partial class CocoDebugTarget
     ///   The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
+    public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette plays or records.
@@ -132,19 +132,19 @@ internal sealed partial class CocoDebugTarget
     ///   <c>$3000</c> is free RAM on every model, above Color BASIC's program and graphics pages.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x3000;
+    public override int DefaultLoadAddress => 0x3000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => CocoMemoryArea.Ram;
+    public override Enum ProgramArea => CocoMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Coco";
+    public override string ContractModel => "Coco";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "X", "Y", "U"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "X", "Y", "U"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Direct page", 0x0000, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Direct page", 0x0000, 256);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -154,7 +154,7 @@ internal sealed partial class CocoDebugTarget
     ///   whatever the map. The regions split where the CoCo 3 maps its 8K pages apart.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugRegion> Regions =>
+    public override IReadOnlyList<DebugRegion> Regions =>
     [
         .. s_regions.Select(region => region.Kind != "rom" || region.Start >= 0xFF00 ? region : ReadArea(region.Start) switch
         {
@@ -184,16 +184,16 @@ internal sealed partial class CocoDebugTarget
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6809Isa.InstructionSet;
+    public override InstructionSet InstructionSet => M6809Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <summary>
     ///  Copies a 6809's registers into a frame, in the instruction set's register order.
@@ -224,21 +224,21 @@ internal sealed partial class CocoDebugTarget
     ///   D holds two accumulators, not an address.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name != "D" ? (int)(value & 0xFFFF) : null;
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Name != "D" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         M6809CallStack.CallAt(this, (ushort)address, _machine.Processor.Registers.DP);
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;
+    public override Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > 0x10000)
         {
@@ -269,7 +269,7 @@ internal sealed partial class CocoDebugTarget
     ///   places show the patches' source, in <c>Coco3.asm</c>.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = CocoSdkModules.SdkDirectory(directory);
         bool coco3 = _machine.Model == CocoModel.Coco3;
@@ -334,13 +334,13 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         string[] rows = _machine.Bus.TextRows();
         return new JsonObject
@@ -350,7 +350,7 @@ internal sealed partial class CocoDebugTarget
             ["columns"] = rows.Length == 0 ? 32 : rows[0].Length,
             ["rows"] = rows.ToJsonArray(),
             ["cycles"] = CycleCount,
-            ["video"] = VideoState(),
+            ["video"] = VideoObject(),
             ["media"] = MediaState(),
             ["sound"] = SoundMode,
             ["screen"] = _screen,
@@ -360,10 +360,10 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
@@ -395,7 +395,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         CocoConfiguration configuration = _machine.Configuration;
         bool coco3 = configuration.Model == CocoModel.Coco3;
@@ -499,7 +499,7 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.VideoOutput.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -507,7 +507,8 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Bus.VideoOutput.Width, _machine.Bus.VideoOutput.Height);
+    public override (int Width, int Height) VideoSize =>
+        (_machine.Bus.VideoOutput.Width, _machine.Bus.VideoOutput.Height);
 
     private string RomText()
     {
@@ -540,7 +541,7 @@ internal sealed partial class CocoDebugTarget
         _ => "Color Computer 3"
     };
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Bus.VideoOutput.Width,
         ["height"] = _machine.Bus.VideoOutput.Height,

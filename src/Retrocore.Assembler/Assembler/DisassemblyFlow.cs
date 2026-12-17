@@ -30,7 +30,7 @@ public enum DisassemblyFlow : byte
     Call,
 
     /// <summary>
-    ///  Transfers through a pointer that is not dereferenced by the disassembler.
+    ///  Transfers through a pointer rather than a direct operand target.
     /// </summary>
     IndirectJump,
 

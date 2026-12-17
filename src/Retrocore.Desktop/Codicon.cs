@@ -27,6 +27,7 @@ internal static class Codicon
         ["chevron-down"] = '\uEAB4',
         ["chevron-right"] = '\uEAB6',
         ["chip"] = '\uEC19',
+        ["circle-filled"] = '\uEA71',
         ["circle-outline"] = '\uEABC',
         ["circuit-board"] = '\uEABE',
         ["close"] = '\uEA76',
@@ -41,10 +42,12 @@ internal static class Codicon
         ["file-code"] = '\uEAE9',
         ["new-file"] = '\uEA7F',
         ["folder"] = '\uEA83',
+        ["folder-opened"] = '\uEAF7',
         ["game"] = '\uEC17',
         ["history"] = '\uEA82',
         ["info"] = '\uEA74',
         ["keyboard"] = '\uEA65',
+        ["library"] = '\uEB9C',
         ["lock"] = '\uEA75',
         ["output"] = '\uEB9D',
         ["play"] = '\uEB2C',
@@ -62,6 +65,7 @@ internal static class Codicon
         ["zoom-in"] = '\uEB81',
         ["zoom-out"] = '\uEB82',
         ["unlock"] = '\uEB74',
+        ["vm"] = '\uEA7A',
         ["warning"] = '\uEA6C',
     };
 

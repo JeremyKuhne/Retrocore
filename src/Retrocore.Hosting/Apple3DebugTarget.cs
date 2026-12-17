@@ -27,7 +27,7 @@ namespace Retrocore.Hosting;
 ///   the card's mapping PROM and then the 6502's view.
 ///  </para>
 /// </remarks>
-internal sealed partial class Apple3DebugTarget : IZ80CardHost
+internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 {
     private const byte BrkOpcode = 0x00;
     private const byte JsrOpcode = 0x20;
@@ -84,7 +84,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal Apple3Machine Machine => _machine;
+    internal new Apple3Machine Machine => _machine;
 
     /// <summary>
     ///  Gets the built-in drive, .D1, which the boot ROM boots.
@@ -97,7 +97,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   <c>SOS.INTERP</c> loads below the SOS kernel, in the bank switched in at <c>$2000-$9FFF</c> and above.
     ///  </para>
     /// </remarks>
-    public PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
+    public override PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
         "Apple III Pascal",
         new Apple3PascalMemory(_machine.Bus),
         _machine.Bus.Peek,
@@ -129,31 +129,31 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     internal bool BuiltRom { get; init; }
 
     /// <inheritdoc/>
-    public string ThreadName => "Apple III 6502";
+    public override string ThreadName => "Apple III 6502";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _machine.Video;
+    public override Machines.ICharacterSet? CharacterSet => _machine.Video;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -165,7 +165,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
+    public override bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -174,7 +174,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   the stop rule the other 6502 targets have.
     ///  </para>
     /// </remarks>
-    public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
+    public override bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -182,10 +182,11 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   While the SoftCard ///'s Z80 has the bus, the card holds the 6502 at its next opcode fetch.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => CoprocessorActive && _machine.Processor.IsInstructionBoundary;
+    public override bool IsHeld =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && _machine.Processor.IsInstructionBoundary;
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -193,10 +194,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
+    public override bool InInstruction => _machine.Processor.CurrentOpCode is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -204,13 +205,13 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   The machine's cycles, which go on while the SoftCard /// holds the 6502.
     ///  </para>
     /// </remarks>
-    public ulong CycleCount => _machine.Cycles;
+    public override ulong CycleCount => _machine.Cycles;
 
     /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
+    public override IMachineClock Clock => _machine;
 
     /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
+    public override IMemoryInspection MemoryInspection => _machine;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -220,7 +221,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   uses <see cref="MachineHertz"/>, and <see cref="CyclesWithin"/> counts from the master clock.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => Clock.ReferenceHertz;
+    public override int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -228,10 +229,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   The slot clock's ticks, which the VIAs and the sound run at.
     ///  </para>
     /// </remarks>
-    public ulong MachineTicks => Clock.Ticks;
+    public override ulong MachineTicks => Clock.Ticks;
 
     /// <inheritdoc/>
-    public double MachineHertz => Clock.TicksPerSecond.Hertz;
+    public override double MachineHertz => Clock.TicksPerSecond.Hertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -240,28 +241,28 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   out the part of the current one already gone.
     ///  </para>
     /// </remarks>
-    public int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
+    public override int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
 
     /// <inheritdoc/>
-    public bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);
+    public override bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);
 
     /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
+    public override IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
-    public int DefaultLoadAddress => 0x2000;
+    public override int DefaultLoadAddress => 0x2000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => Apple3MemoryArea.Bank0;
+    public override Enum ProgramArea => Apple3MemoryArea.Bank0;
 
     /// <inheritdoc/>
-    public string ContractModel => "Apple3";
+    public override string ContractModel => "Apple3";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -269,12 +270,12 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   With the SoftCard ///, <c>z80</c> is memory as its Z80 sees it.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugMemoryBank> Banks
+    public override IReadOnlyList<DebugMemoryBank> Banks
     {
         get
         {
             _banks ??= CreateBanks();
-            if (Coprocessor is not SoftCardDebugTarget softCard) { return _banks; }
+            if (SoftCard is not { } softCard) { return _banks; }
             if (_softCardBanks?[^1] != softCard.Bank) { _softCardBanks = [.. _banks, softCard.Bank]; }
             return _softCardBanks;
         }
@@ -284,8 +285,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     private DebugMemoryBank[]? _softCardBanks;
     private SoftCardDebugTarget? _softCard;
 
-    /// <inheritdoc/>
-    public IDebugTarget? Coprocessor
+    /// <summary>
+    ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
+    /// </summary>
+    internal SoftCardDebugTarget? SoftCard
     {
         get
         {
@@ -300,22 +303,31 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool CoprocessorActive => _machine.Bus.SoftCard is { OwnsBus: true };
+    /// <remarks>
+    ///  <para>
+    ///   This CPU, then the SoftCard's Z80 while one is installed.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors => SoftCard is { } z80 ? [this, z80] : [this];
+
+    /// <inheritdoc/>
+    public override IDebugProcessor ActiveProcessor =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && SoftCard is { } z80 ? z80 : this;
 
     /// <inheritdoc/>
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(uint address) => ((IMachine)_machine).Peek(address);
+    public override byte Peek(uint address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
+    public override Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -323,9 +335,9 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   The stack pointer points into the stack page, which the debugger shows as page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -333,7 +345,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   Finishing a cycle the Z80's view started may run no 6502 cycle, and fetches no opcode.
     ///  </para>
     /// </remarks>
-    public bool StepCycle()
+    public override bool StepCycle()
     {
         Advance(tState: false);
         return Stepped && _machine.Processor.FetchedOpcode;
@@ -379,7 +391,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void RunCycles(int cycles)
+    public override void RunCycles(int cycles)
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
@@ -387,7 +399,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -397,7 +409,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   too, since a program makes it to be stopped.
     ///  </para>
     /// </remarks>
-    public string? Trap(uint address)
+    public override string? Trap(uint address)
     {
         if (Peek(address) != BrkOpcode) { return null; }
         byte zeroPage = _machine.Bus.ZeroPage;
@@ -410,7 +422,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (string Name, byte Number)? SystemCall(uint address)
+    public override (string Name, byte Number)? SystemCall(uint address)
     {
         if (Peek(address) != BrkOpcode || _machine.Bus.ZeroPage != SosCalls.CallerZeroPage) { return null; }
         byte number = Peek((ushort)(address + 1));
@@ -418,7 +430,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public string? DescribeSystemCall(uint address) =>
+    public override string? DescribeSystemCall(uint address) =>
         SystemCall(address) is { } call ? SosCalls.Describe(call.Number, (ushort)address, ReadFar) : null;
 
     /// <inheritdoc/>
@@ -427,10 +439,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   Extended addressing applies above the zero page; with X-byte 0, or below $0100, the address is as mapped now.
     ///  </para>
     /// </remarks>
-    public byte PeekFar(byte xByte, uint address) => ReadFar(xByte, (ushort)address);
+    public override byte PeekFar(byte xByte, uint address) => ReadFar(xByte, (ushort)address);
 
     /// <inheritdoc/>
-    public void PokeFar(byte xByte, uint address, byte value)
+    public override void PokeFar(byte xByte, uint address, byte value)
     {
         if ((xByte & 0x80) != 0 && address >= 0x100)
         {
@@ -455,7 +467,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   EXFN switched in.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
+    public override bool InRom(uint address) => ReadArea(address) is Apple3MemoryArea.Rom
         || address >= SosKernelStart
         || (address is >= Apple3SdkModules.BusinessBasicOrigin and < BusinessBasicEnd
             && BusinessBasicActive
@@ -463,7 +475,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
-    public void Poke(uint address, byte value)
+    public override void Poke(uint address, byte value)
     {
         Apple3Bus bus = _machine.Bus;
         if (!CanPoke(address))
@@ -475,10 +487,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
+    public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0x0200 || address + bytes.Length > 0xC000)
         {
@@ -498,7 +510,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   the window shows while it runs.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string roms = Apple3SdkModules.Directory(directory ?? SdkRoms);
         string path = Path.Join(roms, "BootRom.asm");
@@ -542,19 +554,22 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   SOS's drivers map to the SDK's sources as SOS loads them.
     ///  </para>
     /// </remarks>
-    public bool AddLoadedModules(DebugInfo debug) => _sosDrivers?.Scan(debug) ?? false;
+    public override bool AddLoadedModules(DebugInfo debug) => _sosDrivers?.Scan(debug) ?? false;
 
     /// <inheritdoc/>
-    public bool Key(int code) => ((IKeyboard)_machine).Type(code);
+    public override bool Key(int code) => ((IKeyboard)_machine).Type(code);
 
     /// <inheritdoc/>
-    public bool SupportsGuestInput => true;
+    public override int MaximumKey => ((IKeyboard)_machine).MaximumCode;
 
     /// <inheritdoc/>
-    public int? PendingKeys => ((IKeyboard)_machine).Pending;
+    public override bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput() => _sosDrivers?.Console?.Waiting();
+    public override int? PendingKeys => ((IKeyboard)_machine).Pending;
+
+    /// <inheritdoc/>
+    public override GuestInputPath? WaitingForInput() => _sosDrivers?.Console?.Waiting();
 
     /// <summary>
     ///  Gets whether to discover drivers now rather than waiting for the host's periodic display update.
@@ -581,10 +596,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   overflows if a pasted program comes faster than Apple III Pascal's Editor reads it.
     ///  </para>
     /// </remarks>
-    public (ulong Key, ulong Line)? TypingPace => _fastIo ? (30_000UL, 600_000UL) : (60_000UL, 600_000UL);
+    public override (ulong Key, ulong Line)? TypingPace => _fastIo ? (30_000UL, 600_000UL) : (60_000UL, 600_000UL);
 
     /// <inheritdoc/>
-    public bool SetFastIo(bool enabled)
+    public override bool SetFastIo(bool enabled)
     {
         _fastIo = enabled;
         _machine.Bus.FastTyping = enabled;
@@ -597,7 +612,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   CONTROL-RESET: the processor and the devices a reset reaches restart, keeping RAM and the VIAs.
     ///  </para>
     /// </remarks>
-    public void Reset()
+    public override void Reset()
     {
         // In Apple II emulation CONTROL-RESET is an NMI, the alternate reset, and the processor is not reset; while the
         // environment's NMI enable is off, the key does nothing.
@@ -613,7 +628,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool TakeResetStop()
+    public override bool TakeResetStop()
     {
         if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
@@ -621,10 +636,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
-    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+    public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
-    public bool TakeAudio(out PcmBlock block)
+    public override bool TakeAudio(out PcmBlock block)
     {
         if (_sound is null)
         {
@@ -652,7 +667,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
+    public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         switch (device, action)
         {
@@ -681,13 +696,13 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("apple3/disk", DiskState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         string[] rows = _machine.ReadTextScreen();
         return new JsonObject
@@ -709,7 +724,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public DebugTextSurface? ReadTextSurface(string surface)
+    public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
         Apple3Bus bus = _machine.Bus;
@@ -723,17 +738,17 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -741,10 +756,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         Apple3Bus bus = _machine.Bus;
         return
@@ -822,7 +837,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void HardwareAction(string id, string action, JsonObject args)
+    public override void HardwareAction(string id, string action, JsonObject args)
     {
         int slot = id is ['s', 'l', 'o', 't', >= '1' and <= '4' and var digit] ? digit - '0' : 0;
         switch (action)
@@ -845,7 +860,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public JsonObject? Cards()
+    public override JsonObject? Cards()
     {
         JsonObject cards = [];
         for (int slot = 1; slot <= 4; slot++) { cards[$"{slot}"] = CardIn(slot); }
@@ -876,7 +891,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     private byte[]? _softCard3Prom;
 
     /// <inheritdoc/>
-    public IEnumerable<string> RestoreCards(JsonObject cards)
+    public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];
         foreach ((string key, JsonNode? node) in cards)
@@ -920,7 +935,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Video.Width,
         ["height"] = _machine.Video.Height,

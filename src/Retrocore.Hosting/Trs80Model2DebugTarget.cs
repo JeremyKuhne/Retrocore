@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///  8-inch disks.
 /// </summary>
 internal sealed partial class Trs80Model2DebugTarget
-    : MachineDebugTarget<Z80Stepper<Trs80Model2DebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Z80Stepper<Trs80Model2DebugTarget.Core>>
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
@@ -80,7 +80,7 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal Trs80Model2Machine Machine => _machine;
+    internal new Trs80Model2Machine Machine => _machine;
 
     private string ModelName => _machine.Configuration.Variant switch
     {
@@ -90,31 +90,31 @@ internal sealed partial class Trs80Model2DebugTarget
     };
 
     /// <inheritdoc/>
-    public string ThreadName => $"{ModelName} Z80";
+    public override string ThreadName => $"{ModelName} Z80";
 
     /// <inheritdoc/>
-    public string Cpu => "Z80";
+    public override string Cpu => "Z80";
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => Z80Isa.InstructionSet;
+    public override InstructionSet InstructionSet => Z80Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public bool HasPorts => true;
+    public override bool HasPorts => true;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => Trs80DebugTarget.FrameOf(_machine.Processor.Registers);
+    public override DebugFrame Frame => Trs80DebugTarget.FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.SP;
+    public override int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
@@ -126,13 +126,13 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  The machine runs as fast as it can while the disk controller works, unless the launch asks not to.
     /// </remarks>
-    public bool Accelerated => FastDisk && _machine.Bus.Disks.IsBusy;
+    public override bool Accelerated => FastDisk && _machine.Bus.Disks.IsBusy;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the disk controller works.
@@ -140,29 +140,29 @@ internal sealed partial class Trs80Model2DebugTarget
     internal bool FastDisk { get; set; } = true;
 
     /// <inheritdoc/>
-    public int DefaultLoadAddress => 0x7000;
+    public override int DefaultLoadAddress => 0x7000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => Trs80Model2MemoryArea.Ram;
+    public override Enum ProgramArea => Trs80Model2MemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Model2";
+    public override string ContractModel => "Model2";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Page zero", 0x0000, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Page zero", 0x0000, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address)
+    public override (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -174,13 +174,13 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
+    public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
         {
@@ -203,7 +203,7 @@ internal sealed partial class Trs80Model2DebugTarget
     ///   source does not build (MAME's <c>cpu_fc86</c>) gets none.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string source = Path.Join(Trs80DebugTarget.SdkDirectory(directory), "Model2Boot.asm");
         if (!File.Exists(source)) { return; }
@@ -233,16 +233,16 @@ internal sealed partial class Trs80Model2DebugTarget
     internal bool SdkRoms { get; init; }
 
     /// <inheritdoc/>
-    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) == Trs80Model2MemoryArea.Rom;
+    public override bool InRom(uint address) => _machine.Bus.Area((ushort)address) == Trs80Model2MemoryArea.Rom;
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         Trs80Model2Video video = _machine.Bus.Video;
         string[] rows = new string[video.Rows];
@@ -265,7 +265,7 @@ internal sealed partial class Trs80Model2DebugTarget
             ["columns"] = video.Columns,
             ["rows"] = rows.ToJsonArray(),
             ["cycles"] = CycleCount,
-            ["video"] = VideoState(),
+            ["video"] = VideoObject(),
             ["media"] = MediaState(),
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
@@ -274,7 +274,7 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         Trs80Model2Configuration configuration = _machine.Configuration;
         return
@@ -310,17 +310,17 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -328,9 +328,9 @@ internal sealed partial class Trs80Model2DebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Bus.Video.Width,
         ["height"] = _machine.Bus.Video.Height,

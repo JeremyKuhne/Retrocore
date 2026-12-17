@@ -32,9 +32,6 @@ public class IntegerBasicTests
         "200 RETURN"
     ];
 
-    private static string IIRoms => Environment.GetEnvironmentVariable("RETROCORE_II_ROMS")
-        ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II");
-
     /// <summary>
     ///  A program in memory lists as Integer BASIC wrote it: constants from their values, variables, strings and a
     ///  remark from their characters.
@@ -91,15 +88,7 @@ public class IntegerBasicTests
         IntegerBasic.LineNumbers(tokens.Program).Should().Equal(10, 30);
     }
 
-    private static Apple2Roms Roms()
-    {
-        if (!File.Exists(Path.Join(IIRoms, "APPLE II - 341-0001 - INTEGER BASIC E000 - 2716.bin")))
-        {
-            Assert.Inconclusive("Set RETROCORE_II_ROMS to the II's chip dumps.");
-        }
-
-        return Apple2Roms.LoadFromDirectory(Apple2Model.II, IIRoms);
-    }
+    private static Apple2Roms Roms() => Apple2BoardRoms.Roms(Apple2Model.II);
 
     private static string Squeeze(string text) => text.Replace(" ", "", StringComparison.Ordinal);
 }

@@ -61,6 +61,7 @@ internal sealed partial class SourceAnalysis
         string root,
         AssemblyResult result,
         AssemblyProject project,
+        string? startingCpu,
         IEnumerable<string> members,
         Func<string, string?> text,
         Func<string, string[]?> linesOf)
@@ -79,6 +80,11 @@ internal sealed partial class SourceAnalysis
 
         // Each include occurrence can enter under a different CPU; its nested switches take effect after the include line.
         InstructionSet? current = _cpuDirectives.FirstOrDefault().Cpu;
+        if (current is null && startingCpu is not null)
+        {
+            CpuCatalog.InstructionSets.TryGetValue(startingCpu, out current);
+        }
+
         if (current is not null) { _rootCpus.Add((0, current)); }
         HashSet<string> entered = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (AssemblyStatement statement in project.Statements)
@@ -507,6 +513,7 @@ internal sealed partial class SourceAnalysis
             root,
             result,
             parsed.Project,
+            options.Cpu,
             resolver.Resolved,
             TextOf(openText),
             path => openText(path) is { } open ? SourceText.Lines(open) : files.ReadLinesIfExists(path));
@@ -548,7 +555,7 @@ internal sealed partial class SourceAnalysis
             string message = target is null && ProjectSources.ErrorOf(root) is { } unreadable ? unreadable : exception.Message;
             AssemblyDiagnostic error = new(message, new AssemblyLocation(file, line: 0));
             AssemblyProject empty = new(0);
-            return new(root, Assembler.Assembler.Failed(new(empty, [error])), empty, [file], TextOf(openText), _ => []);
+            return new(root, Assembler.Assembler.Failed(new(empty, [error])), empty, startingCpu: null, [file], TextOf(openText), _ => []);
         }
 
         List<AssemblySource> sources =
@@ -578,6 +585,7 @@ internal sealed partial class SourceAnalysis
             root,
             result,
             parsed.Project,
+            options.Cpu,
             [.. sourceFiles.Select(file => file.Path), .. resolver.Resolved],
             TextOf(openText),
             path => openText(path) is { } open ? SourceText.Lines(open) : files.ReadLinesIfExists(path));

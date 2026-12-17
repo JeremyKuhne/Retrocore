@@ -15,7 +15,7 @@ public class AltoEngineTests
 {
     /// <summary>
     ///  Section 8.3's example: <c>L&lt;-MD, TASK, :LOCA</c> with LOCA at 325B is 132B and 100325B in the control
-    ///  RAM's form, F1's, F2's and LOADL's high bits complemented.
+    ///  RAM's form, F1's and F2's high bits and LOADL complemented.
     /// </summary>
     [TestMethod]
     public void MicroinstructionHasTheControlRamForm()
@@ -389,7 +389,7 @@ public class AltoEngineTests
     }
 
     /// <summary>
-    ///  The bus ANDs its sources: a constant masks &lt;-MOUSE when BS is over 4, F1 = 7 takes BS as part of the
+    ///  The bus ANDs its sources: a constant masks &lt;-MOUSE when BS is 4 or more, F1 = 7 takes BS as part of the
     ///  constant's address, and loading R puts 0 on the bus (sections 2.1 and 2.2).
     /// </summary>
     [TestMethod]
@@ -535,6 +535,51 @@ public class AltoEngineTests
     }
 
     /// <summary>
+    ///  DNS "causes a store into R unless IR[12] is set" (section 3.4) without BS = 1: the store comes from DNS
+    ///  itself, whatever the instruction's bus source.
+    /// </summary>
+    /// <param name="instruction">The emulated instruction in IR.</param>
+    /// <param name="expectedDestination">The destination AC after.</param>
+    [TestMethod]
+    // SUBZL 1 1 stores 1 in AC1.
+    [DataRow(0xAD50, 0x0001)]
+    // SUBZL# 1 1 (IR[12] set) leaves AC1.
+    [DataRow(0xAD58, 0x1234)]
+    public void DoNovaShiftStoresRWithoutLoadR(int instruction, int expectedDestination)
+    {
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, alu: 8, l: true, f2: AltoFunction2.AcDestination)),
+            (1, I(2, f1: AltoFunction1.LeftShift1, f2: AltoFunction2.DoNovaShift)),
+            (2, I(2)));
+
+        alto.IR = (ushort)instruction;
+        alto.R[2] = 0x1234;
+        alto.T = 0x1234;
+
+        alto.Step();
+        alto.Step();
+        alto.R[2].Should().Be((ushort)expectedDestination);
+    }
+
+    /// <summary>
+    ///  BS 4 also selects the constant ROM (section 2.2's "four bus sources"; section 9: "DISP is a bus source
+    ///  &gt;3"): in the emulator it puts nothing else on the bus, so L takes the constant addressed by RSELECT and BS.
+    /// </summary>
+    [TestMethod]
+    public void BusSourceFourReadsTheConstantRom()
+    {
+        ushort[] constants = Ones();
+        constants[(1 << 3) | AltoBusSource.TaskSpecific4] = 0x00FF;
+        AltoEngine<AltoTestHost> alto = Engine(
+            constants,
+            (0, I(1, bs: AltoBusSource.TaskSpecific4, r: 1, l: true)),
+            (1, I(1)));
+
+        alto.Step();
+        alto.L.Should().Be(0x00FF);
+    }
+
+    /// <summary>
     ///  IR&lt;- loads IR, clears SKIP, and dispatches on bus bits 0 and 5-7 (section 3.4).
     /// </summary>
     [TestMethod]
@@ -574,7 +619,7 @@ public class AltoEngineTests
         Dispatch(instruction, AltoFunction2.IrDispatch).Should().Be(expected);
 
     /// <summary>
-    ///  ACSOURCE's dispatch table (section 3.4).
+    ///  ACSOURCE's dispatch table (section 3.4), as the dispatch PROM gives it (<see cref="AltoControlProms"/>).
     /// </summary>
     /// <param name="instruction">The emulated instruction in IR.</param>
     /// <param name="expected">The expected result.</param>
@@ -583,10 +628,10 @@ public class AltoEngineTests
     [DataRow("002000", 1)] // JMP @: the indirect bit.
     [DataRow("040000", 0)] // STA, direct.
     [DataRow("060000", 2)] // CYCLE
-    [DataRow("060400", 5)] // RAM trap
+    [DataRow("060400", 0xE)] // RAM trap: the table's 5, the dispatch PROM's 16B.
     [DataRow("061000", 3)] // The parameterless group.
-    [DataRow("061400", 6)]
-    [DataRow("062000", 7)]
+    [DataRow("061400", 0xE)] // The table's 6.
+    [DataRow("062000", 0xE)] // The table's 7.
     [DataRow("064400", 4)] // JSRII
     [DataRow("065000", 4)] // JSRIS
     [DataRow("067000", 1)] // CONVERT
@@ -686,6 +731,28 @@ public class AltoEngineTests
         Run(alto, 2);
         alto.InstructionBank.Should().Be(expected);
         alto.InstructionAddress.Should().Be(O(address));
+    }
+
+    /// <summary>
+    ///  SWMODE switches only the emulator's bank: the bank switch PROM keeps another RAM-related task in its bank
+    ///  (section 8.4, <see cref="AltoControlProms"/>).
+    /// </summary>
+    [TestMethod]
+    public void SwitchModeLeavesOtherTasksInTheirBank()
+    {
+        const int Task = 4;
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, f1: AltoFunction1.Task)),
+            (1, I(1)),
+            (Task, I(0x40, f1: AltoFunction1.SwitchMode)),
+            (0x40, I(0x41)),
+            (0x41, I(0x41)));
+
+        alto.RamRelatedTasks = 1 << Task;
+        alto.Host.WakeupRequests = 1 << Task;
+        Run(alto, 4);
+        alto.InstructionAddress.Should().Be(0x41);
+        alto.InstructionBank.Should().Be(AltoMicrocodeBank.Rom0);
     }
 
     /// <summary>

@@ -343,8 +343,7 @@ public sealed class DesktopRecoveryTests
     }
 
     /// <summary>
-    ///  The app's checkpoint writes the Model 100's RAM image once its RAM has changed, so a crash keeps it; inconclusive
-    ///  without the user's ROM.
+    ///  The app's checkpoint writes the Model 100's RAM image once its RAM has changed, so a crash keeps it.
     /// </summary>
     [TestMethod]
     public void ACheckpointWritesTheModel100sRamImage()

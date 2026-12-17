@@ -78,10 +78,22 @@ closing or dragging it never moves or resizes the machine's picture.
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The activity bar** has the machine icon, the same small computer as the extension's, which opens and closes
-  the side pane, as VS Code's activity bar does; clicking it while the pane is open collapses it. A gear at the
-  bottom opens the settings.
-- **The side pane** has sections that each collapse, as VS Code's views do:
+- **The activity bar** has, at the top, the library icon for the **Machine Library** and the machine icon (the same
+  small computer as the extension's) for the shown machine. Each opens its view in the side pane, as VS Code's
+  activity bar does; clicking the open view's icon collapses the pane. A gear at the bottom opens the settings.
+- **The Machine Library** is the view the app opens with. **New Machine** (the Switch Machine picker, for a new
+  quick start) and **Open Machine File** are at its top, above three sections:
+  - **Recent**: the quick starts, newest first, which are not saved yet;
+  - **Starred**: the starred machines from Recent and Saved;
+  - **Saved**: the machines in the data folder, or, when there is more than one data folder, one group per folder.
+
+  A machine that isn't saved (a quick start) has a dot after its name, as an unsaved editor tab does, and a save
+  action for **Save as Machine...**; the Machine view's row shows the same. Choosing a machine in the library shows it,
+  off, and switches the pane to the Machine view.
+- **Starting.** Nothing starts by itself. A plain launch opens the library, with the last machine set up behind it,
+  off; a machine file or `--machine` opens the Machine view with that machine off. `--start` starts it as well. A
+  smoke run or tour starts its machine, as before.
+- **The side pane**'s Machine view has sections that each collapse, as VS Code's views do:
   - **Machine**: the machine's row with its state, **Switch Machine...**, its settings, and its hardware slot by slot,
     with cards added and removed as in the extension's Machine view;
   - **Drives**: each card with drives, and its drives with their media, lock, head and activity, as the extension's
@@ -103,7 +115,7 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Light and dark.** The window follows the system's light or dark mode by default, and changes with it while open.
   **Settings → Appearance → Theme** picks Follow System, Light or Dark. The colours are VS Code's Light Modern and
   Dark Modern, so the window reads as the editor beside it does; Avalonia's own controls follow the same variant.
-- **Zoom.** The window's chrome (the activity bar, the pane and the status bar) zooms as VS Code's does, in steps of
+- **Zoom.** The window's controls, including the message and buttons shown when the machine is off, zoom as VS Code's do, in steps of
   20%, from about 58% to 300%:
   - Ctrl+= (or Ctrl++) zooms in, Ctrl+- zooms out and Ctrl+0 goes back to 100%, whenever the screen does not have the
     keyboard: while it does, those keys go to the machine;
@@ -296,6 +308,9 @@ a library, machine files' [fifth phase](MachineFiles.md#phases); `mirrorUnsaved`
 which only `settings.json` and `locations.json` set; and the window's title, which still names the model rather than
 the machine.
 
+**Machine Library, 2026-12-16.** The pane's Machines section became a view of its own, the **Machine Library**, which
+the app opens with: New Machine and Open Machine File at its top, then Recent, Starred and Saved, with unsaved machines
+marked by a dot. Machines no longer start by themselves; `--start` starts one ([the window](#the-window)).
 **Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
 the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**
 and **A tape**, each only where the machine takes one, with the extension's details (an Atari's cartridge takes BASIC's

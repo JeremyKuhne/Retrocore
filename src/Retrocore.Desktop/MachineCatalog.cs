@@ -55,26 +55,26 @@ internal static class MachineCatalog
     ], "revised");
 
     private static readonly MachineChoice s_petSnow = new("snow", "Snow",
-        [new("On", Value: true, "Accesses to video RAM while the screen is drawn show, as on the 2001's board"), new("Off", Value: false)],
+        [new("On", Value: true, "Video RAM contention artifacts (2001 hardware)"), new("Off", Value: false)],
         Default: true);
 
     // The 2001 with BASIC 2 launches without snow, so its choice starts off.
     private static readonly MachineChoice s_petSnowOff = s_petSnow with { Default = false };
 
     private static readonly MachineChoice s_model100Sound = new("sound", "Sound",
-        [new("On", "speaker", "The piezo buzzer, from port B or the 81C55's timer"), new("Off", "off")], "speaker");
+        [new("On", "speaker", "Piezo buzzer"), new("Off", "off")], "speaker");
 
     private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
-        [new("On", "speaker", "The keyboard VIA's CB2 tone, at its PB1-PB3 volume"), new("Off", "off")], "speaker");
+        [new("On", "speaker", "Built-in speaker"), new("Off", "off")], "speaker");
 
     // A blank ProFile of a size, each the most some Lisa software uses, which Save As keeps.
     private static readonly MachineChoice s_lisaProFile = new("profileSize", "Hard disk",
     [
         new("None", "none"),
-        new("5 MB ProFile", "5MB", "Blank, 9,728 blocks; the most Lisa OS 1.0 uses"),
-        new("10 MB ProFile", "10MB", "Blank, 19,456 blocks, as the Lisa 2/10's; the most the Office System uses"),
-        new("16 MB", "16MB", "Blank; the most MacWorks XL uses"),
-        new("32 MB", "32MB", "Blank; the most MacWorks Plus 1.0.18 uses"),
+        new("5 MB ProFile", "5MB", "Blank (9,728 blocks; max for Lisa OS 1.0)"),
+        new("10 MB ProFile", "10MB", "Blank (19,456 blocks, Lisa 2/10; max for Office System)"),
+        new("16 MB", "16MB", "Blank (max for MacWorks XL)"),
+        new("32 MB", "32MB", "Blank (max for MacWorks Plus 1.0.18)"),
     ], "none");
 
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
@@ -301,8 +301,8 @@ internal static class MachineCatalog
                 ], "composite"),
                 new("gime", "GIME",
                 [
-                    new("1986", "1986", "The first CoCo 3s' and MAME's: the timer counts its value plus two"),
-                    new("1987", "1987", "Later CoCo 3s': the timer counts its value plus one"),
+                    new("1986", "1986", "Early CoCo 3 GIME (timer period = value + 2)"),
+                    new("1987", "1987", "Late CoCo 3 GIME (timer period = value + 1)"),
                 ], "1986"),
                 s_cocoDisk,
                 s_cocoSound,

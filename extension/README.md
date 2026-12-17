@@ -401,7 +401,10 @@ The native dialect, Retrocore's own, is specified in
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `M68000`,
-  `I8080` or `I8085`; one source may switch between families.
+  `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+  [fixed-width assembly and disassembly](../docs/NativeAssembly.md#w65c816-fixed-width-tooling) and mnemonic
+  completions, but no machine launch. For standalone editor analysis of code above `$FFFF`, give it a section at
+  the desired address.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.
 - Z80 memory and port operands are written in brackets (`LD A,[HL]`, `LD [IX+5],A`, `IN A,[$FE]`), so
@@ -1882,8 +1885,8 @@ the ROM row, start the machine again with the other ROM, after asking, since wha
 is only in its memory is lost; its tape stays in. Its ▶
 starts it with those changes, and when the session ends the views show it off again,
 with what changed while it ran. The **...** menu has **Start Machine**
-([Starting a machine](#starting-a-machine)), **Start Last Machine** and **Save as Machine...**. Before any
-machine has been started, the view offers **Start Machine** and **Set Up a Machine**.
+([Starting a machine](#starting-a-machine)), **Start Last Machine** and **Save as Machine...**. When no
+machine is selected, the view offers **Start Machine** and **Select Machine**.
 
 While a Retrocore session runs, the Machine view is headed by the machine, such as
 **Apple IIe** `Enhanced, 65C02 · running`, its screen lit while it runs and dark while

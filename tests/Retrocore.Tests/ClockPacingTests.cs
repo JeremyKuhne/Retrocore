@@ -30,7 +30,7 @@ public sealed class ClockPacingTests
         Trs80Model100Machine machine = new(
             new() { StartTime = start }, new(new byte[Trs80Model100Roms.RomSize]), variant);
 
-        IDebugTarget target = new Trs80Model100DebugTarget(machine);
+        Trs80Model100DebugTarget target = new(machine);
         target.HasOwnMachineClock.Should().BeTrue();
         target.RunCycles(100);
         target.MachineTicks.Should().Be(100);
@@ -89,7 +89,7 @@ public sealed class ClockPacingTests
         Trs80Model100Machine machine = new(
             new(), new(new byte[Trs80Model100Roms.RomSize]), variant);
 
-        IDebugTarget target = new Trs80Model100DebugTarget(machine);
+        Trs80Model100DebugTarget target = new(machine);
         bool fetched = false;
         for (int cycle = 0; cycle < 4 && !fetched; cycle++) { fetched = target.StepCycle(); }
 
@@ -139,7 +139,7 @@ public sealed class ClockPacingTests
             new(new byte[variant == Trs80Model3Variant.Model4P ? Trs80Model3Roms.BootSize : Trs80Model3Roms.SystemSize],
                 new byte[Trs80Model3Roms.CharacterGeneratorSize]));
 
-        IDebugTarget target = new Trs80Model3DebugTarget(machine);
+        Trs80Model3DebugTarget target = new(machine);
         IVideoSource video = ((IMachine)machine).Video ?? throw new AssertFailedException("No video source.");
         machine.Bus.Out(0xEC, fast ? (byte)0x40 : (byte)0);
         int frameCycles = target.ClockHertz / 60;

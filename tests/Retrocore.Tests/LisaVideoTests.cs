@@ -42,8 +42,8 @@ public class LisaVideoTests
     }
 
     /// <summary>
-    ///  Apple's PROMs make the frames MAME finds: the Lisa's 720 by 364 in 896 by 371, the Macintosh XL's 608 by
-    ///  431 in 768 by 437.
+    ///  Apple's PROMs make the frames MAME finds: the Lisa's 720 by 364 in 896 by 371 (its PROM the dump, or the SDK's
+    ///  byte-identical build), the Macintosh XL's 608 by 431 in 768 by 437.
     /// </summary>
     /// <param name="set">MAME's set.</param>
     /// <param name="file">The PROM's name in the set.</param>
@@ -66,7 +66,7 @@ public class LisaVideoTests
         int states,
         int interruptState)
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], set == "lisavideo" ? LisaRoms.Chip(LisaRoms.VideoProm) : LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         LisaVideo video = bus.Video;
         video.Width.Should().Be(width);
         video.Height.Should().Be(height);

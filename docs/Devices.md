@@ -589,17 +589,15 @@ month and of each week before that; then, while the history is larger than its t
 in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
 image as loaded or saved; what must be kept past the target is reported as `over`.
 
-In VS Code the settings are `retrocore.media.history.enabled` and `size`, and they are also Retrocore's roaming
-`settings.json`'s `media.history`, which the extension keeps in step at the user level, both ways, against the value the
-two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's when
-its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at start, or
-one not yet in step when VS Code last closed), and the other is reported once. A workspace value applies in that
-workspace only and is never written to the file; a VS Code user value the setting cannot be is neither written to the
-file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
-everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
-`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
-server off the two are not kept in step. Retrocore Desktop reads `media.history` as it starts, and its Settings view's
-**History** and **History size** write it.
+The settings are Retrocore's roaming `settings.json`'s `media.history` (`enabled` and `size`), which owns them; VS Code
+has no settings of its own for them. Every host reads the file itself: a debug session as it launches and with each
+`retro/mediaHistory` request, the language server with each history request, and Retrocore Desktop as it starts, so a
+change one writes reaches another at its next history request. In VS Code, the Drives view's clock turns the history on
+or off and its gear sets the size, writing the file through the language server (`retrocore/settings/get` and
+`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so they need the
+language server; the extension reads the file again when its window comes back into focus. A file that cannot be read
+leaves the settings as they were. Retrocore Desktop's Settings view's **History** and **History size** write it too. A
+value in the file the setting cannot be is read as its default, and the file keeps everything else it holds.
 
 A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
 to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
@@ -612,8 +610,8 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;
-- `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
-  The launch takes the same settings as `mediaHistory`.
+- `{ clearAll: true }`, which empties every medium's history. Each request, and each launch, reads the history's
+  settings from `settings.json` again.
 
 `retro/device` acts on a version, named by its `version` id:
 
@@ -699,8 +697,8 @@ session's own values and do not change. Each change is saved in its machine file
 machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
 the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
 what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
-built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
-**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
+built says why at the top of the Machine view. When no machine is selected, the Machine view's welcome text offers
+**Start Machine** and **Select Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.
@@ -724,7 +722,7 @@ A drive's inline buttons, icons with tooltips, insert media (the libraries' imag
 runs, each once, in its innermost library, in a quick pick found by title, tag or folder, with **Open File...** first
 for an open dialog filtered to its formats; the pick shows at once, busy while the libraries are read, and the dialog
 opens in its place when no library has an image) or record to a new tape in an empty drive; in a full one, the lock
-toggle, which shows the lock as it is ("Locked: click to let the machine write it"), **Save** for a changed disk, and
+toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"), **Save** for a changed disk, and
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
@@ -788,15 +786,18 @@ file, as Windows reads a machine file's extension from its last dot; one that is
 `library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
-with **Show It** and **Discard**. Off, a setting is written into the file's options and the cards and media into its
-state, as the extension's off machine writes them. Its pane's **Machines** section lists what the Machines view lists
-but the workspace's files: **Starred**, each data folder's `Machines` and **Recent**, each with its star; clicking one
-shows it, and its menu has **Show This Machine** and, for a quick start, **Save as Machine...**, which moves it into the
-default data folder under the name given (`keep`); the one shown is moved only while off. A machine left for another,
-running or not, is kept in its file as it is first. Save As and a tape's Record start in a machine file's `Disks` or
-`Tapes` folder, other than a quick start's, as the extension's do. The section's title bar has **Open Machine File...**
-and **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The
-machine's row has the star, as the Machine view's does.
+with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
+last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
+is written into the file's options and the cards and media into its state, as the extension's off machine writes
+them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
+starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
+a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
+one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
+here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.
+Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
+extension's do. Saved has **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as
+Machine... too. The machine's row has the star, as the Machine view's does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

@@ -176,6 +176,10 @@ public sealed class ProjectBuildTests
         Error(() => ProjectBuild.Build(project.Target("t"))).Should().Contain(
             ".cpu M6800 names a CPU target t lacks: its machine, apple2-iiplus, runs 6502 code.");
 
+        Write("main.s", ".cpu W65C816\njml $128000");
+        Error(() => ProjectBuild.Build(project.Target("t"))).Should().Contain(
+            ".cpu W65C816 names a CPU target t lacks: its machine, apple2-iiplus, runs 6502 code.");
+
         Write("main.s", ".cpu Pcode\n.cpu Mos6502\nrts");
         File.ReadAllBytes(ProjectBuild.Build(project.Target("t")).Binary).Should().Equal(0x60);
     }

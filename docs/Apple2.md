@@ -384,6 +384,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 Dumps are looked for in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
 `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II` under `RETROCORE_CACHE`, `%USERPROFILE%\Retrocore` by
 default); the DAP scripts leave finding them to the debug host, asking for `roms: "dumps"` or `"sdk"` where a check
-needs one kind. Without them dump-dependent tests are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
+needs one kind. Without them the tests that run a II or II Plus take the SDK's builds, the comparisons with the dumps
+are inconclusive, and the SDK's builds are still checked by digest. The CP/M disks are looked for in
 `RETROCORE_SOFTCARD_DISKS` (or `softcard-disks` under `RETROCORE_CACHE`), and the MAME comparison wants a II Plus ROM
 path in `apple2-roms\mame`.

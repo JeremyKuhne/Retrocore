@@ -7,6 +7,7 @@ using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
@@ -72,6 +73,8 @@ public sealed class LisaDebugTargetTests
             target.Frame.StackPointer.Should().Be(0x8000);
             target.Frame.ProgramCounter.Should().Be(Entry);
             target.StackMask.Should().Be(0xFF_FFFF);
+            target.PointsTo(new IsaRegister("A0", 32), 0x12FE_0000).Should().Be(0xFE_0000, "the base masks to 24 bits");
+            target.PointsTo(new IsaRegister("SR", 16), 0x2700).Should().BeNull("a 16-bit register holds no address");
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);
@@ -445,7 +448,14 @@ public sealed class LisaDebugTargetTests
     [TestMethod]
     public void AppleRomsStopAtTheBootRomsEntry()
     {
-        _ = LisaRoms.CreateMachineOrSkip();
+        // Apple's dumps, not the SDK's builds: inconclusive without every chip the launch reads.
+        string[] chips = ["lisa2/341-0175-h", "lisa2/341-0176-h", LisaRoms.VideoProm, LisaRoms.CopRom, LisaRoms.FloppyRom];
+        chips = [.. chips, LisaRoms.FloppyStateProm];
+        if (!chips.All(chip => File.Exists(Path.Join(LisaVideoProms.Directory, chip))))
+        {
+            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped.");
+        }
+
         LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = LisaVideoProms.Directory });
         target.ProgramCounter.Should().Be(0xFE_00F6);
         target.Boot(1);

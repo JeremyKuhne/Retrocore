@@ -52,6 +52,11 @@ internal sealed class MainWindow : Window
     private readonly LayoutTransformControl _activityZoom = new();
     private readonly LayoutTransformControl _statusZoom = new();
     private readonly LayoutTransformControl _overlayZoom = new();
+    private readonly LayoutTransformControl _offZoom = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     // The quick pick and dialogs go over everything; notifications stack at the bottom right.
     private readonly Panel _overlay = new();
@@ -62,8 +67,10 @@ internal sealed class MainWindow : Window
         Margin = new Thickness(0, 0, 12, 12),
     };
 
+    private readonly Control _libraryView;
     private readonly Control _machineView;
     private readonly Control _settingsView;
+    private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _settingsButton;
     private readonly GridSplitter _splitter = new()
@@ -74,8 +81,6 @@ internal sealed class MainWindow : Window
 
     private readonly StackPanel _off = new()
     {
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
         Spacing = 12,
     };
 
@@ -84,6 +89,7 @@ internal sealed class MainWindow : Window
         FontSize = 13,
         HorizontalAlignment = HorizontalAlignment.Center,
         TextAlignment = TextAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly TextBlock _status = new TextBlock
@@ -108,7 +114,7 @@ internal sealed class MainWindow : Window
 
     // Auto, to fit the pane's contents, until the splitter is dragged; a double-click on it fits them again.
     private GridLength _paneWidth = GridLength.Auto;
-    private bool _settingsShown;
+    private PaneView _view;
     private string? _keysFor;
     private FlatButton? _ctrlKey;
     private readonly FlatButton?[] _appleKeys = new FlatButton?[2];
@@ -118,7 +124,11 @@ internal sealed class MainWindow : Window
     /// </summary>
     /// <param name="session">The machine.</param>
     /// <param name="settings">The theme and zoom.</param>
-    internal MainWindow(MachineSession session, DesktopSettings settings)
+    /// <param name="first">
+    ///  The view the side pane opens with; the Machine Library falls back to the machine's view when the app keeps no
+    ///  machines, as a smoke run or a tour does.
+    /// </param>
+    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine)
     {
         _session = session;
         _settings = settings;
@@ -128,9 +138,11 @@ internal sealed class MainWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         _machinePane = new MachinePane(this, session, settings);
-        _machineView = SideView("Retrocore", _machinePane);
+        _libraryView = SideView("Machine Library", _machinePane.Library);
+        _machineView = SideView("Machine", _machinePane);
         _settingsView = SideView("Settings", SettingsView());
-        _paneZoom.Child = _machineView;
+        _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
+        _paneZoom.Child = ViewOf(_view);
         _paneBackdrop.Opacity = settings.PaneOpacity / 100.0;
         _paneBackdrop.Themed(Border.BackgroundProperty, Palette.SideBar);
         _pane.Child = new Panel { Children = { _paneBackdrop, _paneZoom } };
@@ -149,16 +161,23 @@ internal sealed class MainWindow : Window
         // The screen fills the body, and the pane and its splitter open over it, so opening, closing or resizing the
         // pane never moves or resizes the picture. An off machine shows how to start it, over its dimmed picture.
         Grid.SetColumnSpan(_screen, 3);
-        Grid.SetColumnSpan(_off, 3);
+        Grid.SetColumnSpan(_offZoom, 3);
         Grid.SetColumn(_pane, 0);
         Grid.SetColumn(_splitter, 1);
-        _body.Children.AddRange([_screen, _off, _pane, _splitter]);
+        _offZoom.Child = _off;
+        _body.Children.AddRange([_screen, _offZoom, _pane, _splitter]);
         BuildOff();
 
-        _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Retrocore");
+        _libraryButton = new ActivityButton(Codicon.Create("library", Palette.ActivityInactive, 24), "Machine Library")
+        {
+            IsVisible = session.KeepsMachines
+        };
+
+        _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
-        _machineButton.Click += (_, _) => ShowView(settings: false);
-        _settingsButton.Click += (_, _) => ShowView(settings: true);
+        _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
+        _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
+        _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
 
@@ -221,6 +240,11 @@ internal sealed class MainWindow : Window
     internal ScreenView Screen => _screen;
 
     /// <summary>
+    ///  Gets the machine's off-screen controls, for the tour's layout checks.
+    /// </summary>
+    internal Panel OffControls => _off;
+
+    /// <summary>
     ///  Gets the machine's side pane.
     /// </summary>
     internal MachinePane Pane => _machinePane;
@@ -229,21 +253,31 @@ internal sealed class MainWindow : Window
     ///  Shows a view in the side pane, or collapses the pane when that view is already shown, as clicking an activity
     ///  bar icon in VS Code does.
     /// </summary>
-    /// <param name="settings">True for the settings, false for the machine.</param>
-    internal void ShowView(bool settings)
+    /// <param name="view">The view.</param>
+    internal void ShowView(PaneView view)
     {
-        if (_pane.IsVisible && _settingsShown == settings)
+        if (_pane.IsVisible && _view == view)
         {
             SetPaneOpen(open: false);
         }
         else
         {
-            _settingsShown = settings;
-            _paneZoom.Child = settings ? _settingsView : _machineView;
+            if (view == PaneView.Library) { _machinePane.RefreshMachines(); }
+            _view = view;
+            _paneZoom.Child = ViewOf(view);
             SetPaneOpen(open: true);
         }
 
         UpdateActivity();
+    }
+
+    /// <summary>
+    ///  Shows a view in the side pane, opening the pane if it is closed and leaving it open if the view is shown.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    internal void Reveal(PaneView view)
+    {
+        if (!_pane.IsVisible || _view != view) { ShowView(view); }
     }
 
     /// <summary>
@@ -288,10 +322,7 @@ internal sealed class MainWindow : Window
     /// <summary>
     ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
     /// </summary>
-    internal void ShowDrives()
-    {
-        if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
-    }
+    internal void ShowDrives() => Reveal(PaneView.Machine);
 
     /// <summary>
     ///  Offers the disks and tapes kept by the machine's last session, which did not end cleanly, as the app starts.
@@ -352,9 +383,24 @@ internal sealed class MainWindow : Window
 
     private void UpdateActivity()
     {
-        _machineButton.Active = _pane.IsVisible && !_settingsShown;
-        _settingsButton.Active = _pane.IsVisible && _settingsShown;
+        _libraryButton.Active = _pane.IsVisible && _view == PaneView.Library;
+        _machineButton.Active = _pane.IsVisible && _view == PaneView.Machine;
+        _settingsButton.Active = _pane.IsVisible && _view == PaneView.Settings;
     }
+
+    private Control ViewOf(PaneView view) => view switch
+    {
+        PaneView.Library => _libraryView,
+        PaneView.Settings => _settingsView,
+        _ => _machineView,
+    };
+
+    private ActivityButton ButtonOf(PaneView view) => view switch
+    {
+        PaneView.Library => _libraryButton,
+        PaneView.Settings => _settingsButton,
+        _ => _machineButton,
+    };
 
     // The space the sharp picture is sized for: the window less the chrome at 100%, so zooming the chrome leaves
     // its whole-pixel size unchanged. Fit mode instead uses the actual viewport after layout.
@@ -387,6 +433,7 @@ internal sealed class MainWindow : Window
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
         _overlayZoom.LayoutTransform = transform;
+        _offZoom.LayoutTransform = transform;
         string percent = $"{scale * 100:0}%";
         _zoomSetting.Text = percent;
         _zoomStatusText.Text = "Zoom " + percent;
@@ -435,12 +482,12 @@ internal sealed class MainWindow : Window
     // none.
     private void FocusPane()
     {
-        if (!_pane.IsVisible) { ShowView(_settingsShown); }
+        if (!_pane.IsVisible) { ShowView(_view); }
         InputElement? first = _paneZoom.GetVisualDescendants()
             .OfType<InputElement>()
             .FirstOrDefault(element => element.Focusable && element.IsEffectivelyVisible && element.IsEffectivelyEnabled);
 
-        (first ?? (_settingsShown ? _settingsButton : _machineButton)).Focus(NavigationMethod.Tab);
+        (first ?? ButtonOf(_view)).Focus(NavigationMethod.Tab);
     }
 
     private void OnZoomWheel(object? sender, PointerWheelEventArgs e)
@@ -453,9 +500,10 @@ internal sealed class MainWindow : Window
     private Border ActivityBar()
     {
         DockPanel bar = new() { Width = 48 };
+        DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_machineButton, _settingsButton, new Panel()]);
+        bar.Children.AddRange([_libraryButton, _machineButton, _settingsButton, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -496,7 +544,7 @@ internal sealed class MainWindow : Window
             _settings.Save();
         };
 
-        appearance.Children.Add(Options.Row("Theme", theme, "Light Modern, Dark Modern, or as the system is"));
+        appearance.Children.Add(Options.Row("Theme", theme, "Match the system theme, or use Light or Dark"));
 
         FlatButton zoomOut = FlatButton.Icon("zoom-out", "Zoom Out (Ctrl+-)");
         FlatButton zoomIn = FlatButton.Icon("zoom-in", "Zoom In (Ctrl+=)");
@@ -551,11 +599,11 @@ internal sealed class MainWindow : Window
         appearance.Children.Add(Options.Row(
             "Pane opacity",
             new StackPanel { Orientation = Orientation.Horizontal, Children = { opacity, opacityText } },
-            "How much of the machine shows through the pane"));
+            "Side pane background opacity"));
 
         appearance.Children.Add(new TextBlock
         {
-            Text = "Ctrl with the mouse wheel zooms too, anywhere in the window.",
+            Text = "Ctrl+Mouse Wheel also zooms.",
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             Opacity = 0.7,
@@ -576,14 +624,14 @@ internal sealed class MainWindow : Window
         };
     }
 
-    // The media history's settings, which the hosts share in the roaming settings.json, as VS Code's are: whether disks
+    // The media history's settings, which the hosts share in the roaming settings.json, which owns them: whether disks
     // and tapes keep a history, and how large it may grow. A trial run's window does not show them.
     private StackPanel MediaSettings()
     {
         StackPanel media = new() { Margin = new Thickness(0, 2, 0, 8) };
         ComboBox history = Options.Choice(["On", "Off"], MediaHistory.Enabled ? 0 : 1);
         history.SelectionChanged += (_, _) => SetHistory("enabled", JsonValue.Create(history.SelectedIndex == 0));
-        media.Children.Add(Options.Row("History", history, "Whether disks and tapes keep earlier versions to go back to"));
+        media.Children.Add(Options.Row("History", history, "Save previous versions of modified disks and tapes"));
 
         int[] sizes = [.. new[] { 256, 512, 1024, 2048, 4096, 8192, MediaHistory.TargetMegabytes }.Distinct().Order()];
         ComboBox size = Options.Choice(
@@ -591,7 +639,7 @@ internal sealed class MainWindow : Window
             Array.IndexOf(sizes, MediaHistory.TargetMegabytes));
 
         size.SelectionChanged += (_, _) => SetHistory("size", JsonValue.Create(sizes[size.SelectedIndex]));
-        media.Children.Add(Options.Row("History size", size, "How large the history may grow before its oldest versions go"));
+        media.Children.Add(Options.Row("History size", size, "Target disk usage. Protected versions can exceed it."));
         return media;
 
         void SetHistory(string setting, JsonNode value)
@@ -601,11 +649,11 @@ internal sealed class MainWindow : Window
             {
                 JsonObject shared = new() { ["history"] = change.DeepClone() };
                 SharedSettings.Set(RetrocorePlaces.Current.Settings, new JsonObject { ["media"] = shared });
-                MediaHistory.Configure(change);
+                MediaHistory.Configure();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
             {
-                Notify($"Retrocore: the media history's setting cannot be written: {exception.Message}");
+                Notify($"Could not save media history setting: {exception.Message}");
             }
         }
     }
@@ -614,8 +662,8 @@ internal sealed class MainWindow : Window
     // ended with Restart and Start Machine.
     private void BuildOff()
     {
-        FlatButton start = FlatButton.Text("Start This Machine", primary: true);
-        FlatButton other = FlatButton.Text("Switch Machine…", primary: false);
+        FlatButton start = FlatButton.Text("Start This Machine", primary: true, wrap: true);
+        FlatButton other = FlatButton.Text("Switch Machine…", primary: false, wrap: true);
         start.Focusable = other.Focusable = true;
         start.Click += (_, _) =>
         {
@@ -632,16 +680,17 @@ internal sealed class MainWindow : Window
 
         other.Click += (_, _) =>
         {
-            if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
+            Reveal(PaneView.Machine);
             _machinePane.MachineTree.Click("switch");
         };
 
         _off.Children.Add(_offText);
-        _off.Children.Add(new StackPanel
+        _off.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Spacing = 8,
+            ItemsAlignment = WrapPanelItemsAlignment.Center,
+            ItemSpacing = 8,
+            LineSpacing = 8,
             Children = { start, other },
         });
     }
@@ -704,29 +753,29 @@ internal sealed class MainWindow : Window
         void Code(string label, int code, string tip) => _keys.Children.Add(KeyItem(label, tip, () => host.Key(code)));
         void Reset(string label, string tip) => _keys.Children.Add(KeyItem(label, tip, host.Reset));
         void Clear() => _keys.Children.Add(KeyItem("Clear Screen", machine == "apple1"
-            ? "CLEAR SCREEN: blanks the screen and puts the cursor at the top left"
-            : "The terminal's CLEAR: blanks the screen and homes the cursor, as ^Z does", host.ClearScreen));
+            ? "Clear screen"
+            : "Clear screen (^Z)", host.ClearScreen));
 
         switch (machine)
         {
             case "apple2" or "apple3":
                 bool three = machine == "apple3";
-                _ctrlKey = KeyItem("Ctrl", "Makes the next letter a control character, as holding CONTROL does (or hold Ctrl)",
+                _ctrlKey = KeyItem("Ctrl", "Latch Control for the next key (or hold Ctrl)",
                     () => _screen.StickyControl = !_screen.StickyControl);
 
                 _keys.Children.Add(_ctrlKey);
-                Code("Ctrl-C", 3, "CONTROL-C: stops a BASIC program (or Ctrl+C)");
+                Code("Ctrl-C", 3, "Send Ctrl+C");
                 Reset("Ctrl-Reset", three
-                    ? "CONTROL-RESET (or Ctrl+F12 or Ctrl+Break)"
-                    : "CONTROL-RESET (or Ctrl+F12 or Ctrl+Break); with Open Apple down it restarts the machine");
+                    ? "Control-Reset (Ctrl+F12 or Ctrl+Break)"
+                    : "Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)");
 
-                Code("Esc", 27, "ESC (or Esc)");
+                Code("Esc", 27, "Escape (Esc)");
                 string[] names = board ? ["Button 0", "Button 1"] : three ? ["Open Apple", "Solid Apple"] : ["Open Apple", "Closed Apple"];
                 for (int button = 0; button < 2; button++)
                 {
                     int which = button;
                     FlatButton key = KeyItem(names[button],
-                        $"{names[button]}: stays down until clicked again (or hold the {(button == 0 ? "left" : "right")} Alt key)",
+                        $"Latch {names[button]} (or hold {(button == 0 ? "Left" : "Right")} Alt)",
                         () => _screen.ToggleLatch(which));
 
                     _appleKeys[button] = key;
@@ -735,84 +784,83 @@ internal sealed class MainWindow : Window
 
                 break;
             case "trs80-model1":
-                Code("Break", 1, "BREAK (or Esc)");
-                Code("Clear", 31, "CLEAR (or Home)");
-                Reset("Reset", "The reset button (or Ctrl+F12 or Ctrl+Break): boots a disk, or restarts BASIC with the program kept");
+                Code("Break", 1, "Break (Esc)");
+                Code("Clear", 31, "Clear (Home)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "trs80-model3":
-                Code("Break", 1, "BREAK (or Esc)");
-                Code("Clear", 31, "CLEAR (or Home)");
-                Reset("Reset", "The reset button (or Ctrl+F12 or Ctrl+Break): the ROM starts again");
+                Code("Break", 1, "Break (Esc)");
+                Code("Clear", 31, "Clear (Home)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "trs80-model2":
-                Code("Break", 3, "BREAK (or Esc)");
-                Code("Hold", 0, "HOLD");
+                Code("Break", 3, "Break (Esc)");
+                Code("Hold", 0, "Hold");
                 Code("F1", 1, "F1");
                 Code("F2", 2, "F2");
-                Reset("Reset", "The reset switch (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "trs80-model100":
-                Code("Label", 136, "LABEL: shows the function keys' labels");
-                Code("Print", 137, "PRINT: prints the screen");
-                Code("Paste", 138, "PASTE: types the paste buffer");
-                Code("Pause", 139, "PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program");
-                Code("Break", 140, "BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program");
-                Code("Grph", 141, "GRPH: held with the next key typed, for its graphics character");
-                Code("Code", 142, "CODE: held with the next key typed, for its accented or foreign character");
-                Code("Num", 143, "NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6");
-                Reset("Reset", "The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF");
+                Code("Label", 136, "Toggle function key labels");
+                Code("Print", 137, "Print screen");
+                Code("Paste", 138, "Paste from Model 100 buffer");
+                Code("Pause", 139, "Pause (Pause)");
+                Code("Break", 140, "Send BREAK");
+                Code("Grph", 141, "Latch GRPH for the next key");
+                Code("Code", 142, "Latch CODE for the next key");
+                Code("Num", 143, "Latch NUM keypad for the next key");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "kaypro2":
-                Code("Esc", 27, "ESC (or Esc)");
-                Reset("Reset", "The reset button (or Ctrl+F12 or Ctrl+Break): the monitor ROM boots CP/M from drive A again");
+                Code("Esc", 27, "Escape (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "lisa":
-                Reset("Reset", "The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "colecovision":
-                Reset("Reset", "The reset switch (or Ctrl+F12 or Ctrl+Break): OS7 starts again, keeping RAM");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "adam":
-                Code("Esc", 27, "ESCAPE/WP (or Esc)");
-                Reset("Reset", "The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in a disk drive or a Data Pack in drive 1, or else SmartWriter starts again");
+                Code("Esc", 27, "Escape/WP (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "apple1":
-                Code("Esc", 27, "ESC (or Esc): drops the line being typed");
-                Reset("Reset", "RESET (or Ctrl+F12 or Ctrl+Break): restarts the Monitor, keeping memory and the screen");
+                Code("Esc", 27, "Escape (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 Clear();
                 break;
             case "altair":
-                Code("Esc", 27, "ESC (or Esc)");
-                Reset("Reset", "The front panel's RESET (or Ctrl+F12 or Ctrl+Break): the 8080 starts again at $0000, keeping memory");
+                Code("Esc", 27, "Escape (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 Clear();
                 break;
             case "osi400":
-                Code("Esc", 27, "ESC (or Esc)");
-                Reset("Reset", "The board's RESET (or Ctrl+F12 or Ctrl+Break): the monitor starts again, keeping memory");
+                Code("Esc", 27, "Escape (Esc)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 Clear();
                 break;
             case "pet":
-                Code("Stop", 3, "STOP (or Esc)");
-                Code("Clr", 147, "CLR, the shifted HOME: clears the screen");
-                Reset("Reset", "A reset switch (or Ctrl+F12 or Ctrl+Break): the kernal starts again, keeping memory");
+                Code("Stop", 3, "Stop (Esc)");
+                Code("Clr", 147, "Clear screen");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "vic20":
-                Code("Run/Stop", 3, "RUN/STOP (or Esc)");
-                Code("Restore", 256, "RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down");
-                Code("Stop+Restore", 257, "RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept");
-                Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
-                Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
-                Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory");
+                Code("Run/Stop", 3, "Run/Stop (Esc)");
+                Code("Restore", 256, "Restore (NMI)");
+                Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
+                Code("Clr", 147, "Clear screen");
+                Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "c64":
-                Code("Run/Stop", 3, "RUN/STOP (or Esc)");
-                Code("Restore", 256, "RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down");
-                Code("Stop+Restore", 257, "RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept");
-                Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
-                Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
+                Code("Run/Stop", 3, "Run/Stop (Esc)");
+                Code("Restore", 256, "Restore (NMI)");
+                Code("Stop+Restore", 257, "Run/Stop + Restore (warm reset)");
+                Code("Clr", 147, "Clear screen");
+                Code("C= Shift", 258, "Switch character set (Shift+Commodore)");
                 TextBlock joystick = new() { Text = JoystickLabel() };
-                string tip = "The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and "
-                    + "0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1.";
+                string tip = "Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.";
 
                 _keys.Children.Add(StatusItem(joystick, tip, () =>
                 {
@@ -820,53 +868,54 @@ internal sealed class MainWindow : Window
                     joystick.Text = JoystickLabel();
                 }));
 
-                Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "atari800":
-                Code("Start", 0xF0, "START (or F2)");
-                Code("Select", 0xF1, "SELECT (or F3)");
-                Code("Option", 0xF2, "OPTION (or F4)");
-                Code("Break", 0xF3, "BREAK (or Pause)");
-                Code("System Reset", 0xF4, "SYSTEM RESET: the OS starts warm, and BASIC keeps its program");
-                Reset("Power", "Power off and on (or Ctrl+F12 or Ctrl+Break): the OS starts cold");
+                Code("Start", 0xF0, "Start (F2)");
+                Code("Select", 0xF1, "Select (F3)");
+                Code("Option", 0xF2, "Option (F4)");
+                Code("Break", 0xF3, "Break (Pause)");
+                Code("System Reset", 0xF4, "System Reset (warm reset)");
+                Reset("Power", "Cold power cycle (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "coco":
-                Code("Break", 1, "BREAK (or Esc)");
-                Code("Clear", 31, "CLEAR (or Home)");
-                Reset("Reset", "The RESET button (or Ctrl+F12 or Ctrl+Break): BASIC starts again with the program kept");
+                Code("Break", 1, "Break (Esc)");
+                Code("Clear", 31, "Clear (Home)");
+                Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
             case "bbc":
-                Code("Escape", 27, "ESCAPE (or Esc)");
-                Code("Copy", 0x87, "COPY (or End): copies the character under the copy cursor");
-                Reset("Break", "BREAK (or Ctrl+F12 or Ctrl+Break): the MOS starts again, keeping the program; OLD brings it back");
+                Code("Escape", 27, "Escape (Esc)");
+                Code("Copy", 0x87, "Copy character under cursor (End)");
+                Reset("Break", "Break (Ctrl+F12 or Ctrl+Break; Shift+Ctrl+F12 boots disk)");
                 break;
         }
 
         // The keyboard's hint, as the panel writes it under the screen.
         string hint = board
-            ? "Ctrl+letter: control character · Ctrl+F12: RESET · left/right Alt: game-port buttons 0 and 1 · letters arrive as capitals"
+            ? "Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctrl+F12: Reset · Uppercase only"
             : machine switch
             {
-                "apple2" => "Ctrl+letter: control character · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Closed Apple",
-                "trs80-model1" or "trs80-model3" or "coco" => "Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset",
-                "trs80-model2" => "Esc: BREAK · Ctrl+letter: control character · arrows: the arrow keys · Ctrl+F12: reset",
-                "pet" => "Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset",
-                "kaypro2" => "Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset",
-                "lisa" => "Letters, digits, symbols, Return, Backspace and Tab type on its keyboard · Ctrl+F12: reset",
-                "adam" => "F1-F6: smart keys I-VI · F7: WILD CARD · F8: UNDO · F9: HOME · Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · arrows: the arrow keys · game controllers: the two controllers · Ctrl+F12: reset",
-                "colecovision" => "Arrows: the joystick · Space or Z: left fire · X: right fire · 0-9, * and #: the keypad · game controllers: the two controllers · Ctrl+F12: reset",
-                "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · the Grph, Code and Num buttons: held with the next key · Ctrl+F12: RESET",
-                "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
-                "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
-                "altair" or "osi400" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
-                "vic20" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Ctrl+F12: reset",
-                "c64" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset",
-                "bbc" => "Esc: ESCAPE · End: COPY · arrows: the cursor keys · F1-F9 and F10: f1-f9 and f0 · Ctrl+F12: BREAK",
-                "atari800" => "Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · F2-F4: START, SELECT, OPTION · Pause: BREAK · Ctrl+F12: power",
+                "apple2" => "Ctrl+Letter: control char · Left/Right Alt: Open/Closed Apple · Ctrl+F12: Control-Reset",
+                "trs80-model1" or "trs80-model3" or "coco" => "Esc: Break · Home: Clear · Ctrl+F12: Reset",
+                "trs80-model2" => "Esc: Break · Ctrl+Letter: control char · Ctrl+F12: Reset",
+                "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
+                "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
+                "lisa" => "Ctrl+F12: Reset",
+                "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
+                "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
+                "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
+                "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",
+                "apple1" => "Backspace: _ · Esc: Esc · Ctrl+F12: Reset · Uppercase only",
+                "altair" or "osi400" => "Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset",
+                "vic20" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Ctrl+F12: Reset",
+                "c64" => "Esc: Run/Stop · Home: Home · Backspace: Del · Insert: Inst · F1–F8: f1–f8 · Numpad: joystick · Ctrl+F12: Reset",
+                "bbc" => "Esc: Escape · End: Copy · F1–F9, F10: f1–f9, f0 · Ctrl+F12: Break",
+                "atari800" => "Backspace: Back S · Home: Clear · F2–F4: Start/Select/Option · Pause: Break · Ctrl+F12: Power",
                 _ => "",
             };
 
-        ToolTip.SetTip(_keyboardStatus, hint + " · right-click or Shift+Insert: paste · Ctrl+Shift+E: the pane");
+        string common = "Right-click or Shift+Insert: Paste · Ctrl+Shift+E: Toggle pane focus";
+        ToolTip.SetTip(_keyboardStatus, hint.Length == 0 ? common : $"{hint} · {common}");
         PaintKeys();
     }
 
@@ -902,9 +951,9 @@ internal sealed class MainWindow : Window
 
         _machinePane.Refresh();
         bool running = host.Running;
-        _off.IsVisible = !running;
+        _offZoom.IsVisible = !running;
         _keys.IsVisible = running;
-        _offText.Text = $"{host.Name} is off.\nCards and media changed now are there when it starts.";
+        _offText.Text = $"{host.Name} is off.";
 
         string state = !running ? "off" : host.Stopped is null ? "running" : "stopped: press Reset";
         List<string> parts = [host.Name, state];
@@ -923,11 +972,11 @@ internal sealed class MainWindow : Window
 
             if (host.MouseSlot is > 0 and var slot)
             {
-                parts.Add($"mouse card in slot {slot} · the pointer over the screen is its mouse");
+                parts.Add($"mouse (slot {slot})");
             }
             else if (host.HasSteppingMouse)
             {
-                parts.Add("the pointer over the screen moves the Lisa's mouse");
+                parts.Add("mouse");
             }
         }
 

@@ -57,12 +57,12 @@ export function registerToolStatus(context: vscode.ExtensionContext, restartLang
             : configured === undefined
                 ? debuggerChoice.pinned ? "the language server runs it" : "the language server runs the same host as debugging"
                 : `the language server runs ${configured}, which retrocore.languageServer.host names`;
-        void vscode.window.showInformationMessage(`Retrocore: retrocore ${pin.version} is restored; ${server}, and ${debugging}.`);
+        void vscode.window.showInformationMessage(`Retrocore: Restored retrocore ${pin.version} (${server}; ${debugging}).`);
         return true;
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.restoreTool", () =>
         restore().catch(error => {
-            void vscode.window.showErrorMessage(`Retrocore: the pinned tool could not be restored: ${String(error)}`);
+            void vscode.window.showErrorMessage(`Retrocore: Could not restore pinned tool: ${String(error)}`);
             return false;
         })));
 

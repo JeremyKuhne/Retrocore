@@ -69,9 +69,9 @@ export function registerSerialTerminals(context: vscode.ExtensionContext): void 
                 }
 
                 const note = port.refusal
-                    ? `It takes nothing from here. ${port.refusal}`
-                    : "What you type or paste goes into the port at its line's rate; Enter sends CR.";
-                say(`\x1b[2m${port.name}, ${session.name}. ${note}\x1b[0m\r\n`);
+                    ? `Input disabled: ${port.refusal}`
+                    : "Typed or pasted text is sent at the port's baud rate (Enter sends CR).";
+                say(`\x1b[2m${port.name} (${session.name}) — ${note}\x1b[0m\r\n`);
                 void Promise.resolve(watch(entry, true)).catch(error => say(`\r\n\x1b[31m${message(error)}\x1b[0m\r\n`));
             },
             close: () => {
@@ -104,7 +104,7 @@ export function registerSerialTerminals(context: vscode.ExtensionContext): void 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.serial.openTerminal", async (node?: { device?: Device }) => {
         const session = vscode.debug.activeDebugSession;
         if (session?.type !== "retrocore") {
-            void vscode.window.showInformationMessage("Retrocore: a serial port's terminal needs a running machine.");
+            void vscode.window.showInformationMessage("Retrocore: Start a debug session before opening a serial terminal.");
             return;
         }
 
@@ -117,14 +117,14 @@ export function registerSerialTerminals(context: vscode.ExtensionContext): void 
             }
 
             if (choices.length === 0) {
-                void vscode.window.showInformationMessage("Retrocore: this machine has no serial port.");
+                void vscode.window.showInformationMessage("Retrocore: This machine has no serial ports.");
                 return;
             }
 
             const ready = choices.filter(choice => !choice.refusal);
             const pick = ready.length === 1 ? ready[0] : (await vscode.window.showQuickPick(
                 choices.map(choice => ({ label: choice.name, description: choice.refusal ?? undefined, choice })),
-                { title: "Open a terminal on which serial port?" }))?.choice;
+                { title: "Open Serial Terminal", placeHolder: "Select a serial port" }))?.choice;
             if (pick !== undefined) await openTerminal(session, pick);
         } catch (error) {
             void vscode.window.showErrorMessage(`Retrocore: ${message(error)}`);

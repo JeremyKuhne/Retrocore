@@ -18,6 +18,7 @@ checks them.
 - [Layout and sections](#layout-and-sections)
 - [CPUs and instructions](#cpus-and-instructions)
 - [6502 operands](#6502-operands)
+- [W65C816 fixed-width tooling](#w65c816-fixed-width-tooling)
 - [Z80 operands](#z80-operands)
 - [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
@@ -398,7 +399,23 @@ and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are
 | `.section Name, origin, size[, fill[, trim]]` | Starts a separate output section, with its own address space and capacity. A nonzero `trim` drops its unused tail. `.section Name` returns to a defined section, and `.section .text` to the default one. |
 
 The default section starts at the host's origin and has its image size; its unused space is zero. A section
-defines `__Name_SIZE__` (the bytes it uses), `__Name_LOAD__` and `__Name_RUN__`. Addresses are 16-bit.
+defines `__Name_SIZE__` (the bytes it uses), `__Name_LOAD__` and `__Name_RUN__`. The CPUs in the source
+determine the address space; each instruction must still fit its own CPU's addresses.
+
+For an instruction set with a program bank smaller than its address space, sequential placement of instructions,
+data, reserves and alignment padding stays in that bank. An instruction must fit before the end of its **run**
+bank. `.org` advances linearly by the gap to its target. `.logicalorg` changes only where the source runs;
+ending it resumes the section's own run cursor. The physical load cursor can wrap at a different byte than
+the run cursor. The byte order in the section does not change, and debug spans describe run addresses.
+
+Automatic section placement follows the preceding physical load cursor, even when it lands exactly at the
+start of the same bank after a wrap. Overlap is an error; use explicit placement to start in another bank.
+A linear `.org` gap can make an image larger than one bank; sequential allocation, including unused tail
+padding, cannot reuse load addresses. Sequential allocations within a `.dum` storage map cannot reuse
+addresses after a wrap either. Actual ranges and address-based padding are checked after layout settles.
+Linker `MEMORY` regions remain linear: a segment whose load ranges wrap is rejected, and linker `run=`
+is not supported. The public assembler and raw-file output reject nonlinear loads; the public result does not
+give the caller a load map for them.
 
 A label on an `.org` or `.align` line names the address before the padding; put it on the next line to name the
 address after.
@@ -435,6 +452,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `Wdc65C02` | The WDC 65C02, with `BRA`, `PHX`/`PHY`/`PLX`/`PLY`, `STZ`, `TRB`, `TSB`, `WAI`, `STP`, and the bit instructions `BBR0`-`BBR7`, `BBS0`-`BBS7`, `RMB0`-`RMB7`, `SMB0`-`SMB7`. |
 | `Rockwell65C02` | The Rockwell 65C02: the WDC set without `WAI` and `STP`. |
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
+| `W65C816` | The WDC 65C816's [fixed-width forms](#w65c816-fixed-width-tooling), with 24-bit addresses and a 16-bit program counter within each bank. Tooling only. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
@@ -488,6 +506,39 @@ Message: .byte 0
 ```
 
 A branch target must be within -128 to +127 bytes.
+
+## W65C816 fixed-width tooling
+
+Use `.cpu W65C816` for native assembly and language-server completions. A near branch, `JMP` or `JSR` stays in
+the program bank; use `JML` or `JSL` for a long jump or call. `l:` selects a long address where a form supports it.
+`a:` can choose a 16-bit encoded offset, but does not establish a data bank. See the
+[bank and operand rules](Development.md#w65c816-encoding-contract) for address qualification and width selection.
+
+The assembler does not track the processor mode, M or X flags, direct-page register or data bank. For example,
+`SEP #$20` is a fixed-width instruction, but it does not make `LDA #$12` assemble: the width of that immediate
+requires M. Encode such instructions explicitly with `.byte` if you know their width. Disassembly preserves bytes
+where an unknown width prevents decoding; it does not guess where the next instruction begins.
+
+For a raw binary above `$FFFF`, give **both** `--cpu W65C816` and the load origin. On assembly, `--cpu` chooses
+the starting image's bounds; a `.cpu` in the source chooses instructions, not those command-line bounds.
+For example, after building the host:
+
+```powershell
+dotnet .\artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll --disassemble image.bin exported.asm --cpu W65C816 --origin '$128000'
+dotnet .\artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll --assemble exported.asm rebuilt.bin --cpu W65C816 --origin '$128000'
+```
+
+The export includes `.cpu W65C816` and `.org`; pass the same options to rebuild a linear image. With
+`--cpu W65C816`, the default section ends at its last emitted byte rather than padding to its capacity.
+Raw output accepts one native section with contiguous load addresses starting at `--origin`, without a
+linker or Merlin output file. `.logicalorg` can change its run address, not where the raw bytes load.
+An explicit `.org` can fill a linear gap into the next bank; that differs from a sequential PC wrap back to the
+start of the same bank. Disassembly takes file-order bytes from at most one program bank, not a linear span of
+multiple banks. It can verify a wrapped export internally, but `--assemble` cannot write it as a raw loadable binary.
+
+No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
+reject W65C816 source. Debug launches and the debugger's linear disassembly and memory-inspection windows
+do not support banked 65C816 execution.
 
 ## Z80 operands
 
@@ -965,10 +1016,11 @@ assembly, `.repeat` counts and `.incbin` ranges are decided first, so they repor
 an equate, as not yet known; `.ifconst`, `.ifnconst` and `.const` report it too rather than call it unknown.
 ca65 refuses `.sizeof` of anything defined later; Retrocore accepts it in both dialects.
 
-A `.proc` or `.scope` has a size only when its code is one run of addresses. `.sizeof` refuses one that changes
-section or holds a `.logicalorg`, and a continued scope. It also refuses one whose start or end falls inside a
+A `.proc` or `.scope` has a size only when its code is contiguous in its section or storage map. `.sizeof` refuses
+one that changes section or holds a `.logicalorg`, and a continued scope. It also refuses one whose start or end falls inside a
 `.dum` storage map that the other end is outside. An `.org` only moves forward, filling the gap, so like `.align`
-it keeps one run, and the size counts the fill. A storage map wholly inside a procedure adds nothing to its size,
+it keeps one run, and the size counts the fill. A bank wrap does not change the byte count.
+A storage map wholly inside a procedure adds nothing to its size,
 and a scope wholly inside a storage map has the size of the storage it lays out.
 
 ```asm
@@ -1078,6 +1130,17 @@ holding no output (BSS).
 
 The disassembler writes native syntax, and its export reassembles to the same bytes. Undocumented aliases that
 the assembler would encode differently export as `.byte`.
+
+For a banked instruction set, analysis takes at most one program bank of bytes in file order.
+The PC wraps within that bank. Flow can return from the end of storage to its start only when the full bank is
+present; a partial image does not supply missing bytes. Explicit code and data reservations take precedence over
+inferred code, vector and pointer data, and inline call arguments. Static references distinguish pointer reads,
+memory operands and control targets; an unknown data bank or register-relative offset does not name a cell.
+
+Export keeps file order and uses symbols only where the native assembler can reproduce the original encoding.
+Instructions crossing the bank or file seam, and those whose width needs unknown CPU mode, remain `.byte`.
+A code reservation does not establish a following instruction boundary if its width cannot be decoded.
+Reassembly of wrapped output needs a mapped-load path, which is not part of the public assembler API or CLI.
 
 ## Limits
 

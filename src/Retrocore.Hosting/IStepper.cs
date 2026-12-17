@@ -24,7 +24,7 @@ internal interface IStepper
     IDebugCallStack CallStack { get; }
 
     /// <summary>
-    ///  Gets whether an instruction has started and not finished, as <see cref="IDebugTarget.InInstruction"/>.
+    ///  Gets whether an instruction has started and not finished, as <see cref="IDebugProcessor.InInstruction"/>.
     /// </summary>
     bool InInstruction { get; }
 
@@ -40,13 +40,13 @@ internal interface IStepper
 
     /// <summary>
     ///  Gets whether the CPU waits between instructions for as long as something outside it decides, as
-    ///  <see cref="IDebugTarget.IsIdle"/>.
+    ///  <see cref="IDebugProcessor.IsIdle"/>.
     /// </summary>
     bool IsIdle { get; }
 
     /// <summary>
     ///  Gets whether the CPU waits for an interrupt or power, rather than being held by a device, as
-    ///  <see cref="IDebugTarget.IsWaiting"/>.
+    ///  <see cref="IDebugProcessor.IsWaiting"/>.
     /// </summary>
     bool IsWaiting { get; }
 

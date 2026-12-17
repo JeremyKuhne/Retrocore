@@ -47,7 +47,7 @@ function run(host: string, args: string[]): Promise<{ code: number; stdout: stri
 export async function newProject(context: vscode.ExtensionContext, answers?: NewProjectAnswers): Promise<string | undefined> {
     const host = await defaultHost(context);
     if (host === undefined) {
-        void vscode.window.showErrorMessage("Retrocore: no host to make the project with. Reinstall the extension or build the repository.");
+        void vscode.window.showErrorMessage("Retrocore: Host not found. Reinstall the extension or build the repository.");
         return undefined;
     }
 
@@ -56,25 +56,25 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
     if (answers === undefined) {
         const listed = await run(host, ["new", "--list", "--json"]);
         if (listed.code !== 0) {
-            void vscode.window.showErrorMessage(`Retrocore: the host could not list its templates: ${listed.stderr.trim() || listed.failure}`);
+            void vscode.window.showErrorMessage(`Retrocore: Could not list project templates: ${listed.stderr.trim() || listed.failure}`);
             return undefined;
         }
         let templates: Template[];
         try {
             templates = (JSON.parse(listed.stdout) as { templates: Template[] }).templates;
         } catch (error) {
-            void vscode.window.showErrorMessage(`Retrocore: the host's list of templates could not be read: ${String(error)}`);
+            void vscode.window.showErrorMessage(`Retrocore: Could not parse project templates: ${String(error)}`);
             return undefined;
         }
         if (!Array.isArray(templates) || templates.length === 0) {
-            void vscode.window.showErrorMessage("Retrocore: the host has no project templates.");
+            void vscode.window.showErrorMessage("Retrocore: No project templates available.");
             return undefined;
         }
         const chosen = templates.length === 1
             ? templates[0]
             : (await vscode.window.showQuickPick(
                 templates.map(item => ({ label: item.name, description: item.description, template: item })),
-                { title: "New Retrocore Project", placeHolder: "The CPU family to write for" }))?.template;
+                { title: "New Retrocore Project", placeHolder: "Select a CPU family" }))?.template;
         if (chosen === undefined) return undefined;
         template = chosen.name;
 
@@ -90,7 +90,7 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
         }
         const picked = await vscode.window.showQuickPick(items, {
             title: `New ${chosen.cpu} Project`,
-            placeHolder: "The machines to build for: each becomes a target in its usual environment",
+            placeHolder: "Select target machines",
             canPickMany: true
         });
         if (picked === undefined || picked.length === 0) return undefined;
@@ -99,10 +99,10 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
 
     const name = answers?.name ?? await vscode.window.showInputBox({
         title: "New Retrocore Project",
-        prompt: "The project's name, which names its folder and its programs",
+        prompt: "Project name",
         validateInput: value => namePattern.test(value) && value !== "." && value !== ".."
             ? undefined
-            : "Use letters, digits, '-', '_' and '.'."
+            : "Use letters, digits, '-', '_', and '.'."
     });
     if (name === undefined || template === undefined) return undefined;
 
@@ -112,8 +112,8 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
             canSelectFiles: false,
             canSelectFolders: true,
             canSelectMany: false,
-            openLabel: "Make the project here",
-            title: `The folder to make ${name}/ in`
+            openLabel: "Create Here",
+            title: `Select Parent Folder for ${name}`
         });
         parent = folders?.[0]?.fsPath;
     }
@@ -125,13 +125,13 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
     const made = await run(host, args);
     if (made.code !== 0 || !fs.existsSync(path.join(folder, "retrocore.json"))) {
         const said = made.code !== 0 ? made.stderr.trim() || made.stdout.trim() || made.failure : "";
-        void vscode.window.showErrorMessage(`Retrocore: ${said || "the project could not be made."}`);
+        void vscode.window.showErrorMessage(`Retrocore: ${said || "Could not create project."}`);
         return undefined;
     }
 
     if (answers?.open ?? answers === undefined) {
         const choice = await vscode.window.showInformationMessage(
-            `Made ${name} in ${folder}. Its README says how to build it; F5 debugs the target picked in the status bar.`,
+            `Created ${name} in ${folder}. Press F5 to build and debug the active target.`,
             "Open", "Open in New Window");
         if (choice !== undefined) {
             await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(folder), { forceNewWindow: choice === "Open in New Window" });

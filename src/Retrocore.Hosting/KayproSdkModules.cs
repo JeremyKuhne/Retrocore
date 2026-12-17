@@ -91,7 +91,7 @@ internal static class KayproSdkModules
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin, size) { SourceResolver = new FileAssemblySourceResolver() };
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

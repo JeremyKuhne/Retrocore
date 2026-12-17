@@ -10,9 +10,10 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  What the hosts share in the roaming <c>settings.json</c> (<see cref="RetrocorePlaces.Settings"/>): the machines
-///  starred, by id, under <c>machines</c>; the media history's settings under <c>media.history</c>, which VS Code
-///  keeps in step with its own <c>retrocore.media.history.*</c>; and <c>media.mirrorUnsaved</c>, whether a machine's
-///  unsaved media are copied beside its machine file (<see cref="UnsavedMirror"/>), which is on when not given.
+///  starred, by id, under <c>machines</c>; the media history's settings under <c>media.history</c>, which this file
+///  owns, as Retrocore Desktop's options and the VS Code extension's Drives view both write them here; and
+///  <c>media.mirrorUnsaved</c>, whether a machine's unsaved media are copied beside its machine file
+///  (<see cref="UnsavedMirror"/>), which is on when not given.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -32,7 +33,7 @@ namespace Retrocore.Hosting;
 internal static class SharedSettings
 {
     /// <summary>
-    ///  The fewest megabytes the media history's size can be, as VS Code's <c>retrocore.media.history.size</c> allows.
+    ///  The fewest megabytes the media history's size can be.
     /// </summary>
     internal const int MinimumSize = 16;
 
@@ -126,8 +127,7 @@ internal static class SharedSettings
     /// </summary>
     /// <param name="path">The settings file.</param>
     /// <returns>
-    ///  <c>settings</c>, the file; <c>modified</c>, when it was last written, in milliseconds since 1970 (UTC), or null
-    ///  when it is not there; <c>media</c>, <c>{ history: { enabled, size }, mirrorUnsaved }</c>, each left out when
+    ///  <c>settings</c>, the file; <c>media</c>, <c>{ history: { enabled, size }, mirrorUnsaved }</c>, each left out when
     ///  the file does not give it, or gives what the setting cannot be (a size under 16 megabytes); and <c>error</c>
     ///  when the file is there but cannot be read as a JSON object.
     /// </returns>
@@ -138,9 +138,6 @@ internal static class SharedSettings
         JsonObject answer = new()
         {
             ["settings"] = path,
-            ["modified"] = File.Exists(path)
-                ? new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds()
-                : null,
             ["media"] = mediaAnswer,
         };
 

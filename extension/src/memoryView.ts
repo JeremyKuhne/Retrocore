@@ -204,23 +204,23 @@ body.narrow .item .k{width:auto}
 </style></head>
 <body>
 <div class="bar" role="toolbar" aria-label="Memory">
-<button id="back" class="action codicon codicon-arrow-left" disabled aria-label="Back" title="Back to where the view was before a go-to (Alt+Left, or the mouse's back button)"></button>
-<button id="forward" class="action codicon codicon-arrow-right" disabled aria-label="Forward" title="Forward again (Alt+Right, or the mouse's forward button)"></button>
-<div class="box" title="An address, label or expression, such as $0400, TEXT_PAGE or HL+2 (Ctrl+G)"><input id="goto" aria-label="Go to address" placeholder="Go to address or expression">
-<button id="follow" class="action codicon codicon-eye" aria-pressed="false" aria-label="Follow" title="Follow: go to the Go to expression again at each stop, such as PC, S+$100 or [$06].w"></button></div>
-<div class="box" title="Hex bytes with ?? for any byte, such as A9 ?? 20; text in quotes; a number after =, such as =1000 or =-2.5, as a byte, a word either way round or the BASIC's float; or an instruction, with ? for any character and * for any run, such as STA $C0?? or JSR COUT (Ctrl+F)"><input id="find" aria-label="Find" placeholder="Find bytes, &quot;text&quot;, =number or instruction">
+<button id="back" class="action codicon codicon-arrow-left" disabled aria-label="Back" title="Back (Alt+Left)"></button>
+<button id="forward" class="action codicon codicon-arrow-right" disabled aria-label="Forward" title="Forward (Alt+Right)"></button>
+<div class="box" title="Go to address, label, or expression, e.g. $0400 or HL+2 (Ctrl+G)"><input id="goto" aria-label="Go to address" placeholder="Go to address or expression">
+<button id="follow" class="action codicon codicon-eye" aria-pressed="false" aria-label="Follow" title="Follow expression on each stop (e.g. PC or S+$100)"></button></div>
+<div class="box" title="Find hex bytes (A9 ?? 20), &quot;text&quot;, =number, or instructions (STA $C0??) (Ctrl+F)"><input id="find" aria-label="Find" placeholder="Find bytes, &quot;text&quot;, =number or instruction">
 <button id="findPrevious" class="action codicon codicon-arrow-up" aria-label="Find previous" title="Previous match (Shift+Enter, Shift+F3)"></button>
 <button id="findNext" class="action codicon codicon-arrow-down" aria-label="Find next" title="Next match (Enter, F3)"></button></div>
 <span class="spacer"></span>
-<select id="space" aria-label="Memory space" title="Which memory this editor shows: memory as the CPU maps it now, or one bank on its own, whether the CPU sees it now or not" hidden></select>
-<div class="box compare"><select id="compareWith" aria-label="Compare with" title="What the highlighted bytes differ from: what they held at the stop before, the snapshot, or another bank's bytes at the same addresses"><option value="">Changed since the last stop</option></select>
-<button id="highlight" class="action codicon codicon-diff" aria-pressed="true" aria-label="Highlight differences" title="Highlight the bytes that differ from what the list names"></button></div>
-<button id="snapshot" class="action codicon codicon-device-camera" aria-label="Snapshot" title="Snapshot: keep a copy of every byte now, to compare with"></button>
-<button id="bookmarks" class="action codicon codicon-bookmark" aria-label="Bookmarks" title="Bookmarks: go to one, or remove one; the Mark menu in the inspector adds one"></button>
+<select id="space" aria-label="Memory space" title="Select memory space or bank" hidden></select>
+<div class="box compare"><select id="compareWith" aria-label="Compare with" title="Compare memory against"><option value="">Changed since the last stop</option></select>
+<button id="highlight" class="action codicon codicon-diff" aria-pressed="true" aria-label="Highlight differences" title="Toggle difference highlighting"></button></div>
+<button id="snapshot" class="action codicon codicon-device-camera" aria-label="Snapshot" title="Take snapshot for comparison"></button>
+<button id="bookmarks" class="action codicon codicon-bookmark" aria-label="Bookmarks" title="Bookmarks"></button>
 </div>
 <div id="map" hidden aria-hidden="true"></div>
 <div class="main"><div id="bytes"><div id="head"></div><div id="grid" tabindex="0" role="grid" aria-label="Memory bytes"><div id="spacer"></div><div id="rows"></div></div><div id="strips"></div></div>
-<div id="listingPane"><div id="listingHead"><button class="heading" data-fold="listing" aria-label="Collapse the Disassembly column" title="The bytes as instructions and data, with labels, source lines and breakpoints. Click to collapse the column.">Disassembly</button></div>
+<div id="listingPane"><div id="listingHead"><button class="heading" data-fold="listing" aria-label="Collapse the Disassembly column" title="Disassembly view. Click to collapse.">Disassembly</button></div>
 <div id="listing" role="list" aria-label="Disassembly"></div>
 <button class="strip cw" data-fold="listing" title="Expand the Disassembly column" hidden><span class="codicon codicon-triangle-down"></span>Disassembly<span class="codicon codicon-triangle-down"></span></button></div>
 <div id="sash" role="separator" aria-label="Resize the inspector" tabindex="0"></div>
@@ -827,14 +827,14 @@ function renderHead() {
     }
     const toggle = (name, on, icon, title) => '<button class="tog codicon codicon-' + icon + '" data-toggle="' + name + '" aria-pressed="' + on + '" aria-label="' + title.split(":")[0] + '" title="' + title + '"></button>';
     const strip = name => '<span class="fold" data-strip="' + name + '"></span>';
-    const html = '<div class="row"><span class="addr" title="The address of each row&#39;s first byte">Addr</span>'
+    const html = '<div class="row"><span class="addr" title="Row start address">Addr</span>'
         + (labelWidth === 0 ? "" : folded.label ? strip("label")
-            : '<span class="lab" style="width:' + labelWidth + 'ch"><button class="heading" data-fold="label" aria-label="Collapse the Label column" title="The first label starting in each row: bright where it starts the row, dimmed where it starts later in it, with a count where more start there. Its tooltip says what each names: a routine or code, data, or a named address. A corner marks each label&#39;s byte, and the bytes of a label on data are shaded; hover a name to see its byte, and click it to go there. Click the heading to collapse the column.">Label</button>'
-            + toggle("align", aligned, "list-tree", "Align to labels: start a row at each label, so a label&#39;s bytes begin a row of their own")
-            + toggle("marks", labelMarks, "tag", "Label marks: mark the byte each label starts at with a corner") + "</span>")
+            : '<span class="lab" style="width:' + labelWidth + 'ch"><button class="heading" data-fold="label" aria-label="Collapse the Label column" title="Labels starting in each row. Click to collapse.">Label</button>'
+            + toggle("align", aligned, "list-tree", "Align to labels: start a new row at each label")
+            + toggle("marks", labelMarks, "tag", "Label marks: highlight the starting byte of each label") + "</span>")
         + (folded.bytes ? strip("bytes") : '<button class="hex heading" data-fold="bytes" aria-label="Collapse the Bytes column">' + offsets.join("") + "</button>")
-        + (folded.text ? strip("text") : '<span class="txt"><button class="heading" data-fold="text" aria-label="Collapse the Text column" title="The bytes as text. Click to collapse the column.">Text</button>'
-            + (machineSet === null ? "" : toggle("ascii", !machineText, "symbol-key", "ASCII: show the text as ASCII instead of the machine&#39;s own characters")) + "</span>") + "</div>";
+        + (folded.text ? strip("text") : '<span class="txt"><button class="heading" data-fold="text" aria-label="Collapse the Text column" title="Bytes as text. Click to collapse.">Text</button>'
+            + (machineSet === null ? "" : toggle("ascii", !machineText, "symbol-key", "ASCII: show ASCII instead of machine characters")) + "</span>") + "</div>";
     if (html !== headHtml) {
         headHtml = html;
         head.innerHTML = html;
@@ -1340,10 +1340,8 @@ function where(offset) {
 
 // What freezing and thawing do, for their buttons' hover text.
 const freezeTitle = {
-    freeze: "Freeze: keep these bytes at their values now while the machine runs, as for a game's lives. A write the "
-        + "program makes to one is undone as its instruction ends, so the program never reads its own value there. "
-        + "Typing a new value changes what they are held at; the Frozen tab lists them, and Thaw lets them go.",
-    thaw: "Thaw: let the program change these bytes again."
+    freeze: "Freeze: hold selected bytes at their current values while running.",
+    thaw: "Thaw: allow the program to modify these bytes."
 };
 
 // The actions on the selection, by what they are for: the ones used most while debugging as buttons, and the rest

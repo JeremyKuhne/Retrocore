@@ -82,7 +82,7 @@ internal sealed partial class Apple2DebugTarget
     }
 
     /// <inheritdoc/>
-    public int BasicCurrentLine
+    public override int BasicCurrentLine
     {
         get
         {
@@ -97,7 +97,7 @@ internal sealed partial class Apple2DebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Line, int Address)? BasicStatementStart(ushort pc)
+    public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (BasicRom is not { } rom) { return null; }
         if (!IntegerActive) { return AppleSoftStatementStart(rom, pc); }
@@ -120,7 +120,7 @@ internal sealed partial class Apple2DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {

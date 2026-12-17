@@ -15,16 +15,16 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The drive's ROMs are MAME's <c>c1541</c> set, unzipped beside the 64's (<see cref="C64MachineTests.RomRoot"/>);
-///   the disks are its <c>c64_flop</c> list, under <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that
-///   need them are inconclusive without them.
+///   The drive's ROMs are MAME's <c>c1541</c> set, unzipped beside the 64's (<see cref="C64MachineTests.RomRoot"/>),
+///   or the SDK's builds without it; the disks are its <c>c64_flop</c> list, under
+///   <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
 public class C64DiskTests
 {
     /// <summary>
-    ///  Makes a machine with a 1541 as device 8, at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine with a 1541 as device 8, at power-on, on the dumps or the SDK's builds.
     /// </summary>
     /// <param name="model">The VIC-II, which sets the 64's clock against the drive's.</param>
     /// <returns>The machine, and its drive.</returns>
@@ -35,20 +35,10 @@ public class C64DiskTests
     }
 
     /// <summary>
-    ///  Gets MAME's <c>c1541</c> set, or marks the test inconclusive.
+    ///  Gets MAME's <c>c1541</c> set, or the SDK's byte-identical build of its chips without it.
     /// </summary>
     /// <returns>The drive's ROMs.</returns>
-    internal static Cbm1541Roms DriveRoms()
-    {
-        string directory = Path.Join(C64MachineTests.RomRoot, "c1541");
-        string[] chips = ["325302-01.uab4", "901229-06 aa.uab5"];
-        if (!chips.All(chip => File.Exists(Path.Join(directory, chip))))
-        {
-            Assert.Inconclusive("MAME's c1541 set is missing; unzip it as c1541 beside the c64 set.");
-        }
-
-        return Cbm1541Roms.Load1541FromDirectory(directory);
-    }
+    internal static Cbm1541Roms DriveRoms() => CbmDriveRoms.Load(Path.Join(C64MachineTests.RomRoot, "c1541"));
 
     /// <summary>
     ///  <c>LOAD "$",8</c> reads the 1541 demo disk's directory as a program, which LIST shows, down to its blocks

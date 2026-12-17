@@ -60,6 +60,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private readonly uint[]? _rom1;
     private readonly uint[][] _ram;
     private readonly ushort[] _constants;
+    private readonly byte[] _bankSwitch;
     private THost _host;
 
     private readonly ushort[] _r = new ushort[32];
@@ -143,6 +144,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         }
 
         _configuration = configuration;
+        _bankSwitch = AltoControlProms.BuildBankSwitch(configuration);
         _rom0 = rom0.ToArray();
         _rom1 = rom1.IsEmpty ? null : rom1.ToArray();
         int ramBanks = configuration == AltoControlStoreConfiguration.ThreeKRam ? 3 : 1;
@@ -482,9 +484,10 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         int hostF2 = !emulator && f2 >= 8 ? f2 : 0;
         AltoTaskFunctions functions = new(task, hostBusSource, hostF1, hostF2);
 
-        // The bus: the AND of every source gated to it (2.1, 2.2).
+        // The bus: the AND of every source gated to it (2.1, 2.2). The constant ROM is gated by F1 or F2 = 7 and by
+        // BS >= 4, as the printed page of 2.2 reads (its text scan reads it as "BS>4").
         ushort bus = 0xFFFF;
-        if (constant || bs > AltoBusSource.TaskSpecific4)
+        if (constant || bs >= AltoBusSource.TaskSpecific4)
         {
             bus &= _constants[(rSelect << 3) | bs];
         }
@@ -585,7 +588,9 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
 
         // The end of the cycle: every register loads at once from what was computed.
         ushort oldM = _m;
-        if (!constant && bs == AltoBusSource.LoadR && !(emulatorF2 == AltoFunction2.DoNovaShift && NoLoad))
+        // DNS itself "causes a store into R unless IR[12] is set" (3.4), whatever BS is.
+        bool storesR = emulatorF2 == AltoFunction2.DoNovaShift ? !NoLoad : !constant && bs == AltoBusSource.LoadR;
+        if (storesR)
         {
             _r[rRegister] = shifter;
         }
@@ -711,7 +716,8 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         int nextAddress = fetched.Next | next;
         if (switchMode && fetchTask == task)
         {
-            bank = SwitchBank(bank, nextAddress);
+            bank = AltoControlProms.SwitchBank(
+                _bankSwitch, _configuration, emulator, bank, nextAddress);
         }
 
         _mpc[fetchTask] = nextAddress;

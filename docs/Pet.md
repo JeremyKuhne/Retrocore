@@ -285,9 +285,9 @@ error table. Comparisons give -1 for true, and AND, OR and NOT work bit by bit, 
 | [`tools/Test-PetBasicDap.mjs`](../tools/Test-PetBasicDap.mjs) | A BASIC file on the BASIC thread on BASIC 1, 2 and 4, both 4032 keyboards: stopping on entry, stepping, a GOSUB's frame, variables and the FOR loop, the program as text, and an error. |
 | [`tools/Test-PetDap.mjs`](../tools/Test-PetDap.mjs) | The debugger end to end: BASIC 2 from the sources, the screen, a breakpoint in the kernal with its call stack, the reset stop, a program recorded on tape and saved as TAP, loaded back, and a `.prg` and a source launched. With the 4040's ROMs, a blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second unit added and removed; with the 2040's, a 2040 added and removed. Then a 4032 on BASIC 4 from the sources, a breakpoint in its kernal and the reset stop, and the 4040 it comes with (MAME's set, or else the SDK's build), a disk formatted with `HEADER` and listed with `DIRECTORY`, and a 2040 (likewise) added and removed. |
 
-The machine, tape, source and image tests and the DAP script need nothing external. The comparisons with the dumps,
-with MAME's tapes and with MAME itself, and the drives' tests, which run the 4040's and 2040's ROMs, are inconclusive without
-them.
+The machine, tape, source and image tests, the drives' tests (on MAME's `c4040` and `c2040` sets, else the SDK's
+builds) and the DAP script need nothing external but the demo disks. The comparisons with the dumps, with MAME's tapes
+and with MAME itself are inconclusive without them.
 
 The [MAME 0.264 ROM sets on archive.org](https://archive.org/download/mame-0.264-roms-non-merged/) hold the dumps
 under these names, in `pet2001.zip`, `pet2001n.zip`, `pet4016.zip` and `pet4032b.zip`; MAME 0.289 is the oracle.

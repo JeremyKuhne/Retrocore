@@ -150,7 +150,7 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         if (device is CommodoreFloppyDrive drive)
         {

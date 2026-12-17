@@ -12,6 +12,7 @@ public sealed class AssemblySourceMapEntry
     // The text stays a range of the source until read, since most entries are never inspected.
     private readonly ReadOnlyMemory<char> _operation;
     private readonly AssemblyOperand _operand;
+    private readonly int _runBankSize;
     private string? _operationText;
 
     /// <summary>
@@ -38,6 +39,7 @@ public sealed class AssemblySourceMapEntry
         _operand = original.Operand;
         Label = original.Label;
         AddressMode = addressMode;
+        _runBankSize = AssemblyAddressRange.BankSize(instructionSet, statement.Kind);
     }
 
     /// <summary>
@@ -66,7 +68,7 @@ public sealed class AssemblySourceMapEntry
     public string AddressMode { get; }
 
     /// <summary>
-    ///  Gets the resolved address.
+    ///  Gets the logical address of the statement's first byte.
     /// </summary>
     public int Address { get; }
 
@@ -79,6 +81,12 @@ public sealed class AssemblySourceMapEntry
     ///  Gets the memory the statement occupies, including reserved space such as BSS that emits no bytes.
     /// </summary>
     internal int OccupiedSize { get; }
+
+    /// <summary>
+    ///  Gets the statement's logical ranges; the second is empty when the statement does not wrap.
+    /// </summary>
+    internal (AssemblyAddressRange First, AssemblyAddressRange Second) RunRanges =>
+        new AssemblyAddressRange(Address, Offset, OccupiedSize).Split(_runBankSize);
 
     /// <summary>
     ///  Gets the section-relative file offset, independent of the logical CPU address.

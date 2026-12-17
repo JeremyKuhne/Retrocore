@@ -69,7 +69,8 @@ internal sealed class CompletionHandler
         List<CompletionItem> items = [];
         if (SourceText.IsOperation(before))
         {
-            items.AddRange(InstructionDocs.MnemonicsFor(SourceText.InstructionSetOf(lines, line)).Select(mnemonic => new CompletionItem
+            SourceAnalysis? current = analysis is not null && _workspace.IsCurrent(analysis, path) ? analysis : null;
+            items.AddRange(InstructionDocs.MnemonicsFor(SourceText.InstructionSetOf(lines, line, path, current)).Select(mnemonic => new CompletionItem
             {
                 Label = mnemonic.ToLowerInvariant(),
                 Kind = CompletionItemKind.Keyword,

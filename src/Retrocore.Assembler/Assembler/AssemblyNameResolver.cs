@@ -18,11 +18,12 @@ internal sealed partial class AssemblyNameResolver
     private readonly string?[] _definitions;
     private readonly Scope _root = new(parent: null, name: "", opening: -1, procedure: false);
     private readonly string _privatePrefix;
-    private readonly Dictionary<string, string> _sizes = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, (int Start, int End, long? FixedSize, bool Contiguous)> _sizes = [with(StringComparer.Ordinal)];
 
     // Statements that define each label, for .sizeof on a label: the size of the statement on its line.
     private readonly Dictionary<string, int> _labelLines = [with(StringComparer.Ordinal)];
     private Dictionary<string, int>? _labelSizes;
+    private Dictionary<string, int>? _scopeOffsets;
     private CancellationToken _cancellation;
     private List<Using> _usings = [];
     private readonly HashSet<(int Index, string Name)> _ambiguous = [];
@@ -370,15 +371,8 @@ internal sealed partial class AssemblyNameResolver
 
                     // Each later piece of a continued scope ends with its own label.
                     string end = scope.Qualify(scope.Pieces == 0 ? $"{_privatePrefix}end" : $"{_privatePrefix}end_{index}");
-                    string start = scope.Procedure ? scope.Prefix : scope.Qualify($"{_privatePrefix}start");
                     _definitions[index] = end;
-                    // A structure's scope holds only constants; its size is the one the preprocessor gave the type.
-                    // A structure's scope continued with code is in pieces like any other.
-                    _sizes[scope.Prefix] = !scope.Contiguous
-                        ? ""
-                        : _source.Statements[scope.Opening].TypeSize is { } typeSize
-                            ? typeSize.ToString(CultureInfo.InvariantCulture)
-                            : $"({end}-{start})";
+                    _sizes[scope.Prefix] = (scope.Opening, index, _source.Statements[scope.Opening].TypeSize, scope.Contiguous);
 
                     scope = scope.Parent;
                     cheap = FreshContext();
@@ -517,7 +511,22 @@ internal sealed partial class AssemblyNameResolver
             foreach (KeyValuePair<string, int> pair in _labelSizes) { project.LabelSizes[pair.Key] = pair.Value; }
         }
 
+        project.ScopeOffsets = _scopeOffsets;
         Project = project;
+    }
+
+    // Measure bytes in the section or dummy region, even when its run addresses wrap.
+    private string SizeExpression((int Start, int End, long? FixedSize, bool Contiguous) scope)
+    {
+        if (!scope.Contiguous) { return ""; }
+        if (scope.FixedSize is long size) { return size.ToString(CultureInfo.InvariantCulture); }
+
+        string start = $"{_privatePrefix}offset_{scope.Start}";
+        string end = $"{_privatePrefix}offset_{scope.End}";
+        Dictionary<string, int> offsets = _scopeOffsets ??= [with(StringComparer.Ordinal)];
+        offsets.TryAdd(start, scope.Start);
+        offsets.TryAdd(end, scope.End);
+        return $"({end}-{start})";
     }
 
     private static bool HasSize(AssemblyStatementKind kind) => kind switch
@@ -667,20 +676,26 @@ internal sealed partial class AssemblyNameResolver
 
                 // As in ca65, a label's size is that of the statement on its own line. A label the enclosing scopes
                 // define wins over a scope a .using makes reachable by its plain name, which has its size too.
-                string label;
-                if (!_sizes.TryGetValue(scopedName, out string? size)
-                    && !_sizes.TryGetValue(label = ResolveName(sizeName, site, index), out size))
+                string label = "";
+                string size;
+                if (_sizes.TryGetValue(scopedName, out var scopeSize)
+                    || _sizes.TryGetValue(label = ResolveName(sizeName, site, index), out scopeSize))
                 {
-                    if (_labelLines.TryGetValue(label, out int line))
-                    {
-                        size = $"{label}::{_privatePrefix}size";
-                        (_labelSizes ??= [with(StringComparer.Ordinal)])[size] = line;
-                    }
-                    else if (FindUsedScope(sizeName, site, index) is not { } used || !_sizes.TryGetValue(used, out size))
-                    {
-                        _errors.Add(new(index, $"Unknown size of '{sizeName}' in .sizeof."));
-                        continue;
-                    }
+                    size = SizeExpression(scopeSize);
+                }
+                else if (_labelLines.TryGetValue(label, out int line))
+                {
+                    size = $"{label}::{_privatePrefix}size";
+                    (_labelSizes ??= [with(StringComparer.Ordinal)])[size] = line;
+                }
+                else if (FindUsedScope(sizeName, site, index) is { } used && _sizes.TryGetValue(used, out scopeSize))
+                {
+                    size = SizeExpression(scopeSize);
+                }
+                else
+                {
+                    _errors.Add(new(index, $"Unknown size of '{sizeName}' in .sizeof."));
+                    continue;
                 }
 
                 if (size.Length == 0)

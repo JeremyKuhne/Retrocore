@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
-using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -21,119 +20,32 @@ namespace Retrocore.Hosting;
 ///   cycle counts and contracts; a target holds what depends on the CPU or the machine.
 ///  </para>
 /// </remarks>
-internal interface IDebugTarget : IDebugMemory
+internal interface IDebugTarget : IDebugProcessor
 {
     /// <summary>
-    ///  Gets the name of the debugger's one thread, such as "IIe CPU".
+    ///  Gets the processors that run code on the machine, each shown as its own thread: the machine's own CPU first,
+    ///  then any other, such as a Z80 SoftCard's while one is installed. The list changes as cards come and go.
     /// </summary>
-    string ThreadName { get; }
+    IReadOnlyList<IDebugProcessor> Processors { get; }
 
     /// <summary>
-    ///  Gets a second CPU's view of the machine, such as the Z80 SoftCard's, shown as its own thread; null when the
-    ///  machine has none. It shares the machine and memory, and runs only while it has the bus.
+    ///  Gets the memory the debugger can name by address: the machine's CPU's <see cref="IDebugProcessor.Memory"/>
+    ///  first, then each <see cref="DebugMemoryBank"/>, the storage memory references name directly whatever the
+    ///  memory map, such as the IIe's auxiliary RAM or the SoftCard Z80's memory, which is that processor's own.
     /// </summary>
-    IDebugTarget? Coprocessor => null;
+    IReadOnlyList<IAddressSpace> AddressSpaces { get; }
 
     /// <summary>
-    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for a
-    ///  coprocessor's, such as the SoftCard's Z80, whose is the machine it sits in.
+    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
+    ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>
-    IDebugTarget Machine => this;
+    IDebugTarget Machine { get; }
 
     /// <summary>
-    ///  Gets whether <see cref="Coprocessor"/> has the bus now, so its instructions are the ones running.
+    ///  Gets the processor in <see cref="Processors"/> that has the bus now, so its instructions are the ones running:
+    ///  the machine's CPU, or another, such as the SoftCard's Z80, while it holds the bus.
     /// </summary>
-    bool CoprocessorActive => false;
-
-    /// <summary>
-    ///  Gets the CPU's name as <c>.cpu</c> gives it, for assembling a launched source.
-    /// </summary>
-    string Cpu { get; }
-
-    /// <summary>
-    ///  Gets the CPU's instruction set, for the disassembly view.
-    /// </summary>
-    InstructionSet InstructionSet { get; }
-
-    /// <summary>
-    ///  Gets whether the CPU has a separate I/O space, so a data breakpoint can watch its ports.
-    /// </summary>
-    bool HasPorts => false;
-
-    /// <summary>
-    ///  Gets the CPU's registers and flags by name.
-    /// </summary>
-    DebugRegisters Registers { get; }
-
-    /// <summary>
-    ///  Gets the bus cycle the last <see cref="StepCycle"/> ran, for data breakpoints.
-    /// </summary>
-    ProcessorCycle LastCycle { get; }
-
-    /// <summary>
-    ///  Gets the CPU's registers now.
-    /// </summary>
-    DebugFrame Frame { get; }
-
-    /// <summary>
-    ///  Gets or sets the program counter.
-    /// </summary>
-    uint ProgramCounter { get; set; }
-
-    /// <summary>
-    ///  Gets the stack pointer, as <see cref="Frame"/> has it, without reading the other registers.
-    /// </summary>
-    int StackPointer => Frame.StackPointer;
-
-    /// <summary>
-    ///  Gets whether the CPU is between instructions.
-    /// </summary>
-    bool IsInstructionBoundary { get; }
-
-    /// <summary>
-    ///  Gets whether the CPU has left an instruction boundary for an interrupt's response rather than the
-    ///  instruction there, which runs once the handler returns. Read on the first cycle after the boundary.
-    /// </summary>
-    bool IsTakingInterrupt => false;
-
-    /// <summary>
-    ///  Gets the bits of <see cref="DebugFrame.StackPointer"/> the stack wraps within: $FFFF for a 16-bit stack
-    ///  pointer.
-    /// </summary>
-    int StackMask => 0xFFFF;
-
-    /// <summary>
-    ///  Gets the most steps (<see cref="StepCycle"/>) an instruction, or an interrupt's response, takes: 64 covers an
-    ///  8-bit CPU's longest with its waits, and a 68000's are longer.
-    /// </summary>
-    int InstructionSteps => 64;
-
-    /// <summary>
-    ///  Gets whether an instruction has started and not finished, as opposed to an interrupt's response.
-    /// </summary>
-    bool InInstruction { get; }
-
-    /// <summary>
-    ///  Gets whether the CPU idles between instructions for as long as something outside it decides, such as a 6809
-    ///  held by HALT or waiting in <c>SYNC</c>; it is then not at an instruction boundary until it goes on. A halted
-    ///  Z80 is at one, the instruction after its <c>HALT</c>, between the refresh fetches it runs as it waits.
-    /// </summary>
-    bool IsIdle => false;
-
-    /// <summary>
-    ///  Gets whether the CPU idles waiting for an interrupt or for power, as in <c>HALT</c>, <c>HLT</c>, <c>WAI</c>,
-    ///  <c>SYNC</c> or <c>CWAI</c>, rather than held by a device. A step that enters the wait stops there, as the wait
-    ///  may never end, and stepping and continuing check no breakpoint at the PC while the CPU waits, even a halted
-    ///  Z80's at its boundary.
-    /// </summary>
-    bool IsWaiting => IsIdle;
-
-    /// <summary>
-    ///  Gets whether a device holds the CPU part way through an instruction or at its opcode fetch, as a Z80's WAIT
-    ///  line or the VIC-II's RDY does, for as long as the device decides. The instruction goes on once the device lets
-    ///  go.
-    /// </summary>
-    bool IsHeld => false;
+    IDebugProcessor ActiveProcessor { get; }
 
     /// <summary>
     ///  Gets the cycles run since power-up.
@@ -141,30 +53,30 @@ internal interface IDebugTarget : IDebugMemory
     ulong CycleCount { get; }
 
     /// <summary>
-    ///  Gets the machine's clock, which the clock members below read by default.
+    ///  Gets the machine's clock, which <see cref="DebugTargetBase"/>'s clock members read by default.
     /// </summary>
     IMachineClock Clock { get; }
 
     /// <summary>
     ///  Gets the machine's memory as the debugger inspects it, which <see cref="KindAt"/> and
-    ///  <see cref="KindOf"/> read by default.
+    ///  <see cref="KindOf"/> read in <see cref="DebugTargetBase"/>.
     /// </summary>
     IMemoryInspection MemoryInspection { get; }
 
     /// <summary>
     ///  Gets the reference cycle rate for cycle-based defaults and throughput, not elapsed-time pacing.
     /// </summary>
-    int ClockHertz => Clock.ReferenceHertz;
+    int ClockHertz { get; }
 
     /// <summary>
     ///  Gets elapsed machine ticks for real-time pacing, independently of debugger cycle counts; a reset keeps them.
     /// </summary>
-    ulong MachineTicks => Clock.Ticks;
+    ulong MachineTicks { get; }
 
     /// <summary>
     ///  Gets machine ticks per second. Variable CPU speeds must accumulate time at this fixed rate.
     /// </summary>
-    double MachineHertz => Clock.TicksPerSecond.Hertz;
+    double MachineHertz { get; }
 
     /// <summary>
     ///  Gets whether machine time has a separate counter from debugger cycles.
@@ -174,7 +86,7 @@ internal interface IDebugTarget : IDebugMemory
     ///   Different rates imply separate clocks, but a target whose counters diverge at the same rate must say so.
     ///  </para>
     /// </remarks>
-    bool HasOwnMachineClock => MachineHertz != ClockHertz;
+    bool HasOwnMachineClock { get; }
 
     /// <summary>
     ///  Estimates how many CPU cycles fit in a number of machine ticks, as for <see cref="RunCycles"/>: at least one,
@@ -183,25 +95,20 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="ticks">The machine ticks left.</param>
     /// <param name="maximum">The most cycles wanted.</param>
     /// <returns>The cycles.</returns>
-    int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
+    int CyclesWithin(ulong ticks, int maximum);
 
     /// <summary>
-    ///  Runs up to a cycle limit without tracking towards a machine-tick budget. The default uses
-    ///  <see cref="CyclesWithin"/> to estimate the batch; a target can override it to stop at the budget.
+    ///  Runs up to a cycle limit without tracking towards a machine-tick budget. <see cref="DebugTargetBase"/>
+    ///  uses <see cref="CyclesWithin"/> to estimate the batch; a target can override it to stop at the budget.
     /// </summary>
     /// <param name="ticks">The machine ticks available; at least one cycle runs.</param>
     /// <param name="maximum">The maximum cycles to run, at least one.</param>
-    void RunWithinMachineTicks(ulong ticks, int maximum) => RunCycles(CyclesWithin(ticks, maximum));
+    void RunWithinMachineTicks(ulong ticks, int maximum);
 
     /// <summary>
     ///  Gets whether running may outpace the machine's clock now, such as while a tape loads.
     /// </summary>
     bool Accelerated { get; }
-
-    /// <summary>
-    ///  Gets the calls in progress.
-    /// </summary>
-    IDebugCallStack CallStack { get; }
 
     /// <summary>
     ///  Gets where a launched program loads when the launch gives no address.
@@ -219,20 +126,10 @@ internal interface IDebugTarget : IDebugMemory
     string ContractModel { get; }
 
     /// <summary>
-    ///  Gets the registers a routine's <c>Uses:</c> section accounts for.
-    /// </summary>
-    IReadOnlyList<string> UsedRegisters { get; }
-
-    /// <summary>
-    ///  Gets the block of memory the variables view lists beside the registers, such as the 6502's zero page.
-    /// </summary>
-    (string Name, ushort Start, int Length) MemoryScope { get; }
-
-    /// <summary>
     ///  Gets the named parts of the address space, such as the zero page, the text pages and the I/O space, which
     ///  Retrocore Memory's inspector names; the memory scope alone on a machine that names no others.
     /// </summary>
-    IReadOnlyList<DebugRegion> Regions => [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
+    IReadOnlyList<DebugRegion> Regions { get; }
 
     /// <summary>
     ///  Gets what the CPU reads at an address now, as the machine's <see cref="MemoryInspection"/> says: the video's
@@ -240,18 +137,14 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
-    string KindAt(uint address)
-    {
-        IMemoryInspection memory = MemoryInspection;
-        return KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
-    }
+    string KindAt(uint address);
 
     /// <summary>
     ///  Gets what an area of the machine's memory holds, as <see cref="KindAt"/> names it, wherever the area is mapped.
     /// </summary>
     /// <param name="area">The area, such as one of <see cref="DebugMemoryBank.Areas"/>.</param>
     /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
-    string KindOf(Enum area) => KindName(MemoryInspection.KindOf(area), MemoryInspection.IsVideo(area));
+    string KindOf(Enum area);
 
     /// <summary>
     ///  Names a kind of memory as <see cref="KindAt"/> gives it.
@@ -268,22 +161,16 @@ internal interface IDebugTarget : IDebugMemory
     };
 
     /// <summary>
-    ///  Gets the storage memory references can name directly, whatever the memory map, such as the IIe's
-    ///  auxiliary RAM; none on a machine whose addresses each have one home.
-    /// </summary>
-    IReadOnlyList<DebugMemoryBank> Banks => [];
-
-    /// <summary>
     ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
     ///  none on most machines.
     /// </summary>
-    IReadOnlyList<DebugChip> Chips => [];
+    IReadOnlyList<DebugChip> Chips { get; }
 
     /// <summary>
     ///  Gets the largest code <see cref="Key"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
     ///  bit 7 set, as the Kaypro's cursor keys do.
     /// </summary>
-    int MaximumKey => 127;
+    int MaximumKey { get; }
 
     /// <summary>
     ///  Reads a byte of BASIC's memory: what the CPU reads, except on a machine whose BASIC lives in RAM a ROM can be
@@ -291,49 +178,49 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte.</returns>
-    byte BasicPeek(ushort address) => Peek(address);
+    byte BasicPeek(ushort address);
 
     /// <summary>
     ///  Writes a byte of BASIC's memory, as <see cref="BasicPeek"/> reads it.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="value">The byte.</param>
-    void BasicPoke(ushort address, byte value) => Poke(address, value);
+    void BasicPoke(ushort address, byte value);
 
     /// <summary>
     ///  Gets the machine's BASIC, or null when it has none the debugger knows.
     /// </summary>
-    BasicDialect? Basic => null;
+    BasicDialect? Basic { get; }
 
     /// <summary>
     ///  Gets whether the debugger has the source of the BASIC this machine runs, or will load from its disk, which a
     ///  basic launch needs to find BASIC's prompt.
     /// </summary>
-    bool HasBasicSource => BasicRom is not null;
+    bool HasBasicSource { get; }
 
     /// <summary>
     ///  Gets how long, in the machine's time, a basic launch waits for BASIC's prompt after power-on.
     /// </summary>
-    double BasicBootSeconds => 10;
+    double BasicBootSeconds { get; }
 
     /// <summary>
     ///  Gets whether a basic launch presses RETURN once a second on the way to BASIC's prompt, as the Model I's
     ///  MEMORY SIZE? needs.
     /// </summary>
-    bool PressesReturnForPrompt => true;
+    bool PressesReturnForPrompt { get; }
 
     /// <summary>
     ///  Gets the BASIC ROM's statement dispatch and command loop, or null when the SDK's source of the running ROM
     ///  was not assembled.
     /// </summary>
-    BasicRom? BasicRom => null;
+    BasicRom? BasicRom { get; }
 
     /// <summary>
     ///  Gets whether BASIC's code is in memory now, so <see cref="BasicRom"/>'s addresses are BASIC's: always, but on a
     ///  machine whose BASIC is a paged ROM, as the BBC Micro's is, only while it is paged in, and on one whose ROM runs
     ///  other programs, as the Model 100's does, only while BASIC is the program running.
     /// </summary>
-    bool BasicPagedIn => true;
+    bool BasicPagedIn { get; }
 
     /// <summary>
     ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
@@ -341,7 +228,7 @@ internal interface IDebugTarget : IDebugMemory
     ///  statement, or <see cref="Hosting.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
     ///  the CPU's view of memory, which may have a ROM banked over it, or where no loaded source covers it.
     /// </summary>
-    bool BasicRomInMemory => false;
+    bool BasicRomInMemory { get; }
 
     /// <summary>
     ///  Gets whether BASIC is in direct mode, running no line of the program, as its dialect reads it, or with no BASIC.
@@ -352,21 +239,19 @@ internal interface IDebugTarget : IDebugMemory
     ///   READ, which keeps its line on the stack while it stores a DATA item.
     ///  </para>
     /// </remarks>
-    bool BasicInDirectMode => Basic is not { } dialect || dialect.InDirectMode(new TargetBasicMemory(this));
+    bool BasicInDirectMode { get; }
 
     /// <summary>
     ///  Gets what to do when BASIC is not in direct mode and the debugger cannot bring it there, for a target where
     ///  that can mean more than a program running; null for the session's own message. A target that gives one is
     ///  refused at once while <see cref="BasicPagedIn"/> is false.
     /// </summary>
-    string? BasicAwayMessage => null;
+    string? BasicAwayMessage { get; }
 
     /// <summary>
     ///  Gets the number of the BASIC line running, or last run.
     /// </summary>
-    int BasicCurrentLine => Basic is { } dialect
-        ? Peek((ushort)dialect.Pointers.CurrentLine) | (Peek((ushort)(dialect.Pointers.CurrentLine + 1)) << 8)
-        : 0;
+    int BasicCurrentLine { get; }
 
     /// <summary>
     ///  Gets the statement that starts at an instruction: its line's number and the address of its first byte.
@@ -380,54 +265,53 @@ internal interface IDebugTarget : IDebugMemory
     /// </remarks>
     /// <param name="pc">The instruction's address.</param>
     /// <returns>The statement, or null when none starts there.</returns>
-    (int Line, int Address)? BasicStatementStart(ushort pc) =>
-        BasicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, BasicTextPointer + 1) : null;
+    (int Line, int Address)? BasicStatementStart(ushort pc);
 
     /// <summary>
     ///  Gets the GOSUBs in progress, most recent first: the line each was in and the address before the place it
     ///  returns to; null when they are read from the CPU's stack by their tokens, as the Microsoft BASICs keep them.
     /// </summary>
-    IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs => null;
+    IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs { get; }
 
     /// <summary>
     ///  Gets the calls in progress, most recent first, for a BASIC with more kinds than GOSUB, as BBC BASIC's PROCs
     ///  and FNs: the line each was made from, the address before the place it returns to, and its kind; null to take
     ///  <see cref="BasicGosubs"/>, each a GOSUB.
     /// </summary>
-    IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls => null;
+    IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls { get; }
 
     /// <summary>
     ///  Gets the text pointer at the start of a statement, at <see cref="Hosting.BasicRom.Gone"/>: the colon or line
     ///  start before the statement.
     /// </summary>
-    int BasicTextPointer => 0;
+    int BasicTextPointer { get; }
 
     /// <summary>
     ///  Gets the address of BASIC's most recent stack entry, a FOR or GOSUB, as saved when the statement began.
     /// </summary>
-    int BasicStack => 0;
+    int BasicStack { get; }
 
     /// <summary>
     ///  Gets the address of BASIC's most recent stack entry from the stack pointer, which is right at
     ///  <see cref="Hosting.BasicRom.Gone"/> even where the saved one is stale, as AppleSoft's is after a GOSUB.
     /// </summary>
-    int BasicLiveStack => 0;
+    int BasicLiveStack { get; }
 
     /// <summary>
     ///  Gets the size of a FOR entry on BASIC's stack.
     /// </summary>
-    int BasicForSize => 0;
+    int BasicForSize { get; }
 
     /// <summary>
     ///  Gets the size of a GOSUB entry on BASIC's stack, with anything left under it.
     /// </summary>
-    int BasicGosubSize => 5;
+    int BasicGosubSize { get; }
 
     /// <summary>
     ///  Describes the error being reported, at <see cref="Hosting.BasicRom.Error"/>.
     /// </summary>
     /// <returns>The error's code as BASIC gives it, its message, and whether an error handler will take it.</returns>
-    (int Code, string Message, bool Handled) BasicError() => (0, "error", false);
+    (int Code, string Message, bool Handled) BasicError();
 
     /// <summary>
     ///  Moves BASIC to another statement, at <see cref="Hosting.BasicRom.Gone"/>: sets the current line and the text
@@ -435,7 +319,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="line">The line number.</param>
     /// <param name="textPointer">The address before the statement's first byte.</param>
-    void SetBasicStatement(int line, int textPointer) => throw new NotSupportedException("This machine has no BASIC.");
+    void SetBasicStatement(int line, int textPointer);
 
     /// <summary>
     ///  Tests whether an address is one a BASIC step into machine code steps over now: the machine's ROM, a
@@ -445,94 +329,33 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>Whether it is ROM, or what the target counts with it.</returns>
-    bool InRom(uint address) => false;
+    bool InRom(uint address);
 
     /// <summary>
     ///  Puts BASIC at its prompt, as after an error or a typed line: resets its stack and flags, marks direct
     ///  mode, and continues at the command loop. The CPU must be between instructions.
     /// </summary>
     /// <param name="rom">The ROM's addresses.</param>
-    void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
-
-    /// <summary>
-    ///  Gets the address a register's value points at, for the memory view the Variables view opens from it.
-    /// </summary>
-    /// <param name="register">The register.</param>
-    /// <param name="value">Its value.</param>
-    /// <returns>The address, or null when the register does not hold one.</returns>
-    int? PointsTo(IsaRegister register, long value) => register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <summary>
-    ///  Runs one cycle and tracks the calls it makes and returns from.
-    /// </summary>
-    /// <returns>Whether the cycle fetched an opcode, which starts an instruction.</returns>
-    /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
-    bool StepCycle();
+    void EnterBasicPrompt(BasicRom rom);
 
     /// <summary>
     ///  Runs cycles with nothing tracked for a debugger, for a host that runs the machine with none attached.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The calls and statements <see cref="StepCycle"/> tracks are not followed, and the call stack is cleared
-    ///   after, so a debug session runs this way only before it starts, as a project launch boots the Apple II's
-    ///   ROM: it is a third or more faster than stepping, at the cost of what only a debugger shows.
+    ///   The calls and statements <see cref="IDebugProcessor.StepCycle"/> tracks are not followed, and the call
+    ///   stack is cleared after, so a debug session runs this way only before it starts, as a project launch boots
+    ///   the Apple II's ROM: it is a third or more faster than stepping, at the cost of what only a debugger shows.
     ///  </para>
     /// </remarks>
     /// <param name="cycles">The cycles to run; some machines can advance more clock cycles than requested.</param>
     /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
-    void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { StepCycle(); }
-    }
-
-    /// <summary>
-    ///  Gets the call an instruction makes, for call cycle counts and contract checks.
-    /// </summary>
-    /// <param name="address">The instruction's address.</param>
-    /// <returns>The routine it calls and the instruction's length, or null when it is not a call.</returns>
-    (uint Target, int Length)? CallAt(uint address);
-
-    /// <summary>
-    ///  Describes the trap an instruction would take, such as the 6502's BRK, for the BRK filter to stop at.
-    /// </summary>
-    /// <param name="address">The instruction's address.</param>
-    /// <returns>The stop's description, or null when it does not trap.</returns>
-    string? Trap(uint address);
-
-    /// <summary>
-    ///  Names the operating system call an instruction makes, such as an Apple III program's BRK into SOS.
-    /// </summary>
-    /// <param name="address">The instruction's address.</param>
-    /// <returns>The call's name and number, or null when it makes none.</returns>
-    (string Name, byte Number)? SystemCall(uint address) => null;
-
-    /// <summary>
-    ///  Describes the operating system call an instruction makes with its main parameters, for a log message's
-    ///  <c>{sos}</c>.
-    /// </summary>
-    /// <param name="address">The instruction's address.</param>
-    /// <returns>The description, or null when it makes none.</returns>
-    string? DescribeSystemCall(uint address) => null;
+    void RunCycles(int cycles);
 
     /// <summary>
     ///  Gets whether the machine has a video beam that scanline breakpoints can stop on.
     /// </summary>
-    bool HasBeam => false;
-
-    /// <summary>
-    ///  Sets the beam positions scanline breakpoints stop at, replacing any before.
-    /// </summary>
-    /// <param name="positions">Each a cycle within the video frame: the scanline times 65, plus the column.</param>
-    void SetBeamBreaks(IReadOnlyCollection<int> positions)
-    {
-    }
-
-    /// <summary>
-    ///  Gets the beam position a scanline breakpoint stops at before the next cycle.
-    /// </summary>
-    /// <returns>The position, as a cycle within the video frame, or null.</returns>
-    int? CycleBreak() => null;
+    bool HasBeam { get; }
 
     /// <summary>
     ///  Writes memory for the debugger.
@@ -553,7 +376,7 @@ internal interface IDebugTarget : IDebugMemory
     ///  Gets the characters the machine's text screen shows for its bytes, for memory views; null when the
     ///  debugger cannot draw them.
     /// </summary>
-    ICharacterSet? CharacterSet => null;
+    ICharacterSet? CharacterSet { get; }
 
     /// <summary>
     ///  Reads memory through an Apple III extended address, as an indirect access through zero page with that X-byte
@@ -562,7 +385,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
     /// <param name="address">The address.</param>
     /// <returns>The value.</returns>
-    byte PeekFar(byte xByte, uint address) => Peek(address);
+    byte PeekFar(byte xByte, uint address);
 
     /// <summary>
     ///  Writes memory through an Apple III extended address.
@@ -570,7 +393,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
     /// <param name="address">The address.</param>
     /// <param name="value">The value.</param>
-    void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
+    void PokeFar(byte xByte, uint address, byte value);
 
     /// <summary>
     ///  Copies a program into RAM.
@@ -594,19 +417,19 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="debug">The session's modules.</param>
     /// <returns>Whether it added any, so that source breakpoints bind again.</returns>
-    bool AddLoadedModules(DebugInfo debug) => false;
+    bool AddLoadedModules(DebugInfo debug);
 
     /// <summary>
     ///  Gets Apple Pascal's p-machine on a machine that can run it, or null.
     /// </summary>
-    PascalRuntime? Pascal => null;
+    PascalRuntime? Pascal { get; }
 
     /// <summary>
     ///  Gets whether a launched source's single-statement macros debug as their call line.
     /// </summary>
     /// <param name="dialect">The source's dialect.</param>
     /// <returns>Whether to collapse them.</returns>
-    bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
+    bool CollapsesMacros(AssemblyDialect? dialect);
 
     /// <summary>
     ///  Gets the machine's installed hardware, in the order the Retro Devices view lists it: built-in parts, then
@@ -628,13 +451,13 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="surface">The requested text surface.</param>
     /// <returns>Its state, or null if the target does not expose it.</returns>
-    DebugTextSurface? ReadTextSurface(string surface) => null;
+    DebugTextSurface? ReadTextSurface(string surface);
 
     /// <summary>
     ///  Gets the standalone video metadata without rendering its pixels.
     /// </summary>
     /// <returns>The owned video object, or null if no pixel display is available.</returns>
-    JsonObject? VideoState() => DisplayState(running: false).Object("video")?.DeepClone().AsObject();
+    JsonObject? VideoState();
 
     /// <summary>
     ///  Gets the monitors the video can be shown on, from <see cref="DebugScreens"/>, the default first.
@@ -664,12 +487,7 @@ internal interface IDebugTarget : IDebugMemory
     /// </summary>
     /// <param name="running">Whether the machine is running.</param>
     /// <returns>The frame.</returns>
-    JsonObject DisplayFrame(bool running)
-    {
-        JsonObject frame = DisplayState(running);
-        if (frame["video"] is JsonObject video) { video["pixels"] = Convert.ToBase64String(RenderVideo()); }
-        return frame;
-    }
+    JsonObject DisplayFrame(bool running);
 
     /// <summary>
     ///  Takes the audio the machine made since the last call, for the panel to play while running.
@@ -678,18 +496,14 @@ internal interface IDebugTarget : IDebugMemory
     ///  The <c>rate</c>, <c>channels</c> and base64 16-bit PCM <c>samples</c>, or null when sound is off or nothing
     ///  has collected.
     /// </returns>
-    JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+    JsonObject? TakeAudio();
 
     /// <summary>
     ///  Takes the audio the machine made since the last call as 16-bit PCM, for a player in the same process.
     /// </summary>
     /// <param name="block">The samples, valid until the machine makes or takes more sound.</param>
     /// <returns>Whether sound is on and any samples had collected.</returns>
-    bool TakeAudio(out PcmBlock block)
-    {
-        block = default;
-        return false;
-    }
+    bool TakeAudio(out PcmBlock block);
 
     /// <summary>
     ///  Types a key.
@@ -704,19 +518,19 @@ internal interface IDebugTarget : IDebugMemory
     /// <summary>
     ///  Gets whether this target has a guest-demand profile, independent of the currently executing code.
     /// </summary>
-    bool SupportsGuestInput => false;
+    bool SupportsGuestInput { get; }
 
     /// <summary>
     ///  Gets the verified, currently blocking keyboard operation, or null when it is unknown. The caller must
     ///  already be at a boundary of the machine CPU.
     /// </summary>
     /// <returns>The current input path, if verified.</returns>
-    GuestInputPath? WaitingForInput() => null;
+    GuestInputPath? WaitingForInput();
 
     /// <summary>
     ///  Gets the count of queued or latched physical keys, when the device can report it.
     /// </summary>
-    int? PendingKeys => null;
+    int? PendingKeys { get; }
 
     /// <summary>
     ///  Observes bytes accepted by the named native console sink.
@@ -724,14 +538,14 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="name">The sink to observe.</param>
     /// <param name="sink">Receives bytes, or null to stop observing.</param>
     /// <returns>Whether the named sink is available.</returns>
-    bool SetConsoleSink(string name, Action<byte>? sink) => false;
+    bool SetConsoleSink(string name, Action<byte>? sink);
 
     /// <summary>
     ///  Enables accelerated, non-human-paced text I/O when this target supports it.
     /// </summary>
     /// <param name="enabled">Whether to use fast I/O.</param>
     /// <returns>Whether the requested mode is supported.</returns>
-    bool SetFastIo(bool enabled) => !enabled;
+    bool SetFastIo(bool enabled);
 
     /// <summary>
     ///  Gets how far apart pasted keys go, in cycles at ClockHertz: between keys, and after a RETURN; hosts convert
@@ -743,7 +557,7 @@ internal interface IDebugTarget : IDebugMemory
     ///   it empties it, such as while it scrolls after a line.
     ///  </para>
     /// </remarks>
-    (ulong Key, ulong Line)? TypingPace => null;
+    (ulong Key, ulong Line)? TypingPace { get; }
 
     /// <summary>
     ///  Presses the machine's reset: CONTROL-RESET on the IIe, the reset button on the Model I.
@@ -755,7 +569,7 @@ internal interface IDebugTarget : IDebugMemory
     ///  vector, or the Model I's non-maskable interrupt at <c>$0066</c>.
     /// </summary>
     /// <returns>True once, at that instruction.</returns>
-    bool TakeResetStop() => false;
+    bool TakeResetStop();
 
     /// <summary>
     ///  Gets the machine's own requests, by DAP command.
@@ -794,19 +608,18 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="action">What to do: an action the row lists.</param>
     /// <param name="args">The request's arguments, such as the card to add.</param>
     /// <exception cref="ArgumentException">The row does not take the action, or an argument is wrong.</exception>
-    void HardwareAction(string id, string action, JsonObject args) =>
-        throw new ArgumentException($"The {id} hardware cannot be changed while the machine runs.");
+    void HardwareAction(string id, string action, JsonObject args);
 
     /// <summary>
     ///  Gets the cards in the machine's slots, for a later launch to restore, such as <c>{ "4": "mockingboard" }</c>.
     /// </summary>
     /// <returns>Each slot's card, <c>empty</c> for none, or null for a machine without slots.</returns>
-    JsonObject? Cards() => null;
+    JsonObject? Cards();
 
     /// <summary>
     ///  Puts the cards a saved <see cref="Cards"/> lists into their slots, replacing what the launch put there.
     /// </summary>
     /// <param name="cards">The saved cards.</param>
     /// <returns>What could not be restored, one message each.</returns>
-    IEnumerable<string> RestoreCards(JsonObject cards) => [];
+    IEnumerable<string> RestoreCards(JsonObject cards);
 }

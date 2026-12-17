@@ -73,7 +73,7 @@ public class AtariTimingTests
         }
 
         AtariDebugTarget target = new(machine);
-        IDebugTarget clock = target;
+        AtariDebugTarget clock = target;
         int hertz = AtariTiming.CpuHertz(standard);
         target.ClockHertz.Should().Be(hertz);
         clock.MachineHertz.Should().Be(hertz);

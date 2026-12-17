@@ -191,10 +191,10 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => ((Machines.IMachine)_machine).Devices;
+    public override IReadOnlyList<IDevice> Devices => ((Machines.IMachine)_machine).Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)

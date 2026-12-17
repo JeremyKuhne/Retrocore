@@ -90,164 +90,164 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 .mouse{margin-top:6px;padding:3px 8px;border-radius:2px;font-size:12px;border:1px solid var(--vscode-panel-border);color:var(--vscode-descriptionForeground)}
 .mouse.captured{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-color:var(--vscode-focusBorder)}
 </style></head>
-<body><div class="bezel" id="bezel"><div class="display" id="display"><canvas id="screen" tabindex="0" aria-label="The machine's display" data-vscode-context='{"webviewSection":"screen","preventDefaultContextMenuItems":true}'></canvas></div>
+<body><div class="bezel" id="bezel"><div class="display" id="display"><canvas id="screen" tabindex="0" aria-label="Machine display" data-vscode-context='{"webviewSection":"screen","preventDefaultContextMenuItems":true}'></canvas></div>
 <div class="off" id="off" hidden role="status"><div class="title">Machine off</div><div class="name" id="offName"></div>
-<div class="keys"><button id="restart" title="Starts the same launch again, with the cards and disks it last had">Restart</button>
-<button id="startMachine" title="Picks a machine and what it runs: Retrocore: Start Machine">Start Machine…</button>
-<button id="close" title="Closes this panel">Close</button></div></div></div>
+<div class="keys"><button id="restart" title="Restart the debug session">Restart</button>
+<button id="startMachine" title="Start another machine">Start Machine…</button>
+<button id="close" title="Close display panel">Close</button></div></div></div>
 <div class="mouse" id="mouseState" role="status" hidden></div>
 <div class="keys" id="keybar">
 <span class="keys" data-machine="apple2 apple3">
-<button id="ctrl" aria-pressed="false" title="Makes the next letter a control character, as holding CONTROL does (or hold Ctrl)">Ctrl</button>
-<button data-code="3" title="CONTROL-C: stops a BASIC program (or Ctrl+C)">Ctrl-C</button>
-<button id="reset" title="CONTROL-RESET (or Ctrl+F12 or Ctrl+Break); with Open Apple down it restarts the machine">Ctrl-Reset</button>
-<button data-code="27" title="ESC (or Esc)">Esc</button>
-<button data-button="0" aria-pressed="false" title="Open Apple: stays down until clicked again (or hold the left Alt key)">Open Apple</button>
-<button data-button="1" aria-pressed="false" title="Closed Apple: stays down until clicked again (or hold the right Alt key)">Closed Apple</button>
+<button id="ctrl" aria-pressed="false" title="Latch Control for the next key (or hold Ctrl)">Ctrl</button>
+<button data-code="3" title="Send Ctrl+C">Ctrl-C</button>
+<button id="reset" title="Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)">Ctrl-Reset</button>
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button data-button="0" aria-pressed="false" title="Latch Open Apple (or hold Left Alt)">Open Apple</button>
+<button data-button="1" aria-pressed="false" title="Latch Closed Apple (or hold Right Alt)">Closed Apple</button>
 </span>
 <span class="keys" data-machine="trs80-model1">
-<button data-code="1" title="BREAK (or Esc)">Break</button>
-<button data-code="31" title="CLEAR (or Home)">Clear</button>
-<button id="trs80-reset" title="The reset button (or Ctrl+F12 or Ctrl+Break): boots a disk, or restarts BASIC with the program kept">Reset</button>
+<button data-code="1" title="Break (Esc)">Break</button>
+<button data-code="31" title="Clear (Home)">Clear</button>
+<button id="trs80-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="trs80-model3">
-<button data-code="1" title="BREAK (or Esc)">Break</button>
-<button data-code="31" title="CLEAR (or Home)">Clear</button>
-<button id="model3-reset" title="The reset button (or Ctrl+F12 or Ctrl+Break): the ROM starts again">Reset</button>
+<button data-code="1" title="Break (Esc)">Break</button>
+<button data-code="31" title="Clear (Home)">Clear</button>
+<button id="model3-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="trs80-model2">
-<button data-code="3" title="BREAK (or Esc)">Break</button>
-<button data-code="0" title="HOLD">Hold</button>
+<button data-code="3" title="Break (Esc)">Break</button>
+<button data-code="0" title="Hold">Hold</button>
 <button data-code="1" title="F1">F1</button>
 <button data-code="2" title="F2">F2</button>
-<button id="model2-repeat" aria-pressed="false" title="REPEAT: stays down until clicked again (or hold Alt). With a key held, the keyboard sends its code again about every 64 ms">Repeat</button>
-<button id="model2-reset" title="The reset switch (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again">Reset</button>
+<button id="model2-repeat" aria-pressed="false" title="Toggle key repeat (or hold Alt)">Repeat</button>
+<button id="model2-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="trs80-model100">
 <button data-code="128" title="F1">F1</button><button data-code="129" title="F2">F2</button><button data-code="130" title="F3">F3</button><button data-code="131" title="F4">F4</button><button data-code="132" title="F5">F5</button><button data-code="133" title="F6">F6</button><button data-code="134" title="F7">F7</button><button data-code="135" title="F8">F8</button>
-<button data-code="136" title="LABEL: shows the function keys' labels">Label</button>
-<button data-code="137" title="PRINT: prints the screen">Print</button>
-<button data-code="138" title="PASTE: types the paste buffer">Paste</button>
-<button data-code="139" title="PAUSE (or Pause): the PAUSE/BREAK key, which pauses a listing or program">Pause</button>
-<button data-code="140" title="BREAK: PAUSE/BREAK with SHIFT, which stops a BASIC program">Break</button>
-<button data-code="141" title="GRPH: held with the next key typed, for its graphics character">Grph</button>
-<button data-code="142" title="CODE: held with the next key typed, for its accented or foreign character">Code</button>
-<button data-code="143" title="NUM: held with the next key typed, so M, J, K, L, U, I and O type 0 to 6">Num</button>
-<button id="model100-reset" title="The RESET button (or Ctrl+F12 or Ctrl+Break): the 80C85 starts again, keeping RAM, and turns the machine on after POWER OFF">Reset</button>
+<button data-code="136" title="Toggle function key labels">Label</button>
+<button data-code="137" title="Print screen">Print</button>
+<button data-code="138" title="Paste from Model 100 buffer">Paste</button>
+<button data-code="139" title="Pause (Pause)">Pause</button>
+<button data-code="140" title="Send BREAK">Break</button>
+<button data-code="141" title="Latch GRPH for the next key">Grph</button>
+<button data-code="142" title="Latch CODE for the next key">Code</button>
+<button data-code="143" title="Latch NUM keypad for the next key">Num</button>
+<button id="model100-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="kaypro2">
-<button data-code="27" title="ESC (or Esc)">Esc</button>
-<button id="kaypro-reset" title="The reset button (or Ctrl+F12 or Ctrl+Break): the monitor ROM boots CP/M from drive A again">Reset</button>
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button id="kaypro-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="lisa">
-<button id="lisa-reset" title="The reset switch on the back (or Ctrl+F12 or Ctrl+Break): the boot ROM starts again, keeping memory">Reset</button>
+<button id="lisa-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="colecovision">
-<button id="coleco-reset" title="The reset switch (or Ctrl+F12 or Ctrl+Break): OS7 starts again, keeping RAM">Reset</button>
+<button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="adam">
-<button data-code="27" title="ESCAPE/WP (or Esc)">Esc</button>
-<button data-code="129" title="Smart key I">I</button><button data-code="130" title="Smart key II">II</button>
-<button data-code="131" title="Smart key III">III</button><button data-code="132" title="Smart key IV">IV</button>
-<button data-code="133" title="Smart key V">V</button><button data-code="134" title="Smart key VI">VI</button>
-<button data-code="128" title="WILD CARD">Wild Card</button>
-<button data-code="135" title="UNDO">Undo</button>
-<button data-code="224" title="HOME">Home</button>
-<button data-code="216" title="LOCK (or Caps Lock)">Lock</button>
-<button id="adam-reset" title="The computer reset switch (or Ctrl+F12 or Ctrl+Break): EOS boots a disk in a disk drive or a Data Pack in drive 1, or else SmartWriter starts again">Reset</button>
+<button data-code="27" title="Escape/WP (Esc)">Esc</button>
+<button data-code="129" title="Smart Key I">I</button><button data-code="130" title="Smart Key II">II</button>
+<button data-code="131" title="Smart Key III">III</button><button data-code="132" title="Smart Key IV">IV</button>
+<button data-code="133" title="Smart Key V">V</button><button data-code="134" title="Smart Key VI">VI</button>
+<button data-code="128" title="Wild Card">Wild Card</button>
+<button data-code="135" title="Undo">Undo</button>
+<button data-code="224" title="Home">Home</button>
+<button data-code="216" title="Lock (Caps Lock)">Lock</button>
+<button id="adam-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="apple1">
-<button data-code="27" title="ESC (or Esc): drops the line being typed">Esc</button>
-<button id="apple1-reset" title="RESET (or Ctrl+F12 or Ctrl+Break): restarts the Monitor, keeping memory and the screen">Reset</button>
-<button id="apple1-clear" title="CLEAR SCREEN: blanks the screen and puts the cursor at the top left">Clear Screen</button>
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button id="apple1-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+<button id="apple1-clear" title="Clear screen">Clear Screen</button>
 </span>
 <span class="keys" data-machine="altair">
-<button data-code="27" title="ESC (or Esc)">Esc</button>
-<button id="altair-reset" title="The front panel's RESET (or Ctrl+F12 or Ctrl+Break): the 8080 starts again at $0000, keeping memory">Reset</button>
-<button id="altair-clear" title="The terminal's CLEAR: blanks the screen and homes the cursor, as ^Z does">Clear Screen</button>
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button id="altair-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+<button id="altair-clear" title="Clear screen (^Z)">Clear Screen</button>
 </span>
 <span class="keys" data-machine="osi400">
-<button data-code="27" title="ESC (or Esc)">Esc</button>
-<button id="osi400-reset" title="The board's RESET (or Ctrl+F12 or Ctrl+Break): the monitor starts again, keeping memory">Reset</button>
-<button id="osi400-clear" title="The terminal's CLEAR: blanks the screen and homes the cursor, as ^Z does">Clear Screen</button>
+<button data-code="27" title="Escape (Esc)">Esc</button>
+<button id="osi400-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+<button id="osi400-clear" title="Clear screen (^Z)">Clear Screen</button>
 </span>
 <span class="keys" data-machine="bbc">
-<button data-code="27" title="ESCAPE (or Esc)">Escape</button>
-<button data-code="135" title="COPY (or End): copies the character under the copy cursor">Copy</button>
-<button data-code="140" title="SHIFT LOCK (or Scroll Lock): every key shifted until it is pressed again">Shift Lock</button>
+<button data-code="27" title="Escape (Esc)">Escape</button>
+<button data-code="135" title="Copy character under cursor (End)">Copy</button>
+<button data-code="140" title="Shift Lock (Scroll Lock)">Shift Lock</button>
 <button data-code="240" title="f0">f0</button><button data-code="241" title="f1">f1</button><button data-code="242" title="f2">f2</button><button data-code="243" title="f3">f3</button><button data-code="244" title="f4">f4</button><button data-code="245" title="f5">f5</button><button data-code="246" title="f6">f6</button><button data-code="247" title="f7">f7</button><button data-code="248" title="f8">f8</button><button data-code="249" title="f9">f9</button>
-<button id="bbc-reset" title="BREAK (or Ctrl+F12 or Ctrl+Break): the MOS starts again, keeping the program; OLD brings it back. With Shift, SHIFT-BREAK boots the disk in drive 0">Break</button>
+<button id="bbc-reset" title="Break (Ctrl+F12 or Ctrl+Break; Shift+Ctrl+F12 boots disk)">Break</button>
 </span>
 <span class="keys" data-machine="atari800">
-<button data-code="240" title="START: held for a tenth of a second">Start</button>
-<button data-code="241" title="SELECT: held for a tenth of a second">Select</button>
-<button data-code="242" title="OPTION: held for a tenth of a second">Option</button>
-<button data-code="243" title="BREAK (or Pause)">Break</button>
-<button data-code="244" title="SYSTEM RESET: the OS starts again warm, keeping the program; Ctrl+F12 or Ctrl+Break turns the machine off and on">System Reset</button>
+<button data-code="240" title="Start">Start</button>
+<button data-code="241" title="Select">Select</button>
+<button data-code="242" title="Option">Option</button>
+<button data-code="243" title="Break (Pause)">Break</button>
+<button data-code="244" title="System Reset (warm reset; Ctrl+F12 for cold power cycle)">System Reset</button>
 </span>
 <span class="keys" data-machine="coco">
-<button data-code="1" title="BREAK (or Esc)">Break</button>
-<button data-code="31" title="CLEAR (or Home)">Clear</button>
-<button id="coco-reset" title="The RESET button (or Ctrl+F12 or Ctrl+Break): BASIC starts again with the program kept">Reset</button>
+<button data-code="1" title="Break (Esc)">Break</button>
+<button data-code="31" title="Clear (Home)">Clear</button>
+<button id="coco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="pet">
-<button data-code="3" title="STOP (or Esc)">Stop</button>
-<button data-code="147" title="CLR, the shifted HOME: clears the screen and homes the cursor">Clr</button>
-<button id="pet-reset" title="A reset switch (or Ctrl+F12 or Ctrl+Break): the 6502, PIAs and VIA reset, keeping memory; the PET has no RESET key">Reset</button>
+<button data-code="3" title="Stop (Esc)">Stop</button>
+<button data-code="147" title="Clear screen">Clr</button>
+<button id="pet-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="vic20">
-<button data-code="3" title="RUN/STOP (or Esc)">Run/Stop</button>
-<button data-code="256" title="RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down">Restore</button>
-<button data-code="257" title="RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept">Stop+Restore</button>
-<button data-code="147" title="CLR, the shifted CLR/HOME: clears the screen and homes the cursor">Clr</button>
-<button data-code="19" title="HOME (or Home)">Home</button>
-<button data-code="258" title="SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones">C= Shift</button>
-<button data-code="133" title="f1">f1</button><button data-code="137" title="f2, the shifted f1">f2</button>
-<button data-code="134" title="f3">f3</button><button data-code="138" title="f4, the shifted f3">f4</button>
-<button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
-<button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
-<button id="vic20-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory; the VIC-20 has no RESET key">Reset</button>
+<button data-code="3" title="Run/Stop (Esc)">Run/Stop</button>
+<button data-code="256" title="Restore (NMI)">Restore</button>
+<button data-code="257" title="Run/Stop + Restore (warm reset)">Stop+Restore</button>
+<button data-code="147" title="Clear screen">Clr</button>
+<button data-code="19" title="Home (Home)">Home</button>
+<button data-code="258" title="Switch character set (Shift+Commodore)">C= Shift</button>
+<button data-code="133" title="f1">f1</button><button data-code="137" title="f2 (Shift+f1)">f2</button>
+<button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
+<button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
+<button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
+<button id="vic20-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="c64">
-<button data-code="3" title="RUN/STOP (or Esc)">Run/Stop</button>
-<button data-code="256" title="RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down">Restore</button>
-<button data-code="257" title="RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept">Stop+Restore</button>
-<button data-code="147" title="CLR, the shifted CLR/HOME: clears the screen and homes the cursor">Clr</button>
-<button data-code="19" title="HOME (or Home)">Home</button>
-<button data-code="258" title="SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones">C= Shift</button>
-<button data-code="133" title="f1">f1</button><button data-code="137" title="f2, the shifted f1">f2</button>
-<button data-code="134" title="f3">f3</button><button data-code="138" title="f4, the shifted f3">f4</button>
-<button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
-<button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
-<button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 (or the launch's joystickPort) as well.">Joystick: off</button>
-<button data-code="259" title="A freezer cartridge's button, as an Action Replay's or a Final Cartridge's: it stops the program in the cartridge's menu; nothing without one">Freeze</button>
-<button id="c64-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory; the 64 has no RESET key">Reset</button>
+<button data-code="3" title="Run/Stop (Esc)">Run/Stop</button>
+<button data-code="256" title="Restore (NMI)">Restore</button>
+<button data-code="257" title="Run/Stop + Restore (warm reset)">Stop+Restore</button>
+<button data-code="147" title="Clear screen">Clr</button>
+<button data-code="19" title="Home (Home)">Home</button>
+<button data-code="258" title="Switch character set (Shift+Commodore)">C= Shift</button>
+<button data-code="133" title="f1">f1</button><button data-code="137" title="f2 (Shift+f1)">f2</button>
+<button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
+<button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
+<button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
+<button id="joystick" aria-pressed="false" title="Cycle keypad joystick: Off, Port 2, Port 1. Numpad arrows and corners move; 0, 5, or Enter fires.">Joystick: off</button>
+<button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
+<button id="c64-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys end">
-<button id="basic" hidden title="Opens the BASIC program in the machine's memory in an editor; saving puts it back">BASIC program</button>
-<label class="speed" title="How fast the machine runs, as a multiple of its clock. Sound plays only at 1x.">Speed <select id="speed" aria-label="Speed">
+<button id="basic" hidden title="Open BASIC program in editor (saving writes back to memory)">BASIC program</button>
+<label class="speed" title="Emulation speed. Audio plays only at 1×.">Speed <select id="speed" aria-label="Speed">
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
 <span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam">
-<button id="sound" title="What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)">Sound: speaker</button>
-<label class="volume" title="The sound's volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
+<button id="sound" title="Audio output">Sound: speaker</button>
+<label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
 </div>
 <div class="strip"><div><div id="status"></div><div id="disk"></div></div>
 <span class="tools">
-<button id="scale" title="Sharp: each dot a whole number of screen pixels, as large as fits. Fit: fills the panel's width.">Scale: sharp</button>
-<label class="speed" id="screenChoice" hidden title="The monitor: color, a IIe's RGB card and monitor (Color RGB: solid colors without fringing), or a monochrome monitor of the time; on an Apple II it shows every dot sharply, as double hi-res desktops need">Screen <select id="screenType" aria-label="Screen">
+<button id="scale" title="Sharp uses integer pixel scaling. Fit fills the panel width.">Scale: sharp</button>
+<label class="speed" id="screenChoice" hidden title="Monitor display mode">Screen <select id="screenType" aria-label="Screen">
 <option value="color">Color</option><option value="rgb">Color RGB</option><option value="white">Black and white</option><option value="green">Green</option><option value="amber">Amber</option>
 </select></label>
-<label class="speed" id="tapeSpeedChoice" hidden title="Skip supported tape operations. Other operations run at Fast speed.">Tape speed <select id="tapeSpeed" aria-label="Tape speed">
+<label class="speed" id="tapeSpeedChoice" hidden title="Accelerate or skip supported tape operations.">Tape speed <select id="tapeSpeed" aria-label="Tape speed">
 <option value="normal">Normal</option><option value="fast">Fast</option><option value="skip">Skip</option>
 </select></label>
-<label class="speed" id="diskSpeedChoice" hidden title="Skip supported disk operations. Other operations run at Fast speed.">Disk speed <select id="diskSpeed" aria-label="Disk speed">
+<label class="speed" id="diskSpeedChoice" hidden title="Accelerate or skip supported disk operations.">Disk speed <select id="diskSpeed" aria-label="Disk speed">
 <option value="normal">Normal</option><option value="fast">Fast</option><option value="skip">Skip</option>
 </select></label>
-<button id="mediaSpeedHelp" hidden title="See the documentation for supported machines, images and operations">Media speed help</button>
-<label id="details" title="While stopped, marks where the video beam is drawing"><input id="overlay" type="checkbox"> Beam overlay</label>
+<button id="mediaSpeedHelp" hidden title="Open media speed documentation">Media speed help</button>
+<label id="details" title="Show video beam position when paused"><input id="overlay" type="checkbox"> Beam overlay</label>
 </span></div>
 <div class="hint" id="hint"></div>
 <pre id="text"></pre>
@@ -643,29 +643,29 @@ const keys={
     'vic20':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3}
 };
 const hints={
-    'apple2':'Ctrl+letter: control character · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Closed Apple',
-    'trs80-model1':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
-    'trs80-model3':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: reset',
-    'trs80-model2':'Keys are held as on the Model II, by their place on the keyboard · Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT, which sends a held key again · arrows: the arrow keys · Ctrl+F12: reset',
-    'kaypro2':'Ctrl+letter: control character · Esc: ESC · arrows: the arrow keys · Ctrl+F12: reset',
-    'lisa':'Letters, digits, symbols, Return, Backspace and Tab type on its keyboard · Ctrl+F12: reset',
-    'trs80-model100':'Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · Pause: PAUSE · the buttons: F1-F8, LABEL, PRINT, PASTE, PAUSE, BREAK, and GRPH, CODE and NUM, held with the next key · Ctrl+F12: RESET',
-    'apple3':'Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple',
-    'apple1':'Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals',
-    'coco':'Esc: BREAK · Home: CLEAR · arrows: the arrow keys · Ctrl+F12: RESET',
-    'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · arrows: the cursor keys · the buttons: f0-f9 · Ctrl+F12: BREAK · Ctrl+Shift+F12: SHIFT-BREAK',
-    'altair':'Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET',
-    'osi400':'Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET',
-    'pet':'Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset',
-    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key, f1-f8 and Freeze, for freezer cartridges · Joystick: the numeric keypad · Ctrl+F12: reset',
-    'vic20':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Ctrl+F12: reset',
-    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · Pause: BREAK · the buttons: START, SELECT, OPTION and SYSTEM RESET · Ctrl+F12: off and on',
-    'adam':'Esc: ESCAPE/WP · arrows: the arrow keys · Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · the buttons: the smart keys, WILD CARD, UNDO and HOME · game controllers: the two controllers · Ctrl+F12: reset',
-    'colecovision':'Arrows: the joystick · Space or Z: left fire · X: right fire · 0-9, * and #: the keypad · game controllers: the two controllers · Ctrl+F12: reset',
+    'apple2':'Ctrl+Letter: control char · Left/Right Alt: Open/Closed Apple · Ctrl+F12: Control-Reset',
+    'trs80-model1':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
+    'trs80-model3':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
+    'trs80-model2':'Esc: BREAK · Caps Lock: CAPS · Alt or the Repeat button: REPEAT · Ctrl+F12: Reset',
+    'kaypro2':'Ctrl+Letter: control char · Esc: ESC · Ctrl+F12: Reset',
+    'lisa':'Ctrl+F12: Reset',
+    'trs80-model100':'Pause: PAUSE · Buttons: F1–F8, LABEL, PRINT, PASTE, BREAK, GRPH/CODE/NUM · Ctrl+F12: Reset',
+    'apple3':'Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset',
+    'apple1':'Backspace: _ · Esc: ESC · Ctrl+F12: Reset · Uppercase only',
+    'coco':'Esc: BREAK · Home: CLEAR · Ctrl+F12: Reset',
+    'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · Buttons: f0–f9 · Ctrl+F12: Break · Ctrl+Shift+F12: Shift-Break',
+    'altair':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
+    'osi400':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
+    'pet':'Esc: STOP · Home: HOME · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: Reset',
+    'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
+    'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
+    'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
+    'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
+    'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
 // types only capitals.
-const boardHint='Ctrl+letter: control character · Ctrl+F12: RESET · left/right Alt: game-port buttons 0 and 1 · letters arrive as capitals';
+const boardHint='Ctrl+Letter: control char · Left/Right Alt: buttons 0/1 · Ctrl+F12: Reset · Uppercase only';
 const machine=()=>lastFrame?.machine??'apple2';
 const board=()=>machine()==='apple2'&&typeof lastFrame?.model==='string'&&!lastFrame.model.includes('IIe');
 const ctrl=document.getElementById('ctrl');
@@ -724,25 +724,26 @@ function showKeys(){
     if(machine()!=='trs80-model2'){model2Held.clear();unlatchModel2Repeat();}
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
-    document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';
+    document.getElementById('hint').textContent=hint+' · Right-click or Shift+Insert: Paste · F1–F11 and Ctrl+Shift+P stay with VS Code';
     // The Apple keys' buttons name what they are on this model: the Apple III's second is Solid Apple, and its
     // CONTROL-RESET has no Open Apple variant, nor its sound a Mockingboard.
     const three=machine()==='apple3';
     const names=board()?['Button 0','Button 1']:three?['Open Apple','Solid Apple']:['Open Apple','Closed Apple'];
-    document.getElementById('reset').title=three?'CONTROL-RESET (or Ctrl+F12 or Ctrl+Break)'
-        :'CONTROL-RESET (or Ctrl+F12 or Ctrl+Break); with Open Apple down it restarts the machine';
-    document.getElementById('sound').title=three?'What you hear while the machine runs at its real speed: off, or the speaker and the DAC'
-        :machine()==='pet'?'What you hear while the machine runs at its real speed: off, or the speaker on the user port, which the VIA drives'
-        :machine()==='c64'?'What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV'
-        :machine()==='lisa'?'What you hear while the machine runs at its real speed: off, or the speaker, which the keyboard VIA drives'
-        :machine()==='vic20'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV'
-        :machine()==='colecovision'||machine()==='adam'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the SN76489A, through the TV'
-        :'What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)';
+    document.getElementById('reset').title=three?'Control-Reset (Ctrl+F12 or Ctrl+Break)'
+        :'Control-Reset (Ctrl+F12 or Ctrl+Break; hold Open Apple to reboot)';
+    document.getElementById('sound').title=three?'Audio output (speaker and DAC)'
+        :machine()==='apple2'?'Audio output (speaker, plus Mockingboard when in slot 4)'
+        :machine()==='pet'?'Audio output (user port speaker)'
+        :machine()==='c64'?'Audio output (SID sound)'
+        :machine()==='lisa'?'Audio output (speaker)'
+        :machine()==='vic20'?'Audio output (VIC sound)'
+        :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
+        :'Audio output';
     for(const button of [0,1]){
         const element=document.querySelector('[data-button="'+button+'"]');
         if(!element)continue;
         element.textContent=names[button];
-        element.title=names[button]+': stays down until clicked again (or hold the '+(button===0?'left':'right')+' Alt key)';
+        element.title='Latch '+names[button]+' (or hold '+(button===0?'Left':'Right')+' Alt)';
     }
 }
 // Open and Closed Apple are buttons the IIe reads while they are down: held by Alt, or latched by their buttons.

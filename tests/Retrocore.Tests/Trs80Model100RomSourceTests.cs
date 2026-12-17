@@ -40,6 +40,25 @@ public sealed class Trs80Model100RomSourceTests
     }
 
     /// <summary>
+    ///  The SDK assembly path must not supply W65C816 instructions as Model 100 firmware.
+    /// </summary>
+    [TestMethod]
+    public void Model100FirmwareRejectsBankedCpu()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, ".cpu W65C816\n    jml $128000\n");
+            Action assemble = () => Trs80Model100SdkModules.Assemble(path, Trs80Model100Variant.Model100);
+            assemble.Should().Throw<InvalidDataException>().WithMessage("*W65C816*machine*");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  With the ROMs, each build compares byte for byte, naming the first byte that differs; inconclusive without
     ///  them.
     /// </summary>
@@ -50,7 +69,7 @@ public sealed class Trs80Model100RomSourceTests
     [DataRow(Trs80Model100Variant.Tandy102, "t102.bin")]
     public void SourceComparesWithTheDump(Trs80Model100Variant model, string name)
     {
-        byte[] rom = Trs80Model100RomTests.Rom(name);
+        byte[] rom = Trs80Model100RomTests.DumpRom(name);
         ReadOnlySpan<byte> bytes = Trs80Model100SdkModules.Assemble(Source(), model).Sections[0].Bytes.Span;
         int first = bytes.CommonPrefixLength(rom);
         first.Should().Be(rom.Length, $"the first difference is at ${first:X4}");

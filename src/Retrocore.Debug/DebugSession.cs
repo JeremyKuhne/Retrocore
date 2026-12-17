@@ -454,7 +454,7 @@ internal sealed partial class DebugSession
 
                 // The Z80's unfinished instruction, or the one it waits at, counts what it runs from here on.
                 if (_z80Tail is { } tail) { _z80TailMark = tail.Card.DrainedAt ?? tail.TStates; }
-                if (_target?.Coprocessor is SoftCardDebugTarget cleared)
+                if (SecondProcessor is SoftCardDebugTarget cleared)
                 {
                     _z80Cleared = cleared;
                     _z80ClearedAt = cleared.TStates;
@@ -490,8 +490,8 @@ internal sealed partial class DebugSession
             return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
 
-        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
-        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; and clearAll, which empties every
+        // medium's history. Each request reads the history's settings from settings.json again.
         transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
@@ -509,7 +509,7 @@ internal sealed partial class DebugSession
         {
             string id = args.String("id") ?? throw new ArgumentException("id is required.");
             string action = args.String("action") ?? throw new ArgumentException("action is required.");
-            bool hadCoprocessor = Target.Coprocessor is not null;
+            bool hadSecond = SecondProcessor is not null;
 
             // A card with a changed disk in a drive stays in until the disk is saved or let go.
             string[]? ids = Target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
@@ -526,17 +526,17 @@ internal sealed partial class DebugSession
             _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
-            bool hasCoprocessor = Target.Coprocessor is not null;
-            if (hasCoprocessor != hadCoprocessor)
+            bool hasSecond = SecondProcessor is not null;
+            if (hasSecond != hadSecond)
             {
-                if (!hasCoprocessor && _stoppedThread == SoftCardThread)
+                if (!hasSecond && _stoppedThread == SoftCardThread)
                 {
                     _stoppedThread = 1;
                 }
 
                 Notify("thread", new JsonObject
                 {
-                    ["reason"] = hasCoprocessor ? "started" : "exited",
+                    ["reason"] = hasSecond ? "started" : "exited",
                     ["threadId"] = SoftCardThread
                 });
             }
@@ -706,7 +706,7 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
-        MediaHistory.Configure(args.Object("mediaHistory"));
+        MediaHistory.Configure();
         if (args.String("recoveryId") is not { } id) { return; }
 
         // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
@@ -994,13 +994,18 @@ internal sealed partial class DebugSession
         if (parts.Count == 0) { throw new ArgumentException("The program is empty."); }
 
         int start = parts.Min(part => part.Address);
-        int end = parts.Max(part => part.Address + part.Bytes.Length);
+        long end = parts.Max(part => part.Address + (long)part.Bytes.Length);
+        if (start is < 0 or > ushort.MaxValue || end > ushort.MaxValue + 1L)
+        {
+            throw new ArgumentException("The DOS program must fit in a linear 16-bit address range.");
+        }
+
         if (entry is { } given && given != start)
         {
             throw new ArgumentException("With dos, the program starts at its first address, where BRUN runs it.");
         }
 
-        byte[] image = new byte[end - start];
+        byte[] image = new byte[(int)(end - start)];
         foreach ((int address, ReadOnlyMemory<byte> bytes) in parts)
         {
             bytes.Span.CopyTo(image.AsSpan(address - start));
@@ -1302,7 +1307,7 @@ internal sealed partial class DebugSession
             // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
-                && Target.Coprocessor is SoftCardDebugTarget softCard
+                && SecondProcessor is SoftCardDebugTarget softCard
                 && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Cpu, softCard.Cpu))
             {
                 z80 = softCard;
@@ -1317,7 +1322,7 @@ internal sealed partial class DebugSession
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
                 args.String("linkerConfiguration"),
-                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
+                supportedCpus: [.. Target.Processors.Select(processor => processor.Cpu)]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
@@ -1378,7 +1383,10 @@ internal sealed partial class DebugSession
             }
             else
             {
-                Target.Load(address, File.ReadAllBytes(program));
+                byte[] image = File.ReadAllBytes(program);
+                _ = CheckedAddress(address);
+                if (image.Length != 0) { _ = CheckedAddress(address + (long)image.Length - 1); }
+                Target.Load(address, image);
                 Target.ProgramCounter = CheckedAddress(args.Int("entryAddress") ?? address);
             }
         }
@@ -1753,7 +1761,7 @@ internal sealed partial class DebugSession
         int start = args.Int("startFrame") ?? 0;
         int levels = args.Int("levels") ?? 0;
         if (start < 0 || levels < 0) { throw new ArgumentOutOfRangeException(nameof(args)); }
-        int thread = args.Int("threadId") == SoftCardThread && _target?.Coprocessor is not null ? SoftCardThread : 1;
+        int thread = args.Int("threadId") == SoftCardThread && SecondProcessor is not null ? SoftCardThread : 1;
         IDebugTarget view = ThreadTarget(thread);
         DisplayFrame[] display = DisplayOf(thread);
         int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;
@@ -2486,7 +2494,7 @@ internal sealed partial class DebugSession
         }
 
         _z80TailMark = now;
-        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(_target?.Coprocessor, z80))
+        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(SecondProcessor, z80))
         {
             _z80Tail = null;
             _z80TailLine = null;

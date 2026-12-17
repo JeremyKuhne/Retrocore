@@ -89,13 +89,39 @@ internal sealed partial class MediaHistory
     internal static long TargetBytes => (long)Math.Max(1, TargetMegabytes) * 1024 * 1024;
 
     /// <summary>
-    ///  Takes the history's settings from a request or launch: <c>{ enabled, size }</c>, either left out to keep it.
+    ///  Gets or sets whether <see cref="Configure"/> reads the settings file; false for Retrocore Desktop's smoke runs
+    ///  and tours, which do not read the user's settings (nor show the options that write them).
     /// </summary>
-    /// <param name="settings">The settings, or null.</param>
-    internal static void Configure(JsonObject? settings)
+    internal static bool ReadsSettings { get; set; } = true;
+
+    /// <summary>
+    ///  Takes the history's settings from the roaming <c>settings.json</c>, which owns them: <c>media.history</c>'s
+    ///  <c>enabled</c> and <c>size</c>, each its default when the file is not there or does not give it.
+    /// </summary>
+    /// <param name="settingsPath">The settings file, or null for <see cref="RetrocorePlaces.Settings"/>.</param>
+    /// <remarks>
+    ///  <para>
+    ///   Every host reads the file itself: a launch, each <c>retro/mediaHistory</c> request and Retrocore Desktop as it
+    ///   starts, so a change one host writes reaches another at its next history request. A file that cannot be read,
+    ///   after a moment for one being replaced, leaves the settings as they were, so a hand edit's typo never turns a
+    ///   history the user turned off back on, or shrinks its size and thins it.
+    ///  </para>
+    /// </remarks>
+    internal static void Configure(string? settingsPath = null)
     {
-        if (settings?.Bool("enabled") is { } enabled) { Enabled = enabled; }
-        if (settings?.Int("size") is { } size and > 0) { TargetMegabytes = size; }
+        if (!ReadsSettings) { return; }
+        string path = settingsPath ?? RetrocorePlaces.Current.Settings;
+        JsonObject answer = SharedSettings.Describe(path);
+        for (int attempt = 0; answer["error"] is not null && attempt < 3; attempt++)
+        {
+            Thread.Sleep(100);
+            answer = SharedSettings.Describe(path);
+        }
+
+        if (answer["error"] is not null) { return; }
+        JsonObject? history = answer["media"]?["history"] as JsonObject;
+        Enabled = history?.Bool("enabled") ?? true;
+        TargetMegabytes = history?.Int("size") ?? 1024;
     }
 
     /// <summary>

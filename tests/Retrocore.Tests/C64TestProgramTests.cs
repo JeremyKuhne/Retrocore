@@ -20,8 +20,7 @@ namespace Retrocore.Tests;
 ///  <c>RETROCORE_VICE_FILTER</c> keeps only the programs whose path contains it. A program listed in
 ///  <c>C64TestProgramKnownFailures.txt</c> is run too: failing, its test is inconclusive with the list's reason, and
 ///  passing, it fails until it leaves the list, so the list only shrinks. The programs that use a drive get a 1541 at
-///  device 8, from MAME's <c>c1541</c> set beside the 64's (see
-///  <see cref="C64DiskTests"/>); without it they are inconclusive.
+///  device 8, from MAME's <c>c1541</c> set beside the 64's or the SDK's build (see <see cref="C64DiskTests"/>).
 /// </remarks>
 [TestClass]
 public class C64TestProgramTests
@@ -212,11 +211,6 @@ public class C64TestProgramTests
             Assert.Inconclusive($"{path} is missing; fetch VICE's test programs into {Root}.");
         }
 
-        if (!File.Exists(Path.Join(C64MachineTests.RomDirectory, "901226-01.u3")))
-        {
-            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
-        }
-
         VicIIModel model = VicIIModel.Mos6569;
         if (chosen.Contains("vicii-ntscold"))
         {
@@ -235,7 +229,7 @@ public class C64TestProgramTests
             Assert.Inconclusive($"{program} does not load below the I/O area as a program file.");
         }
 
-        C64Roms roms = C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3);
+        C64Roms roms = C64MachineTests.Roms();
         C64Machine machine = new(roms, model, cia: cia);
         if (s_drivePrograms.Contains(program))
         {

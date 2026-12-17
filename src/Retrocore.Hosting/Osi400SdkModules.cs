@@ -135,7 +135,7 @@ internal static class Osi400SdkModules
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(

@@ -50,12 +50,12 @@
     "colors": [
       {
         "id": "retrocore.inactiveCodeBackground",
-        "description": "The background of the lines a Retrocore assembly source's .if blocks leave out for the active target.",
+        "description": "Background color for inactive conditional assembly (.if) blocks.",
         "defaults": { "dark": "#8080801A", "light": "#8080801A", "highContrast": null, "highContrastLight": null }
       },
       {
         "id": "retrocore.inactiveCodeOverviewRuler",
-        "description": "The overview ruler's mark for the lines a Retrocore assembly source's .if blocks leave out for the active target.",
+        "description": "Overview ruler color for inactive conditional assembly (.if) blocks.",
         "defaults": { "dark": "#808080B3", "light": "#808080B3", "highContrast": "#808080", "highContrastLight": "#808080" }
       }
     ],
@@ -404,39 +404,27 @@
     "configuration": {
       "title": "Retrocore",
       "properties": {
-        "retrocore.media.history.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Keep a history of versions for each disk and tape, in local data, any of which can be restored. A disk's own choice, from its History row, wins."
-        },
-        "retrocore.media.history.size": {
-          "type": "integer",
-          "default": 1024,
-          "minimum": 16,
-          "maximum": 2147483647,
-          "description": "Megabytes the media history aims to stay within. Thinning drops the oldest versions it may; pinned versions, each disk's newest and the version matching each image are always kept."
-        },
         "retrocore.languageServer.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Run the retrocore language server: errors as you type, go to definition, hover, completion and symbols."
+          "description": "Enable the Retrocore language server (diagnostics, go to definition, hover, completion, and symbols)."
         },
         "retrocore.languageServer.host": {
           "type": "string",
           "default": "",
-          "description": "Path to Retrocore.Debug.dll for the language server. Empty uses, in development, the workspace build under artifacts/AnyCPU/Release/Retrocore.Debug/net11.0 first; then the repository's pinned retrocore tool once it is restored; and otherwise the host packaged with the extension."
+          "description": "Custom path to Retrocore.Debug.dll for the language server. Leave empty to use the workspace build, pinned tool, or bundled host."
         },
         "retrocore.inactiveCode.shade": {
           "type": "boolean",
           "default": true,
-          "description": "Shade the lines of a Retrocore assembly source that the active target's .if blocks leave out, across the whole line and in the overview ruler, as the language server reports them. The server fades their text as well; the colors are retrocore.inactiveCodeBackground and retrocore.inactiveCodeOverviewRuler."
+          "description": "Shade lines excluded by .if blocks for the active target (uses retrocore.inactiveCodeBackground and retrocore.inactiveCodeOverviewRuler)."
         },
         "retrocore.lint.unlinkedNameWords": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
           "scope": "resource",
-          "description": "Prose terms the unlinked-name lint does not require links for. User and workspace lists are combined."
+          "description": "Terms exempt from the unlinked-name documentation lint. User and workspace lists are merged."
         },
         "retrocore.basic.dialect": {
           "type": "string",
@@ -456,7 +444,7 @@
             "atari"
           ],
           "default": "",
-          "markdownDescription": "The BASIC of a `.bas` file with no `REM retrocore` pragma and no dialect extension (such as `.applesoft.bas`). Empty uses the BASIC of the machine being debugged. `petbasic` is `cbmbasic`'s old name."
+          "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
         },
         "retrocore.display.onSessionEnd": {
           "type": "string",
@@ -465,11 +453,11 @@
             "close"
           ],
           "enumDescriptions": [
-            "Keeps the machine's panel, dimmed, with Restart, Start Machine and Close.",
-            "Closes the machine's panel."
+            "Keep the display panel open with Restart, Start Machine, and Close actions.",
+            "Close the display panel automatically."
           ],
           "default": "keep",
-          "markdownDescription": "What the machine's display panel does when its debug session ends."
+          "markdownDescription": "Behavior of the display panel when a debug session ends."
         }
       }
     },
@@ -554,19 +542,19 @@
     "viewsWelcome": [
       {
         "view": "retrocore.machine",
-        "contents": "No machine is set up yet.\n[Start Machine](command:retrocore.startMachine)\n[Set Up a Machine](command:retrocore.machine.switch)\nSet one up to add cards and insert disks before it starts, or pick a machine under Retrocore in the Run and Debug dropdown and press F5."
+        "contents": "No machine selected.\n[Start Machine](command:retrocore.startMachine)\n[Select Machine](command:retrocore.machine.switch)\nConfigure hardware and media before starting, or launch from Run and Debug."
       },
       {
         "view": "retrocore.drives",
-        "contents": "The machine's disk, tape and hard disk drives show here, with their media."
+        "contents": "Disk, tape, hard drive, and serial devices for the selected machine appear here."
       },
       {
         "view": "retrocore.machines",
-        "contents": "No machines yet. A machine is a file of its own, with its settings, cards and disks, in your data folder (Documents\\Retrocore) or in a workspace.\n[New Machine](command:retrocore.machines.new)\n[Save the Current Machine](command:retrocore.machines.saveAs)\nStart Machine lists the machines it started here, under Recent; Save as Machine keeps one."
+        "contents": "No saved or recent machines.\n[New Machine](command:retrocore.machines.new)\n[Save Current Machine](command:retrocore.machines.saveAs)"
       },
       {
         "view": "debug",
-        "contents": "Start a retro machine without a launch.json: the Apple II family or the TRS-80 Model I.\n[Start Retro Machine](command:retrocore.startMachine)"
+        "contents": "Start an emulated machine without configuring launch.json.\n[Start Retro Machine](command:retrocore.startMachine)"
       }
     ],
     "customEditors": [
@@ -611,12 +599,12 @@
       "view/title": [
         {
           "command": "retrocore.media.history.toggle",
-          "when": "view == retrocore.drives && config.retrocore.media.history.enabled",
+          "when": "view == retrocore.drives && retrocore.mediaHistoryEnabled",
           "group": "navigation@7"
         },
         {
           "command": "retrocore.media.history.toggleOn",
-          "when": "view == retrocore.drives && !config.retrocore.media.history.enabled",
+          "when": "view == retrocore.drives && !retrocore.mediaHistoryEnabled",
           "group": "navigation@7"
         },
         {
@@ -1638,12 +1626,12 @@
       },
       {
         "command": "retrocore.device.locked",
-        "title": "Locked: click to let the machine write it",
+        "title": "Write-Protected (Click to Allow Writes)",
         "icon": "$(lock)"
       },
       {
         "command": "retrocore.device.unlocked",
-        "title": "Unlocked: click to lock it",
+        "title": "Writable (Click to Write-Protect)",
         "icon": "$(unlock)"
       },
       {
@@ -1653,7 +1641,7 @@
       },
       {
         "command": "retrocore.device.saveStale",
-        "title": "Save... (the image changed on disk)",
+        "title": "Save... (Modified on Disk)",
         "icon": "$(save)"
       },
       {
@@ -1792,7 +1780,7 @@
       },
       {
         "command": "retrocore.machines.load",
-        "title": "Set Up This Machine"
+        "title": "Open Machine"
       },
       {
         "command": "retrocore.machines.start",

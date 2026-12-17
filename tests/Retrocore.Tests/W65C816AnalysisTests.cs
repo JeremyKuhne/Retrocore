@@ -1,0 +1,489 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Cpu.W65C816;
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Isa;
+using NativeAssembler = Retrocore.Assembler.Assembler;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Single-bank image analysis and export using the injected W65C816S descriptor (WDC data sheet,
+///  addressing modes in section 3 and opcodes in section 6).
+/// </summary>
+[TestClass]
+public sealed class W65C816AnalysisTests
+{
+    private static readonly NativeAssembler s_assembler = new(
+        new Dictionary<string, InstructionSet> { [W65C816Isa.Name] = W65C816Isa.Set });
+
+    /// <summary>
+    ///  Analysis, mapped loads, and debug addresses agree on both sides of the PC seam.
+    /// </summary>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="wrapped">The address after PC wraps.</param>
+    [TestMethod]
+    [DataRow(0x12FFFE, 0x120000)]
+    [DataRow(0xFFFFFE, 0xFF0000)]
+    public void WrappedAnalysisAgreesWithLoadAndDebugAddresses(int origin, int wrapped)
+    {
+        AnalysisProject project = new([0xEA, 0xEA, 0xDB], origin, W65C816Isa.Set);
+        project.Symbols[(uint)wrapped] = "Finished";
+        project.Comments[(uint)wrapped] = "After the PC wraps.";
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal((uint)wrapped, (uint)origin, (uint)origin + 1);
+        result.Regions.Select(region => (region.Address, region.Length, region.Kind))
+            .Should().Equal(((uint)origin, 2, AnalysisRegionKind.Code), ((uint)wrapped, 1, AnalysisRegionKind.Code));
+
+        result.TryGetInstruction((uint)wrapped, out DisassembledInstruction stop).Should().BeTrue();
+        stop.Mnemonic.Should().Be("STP");
+        result.TryGetInstruction((uint)wrapped - 1, out _).Should().BeFalse();
+        result.ExportSource().Should().Contain("; After the PC wraps.\nFinished:\n    STP\n").And.NotContain("Finished =");
+
+        AssemblyResult assembly = Reassemble(result);
+        SourceBuild.Emitted(assembly).Select(range => (range.Address, range.Bytes.Length)).Should().Equal((origin, 2), (wrapped, 1));
+        assembly.SourceMap.Where(entry => entry.Size != 0).Select(entry => (entry.Offset, entry.Address))
+            .Should().Equal((0, origin), (1, origin + 1), (2, wrapped));
+
+        SymbolTable debug = new();
+        debug.LoadDebugInfo(SourceBuild.DebugInfo(assembly).Split('\n'), Directory.GetCurrentDirectory());
+        debug.Span((uint)origin).Should().Be(((uint)origin, 1));
+        debug.Span((uint)origin + 1).Should().Be(((uint)origin + 1, 1));
+        debug.Span((uint)wrapped).Should().Be(((uint)wrapped, 1));
+    }
+
+    /// <summary>
+    ///  A branch at the bank end may fall through to bank offset zero, but only when that byte is mapped.
+    /// </summary>
+    /// <param name="full">Whether the bank is fully mapped.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ExactBankEndFallsThroughOnlyToMappedBytes(bool full)
+    {
+        int origin = full ? 0x120000 : 0x120001;
+        byte[] image = new byte[full ? 0x10000 : 0xFFFF];
+        image[0x120001 - origin] = 0xDB; // taken: $120001
+        if (full) { image[0] = 0xDB; } // not taken: $120000
+        image[^2] = 0xD0;
+        image[^1] = 0x01;
+        AnalysisProject project = new(image, origin, W65C816Isa.Set) { CpuVectors = false };
+        project.EntryPoints.Clear();
+        project.EntryPoints.Add(0x12FFFE);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction(0x120000, out _).Should().Be(full);
+        result.TryGetInstruction(0x120001, out _).Should().BeTrue();
+        result.References.Should().Equal(new DisassemblyReference(0x12FFFE, 0x120001, DisassemblyReferenceKind.Branch));
+    }
+
+    /// <summary>
+    ///  Only a complete bank can supply an operand from the opposite end of the image.
+    /// </summary>
+    /// <param name="full">Whether the bank is fully mapped.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void OperandCrossesStorageEndOnlyForACompleteBank(bool full)
+    {
+        byte[] image = new byte[full ? 0x10000 : 0xFFFF];
+        image[^1] = 0x80; // BRA. File byte zero is its displacement only if the entire bank is mapped.
+        image[1] = 0xDB;
+        uint branch = full ? 0x127FFFu : 0x127FFEu;
+        AnalysisProject project = new(image, 0x128000, W65C816Isa.Set) { CpuVectors = false };
+        project.EntryPoints.Clear();
+        project.EntryPoints.Add(branch);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Success.Should().BeTrue();
+        result.TryGetInstruction(branch, out DisassembledInstruction instruction).Should().Be(full);
+        result.TryGetInstruction(0x128001, out _).Should().Be(full);
+        if (full)
+        {
+            instruction.DirectTarget.Should().Be(0x128001);
+            result.TryGetInstruction(0x128000, out _).Should().BeFalse();
+            result.ExportSource().Should().NotContain("    BRA ");
+            Reassemble(result);
+        }
+        else
+        {
+            result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS006");
+        }
+    }
+
+    /// <summary>
+    ///  A linear pin cannot claim any unmapped byte, even with mapped endpoints.
+    /// </summary>
+    /// <param name="origin">The start of the image.</param>
+    /// <param name="size">The byte count of the image.</param>
+    /// <param name="address">The first address of the pin.</param>
+    /// <param name="length">The number of bytes pinned.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF, 2, 0x12FFFF, 2)]
+    [DataRow(0x128000, 0xFFFE, 0x127FFD, 4)]
+    public void LinearPinsCannotCrossABankOrBridgeAnUnmappedGap(int origin, int size, int address, int length)
+    {
+        AnalysisProject project = new(new byte[size], origin, W65C816Isa.Set) { CpuVectors = false };
+        project.EntryPoints.Clear();
+        project.Regions.Add(new(address, length, AnalysisRegionKind.Data));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS004");
+        result.Success.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Explicit data remains data when an inferred edge crosses the PC seam.
+    /// </summary>
+    [TestMethod]
+    public void DataPinProtectsABranchDestinationAcrossThePcSeam()
+    {
+        AnalysisProject project = new([0x80, 0x00, 0xDB], 0x12FFFE, W65C816Isa.Set);
+        project.Regions.Add(new(0x120000, 1, AnalysisRegionKind.Data));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Success.Should().BeTrue();
+        result.References.Should().Equal(new DisassemblyReference(0x12FFFE, 0x120000, DisassemblyReferenceKind.Jump));
+        result.Instructions.Should().ContainSingle().Which.Address.Should().Be(0x12FFFE);
+        result.Diagnostics.Should().ContainSingle().Which.Address.Should().Be(0x120000);
+        (result.Regions[1].Address, result.Regions[1].Kind).Should().Be((0x120000u, AnalysisRegionKind.Data));
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  An instruction pinned across the storage seam takes precedence over an inferred pointer.
+    /// </summary>
+    [TestMethod]
+    public void ACodeRangeCanSpanTheStorageSeamAndDefeatAPointer()
+    {
+        byte[] image = new byte[0x10000];
+        image[^1] = 0xA5; // LDA dp at $7FFF; its operand is at the start of the image.
+        image[0] = 0x02;
+        new byte[] { 0x6C, 0xFF, 0x7F }.CopyTo(image, 0x10); // JMP ($7FFF)
+        AnalysisProject project = new(image, 0x8000, W65C816Isa.Set) { CpuVectors = false };
+        project.EntryPoints.Clear();
+        project.EntryPoints.Add(0x8010);
+        project.Regions.Add(new(0x7FFF, 2, AnalysisRegionKind.Code));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x7FFFu, 0x8010u);
+        result.Instructions[0].ToString().Should().Be("LDA $02");
+        result.References.Should().Equal(new DisassemblyReference(0x8010, 0x7FFF, DisassemblyReferenceKind.IndirectJump));
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+    }
+
+    /// <summary>
+    ///  Inline data can span the storage seam, but an overlapping code pin rejects the whole inference.
+    /// </summary>
+    /// <param name="reserveCode">Whether to reserve code overlapping the inline arguments.</param>
+    /// <param name="terminated">Whether the hint describes a zero-terminated string.</param>
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void InlineArgumentsRespectAStorageSpanningCodeReservation(bool reserveCode, bool terminated)
+    {
+        byte[] image = new byte[0x10000];
+        new byte[] { 0x20, 0x10, 0x80, 0x41 }.CopyTo(image, image.Length - 4); // JSR $8010; first inline byte.
+        image[0] = reserveCode ? (byte)0xDB : (byte)0;
+        image[1] = 0xDB;
+        image[0x10] = 0x60;
+        AnalysisProject project = new(image, 0x128000, W65C816Isa.Set) { CpuVectors = false };
+        project.EntryPoints.Clear();
+        project.EntryPoints.Add(0x127FFC);
+        if (reserveCode)
+        {
+            project.Regions.Add(new(0x127FFC, 3, AnalysisRegionKind.Code));
+            project.Regions.Add(new(0x128000, 1, AnalysisRegionKind.Code));
+        }
+
+        project.Calls[0x128010] = terminated ? AnalysisCall.InlineZeroTerminated : AnalysisCall.InlineBytes(2);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Success.Should().BeTrue();
+        result.TryGetInstruction(0x127FFC, out _).Should().BeTrue();
+        result.TryGetInstruction(0x128000, out _).Should().Be(reserveCode);
+        (uint Address, int Length)[] data = result.Regions.Where(region => region.Kind == AnalysisRegionKind.Data)
+            .Select(region => (region.Address, region.Length)).ToArray();
+
+        if (reserveCode)
+        {
+            data.Should().BeEmpty("even the first byte must not be reclassified on conflict");
+            result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
+        }
+        else
+        {
+            result.Diagnostics.Should().BeEmpty();
+            data.Should().Equal((0x128000u, 1), (0x127FFFu, 1));
+            result.TryGetInstruction(0x128001, out _).Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    ///  JMP and JML fetch different widths, neither carrying out of the pointer's bank.
+    /// </summary>
+    /// <param name="opcode">The indirect jump opcode.</param>
+    /// <param name="target">The address fetched from the pointer.</param>
+    [TestMethod]
+    [DataRow(0x6C, 0x0120)]
+    [DataRow(0xDC, 0x130120)]
+    public void IndirectJumpsReadTwoOrThreeBytesInThePointerBank(int opcode, int target)
+    {
+        byte[] image = new byte[0x125];
+        // $FFFC: JMP ($FFFF) or JML [$FFFF]. $FFFF/$0000/$0001: low/high/bank.
+        new byte[] { (byte)opcode, 0xFF, 0xFF, 0x20, 0x01, 0x13 }.CopyTo(image, 0);
+        image[^1] = 0xDB;
+        AnalysisProject project = new(image, 0xFFFC, W65C816Isa.Set) { CpuVectors = false };
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.GetReferencesTo(0xFFFF).ToArray().Should().Equal(new DisassemblyReference(0xFFFC, 0xFFFF, DisassemblyReferenceKind.IndirectJump));
+        result.GetReferencesTo((uint)target).ToArray().Should().Equal(new DisassemblyReference(0xFFFF, (uint)target, DisassemblyReferenceKind.Vector));
+        result.TryGetInstruction(0x0120, out _).Should().Be(target == 0x0120);
+        result.Regions.Where(region => region.Kind == AnalysisRegionKind.Data).Select(region => (region.Address, region.Length))
+            .Should().Equal((0xFFFFu, 1), (0u, target == 0x0120 ? 1 : 2));
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Native and emulation vectors are both candidates, except where callers pinned code.
+    /// </summary>
+    [TestMethod]
+    public void VectorsSeedBothModesWithoutClaimingExplicitCode()
+    {
+        byte[] image = new byte[0x8000];
+        image[0x10] = image[0x20] = 0xDB;
+        new byte[] { 0x10, 0x80 }.CopyTo(image, 0x7FFC); // RESET
+        new byte[] { 0x20, 0x80 }.CopyTo(image, 0x7FEA); // Native NMI
+        image[^2] = 0xEA;
+        image[^1] = 0xDB;
+        AnalysisProject project = new(image, 0x8000, W65C816Isa.Set);
+        project.EntryPoints.Clear();
+        project.Regions.Add(new(0xFFFE, 2, AnalysisRegionKind.Code)); // Emulation IRQ/BRK vector cell.
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x8010u, 0x8020u, 0xFFFEu, 0xFFFFu);
+        result.References.Should().Contain(new DisassemblyReference(0xFFFC, 0x8010, DisassemblyReferenceKind.Vector));
+        result.References.Should().Contain(new DisassemblyReference(0xFFEA, 0x8020, DisassemblyReferenceKind.Vector));
+        result.References.Should().NotContain(reference => reference.Source == 0xFFFE);
+    }
+
+    /// <summary>
+    ///  A single pinned instruction crossing PC zero beats both a vector and a jump's inferred pointer.
+    /// </summary>
+    [TestMethod]
+    public void InstructionPinSpansPcZeroAndStillTracesItsTarget()
+    {
+        AnalysisProject project = new([0x6C, 0xFF, 0xFF, 0xDB, 0xEA, 0x80, 0, 0xDB], 0xFFFA, W65C816Isa.Set)
+        {
+            PinnedInstructions = [0xFFFF]
+        };
+
+        project.Regions.Add(new(0xFFFA, 3, AnalysisRegionKind.Code));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(1u, 0xFFFAu, 0xFFFFu);
+        result.References.Should().Equal(
+            new DisassemblyReference(0xFFFF, 1, DisassemblyReferenceKind.Jump),
+            new DisassemblyReference(0xFFFA, 0xFFFF, DisassemblyReferenceKind.IndirectJump));
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Banked analysis rejects a second copy of an already represented address.
+    /// </summary>
+    [TestMethod]
+    public void AnImageCannotExceedOneProgramBank()
+    {
+        Action oversized = () => new AnalysisProject(new byte[0x10001], 0x128000, W65C816Isa.Set);
+        oversized.Should().Throw<ArgumentOutOfRangeException>().Which.ParamName.Should().Be("image");
+    }
+
+    /// <summary>
+    ///  Long read/write operands and a PBR pointer name real cells; unknown bases do not.
+    /// </summary>
+    [TestMethod]
+    public void KnownLongBasesAndProgramPointerDoNotNameUnknownOffsets()
+    {
+        byte[] image = Convert.FromHexString("AF3412568F341256AD3412A534A334A7347C3412");
+        AnalysisProject project = new(image, 0x128000, W65C816Isa.Set);
+        project.Symbols[0x0034] = "LowOffset";
+        project.Symbols[0x001234] = "ZeroPointer";
+        project.Symbols[0x121234] = "ProgramPointer";
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.References.Should().Equal(
+            new DisassemblyReference(0x128011, 0x121234, DisassemblyReferenceKind.IndirectJump),
+            new DisassemblyReference(0x128000, 0x561234, DisassemblyReferenceKind.Read),
+            new DisassemblyReference(0x128004, 0x561234, DisassemblyReferenceKind.Write));
+
+        string source = result.ExportSource();
+        source.Should().Contain("JMP a:(ProgramPointer,X)").And.Contain("LDA a:$1234").And.NotContain("LDA a:ZeroPointer");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Export preserves branch, jump, and call bytes until the target label moves.
+    /// </summary>
+    /// <param name="spelling">The expected symbolic instruction.</param>
+    /// <param name="hex">The original instruction and destination.</param>
+    [TestMethod]
+    [DataRow("BRA Destination", "8000DB")]
+    [DataRow("JMP a:Destination", "4C0380DB")]
+    [DataRow("JML l:Destination", "5C048012DB")]
+    [DataRow("JSR a:Destination", "20038060")]
+    [DataRow("JSL l:Destination", "220480126B")]
+    public void EditedLabelMovesTheActualControlTarget(string spelling, string hex)
+    {
+        const int Origin = 0x128000;
+        byte[] image = Convert.FromHexString(hex);
+        uint target = (uint)(Origin + image.Length - 1);
+        AnalysisProject project = new(image, Origin, W65C816Isa.Set);
+        project.Symbols[target] = "Destination";
+        project.Symbols[target & ushort.MaxValue] = "OtherBank";
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        Reassemble(result);
+        string source = result.ExportSource();
+        source.Should().Contain(spelling);
+        string edited = source.Replace("Destination:\n", "    NOP\nDestination:\n", StringComparison.Ordinal);
+        AssemblyResult moved = s_assembler.Assemble(new AssemblySource(edited), new(W65C816Isa.Name, Origin, image.Length + 1));
+
+        moved.Diagnostics.Should().BeEmpty();
+        moved.Symbols["Destination"].Should().Be(target + 1);
+        byte[] expected = [.. image.AsSpan(0, image.Length - 1), 0xEA, image[^1]];
+        expected[1]++;
+        moved.Sections[0].Bytes.ToArray().Should().Equal(expected);
+        Disassembler.TryDecode(moved.Sections[0].Bytes.Span, Origin, W65C816Isa.Set, out DisassembledInstruction transfer).Should().BeTrue();
+        transfer.DirectTarget.Should().Be(target + 1);
+    }
+
+    /// <summary>
+    ///  Neither crossing the PC seam nor having an unknown immediate width loses bytes on export.
+    /// </summary>
+    [TestMethod]
+    public void StraddlingInstructionsAndUnknownModeWidthsExportAsBytes()
+    {
+        // BRA from $12FFFF takes its operand at $120000. LDX at the target requires X (or E).
+        DisassemblyResult result = Disassembler.Analyze(new([0x80, 0, 0xA2, 0xEA, 0xDB], 0x12FFFF, W65C816Isa.Set));
+
+        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(0x120001);
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
+        string source = result.ExportSource();
+        source.Should().NotContain("    BRA ").And.NotContain("    LDX ").And.NotContain("    STP");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  An incomplete code pin does not resolve the next instruction, but a separate pin can start a new trace.
+    /// </summary>
+    /// <param name="pinSize">The number of immediate-instruction bytes in the first pin.</param>
+    /// <param name="pinStop">Whether the last opcode has its own explicit entry boundary.</param>
+    [TestMethod]
+    [DataRow(2, false)]
+    [DataRow(2, true)]
+    [DataRow(1, false)]
+    [DataRow(1, true)]
+    public void LinearAnalysisDoesNotGuessAfterAnUndecodedCodePin(int pinSize, bool pinStop)
+    {
+        int origin = pinSize == 1 ? 0x12FFFF : 0x12FFFE;
+        uint stop = pinSize == 1 ? 0x120002u : 0x120001u;
+        AnalysisProject project = new([0xA9, 0xEA, 0xEA, 0xDB], origin, W65C816Isa.Set)
+        {
+            Mode = DisassemblyMode.Linear
+        };
+
+        project.Regions.Add(new(origin, pinSize, AnalysisRegionKind.Code));
+        if (pinStop) { project.Regions.Add(new((int)stop, 1, AnalysisRegionKind.Code)); }
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be(pinSize == 1 ? "RCDIS006" : "RCDIS012");
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(pinStop ? [stop] : []);
+        result.ExportSource().Should().NotContain("    NOP\n");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Rejecting an inline hint that conflicts with pinned code does not end linear discovery.
+    /// </summary>
+    [TestMethod]
+    public void LinearAnalysisContinuesAfterAnInlineHintConflictsWithCode()
+    {
+        AnalysisProject project = new([0x20, 0x00, 0x90, 0xEA, 0xDB, 0xEA], 0x12FFFC, W65C816Isa.Set)
+        {
+            Mode = DisassemblyMode.Linear
+        };
+
+        project.Regions.Add(new(0x12FFFF, 1, AnalysisRegionKind.Code));
+        project.Calls[0x129000] = AnalysisCall.InlineBytes(1);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
+        result.Instructions.Select(instruction => instruction.Address).Should()
+            .Equal(0x120000u, 0x120001u, 0x12FFFCu, 0x12FFFFu);
+
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  An incomplete inline argument supplies no boundary, but cannot undo explicit code ownership.
+    /// </summary>
+    /// <param name="terminated">Whether a terminator is required.</param>
+    /// <param name="pinCode">Whether the caller reserves the entire image as code.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void IncompleteInlineHintsRespectExplicitCode(bool terminated, bool pinCode)
+    {
+        AnalysisProject project = new([0x20, 0x00, 0x90, 0xEA, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            Mode = pinCode ? DisassemblyMode.Flow : DisassemblyMode.Linear
+        };
+
+        project.Calls[0x129000] = terminated ? AnalysisCall.InlineZeroTerminated : AnalysisCall.InlineBytes(3);
+        if (pinCode) { project.Regions.Add(new(0x128000, 5, AnalysisRegionKind.Code)); }
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
+        result.Instructions.Select(instruction => instruction.Address).Should()
+            .Equal(pinCode ? [0x128000u, 0x128003u, 0x128004u] : [0x128000u]);
+
+        if (!pinCode) { result.ExportSource().Should().Contain("\n    .byte $EA, $DB\n"); }
+        Reassemble(result);
+    }
+
+    private static AssemblyResult Reassemble(DisassemblyResult result)
+    {
+        result.Success.Should().BeTrue();
+        AssemblyResult assembly = s_assembler.AssembleWithLoadRanges(result.ToAssemblyProject(), result.Options);
+        assembly.Diagnostics.Should().BeEmpty();
+        assembly.Sections.Single().Bytes.ToArray().Should().Equal(result.Image.ToArray());
+        return assembly;
+    }
+}

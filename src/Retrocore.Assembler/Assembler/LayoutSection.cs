@@ -81,6 +81,21 @@ internal struct LayoutSection
     internal int Address { get; set; }
 
     /// <summary>
+    ///  Gets or sets the saved underlying run cursor, independent of the active relocation.
+    /// </summary>
+    internal int RunAddress { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the saved location counter is inside a .logicalorg region.
+    /// </summary>
+    internal bool Logical { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the section's pending padding allowance when another section is selected in this pass.
+    /// </summary>
+    internal bool PaddingMayShrink { get; set; }
+
+    /// <summary>
     ///  Gets or sets the saved section-relative offset.
     /// </summary>
     internal int Offset { get; set; }
@@ -120,6 +135,31 @@ internal struct LayoutSection
     ///  Gets the occupied address range.
     /// </summary>
     internal readonly int Size => Trim ? UsedSize : Capacity;
+
+    /// <summary>
+    ///  Gets or sets the load cursor from the preceding pass. It may wrap without adding a second range.
+    /// </summary>
+    internal int? LoadCursor { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the current pass's physical load address.
+    /// </summary>
+    internal int LoadAddress { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the program bank size of the final allocation, used for unused tail padding.
+    /// </summary>
+    internal int PaddingBankSize { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the current pass's load ranges when banked placement is possible.
+    /// </summary>
+    internal List<AssemblyAddressRange>? LoadRanges { get; set; }
+
+    /// <summary>
+    ///  Gets the occupied load ranges, including linear sections without an explicit map.
+    /// </summary>
+    internal readonly IEnumerable<AssemblyAddressRange> Ranges => AssemblyAddressRange.Ranges(Origin, Size, LoadRanges);
 
     /// <summary>
     ///  Gets or sets the compiler-defined size symbol ID.

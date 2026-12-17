@@ -8,17 +8,15 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 4040's read/write logic on its own, with the GCR PROM from MAME's <c>c4040</c> set: it reads and writes
-///  tracks, and reads noise where a track has no flux for a while.
+///  The 4040's read/write logic on its own, with the GCR PROM from MAME's <c>c4040</c> set or the SDK's build: it reads
+///  and writes tracks, and reads noise where a track has no flux for a while.
 /// </summary>
 [TestClass]
 public class Cbm4040FdcTests
 {
     private static byte[] Gcr()
     {
-        string path = Path.Join(PetMachineTests.RomRoot, "c4040", "901467.uk6");
-        if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's c4040 set."); }
-        return File.ReadAllBytes(path);
+        return PetMachineTests.Drive4040Roms().Gcr.ToArray();
     }
 
     /// <summary>

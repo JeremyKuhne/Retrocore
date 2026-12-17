@@ -41,7 +41,7 @@ public class LisaBootRomOracleTests
     [TestCategory("Conformance")]
     public void StartUpMatchesMame()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip(ramSize: LisaBus.MaximumRamSize);
+        LisaMachine machine = LisaRoms.CreateMachine(ramSize: LisaBus.MaximumRamSize);
         LisaMameTraces.LoadRomOrSkip();
         List<(uint Address, ulong Clocks)> expected = LisaMameTraces.RunMameMain(seconds: 1);
         int end = expected.FindIndex(instruction => instruction.Address == FirstCopWait);

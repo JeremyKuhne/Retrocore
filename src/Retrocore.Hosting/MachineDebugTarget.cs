@@ -5,8 +5,6 @@
 using Retrocore.Machines;
 using System.Text.Json.Nodes;
 
-using Touki;
-
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -25,7 +23,7 @@ namespace Retrocore.Hosting;
 ///  generic over the machine, a class, it would be shared by every target. The machine is held through its
 ///  capabilities, which are not used each cycle.
 /// </typeparam>
-internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TStepper : struct, IStepper
+internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TStepper : struct, IStepper
 {
     private readonly IMachine _machine;
     private readonly IMachineClock _clock;
@@ -65,37 +63,37 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     protected ref TStepper Stepper => ref _stepper;
 
     /// <inheritdoc cref="IDebugTarget.Clock"/>
-    public IMachineClock Clock => _clock;
+    public override IMachineClock Clock => _clock;
 
     /// <inheritdoc cref="IDebugTarget.MemoryInspection"/>
-    public IMemoryInspection MemoryInspection => _memory;
+    public override IMemoryInspection MemoryInspection => _memory;
 
     /// <inheritdoc cref="IDebugTarget.ClockHertz"/>
-    public int ClockHertz => _clock.ReferenceHertz;
+    public override int ClockHertz => _clock.ReferenceHertz;
 
     /// <inheritdoc cref="IDebugTarget.CycleCount"/>
-    public ulong CycleCount => _stepper.CycleCount;
+    public override ulong CycleCount => _stepper.CycleCount;
 
-    /// <inheritdoc cref="IDebugTarget.IsInstructionBoundary"/>
-    public virtual bool IsInstructionBoundary => _stepper.IsInstructionBoundary;
+    /// <inheritdoc cref="IDebugProcessor.IsInstructionBoundary"/>
+    public override bool IsInstructionBoundary => _stepper.IsInstructionBoundary;
 
-    /// <inheritdoc cref="IDebugTarget.IsIdle"/>
-    public bool IsIdle => _stepper.IsIdle;
+    /// <inheritdoc cref="IDebugProcessor.IsIdle"/>
+    public override bool IsIdle => _stepper.IsIdle;
 
-    /// <inheritdoc cref="IDebugTarget.IsWaiting"/>
-    public bool IsWaiting => _stepper.IsWaiting;
+    /// <inheritdoc cref="IDebugProcessor.IsWaiting"/>
+    public override bool IsWaiting => _stepper.IsWaiting;
 
-    /// <inheritdoc cref="IDebugTarget.InInstruction"/>
-    public bool InInstruction => _stepper.InInstruction;
+    /// <inheritdoc cref="IDebugProcessor.InInstruction"/>
+    public override bool InInstruction => _stepper.InInstruction;
 
-    /// <inheritdoc cref="IDebugTarget.CallStack"/>
-    public IDebugCallStack CallStack => _stepper.CallStack;
+    /// <inheritdoc cref="IDebugProcessor.CallStack"/>
+    public override IDebugCallStack CallStack => _stepper.CallStack;
 
     /// <inheritdoc cref="IDebugTarget.MaximumKey"/>
-    public virtual int MaximumKey => _keyboard.MaximumCode;
+    public override int MaximumKey => _keyboard.MaximumCode;
 
     /// <inheritdoc cref="IDebugTarget.PendingKeys"/>
-    public virtual int? PendingKeys => _keyboard.Pending;
+    public override int? PendingKeys => _keyboard.Pending;
 
     /// <summary>
     ///  Gets the sound the panel plays: <c>off</c>, or <c>speaker</c>, the machine's sound.
@@ -108,28 +106,28 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     protected virtual ResetKind ResetKind => ResetKind.Warm;
 
     /// <inheritdoc cref="IDebugMemory.Peek"/>
-    public byte Peek(uint address) => _machine.Peek(address);
+    public override byte Peek(uint address) => _machine.Peek(address);
 
     /// <inheritdoc cref="IDebugMemory.ReadArea"/>
-    public virtual Enum ReadArea(uint address) => _memory.ReadArea(address);
+    public override Enum ReadArea(uint address) => _memory.ReadArea(address);
 
     /// <inheritdoc cref="IDebugTarget.CanPoke"/>
-    public bool CanPoke(uint address) => _memory.CanPoke(address);
+    public override bool CanPoke(uint address) => _memory.CanPoke(address);
 
     /// <inheritdoc cref="IDebugTarget.Poke"/>
-    public void Poke(uint address, byte value) => _memory.Poke(address, value);
+    public override void Poke(uint address, byte value) => _memory.Poke(address, value);
 
-    /// <inheritdoc cref="IDebugTarget.StepCycle"/>
-    public bool StepCycle() => _stepper.Step();
+    /// <inheritdoc cref="IDebugProcessor.StepCycle"/>
+    public override bool StepCycle() => _stepper.Step();
 
     /// <inheritdoc cref="IDebugTarget.RunCycles"/>
-    public virtual void RunCycles(int cycles) => _stepper.Run(cycles);
+    public override void RunCycles(int cycles) => _stepper.Run(cycles);
 
     /// <inheritdoc cref="IDebugTarget.Key"/>
-    public virtual bool Key(int code) => _keyboard.Type(code);
+    public override bool Key(int code) => _keyboard.Type(code);
 
     /// <inheritdoc cref="IDebugTarget.Reset"/>
-    public virtual void Reset() => Reset(ResetKind);
+    public override void Reset() => Reset(ResetKind);
 
     /// <summary>
     ///  Resets the machine, then stops where the reset's handler starts, as <see cref="TakeResetStop"/> finds it.
@@ -142,7 +140,7 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     }
 
     /// <inheritdoc cref="IDebugTarget.TakeResetStop"/>
-    public bool TakeResetStop()
+    public override bool TakeResetStop()
     {
         if (!_resetPending || !IsInstructionBoundary || !_lifecycle.AtResetEntry) { return false; }
         _resetPending = false;
@@ -150,10 +148,10 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     }
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
-    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+    public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
-    public bool TakeAudio(out PcmBlock block)
+    public override bool TakeAudio(out PcmBlock block)
     {
         if (_sound is null || _audio is null)
         {
@@ -182,17 +180,6 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
 
         audio.Attach(_sound);
         SoundMode = mode;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   Nothing to let go of on most machines; a target that holds something outside the machine, such as a thread
-    ///   reading game controllers, lets go of it.
-    ///  </para>
-    /// </remarks>
-    protected override void Dispose(bool disposing)
-    {
     }
 
     private static ArgumentException Missing(string capability) =>

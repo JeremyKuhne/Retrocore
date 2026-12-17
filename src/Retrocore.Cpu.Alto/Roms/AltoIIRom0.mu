@@ -626,8 +626,8 @@ EmuBootDastart: MD_ 0, :EmuBootKeyboard;           DASTART 0: the display off (3
 EmuBootKeyboard: MAR_ 177034, :EmuBootDisable;     KBDAD (177034B).
 EmuBootDisable: L_ 100000, :EmuBootNww;
 EmuBootNww: NWW_ L, T_ 0-1, :EmuBootKeys;          Interrupts off (3.3).
-EmuBootKeys: L_ MDXORT, BUSODD, :EmuBootDiskAddress; BUSODD (KBDAD[15] 1, <BS> up) picks EmuDiskBoot.
-EmuBootDiskAddress: MAR_ 12, :EmuEtherBoot;        12B: DCB+9, the disk address (6.0).
+EmuBootKeys: L_ MDXORT, BUSODD, :EmuBootDcbAddress; BUSODD (KBDAD[15] 1, <BS> up) picks EmuDiskBoot.
+EmuBootDcbAddress: MAR_ 12, :EmuEtherBoot;        12B: DCB+9, the disk address (6.0).
 EmuDiskBootAddress: MD_ SAD, :EmuDiskBootStart;
 EmuDiskBootStart: MAR_ 521, :EmuStoreTask;         KBLK (521B) gets 1: the DCB. PC is 1.
 EmuEtherHostTask: SINK_ R0, TASK, :EmuEtherHostStore;
@@ -751,7 +751,7 @@ EmuDivTry: SINK_ R0, ALUCY, :EmuDivNoBit;          ALUCY (AC0 >= AC2) picks EmuD
 EmuDivLoop: L_ SAD, TASK, BUS=0, :EmuDivNextCount; BUS=0 (16 passes) picks EmuDivSkip.
 EmuDivQuotientBit: AC0_ L, L_ 0+T+1, :EmuDivStoreQuotient; AC0 less AC2; AC1 gains a 1.
 EmuDivOverflow: SAD_ L, L_ 0+1, TASK, ALUCY, :EmuDivCount; ALUCY (AC0 >= AC2) picks EmuDivNoSkip.
-EmuDivCount: SAD_ LLSH1, :EmuDivStep;              SAD: a bit shifted left from 2; 0 after 16 passes.
+EmuDivCount: SAD_ LLSH1, :EmuDivStep;              SAD: a bit shifted left from 2; 0 at the 16th pass's end.
 EmuDivTop: T_ AC1, SH<0, :EmuDivShift;             SH<0 (AC0[0] set) picks EmuDivShiftOne.
 EmuDivShift: AC0_ LMLSH1, L_ 0+T, T_ 0, :EmuDivShiftAc1; AC0 left 1, AC1[0] in (MAGIC).
 EmuDivDivisor: T_ AC2, SH=0, :EmuDivSubtract;      SH=0 picks EmuDivTry when that bit was clear.

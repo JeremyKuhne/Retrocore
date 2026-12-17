@@ -359,6 +359,8 @@ EmuIndirect: MAR_ L_ DISP+T, :EmuIndirectSave;     Fetches the address (one leve
 EmuCycle: L_ DISP, SINK_ 17&DISP, BUS=0, :EmuCycleWord; CYCLE (3.1); BUS=0 picks EmuCycleAc1Count for 0.
 EmuNopar: XREG_ LLCY8, :EmuNoparLimit;             61xxxB (3.4); XREG: the instruction cycled 8 (8.6).
 EmuJsrii: MAR_ DISP+T, :EmuJsriiIr;                JSRII (base PC) and JSRIS (AC2): the first pointer.
+; Section 3.4's table sends ACSOURCE's IR[3-7] = 1, 3 and 4 here, to RAMTRAP; the dispatch PROM (U3) sends them
+; straight to 16B, EmuRamTrap, so ACSOURCE never reaches these three words.
 EmuRamTrap5: SINK_ R0, :EmuRamTrap;                ACSOURCE 5, 6 and 7: RAMTRAP (3.4).
 EmuRamTrap6: SINK_ R0, :EmuRamTrap;
 EmuRamTrap7: SINK_ R0, :EmuRamTrap;

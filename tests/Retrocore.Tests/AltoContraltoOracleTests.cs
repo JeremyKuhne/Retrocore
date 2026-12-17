@@ -119,11 +119,32 @@ public class AltoContraltoOracleTests
         // Only pc holds an instruction in this engine's RAM0, so the fetched NEXT is the test's own when it loops,
         // else 0.
         int fetchedNext = instruction.Next == pc ? instruction.Next : 0;
-        Compare(
-            differences,
-            "MPC0",
-            alto.GetMicroProgramCounter(0),
-            fetchedNext | final.GetProperty("modifier").GetInt32());
+        int modifier = final.GetProperty("modifier").GetInt32();
+
+        // ContrAlto is expected to dispatch ACSOURCE as section 3.4's table does; the dumped dispatch PROM sends the S
+        // group's IR[3-7] = 1, 3 and 4 to 16B rather than 5, 6 and 7 (AltoControlProms), and the engine follows it.
+        int initialIr = initial.GetProperty("ir").GetInt32();
+        if (instruction.Function2 == AltoFunction2.AcSource
+            && (initialIr & 0xE000) == 0x6000
+            && ((initialIr >> 8) & 0x1F) is 1 or 3 or 4)
+        {
+            int table = ((initialIr >> 8) & 0x1F) switch
+            {
+                1 => 5,
+                3 => 6,
+                _ => 7,
+            };
+
+            if (modifier != table)
+            {
+                differences.Add(
+                    $"ACSOURCE: ContrAlto {Convert.ToString(modifier, 8)}, 3.4's table {Convert.ToString(table, 8)}");
+            }
+
+            modifier = 0xE;
+        }
+
+        Compare(differences, "MPC0", alto.GetMicroProgramCounter(0), fetchedNext | modifier);
 
         if (instruction.Function1 == AltoFunction1.LoadMar)
         {

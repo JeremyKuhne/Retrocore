@@ -78,64 +78,21 @@ public sealed partial class AltoEngine<THost>
     }
 
     /// <summary>
-    ///  <c>IDISP</c>'s 16-way dispatch on IR (section 3.4).
+    ///  <c>IDISP</c>'s 16-way dispatch on IR (section 3.4): the complement of the SH field for an arithmetic
+    ///  instruction, otherwise the dispatch PROM's.
     /// </summary>
-    private int IrDispatch()
-    {
-        if ((_ir & 0x8000) != 0)
-        {
-            return ((_ir >> 6) & 3) ^ 3;
-        }
-
-        switch ((_ir >> 13) & 3)
-        {
-            case 0:
-                return (_ir >> 11) & 3;
-            case 1:
-                return 4;
-            case 2:
-                return 5;
-        }
-
-        int function = (_ir >> 8) & 0xF;
-        return function switch
-        {
-            0 => 1,
-            1 => 0,
-            6 => 0xE,
-            0xE => 6,
-            _ => function,
-        };
-    }
+    private int IrDispatch() => (_ir & 0x8000) != 0
+        ? ((_ir >> 6) & 3) ^ 3
+        : AltoControlProms.DispatchFor(AltoControlProms.Dispatch, acSource: false, _ir);
 
     /// <summary>
-    ///  <c>ACSOURCE</c>'s dispatch on IR (section 3.4).
+    ///  <c>ACSOURCE</c>'s dispatch on IR (section 3.4): the complement of the SH field for an arithmetic instruction,
+    ///  otherwise the dispatch PROM's, which sends the S group's IR[3-7] = 1, 3 and 4 to 16B rather than the table's
+    ///  5, 6 and 7 (<see cref="AltoControlProms"/>).
     /// </summary>
-    private int AcSourceDispatch()
-    {
-        if ((_ir & 0x8000) != 0)
-        {
-            return ((_ir >> 6) & 3) ^ 3;
-        }
-
-        if (((_ir >> 13) & 3) != 3)
-        {
-            return (_ir >> 10) & 1;
-        }
-
-        return ((_ir >> 8) & 0x1F) switch
-        {
-            0 => 2,
-            1 => 5,
-            2 => 3,
-            3 => 6,
-            4 => 7,
-            9 or 10 => 4,
-            0xE => 1,
-            0x1F => 0xF,
-            _ => 0xE,
-        };
-    }
+    private int AcSourceDispatch() => (_ir & 0x8000) != 0
+        ? ((_ir >> 6) & 3) ^ 3
+        : AltoControlProms.DispatchFor(AltoControlProms.Dispatch, acSource: true, _ir);
 
     /// <summary>
     ///  Starts a memory reference. True memory is read now, both words, so that the reference's fetches return what
@@ -178,43 +135,6 @@ public sealed partial class AltoEngine<THost>
         AltoMicrocodeBank.Ram2 => _ram[2][address],
         _ => _ram[0][address],
     });
-
-    /// <summary>
-    ///  <c>SWMODE</c>'s bank switch, by the configuration, the bank the task runs in, and NEXT bits 1 and 2 of the
-    ///  address it goes to (section 8.4's tables).
-    /// </summary>
-    private AltoMicrocodeBank SwitchBank(AltoMicrocodeBank current, int next)
-    {
-        bool next1 = (next & 0x100) != 0;
-        bool next2 = (next & 0x80) != 0;
-        switch (_configuration)
-        {
-            case AltoControlStoreConfiguration.OneKRam:
-                return current == AltoMicrocodeBank.Rom0 ? AltoMicrocodeBank.Ram0 : AltoMicrocodeBank.Rom0;
-            case AltoControlStoreConfiguration.TwoKRom:
-                return current switch
-                {
-                    AltoMicrocodeBank.Rom1 => next1 ? AltoMicrocodeBank.Ram0 : AltoMicrocodeBank.Rom0,
-                    AltoMicrocodeBank.Ram0 => next1 ? AltoMicrocodeBank.Rom1 : AltoMicrocodeBank.Rom0,
-                    _ => next1 ? AltoMicrocodeBank.Rom1 : AltoMicrocodeBank.Ram0,
-                };
-
-            default:
-                if (!next1)
-                {
-                    return next2
-                        ? (current == AltoMicrocodeBank.Ram2 ? AltoMicrocodeBank.Ram1 : AltoMicrocodeBank.Ram2)
-                        : (current == AltoMicrocodeBank.Rom0 ? AltoMicrocodeBank.Ram0 : AltoMicrocodeBank.Rom0);
-                }
-
-                return current switch
-                {
-                    AltoMicrocodeBank.Rom0 => next2 ? AltoMicrocodeBank.Ram0 : AltoMicrocodeBank.Ram1,
-                    AltoMicrocodeBank.Ram0 => AltoMicrocodeBank.Ram1,
-                    _ => AltoMicrocodeBank.Ram0,
-                };
-        }
-    }
 
     /// <summary>
     ///  <c>RDRAM</c>'s read, in the control RAM's form (section 8.2): address bits 2-3 choose the RAM bank (3K RAM;

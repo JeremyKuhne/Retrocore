@@ -64,7 +64,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private bool? _inBasic;
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => _basicRom;
+    public override BasicRom? BasicRom => _basicRom;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -72,7 +72,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   The machine starts at the menu, where RETURN on its first entry, BASIC, enters BASIC.
     ///  </para>
     /// </remarks>
-    public double BasicBootSeconds => 15;
+    public override double BasicBootSeconds => 15;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -81,7 +81,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   as TEXT on a file BASIC's EDIT opened, where RETURN would change the file.
     ///  </para>
     /// </remarks>
-    public bool PressesReturnForPrompt => _basicRom is null
+    public override bool PressesReturnForPrompt => _basicRom is null
         || (_inBasic != true && Word(ErrorHook) is var hook && (hook == _menu || hook == _menuKeys));
 
     /// <inheritdoc/>
@@ -93,10 +93,10 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   though one in RAM reads as BASIC while it calls the main ROM.
     ///  </para>
     /// </remarks>
-    public bool BasicPagedIn => _inBasic != false && Word(ErrorHook) == 0 && InBasicsCode();
+    public override bool BasicPagedIn => _inBasic != false && Word(ErrorHook) == 0 && InBasicsCode();
 
     /// <inheritdoc/>
-    public int BasicCurrentLine => Word(CurrentLine);
+    public override int BasicCurrentLine => Word(CurrentLine);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -112,24 +112,24 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   BASIC, since a .CO program the menu started leaves memory as BASIC's prompt does.
     ///  </para>
     /// </remarks>
-    public bool BasicInDirectMode => _inBasic is not null
+    public override bool BasicInDirectMode => _inBasic is not null
         ? BasicPagedIn && BasicCurrentLine == 0xFFFF
         : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
 
     /// <inheritdoc/>
-    public int BasicTextPointer => _machine.Processor.Registers.HL;
+    public override int BasicTextPointer => _machine.Processor.Registers.HL;
 
     /// <inheritdoc/>
-    public int BasicStack => Word(SavedStack);
+    public override int BasicStack => Word(SavedStack);
 
     /// <inheritdoc/>
-    public int BasicLiveStack => _machine.Processor.Registers.SP;
+    public override int BasicLiveStack => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public int BasicForSize => ForEntrySize;
+    public override int BasicForSize => ForEntrySize;
 
     /// <inheritdoc/>
-    public int BasicGosubSize => GosubEntrySize;
+    public override int BasicGosubSize => GosubEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -138,7 +138,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   token, then the line and the text pointer.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {
@@ -171,7 +171,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   <c>UE</c> for a code with none.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.E;
         int index = code switch
@@ -196,7 +196,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   number's high byte, to the zero that ends the line before, which RUN's start keeps before the first line.
     ///  </para>
     /// </remarks>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         int saved = MicrosoftSavedText.For(Word, Word(TextStart), textPointer);
         Poke(SavedText, (byte)saved);
@@ -216,7 +216,7 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   cleared, and output goes back to the screen; direct mode is marked. READY then prints Ok, as after an error.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         ushort stack = (ushort)(Word(StackTop) - 2);
         Poke(stack, 0);

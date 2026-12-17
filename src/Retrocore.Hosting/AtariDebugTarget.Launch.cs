@@ -200,7 +200,7 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)

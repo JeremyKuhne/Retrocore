@@ -85,19 +85,19 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public BasicDialect? Basic => BasicActive ? BasicDialect.Apple1 : null;
+    public override BasicDialect? Basic => BasicActive ? BasicDialect.Apple1 : null;
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => BasicActive ? _basicRom : null;
+    public override BasicRom? BasicRom => BasicActive ? _basicRom : null;
 
     /// <inheritdoc/>
-    public int BasicCurrentLine => Word(Word(IntegerBasicDialect.Pr) + 1);
+    public override int BasicCurrentLine => Word(Word(IntegerBasicDialect.Pr) + 1);
 
     /// <inheritdoc/>
-    public int BasicTextPointer => Word(IntegerBasicDialect.Px) - 1;
+    public override int BasicTextPointer => Word(IntegerBasicDialect.Px) - 1;
 
     /// <inheritdoc/>
-    public (int Line, int Address)? BasicStatementStart(ushort pc)
+    public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (BasicRom is not { } rom) { return null; }
         int token = Word(IntegerBasicDialect.Px);
@@ -118,7 +118,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {
@@ -144,7 +144,7 @@ internal sealed partial class Apple1DebugTarget
     ///   Apple-1 BASIC has no ON ERROR, so no error is handled.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.Y;
         string message = s_basicErrors.TryGetValue(code, out string? text) ? $"*** {text} ERR" : $"error {code}";
@@ -152,7 +152,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         int at = Word(IntegerBasicDialect.Pp);
         int end = Word(IntegerBasicDialect.HiMem);
@@ -173,7 +173,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         Poke(IntegerBasicDialect.RunFlag, 0);
         ProcessorRegisters registers = _machine.Processor.Registers;

@@ -34,7 +34,7 @@ public class Apple3ClockTests
     {
         (Apple3Machine machine, Apple3DebugTarget target) = Machine(environment);
         machine.Bus.IsSlow.Should().Be(slow);
-        IDebugTarget debug = target;
+        Apple3DebugTarget debug = target;
         debug.MachineHertz.Should().Be(11_250_000 / 11.0);
 
         ulong cycles = debug.CycleCount;
@@ -67,7 +67,7 @@ public class Apple3ClockTests
     public void CyclesWithinTicksNeverRunPastThem()
     {
         (Apple3Machine machine, Apple3DebugTarget target) = Machine(0xFF);
-        IDebugTarget debug = target;
+        Apple3DebugTarget debug = target;
         // From two ticks, as one gets a whole cycle: a cycle cannot be split.
         foreach (ulong ticks in (ulong[])[2, 450, 451, 100_000, 1_022_727])
         {
@@ -94,7 +94,7 @@ public class Apple3ClockTests
     public void CyclesWithinTicksCountTheTickAlreadyGone(byte environment, int cycle)
     {
         (Apple3Machine machine, Apple3DebugTarget target) = Machine(environment);
-        IDebugTarget debug = target;
+        Apple3DebugTarget debug = target;
 
         // A 1 MHz cycle moves the phase within a tick by 31, so 452 of them pass through every 31st.
         for (int step = 0; step < 2_000; step++)

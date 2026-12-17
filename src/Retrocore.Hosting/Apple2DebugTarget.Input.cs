@@ -24,10 +24,10 @@ internal sealed partial class Apple2DebugTarget
     private bool _triedPascalKeyboard;
 
     /// <inheritdoc/>
-    public bool SupportsGuestInput => true;
+    public override bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public int? PendingKeys => ((IKeyboard)_machine).Pending;
+    public override int? PendingKeys => ((IKeyboard)_machine).Pending;
 
     private void AddInputFirmware(AssemblyResult? monitor, AssemblyResult? firmware)
     {
@@ -75,7 +75,7 @@ internal sealed partial class Apple2DebugTarget
     }
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput()
+    public override GuestInputPath? WaitingForInput()
     {
         if (_machine.Bus.KeysWaiting != 0) { return null; }
         ushort pc = (ushort)ProgramCounter;

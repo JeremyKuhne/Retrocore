@@ -1,0 +1,411 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Basic;
+using Retrocore.Isa;
+using Retrocore.Machines;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+using Touki;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The base of every debug target: it implements <see cref="IDebugTarget"/>, with abstract members for what each
+///  target must give and virtual members holding the defaults, so a target overrides them and the compiler checks
+///  every override's name and signature.
+/// </summary>
+internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
+{
+    /// <inheritdoc/>
+    public abstract byte Peek(uint address);
+
+    /// <inheritdoc/>
+    public abstract Enum ReadArea(uint address);
+
+    /// <inheritdoc/>
+    public virtual Enum WriteArea(uint address) => ReadArea(address);
+
+    /// <inheritdoc/>
+    public virtual Dictionary<object, bool>? Findings => null;
+
+    /// <inheritdoc/>
+    public abstract string ThreadName { get; }
+
+    /// <inheritdoc/>
+    public virtual IDebugTarget? Coprocessor => null;
+
+    /// <inheritdoc/>
+    public virtual IDebugTarget Machine => this;
+
+    /// <inheritdoc/>
+    public virtual bool CoprocessorActive => false;
+
+    /// <inheritdoc/>
+    public abstract string Cpu { get; }
+
+    /// <inheritdoc/>
+    public abstract InstructionSet InstructionSet { get; }
+
+    /// <inheritdoc/>
+    public virtual bool HasPorts => false;
+
+    /// <inheritdoc/>
+    public abstract DebugRegisters Registers { get; }
+
+    /// <inheritdoc/>
+    public abstract ProcessorCycle LastCycle { get; }
+
+    /// <inheritdoc/>
+    public abstract DebugFrame Frame { get; }
+
+    /// <inheritdoc/>
+    public abstract uint ProgramCounter { get; set; }
+
+    /// <inheritdoc/>
+    public virtual int StackPointer => Frame.StackPointer;
+
+    /// <inheritdoc/>
+    public abstract bool IsInstructionBoundary { get; }
+
+    /// <inheritdoc/>
+    public virtual bool IsTakingInterrupt => false;
+
+    /// <inheritdoc/>
+    public virtual int StackMask => 0xFFFF;
+
+    /// <inheritdoc/>
+    public virtual int InstructionSteps => 64;
+
+    /// <inheritdoc/>
+    public abstract bool InInstruction { get; }
+
+    /// <inheritdoc/>
+    public virtual bool IsIdle => false;
+
+    /// <inheritdoc/>
+    public virtual bool IsWaiting => IsIdle;
+
+    /// <inheritdoc/>
+    public virtual bool IsHeld => false;
+
+    /// <inheritdoc/>
+    public abstract ulong CycleCount { get; }
+
+    /// <inheritdoc/>
+    public abstract IMachineClock Clock { get; }
+
+    /// <inheritdoc/>
+    public abstract IMemoryInspection MemoryInspection { get; }
+
+    /// <inheritdoc/>
+    public virtual int ClockHertz => Clock.ReferenceHertz;
+
+    /// <inheritdoc/>
+    public virtual ulong MachineTicks => Clock.Ticks;
+
+    /// <inheritdoc/>
+    public virtual double MachineHertz => Clock.TicksPerSecond.Hertz;
+
+    /// <inheritdoc/>
+    public virtual bool HasOwnMachineClock => MachineHertz != ClockHertz;
+
+    /// <inheritdoc/>
+    public virtual int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
+
+    /// <inheritdoc/>
+    public virtual void RunWithinMachineTicks(ulong ticks, int maximum) => RunCycles(CyclesWithin(ticks, maximum));
+
+    /// <inheritdoc/>
+    public abstract bool Accelerated { get; }
+
+    /// <inheritdoc/>
+    public abstract IDebugCallStack CallStack { get; }
+
+    /// <inheritdoc/>
+    public abstract int DefaultLoadAddress { get; }
+
+    /// <inheritdoc/>
+    public abstract Enum ProgramArea { get; }
+
+    /// <inheritdoc/>
+    public abstract string ContractModel { get; }
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<string> UsedRegisters { get; }
+
+    /// <inheritdoc/>
+    public abstract (string Name, ushort Start, int Length) MemoryScope { get; }
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<DebugRegion> Regions =>
+        [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
+
+    /// <inheritdoc/>
+    public virtual string KindAt(uint address)
+    {
+        IMemoryInspection memory = MemoryInspection;
+        return IDebugTarget.KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
+    }
+
+    /// <inheritdoc/>
+    public virtual string KindOf(Enum area) =>
+        IDebugTarget.KindName(MemoryInspection.KindOf(area), MemoryInspection.IsVideo(area));
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<DebugMemoryBank> Banks => [];
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<DebugChip> Chips => [];
+
+    /// <inheritdoc/>
+    public virtual int MaximumKey => 127;
+
+    /// <inheritdoc/>
+    public virtual byte BasicPeek(ushort address) => Peek(address);
+
+    /// <inheritdoc/>
+    public virtual void BasicPoke(ushort address, byte value) => Poke(address, value);
+
+    /// <inheritdoc/>
+    public virtual BasicDialect? Basic => null;
+
+    /// <inheritdoc/>
+    public virtual bool HasBasicSource => BasicRom is not null;
+
+    /// <inheritdoc/>
+    public virtual double BasicBootSeconds => 10;
+
+    /// <inheritdoc/>
+    public virtual bool PressesReturnForPrompt => true;
+
+    /// <inheritdoc/>
+    public virtual BasicRom? BasicRom => null;
+
+    /// <inheritdoc/>
+    public virtual bool BasicPagedIn => true;
+
+    /// <inheritdoc/>
+    public virtual bool BasicRomInMemory => false;
+
+    /// <inheritdoc/>
+    public virtual bool BasicInDirectMode =>
+        Basic is not { } dialect || dialect.InDirectMode(new TargetBasicMemory(this));
+
+    /// <inheritdoc/>
+    public virtual string? BasicAwayMessage => null;
+
+    /// <inheritdoc/>
+    public virtual int BasicCurrentLine => Basic is { } dialect
+        ? Peek((ushort)dialect.Pointers.CurrentLine) | (Peek((ushort)(dialect.Pointers.CurrentLine + 1)) << 8)
+        : 0;
+
+    /// <inheritdoc/>
+    public virtual (int Line, int Address)? BasicStatementStart(ushort pc) =>
+        BasicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, BasicTextPointer + 1) : null;
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs => null;
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls => null;
+
+    /// <inheritdoc/>
+    public virtual int BasicTextPointer => 0;
+
+    /// <inheritdoc/>
+    public virtual int BasicStack => 0;
+
+    /// <inheritdoc/>
+    public virtual int BasicLiveStack => 0;
+
+    /// <inheritdoc/>
+    public virtual int BasicForSize => 0;
+
+    /// <inheritdoc/>
+    public virtual int BasicGosubSize => 5;
+
+    /// <inheritdoc/>
+    public virtual (int Code, string Message, bool Handled) BasicError() => (0, "error", false);
+
+    /// <inheritdoc/>
+    public virtual void SetBasicStatement(int line, int textPointer) =>
+        throw new NotSupportedException("This machine has no BASIC.");
+
+    /// <inheritdoc/>
+    public virtual bool InRom(uint address) => false;
+
+    /// <inheritdoc/>
+    public virtual void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
+
+    /// <inheritdoc/>
+    public virtual int? PointsTo(IsaRegister register, long value) =>
+        register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+
+    /// <inheritdoc/>
+    public abstract bool StepCycle();
+
+    /// <inheritdoc/>
+    public virtual void RunCycles(int cycles)
+    {
+        for (int count = 0; count < cycles; count++) { StepCycle(); }
+    }
+
+    /// <inheritdoc/>
+    public abstract (uint Target, int Length)? CallAt(uint address);
+
+    /// <inheritdoc/>
+    public abstract string? Trap(uint address);
+
+    /// <inheritdoc/>
+    public virtual (string Name, byte Number)? SystemCall(uint address) => null;
+
+    /// <inheritdoc/>
+    public virtual string? DescribeSystemCall(uint address) => null;
+
+    /// <inheritdoc/>
+    public virtual bool HasBeam => false;
+
+    /// <inheritdoc/>
+    public virtual void SetBeamBreaks(IReadOnlyCollection<int> positions)
+    {
+    }
+
+    /// <inheritdoc/>
+    public virtual int? CycleBreak() => null;
+
+    /// <inheritdoc/>
+    public abstract void Poke(uint address, byte value);
+
+    /// <inheritdoc/>
+    public abstract bool CanPoke(uint address);
+
+    /// <inheritdoc/>
+    public virtual ICharacterSet? CharacterSet => null;
+
+    /// <inheritdoc/>
+    public virtual byte PeekFar(byte xByte, uint address) => Peek(address);
+
+    /// <inheritdoc/>
+    public virtual void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
+
+    /// <inheritdoc/>
+    public abstract void Load(int address, ReadOnlySpan<byte> bytes);
+
+    /// <inheritdoc/>
+    public abstract void AddSdkModules(DebugInfo debug, string? directory);
+
+    /// <inheritdoc/>
+    public virtual bool AddLoadedModules(DebugInfo debug) => false;
+
+    /// <inheritdoc/>
+    public virtual PascalRuntime? Pascal => null;
+
+    /// <inheritdoc/>
+    public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<HardwareRow> Hardware();
+
+    /// <inheritdoc/>
+    public abstract JsonObject DisplayState(bool running);
+
+    /// <inheritdoc/>
+    public virtual DebugTextSurface? ReadTextSurface(string surface) => null;
+
+    /// <inheritdoc/>
+    public virtual JsonObject? VideoState() => DisplayState(running: false).Object("video")?.DeepClone().AsObject();
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<string> Screens { get; }
+
+    /// <inheritdoc/>
+    public abstract string Screen { get; set; }
+
+    /// <inheritdoc/>
+    public abstract ReadOnlySpan<byte> RenderVideo();
+
+    /// <inheritdoc/>
+    public abstract (int Width, int Height) VideoSize { get; }
+
+    /// <inheritdoc/>
+    public virtual JsonObject DisplayFrame(bool running)
+    {
+        JsonObject frame = DisplayState(running);
+        if (frame["video"] is JsonObject video) { video["pixels"] = Convert.ToBase64String(RenderVideo()); }
+        return frame;
+    }
+
+    /// <inheritdoc/>
+    public virtual JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+
+    /// <inheritdoc/>
+    public virtual bool TakeAudio(out PcmBlock block)
+    {
+        block = default;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public abstract bool Key(int code);
+
+    /// <inheritdoc/>
+    public virtual bool SupportsGuestInput => false;
+
+    /// <inheritdoc/>
+    public virtual GuestInputPath? WaitingForInput() => null;
+
+    /// <inheritdoc/>
+    public virtual int? PendingKeys => null;
+
+    /// <inheritdoc/>
+    public virtual bool SetConsoleSink(string name, Action<byte>? sink) => false;
+
+    /// <inheritdoc/>
+    public virtual bool SetFastIo(bool enabled) => !enabled;
+
+    /// <inheritdoc/>
+    public virtual (ulong Key, ulong Line)? TypingPace => null;
+
+    /// <inheritdoc/>
+    public abstract void Reset();
+
+    /// <inheritdoc/>
+    public virtual bool TakeResetStop() => false;
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    public abstract IEnumerable<(string Event, JsonObject Body)> StatusEvents();
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<IDevice> Devices { get; }
+
+    /// <inheritdoc/>
+    public abstract void DeviceAction(IDevice device, string action, JsonObject args);
+
+    /// <inheritdoc/>
+    public virtual void HardwareAction(string id, string action, JsonObject args) =>
+        throw new ArgumentException($"The {id} hardware cannot be changed while the machine runs.");
+
+    /// <inheritdoc/>
+    public virtual JsonObject? Cards() => null;
+
+    /// <inheritdoc/>
+    public virtual IEnumerable<string> RestoreCards(JsonObject cards) => [];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Lets go of nothing; a target that holds something outside the machine, such as a thread reading game
+    ///   controllers, overrides this to let go of it.
+    ///  </para>
+    /// </remarks>
+    protected override void Dispose(bool disposing)
+    {
+    }
+}

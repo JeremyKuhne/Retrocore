@@ -14,7 +14,7 @@ namespace Retrocore.Hosting;
 ///  cassette interface.
 /// </summary>
 internal sealed partial class Apple1DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<Apple1DebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<Apple1DebugTarget.Core>>
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -56,7 +56,7 @@ internal sealed partial class Apple1DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal Apple1Machine Machine => _machine;
+    internal new Apple1Machine Machine => _machine;
 
     /// <summary>
     ///  Launches an Apple-1 from a launch request's arguments.
@@ -168,31 +168,31 @@ internal sealed partial class Apple1DebugTarget
     internal bool FastCassette { get; set; } = true;
 
     /// <inheritdoc/>
-    public string ThreadName => "Apple-1 CPU";
+    public override string ThreadName => "Apple-1 CPU";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _machine.Terminal;
+    public override Machines.ICharacterSet? CharacterSet => _machine.Terminal;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -204,7 +204,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -212,34 +212,35 @@ internal sealed partial class Apple1DebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  The machine runs as fast as it can while a tape plays or records, unless the launch asks not to.
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.CassetteDrive?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
+    public override bool Accelerated =>
+        FastCassette && _machine.CassetteDrive?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
     /// <inheritdoc/>
-    public int DefaultLoadAddress => 0x0300;
+    public override int DefaultLoadAddress => 0x0300;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => Apple1MemoryArea.Ram;
+    public override Enum ProgramArea => Apple1MemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Apple1";
+    public override string ContractModel => "Apple1";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -257,16 +258,16 @@ internal sealed partial class Apple1DebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -274,12 +275,12 @@ internal sealed partial class Apple1DebugTarget
     ///   Apple-1 BASIC counts as ROM while it is in memory, as it does on a machine whose tape loaded it.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address) =>
+    public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
             || (address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive);
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
         {
@@ -290,7 +291,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string roms = SdkDirectory(directory);
         string monitor = Path.Join(roms, "WozMonitor.asm");
@@ -321,10 +322,10 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool SupportsGuestInput => _monitorInput is not null || _basicInput is not null;
+    public override bool SupportsGuestInput => _monitorInput is not null || _basicInput is not null;
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput()
+    public override GuestInputPath? WaitingForInput()
     {
         ushort pc = (ushort)ProgramCounter;
         if (pc is not (0xFF29 or 0xE003) || PendingKeys != 0 || (_machine.Bus.Pia.ControlA & 6) != 6) { return null; }
@@ -349,7 +350,7 @@ internal sealed partial class Apple1DebugTarget
         });
 
     /// <inheritdoc/>
-    public bool SetConsoleSink(string name, Action<byte>? sink)
+    public override bool SetConsoleSink(string name, Action<byte>? sink)
     {
         if (name != "apple1Terminal") { return false; }
         _machine.Terminal.AcceptedByte = sink;
@@ -357,7 +358,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool SetFastIo(bool enabled)
+    public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;
         _machine.Terminal.FastOutput = enabled;
@@ -365,13 +366,13 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public DebugTextSurface? ReadTextSurface(string surface)
+    public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface != "visibleText") { return null; }
         Apple1Terminal terminal = _machine.Terminal;
@@ -387,7 +388,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         Apple1Terminal terminal = _machine.Terminal;
         return new JsonObject
@@ -406,17 +407,17 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Terminal.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -424,10 +425,10 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         Apple1Configuration configuration = _machine.Configuration;
         string bank = BasicActive ? "4 KB at $E000 with BASIC" : "4 KB at $E000";
@@ -464,7 +465,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)
@@ -560,7 +561,7 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Terminal.Width,
         ["height"] = _machine.Terminal.Height,

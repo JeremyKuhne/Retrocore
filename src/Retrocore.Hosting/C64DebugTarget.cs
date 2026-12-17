@@ -31,7 +31,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<C64DebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<C64DebugTarget.Core>>
 {
     /// <inheritdoc cref="C64Machine.RestoreKey"/>
     internal const int RestoreKey = C64Machine.RestoreKey;
@@ -90,7 +90,7 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal C64Machine Machine => _machine;
+    internal new C64Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets the kernal's revision, 1-3, for the Machine view.
@@ -108,31 +108,31 @@ internal sealed partial class C64DebugTarget
     internal string? CartridgeName { get; set; }
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
+    public override string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public ICharacterSet? CharacterSet => _characters;
+    public override ICharacterSet? CharacterSet => _characters;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -144,7 +144,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -152,7 +152,7 @@ internal sealed partial class C64DebugTarget
     ///   Bad lines and sprite DMA can stretch one instruction past the debugger's cycle budget.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => _machine.Processor.IsHeld;
+    public override bool IsHeld => _machine.Processor.IsHeld;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -160,7 +160,7 @@ internal sealed partial class C64DebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -170,7 +170,7 @@ internal sealed partial class C64DebugTarget
     ///   Fast. A busy 1541 runs it unthrottled too, at the default Fast disk speed, as other machines' disks do.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => false;
+    public override bool Accelerated => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -179,34 +179,34 @@ internal sealed partial class C64DebugTarget
     ///   traditionally goes (<c>SYS 49152</c>).
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0xC000;
+    public override int DefaultLoadAddress => 0xC000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => C64MemoryArea.Ram;
+    public override Enum ProgramArea => C64MemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "C64";
+    public override string ContractModel => "C64";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public IReadOnlyList<DebugMemoryBank> Banks { get; }
+    public override IReadOnlyList<DebugMemoryBank> Banks { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<DebugChip> Chips { get; }
+    public override IReadOnlyList<DebugChip> Chips { get; }
 
     /// <inheritdoc/>
-    public Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
+    public override Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -214,7 +214,7 @@ internal sealed partial class C64DebugTarget
     ///   Each part of the map is named by what the PLA maps there now, as the 6510's port and a cartridge choose.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugRegion> Regions =>
+    public override IReadOnlyList<DebugRegion> Regions =>
     [
         new("Zero page", 0x0000, 0x100, "ram"),
         new("Stack", 0x0100, 0x100, "ram"),
@@ -234,12 +234,12 @@ internal sealed partial class C64DebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode
             ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3)
             : null;
@@ -251,7 +251,7 @@ internal sealed partial class C64DebugTarget
     ///   RESTORE take.
     ///  </para>
     /// </remarks>
-    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -261,7 +261,7 @@ internal sealed partial class C64DebugTarget
     ///   cartridge is the program being debugged, not ROM to step over.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address) =>
+    public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is C64MemoryArea.Basic or C64MemoryArea.Kernal || InChrget((ushort)address);
 
     /// <inheritdoc/>
@@ -271,7 +271,7 @@ internal sealed partial class C64DebugTarget
     ///   at <c>$00</c> and <c>$01</c>.
     ///  </para>
     /// </remarks>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 2 or > ushort.MaxValue || address + bytes.Length > 0x10000)
         {
@@ -296,7 +296,7 @@ internal sealed partial class C64DebugTarget
     ///   PLA maps the kernal.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
@@ -393,20 +393,20 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject DisplayState(bool running) => new JsonObject
     {
         ["machine"] = DebugMachines.C64,
         ["standard"] = VideoStandardId(_machine.Model),
         ["columns"] = 40,
         ["rows"] = TextRows().ToJsonArray(),
         ["cycles"] = CycleCount,
-        ["video"] = VideoState(),
+        ["video"] = VideoObject(),
         ["sound"] = SoundMode,
         ["joysticks"] = JoystickState(),
         ["media"] = MediaState(),
@@ -416,17 +416,17 @@ internal sealed partial class C64DebugTarget
     };
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Vic.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -434,10 +434,10 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         bool pal = _machine.Model == VicIIModel.Mos6569;
         return
@@ -663,7 +663,7 @@ internal sealed partial class C64DebugTarget
         _held = 0;
     }
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Vic.Width,
         ["height"] = _machine.Vic.Height,
@@ -675,7 +675,7 @@ internal sealed partial class C64DebugTarget
     {
         _machine.Vic.Render(_pixels, scanned);
         DebugScreens.Show(_pixels, _screen);
-        JsonObject frame = VideoState();
+        JsonObject frame = VideoObject();
         frame["pixels"] = Convert.ToBase64String(_pixels);
         return frame;
     }

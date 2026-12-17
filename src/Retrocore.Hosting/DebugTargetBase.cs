@@ -38,20 +38,16 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   This target's CPU, then its <see cref="Coprocessor"/> while it has one.
+    ///   This target's CPU alone; a machine with another processor overrides it.
     ///  </para>
     /// </remarks>
-    public virtual IReadOnlyList<IDebugProcessor> Processors =>
-        Coprocessor is { } coprocessor ? [this, coprocessor] : [this];
-
-    /// <inheritdoc/>
-    public virtual IDebugTarget? Coprocessor => null;
+    public virtual IReadOnlyList<IDebugProcessor> Processors => [this];
 
     /// <inheritdoc/>
     public virtual IDebugTarget Machine => this;
 
     /// <inheritdoc/>
-    public virtual bool CoprocessorActive => false;
+    public virtual IDebugProcessor ActiveProcessor => this;
 
     /// <inheritdoc/>
     public abstract string Cpu { get; }

@@ -454,7 +454,7 @@ internal sealed partial class DebugSession
 
                 // The Z80's unfinished instruction, or the one it waits at, counts what it runs from here on.
                 if (_z80Tail is { } tail) { _z80TailMark = tail.Card.DrainedAt ?? tail.TStates; }
-                if (_target?.Coprocessor is SoftCardDebugTarget cleared)
+                if (SecondProcessor is SoftCardDebugTarget cleared)
                 {
                     _z80Cleared = cleared;
                     _z80ClearedAt = cleared.TStates;
@@ -1307,7 +1307,7 @@ internal sealed partial class DebugSession
             // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
-                && Target.Coprocessor is SoftCardDebugTarget softCard
+                && SecondProcessor is SoftCardDebugTarget softCard
                 && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Cpu, softCard.Cpu))
             {
                 z80 = softCard;
@@ -1322,7 +1322,7 @@ internal sealed partial class DebugSession
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
                 args.String("linkerConfiguration"),
-                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
+                supportedCpus: [.. Target.Processors.Select(processor => processor.Cpu)]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
@@ -2494,7 +2494,7 @@ internal sealed partial class DebugSession
         }
 
         _z80TailMark = now;
-        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(_target?.Coprocessor, z80))
+        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(SecondProcessor, z80))
         {
             _z80Tail = null;
             _z80TailLine = null;

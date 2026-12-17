@@ -22,11 +22,9 @@ internal sealed partial class DebugSession
     private int _stoppedThread = 1;
 
     /// <summary>
-    ///  Gets the view of the CPU that has the bus: the coprocessor's while it has it, else the machine's.
+    ///  Gets the view of the processor that has the bus: the SoftCard Z80's while it has it, else the machine's CPU.
     /// </summary>
-    private IDebugTarget Cpu => _target is { CoprocessorActive: true, Coprocessor: { } coprocessor }
-        ? coprocessor
-        : Target;
+    private IDebugTarget Cpu => _target?.ActiveProcessor is IDebugTarget active ? active : Target;
 
     // Whether a view is the machine's own CPU rather than a coprocessor.
     private bool IsMachineCpu(IDebugTarget view) => ReferenceEquals(view, _target);

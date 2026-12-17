@@ -136,7 +136,8 @@ public class SuspendedFrameTests
             object session = Field(client, "_session");
             IDebugTarget machineTarget = (IDebugTarget)Field(session, "_target");
             IDebugTarget target = softCard
-                ? machineTarget.Coprocessor ?? throw new AssertFailedException("No SoftCard.")
+                ? machineTarget.Processors.ElementAtOrDefault(1) as IDebugTarget
+                    ?? throw new AssertFailedException("No SoftCard.")
                 : machineTarget;
 
             target.StackPointer.Should().Be(called);

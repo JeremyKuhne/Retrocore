@@ -29,21 +29,16 @@ internal interface IDebugTarget : IDebugProcessor
     IReadOnlyList<IDebugProcessor> Processors { get; }
 
     /// <summary>
-    ///  Gets a second CPU's view of the machine, such as the Z80 SoftCard's, shown as its own thread; null when the
-    ///  machine has none. It shares the machine and memory, and runs only while it has the bus.
-    /// </summary>
-    IDebugTarget? Coprocessor { get; }
-
-    /// <summary>
-    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for a
-    ///  coprocessor's, such as the SoftCard's Z80, whose is the machine it sits in.
+    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
+    ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>
     IDebugTarget Machine { get; }
 
     /// <summary>
-    ///  Gets whether <see cref="Coprocessor"/> has the bus now, so its instructions are the ones running.
+    ///  Gets the processor in <see cref="Processors"/> that has the bus now, so its instructions are the ones running:
+    ///  the machine's CPU, or another, such as the SoftCard's Z80, while it holds the bus.
     /// </summary>
-    bool CoprocessorActive { get; }
+    IDebugProcessor ActiveProcessor { get; }
 
     /// <summary>
     ///  Gets the cycles run since power-up.

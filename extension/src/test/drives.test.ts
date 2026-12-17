@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
-    conflictQuestion, contextWords, form, hasTapeKeys, iconName, iconNames, iconSvg, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion,
+    conflictQuestion, contextWords, destinationAction, destinationRequest, form, hasTapeKeys, iconName, iconNames, iconSvg, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion,
     savedMessage, summary, tooltipLines, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
@@ -15,6 +15,22 @@ import {
 const image = path.resolve(path.sep, "disks", "work.woz");
 
 const revision =(written: string, sha256 = "a"): { length: number; written: string; sha256: string } => ({ length: 143360, written, sha256 });
+
+test("a recording destination's Save As keeps record rather than saving a disk", () => {
+    assert.equal(destinationAction("record"), "record");
+    assert.equal(destinationAction("save"), "save");
+    assert.equal(destinationAction(undefined), "save");
+    const original = { id: "cassette", action: "record", path: "old.cas", discard: true, overwrite: { sha256: "old" } };
+    assert.deepEqual(destinationRequest(original, "cassette", "record", "new.cas", "new", 3), {
+        id: "cassette", action: "record", path: "new.cas", discard: true, generation: 3, overwrite: { sha256: "new" }
+    });
+    assert.deepEqual(destinationRequest(original, "cassette", "record", "new.cas", undefined), {
+        id: "cassette", action: "record", path: "new.cas", discard: true
+    });
+    assert.deepEqual(destinationRequest(original, "disk1", "save", "new.dsk", undefined, 4), {
+        id: "disk1", action: "save", path: "new.dsk", generation: 4
+    });
+});
 
 // A Disk II drive with work.woz in it, changed or not, and its image as the host found it.
 function drive(changed: boolean, source: Partial<MediaSource> = {}, writeProtected = false): Device {

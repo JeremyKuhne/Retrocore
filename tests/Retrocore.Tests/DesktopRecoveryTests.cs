@@ -547,6 +547,90 @@ public sealed class DesktopRecoveryTests
         journal.Release();
     }
 
+    /// <summary>
+    ///  The shared shutdown reports a history write failure separately from a successful journal close.
+    /// </summary>
+    [TestMethod]
+    public void ShutdownReportsAHistoryFailureSeparately()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
+        MediaHistory store = new(Path.Join(s_root, $"history-failure-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ => throw new IOException("history unavailable"),
+        };
+
+        using HistoryKeeper keeper = new(id, "Apple IIe", store);
+        using JournalCheckpoints checkpoints = new(journal, take => take([], arg2: false), _ => { }, keeper);
+        WozDisk disk = DiskIIImage.Load(new byte[35 * 16 * 256], "dsk").Disk;
+        keeper.Saved(OutputDevice.Printer("printer", "test"), disk, "disk", disk.Snapshot(), source: null);
+        keeper.Flush();
+        checkpoints.FinishHistory(TimeSpan.FromSeconds(1)).Should().Contain("media history").And.Contain("history unavailable");
+        checkpoints.HistoryFailure.Should().Be(checkpoints.FinishHistory());
+        journal.Failure.Should().BeNull("the journal is independent of the history failure");
+        journal.Release();
+    }
+
+    /// <summary>
+    ///  A history writer still held at shutdown is reported as a timeout rather than a journal failure.
+    /// </summary>
+    [TestMethod]
+    public void ShutdownReportsAHistoryTimeout()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"history-timeout-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("history barrier timed out"); }
+            },
+        };
+
+        using HistoryKeeper keeper = new(id, "Apple IIe", store);
+        using JournalCheckpoints checkpoints = new(journal, take => take([], arg2: false), _ => { }, keeper);
+        WozDisk disk = DiskIIImage.Load(new byte[35 * 16 * 256], "dsk").Disk;
+        keeper.Saved(OutputDevice.Printer("printer", "test"), disk, "disk", disk.Snapshot(), source: null);
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            checkpoints.FinishHistory(TimeSpan.Zero).Should().Contain("did not finish writing");
+            journal.Failure.Should().BeNull();
+        }
+        finally
+        {
+            release.Set();
+            keeper.Flush();
+            journal.Release();
+        }
+    }
+
+    /// <summary>
+    ///  Desktop queues a history shutdown failure separately from its successful journal close.
+    /// </summary>
+    [TestMethod]
+    public void DesktopQueuesAHistoryShutdownFailureSeparately()
+    {
+        string woz = Woz("history-shutdown.woz");
+        string id = $"test-{Guid.NewGuid():N}";
+        JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
+        configuration["diskImage"] = woz;
+        MediaHistory store = new(Path.Join(s_root, $"desktop-history-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ => throw new IOException("desktop history unavailable"),
+        };
+
+        using MachineHost host = new(configuration, recoveryId: id, historyFactory: journal => new(journal.Id, journal.Name, store));
+        host.SoundOn = false;
+        host.Start();
+        host.CloseJournal().Should().BeNull("the journal itself closed successfully");
+        host.TakeJournalNotes().Should().Contain(note => note.Contains("media history", StringComparison.Ordinal)
+            && note.Contains("desktop history unavailable", StringComparison.Ordinal));
+    }
+
     // A folder in place of a file the journal writes, so writing it fails as a file system refusing it would; the
     // test deletes it to let the journal write again.
     private static string Block(DesktopUser settings, string file)

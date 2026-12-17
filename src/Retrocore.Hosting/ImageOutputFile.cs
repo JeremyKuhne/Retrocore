@@ -15,6 +15,7 @@ internal sealed class ImageOutputFile : Stream
     private readonly FileStream _lock;
     private readonly FileRevision? _original;
     private readonly string? _backup;
+    private readonly FileAttributes? _attributes;
     private bool _committed;
     private bool _kept;
     private bool _disposed;
@@ -27,13 +28,15 @@ internal sealed class ImageOutputFile : Stream
     /// <param name="held">The host lock to hold until detachment.</param>
     /// <param name="original">The revision it may replace, or null for a new file.</param>
     /// <param name="backup">Where that revision was kept, or null.</param>
-    internal ImageOutputFile(string path, FileStream file, FileStream held, FileRevision? original, string? backup)
+    /// <param name="attributes">The original attributes when the file was made writable, or null.</param>
+    internal ImageOutputFile(string path, FileStream file, FileStream held, FileRevision? original, string? backup, FileAttributes? attributes)
     {
         _path = path;
         _file = file;
         _lock = held;
         _original = original;
         _backup = backup;
+        _attributes = attributes;
     }
 
     /// <inheritdoc/>
@@ -68,17 +71,24 @@ internal sealed class ImageOutputFile : Stream
     internal void Keep() => _kept = true;
 
     /// <summary>
-    ///  Restores the authorized revision if a replacement failed before the device took the stream.
+    ///  Restores the authorized revision and attributes if a replacement failed before the device took the stream.
     /// </summary>
     internal void Abort()
     {
-        if (!_committed || _original is null || _backup is null) { return; }
-        using FileStream backup = new(_backup, FileMode.Open, FileAccess.Read, FileShare.Read);
-        _file.Position = 0;
-        backup.CopyTo(_file);
-        _file.SetLength(_original.Length);
-        _file.Flush(flushToDisk: true);
-        _committed = false;
+        try
+        {
+            if (!_committed || _original is null || _backup is null) { return; }
+            using FileStream backup = new(_backup, FileMode.Open, FileAccess.Read, FileShare.Read);
+            _file.Position = 0;
+            backup.CopyTo(_file);
+            _file.SetLength(_original.Length);
+            _file.Flush(flushToDisk: true);
+            _committed = false;
+        }
+        finally
+        {
+            RestoreAttributes();
+        }
     }
 
     /// <inheritdoc/>
@@ -108,10 +118,16 @@ internal sealed class ImageOutputFile : Stream
         {
             _file.Dispose();
             if (!_kept && _original is null) { File.Delete(_path); }
+            if (!_kept) { RestoreAttributes(); }
         }
         finally
         {
             _lock.Dispose();
         }
+    }
+
+    private void RestoreAttributes()
+    {
+        if (_attributes is { } attributes && File.Exists(_path)) { File.SetAttributes(_path, attributes); }
     }
 }

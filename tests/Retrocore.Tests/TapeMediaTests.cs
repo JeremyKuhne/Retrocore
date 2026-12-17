@@ -62,7 +62,9 @@ public sealed class TapeMediaTests
         Trs80DebugTarget target = Trs80();
         Trs80CassetteDrive drive = target.Machine.Cassette;
         Type(target.Machine, "10 PRINT \"KEPT\";6*7\r");
-        Act(target, drive, "record", At(cas)).Should().BeNull("there is no tape in the recorder");
+        JsonObject? recorded = Act(target, drive, "record", At(cas));
+        recorded.Should().NotBeNull("the host acted on the empty recorder");
+        recorded?.Count.Should().Be(0);
         File.ReadAllBytes(cas).Should().BeEmpty("the recording's file is written blank as it starts");
         (drive.Media?.Changed).Should().BeFalse("nothing is recorded yet");
 
@@ -321,6 +323,87 @@ public sealed class TapeMediaTests
         File.ReadAllBytes(next).Should().BeEmpty();
         File.ReadAllText(LocalData.BackupFor(next)).Should().Be("second");
         MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(tape);
+    }
+
+    /// <summary>
+    ///  A destination that changes after preflight is a structured answer for an empty or clean recorder, without
+    ///  changing its mounted tape or its existing Undo.
+    /// </summary>
+    /// <param name="mounted">Whether a clean tape is mounted.</param>
+    /// <param name="outcome">The late destination failure.</param>
+    [TestMethod]
+    [DataRow(false, "conflict")]
+    [DataRow(true, "conflict")]
+    [DataRow(false, "readOnly")]
+    [DataRow(true, "readOnly")]
+    public void TapeDestinationRacesAreAnswersForEmptyAndCleanDecks(bool mounted, string outcome)
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string old = Path.Join(s_root, $"undo-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(old));
+        Send(target, "OLD");
+        JsonObject discard = Speaking();
+        discard["discard"] = true;
+        Act(target, drive, "eject", discard);
+        string undo = MediaActions.Undoable(drive)?.Id ?? throw new InvalidOperationException("No Undo.");
+
+        AltairTape? tape = null;
+        if (mounted)
+        {
+            tape = new();
+            drive.Play(tape, "clean");
+        }
+
+        string path = Path.Join(s_root, $"race-{Guid.NewGuid():N}.tap");
+        int calls = 0;
+        JsonObject? answer = MediaActions.Device(drive, "record", To(path), (_, _) =>
+        {
+            calls++;
+            File.WriteAllText(path, "outside");
+            JsonObject args = To(path);
+            if (outcome == "readOnly")
+            {
+                File.SetAttributes(path, FileAttributes.ReadOnly);
+                args["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 };
+            }
+
+            try
+            {
+                target.DeviceAction(drive, "record", args);
+            }
+            finally
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+            }
+        });
+
+        calls.Should().Be(1);
+        answer?.String("outcome").Should().Be(outcome);
+        answer?.String("action").Should().Be("record");
+        answer?.String("path").Should().Be(path);
+        drive.Tape.Should().BeSameAs(tape);
+        MediaActions.Undoable(drive)?.Id.Should().Be(undo);
+        File.SetAttributes(path, FileAttributes.Normal);
+    }
+
+    /// <summary>
+    ///  The legacy media request still returns the machine's media state after an empty recorder was handled by the host.
+    /// </summary>
+    [TestMethod]
+    public void LegacyMediaReturnsItsStateAfterAnEmptyRecord()
+    {
+        string path = Path.Join(s_root, $"legacy-{Guid.NewGuid():N}.tap");
+        AltairDebugTarget target = Altair();
+        JsonObject answer = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "cassette",
+            ["action"] = "record",
+            ["path"] = path,
+        });
+
+        answer.Object("cassette")?.String("path").Should().Be(path);
+        File.ReadAllBytes(path).Should().BeEmpty();
     }
 
     /// <summary>

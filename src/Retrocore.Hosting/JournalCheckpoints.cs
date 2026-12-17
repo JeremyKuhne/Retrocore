@@ -36,6 +36,7 @@ internal sealed class JournalCheckpoints : DisposableBase
     // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it.
     private int _wanted;
     private volatile bool _disposed;
+    private bool _historyFinished;
 
     /// <summary>
     ///  Starts checkpointing a machine into its journal.
@@ -46,10 +47,11 @@ internal sealed class JournalCheckpoints : DisposableBase
     ///  Called after each commit, whether or not it went through, off the machine's thread: the host tells its client
     ///  how its drives are kept, and says when the journal cannot be written (<see cref="RecoveryJournal.Failure"/>).
     /// </param>
-    internal JournalCheckpoints(RecoveryJournal journal, CheckpointLook underMachine, Action<RecoveryJournal> kept)
+    /// <param name="history">The history keeper, or null for the journal's own.</param>
+    internal JournalCheckpoints(RecoveryJournal journal, CheckpointLook underMachine, Action<RecoveryJournal> kept, HistoryKeeper? history = null)
     {
         Journal = journal;
-        History = new(journal.Id, journal.Name);
+        History = history ?? new(journal.Id, journal.Name);
         _underMachine = underMachine;
         _kept = kept;
         _timer = new(_ => Checkpoint(), state: null, IntervalMilliseconds, IntervalMilliseconds);
@@ -78,6 +80,11 @@ internal sealed class JournalCheckpoints : DisposableBase
     ///  Gets what keeps the machine's media history, from the same looks at the machine as its checkpoints.
     /// </summary>
     internal HistoryKeeper History { get; }
+
+    /// <summary>
+    ///  Gets why the history could not finish as the machine stopped, separately from the journal's failure.
+    /// </summary>
+    internal string? HistoryFailure { get; private set; }
 
     /// <summary>
     ///  Takes the last checkpoint's disks, under the machine's lock, as the machine stops: every changed disk whole, as
@@ -176,8 +183,25 @@ internal sealed class JournalCheckpoints : DisposableBase
         }
         finally
         {
-            History.Finish(FinishTimeout);
+            FinishHistory();
         }
+    }
+
+    /// <summary>
+    ///  Waits for the history's last writes and remembers any failure or timeout for the host to tell separately.
+    /// </summary>
+    /// <param name="timeout">How long to wait, or null for the normal stop timeout.</param>
+    /// <returns>The history failure, or null when it finished.</returns>
+    internal string? FinishHistory(TimeSpan? timeout = null)
+    {
+        if (_historyFinished) { return HistoryFailure; }
+        _historyFinished = true;
+        if (History.Finish(timeout ?? FinishTimeout)) { return null; }
+        HistoryFailure = History.Failure is { } failure
+            ? $"The media history could not be written as the machine stopped: {failure}"
+            : "The media history did not finish writing before the machine stopped.";
+
+        return HistoryFailure;
     }
 
     /// <summary>

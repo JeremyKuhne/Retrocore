@@ -73,6 +73,7 @@ internal sealed class MachineHost : DisposableBase
     private RecoveryJournal? _journal;
     private readonly string? _name;
     private readonly string? _machineFile;
+    private readonly Func<RecoveryJournal, HistoryKeeper>? _historyFactory;
     private JournalCheckpoints? _checkpoints;
 
     // The machine's recovery id, which names the history of a disk its launch built.
@@ -109,11 +110,19 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null, string? machineFile = null)
+    /// <param name="historyFactory">The history keeper a test gives the journal, or null for the host's own.</param>
+    internal MachineHost(
+        JsonObject configuration,
+        JsonObject? saved = null,
+        string? recoveryId = null,
+        string? name = null,
+        string? machineFile = null,
+        Func<RecoveryJournal, HistoryKeeper>? historyFactory = null)
     {
         Configuration = configuration;
         _name = name;
         _machineFile = machineFile;
+        _historyFactory = historyFactory;
         List<string> problems = [];
         JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
         if (recoveryId is not null)
@@ -419,7 +428,7 @@ internal sealed class MachineHost : DisposableBase
             try
             {
                 journal.Claim(_name, _machineFile);
-                _checkpoints = new(journal, UnderMachine, Kept);
+                _checkpoints = new(journal, UnderMachine, Kept, _historyFactory?.Invoke(journal));
                 using (Gate()) { _checkpoints.History.Look(_target.Devices); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -810,7 +819,7 @@ internal sealed class MachineHost : DisposableBase
         finally
         {
             // The versions the run took are written before the next machine takes the history.
-            checkpoints.History.Finish(JournalCheckpoints.FinishTimeout);
+            if (checkpoints.FinishHistory() is { } historyFailure) { _journalNotes.Enqueue(historyFailure); }
         }
     }
 

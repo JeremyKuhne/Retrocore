@@ -1082,7 +1082,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return replace == "Save As..." && await SaveAsNew(device, generation, args);
+                    return replace == "Save As..." && await SaveAsNew(device, generation, args, DestinationAction(answer, args));
                 case "losses":
                     string losses = string.Join(" ", (answer["losses"]?.AsArray() ?? []).Select(loss => loss?.GetValue<string>()));
                     string? accept = await _window.Ask(
@@ -1108,7 +1108,9 @@ internal sealed partial class MachinePane : ScrollViewer
                         _ => $"The image of the {medium} in {name} cannot be written.",
                     };
 
-                    return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null && await SaveAsNew(device, generation, args);
+                    return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null
+                        && await SaveAsNew(device, generation, args, DestinationAction(answer, args));
+
                 default:
                     return true;
             }
@@ -1134,9 +1136,18 @@ internal sealed partial class MachinePane : ScrollViewer
     // Save As for a device by its id, as the answers offer it.
     // It carries the mount the answer was about, so a disk that went in since is not the one saved, or the disk the
     // machine ejected that the save was for.
-    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args) =>
+    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args, string action = "save") =>
         _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
-            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>());
+            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), action, args);
+
+    /// <summary>
+    ///  Gets the action a destination conflict's Save As must keep.
+    /// </summary>
+    /// <param name="answer">The media answer.</param>
+    /// <param name="args">The original request.</param>
+    /// <returns><c>record</c> for a recording destination, else <c>save</c>.</returns>
+    internal static string DestinationAction(JsonObject? answer, JsonObject args) =>
+        (answer?.String("action") ?? args.String("action")) == "record" ? "record" : "save";
 
     private async Task SwitchMachine()
     {
@@ -1428,29 +1439,43 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Saves a disk to an image the person picks; says whether it was saved.
-    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
+    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null, string action = "save", JsonObject? original = null)
     {
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
-        string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
-        if (label is null) { return false; }
+        string? label = action == "record" && original?.String("path") is { } asked
+            ? asked
+            : ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
+
+        if (label is null && action != "record") { return false; }
+        label ??= device.Info.Name;
         // A machine file's Save As starts in its Disks or Tapes folder, else beside the image.
-        string? own = OwnFolder(device);
+        bool output = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
+        string? own = action == "record" && output ? null : OwnFolder(device);
         string? beside = Path.GetDirectoryName(label) is { Length: > 0 } directory ? directory : null;
         IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = $"Save the {Medium(device)} in {device.Info.Name} as",
-            SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
+            Title = action == "record"
+                ? output ? $"Send what {device.Info.Name} gets to" : $"Record from {device.Info.Name} to"
+                : $"Save the {Medium(device)} in {device.Info.Name} as",
+            SuggestedFileName = SuggestedName(label, action == "record" ? RecordFormats(device) : device.Info.SaveFormats),
             SuggestedStartLocation = start,
-            FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
+            FileTypeChoices = action == "record"
+                ? Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device))
+                : Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
         }), made: own is not null, otherwise: beside);
 
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 
         // The person chose the file as it is now, so the save may replace that and nothing that comes after it.
-        JsonObject args = new() { ["path"] = path };
+        JsonObject args = action == "record" && original is not null ? (JsonObject)original.DeepClone() : [];
+        args.Remove("overwrite");
+        args["path"] = path;
         if (ejected is null)
         {
-            args["generation"] = generation ?? device.Generation;
+            if (generation is not null || device.Media is not null)
+            {
+                args["generation"] = generation ?? device.Generation;
+            }
         }
         else
         {
@@ -1460,7 +1485,7 @@ internal sealed partial class MachinePane : ScrollViewer
         FileRevision? chosen = null;
         Try(() => chosen = FileRevision.Read(path));
         if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
-        return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args);
+        return await Send(saveArgs => _session.Device(device.Id, action, saveArgs), args);
     }
 
     private static List<FilePickerFileType> Filters(string name, IReadOnlyList<string> formats) =>

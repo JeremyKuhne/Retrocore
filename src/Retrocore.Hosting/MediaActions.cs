@@ -236,13 +236,32 @@ internal static partial class MediaActions
                 $"Another {Medium(device)} went in {device.Info.Name} since you were asked about it, so nothing was done.");
         }
 
+        // RECORD to a file replaces the tape, except on the in-place Datasettes; deck keys with no path still go to
+        // the machine.
         if (action == "record"
             && device.Kind == DeviceKind.TapeDrive
             && RecordsANewTape(device)
-            && args.String("path") is { } destination
-            && RecordingDestination(device, destination, args) is { } refused)
+            && args.String("path") is { } destination)
         {
-            return refused;
+            if (RecordingDestination(device, destination, args) is { } refused) { return refused; }
+            if (device.Media is not null && Detach([device], args, "record a new tape") is { } waiting)
+            {
+                return waiting;
+            }
+
+            if (machine is null) { return null; }
+            try
+            {
+                if (Discard(device, action, args, machine) is { } discarded) { return discarded; }
+                machine(action, args);
+                // An empty answer says the host already acted, so callers do not invoke the machine twice.
+                return [];
+            }
+            catch (TapeDestinationException exception)
+            {
+                if (DestinationAnswer(device, exception.Path, exception.Written, args) is { } answer) { return answer; }
+                throw;
+            }
         }
 
         if (args.String("ejected") is { } ejected)
@@ -269,34 +288,14 @@ internal static partial class MediaActions
                 return differences;
             case "eject":
             case "insert" when device.Media is not null:
-
-            // RECORD to a file puts a new tape in, so the one there leaves: the BBC's and the Atari's, and every
-            // recorder without keys, the TRS-80's, the Color Computer's, the Apple-1's, the Altair's and the Model
-            // 100's. The PET's, and the BBC's and Atari's with no file, record onto the tape in place, when it is not
-            // write-protected.
-            case "record" when device.Media is not null && args.String("path") is not null && RecordsANewTape(device):
                 string what = action switch
                 {
                     "eject" => "eject it",
-                    "record" => "record a new tape",
                     _ => $"insert another {Medium(device)}"
                 };
 
                 JsonObject? held = Detach([device], args, what);
-                try
-                {
-                    return held ?? Discard(device, action, args, machine);
-                }
-                catch (TapeDestinationException exception) when (action == "record")
-                {
-                    if (DestinationAnswer(device, exception.Path, exception.Written, args) is { } answer)
-                    {
-                        return answer;
-                    }
-
-                    throw;
-                }
-
+                return held ?? Discard(device, action, args, machine);
             default:
                 return null;
         }

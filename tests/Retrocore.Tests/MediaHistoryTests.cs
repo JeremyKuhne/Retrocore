@@ -407,6 +407,12 @@ public sealed class MediaHistoryTests
         MediaActions.HistoryState(drive)?.String("failure").Should().Be("history unavailable");
         MediaActions.History(drive, []).String("failure").Should().Be("history unavailable");
         MediaActions.HistoryRequest([drive], []).String("failure").Should().Be("history unavailable");
+        string inserted = store.Versions(history)[0].Id;
+        MediaActions.History(drive, new JsonObject
+        {
+            ["compare"] = new JsonObject { ["version"] = inserted, ["with"] = "disk" }
+        }).String("failure").Should().Be("history unavailable");
+
         store.Versions(history).Should().ContainSingle();
 
         keeper.Look([other]);
@@ -492,6 +498,9 @@ public sealed class MediaHistoryTests
         string? failing = null;
         using ManualResetEventSlim entered = new();
         using ManualResetEventSlim release = new();
+        using ManualResetEventSlim retryEntered = new();
+        using ManualResetEventSlim retryRelease = new();
+        int publishes = 0;
         MediaHistory store = new(Path.Join(s_root, $"ordered-{Guid.NewGuid():N}"))
         {
             ChunkStaged = temporary =>
@@ -504,7 +513,20 @@ public sealed class MediaHistoryTests
                 entered.Set();
                 if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("history barrier timed out"); }
                 throw new IOException("history unavailable");
-            }
+            },
+            BeforePublish = (_, why) =>
+            {
+                if (why != "checkpoint" || Interlocked.Increment(ref publishes) != 2)
+                {
+                    return;
+                }
+
+                retryEntered.Set();
+                if (!retryRelease.Wait(TimeSpan.FromSeconds(15)))
+                {
+                    throw new IOException("history retry barrier timed out");
+                }
+            },
         };
 
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
@@ -529,16 +551,155 @@ public sealed class MediaHistoryTests
 
             failing = null;
             keeper.Retry().Should().Be(1);
+            retryEntered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            Write(drive, block: 2, 0x44);
+            byte[] newest = medium.Snapshot().Image.ToArray();
+            keeper.Look([drive], why: "checkpoint");
+            retryRelease.Set();
             keeper.Flush();
             List<HistoryVersion> versions = store.Versions(history);
-            versions.Select(version => version.Why).Should().Equal("checkpoint", "checkpoint", "inserted");
-            store.Read(versions[0]).Image.ToArray().Should().Equal(newer);
-            store.Read(versions[1]).Image.ToArray().Should().Equal(older);
+            versions.Select(version => version.Why).Should().Equal("checkpoint", "checkpoint", "checkpoint", "inserted");
+            store.Read(versions[0]).Image.ToArray().Should().Equal(newest);
+            store.Read(versions[1]).Image.ToArray().Should().Equal(newer);
+            store.Read(versions[2]).Image.ToArray().Should().Equal(older);
+        }
+        finally
+        {
+            release.Set();
+            retryRelease.Set();
+        }
+    }
+
+    /// <summary>
+    ///  A clear coordinates with a writer publishing before or after it: neither a missing cleanup nor a late manifest
+    ///  can fail the keeper or repopulate the cleared history.
+    /// </summary>
+    /// <param name="afterPublish">Whether to pause after publishing rather than before it.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ClearRacesAPublishingHistoryWriter(bool afterPublish)
+    {
+        (Apple2Disk35Drive drive, _) = Drive("clear-race.po");
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        MediaHistory store = new(Path.Join(s_root, $"clear-race-{Guid.NewGuid():N}"))
+        {
+            BeforePublish = (_, why) =>
+            {
+                if (afterPublish || why != "checkpoint") { return; }
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("clear barrier timed out"); }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            Added = version =>
+            {
+                if (!afterPublish || version?.Why != "checkpoint") { return; }
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("clear barrier timed out"); }
+            },
+        };
+
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        Write(drive, block: 0, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            MediaActions.Device(drive, "clearHistory", Speaking())?.String("outcome").Should().Be("cleared");
         }
         finally
         {
             release.Set();
         }
+
+        keeper.Flush();
+        keeper.Failure.Should().BeNull("cleanup of a manifest the clear already removed is idempotent");
+        store.Versions(history).Should().BeEmpty("a late publication cannot repopulate a cleared history");
+    }
+
+    /// <summary>
+    ///  Save As starts a new history even while the old history has a failed snapshot; the new history publishes and
+    ///  its drive-scoped retry has nothing old to retry.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsPublishesANewHistoryWhileTheOldOneFails()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("save-as-retry.po");
+        Guid old = Guid.Empty;
+        bool failing = false;
+        MediaHistory store = new(Path.Join(s_root, $"save-as-retry-{Guid.NewGuid():N}"))
+        {
+            BeforePublish = (history, why) =>
+            {
+                if (failing && history == old && why == "checkpoint")
+                {
+                    throw new IOException("old history unavailable");
+                }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        old = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        Write(drive, block: 0, 0x42);
+        failing = true;
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Be("old history unavailable");
+
+        string copy = Path.Join(s_root, $"save-as-retry-{Guid.NewGuid():N}.po");
+        JsonObject save = Speaking();
+        save["path"] = copy;
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        keeper.Flush();
+
+        Guid newer = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        newer.Should().NotBe(old);
+        store.Versions(newer).Select(version => version.Why).Should().Equal("saved");
+        MediaActions.History(drive, []).Array("versions").Should().ContainSingle();
+        MediaActions.HistoryRequest([drive], new JsonObject { ["id"] = drive.Id, ["retry"] = true })
+            .Int("retrying").Should().Be(0, "retry is scoped to the drive's new history");
+
+        keeper.Failure.Should().Be("old history unavailable");
+    }
+
+    /// <summary>
+    ///  A retry that finds the manifest already published still completes its missing medium.json metadata.
+    /// </summary>
+    [TestMethod]
+    public void AMatchingManifestRetryRepairsMissingMetadata()
+    {
+        (Apple2Disk35Drive drive, string image) = Drive("metadata.po");
+        bool failing = true;
+        MediaHistory store = new(Path.Join(s_root, $"metadata-{Guid.NewGuid():N}"))
+        {
+            MetadataWriting = _ =>
+            {
+                if (failing) { throw new IOException("metadata unavailable"); }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        keeper.Failure.Should().Be("metadata unavailable");
+        store.Versions(history).Should().ContainSingle("the manifest was published before metadata failed");
+        store.Find(image).Should().BeNull();
+
+        failing = false;
+        keeper.Retry().Should().Be(1);
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        store.Find(image).Should().Be(history);
+        store.Versions(history).Should().ContainSingle("the matching manifest is not duplicated");
     }
 
     /// <summary>

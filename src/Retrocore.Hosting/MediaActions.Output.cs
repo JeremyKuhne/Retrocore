@@ -100,6 +100,7 @@ internal static partial class MediaActions
 
         DiskSource? source = (device as IMediumSlot)?.Medium is { } medium ? Source(medium) : null;
         JsonObject answer = Answer(device, written.Outcome, source);
+        answer["action"] = "record";
         answer["path"] = path;
         if (written.Outcome == "conflict")
         {

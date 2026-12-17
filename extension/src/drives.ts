@@ -111,6 +111,25 @@ export interface KeptDisk {
 /** What a disk changed against its image, by the image's unit, as retro/device's differences gives it. */
 export interface Differences { unit: "sector" | "block"; count: number; summary: string }
 
+/** The action a destination conflict's Save As must keep: recording is not a disk save. */
+export function destinationAction(action: unknown): "save" | "record" {
+    return action === "record" ? "record" : "save";
+}
+
+/** Builds a Save As request without changing a recording conflict into a disk save. */
+export function destinationRequest(original: Record<string, unknown> | undefined, id: string, action: "save" | "record",
+    path: string, chosen: string | undefined, generation?: number, ejected?: string): Record<string, unknown> {
+    const args: Record<string, unknown> = action === "record" && original !== undefined ? { ...original } : {};
+    delete args.overwrite;
+    args.id = id;
+    args.action = action;
+    args.path = path;
+    if (ejected !== undefined) args.ejected = ejected;
+    else if (generation !== undefined) args.generation = generation;
+    if (chosen !== undefined) args.overwrite = { sha256: chosen };
+    return args;
+}
+
 /** What a disk changed, as a person reads it: 14 sectors on tracks 17-18, or 3 blocks: 7-8, 200. */
 export function changeWords(differences: Differences | null | undefined): string | undefined {
     if (!differences || differences.count === 0) return undefined;

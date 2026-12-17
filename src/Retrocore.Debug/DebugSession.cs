@@ -895,6 +895,10 @@ internal sealed partial class DebugSession
             // The client hears that the session's disks were not kept, so its stop notice does not say they were.
             if (_target is not null) { Notify("retro/devices", DevicesBody()); }
         }
+        finally
+        {
+            if (checkpoints?.HistoryFailure is { } historyFailure) { Say(historyFailure); }
+        }
     }
 
     // Says something in the debug console.

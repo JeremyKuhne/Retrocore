@@ -116,6 +116,16 @@ internal sealed partial class MediaHistory
     internal Action<string>? ChunkStaged { get; init; }
 
     /// <summary>
+    ///  Gets or initializes what is called before a history's metadata is written; for tests that interrupt it.
+    /// </summary>
+    internal Action<Guid>? MetadataWriting { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes a test barrier before a version takes the store lock to publish.
+    /// </summary>
+    internal Action<Guid, string>? BeforePublish { get; init; }
+
+    /// <summary>
     ///  Gets the history's folder in local data.
     /// </summary>
     internal static string DefaultRoot => Path.Join(LocalData.Root, "History");
@@ -223,16 +233,17 @@ internal sealed partial class MediaHistory
         // lock; and what is taken, cannot be written or is left meanwhile is written again under the lock.
         HashSet<string> unsure = WriteChunks(chunks, image);
 
-        // The same snapshot again needs no version, unless it now matches an image the newest did not; a chunk of it found
-        // damaged was put right above, or is under the lock now.
+        // The same snapshot again needs no version, unless it now matches an image the newest did not; repair chunks
+        // and finish metadata here too, as a prior add may have published its manifest before metadata failed.
         if (same && (facts?.Image is null || facts.Image == newest?.Image))
         {
+            using FileStream repairing = TakeLock();
             if (unsure.Count != 0)
             {
-                using FileStream repairing = TakeLock();
                 WriteAgain(chunks, image, unsure);
             }
 
+            WriteMetadata(medium, facts?.Image);
             return null;
         }
 
@@ -271,6 +282,7 @@ internal sealed partial class MediaHistory
             Differences = differences,
         };
 
+        BeforePublish?.Invoke(medium, why);
         using FileStream held = TakeLock();
         WriteAgain(chunks, image, unsure);
 
@@ -278,15 +290,25 @@ internal sealed partial class MediaHistory
         Directory.CreateDirectory(folder);
         WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
         // The image a history follows is the one it last matched, and its medium.json's time when it last did.
-        JsonObject? described = ReadJson(MediumPath(medium));
-        if (described is null || facts?.Image is not null)
-        {
-            described ??= [];
-            if (facts?.Image is { } matched) { described["path"] = matched.Path; }
-            WriteAtomically(MediumPath(medium), Utf8(described));
-        }
+        WriteMetadata(medium, facts?.Image, refresh: true);
 
         return version;
+    }
+
+    private void WriteMetadata(Guid medium, (string Path, string Sha256)? image, bool refresh = false)
+    {
+        string file = MediumPath(medium);
+        JsonObject? described = ReadJson(file);
+        if (described is not null && (image is null || !refresh && Text(described, "path") == image.Value.Path))
+        {
+            return;
+        }
+
+        described ??= [];
+        if (image is { } matched) { described["path"] = matched.Path; }
+        MetadataWriting?.Invoke(medium);
+        Directory.CreateDirectory(MediumFolder(medium));
+        WriteAtomically(file, Utf8(described));
     }
 
     /// <summary>
@@ -498,6 +520,19 @@ internal sealed partial class MediaHistory
         }
 
         File.Delete(file);
+    }
+
+    /// <summary>
+    ///  Deletes a published version if it is still there, as cleanup after a concurrent clear may find it gone.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="id">The version's id.</param>
+    internal void DeleteIfPresent(Guid medium, string id)
+    {
+        if (!HistoryVersion.IsId(id)) { throw new ArgumentException($"{id} is not a version."); }
+        using FileStream held = TakeLock();
+        string file = Path.Join(MediumFolder(medium), id + Manifest);
+        if (File.Exists(file) && !Directory.Exists(file)) { File.Delete(file); }
     }
 
     /// <summary>

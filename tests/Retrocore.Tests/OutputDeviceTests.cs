@@ -277,6 +277,7 @@ public sealed class OutputDeviceTests
             JsonObject record = new() { ["path"] = path, ["supportsRetrocoreMedia"] = 1 };
             JsonObject conflict = MediaActions.Device(printer, "record", record) ?? throw new InvalidOperationException("No answer.");
             conflict.String("outcome").Should().Be("conflict");
+            conflict.String("action").Should().Be("record");
             conflict.String("path").Should().Be(path);
             conflict["baseline"].Should().BeNull();
             File.ReadAllText(path).Should().Be("an older listing");
@@ -422,6 +423,46 @@ public sealed class OutputDeviceTests
             Directory.Delete(backup);
             printer.Flush();
             ReadWhileOpen(old).Should().Be("A");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A failed replacement restores both the bytes and the read-only attribute of an authorized output destination.
+    /// </summary>
+    [TestMethod]
+    public void FailedOutputReplacementRestoresReadOnlyAttributes()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            printer.Attach(new FailingStream(), "old.txt", "TXT");
+            printer.Send((byte)'A');
+            string path = Path.Join(folder, "next.txt");
+            File.WriteAllText(path, "kept");
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            JsonObject args = new()
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+                ["makeWritable"] = true,
+            };
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
+                .Should().Throw<IOException>().WithMessage("*disk full*");
+
+            File.ReadAllText(path).Should().Be("kept");
+            File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly).Should().BeTrue();
+            printer.Media?.Label.Should().Be("old.txt");
+            printer.Held.ToArray().Should().Equal((byte)'A');
+            File.SetAttributes(path, FileAttributes.Normal);
         }
         finally
         {

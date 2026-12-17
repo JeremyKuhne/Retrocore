@@ -28,7 +28,7 @@ import {
     type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
-    changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
+    changeWords, conflictQuestion, contextWords, destinationAction, destinationRequest, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
     lockState, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
     tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
@@ -49,6 +49,7 @@ interface MediaAnswer {
     notes?: string[];
     backup?: string;
     reason?: "noImage" | "format" | "file" | "cache" | "library" | "access";
+    action?: "record";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -1183,7 +1184,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     }
                     if (choice === "Revert to Image") return revert(on, id, generation);
                     if (current.action === "saveVersion") return choice === "Save As..." && await saveVersionAs(on, id, String(current.version));
-                    return choice === "Save As..." && await saveAsNew(on, id, generation, current);
+                    return choice === "Save As..." && await saveAsNew(on, id, generation, current, undefined, destinationAction(body.action ?? current.action));
                 }
                 case "losses": {
                     // The format that holds it all, unless that is the one that cannot.
@@ -1208,7 +1209,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                         continue;
                     }
                     if (current.action === "saveVersion") return choice === "Save As..." && await saveVersionAs(on, id, String(current.version));
-                    return choice === "Save As..." && await saveAsNew(on, id, generation, current);
+                    return choice === "Save As..." && await saveAsNew(on, id, generation, current, undefined, destinationAction(body.action ?? current.action));
                 }
                 // A disk let go of, or replaced by Undo or Insert Again while changed, can be put back.
                 case "discarded":
@@ -1388,27 +1389,32 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // A format given, as a lossy save's offer of the format that holds it all, names the file with its extension.
     // A disk the machine ejected is saved as itself, named by its id among the drive's ejected disks.
     const saveAs = async (on: Target | undefined, device: Device, generation?: number, format?: string,
-        kept?: KeptDisk): Promise<boolean> => {
-        if (!device.media && kept === undefined) return false;
-        const own = kept?.label ?? device.media?.source?.path ?? device.media?.label ?? "";
+        kept?: KeptDisk, action: "save" | "record" = "save", original?: Record<string, unknown>): Promise<boolean> => {
+        if (!device.media && kept === undefined && action !== "record") return false;
+        const own = action === "record" && typeof original?.path === "string" ? original.path
+            : kept?.label ?? device.media?.source?.path ?? device.media?.label ?? "";
         // A machine file's Save As starts in its Disks or Tapes folder.
-        const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const output = isOutput(device);
+        const folder = action === "record" && output ? undefined : await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
+        const title = action === "record"
+            ? output ? `Send what ${device.name} gets to` : `Record from ${device.name} to`
+            : kept === undefined ? `Save the ${mediumOf(device)} in ${device.name} as` : `Save the disk ejected from ${device.name} as`;
+        const filters = action === "record"
+            ? output ? { [`${device.name} output`]: device.saveFormats ?? [] } : recordFilters(device)
+            : { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] };
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
-            title: kept === undefined ? `Save the ${mediumOf(device)} in ${device.name} as` : `Save the disk ejected from ${device.name} as`,
+            title,
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
-            filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
+            filters
         }), answer => answer?.fsPath);
         if (file === undefined || (on !== undefined && !on.still())) return false;
         const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
-        const args: Record<string, unknown> = kept !== undefined
-            ? { id: device.id, action: "save", path: file.fsPath, ejected: kept.id }
-            : { id: device.id, action: "save", path: file.fsPath, generation: generation ?? device.media?.generation };
-        const saving = chosen === undefined ? args : { ...args, overwrite: { sha256: chosen } };
+        const saving = destinationRequest(original, device.id, action, file.fsPath, chosen, generation ?? device.media?.generation, kept?.id);
         return on === undefined ? send("device", saving) : sendTo(on, "device", saving);
     };
     // An answer's Save As: for the disk the question was about, in its drive or ejected from it.
     const saveAsNew = async (on: Target, id: string, generation: number | undefined, args: Record<string, unknown>,
-        format?: string): Promise<boolean> => {
+        format?: string, action: "save" | "record" = destinationAction(args.action)): Promise<boolean> => {
         const device = on.still() ? on.devices().find(candidate => candidate.id === id) : undefined;
         const kept = typeof args.ejected === "string" ? device?.ejected?.find(candidate => candidate.id === args.ejected) : undefined;
         // An ejected disk no longer kept, put back or let go meanwhile, is not saved as the disk in the drive instead.
@@ -1416,7 +1422,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             void vscode.window.showWarningMessage("Retrocore: that ejected disk was put back or let go, so it was not saved.");
             return false;
         }
-        return device !== undefined && await saveAs(on, device, generation, format, kept);
+        return device !== undefined && await saveAs(on, device, generation, format, kept, action, args);
     };
     // The media history's settings, as the launch and each history request carry them.
     const historySettings = (): { enabled: boolean; size: number } => {

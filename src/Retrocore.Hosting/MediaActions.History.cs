@@ -130,8 +130,7 @@ internal static partial class MediaActions
         JsonObject answer = [];
         if (args.Bool("clearAll") == true)
         {
-            answer["cleared"] = store.Clear(medium: null);
-            ForgetHistory(devices);
+            answer["cleared"] = ClearHistory(devices, store, history: null);
         }
 
         if (args.Bool("retry") == true)
@@ -175,7 +174,12 @@ internal static partial class MediaActions
         Guid history = HistoryId(disk, device, MachineIdOf(device));
         HistoryKeeper? keeper = KeeperOf(device);
         MediaHistory store = keeper?.Store ?? new();
-        if (args.Object("compare") is { } compare) { return Compare(device, disk, history, store, compare); }
+        if (args.Object("compare") is { } compare)
+        {
+            JsonObject comparison = Compare(device, disk, history, store, compare);
+            if (keeper?.FailureOf(history) is { } comparisonFailure) { comparison["failure"] = comparisonFailure; }
+            return comparison;
+        }
 
         List<string> unreadable = [];
         List<(string Id, string Reason)> damaged = [];
@@ -251,8 +255,14 @@ internal static partial class MediaActions
                     store.Describe(history, Source(disk)?.Path, own, follow: own is null);
                     keeper?.Chose(history, own);
                     s_ownChoices.TryRemove(history, out _);
-                    if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
-                    keeper?.Forget(history, args.Bool("clear") == true);
+                    if (args.Bool("clear") == true)
+                    {
+                        answer["cleared"] = keeper is null ? store.Clear(history) : keeper.Clear(history, () => store.Clear(history));
+                    }
+                    else
+                    {
+                        keeper?.Forget(history);
+                    }
                 }
 
                 if (retry) { answer["retrying"] = keeper?.Retry(history) ?? 0; }
@@ -262,8 +272,7 @@ internal static partial class MediaActions
                 break;
             case "clearHistory":
                 answer["outcome"] = "cleared";
-                answer["cleared"] = store.Clear(history);
-                keeper?.Forget(history, cancelPending: true);
+                answer["cleared"] = keeper is null ? store.Clear(history) : keeper.Clear(history, () => store.Clear(history));
                 break;
             default:
                 return null;
@@ -437,13 +446,10 @@ internal static partial class MediaActions
     private static bool HoldsRestored(IDevice device) =>
         (device as IMediumSlot)?.Medium is { } medium && s_restored.TryGetValue(medium, out StrongBox<long>? version) && version.Value == medium.Version;
 
-    /// <summary>
-    ///  Forgets what the keepers of a machine's drives kept, as every medium's history is cleared.
-    /// </summary>
-    /// <param name="devices">The machine's devices.</param>
-    internal static void ForgetHistory(IEnumerable<IDevice> devices)
+    private static int ClearHistory(IEnumerable<IDevice> devices, MediaHistory store, Guid? history)
     {
-        foreach (IDevice device in devices) { KeeperOf(device)?.Forget(cancelPending: true); }
+        HistoryKeeper? keeper = devices.Select(KeeperOf).FirstOrDefault(candidate => candidate is not null);
+        return keeper is null ? store.Clear(history) : keeper.Clear(history, () => store.Clear(history));
     }
 
     private static string? MachineIdOf(IDevice device) => s_machineIds.TryGetValue(device, out string? id) ? id : null;

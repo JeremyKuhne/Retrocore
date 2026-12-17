@@ -90,6 +90,11 @@ internal sealed class HistoryKeeper : DisposableBase
     internal Action<IDevice, string, HistoryVersion>? Rebuilt { get; set; }
 
     /// <summary>
+    ///  Gets or initializes a test barrier after a snapshot is added and before the keeper records it.
+    /// </summary>
+    internal Action<HistoryVersion?>? Added { get; init; }
+
+    /// <summary>
     ///  Records a disk the launch built afresh, before the keeper first looks at it, so that as it is kept as
     ///  <c>built</c> its drive's last run's disk, if that run changed it, is kept as <c>rebuilt</c>.
     /// </summary>
@@ -310,16 +315,40 @@ internal sealed class HistoryKeeper : DisposableBase
             _kept.Clear();
             if (cancelPending)
             {
-                foreach (HistorySnapshotWork work in _snapshots.Where(work => history is null || work.History == history))
-                {
-                    work.Cancelled = true;
-                }
-
-                _snapshots.RemoveAll(work => work.Cancelled);
+                Cancel(history);
             }
 
             UpdateFailure();
         }
+    }
+
+    /// <summary>
+    ///  Clears a history while the keeper's writer is ordered with it, so a snapshot publishing at the same time
+    ///  cannot repopulate the cleared history.
+    /// </summary>
+    /// <param name="history">The history to clear, or null for all of them.</param>
+    /// <param name="clear">Clears the store while the keeper is held.</param>
+    /// <returns>How many versions went.</returns>
+    internal int Clear(Guid? history, Func<int> clear)
+    {
+        lock (_state)
+        {
+            int cleared = clear();
+            _kept.Clear();
+            Cancel(history);
+            UpdateFailure();
+            return cleared;
+        }
+    }
+
+    private void Cancel(Guid? history)
+    {
+        foreach (HistorySnapshotWork work in _snapshots.Where(work => history is null || work.History == history))
+        {
+            work.Cancelled = true;
+        }
+
+        _snapshots.RemoveAll(work => work.Cancelled);
     }
 
     /// <summary>
@@ -426,6 +455,7 @@ internal sealed class HistoryKeeper : DisposableBase
             if (_disposed) { return; }
             if (isMedium
                 && _snapshots.FirstOrDefault(work => !work.Cancelled
+                    && work.History == history
                     && ReferenceEquals(work.Medium, medium)
                     && work.IsMedium
                     && work.Snapshot.Version == snapshot.Version
@@ -459,7 +489,7 @@ internal sealed class HistoryKeeper : DisposableBase
                 foreach (HistorySnapshotWork earlier in _snapshots)
                 {
                     if (ReferenceEquals(earlier, work)) { break; }
-                    if (ReferenceEquals(earlier.Medium, work.Medium) && earlier.Failure is not null)
+                    if (earlier.History == work.History)
                     {
                         work.Deferred = true;
                         return;
@@ -470,6 +500,7 @@ internal sealed class HistoryKeeper : DisposableBase
             }
 
             version = Store.Add(work.History, work.Type, work.Snapshot, work.Why, work.Facts);
+            Added?.Invoke(version);
             lock (_state)
             {
                 if (work.Cancelled) { return; }
@@ -480,7 +511,7 @@ internal sealed class HistoryKeeper : DisposableBase
 
                 _snapshots.Remove(work);
                 UpdateFailure();
-                if (_snapshots.FirstOrDefault(next => next.Deferred && ReferenceEquals(next.Medium, work.Medium)) is { } deferred)
+                if (_snapshots.FirstOrDefault(next => next.Deferred && next.History == work.History) is { } deferred)
                 {
                     Queue(deferred);
                 }
@@ -514,7 +545,7 @@ internal sealed class HistoryKeeper : DisposableBase
         finally
         {
             lock (_state) { work.Queued = false; }
-            if (work.Cancelled && version is not null) { Store.Delete(work.History, version.Id); }
+            if (work.Cancelled && version is not null) { Store.DeleteIfPresent(work.History, version.Id); }
         }
     }
 

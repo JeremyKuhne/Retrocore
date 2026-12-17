@@ -404,7 +404,7 @@ internal sealed partial class AtariDebugTarget
         {
             DeviceAction(target, action, args);
         }
-        else if (answer.String("outcome") != "discarded")
+        else if (answer.Count != 0 && answer.String("outcome") != "discarded")
         {
             return answer;
         }

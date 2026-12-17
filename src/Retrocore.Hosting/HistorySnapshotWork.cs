@@ -66,7 +66,7 @@ internal sealed class HistorySnapshotWork(
     internal bool Queued { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether an earlier snapshot of this medium must succeed first.
+    ///  Gets or sets whether an earlier snapshot of this history must succeed first.
     /// </summary>
     internal bool Deferred { get; set; }
 

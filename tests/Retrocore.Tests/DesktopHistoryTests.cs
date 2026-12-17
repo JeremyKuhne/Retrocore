@@ -59,6 +59,17 @@ public sealed class DesktopHistoryTests
         }).Should().ContainSingle().Which.Description.Should().Be("damaged · It is torn.");
     }
 
+    /// <summary>
+    ///  A destination conflict's Save As keeps the record action, including when only the answer names it.
+    /// </summary>
+    [TestMethod]
+    public void RecordConflictSaveAsKeepsTheRecordAction()
+    {
+        MachinePane.DestinationAction(new JsonObject { ["action"] = "record" }, []).Should().Be("record");
+        MachinePane.DestinationAction(answer: null, new JsonObject { ["action"] = "record" }).Should().Be("record");
+        MachinePane.DestinationAction(new JsonObject { ["action"] = "save" }, []).Should().Be("save");
+    }
+
     private static JsonObject Version(string id, string when, string why, bool pinned) => new()
     {
         ["id"] = id,

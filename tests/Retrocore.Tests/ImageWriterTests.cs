@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using System.Diagnostics;
+using System.IO.Pipes;
 
 namespace Retrocore.Tests;
 
@@ -16,9 +17,7 @@ public sealed class ImageWriterTests
     private const string ChildMode = "RETROCORE_IMAGE_WRITER_CHILD";
     private const string ChildPath = "RETROCORE_IMAGE_WRITER_PATH";
     private const string ChildResult = "RETROCORE_IMAGE_WRITER_RESULT";
-    private const string ChildReady = "RETROCORE_IMAGE_WRITER_READY";
-    private const string ChildGo = "RETROCORE_IMAGE_WRITER_GO";
-    private const string ChildContended = "RETROCORE_IMAGE_WRITER_CONTENDED";
+    private const string ChildPipe = "RETROCORE_IMAGE_WRITER_PIPE";
     private const string ChildLocal = "RETROCORE_IMAGE_WRITER_LOCAL";
     private static readonly TimeSpan s_barrierTimeout = TimeSpan.FromSeconds(60);
     private static string s_root = "";
@@ -55,31 +54,31 @@ public sealed class ImageWriterTests
         Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
         File.WriteAllBytes(backup, [7, 8]);
         string result = Path.Join(s_root, $"external-result-{Guid.NewGuid():N}");
-        string id = Guid.NewGuid().ToString("N");
-        string readyName = $"retrocore-image-ready-{id}";
-        string goName = $"retrocore-image-go-{id}";
-        string contendedName = $"retrocore-image-contended-{id}";
-        using EventWaitHandle ready = new(initialState: false, EventResetMode.ManualReset, readyName);
-        using EventWaitHandle go = new(initialState: false, EventResetMode.ManualReset, goName);
-        using EventWaitHandle contended = new(initialState: false, EventResetMode.ManualReset, contendedName);
+        string pipeName = $"retrocore-image-{Guid.NewGuid():N}";
+        using NamedPipeServerStream pipe = new(pipeName, PipeDirection.InOut, maxNumberOfServerInstances: 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using ManualResetEventSlim staged = new();
         using ManualResetEventSlim release = new();
-        using Process child = Child("external", path, result, readyName, goName, contendedName);
+        using Process child = Child("external", path, result, pipeName);
+        bool go = false;
 
-        ready.WaitOne(s_barrierTimeout).Should().BeTrue("the external writer started");
+        pipe.WaitForConnectionAsync().WaitAsync(s_barrierTimeout).GetAwaiter().GetResult();
+        StreamReader reader = new(pipe);
+        StreamWriter writer = new(pipe) { AutoFlush = true };
+        Read(reader).Should().Be("ready");
         Task<ImageWrite> first = Writer(path, baseline, staged, release);
 
         try
         {
             staged.Wait(s_barrierTimeout).Should().BeTrue("the image was staged before replacement");
-            go.Set();
+            writer.WriteLine("go");
+            go = true;
             child.WaitForExit((int)s_barrierTimeout.TotalMilliseconds).Should().BeTrue("the external writer finished");
             child.ExitCode.Should().Be(0);
             File.ReadAllText(result).Should().Be("written");
         }
         finally
         {
-            go.Set();
+            if (!go && pipe.IsConnected) { writer.WriteLine("go"); }
             release.Set();
         }
 
@@ -101,30 +100,31 @@ public sealed class ImageWriterTests
         File.WriteAllBytes(path, [1, 2, 3]);
         FileRevision baseline = FileRevision.Read(path) ?? throw new InvalidOperationException("No revision.");
         string result = Path.Join(s_root, $"hosts-result-{Guid.NewGuid():N}");
-        string id = Guid.NewGuid().ToString("N");
-        string readyName = $"retrocore-image-ready-{id}";
-        string goName = $"retrocore-image-go-{id}";
-        string contendedName = $"retrocore-image-contended-{id}";
-        using EventWaitHandle ready = new(initialState: false, EventResetMode.ManualReset, readyName);
-        using EventWaitHandle go = new(initialState: false, EventResetMode.ManualReset, goName);
-        using EventWaitHandle contended = new(initialState: false, EventResetMode.ManualReset, contendedName);
+        string pipeName = $"retrocore-image-{Guid.NewGuid():N}";
+        using NamedPipeServerStream pipe = new(pipeName, PipeDirection.InOut, maxNumberOfServerInstances: 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         using ManualResetEventSlim staged = new();
         using ManualResetEventSlim release = new();
-        using Process child = Child("host", path, result, readyName, goName, contendedName);
+        using Process child = Child("host", path, result, pipeName);
+        bool go = false;
+        StreamWriter? writer = null;
 
         Task<ImageWrite> first = Writer(path, baseline, staged, release);
 
         try
         {
             staged.Wait(s_barrierTimeout).Should().BeTrue("the first host held the image lock");
-            ready.WaitOne(s_barrierTimeout).Should().BeTrue("the second host read the old baseline");
-            go.Set();
-            contended.WaitOne(s_barrierTimeout).Should().BeTrue("the second host reached the held lock");
+            pipe.WaitForConnectionAsync().WaitAsync(s_barrierTimeout).GetAwaiter().GetResult();
+            StreamReader reader = new(pipe);
+            writer = new(pipe) { AutoFlush = true };
+            Read(reader).Should().Be("ready");
+            writer.WriteLine("go");
+            go = true;
+            Read(reader).Should().Be("contended");
             child.HasExited.Should().BeFalse("the second host waits for the first");
         }
         finally
         {
-            go.Set();
+            if (!go && pipe.IsConnected) { writer?.WriteLine("go"); }
             release.Set();
         }
 
@@ -134,6 +134,46 @@ public sealed class ImageWriterTests
         File.ReadAllText(result).Should().Be("conflict");
         File.ReadAllBytes(path).Should().Equal(4, 5);
         File.ReadAllBytes(LocalData.BackupFor(path)).Should().Equal(1, 2, 3);
+    }
+
+    /// <summary>
+    ///  A sharing retry rechecks the revision, and a conflict restores the backup that was there before the attempt.
+    /// </summary>
+    [TestMethod]
+    public void AConflictDuringAReplaceRetryRestoresThePreviousBackup()
+    {
+        string path = Path.Join(s_root, $"retry-{Guid.NewGuid():N}.img");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        FileRevision baseline = FileRevision.Read(path) ?? throw new InvalidOperationException("No revision.");
+        string backup = LocalData.BackupFor(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+        File.WriteAllBytes(backup, [7, 8]);
+        int attempts = 0;
+
+        ImageWrite answer = ImageWriter.Write(path, [4, 5], baseline, beforeReplace: _ =>
+        {
+            if (++attempts != 1) { return; }
+            File.WriteAllBytes(path, [9, 8]);
+            throw new IOException("sharing violation", 32);
+        });
+
+        attempts.Should().Be(1, "the next attempt finds the changed revision before calling its replacement");
+        answer.Outcome.Should().Be("conflict");
+        File.ReadAllBytes(path).Should().Equal(9, 8);
+        File.ReadAllBytes(backup).Should().Equal(7, 8);
+    }
+
+    /// <summary>
+    ///  A destination confirmed absent is moved without overwrite, so a file that appears after the final check wins.
+    /// </summary>
+    [TestMethod]
+    public void AFileAppearingAfterTheAbsentCheckIsNotOverwritten()
+    {
+        string path = Path.Join(s_root, $"absent-{Guid.NewGuid():N}.img");
+        ImageWrite answer = ImageWriter.Write(path, [4, 5], expected: null, beforeReplace: _ => File.WriteAllBytes(path, [9, 8]));
+        answer.Outcome.Should().Be("conflict");
+        File.ReadAllBytes(path).Should().Equal(9, 8);
+        File.Exists(LocalData.BackupFor(path)).Should().BeFalse();
     }
 
     /// <summary>
@@ -153,12 +193,14 @@ public sealed class ImageWriterTests
         Environment.SetEnvironmentVariable(RetrocorePlaces.LocalDataVariable, Environment.GetEnvironmentVariable(ChildLocal));
         string target = Environment.GetEnvironmentVariable(ChildPath) ?? throw new InvalidOperationException("No child path.");
         string result = Environment.GetEnvironmentVariable(ChildResult) ?? throw new InvalidOperationException("No child result.");
-        using EventWaitHandle ready = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable(ChildReady) ?? "");
-        using EventWaitHandle go = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable(ChildGo) ?? "");
-        using EventWaitHandle contended = EventWaitHandle.OpenExisting(Environment.GetEnvironmentVariable(ChildContended) ?? "");
+        string pipeName = Environment.GetEnvironmentVariable(ChildPipe) ?? throw new InvalidOperationException("No child pipe.");
+        using NamedPipeClientStream pipe = new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        pipe.Connect((int)s_barrierTimeout.TotalMilliseconds);
+        using StreamReader reader = new(pipe);
+        using StreamWriter writer = new(pipe) { AutoFlush = true };
         FileRevision? baseline = mode == "host" ? FileRevision.Read(target) : null;
-        ready.Set();
-        if (!go.WaitOne(s_barrierTimeout)) { throw new IOException("child barrier timed out"); }
+        writer.WriteLine("ready");
+        if (Read(reader) != "go") { throw new IOException("child barrier timed out"); }
 
         if (mode == "external")
         {
@@ -167,10 +209,17 @@ public sealed class ImageWriterTests
         }
         else
         {
-            ImageWrite answer = ImageWriter.Write(target, [2, 3], baseline, lockContended: () => contended.Set());
+            int contended = 0;
+            ImageWrite answer = ImageWriter.Write(target, [2, 3], baseline, lockContended: () =>
+            {
+                if (Interlocked.Exchange(ref contended, 1) == 0) { writer.WriteLine("contended"); }
+            });
+
             File.WriteAllText(result, answer.Outcome);
         }
     }
+
+    private static string? Read(StreamReader reader) => reader.ReadLineAsync().WaitAsync(s_barrierTimeout).GetAwaiter().GetResult();
 
     private static Task<ImageWrite> Writer(string path, FileRevision baseline, ManualResetEventSlim staged, ManualResetEventSlim release) =>
         Task.Factory.StartNew(() => ImageWriter.Write(path, [4, 5], baseline, beforeCommit: () =>
@@ -179,7 +228,7 @@ public sealed class ImageWriterTests
             if (!release.Wait(s_barrierTimeout)) { throw new IOException("image barrier timed out"); }
         }), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-    private static Process Child(string mode, string path, string result, string ready, string go, string contended)
+    private static Process Child(string mode, string path, string result, string pipe)
     {
         ProcessStartInfo start = new("dotnet")
         {
@@ -192,9 +241,7 @@ public sealed class ImageWriterTests
         start.Environment[ChildMode] = mode;
         start.Environment[ChildPath] = path;
         start.Environment[ChildResult] = result;
-        start.Environment[ChildReady] = ready;
-        start.Environment[ChildGo] = go;
-        start.Environment[ChildContended] = contended;
+        start.Environment[ChildPipe] = pipe;
         start.Environment[ChildLocal] = LocalData.Root;
         return Process.Start(start) ?? throw new InvalidOperationException("The child host did not start.");
     }

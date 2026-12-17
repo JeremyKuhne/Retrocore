@@ -155,6 +155,7 @@ public class AltoMicrocodeDisassemblerTests
         constants[O("25")] = (ushort)O("377");
         constants[O("31")] = 1;
         constants[O("41")] = 0;
+        constants[O("45")] = 0;
 
         AltoMicrocodeDisassembler withRom = new(constants: constants);
         withRom.Disassemble(loadConstant, 0).Should().Be("L<- 20, :0");
@@ -166,7 +167,6 @@ public class AltoMicrocodeDisassemblerTests
         withRom.Disassemble(Mi(4, 1, 1, 7, 0), 0).Should().Be("SINK<- 0, :0");
 
         // BS 5-7's word joins the bus whenever it isn't all ones, even when the bus reaches no destination.
-        constants[O("45")] = 0;
         withRom.Disassemble(Mi(4, 0, 5, 0, 0), 0).Should().Be("SINK<- 0 & MD, :0");
     }
 

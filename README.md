@@ -1,6 +1,6 @@
 # Retrocore
 
-Retrocore brings a modern software engineering experience to classic 8-bit computers. In one .NET codebase, it unites
+Retrocore brings a modern software engineering experience to classic computers. In one .NET codebase, it unites
 cycle-exact CPUs and machines, rich language tooling for assembly, BASIC, and Apple Pascal, a whole-machine
 source-level debugger, a portable multi-target SDK, and two ways to run machines: inside VS Code or in the standalone
 Retrocore Desktop app.
@@ -72,7 +72,7 @@ building across languages:
 
 Both hosts run the same cycle-exact machines, slot/hardware configurations, display and audio controls, automatic fast
 disk and fast tape, and non-destructive mounted media—disk and tape images keep changes in memory until you choose to
-save, with crash-recovery journaling in the VS Code debug host ([Devices.md](docs/Devices.md)).
+save, with crash-recovery journaling in both hosts ([Devices.md](docs/Devices.md)).
 
 Both require the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) to build from this repository.
 
@@ -135,12 +135,18 @@ Hardware details, system sources, media formats, and launch options are covered 
   [Atari 400 and 800](docs/Atari800.md) · [Ohio Scientific Model 400](docs/Osi400.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·
   [TRS-80 Model III, 4, and 4P, and Model II, 12, and 16 (Z80 side)](docs/Trs80Model3And2.md) ·
-  [Kaypro II](docs/Kaypro.md) · Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
+  [Kaypro II](docs/Kaypro.md) · [ColecoVision and Coleco Adam](docs/backlog/ColecoAdam.md) ·
+  Z80 SoftCards for the [Apple II](docs/Apple2.md) and [Apple III](docs/Apple3.md)
 - **Motorola 6809E:** [TRS-80 Color Computer 1, 2, and 3](docs/Coco.md)
 - **Motorola 6800:** [Ohio Scientific Model 400](docs/Osi400.md)
 - **Motorola 68000:** [Apple Lisa 2](docs/Lisa.md)
 - **Intel 8080 / OKI 80C85:** [MITS Altair 8800](docs/Altair8800.md) ·
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
+
+The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
+sources when no dump folder is named and no complete set is cached; the NTSC ColecoVision does the same for OS7, while
+PAL needs its dump. The Adam still needs MAME's `adam` and `adam_kb` sets; its OS7, EOS and SmartWriter sources are
+for debugging, not a full SDK launch.
 
 ## Documentation
 

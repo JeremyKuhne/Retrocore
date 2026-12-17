@@ -46,7 +46,7 @@ internal sealed record Card(
         new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),
         new(
             "4040 dual disk drive",
-            "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64 or .g64 disks",
+            "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks",
             "add4040",
             Slots: ["ieee8", "ieee9", "ieee10", "ieee11", "ieee12", "ieee13", "ieee14", "ieee15"],
             Machines: ["pet"]),

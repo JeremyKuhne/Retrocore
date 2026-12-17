@@ -67,11 +67,9 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
 
     /// <summary>
     ///  Adds the run to a machine's launch options, as the extension's Start Machine does: a source, a program or BASIC
-    ///  stops on entry; an Apple II's disk is its <c>diskImage</c> and any other machine's the first of its
-    ///  <c>disks</c>, which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's
-    ///  cartridge goes in the expansion port beside BASIC, a ColecoVision's or Adam's in its slot, and any other's takes
-    ///  BASIC's slot; a source on a DOS disk
-    ///  runs without stopping.
+    ///  stops on entry; a disk goes in the machine's <see cref="CatalogMachine.DiskOption"/>, a BBC Micro
+    ///  <c>boot</c>ing it; a tape goes in the machine's tape option; only an Atari cartridge takes BASIC's slot;
+    ///  a source on a DOS disk runs without stopping.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="launch">The launch options, changed in place.</param>
@@ -98,11 +96,16 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 launch["stopOnEntry"] = true;
                 if (BasicDisk is not null) { launch["disks"] = new JsonArray(BasicDisk); }
                 break;
-            case "disk" when machine.Machine == "apple2":
-                launch["diskImage"] = Path;
-                break;
             case "disk":
-                launch["disks"] = new JsonArray(Path);
+                if (machine.DiskOption == "disks")
+                {
+                    launch["disks"] = new JsonArray(Path);
+                }
+                else
+                {
+                    launch[machine.DiskOption] = Path;
+                }
+
                 if (machine.Machine == "bbc") { launch["boot"] = true; }
                 break;
             case "tape":
@@ -113,11 +116,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 break;
             case "cartridge":
                 launch["cartridge"] = Path;
-                if (machine.Machine is not ("vic20" or "c64" or "colecovision" or "adam"))
-                {
-                    launch["basicCartridge"] = "none";
-                }
-
+                if (machine.Machine == "atari800") { launch["basicCartridge"] = "none"; }
                 break;
             case "dosSource":
                 launch["source"] = Path;

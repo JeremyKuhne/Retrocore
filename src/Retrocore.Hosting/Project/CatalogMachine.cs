@@ -80,6 +80,17 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
     internal static CatalogMachine? Find(string id) => All.FirstOrDefault(machine => machine.Id == id);
 
     /// <summary>
+    ///  Gets the launch option a disk the machine starts with goes in: an Apple II's <c>diskImage</c>, a Model 100's
+    ///  or Tandy 102's <c>tpdd</c>, and every other machine's <c>disks</c> list.
+    /// </summary>
+    internal string DiskOption => Machine switch
+    {
+        "apple2" => "diskImage",
+        "trs80-model100" => "tpdd",
+        _ => "disks",
+    };
+
+    /// <summary>
     ///  Gets the launch option a tape the machine starts with goes in: a PET's built-in Datasette is cassette #1
     ///  (<c>cassette1</c>), the Adam's first Data Pack drive is <c>dataPack1</c>, and every other machine's player is
     ///  <c>cassette</c>.

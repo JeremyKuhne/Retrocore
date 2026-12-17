@@ -152,13 +152,13 @@ internal sealed partial class KayproDebugTarget
             : throw new ArgumentException($"{Path.GetFileName(path)} is {bytes.Length} bytes; it should be {size}.");
     }
 
-    // retro/media: inserts and ejects disks.
+    // retro/media: inserts, ejects, saves, reverts and undoes disks, as retro/device does.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
         if (args.String("device") != "disk")
         {
-            throw new ArgumentException("device must be disk, with action insert or eject.");
+            throw new ArgumentException("device must be disk; actions include insert, eject, writeProtect, save, revert and undo.");
         }
 
         int drive = args.Int("drive") ?? 0;
@@ -167,10 +167,13 @@ internal sealed partial class KayproDebugTarget
             throw new ArgumentException($"There is no drive {drive}.");
         }
 
-        // A changed disk is held back, as from retro/device, so an older client cannot lose it.
-        if (MediaActions.Device(_machine.Drives[drive], action, args) is { } answer) { return answer; }
-        DeviceAction(_machine.Drives[drive], action, args);
-        return MediaState();
+        // The host keeps a changed disk for Undo only after the machine has acted.
+        IDevice device = _machine.Drives[drive];
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
+        if (answer is null) { DeviceAction(device, action, args); }
+        else if (answer.String("outcome") != "discarded") { return answer; }
+
+        return MediaActions.WithAnswer(MediaState(), answer);
     }
 
     /// <inheritdoc/>

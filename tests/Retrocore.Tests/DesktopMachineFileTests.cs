@@ -6,6 +6,7 @@ using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using Retrocore.Media.Tpdd;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -124,6 +125,40 @@ public sealed class DesktopMachineFileTests
         media.Bool("changed").Should().BeTrue("the debug host has the disk the app's journal kept: " + media.ToJsonString());
         media.Bool("writeProtected").Should().BeTrue();
         client.Request("disconnect", []);
+    }
+
+    /// <summary>
+    ///  A Model 100 or Tandy 102 Start Machine disk is persisted as the machine file's run, not as a TPDD option,
+    ///  and mounts when the quick start is opened.
+    /// </summary>
+    /// <param name="id">The catalog machine.</param>
+    /// <param name="model">The disk's drive model.</param>
+    /// <param name="extension">Its image's extension.</param>
+    [TestMethod]
+    [DataRow("trs80-model100", TpddModel.Tpdd1, "pdd1")]
+    [DataRow("tandy102", TpddModel.Tpdd2, "pdd2")]
+    public void APortableDiskStartIsKeptAsTheMachineFileRun(string id, TpddModel model, string extension)
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        string image = Path.Join(s_root, $"portable-{Guid.NewGuid():N}.{extension}");
+        File.WriteAllBytes(image, TpddDisk.Create(model).ToImage());
+        CatalogMachine machine = MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No machine {id}.");
+        JsonObject configuration = MachineCatalog.Configuration(machine, StartKind.Disk, image);
+        configuration["roms"] = "sdk";
+
+        using MachineSession session = new(user.Settings, user.Machines, named: configuration);
+        Quiet(session);
+        string path = session.MachineFile ?? throw new InvalidOperationException("No machine file.");
+        MachineFile file = MachineFile.Read(path);
+        file.Machine.Should().Be(id);
+        file.Run.Should().Be(new MachineRun("disk", image));
+        JsonObject options = file.Options ?? throw new InvalidOperationException("No machine options.");
+        options.ContainsKey("tpdd").Should().BeFalse();
+        ((string?)options["roms"]).Should().Be("sdk");
+        DeviceState tpdd = session.Host.DeviceStates().Single(device => device.Id == "tpdd");
+        MediaState media = Media(tpdd);
+        media.Label.Should().Be(image);
+        media.Format.Should().Be(extension.ToUpperInvariant());
     }
 
     /// <summary>

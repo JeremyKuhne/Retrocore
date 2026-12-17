@@ -33,6 +33,8 @@ public sealed class ColecoRomSourceTests
 
     private const string KeyboardHash = "679F1700D086ECD27C084B7615AEF4C7D7B7062FF23CC0C2F9C4709F421732BE";
 
+    private const string PrinterHash = "D0A34BBF31A7C1C2E38CC94AACCEE9B4AFD703845A68A0C216C37943F40CCA5A";
+
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
 
     /// <summary>
@@ -158,6 +160,27 @@ public sealed class ColecoRomSourceTests
         FirmwareMatchesTheDump(
             ColecoSdkModules.AssembleKeyboard(Path.Join(Inputs, ColecoSdkModules.KeyboardSource)),
             Path.Join("adam_kb", "keyboard.u2"));
+
+    /// <summary>
+    ///  The printer firmware's source assembles to 2K at $F800, the top of the 6801's memory.
+    /// </summary>
+    [TestMethod]
+    public void PrinterSourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssemblePrinter(Path.Join(Inputs, ColecoSdkModules.PrinterSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.FirmwareOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(AdamRoms.MicrocontrollerSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(PrinterHash);
+    }
+
+    /// <summary>
+    ///  With the dump present, the printer firmware's source is byte for byte the printer's ROM.
+    /// </summary>
+    [TestMethod]
+    public void PrinterSourceMatchesTheDump() =>
+        FirmwareMatchesTheDump(
+            ColecoSdkModules.AssemblePrinter(Path.Join(Inputs, ColecoSdkModules.PrinterSource)),
+            Path.Join("adam_prn", "printer.u2"));
 
     /// <summary>
     ///  With <c>roms: sdk</c> the ColecoVision runs the SDK's build of OS7, says so, and the debugger shows its source.

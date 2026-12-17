@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's, EOS's and SmartWriter's sources are built ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)), and of the 6801 firmware's the keyboard's ([log](../conversions/Keyboard.md)); the printer's, Data Pack's, disk's and master's are next. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's, EOS's and SmartWriter's sources are built ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)), and of the 6801 firmware's the keyboard's ([log](../conversions/Keyboard.md)) and the printer's ([log](../conversions/Printer.md)); the Data Pack's, disk's and master's are next. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -367,7 +367,7 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 - OS7, SmartWriter and EOS as native Z80 source, byte-identical to the dumps, documented as the Kaypro's monitor is,
   so a cartridge's or SmartBASIC's calls step into OS7's and EOS's routines by name, with EOS's calls named for
   breakpoints and descriptions as `SosCalls` names SOS's.
-- The 6801 firmware (master, keyboard, Data Pack, disk) after those.
+- The 6801 firmware (keyboard, printer, Data Pack, disk, master) after those.
 
 ### 8. Later
 

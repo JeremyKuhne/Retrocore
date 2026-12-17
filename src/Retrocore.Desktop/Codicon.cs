@@ -56,6 +56,8 @@ internal static class Codicon
         ["save-as"] = '\uEB4A',
         ["server"] = '\uEB50',
         ["settings-gear"] = '\uEB51',
+        ["star-empty"] = '\uEA6A',
+        ["star-full"] = '\uEB59',
         ["trash"] = '\uEA81',
         ["zoom-in"] = '\uEB81',
         ["zoom-out"] = '\uEB82',

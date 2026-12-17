@@ -42,6 +42,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private readonly ViewTree _driveTree = new();
     private readonly ViewSection _machine;
     private readonly ViewSection _drives;
+    private (string? File, bool Running)? _machineActionsFor;
     private readonly StackPanel _display = new() { Margin = new Thickness(0, 2, 0, 8) };
     // The machine the Display and Sound section was built for, with the sound modes and screens it offered then.
     private string? _displayFor;
@@ -119,9 +120,15 @@ internal sealed partial class MachinePane : ScrollViewer
 
         _machineTree.Show(MachineRows(host, hardware, rows));
         _driveTree.Show(DriveRows(rows, loose));
-        _machine.SetActions(
-            _session.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
-            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
+        // Replacing the header buttons on a periodic refresh dismisses an open menu.
+        (string? File, bool Running) actionsFor = (_session.MachineFile, _session.Running);
+        if (_machineActionsFor != actionsFor)
+        {
+            _machineActionsFor = actionsFor;
+            _machine.SetActions(
+                actionsFor.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
+                [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
+        }
 
         _machine.SetMessage(_session.Problems.Count == 0 ? null : $"{_session.Name} could not be fully set up: {string.Join(" ", _session.Problems)}");
         foreach (string note in _session.TakeOutputNotes()) { _window.Notify($"Retrocore: {note}", "warning"); }
@@ -1699,7 +1706,8 @@ internal sealed partial class MachinePane : ScrollViewer
             _window.Screen.InvalidateVisual();
         };
 
-        _display.Children.Add(Options.Row("Scale", scale, "Sharp: each dot a whole number of screen pixels, as large as fits. Fit: fills the window."));
+        _display.Children.Add(Options.Row("Scale", scale,
+            "Sharp: whole screen pixels per dot, with a minimum window size. Fit: shows the whole picture at any size."));
 
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)

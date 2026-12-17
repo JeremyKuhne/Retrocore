@@ -1,9 +1,10 @@
 # Backlog: the Xerox Alto
 
 Status: **proposed 2026-12-16, revised the same day** for Jeremy's rule that every machine is designed from its
-documentation first. Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy changes
-them; each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the
-TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
+documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of the order below: phase 1's engine
+is in `Retrocore.Cpu.Alto` ([progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md))
+first and the TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a
 bitmapped portrait display, a mouse, a removable 2.5 MB disk pack and the Ethernet, with Bravo, Smalltalk, Mesa and
@@ -117,14 +118,15 @@ code.
    XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
    Ethernet. The 1K ROM and 3K RAM configurations, the Diablo 44 and the Trident are options, though the 1K ROM is the
    default until ROM1 has its source (decision 5); the Alto I is a later variant.
-2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format as data
-   (`AltoMicrocodeIsa.txt`, the fields and the F1, F2 and BS values per task, from appendix A), the engine (tasks,
-   wakeups, R and S registers, the ALU and shifter, the constant ROM, the control store's banks, the memory
-   reference's timing and the XM's banks) and its debug view (the running task, each task's micro PC, T, L, M, the R
-   and S registers, MAR and MD). The clock is one microinstruction; nothing finer is visible to software. A device is
-   the hardware half of its task: it raises and drops the wakeup, and answers its task's F1, F2 and BS values,
-   through an interface the engine calls (`IAltoTaskDevice`), so the machine assembles the engine from its devices
-   rather than the engine knowing them.
+2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
+   fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, and, to come, as data in
+   `AltoMicrocodeIsa.txt` for the disassembler and assembler), the engine (tasks, wakeups, R and S registers, the ALU
+   and shifter, the constant ROM, the control store's banks, the memory reference's timing; the XM's bank registers
+   are the machine's memory, which the engine tells the task and whether a reference is extended) and its debug view
+   (the running task, each task's micro PC, T, L, M, the R and S registers, MAR and MD). The clock is one
+   microinstruction; nothing finer is visible to software. A device is the hardware half of its task: it raises and
+   drops the wakeup, and answers its task's F1, F2 and BS values, through an interface the engine calls
+   (`IAltoEngineHost`), so the machine assembles the engine from its devices rather than the engine knowing them.
 3. **Two levels in the debugger.** The engine is the target's processor, with microcode breakpoints, steps and a
    microcode disassembly. The emulator's instruction set is a second level, as Apple Pascal's p-code and the TI-99's
    GPL are: an ISA description, a disassembler and an assembler for the Alto's Nova instructions (section 3 and
@@ -182,11 +184,12 @@ code.
 
 ## Shape in the code base
 
-A new processor project, `Retrocore.Cpu.Alto`, with `AltoEngine`, `AltoMicroinstruction`, `AltoControlStore` (ROM
-and RAM banks), `AltoConstantRom`, `AltoAlu`, `AltoShifter`, `AltoMemoryReference` and `IAltoTaskDevice`; and a new
-machine project, `Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM registers, error checking
-and the I/O page), `AltoEmulatorTask` (the emulator's F1 and F2 hardware: IR, the dispatches, the bank registers),
-`AltoDisplay`, `AltoCursor`, `AltoKeyboard`, `AltoMouse` (with the keyset), `AltoMemoryRefresh`,
+A new processor project, `Retrocore.Cpu.Alto`, with `AltoEngine` (the control store's ROM and RAM banks, the
+constant ROM, the shifter, the memory reference's timing, and the emulator's own F2 hardware: IR, SKIP, CARRY and
+the dispatches, which sit on the processor's boards and change its R addressing, shifter and NEXT), `AltoAlu`,
+`AltoMicroinstruction` and `IAltoEngineHost` (memory, wakeups and each task's device); and a new machine project,
+`Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM bank registers, error checking and the I/O
+page), `AltoDisplay`, `AltoCursor`, `AltoKeyboard`, `AltoMouse` (with the keyset), `AltoMemoryRefresh`,
 `AltoDiskController`, `DiabloDrive`, `AltoEthernet`, and later `TridentController`, `AltoOrbit` and `AltoAudio`.
 
 What it reuses:
@@ -250,8 +253,7 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is, which of section 2.1's ALUF table and appendix A's governs where they
-disagree on which functions load T (ALUF 0), whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
+limit), which Mesa version each ROM1 set is, whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
 PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
@@ -259,11 +261,15 @@ PROMs marked 23 differ from the manual's version 24.
 - The microinstruction format and the F1, F2 and BS values as data, with each task's own values, from appendix A.
 - The engine: task priority and switching at TASK, wakeups, BLOCK, the R, M and S registers, the ALU through the
   ALUF mapping of section 2.1, the shifter and its special functions, the constant ROM, NEXT's branch modifiers with
-  the one-ahead fetch, the control store's banks and RAM reads and writes, and the memory reference's timing with
-  the XM's banks. The engine's tests bring their own constants and microcode, so phase 1 needs no dump.
+  the one-ahead fetch, the control store's banks and RAM reads and writes, and the memory reference's timing; the XM
+  bank registers belong to the machine's memory, which the engine tells each reference's task and whether it is
+  extended. The engine's tests bring their own constants and microcode, so phase 1 needs no dump.
 - Tests from the manual's rules and examples. Then, with the engine designed, the ContrAlto 2 runner (in the plans
   repository's `tools/contralto-oracle`) and the SingleStepTests-format suite it generates.
 - The debug view and the microcode disassembler.
+
+Settled while building the engine (2026-12-17): section 2.1's table and appendix A disagree only on whether ALUF 0
+(BUS) loads T from the ALU or the bus, which for that function are the same value, so the question is moot.
 
 ### 2. The microassembler and ROM0's source
 
@@ -320,3 +326,17 @@ PROMs marked 23 differ from the manual's version 24.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
 - RS-232, the other communications boards and raw host Ethernet.
+
+## Progress
+
+- **Phase 1, the engine** (2026-12-17): `Retrocore.Cpu.Alto`'s `AltoEngine`, from sections 2, 3.1, 3.4 and 8 of the
+  May 1979 manual, with `AltoEngineTests` from its rules and examples (the ALU table, the one-ahead branch, the task
+  switching table, the Alto II memory sequences, the Nova arithmetic's carry and skip, the IDISP and ACSOURCE tables,
+  the SWMODE tables, WRTRAM and RDRAM in the control RAM's form, M and the S registers). What it leaves open, to be
+  settled against the schematics and ContrAlto 2 run as an oracle: the clock stop of RDRAM and WRTRAM (8.8), a store
+  before cycle 3 (forbidden; suspended here), the undefined ALUF 16B and 17B (BUS here), BS 4's undefined bus in a
+  RAM-related task (all ones here), when a new `MAR<-` may start (cycle 6 here, from the store examples), which word a
+  lone `<-MD` after cycle 5 returns (the first here: rule h's latch), whether DNS stores R without `RName<-` (no
+  here), how the hardware makes DNS's carry (here CY applied to CARRY, complemented by the ALU's carry, which gives
+  every section 3.1 rule), and whether DNS ever clears SKIP (no here). Next:
+  the microcode disassembler and debug view, then the oracle runner and its suite.

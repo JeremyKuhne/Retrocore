@@ -244,7 +244,7 @@ $377&DISP$M7:377;
 ; three (4.4); PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names); the Ethernet's two (7.3); and the
 ; emulator's accumulators (3.1) and XREG (8.6).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
-$SAD$R5;                         The emulator's temporary (5.5: for indirection).
+$SAD$R5;                         The emulator's temporary (5.5: indirection); also CYRET, the cycle return (9.2.1).
 $PC$R6;                          The emulator's program counter (5.5).
 $CursorXComplement$R20;          CURSORX (426B) XOR 177777 from the display vertical task; 0 below the cursor.
 $CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
@@ -325,7 +325,7 @@ DiskWordTask: L_ R31+T, RWC, :KwdSetAddress;       From R31+T, past the block, d
 DvtReadInterruptMask: T_ MD, :DvtMergeInterrupts;  The mask.
 EmuStart: MAR_ T_ PC+SKIP, :EmuCheckInterrupts;    Fetches at PC, or PC+1 when SKIP is set (3.4).
 EmuPcCallJump: T_ XREG, SWMODE, BUS, :EmuNovem;    To PC AND 777B, in the bank SWMODE picks (8.4).
-A22: XREG_ L, L_ 0+1, :EmuCycleStart;
+EmuRamCycle: XREG_ L, L_ 0+1, :EmuCycleStart;      RAMCYCX (22B, 9.2.1): L the count, T the word; SAD 1.
 DvtMergeInterrupts: L_ NWWORT, :DvtFetchCursorLocation; ORed into NWW, it interrupts once a field.
 DhtNewDcb: T_ 37400, :DhtNewDcbMode;
 DhtEndOfList: SINK_ R0, BLOCK, :DhtStoreFirstDwa;  Link 0: block until the next field.
@@ -682,7 +682,7 @@ EmuIsz: MAR_ SAD, :EmuIszStep;
 EmuDsz: MAR_ SAD, :EmuDszStep;
 EmuLda: MAR_ SAD, :EmuLoadWait;
 EmuSta: MAR_ SAD, :EmuStaWord;
-A566: MAR_ XREG+1, :A751;
+EmuConvert: MAR_ XREG+1, :EmuConvertDbaMask;       CONVERT (3.1): XREG is AC2+DISP, SAD is NWRDS (word 0).
 EmuInterruptEntry: PC_ L, IR_ 0, :EmuInterruptNww; L: the PC to resume. IR_ 0 clears SKIP (3.4).
 EmuVector: MAR_ 500+T+1, :EmuChannelBit;           INTVEC (501B on), channel 15 first (3.2).
 EmuNextChannel: L_ 0+T+1, TASK, :EmuChannelIndex;
@@ -691,13 +691,13 @@ EmuEirPc: L_ PC, :EmuInterrupt;
 EmuDisableNww: L_ NWWORT, TASK, :EmuSetNww;
 EmuDirsSkip: PC_ L, :EmuDisableNww;
 EmuNextPc: L_ 0+T+1, SH<0, :EmuNwwNonzero;   SH<0 (NWW[0]: interrupts off) picks EmuFetch.
-A577: L_ AC0, :A772;
+EmuConvertDestination: L_ AC0, :EmuConvertLine;
 EmuCycleStore: L_ XREG, TASK, :EmuLoadStore;       CYCLE: the result into AC0 (ACDEST).
-A601: T_ PC, SWMODE, BUS, :EmuNovem;
+EmuRamCycleReturn: T_ PC, SWMODE, BUS, :EmuNovem;  SAD 1: BUS (PC's low 10 bits) picks the RAM or ROM1 word.
 A602: T_ R36, :A1537;
 A603: T_ XREG, :A1273;
 A604: L_ XREG, :A1240;
-A605: MAR_ R35, :A1016;
+EmuConvertCycled: MAR_ R35, :EmuConvertSplit;      SAD 5: XREG holds the rotated row word.
 EmuBlockData: XREG_ L, L_ T, :EmuBlockCountStore;
 EmuPcCheck: T_ 777, :EmuPcCheckSum;                PC CALL's return (9.2.1).
 EmuPcCallSetPc: PC_ L, :EmuPcCheck;                PC-1 for an interrupted BLT or BLKS, PC+1 for DIV.
@@ -788,67 +788,67 @@ EmuCycleWord: T_ AC0, :EmuCycleCount;
 EmuCycleRight1: L_ T_ XREG, TASK, :EmuCycleBy17;   Then right 1 more.
 EmuCycleAc1Bits: L_ 17ANDT, :EmuCycleWord;
 EmuCycleRight2: L_ T_ XREG, TASK, :EmuCycleBy16;
-EmuCycleStart: SAD_ L, L_ 0+T, :EmuCycleDispatch;  From CYCLE, SAD 0: its own return; L and T: AC0.
+EmuCycleStart: SAD_ L, L_ 0+T, :EmuCycleDispatch;  SAD: the return (CYCLE 0, RAMCYCX 1); L and T: the word.
 EmuCycleRight3: L_ T_ XREG, TASK, :EmuCycleBy15;
 EmuCycleDispatch: SINK_ XREG, BUS, :EmuCycleTask;  BUS: the count picks EmuCycleBy0-17.
 EmuCycleLeft1: L_ T_ XREG, TASK, :EmuCycleBy1;     Then left 1 more.
 EmuCycleTask: SINK_ R0, TASK, :EmuCycleBy0;
 EmuCycleLeft2: L_ T_ XREG, TASK, :EmuCycleBy2;
-EmuCycleReturn: SINK_ SAD, TASK, BUS, :EmuCycleReturnTask; BUS: SAD picks the caller's word (0: EmuCycleStore).
+EmuCycleReturn: SINK_ SAD, TASK, BUS, :EmuCycleReturnTask; BUS: SAD picks the caller's word, 600B+SAD (9.2.1).
 EmuCycleLeft3: L_ T_ XREG, TASK, :EmuCycleBy3;
 EmuCycleReturnTask: SINK_ R0, :EmuCycleStore;
-A751: T_ 17, :A760;
-A752: T_ SAD, :A771;
-A753: T_ 460, :A775;
-A754: L_ XREGANDNOTT, :A1020;
-A755: MD_ XREG, :A777;
-A756: R10_ L, :A1011;
-A757: L_ AC1-1, :A1032;
-A760: L_ MDANDT, :A761;
-A761: MAR_ T_ R0, :A762;
-A762: AC1_ L, :A763;
-A763: L_ MD+T, TASK, :A764;
-A764: R0_ L, :A765;
-A765: MAR_ R0+1, :A766;
-A766: T_ 177400, :A767;
-A767: L_ MDANDT, IR_ MD, :A770;
-A770: R10_ LLCY8, :A577;
-A771: L_ R35+T, :A772;
-A772: R35_ L, :A773;
-A773: L_ R10-1, TASK, BUS=0, :A774;
-A774: R10_ L, :A752;
-A775: MAR_ AC1+T, T_ AC1, :A1000;
-A776: MAR_ R35+1, :A1026;
-A777: L_ T_ R10-1, BUS=0, :A1010;
-A1000: L_ DISP, :A1001;
-A1001: R10_ L, :A1002;
-A1002: L_ MD, :A1003;
-A1003: R36_ L, L_ 0+T+1, TASK, :A1004;
-A1004: AC1_ L, :A1005;
-A1005: L_ 5, :A1006;
-A1006: IR_ SAD, TASK, :A1007;
-A1007: SAD_ L, :A777;
-A1010: MAR_ R0-T-1, :A756;
-A1011: T_ DISP, :A1012;
-A1012: L_ R35+T, :A1013;
-A1013: T_ MD, :A1014;
-A1014: SINK_ AC1, BUS, :A1015;
-A1015: R35_ L, L_ T, TASK, :EmuCycleBy0;
-A1016: T_ R36, BUS=0, :A1017;
-A1017: T_ XREG.T, :A754;
-A1020: T_ MDORT, :A1021;
-A1021: XREG_ L, L_ T, :A1022;
-A1022: R25_ L, :A1023;
-A1023: MAR_ R35, :A1024;
-A1024: SINK_ XREG, TASK, BUS=0, :A1025;
-A1025: MD_ R25, :A776;
-A1026: T_ XREG, :A1027;
-A1027: L_ MDORT, :A1030;
-A1030: MAR_ R35+1, :A1031;
-A1031: XREG_ L, TASK, :A755;
-A1032: AC1_ L, :A1033;
-A1033: IR_ 14023, :A1034;
-A1034: L_ MD, TASK, :EmuRightShift;
+EmuConvertDbaMask: T_ 17, :EmuConvertDbaBits;      Word 1 is DBA.
+EmuConvertSkipLine: T_ SAD, :EmuConvertNextLine;   Each skipped line adds NWRDS.
+EmuConvertMask: T_ 460, :EmuConvertFetchMask;      MASKTAB (460B).
+EmuConvertHigh: L_ XREGANDNOTT, :EmuConvertMerge;  L: the rest, for the next word.
+EmuConvertStoreNext: MD_ XREG, :EmuConvertRow;
+EmuConvertRowCount: R10_ L, :EmuConvertLineWords;
+EmuConvertDone: L_ AC1-1, :EmuConvertRestoreDba;
+EmuConvertDbaBits: L_ MDANDT, :EmuConvertPointer;
+EmuConvertPointer: MAR_ T_ R0, :EmuConvertStoreDba; AC3: FONTBASE plus the character code.
+EmuConvertStoreDba: AC1_ L, :EmuConvertXw;         AC1: DBA AND 17B.
+EmuConvertXw: L_ MD+T, TASK, :EmuConvertStoreXw;   The self-relative pointer: the address of word XW.
+EmuConvertStoreXw: R0_ L, :EmuConvertHeight;       AC3: the address of XW.
+EmuConvertHeight: MAR_ R0+1, :EmuConvertHdMask;    XW+1: HD in the left byte, XH in the right.
+EmuConvertHdMask: T_ 177400, :EmuConvertHd;
+EmuConvertHd: L_ MDANDT, IR_ MD, :EmuConvertStoreHd; IR: DISP gives XH; IR_'s OR can't change 577B (3.4).
+EmuConvertStoreHd: R10_ LLCY8, :EmuConvertDestination; R10: HD, the scan lines to skip.
+EmuConvertNextLine: L_ R35+T, :EmuConvertLine;
+EmuConvertLine: R35_ L, :EmuConvertSkipCount;      R35: the destination line, AC0 first.
+EmuConvertSkipCount: L_ R10-1, TASK, BUS=0, :EmuConvertSkipStore; BUS=0 (R10 0) picks EmuConvertMask.
+EmuConvertSkipStore: R10_ L, :EmuConvertSkipLine;
+EmuConvertFetchMask: MAR_ AC1+T, T_ AC1, :EmuConvertRows; MASKTAB plus DBA AND 17B.
+EmuConvertNextWord: MAR_ R35+1, :EmuConvertHighBits;
+EmuConvertRow: L_ T_ R10-1, BUS=0, :EmuConvertFetchRow; BUS=0 (no rows left) picks EmuConvertDone.
+EmuConvertRows: L_ DISP, :EmuConvertStoreRows;
+EmuConvertStoreRows: R10_ L, :EmuConvertMaskWord;  R10: XH, the rows left.
+EmuConvertMaskWord: L_ MD, :EmuConvertStoreMask;
+EmuConvertStoreMask: R36_ L, L_ 0+T+1, TASK, :EmuConvertRotation; R36: the mask; L: DBA AND 17B, plus 1.
+EmuConvertRotation: AC1_ L, :EmuConvertReturnIndex; AC1: the rotation left, DBA AND 17B plus 1.
+EmuConvertReturnIndex: L_ 5, :EmuConvertWords;
+EmuConvertWords: IR_ SAD, TASK, :EmuConvertSetReturn; IR: NWRDS (under 128) for DISP; IR_'s OR can't change 777B.
+EmuConvertSetReturn: SAD_ L, :EmuConvertRow;       SAD 5: the cycle returns to EmuConvertCycled (9.2.1).
+EmuConvertFetchRow: MAR_ R0-T-1, :EmuConvertRowCount; XW-R10: the rows top first; XW itself after the last.
+EmuConvertLineWords: T_ DISP, :EmuConvertLineAdvance;
+EmuConvertLineAdvance: L_ R35+T, :EmuConvertRowWord;
+EmuConvertRowWord: T_ MD, :EmuConvertCycle;
+EmuConvertCycle: SINK_ AC1, BUS, :EmuConvertNextDestination; BUS: AC1 picks EmuCycleBy1-17; 20B lands on EmuCycleBy0.
+EmuConvertNextDestination: R35_ L, L_ T, TASK, :EmuCycleBy0; R35: the next line; L and T: the row word.
+EmuConvertSplit: T_ R36, BUS=0, :EmuConvertLow;    BUS=0 (mask 0) picks EmuConvertStoreNext.
+EmuConvertLow: T_ XREG.T, :EmuConvertHigh;         T: the rotated bits under the mask, for this word.
+EmuConvertMerge: T_ MDORT, :EmuConvertSaveHigh;    ORed into the destination word.
+EmuConvertSaveHigh: XREG_ L, L_ T, :EmuConvertHold;
+EmuConvertHold: R25_ L, :EmuConvertWrite;
+EmuConvertWrite: MAR_ R35, :EmuConvertCheckHigh;
+EmuConvertCheckHigh: SINK_ XREG, TASK, BUS=0, :EmuConvertStore; BUS=0 (nothing for the next word) picks EmuConvertRow.
+EmuConvertStore: MD_ R25, :EmuConvertNextWord;
+EmuConvertHighBits: T_ XREG, :EmuConvertMergeNext;
+EmuConvertMergeNext: L_ MDORT, :EmuConvertWriteNext;
+EmuConvertWriteNext: MAR_ R35+1, :EmuConvertSaveNext;
+EmuConvertSaveNext: XREG_ L, TASK, :EmuConvertStoreNext;
+EmuConvertRestoreDba: AC1_ L, :EmuConvertShiftIr;  AC1: DBA AND 17B again.
+EmuConvertShiftIr: IR_ 14023, :EmuConvertWidthWord; IR 14023B: shift right into AC3, carry 0, SNC.
+EmuConvertWidthWord: L_ MD, TASK, :EmuRightShift;  Word XW over 2 into AC3; its low bit 1 (a width) skips.
 EmuRclkLow: L_ R37, :EmuRclkAc1;
 EmuRclkAc1: AC1_ L, :EmuLoadWord;                  AC1: R37.
 EmuSioMask: T_ 77777, :EmuSioHost;

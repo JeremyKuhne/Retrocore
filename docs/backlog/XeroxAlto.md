@@ -149,12 +149,12 @@ code.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
-     symbols for registers and constants. Retrocore's assembler takes that notation, with the native dialect's
-     labels, `;;` documentation, `.include` and `.if`, as a new instruction set (`.cpu AltoMicrocode`). The placement
-     constraints (a dispatch's targets at consecutive addresses, a branch's two successors at an even and an odd
-     address) are solved by the assembler, with directives to fix an address where other code depends on it (the
-     task starting addresses, the emulator's entry points, the addresses section 9.1 guarantees, such as START and
-     TRAP1).
+     symbols for registers and constants. Phase 2b built `AltoMicroassembler` in `Retrocore.Cpu.Alto`, an assembler
+     for Mu's own language from the Mu document (declarations, `!` and `%` predefinitions, executable statements),
+     checked by assembling Xerox's ROM0 source to the dump word for word. Taking the notation into Retrocore's native
+     assembler as an instruction set (`.cpu AltoMicrocode`, with its labels, `;;` documentation and `.if`) is left
+     for the editor integration, since Mu's placement (predefinitions, the lowest free location) is what makes
+     Xerox's sources and the dump agree.
    - **How the source is written.** ROM0's source is written by disassembling the dump with Retrocore's own microcode
      disassembler and documenting it from the manual: the emulator's instructions from section 3, each task from its
      chapter, the boot from section 3.3. Names are the manual's (fields, functions, registers, low-memory locations,
@@ -181,8 +181,10 @@ code.
    sends. IFS gives net boot, file service and time, by the Pup, boot and CopyDisk specifications. Raw host Ethernet
    is later.
 9. **Fixtures outside the repository.** Tests that need Xerox's PROMs read them from `RETROCORE_ALTO_ROMS`, and those
-   that need packs from `RETROCORE_ALTO_MEDIA`; both are Inconclusive without them. The SDK's microcode, built by
-   the tests, needs neither.
+   that need packs from `RETROCORE_ALTO_MEDIA` (from phase 3), the ContrAlto 2 oracle's tests read its results from
+   `RETROCORE_ALTO_ORACLE`, and the test that assembles Xerox's own microcode sources reads them from
+   `RETROCORE_ALTO_MICROCODE`; all are Inconclusive without them. The SDK's microcode, built by the tests,
+   needs none of them.
 
 ## Shape in the code base
 
@@ -275,8 +277,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 
 ### 2. The microassembler and ROM0's source
 
-- Mu's notation in the assembler: operations, functions, successors, predefinitions, symbols, the placement solver,
-  and a source map from each microaddress to its line.
+- Mu's language in `AltoMicroassembler`: operations, functions, successors, predefinitions, symbols, placement,
+  and a source map from each microaddress to its line (done in phase 2b).
 - ROM0 as SDK source (`Roms/AltoIIRom0.mu` and its includes), assembling byte-identically to the eight PROMs with
   the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it, documented as the
   maintained style documents a ROM: each task's microcode, the emulator's instructions, the boot.
@@ -372,3 +374,16 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   with the 1997 dump and with those ContrAlto 2 runs with. The dumped ROM0 disassembles and runs in the engine from the
   boot. Found on the way: the same sheet 3 puts CTR in U51 (`CTR.MB`), C03 in U3 and 2KSW (`SWMODE2KSW`) in U38, which
   phase 2c sets against section 8.4's "position 51" and the dump's file names.
+- **Phase 2b, the microassembler** (2026-12-17): `AltoMicroassembler` assembles Mu's language as *Mu: Alto
+  Microassembler* (March 1978, in *Alto Subsystems*, October 1979) describes it: `#` includes, `$` symbol, R,
+  constant and mask constant declarations, `!` and `%` predefinitions, and executable statements whose
+  assignments are checked and split by appendix I's attribute bits. It returns the microcode, a source line per
+  address, the constant memory, the labels and any errors. `AltoMicroassemblerTests` follow the document's rules
+  and examples. Where the document leaves the rule open, Xerox's ROM0 source (`altoIIcode3.mu` with
+  `altoconsts23.mu` and the 16K memory refresh task, Bitsavers' `pdf/xerox/alto/microcode`) settled it, by
+  assembling to the dump's 1,021 microinstructions and its constants exactly (`AltoMicroassemblerXeroxTests`, with
+  `RETROCORE_ALTO_MICROCODE` and `RETROCORE_ALTO_ROMS`): a `!` block takes the lowest place where all k locations
+  are still free, named or not; a `%` block puts its names at P ORed with mask2's free bits (Xerox's `%17,17,14`
+  puts its first name at 14B); a constant takes the first location searching up from 0 that
+  is free or already holds its value, and a mask constant the same among its bus source's locations; a source that
+  is an F1 or F2 function alone sets BS 2. Xerox's sources stay out of the repository.

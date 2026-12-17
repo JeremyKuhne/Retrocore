@@ -352,11 +352,25 @@ public class W65C816IsaTests
         Form("DirectPageIndexedX").NarrowOf.Should().Be(Form("AbsoluteIndexedX").Id);
         Form("AbsoluteIndexedX").NarrowOf.Should().Be(Form("AbsoluteLongIndexedX").Id);
         Form("DirectPageIndexedY").NarrowOf.Should().Be(Form("AbsoluteIndexedY").Id);
-        Form("AbsoluteIndexedY").NarrowOf.Should().Be(Form("AbsoluteLongIndexedY").Id);
         Form("AbsoluteProgram").NarrowOf.Should().Be(Form("AbsoluteLongProgram").Id);
 
         OperandForm Form(string name) =>
             set.Description.Form(name) ?? throw new AssertFailedException($"No {name} form.");
+    }
+
+    /// <summary>
+    ///  Indexed Y syntax offers the two real LDX encodings, with no long alternative.
+    /// </summary>
+    [TestMethod]
+    public void IndexedYMatcherOffersDirectPageAndAbsolute()
+    {
+        InstructionSet set = W65C816Isa.Set;
+        int ldx = set.GetMnemonic("LDX");
+        ushort wide = OperandFormMatcher.Get(set.Description).Classify(set, ldx, "$12,Y", out ushort narrow);
+        set.TryGet(ldx, narrow, out int directPage).Should().BeTrue();
+        set.GetEncoding(directPage).Opcode.Should().Be(0xB6u);
+        set.TryGet(ldx, wide, out int absolute).Should().BeTrue();
+        set.GetEncoding(absolute).Opcode.Should().Be(0xBEu);
     }
 
     /// <summary>

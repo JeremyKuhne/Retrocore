@@ -166,8 +166,7 @@ StackDirectIndirect           "({})" fields=byte narrow pointer register-relativ
 AbsoluteLongIndexedX          "{},X" fields=long memory indexed bank=encoded
 AbsoluteIndexedX              "{},X" fields=word memory indexed bank=dbr narrow-of=AbsoluteLongIndexedX
 DirectPageIndexedX            "{},X" fields=byte memory indexed register-relative bank=zero narrow-of=AbsoluteIndexedX
-AbsoluteLongIndexedY          "{},Y" fields=long memory indexed bank=encoded
-AbsoluteIndexedY              "{},Y" fields=word memory indexed bank=dbr narrow-of=AbsoluteLongIndexedY
+AbsoluteIndexedY              "{},Y" fields=word memory indexed bank=dbr
 DirectPageIndexedY            "{},Y" fields=byte memory indexed register-relative bank=zero narrow-of=AbsoluteIndexedY
 StackRelative                 "{},S" fields=byte memory indexed register-relative bank=zero
 AbsoluteLong                  "{}" fields=long memory bank=encoded

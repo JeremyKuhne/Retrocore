@@ -13,14 +13,16 @@
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
 ;; MC6801's registers and their bits have MC6801RM's names. The key codes are ADAMTRM's (its ASCII keycode table).
+;; With CONTROL, the letters and a few symbols give ASCII's control codes, which ADAMTRM's table leaves out; the
+;; other keys give their plain codes.
 ;; TICK counts time in ticks of 946 E cycles, a little under a millisecond.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
 .cpu M6801
 
-; The MC6801's registers (MC6801RM figure 2-17). MC6801RM names the timer's, the serial interface's and port 3's;
-; the other ports' names follow port 3's.
+; The MC6801's registers (MC6801RM figure 2-17), by the names its listings use; P2DATA, which they don't use,
+; follows P2DDR.
 ;; Port 1's data direction register.
 P1DDR = $0000
 ;; Port 2's data direction register.
@@ -75,7 +77,7 @@ ORFE = $40
 TRANSMIT_LINE = $10
 
 ; ADAMnet's messages (ADAMTRM 3.3): the type in the high nibble, the device's address in the low.
-;; The keyboard's address. Also: KEYBOARD_ID (ADAMTRM)
+;; The keyboard's address, by ADAMTRM's name.
 KEYBOARD_ID = 1
 ;; The bits of a message's first byte that hold the address.
 ADDRESS_BITS = $0F
@@ -107,7 +109,7 @@ STATUS_LENGTH = 4
 KEY_LENGTH = 1
 ;; How long SEND_BYTE waits for the transmitter, in passes of its loop.
 SEND_TRIES = $16
-;; How long DROP_ECHO waits for each step, in passes of its loops.
+;; How long DROP_ECHO waits, in passes of its loops: one limit for both of its steps.
 ECHO_TRIES = $22
 
 ; NET_STATE's values: the entries of NET_STATES.
@@ -141,7 +143,7 @@ STACK_TOP = $00F7
 ; Time.
 ;; The E cycles between TICK's interrupts: 946 microseconds.
 TICK_CYCLES = $03B2
-;; The ticks MAIN_LOOP may take before TICK restarts the keyboard.
+;; The ticks after which TICK restarts the keyboard unless MAIN_LOOP or COMBINE_KEYS sets WATCHDOG again.
 WATCHDOG_TICKS = $10
 ;; The ticks a change must last before DEBOUNCE takes it.
 DEBOUNCE_TICKS = 10
@@ -149,7 +151,7 @@ DEBOUNCE_TICKS = 10
 REPEAT_DELAY_TICKS = $0215
 ;; The ticks between repeats.
 REPEAT_TICKS = $002D
-;; How many keys COMBINE_KEYS reads, waiting for a second key, before it takes the first alone.
+;; How many times COMBINE_KEYS reads no key, waiting for a second key, before it takes the first alone.
 COMBINE_TRIES = $003C
 
 ; The matrix.
@@ -256,7 +258,7 @@ REPEAT_REPEATING = 2
 ;; The keys KEY_BUFFER holds.
 BUFFER_SIZE = 20
 
-; Variables. Those named for work are scratch: each routine that uses one says how.
+; Variables. Those named for work are scratch, shared by several routines.
 ;; A byte of MODIFIERS or KEY_IMAGE that UPDATE_MODIFIERS or UPDATE_IMAGE is changing.
 BITS_WORK = $0081
 ;; SCAN_MATRIX's column; the changed rows SPLIT_CHANGES takes; FIND_FIRST_ROW's row and bits; READ_KEY's rows.
@@ -311,7 +313,8 @@ MODIFIER_DOWN = $00A7
 KEY_DOWN = $00A8
 ;; The first of two keys COMBINE_KEYS may combine.
 FIRST_KEY = $00A9
-;; The key after it, which MAIN_LOOP takes next when it isn't combined.
+;; The key after it, which MAIN_LOOP takes next when it isn't combined; 0 for none, so a held $00 (CONTROL with 2)
+;; is lost.
 HELD_KEY = $00AA
 ;; The ticks left before TICK restarts the keyboard.
 WATCHDOG = $00AB
@@ -961,7 +964,7 @@ GET_KEY_DONE:
     RTS
 
 ;; The output compare interrupt, every TICK_CYCLES: counts TICKS and restarts the keyboard (RESET) when
-;; MAIN_LOOP has not reset WATCHDOG for WATCHDOG_TICKS.
+;; neither MAIN_LOOP nor COMBINE_KEYS has set WATCHDOG for WATCHDOG_TICKS.
 TICK:
     LDAA TCSR
     LDD TIMER
@@ -1071,7 +1074,7 @@ INIT_TABLE:
     .dbyt P2DDR
     .byte $FF ; port 3: columns 0-7 out
     .dbyt P3DDR
-    .byte $FF ; port 4: columns 8-12 out
+    .byte $FF ; port 4 out (columns 8-12, and bits 5-7)
     .dbyt P4DDR
     .byte CC0 ; the serial interface: NRZ, at E/16 (62,500 bits a second)
     .dbyt RMCR
@@ -1096,8 +1099,9 @@ MAIN_LOOP:
     CMPA #NO_KEY
     BEQ MAIN_LOOP_NO_KEY
 
-;; Queues a code for the master: OUTPUT_KEY gets the oldest code waiting, the code going to KEY_BUFFER
-;; behind the others.
+;; Queues a code for the master: while OUTPUT_KEY is full the code goes to KEY_BUFFER; else OUTPUT_KEY takes the
+;; oldest code in KEY_BUFFER, the code going in behind it, or the code itself when KEY_BUFFER is empty. PUT_KEY
+;; drops a code when KEY_BUFFER is full.
 ;; In: A = the code
 QUEUE_KEY:
     TAB
@@ -1201,7 +1205,8 @@ COMBINE_ARROWS_LOOK_UP:
     LDX #DIAGONAL_CODES
     BRA COMBINE_KEYS_LOOK_UP
 
-;; The diagonals, by the sum of the two arrows' DIRECTION bits, plus one when one of them is the left arrow.
+;; The diagonals, by the sum of the two arrows' DIRECTION bits, plus one for the left and up arrows (whose sum, 3,
+;; is the right and down arrows' too).
 DIAGONAL_CODES:
     .byte NO_KEY, UP_RIGHT, NO_KEY, RIGHT_DOWN, LEFT_UP, DOWN_LEFT
 
@@ -1596,8 +1601,9 @@ SEND_BYTE_DONE:
     PULX
     RTS
 
-;; Waits for the byte sent to go, then for the byte received after it, and drops it: the data line is both
-;; the 6801's RxD and TxD (ADAMTRM), so it receives what it sends. Gives up (NET_ABORT) if either takes too long.
+;; Waits for the byte sent to start going out (TDRE) and drops what the receiver holds, then waits for the
+;; byte received after it and drops it: the data line is both the 6801's RxD and TxD (ADAMTRM), so it receives
+;; what it sends. Gives up (NET_ABORT) if it takes too long.
 ;; Keeps: X
 DROP_ECHO:
     PSHX

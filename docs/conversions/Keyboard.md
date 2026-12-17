@@ -14,9 +14,10 @@ owner to review, is a later step.
   (chapter 2, the keyboard); ADAMnet's messages, the type in the high nibble and the device's address in the low, and
   the XOR checksum of a data message (chapter 3); the keyboard's address, `KEYBOARD_ID`, from its listings; the 6801s'
   1 MHz clock and the network's 62.5 kilobaud; and the key codes of its ASCII keycode table, which the firmware's
-  tables give.
+  tables give. The table has no CONTROL column for the letters: with CONTROL, the letters and a few symbols give
+  ASCII's control codes (`$01`-`$1F`), the other keys their plain codes.
 - **MC6801RM**: the 6801's registers and their bits (`TCSR`, `TRCS`, `RMCR`, `TX`, `RX`, `OUTCMP`, `TIE`, `TDRE`...)
-  by the manual's names; the ports' registers not named in its listings follow its `P3DDR` and `P3DATA`.
+  by the names its listings use; `P2DATA`, which they don't use, follows `P2DDR`.
 - **SDK**: every routine, label, table and variable name, made for this source in the style of EOS's and
   SmartWriter's sources.
 - Checked, not used to name: the key places that CONTROL (`$48`), SHIFT (`$50`), LOCK (`$58`) and HOME (`$60`) have
@@ -36,8 +37,9 @@ owner to review, is a later step.
 The IDs are KB.
 
 - KB-1. The names are the SDK's, upper case with underscores as in EOS's and SmartWriter's sources, after what each
-  routine does; a routine's inner labels add a word to its name (`DEBOUNCE_CONFIRM`). A scratch byte that several
-  routines share is named for its main use (`SCAN_COLUMN`), and its doc block lists the others.
+  routine does; an inner label usually adds a word to its routine's name (`DEBOUNCE_CONFIRM`), and otherwise says
+  what happens there (`START_REPEAT`, `NET_LISTEN`). A scratch byte that several routines share is named for its
+  main use (`SCAN_COLUMN`), and its doc block lists the others.
 - KB-2. A message byte is written as its type and the keyboard's address (`COMMAND_STATUS | KEYBOARD_ID`), the
   types named after ADAMTRM's (CLR is `COMMAND_CLR`). The master also sends type 13, which ADAMTRM doesn't list and the
   keyboard refuses: it is `COMMAND_13`.

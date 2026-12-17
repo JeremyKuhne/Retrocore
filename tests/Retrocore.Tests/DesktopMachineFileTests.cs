@@ -156,8 +156,9 @@ public sealed class DesktopMachineFileTests
         options.ContainsKey("tpdd").Should().BeFalse();
         ((string?)options["roms"]).Should().Be("sdk");
         DeviceState tpdd = session.Host.DeviceStates().Single(device => device.Id == "tpdd");
-        tpdd.Media?.Label.Should().Be(image);
-        tpdd.Media?.Format.Should().Be(extension.ToUpperInvariant());
+        MediaState media = Media(tpdd);
+        media.Label.Should().Be(image);
+        media.Format.Should().Be(extension.ToUpperInvariant());
     }
 
     /// <summary>

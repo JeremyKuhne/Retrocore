@@ -395,8 +395,9 @@ public sealed partial class DesktopStartMediaTests
             configuration["roms"] = "sdk";
             using MachineHost host = new(configuration);
             DeviceState tpdd = host.DeviceStates().Single(device => device.Id == "tpdd");
-            tpdd.Media?.Label.Should().Be(path);
-            tpdd.Media?.Format.Should().Be(format);
+            MediaState media = tpdd.Media ?? throw new AssertFailedException("The TPDD is empty.");
+            media.Label.Should().Be(path);
+            media.Format.Should().Be(format);
             tpdd.Info.Formats.Should().Equal("pdd1", "pdd2");
         }
 

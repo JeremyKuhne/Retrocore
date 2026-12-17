@@ -169,7 +169,9 @@ public sealed class MediaUndoTests
         File.WriteAllBytes(path, new byte[KayproFormat.SingleSidedLength]);
         JsonObject insert = Legacy("disk", "insert", path);
         insert["drive"] = 1;
-        target.Requests["retro/media"](insert)["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+        JsonObject inserted = target.Requests["retro/media"](insert);
+        JsonObject diskState = RequiredState(inserted["disks"]?[1], "disk");
+        RequiredField(diskState, "mounted").GetValue<bool>().Should().BeTrue();
 
         FloppyDisk changed = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
         changed.Write(changed.Track(0, 0)[0], Enumerable.Repeat((byte)0x5A, 512).ToArray(), 0xFB, crcError: false);
@@ -185,7 +187,7 @@ public sealed class MediaUndoTests
         revert["drive"] = 1;
         string undo = target.Requests["retro/media"](revert).String("undo") ?? throw new InvalidOperationException("No Undo.");
         drive.Disk.Should().NotBeSameAs(changed).And.NotBeNull();
-        drive.Media?.Changed.Should().BeFalse();
+        (drive.Media ?? throw new AssertFailedException("The drive has no media.")).Changed.Should().BeFalse();
         JsonObject putBack = Legacy("disk", "undo");
         putBack["drive"] = 1;
         putBack["medium"] = undo;
@@ -200,7 +202,8 @@ public sealed class MediaUndoTests
         JsonObject discarded = target.Requests["retro/media"](eject);
         discarded.String("outcome").Should().Be("discarded");
         discarded.String("undo").Should().NotBeNull();
-        discarded["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeFalse("legacy callers still get the drive state");
+        diskState = RequiredState(discarded["disks"]?[1], "disk");
+        RequiredField(diskState, "mounted").GetValue<bool>().Should().BeFalse("legacy callers still get the drive state");
         putBack["medium"] = discarded.String("undo");
         target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
         drive.Disk.Should().BeSameAs(changed);
@@ -251,9 +254,10 @@ public sealed class MediaUndoTests
             string undo = target.Requests["retro/media"](Legacy(device, "revert")).String("undo")
                 ?? throw new InvalidOperationException("No Undo.");
 
-            drive.Medium.Should().NotBeSameAs(changed);
+            IMedium reverted = drive.Medium ?? throw new AssertFailedException("The drive has no medium.");
+            reverted.Should().NotBeSameAs(changed);
             changed.IsDirty.Should().BeTrue();
-            drive.Medium?.IsDirty.Should().BeFalse();
+            reverted.IsDirty.Should().BeFalse();
             JsonObject putBack = Legacy(device, "undo");
             putBack["medium"] = undo;
             target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
@@ -265,8 +269,8 @@ public sealed class MediaUndoTests
             JsonObject discarded = target.Requests["retro/media"](eject);
             discarded.String("outcome").Should().Be("discarded");
             discarded.String("undo").Should().NotBeNull();
-            JsonNode? mounted = device == "disk" ? discarded["disks"]?[0] : discarded["profile"];
-            mounted?["mounted"]?.GetValue<bool>().Should().BeFalse();
+            JsonObject mounted = RequiredState(device == "disk" ? discarded["disks"]?[0] : discarded["profile"], device);
+            RequiredField(mounted, "mounted").GetValue<bool>().Should().BeFalse();
             putBack["medium"] = discarded.String("undo");
             target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
             drive.Medium.Should().BeSameAs(changed);
@@ -293,16 +297,19 @@ public sealed class MediaUndoTests
         string path = Path.Join(s_root, $"tpdd-{Guid.NewGuid():N}.{extension}");
         File.WriteAllBytes(path, TpddDisk.Create(model).ToImage());
         JsonObject state = target.Requests["retro/media"](Legacy("tpdd", "insert", path));
-        state["tpdd"]?["path"]?.GetValue<string>().Should().Be(path);
-        state["tpdd"]?["format"]?.GetValue<string>().Should().Be(extension.ToUpperInvariant());
+        JsonObject tpdd = RequiredState(state["tpdd"], "tpdd");
+        RequiredField(tpdd, "path").GetValue<string>().Should().Be(path);
+        RequiredField(tpdd, "format").GetValue<string>().Should().Be(extension.ToUpperInvariant());
         state["cassette"].Should().NotBeNull();
 
         TpddDisk changed = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
         JsonObject protection = Legacy("tpdd", "writeProtect");
         protection["writeProtected"] = true;
-        target.Requests["retro/media"](protection)["tpdd"]?["writeProtected"]?.GetValue<bool>().Should().BeTrue();
+        tpdd = RequiredState(target.Requests["retro/media"](protection)["tpdd"], "tpdd");
+        RequiredField(tpdd, "writeProtected").GetValue<bool>().Should().BeTrue();
         protection["writeProtected"] = false;
-        target.Requests["retro/media"](protection)["tpdd"]?["writeProtected"]?.GetValue<bool>().Should().BeFalse();
+        tpdd = RequiredState(target.Requests["retro/media"](protection)["tpdd"], "tpdd");
+        RequiredField(tpdd, "writeProtected").GetValue<bool>().Should().BeFalse();
         changed.WriteData(2, 0, [0x5A]);
         JsonObject bad = Legacy("tpdd", "insert", Path.Join(s_root, $"missing-{Guid.NewGuid():N}.{extension}"));
         bad["discard"] = true;
@@ -312,14 +319,15 @@ public sealed class MediaUndoTests
         MediaActions.Undoable(drive).Should().BeNull();
 
         target.Requests["retro/media"](Legacy("tpdd", "save")).String("outcome").Should().Be("saved");
-        drive.Media?.Changed.Should().BeFalse();
+        (drive.Media ?? throw new AssertFailedException("The TPDD has no media.")).Changed.Should().BeFalse();
         TpddDisk.Load(File.ReadAllBytes(path)).Data(2)[0].Should().Be(0x5A);
         changed.WriteData(2, 0, [0x6B]);
         string undo = target.Requests["retro/media"](Legacy("tpdd", "revert")).String("undo")
             ?? throw new InvalidOperationException("No Undo.");
 
-        drive.Disk.Should().NotBeSameAs(changed);
-        drive.Disk?.Data(2)[0].Should().Be(0x5A);
+        TpddDisk reverted = drive.Disk ?? throw new AssertFailedException("The TPDD has no disk.");
+        reverted.Should().NotBeSameAs(changed);
+        reverted.Data(2)[0].Should().Be(0x5A);
         JsonObject putBack = Legacy("tpdd", "undo");
         putBack["medium"] = undo;
         target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
@@ -331,7 +339,9 @@ public sealed class MediaUndoTests
         JsonObject discarded = target.Requests["retro/media"](eject);
         discarded.String("outcome").Should().Be("discarded");
         discarded.String("undo").Should().NotBeNull();
-        discarded["tpdd"]?["path"].Should().BeNull();
+        tpdd = RequiredState(discarded["tpdd"], "tpdd");
+        tpdd.ContainsKey("path").Should().BeTrue("the empty drive still reports its path");
+        tpdd["path"].Should().BeNull();
         putBack["medium"] = discarded.String("undo");
         target.Requests["retro/media"](putBack).String("outcome").Should().Be("undone");
         drive.Disk.Should().BeSameAs(changed);
@@ -583,6 +593,12 @@ public sealed class MediaUndoTests
 
     // Arguments from a client that speaks media's answers.
     private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
+
+    private static JsonObject RequiredState(JsonNode? node, string name) =>
+        node as JsonObject ?? throw new AssertFailedException($"No {name} state.");
+
+    private static JsonNode RequiredField(JsonObject state, string name) =>
+        state[name] ?? throw new AssertFailedException($"No {name} field.");
 
     private static JsonObject Legacy(string device, string action, string? path = null)
     {

@@ -16,7 +16,7 @@ import { languageRequest } from "./languageClient";
 import { catalogMachine, launchConfiguration, machineById, machines, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
-import { launchesMachineFile, launchTarget, withProjectMachine } from "./project";
+import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
 import type { SavedMachines } from "./savedMachine";
 import { basicRomRefusal, crowdsCartridge, describeSetup, driveOptions, isUsable, refusal, setupConfiguration, setupFromConfiguration, startOrigin, withOption, type Setup } from "./startFlow";
 
@@ -39,6 +39,7 @@ export interface OffBody {
     hardware: unknown[];
     configuration: unknown;
     problems: string[];
+    blankRecovery?: { drive: string; snapshot: string };
 }
 
 const targetKey = "retrocore.offMachine";
@@ -96,6 +97,11 @@ export class OffMachine {
         const run = this.queue.then(work, work);
         this.queue = run.catch(() => undefined);
         return run;
+    }
+
+    /** Waits for off-machine mutations before a launch reads its saved attachments. */
+    async waitForChanges(): Promise<void> {
+        await this.serially(async () => undefined);
     }
 
     constructor(private readonly state: vscode.Memento, private readonly saved: SavedMachines) {
@@ -308,24 +314,46 @@ export class OffMachine {
     /**
      * Changes the machine as retro/hardware or retro/device would, saves the result for its next launch, and gives
      * the language server's body, with media's answer beside the devices when there is one. Given the machine it is
-     * for (its recovery id, or its name), it is refused when another is shown by the time its turn comes.
+     * for (its recovery id, or its name), it is refused when another is shown by the time its turn comes. A guard
+     * can also bind it to a particular selection and configuration.
      */
-    async request(request: "hardware" | "device", args: Record<string, unknown>, shown?: string): Promise<OffBody & Record<string, unknown>> {
+    async request(request: "hardware" | "device", args: Record<string, unknown>, shown?: string, still?: () => boolean): Promise<OffBody & Record<string, unknown>> {
         // The saved machine is read once the change before has saved its own.
         return await this.serially(async () => {
             await this.reread();
             const target = this.target;
             if (target === undefined) throw new Error("No machine is set up.");
+            if (still !== undefined && !still()) {
+                throw new Error("The machine started or changed while you were choosing an image, so nothing was done.");
+            }
             if (shown !== undefined && (this.recoveryId ?? this.name) !== shown) {
                 throw new Error("Another machine is shown now, so nothing was done.");
             }
+            const configuration = this.withRecovery(target);
+            if (request === "device" && args.action === "createBlank"
+                && !launchesMachineFile(configuration) && savedName(configuration) === undefined) {
+                throw new Error("This machine has nowhere to keep a new attachment. Name the launch configuration or use a machine file.");
+            }
             const body = await languageRequest<OffBody & Record<string, unknown>>("retrocore/machine/change", {
-                configuration: this.withRecovery(target), machineState: this.saved.get(target.configuration), request, arguments: args
+                configuration, machineState: this.saved.get(target.configuration), request, arguments: args
             });
+            if (body.outcome !== "changed") {
+                try {
+                    await this.saved.set(target.configuration, body.configuration);
+                } catch (error) {
+                    if (args.action !== "createBlank") throw error;
+                    throw new Error(`The blank image at ${String(args.path)} was created but its attachment could not be saved: ${String(error)}`);
+                }
+                if (body.blankRecovery !== undefined) {
+                    const kept = await languageRequest<{ problems?: string[] }>("retrocore/machine/blankKept", {
+                        recoveryId: configuration.recoveryId, ...body.blankRecovery
+                    });
+                    if (kept.problems?.length) void vscode.window.showWarningMessage(kept.problems.join("\n"));
+                }
+            }
             if (target === this.target) {
                 this.body = body;
                 this.error = undefined;
-                await this.saved.set(target.configuration, body.configuration);
                 this.showProblems(body);
                 this.changed.fire();
             }
@@ -528,7 +556,7 @@ export class OffMachine {
      */
     async boot(): Promise<boolean> {
         // Changes sent before it are saved first, so the launch restores them and its start finds none in flight.
-        await this.serially(async () => undefined);
+        await this.waitForChanges();
         const target = this.target;
         if (target === undefined) return false;
         switch (target.source.kind) {

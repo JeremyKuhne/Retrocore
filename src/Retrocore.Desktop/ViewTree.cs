@@ -110,7 +110,7 @@ internal sealed class ViewTree : Border
             foreach (TreeNode node in level)
             {
                 builder.Append(node.Id).Append('\u001F').Append(node.Label).Append('\u001F').Append(node.Description)
-                    .Append('\u001F').Append(node.Icon).Append('\u001F').Append(node.IconColour).Append('\u001F')
+                    .Append('\u001F').Append(node.RefreshKey).Append('\u001F').Append(node.Icon).Append('\u001F').Append(node.IconColour).Append('\u001F')
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
                     .Append('\u001F').Append(node.IconControl is null ? "" : "control")
                     .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title)))

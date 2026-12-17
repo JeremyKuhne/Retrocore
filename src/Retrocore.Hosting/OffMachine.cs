@@ -52,6 +52,35 @@ internal static class OffMachine
     internal static JsonObject Describe(JsonObject parameters) => With(parameters, _ => null, changes: false);
 
     /// <summary>
+    ///  Retires the replaced medium after the editor has saved the new attachment.
+    /// </summary>
+    /// <param name="parameters">The journal id, drive, and exact snapshot that was replaced.</param>
+    /// <returns>Problems encountered opening the journal.</returns>
+    internal static JsonObject BlankKept(JsonObject parameters)
+    {
+        string id = parameters.String("recoveryId") ?? throw new ArgumentException("recoveryId is required.");
+        string drive = parameters.String("drive") ?? throw new ArgumentException("drive is required.");
+        string snapshot = parameters.String("snapshot") ?? throw new ArgumentException("snapshot is required.");
+        lock (s_gate)
+        {
+            List<string> problems = [];
+            RecoveryJournal journal = RecoveryJournal.Open(id, problems, claim: false)
+                ?? throw new IOException("The previous medium could not be retired because the recovery journal is in use.");
+
+            try
+            {
+                journal.ForgetMount(drive, snapshot);
+            }
+            finally
+            {
+                journal.Release();
+            }
+
+            return new JsonObject { ["problems"] = problems.ToJsonArray() };
+        }
+    }
+
+    /// <summary>
     ///  Changes a machine's hardware or a device's media, as <c>retro/hardware</c> or <c>retro/device</c> does.
     /// </summary>
     /// <param name="parameters">The launch configuration, the saved machine, the request and its arguments.</param>
@@ -82,6 +111,12 @@ internal static class OffMachine
             }
 
             IDevice device = target.Devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+            if (action == "createBlank"
+                && arguments.String("blank") is { } blankId
+                && device.Info.Blanks.FirstOrDefault(blank => blank.Id == blankId)?.Creation == BlankCreation.Record)
+            {
+                throw new InvalidOperationException($"A blank {device.Info.Name} tape can only be created while the machine runs.");
+            }
 
             // The machine is built for each request, so a file it sent to would be left open, what is sent into a
             // serial port would go nowhere, and a terminal would show nothing.
@@ -142,31 +177,45 @@ internal static class OffMachine
     {
         JsonObject configuration = parameters["configuration"] as JsonObject ?? throw new ArgumentException("configuration is required: the machine's launch arguments.");
 
-        // A launch from a machine file takes its cards and media from the file, and a change is kept in it.
-        MachineFileStart? start = null;
-        JsonNode? savedState = parameters["machineState"];
-        if (configuration.ContainsKey("machineFile"))
-        {
-            if (savedState is not null)
-            {
-                throw new ArgumentException("A machine file keeps its own cards and media, so give no machineState with it.");
-            }
-
-            start = MachineFileStart.From(configuration, PlaceFolders.System, project: configuration.ContainsKey("project"));
-            configuration = (JsonObject)start.Arguments.DeepClone();
-            savedState = configuration["machineState"]?.DeepClone();
-            configuration.Remove("machineState");
-        }
-
         lock (s_gate)
         {
+            // Read the machine file under the same gate as the token check and update.
+            MachineFileStart? start = null;
+            JsonNode? savedState = parameters["machineState"];
+            if (configuration.ContainsKey("machineFile"))
+            {
+                if (savedState is not null)
+                {
+                    throw new ArgumentException("A machine file keeps its own cards and media, so give no machineState with it.");
+                }
+
+                start = MachineFileStart.From(configuration, PlaceFolders.System, project: configuration.ContainsKey("project"));
+                configuration = (JsonObject)start.Arguments.DeepClone();
+                savedState = configuration["machineState"]?.DeepClone();
+                configuration.Remove("machineState");
+            }
+
+            JsonObject actionArguments = parameters["arguments"] as JsonObject ?? [];
+            bool createBlank = changes
+                && parameters.String("request") == "device"
+                && actionArguments.String("action") == "createBlank";
+
             List<string> problems = [.. start?.Problems ?? []];
 
             // Why the file is not written, said once: with a change, as it is not kept; else here.
             if (!changes && start?.NotWritten() is { } notWritten) { problems.Add(notWritten); }
+            if (createBlank && start?.NotWritten() is { } cannotKeep)
+            {
+                throw new IOException($"The blank image was not created because {cannotKeep}");
+            }
 
             // A journal a running session has is its own; the off machine shows the disks only once it stops.
             RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;
+            if (createBlank && journal is null && configuration.String("recoveryId") is not null)
+            {
+                throw new IOException("The blank image was not created because the machine's recovery journal is unavailable.");
+            }
+
             IDebugTarget? target = null;
             JsonObject result;
             try
@@ -189,24 +238,50 @@ internal static class OffMachine
                 }
 
                 JsonObject? answer = act(target);
-                if (changes && journal is not null)
+                JsonObject body = DeviceJson.Write(target.Devices);
+                body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
+                JsonObject captured = MachineConfiguration.Capture(target);
+                body["configuration"] = captured;
+                bool changed = changes && answer?.String("outcome") != "changed";
+                bool deferBlank = false;
+                if (createBlank
+                    && start is null
+                    && answer?.String("outcome") == "discarded"
+                    && actionArguments.String("id") is { } drive
+                    && s_snapshots.TryGetValue(drive, out string? snapshot))
                 {
-                    // The tokens answered are of the disks as the journal names them now: a disk saved has left it, and
-                    // one locked or put back in its drive is named by its new snapshot.
+                    deferBlank = true;
+                    body["blankRecovery"] = new JsonObject
+                    {
+                        ["drive"] = drive,
+                        ["snapshot"] = snapshot
+                    };
+                }
+
+                bool keptInFile = true;
+                if (changed && start is not null)
+                {
+                    if (KeepInFile(start, (JsonObject)captured.DeepClone(), requireSameState: createBlank) is { } failure)
+                    {
+                        keptInFile = false;
+                        if (createBlank)
+                        {
+                            string path = actionArguments.String("path") ?? "the selected path";
+                            throw new IOException($"The blank image at {path} was created but not attached because {failure}");
+                        }
+
+                        problems.Add(failure);
+                    }
+                }
+
+                if (changed && journal is not null && keptInFile && !deferBlank)
+                {
+                    // The machine file is durable before its recovery journal drops media the new state no longer names.
                     journal.Commit(MediaActions.Journal(target.Devices, journal), close: true);
                     s_snapshots = Snapshots(journal);
                 }
 
-                JsonObject body = DeviceJson.Write(target.Devices);
                 ToTokens(body, answer, target.Devices);
-                body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
-                JsonObject captured = MachineConfiguration.Capture(target);
-                body["configuration"] = captured;
-                if (changes && start is not null)
-                {
-                    KeepInFile(start, (JsonObject)captured.DeepClone(), problems);
-                }
-
                 body["problems"] = problems.ToJsonArray();
                 result = MediaActions.WithAnswer(body, answer);
             }
@@ -228,21 +303,21 @@ internal static class OffMachine
     }
 
     // Keeps a change in the machine's file, or says why it is not kept.
-    private static void KeepInFile(MachineFileStart start, JsonObject captured, List<string> problems)
+    private static string? KeepInFile(MachineFileStart start, JsonObject captured, bool requireSameState)
     {
         if (start.NotWritten() is { } why)
         {
-            problems.Add(why);
-            return;
+            return why;
         }
 
         try
         {
-            start.Keep(captured, PlaceFolders.System);
+            start.Keep(captured, PlaceFolders.System, requireSameState);
+            return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"The change is not kept in {Path.GetFileName(start.Path)}: {exception.Message}");
+            return $"The change is not kept in {Path.GetFileName(start.Path)}: {exception.Message}";
         }
     }
 
@@ -444,7 +519,7 @@ internal static class OffMachine
     // of a mount by a token of what its drive holds, which stays while the drive holds the same image. An answer back
     // names a mount by its token, which becomes that mount's generation again, or one no mount has when the drive holds
     // another image now, so a question left open while another disk went in is still refused or asked again.
-    private static int Token(IDevice device)
+    private static int Token(IDevice device, bool withRevision = false)
     {
         if (device is not IMediumSlot { Medium: { } medium })
         {
@@ -452,7 +527,8 @@ internal static class OffMachine
         }
 
         // An image's path as files are told apart where it is: in any case on Windows and macOS, as it is elsewhere.
-        string? path = MediaActions.Source(medium)?.Path;
+        DiskSource? source = MediaActions.Source(medium);
+        string? path = source?.Path;
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
         {
             path = path?.ToUpperInvariant();
@@ -461,6 +537,12 @@ internal static class OffMachine
         // A kept disk is told apart from the image's own, and from another run's kept disk of the same image.
         string snapshot = MediaActions.IsKept(medium) && s_snapshots.TryGetValue(device.Id, out string? kept) ? kept : "";
         string held = $"{device.Id}|{path ?? device.Media?.Label}|{snapshot}";
+        if (withRevision)
+        {
+            // A file can change without changing its path; a built-in blank disk can change size.
+            held += $"|{source?.Baseline.Sha256}|{(medium as IBlockDevice)?.BlockCount}";
+        }
+
         uint hash = 2166136261;
         foreach (char character in held)
         {
@@ -470,13 +552,18 @@ internal static class OffMachine
         return (int)(hash & 0x7FFFFFFF);
     }
 
-    // The tokens in a change's arguments, its generation and its discards, as the mounts they name now.
+    // The tokens in a change's arguments and its discards, as the mounts they name now.
     private static void ToMounts(JsonObject arguments, IReadOnlyList<IDevice> devices)
     {
-        int Mount(string? id, int token) =>
-            devices.FirstOrDefault(device => device.Id == id) is IMediumSlot slot and IDevice device && Token(device) == token
+        int Mount(string? id, int token, bool withRevision = false) =>
+            devices.FirstOrDefault(device => device.Id == id) is IMediumSlot slot and IDevice device && Token(device, withRevision) == token
                 ? slot.MountGeneration
                 : -1;
+
+        if (arguments.Int("mountGeneration") is { } mount)
+        {
+            arguments["mountGeneration"] = Mount(arguments.String("id"), mount, withRevision: true);
+        }
 
         if (arguments.Int("generation") is { } generation)
         {
@@ -498,7 +585,13 @@ internal static class OffMachine
         foreach (JsonObject written in (body["devices"] as JsonArray ?? []).OfType<JsonObject>())
         {
             IDevice? device = devices.FirstOrDefault(candidate => candidate.Id == written.String("id"));
-            if (device is not null && written["media"] is JsonObject { } media && media["generation"] is not null)
+            if (device is null) { continue; }
+            if (written["mountGeneration"] is not null)
+            {
+                written["mountGeneration"] = Token(device, withRevision: true);
+            }
+
+            if (written["media"] is JsonObject media && media["generation"] is not null)
             {
                 media["generation"] = Token(device);
             }
@@ -544,7 +637,7 @@ internal static class OffMachine
             DebugMachines.Atari => AtariDebugTarget.Launch(args),
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),
             DebugMachines.Trs80Model100 => Trs80Model100DebugTarget.Launch(args),
-            DebugMachines.Lisa => LisaDebugTarget.Launch(args),
+            DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")

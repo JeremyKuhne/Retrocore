@@ -136,6 +136,7 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
   "controller": "FD1771 with a Percom doubler's WD1791, in the Expansion Interface",
   "formats": ["dsk", "jv1", "jv3"], "operations": ["insert", "eject", "writeProtect"],
   "tracks": 40, "sides": 2,
+  "mountGeneration": 3,
   "media": { "label": "C:\\disks\\newdos.dsk", "format": "JV1", "writeProtected": false, "changed": false },
   "activity": "reading",
   "head": { "motor": true, "selected": true, "track": 17, "side": 0, "sector": 4 }
@@ -243,6 +244,10 @@ exists is reported in the Debug Console and skipped.
 { "id": "slot5profile", "action": "save", "path": "hard.2mg" }
 { "id": "disk2", "action": "eject", "discards": [{ "device": "disk2", "generation": 3 }] }
 { "id": "disk2", "action": "eject", "discard": true }
+{ "id": "profile", "action": "createBlank", "path": "Lisa ProFile.dc42",
+  "blank": "MB", "size": 16, "generation": 3, "mountGeneration": 3 }
+{ "id": "floppy", "action": "createBlank", "path": "Blank.dc42", "blank": "400K", "mountGeneration": 5 }
+{ "id": "cassette", "action": "createBlank", "path": "Blank.cas", "blank": "tape", "mountGeneration": 2 }
 { "id": "printer", "action": "record", "path": "listing.txt" }
 { "id": "printer", "action": "eject" }
 { "id": "rs232", "action": "send", "text": "ATDT5551234\n" }
@@ -257,6 +262,28 @@ The older `retro/media` request still accepts the machine's legacy device names:
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
+
+A drive that makes blank media lists them in `blanks`, each with its `id`, `label`, `description`, the `formats` its
+image is written as (the usual one first), the `fileSystem` it comes formatted with (null for one the machine's own
+software formats), how it is made ready (`creation`, `insert` or `record`) and, for one whose size a person chooses,
+`size` (`unit`, `minimum`, `maximum`, `default`); a drive that makes none has `blanks` null. `createBlank` writes a
+new image of the blank `blank` names, with `size` the whole units for one of a chosen size, to `path`, whose extension
+must be one of its `formats`, then inserts it or starts the machine's RECORD action as `creation` says. It needs the
+drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
+format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
+5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
+disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)).
+If an image is written but cannot be attached, the error gives its path. The image is left there so it can be
+inserted manually; Retrocore does not delete a file another process may have replaced.
+
+Every tape drive but the Adam's Data Pack drives, which don't yet, makes a blank tape (`tape`), with nothing recorded on it.
+A recorder whose `record` with a `path` names a new tape (the TRS-80's, CoCo's, Apple-1's, Altair's, Model 100's,
+BBC's and Atari's) takes it as that `record`, with `new` set so the blank file is written only where none is, and
+records onto it at once. The Datasette (PET, VIC-20, C64) inserts it as a TAP to play, for its RECORD key to record
+onto in place; a WAV holds the pulses only to the nearest sample, so a blank is not made as one. Only the blanks whose
+`creation` is `record` need a running machine; an inserted blank, such as a Datasette TAP, can be made while off and
+will be ready to record when the machine next runs. Tape images go in the machine's `Tapes` folder. Other drives make
+no blanks yet.
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
 then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
@@ -296,7 +323,8 @@ and not the session's end; the recovery journal keeps its unsaved changes (below
 path writes onto the mounted tape in place; an empty Datasette can receive a blank tape, but with no backing image
 that tape is not journalled. A WAV save moves each change of level to its sample, which the machines read the same, and says so
 in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
-a snapshot while it records takes the bytes those bits make so far, without stopping it.
+a snapshot while it records takes the bytes those bits make so far, without stopping it. A `record` with `new` set, as
+`createBlank` sends, writes the blank file only where none is, and fails, recording nothing, if one is there.
 
 ### The default lock
 
@@ -361,7 +389,8 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `outcome` | When | What the client does |
 | --- | --- | --- |
 | `saved` | The disk was saved; `notes` and `losses` say what the save should, such as a WOZ1 image written as WOZ2 or a sector read from its second copy | Nothing, or shows the notes |
-| `changed` | An `eject`, an `insert` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
+| `inserted` | A new blank image (`createBlank`) was written and inserted | Refreshes the device list |
+| `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
 | `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or linked into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
@@ -379,6 +408,12 @@ saved, or once a save was refused for it, or `file` for a file marked read-only,
 file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no file).
 The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine is
 stopped.
+
+A medium slot also gives its current `mountGeneration` at the device level, even while empty. Actions chosen after a
+dialog can send it to ensure the slot still has the same contents (or is still empty); `generation` continues to name a
+mounted medium for media-change questions. The off-machine host uses a stable token for `mountGeneration` across
+requests. `createBlank` works there too for a disk, keeping the image in the drive for the next start. If the disk is
+saved before retrying creation, use the generations from the device in the successful save's response.
 
 A disk can also leave its drive and come back. `revert` reads the disk's image again in its place, as an insert of
 the image would (a bad image leaves the disk), and answers `reverted`; a changed disk it replaced, or one an `eject` or
@@ -605,7 +640,7 @@ versions, while the journal still keeps it, a save still keeps one backup and Un
 
 ## A machine that is off
 
-The language server, which is the same `Retrocore.Debug.dll`, answers two requests about a machine with no debug
+The language server, which is the same `Retrocore.Debug.dll`, describes and changes a machine with no debug
 session, built as a launch builds it and never run:
 
 - `retrocore/machine/describe` takes `{ "configuration": { launch arguments }, "machineState": { saved } }`, the
@@ -613,6 +648,9 @@ session, built as a launch builds it and never run:
 - `retrocore/machine/change` takes the same, plus `"request": "hardware"` or `"device"` and `"arguments"`, which are
   what `retro/hardware` or `retro/device` would take, such as `{ "id": "slot5", "action": "addDiskII", "sectors": 16 }`
   or `{ "id": "slot5disk1", "action": "insert", "path": "games.dsk" }`.
+  If creating a blank replaces a recovery snapshot for a launch without a machine file, the response includes
+  `blankRecovery` (`drive` and `snapshot`). Only after persisting the new `configuration` does the editor send
+  `retrocore/machine/blankKept` with those fields and the `recoveryId` to retire that snapshot.
 
 Both answer as `retro/devices` does, with the new saved machine as `configuration`, and add `problems`: what of the
 saved machine could not be restored, such as a disk image that no longer exists. Nothing is kept between requests, so

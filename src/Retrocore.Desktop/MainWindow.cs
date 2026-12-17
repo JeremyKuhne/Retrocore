@@ -607,8 +607,15 @@ internal sealed class MainWindow : Window
         start.Focusable = other.Focusable = true;
         start.Click += (_, _) =>
         {
-            _session.Start();
-            _screen.Focus();
+            try
+            {
+                _session.Start();
+                _screen.Focus();
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            {
+                Notify(exception.Message);
+            }
         };
 
         other.Click += (_, _) =>

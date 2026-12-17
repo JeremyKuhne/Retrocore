@@ -42,6 +42,7 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
             Controller = "PIA 1: PA0 reads the tape, the DAC writes it, and CA2 runs the motor",
             Formats = ["cas", "wav"],
             SaveFormats = ["cas", "wav"],
+            Blanks = [BlankMedium.RecordingTape("cas", "wav")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

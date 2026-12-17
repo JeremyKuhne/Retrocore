@@ -48,6 +48,7 @@ public sealed class AltairCassette : ITapeDrive, IMediumSlot
             Controller = "the 88-ACR, ports $06 and $07",
             Formats = ["tap"],
             SaveFormats = ["tap"],
+            Blanks = [BlankMedium.RecordingTape("tap")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

@@ -14,6 +14,7 @@ internal static partial class LanguageHost
     {
         server.OnRequest("retrocore/machine/describe", parameters => OffMachine.Describe(parameters ?? []));
         server.OnRequest("retrocore/machine/change", parameters => OffMachine.Change(parameters ?? []));
+        server.OnRequest("retrocore/machine/blankKept", parameters => OffMachine.BlankKept(parameters ?? []));
         server.OnRequest("retrocore/machine/history", parameters => OffMachine.History(parameters ?? []));
 
         // The machine files: the data folders', the workspace's and the recent quick starts, with the ones starred.

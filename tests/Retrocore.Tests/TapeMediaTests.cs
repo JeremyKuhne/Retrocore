@@ -5,9 +5,13 @@
 using Retrocore.Hosting;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Coco;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Media;
+using Retrocore.Media.Altair;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -493,6 +497,134 @@ public sealed class TapeMediaTests
         (back.Media?.Changed).Should().BeTrue("a lossy save leaves the recording changed");
         (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("losses", "the .BA file's codec came back");
         again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+    }
+
+    /// <summary>
+    ///  A blank Altair tape is a recording to a new TAP file, which the recorder records onto at once. A changed tape
+    ///  in the recorder is asked about first and kept for Undo once the blank is in; a file already at the path is not
+    ///  written over, and the tape in the recorder stays.
+    /// </summary>
+    [TestMethod]
+    public void ABlankTapeIsARecordingToANewFile()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        DeviceJson.Write(drive).Array("blanks")?.OfType<JsonObject>().Select(blank => blank.String("id")).Should().Equal("tape");
+        Act(target, drive, "record", At(Path.Join(s_root, $"first-{Guid.NewGuid():N}.tap")));
+        Send(target, "HI");
+        AltairTape changed = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+        (drive.Media?.Changed).Should().BeTrue();
+
+        string blank = Path.Join(s_root, $"blank-{Guid.NewGuid():N}.tap");
+        JsonObject args = BlankTape(drive, blank);
+        (Act(target, drive, "createBlank", args)?.String("outcome")).Should().Be("changed");
+        File.Exists(blank).Should().BeFalse("nothing is written until the changed tape is answered");
+        drive.Tape.Should().BeSameAs(changed);
+
+        JsonObject discard = new() { ["device"] = drive.Id, ["generation"] = drive.MountGeneration };
+        args["discards"] = new JsonArray(discard);
+        JsonObject discarded = Act(target, drive, "createBlank", args) ?? throw new AssertFailedException("No answer.");
+        discarded.String("outcome").Should().Be("discarded");
+        File.ReadAllBytes(blank).Should().BeEmpty();
+        (drive.Media?.Label).Should().Be(blank);
+        drive.Tape.Should().NotBeSameAs(changed);
+        drive.Transport.Mode.Should().Be(TapeMode.Recording);
+        MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(changed);
+
+        string taken = Path.Join(s_root, $"taken-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(taken, [9]);
+        Action over = () => Act(target, drive, "createBlank", BlankTape(drive, taken));
+        over.Should().Throw<IOException>().WithMessage("*already exists*");
+        File.ReadAllBytes(taken).Should().Equal(9);
+        (drive.Media?.Label).Should().Be(blank);
+    }
+
+    /// <summary>
+    ///  A Datasette's blank tape goes in as a TAP to play, for its RECORD key to record onto in place; a WAV, which
+    ///  holds pulses only to the nearest sample, is refused before anything is written.
+    /// </summary>
+    [TestMethod]
+    public void ADatasettesBlankTapeGoesInForRecord()
+    {
+        CommodoreDatasette deck = new("cassette1", "Cassette #1", "Cassette port", 1_000_000);
+        string wave = Path.Join(s_root, $"datasette-{Guid.NewGuid():N}.wav");
+        Action refused = () => MediaActions.Device(deck, "createBlank", BlankTape(deck, wave), (_, _) => throw new AssertFailedException("Inserted."));
+        refused.Should().Throw<ArgumentException>().WithMessage("*.tap*");
+        File.Exists(wave).Should().BeFalse();
+
+        string blank = Path.Join(s_root, $"datasette-{Guid.NewGuid():N}.tap");
+        JsonObject created = MediaActions.Device(deck, "createBlank", BlankTape(deck, blank), (action, args) =>
+        {
+            action.Should().Be("insert");
+            CommodoreTapeMedia.Insert(deck, args.String("path") ?? throw new AssertFailedException("The new image has no path."));
+        }) ?? throw new AssertFailedException("The blank tape was not inserted.");
+
+        created.String("outcome").Should().Be("inserted");
+        (deck.Media?.Label).Should().Be(blank);
+        (deck.Media?.Changed).Should().BeFalse();
+        deck.Mode.Should().Be(TapeMode.Playing);
+        deck.Record();
+        deck.Mode.Should().Be(TapeMode.Recording);
+    }
+
+    /// <summary>
+    ///  A recording-style blank cannot be created off-machine because its transient recording mode is not saved.
+    /// </summary>
+    [TestMethod]
+    public void ARecordingBlankCannotBeCreatedOffMachine()
+    {
+        string path = Path.Join(s_root, $"off-machine-{Guid.NewGuid():N}.tap");
+        JsonObject request = new()
+        {
+            ["configuration"] = new JsonObject { ["machine"] = "altair" },
+            ["request"] = "device",
+            ["arguments"] = new JsonObject
+            {
+                ["id"] = "cassette",
+                ["action"] = "createBlank",
+                ["blank"] = BlankMedium.TapeId,
+                ["mountGeneration"] = 0,
+                ["path"] = path
+            }
+        };
+
+        Action create = () => OffMachine.Change(request);
+        create.Should().Throw<InvalidOperationException>().WithMessage("*only be created while the machine runs*");
+        File.Exists(path).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A Color Computer recording blank is written in either format its tape drive supports.
+    /// </summary>
+    [TestMethod]
+    public void AColorComputerBlankRecordingCanBeCasOrWave()
+    {
+        foreach (string extension in new[] { "cas", "wav" })
+        {
+            CocoDebugTarget target = CocoDebugTarget.Launch([]);
+            CocoCassetteDrive drive = target.Devices.OfType<CocoCassetteDrive>().Single();
+            string path = Path.Join(s_root, $"blank-{Guid.NewGuid():N}.{extension}");
+            JsonObject created = MediaActions.Device(
+                drive,
+                "createBlank",
+                BlankTape(drive, path),
+                (action, args) => target.DeviceAction(drive, action, args))
+                ?? throw new AssertFailedException("The recording blank was not created.");
+
+            created.String("outcome").Should().Be("inserted");
+            File.Exists(path).Should().BeTrue();
+            drive.Media?.Label.Should().Be(path);
+            drive.Media?.Format.Should().Be(extension.ToUpperInvariant());
+        }
+    }
+
+    private static JsonObject BlankTape(IDevice device, string path)
+    {
+        JsonObject args = Speaking();
+        args["path"] = path;
+        args["blank"] = BlankMedium.TapeId;
+        args["mountGeneration"] = ((IMediumSlot)device).MountGeneration;
+        return args;
     }
 
     // A Model I with Level II from the SDK's sources, run to its READY prompt.

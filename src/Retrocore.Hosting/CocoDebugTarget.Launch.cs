@@ -293,7 +293,7 @@ internal sealed partial class CocoDebugTarget
                 CassetteImage blank = new();
                 bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
                 IImageCodec codec = wave ? new CocoTapeCodec(WaveTapeCodec.Name) : new CassetteCodec();
-                string full = TapeMedia.Record(path, blank, codec);
+                string full = TapeMedia.Record(path, blank, codec, args.Bool("new") == true);
                 cassette.Eject();
                 cassette.Record(blank, full, codec.Format);
                 break;

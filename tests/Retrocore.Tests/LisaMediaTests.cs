@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
@@ -145,6 +146,493 @@ public sealed class LisaMediaTests
         {
             Directory.Delete(roms, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  Creating a blank ProFile asks before replacing changed media, writes only after the answer, and keeps the
+    ///  replaced disk for Undo once the image is inserted.
+    /// </summary>
+    [TestMethod]
+    public void ABlankProFileImageIsCreatedAfterTheChangedDiskIsAnswered()
+    {
+        string originalPath = Path.Join(s_root, $"original-{Guid.NewGuid():N}.image");
+        string createdPath = Path.Join(s_root, $"created-{Guid.NewGuid():N}.dc42");
+        File.WriteAllBytes(originalPath, ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize)));
+        string roms = LisaDebugTargetTests.RomFolder();
+        try
+        {
+            ProFileDrive drive = Launch(roms, originalPath);
+            TaggedBlockDevice original = drive.Image as TaggedBlockDevice
+                ?? throw new AssertFailedException("The ProFile is empty.");
+
+            WriteBlock(drive, 4, 0x5A);
+            int generation = drive.MountGeneration;
+            JsonObject create = Speaking();
+            create["path"] = createdPath;
+            create["blank"] = "5MB";
+            create["generation"] = generation;
+            create["mountGeneration"] = generation;
+
+            void Insert(string action, JsonObject args)
+            {
+                action.Should().Be("insert");
+                string path = args.String("path") ?? throw new AssertFailedException("The new image has no path.");
+                byte[] bytes = File.ReadAllBytes(path);
+                (TaggedBlockDevice blocks, ProFileImageCodec codec) = ProFileImageCodec.Load(bytes);
+                drive.Insert(blocks, path, codec.Format);
+                MediaActions.Register(blocks, path, codec, bytes);
+            }
+
+            JsonObject asked = MediaActions.Device(drive, "createBlank", create, Insert)
+                ?? throw new AssertFailedException("The changed medium was not reported.");
+
+            asked.String("outcome").Should().Be("changed");
+            File.Exists(createdPath).Should().BeFalse("the file is not written until the old disk is answered");
+            drive.Image.Should().BeSameAs(original);
+
+            create["discards"] = new JsonArray(new JsonObject { ["device"] = "profile", ["generation"] = generation });
+            JsonObject inserted = MediaActions.Device(drive, "createBlank", create, Insert)
+                ?? throw new AssertFailedException("The new image was not inserted.");
+
+            inserted.String("outcome").Should().Be("discarded");
+            drive.BlockCount.Should().Be(ProFileImage.FiveMegabyteBlocks);
+            byte[] written = File.ReadAllBytes(createdPath);
+            ProFileImage.IsDiskCopy(written).Should().BeTrue();
+            MediaActions.Undoable(drive)?.Medium.Should().BeSameAs(original);
+
+            JsonObject duplicate = Speaking();
+            duplicate["path"] = createdPath;
+            duplicate["blank"] = "10MB";
+            duplicate["generation"] = drive.MountGeneration;
+            duplicate["mountGeneration"] = drive.MountGeneration;
+            Action overwrite = () => MediaActions.Device(drive, "createBlank", duplicate, Insert);
+            overwrite.Should().Throw<IOException>();
+            drive.BlockCount.Should().Be(ProFileImage.FiveMegabyteBlocks);
+            File.ReadAllBytes(createdPath).Should().Equal(written);
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A blank ProFile image is not written if the drive changed while the file picker was open.
+    /// </summary>
+    [TestMethod]
+    public void ABlankProFileImageRefusesAStaleEmptyMount()
+    {
+        string path = Path.Join(s_root, $"stale-{Guid.NewGuid():N}.dc42");
+        ProFileDrive drive = new("profile", "ProFile", "Parallel port", () => 0, 1, tagsFirst: true, ["image", "dc42"], ["image", "dc42"], blanks: ProFileDrive.LisaBlanks);
+        drive.Insert(new TaggedBlockDevice(32, ProFileImage.TagSize), "old", "IMAGE");
+        int generation = drive.MountGeneration;
+        DeviceJson.Write(drive).Int("mountGeneration").Should().Be(generation);
+        drive.Eject();
+        JsonObject args = Speaking();
+        args["path"] = path;
+        args["blank"] = "5MB";
+        args["generation"] = generation;
+        args["mountGeneration"] = generation;
+
+        Action create = () => MediaActions.Device(drive, "createBlank", args, (_, _) => { });
+        create.Should().Throw<InvalidOperationException>().WithMessage("*changed since you chose a new image*");
+        File.Exists(path).Should().BeFalse();
+        DeviceJson.Write(drive).Int("mountGeneration").Should().Be(drive.MountGeneration);
+    }
+
+    /// <summary>
+    ///  The floppy drive makes a blank 400K DiskCopy disk, every sector zeroed for the Lisa to initialize; the 400K
+    ///  drive refuses an 800K one, which the double-sided drive makes, and neither writes an image it refuses.
+    /// </summary>
+    [TestMethod]
+    public void TheFloppyMakesABlankDiskOfItsOwnSize()
+    {
+        LisaSonyDrive drive = new();
+        string path = Path.Join(s_root, $"blank-{Guid.NewGuid():N}.dc42");
+        drive.Info.Blanks.Select(blank => blank.Id).Should().Equal("400K");
+        DeviceJson.Write(drive).Array("blanks")?.OfType<JsonObject>().Select(blank => blank.String("id")).Should().Equal("400K");
+
+        JsonObject wide = Blank(drive, path, "800K");
+        Action refused = () => MediaActions.Device(drive, "createBlank", wide, (_, _) => throw new AssertFailedException("Inserted."));
+        refused.Should().Throw<ArgumentException>().WithMessage("*makes no 800K blank*");
+        File.Exists(path).Should().BeFalse();
+
+        JsonObject created = MediaActions.Device(drive, "createBlank", Blank(drive, path, "400K"), (action, args) =>
+        {
+            action.Should().Be("insert");
+            string file = args.String("path") ?? throw new AssertFailedException("The new image has no path.");
+            drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(file)), file, "DC42");
+        }) ?? throw new AssertFailedException("The new disk was not inserted.");
+
+        created.String("outcome").Should().Be("inserted");
+        DiskCopyImage disk = DiskCopyImage.Load(File.ReadAllBytes(path));
+        disk.Sides.Should().Be(1);
+        disk.FormatByte.Should().Be(2);
+        drive.Disk.Should().NotBeNull();
+
+        drive.Eject();
+        drive.IsDoubleSided = true;
+        drive.Info.Blanks.Select(blank => blank.Id).Should().Equal("400K", "800K");
+        ((DiskCopyImage)drive.CreateBlank("800K", size: null)).Sides.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  A ProFile of a chosen size is that many megabytes, from 1 to the most a raw image holds; a size out of that
+    ///  range, a missing one, or a file the drive doesn't write is refused before anything is written.
+    /// </summary>
+    [TestMethod]
+    public void AChosenSizeProFileIsCheckedBeforeItIsWritten()
+    {
+        ProFileDrive drive = new("profile", "ProFile", "Parallel port", () => 0, 1, tagsFirst: true, ["image", "dc42"], ["image", "dc42"], blanks: ProFileDrive.LisaBlanks);
+        ((IBlockDevice)drive.CreateBlank("MB", size: 1)).BlockCount.Should().Be(2048u);
+        ((IBlockDevice)drive.CreateBlank("10MB", size: null)).BlockCount.Should().Be(2 * ProFileImage.FiveMegabyteBlocks);
+
+        string path = Path.Join(s_root, $"sized-{Guid.NewGuid():N}.dc42");
+        foreach (int? size in new int?[] { 0, ProFileDrive.MostBlankMegabytes + 1, null })
+        {
+            JsonObject args = Blank(drive, path, "MB");
+            args["size"] = size;
+            Action create = () => MediaActions.Device(drive, "createBlank", args, (_, _) => throw new AssertFailedException("Inserted."));
+            create.Should().Throw<ArgumentException>().WithMessage("*from 1 to 64 MB*");
+        }
+
+        string text = Path.ChangeExtension(path, ".po");
+        Action wrongFile = () => MediaActions.Device(drive, "createBlank", Blank(drive, text, "5MB"), (_, _) => { });
+        wrongFile.Should().Throw<ArgumentException>().WithMessage("*.dc42, .image*");
+        File.Exists(path).Should().BeFalse();
+        File.Exists(text).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A failed insert reports the new image's path without risking deletion of a file another writer may own.
+    /// </summary>
+    [TestMethod]
+    public void ABlankFloppyImageIsLeftWhenInsertionFails()
+    {
+        LisaSonyDrive drive = new();
+        string path = Path.Join(s_root, $"failed-insert-{Guid.NewGuid():N}.dc42");
+        Action create = () => MediaActions.Device(
+            drive,
+            "createBlank",
+            Blank(drive, path, "400K"),
+            (_, _) => throw new IOException("The insert failed."));
+
+        create.Should().Throw<IOException>().WithMessage($"*{path}*not attached*The insert failed.");
+        File.Exists(path).Should().BeTrue();
+        drive.Disk.Should().BeNull();
+    }
+
+    private static JsonObject Blank(IDevice device, string path, string kind)
+    {
+        int generation = ((IMediumSlot)device).MountGeneration;
+        JsonObject args = Speaking();
+        args["path"] = path;
+        args["blank"] = kind;
+        args["generation"] = generation;
+        args["mountGeneration"] = generation;
+        return args;
+    }
+
+    /// <summary>
+    ///  The off machine creates a blank image from a stable empty-drive token, keeps it for the next start, and
+    ///  refuses an old token after a different image goes in or the image at the same path changes.
+    /// </summary>
+    [TestMethod]
+    public void TheOffLisaCreatesAndKeepsABlankProFile()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string image = Path.Join(s_root, $"off-{Guid.NewGuid():N}.dc42");
+        string stale = Path.Join(s_root, $"stale-{Guid.NewGuid():N}.image");
+        JsonObject setup = new()
+        {
+            ["configuration"] = new JsonObject { ["machine"] = "lisa", ["romDirectory"] = roms }
+        };
+
+        try
+        {
+            JsonObject empty = OffProFile(OffMachine.Describe(setup));
+            JsonObject created = ChangeOffProFile(setup, "createBlank", empty, image);
+            created.String("outcome").Should().Be("inserted");
+            OffProFile(created).Object("media")?.String("label").Should().Be(image);
+            TaggedBlockDevice written = ProFileImage.LoadDiskCopy(File.ReadAllBytes(image));
+            written.BlockCount.Should().Be(ProFileImage.FiveMegabyteBlocks);
+            ReadBlock(written, 0).Should().AllBeEquivalentTo((byte)0);
+            setup["machineState"] = created["configuration"]?.DeepClone();
+            JsonObject mounted = OffProFile(OffMachine.Describe(setup));
+            mounted.Object("media")?.String("label").Should().Be(image, "the next build uses the saved machine");
+
+            Action oldEmpty = () => ChangeOffProFile(setup, "createBlank", empty, stale);
+            oldEmpty.Should().Throw<InvalidOperationException>().WithMessage("*changed since you chose a new image*");
+
+            written.WriteBlock(4, Enumerable.Repeat((byte)0x42, 512).ToArray());
+            File.WriteAllBytes(image, ProFileImage.ToDiskCopyImage(written, "Edited"));
+            Action oldFile = () => ChangeOffProFile(setup, "createBlank", mounted, stale);
+            oldFile.Should().Throw<InvalidOperationException>().WithMessage("*changed since you chose a new image*");
+            File.Exists(stale).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The off machine holds a kept ProFile until answered, then lets the client use the saved drive's new token
+    ///  without reusing the recovery snapshot's authorization.
+    /// </summary>
+    [TestMethod]
+    public void TheOffLisaSavesAKeptProFileBeforeCreatingAnother()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string image = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.dc42");
+        string blank = Path.Join(s_root, $"blank-{Guid.NewGuid():N}.image");
+        string id = $"test-{Guid.NewGuid():N}";
+        File.WriteAllBytes(image, ProFileImage.ToDiskCopyImage(new TaggedBlockDevice(32, ProFileImage.TagSize), "Kept"));
+        JsonObject setup = new()
+        {
+            ["configuration"] = new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = roms,
+                ["profile"] = image,
+                ["recoveryId"] = id
+            }
+        };
+
+        try
+        {
+            ProFileDrive drive = Launch(roms, image);
+            WriteBlock(drive, 4, 0x5A);
+            RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
+            journal.Commit(MediaActions.Journal([drive], journal), close: true);
+
+            JsonObject kept = OffProFile(OffMachine.Describe(setup));
+            ChangeOffProFile(setup, "createBlank", kept, blank).String("outcome").Should().Be("changed");
+            File.Exists(blank).Should().BeFalse();
+
+            JsonObject saved = ChangeOffProFile(setup, "save", kept);
+            saved.String("outcome").Should().Be("saved");
+            setup["machineState"] = saved["configuration"]?.DeepClone();
+            Action oldSnapshot = () => ChangeOffProFile(setup, "createBlank", kept, blank);
+            oldSnapshot.Should().Throw<InvalidOperationException>().WithMessage("*changed since you chose a new image*");
+            File.Exists(blank).Should().BeFalse();
+
+            JsonObject created = ChangeOffProFile(setup, "createBlank", OffProFile(saved), blank);
+            created.String("outcome").Should().Be("inserted");
+            OffProFile(created).Object("media")?.String("label").Should().Be(blank);
+            ReadBlock(ProFileImage.LoadDiskCopy(File.ReadAllBytes(image)), 4).Should().AllBeEquivalentTo((byte)0x5A);
+            File.Exists(blank).Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Discarding a recovered disk does not remove its snapshot before the editor saves the replacement attachment.
+    /// </summary>
+    [TestMethod]
+    public void TheOffLisaRetiresAReplacedSnapshotOnlyOnAcknowledgment()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string image = Path.Join(s_root, $"before-{Guid.NewGuid():N}.image");
+        string blank = Path.Join(s_root, $"after-{Guid.NewGuid():N}.image");
+        string id = $"test-{Guid.NewGuid():N}";
+        File.WriteAllBytes(image, ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize)));
+        JsonObject setup = new()
+        {
+            ["configuration"] = new JsonObject
+            {
+                ["machine"] = "lisa", ["romDirectory"] = roms, ["profile"] = image, ["recoveryId"] = id
+            }
+        };
+
+        try
+        {
+            ProFileDrive drive = Launch(roms, image);
+            WriteBlock(drive, 4, 0x5A);
+            RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+            journal.Commit(MediaActions.Journal([drive], journal), close: true);
+
+            JsonObject kept = OffProFile(OffMachine.Describe(setup));
+            JsonObject created = ChangeOffProFile(setup, "createBlank", kept, blank, discard: true);
+            created.String("outcome").Should().Be("discarded");
+            OffProFile(OffMachine.Describe(setup)).Object("media")?.String("label").Should().Be(image);
+            JsonObject receipt = created.Object("blankRecovery") ?? throw new AssertFailedException("No replacement to acknowledge.");
+            JsonObject acknowledgment = (JsonObject)receipt.DeepClone();
+            setup["machineState"] = created["configuration"]?.DeepClone();
+            acknowledgment["recoveryId"] = id;
+            OffMachine.BlankKept(acknowledgment);
+            OffProFile(OffMachine.Describe(setup)).Object("media")?.String("label").Should().Be(blank);
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A configured missing image is created after restore only if the launch's own blank ProFile remains mounted.
+    /// </summary>
+    [TestMethod]
+    public void AConfiguredMissingProfileIsCreatedOnlyForItsLaunchBlank()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string missing = Path.Join(s_root, $"deferred-{Guid.NewGuid():N}.image");
+        string savedImage = Path.Join(s_root, $"saved-{Guid.NewGuid():N}.image");
+        File.WriteAllBytes(savedImage, ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize)));
+
+        try
+        {
+            LisaDebugTarget savedTarget = LisaDebugTarget.Launch(new JsonObject
+            {
+                ["romDirectory"] = roms,
+                ["profile"] = savedImage
+            });
+
+            JsonObject saved = MachineConfiguration.Capture(savedTarget);
+            JsonObject launch = new()
+            {
+                ["romDirectory"] = roms,
+                ["profile"] = missing,
+                ["profileSize"] = "5MB"
+            };
+
+            LisaDebugTarget restored = LisaDebugTarget.Launch(launch, writesMedia: false);
+            File.Exists(missing).Should().BeFalse();
+            MachineConfiguration.Restore(restored, saved).Should().BeEmpty();
+            restored.CreateMissingProfileImage();
+            File.Exists(missing).Should().BeFalse("restored media replaced the launch's blank");
+            restored.Machine.Bus.ProFile.Drive.Media?.Label.Should().Be(savedImage);
+
+            JsonObject superseded = (JsonObject)launch.DeepClone();
+            superseded["machine"] = "lisa";
+            superseded.Remove("profileSize");
+            LisaDebugTarget fromSaved = LisaDebugTarget.Launch(LaunchMedia.WithSaved(superseded, saved), writesMedia: false);
+            fromSaved.Machine.Bus.ProFile.Drive.Media?.Label.Should().Be(savedImage, "the superseded launch image is gone");
+
+            LisaDebugTarget blank = LisaDebugTarget.Launch(launch, writesMedia: false);
+            ProFileDrive drive = blank.Machine.Bus.ProFile.Drive;
+            IBlockDevice? mounted = drive.Image;
+            int generation = drive.MountGeneration;
+            WriteBlock(drive, 4, 0x5A);
+            blank.CreateMissingProfileImage();
+            File.Exists(missing).Should().BeTrue("the launch's blank remained mounted");
+            drive.Media?.Label.Should().Be(missing);
+            drive.Image.Should().BeSameAs(mounted);
+            drive.MountGeneration.Should().Be(generation);
+            ReadBlock(ProFileImage.LoadRaw(File.ReadAllBytes(missing)), 4).Should().AllBeEquivalentTo((byte)0x5A);
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Desktop creates the configured ProFile at power-on, not when it describes the off machine.
+    /// </summary>
+    [TestMethod]
+    public void DesktopCreatesTheConfiguredProfileAtPowerOn()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string path = Path.Join(s_root, $"desktop-{Guid.NewGuid():N}.image");
+        try
+        {
+            using MachineHost host = new(new JsonObject
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = roms,
+                ["profile"] = path,
+                ["profileSize"] = "5MB"
+            });
+
+            File.Exists(path).Should().BeFalse();
+            host.Start();
+            host.Capture().Object("media")?.Object("profile")?.String("path").Should().Be(path);
+            new FileInfo(path).Length.Should().Be((long)ProFileImage.FiveMegabyteBlocks * (ProFileImage.BlockSize + ProFileImage.TagSize));
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  If Desktop cannot keep the attachment, the recovered disk goes back in its drive and stays in the journal.
+    /// </summary>
+    [TestMethod]
+    public void DesktopKeepsTheRecoveredProfileWhenTheAttachmentWriteFails()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        string image = Path.Join(s_root, $"desktop-kept-{Guid.NewGuid():N}.image");
+        string blank = Path.Join(s_root, $"desktop-unattached-{Guid.NewGuid():N}.image");
+        string id = $"test-{Guid.NewGuid():N}";
+        File.WriteAllBytes(image, ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize)));
+        try
+        {
+            ProFileDrive drive = Launch(roms, image);
+            WriteBlock(drive, 4, 0x5A);
+            RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+            journal.Commit(MediaActions.Journal([drive], journal), close: true);
+            JsonObject configuration = new() { ["machine"] = "lisa", ["romDirectory"] = roms, ["profile"] = image };
+            using (MachineHost host = new(configuration, recoveryId: id))
+            {
+                host.Recover().Should().BeEmpty();
+                DeviceState kept = host.DeviceStates().Single(device => device.Id == "profile");
+                JsonObject args = new()
+                {
+                    ["path"] = blank,
+                    ["blank"] = "5MB",
+                    ["mountGeneration"] = kept.Generation,
+                    ["discard"] = true
+                };
+
+                Action create = () => host.DeviceAction("profile", "createBlank", args, _ => throw new IOException("Write failed."));
+                create.Should().Throw<IOException>().WithMessage("*not attached*Write failed.");
+                host.DeviceStates().Single(device => device.Id == "profile").Media?.Label.Should().Be(image);
+            }
+
+            using MachineHost reopened = new(configuration, recoveryId: id);
+            reopened.Recover().Should().BeEmpty();
+            reopened.DeviceStates().Single(device => device.Id == "profile").Media?.Changed.Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    private static JsonObject OffProFile(JsonObject body) =>
+        (body.Array("devices") ?? []).OfType<JsonObject>().Single(device => device.String("id") == "profile");
+
+    private static JsonObject ChangeOffProFile(JsonObject setup, string action, JsonObject drive, string? path = null, bool discard = false)
+    {
+        JsonObject change = (JsonObject)setup.DeepClone();
+        change["request"] = "device";
+        JsonObject args = Speaking();
+        args["id"] = "profile";
+        args["action"] = action;
+        args["generation"] = drive.Object("media")?.Int("generation");
+        if (discard)
+        {
+            args["discards"] = new JsonArray(new JsonObject
+            {
+                ["device"] = "profile",
+                ["generation"] = args["generation"]?.DeepClone()
+            });
+        }
+
+        if (path is not null)
+        {
+            args["mountGeneration"] = drive.Int("mountGeneration");
+            args["path"] = path;
+            args["blank"] = "5MB";
+        }
+
+        change["arguments"] = args;
+        return OffMachine.Change(change);
     }
 
     /// <summary>

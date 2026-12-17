@@ -45,6 +45,7 @@ public sealed class Trs80CassetteDrive : ITapeDrive, IMediumSlot
             Controller = $"the cassette port, with the motor relay on port {motorPort}",
             Formats = ["cas"],
             SaveFormats = ["cas"],
+            Blanks = [BlankMedium.RecordingTape("cas")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

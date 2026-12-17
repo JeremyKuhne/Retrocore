@@ -211,12 +211,15 @@ internal sealed record MachineFileStart(
     /// </summary>
     /// <param name="captured">The machine's configuration (<see cref="MachineConfiguration.Capture"/>).</param>
     /// <param name="folders">The user's folders and variables, for the file's variables.</param>
+    /// <param name="requireSameState">
+    ///  Whether to refuse to replace media state that changed since this request read it.
+    /// </param>
     /// <returns>Whether the file was written.</returns>
     /// <exception cref="IOException">
     ///  The file cannot be read or written, or is now another machine's or of a newer format.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
-    internal bool Keep(JsonObject captured, PlaceFolders folders)
+    internal bool Keep(JsonObject captured, PlaceFolders folders, bool requireSameState = false)
     {
         if (!Writes) { return false; }
         MachineFile now;
@@ -233,6 +236,11 @@ internal sealed record MachineFileStart(
         {
             throw new IOException(
                 $"{Path} has changed since the machine was launched from it, to another machine or a newer format, so the machine's changes are not kept in it.");
+        }
+
+        if (requireSameState && !JsonNode.DeepEquals(now.State, File.State))
+        {
+            throw new IOException($"{Path} has newer saved machine state. Refresh the drive and try again.");
         }
 
         now.TakeState(captured, folders, WorkspaceFolder, References);

@@ -67,6 +67,16 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_lisaSound = new("sound", "Sound",
         [new("On", "speaker", "The keyboard VIA's CB2 tone, at its PB1-PB3 volume"), new("Off", "off")], "speaker");
 
+    // A blank ProFile of a size, each the most some Lisa software uses, which Save As keeps.
+    private static readonly MachineChoice s_lisaProFile = new("profileSize", "Hard disk",
+    [
+        new("None", "none"),
+        new("5 MB ProFile", "5MB", "Blank, 9,728 blocks; the most Lisa OS 1.0 uses"),
+        new("10 MB ProFile", "10MB", "Blank, 19,456 blocks, as the Lisa 2/10's; the most the Office System uses"),
+        new("16 MB", "16MB", "Blank; the most MacWorks XL uses"),
+        new("32 MB", "32MB", "Blank; the most MacWorks Plus 1.0.18 uses"),
+    ], "none");
+
     // The ColecoVision's video standard, which picks the video chip and OS7, and its sound.
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
@@ -390,7 +400,7 @@ internal static class MachineCatalog
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
         new("lisa", "Apple Lisa 2", "68000 at 5 MHz, 1 MB, a 720x364 screen, a 400K floppy drive and a ProFile",
-            Options(("machine", "lisa")), [s_lisaSound]),
+            Options(("machine", "lisa")), [s_lisaSound, s_lisaProFile]),
         new("colecovision", "ColecoVision",
             "Z80 at 3.58 MHz, 1 KB, the TMS9928A's 256x192 screen and sprites, the SN76489A and two controllers",
             Options(("machine", "colecovision")), [s_colecoVideo, s_colecoExpansion, s_colecoSound]),

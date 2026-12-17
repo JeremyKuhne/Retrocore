@@ -41,7 +41,9 @@ internal sealed partial class LisaDebugTarget
 
     /// <summary>
     ///  Builds a Lisa 2 from a launch's arguments: its ROMs, the floppy disk in <c>disks</c>, the ProFile image in
-    ///  <c>profile</c> and the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
+    ///  <c>profile</c> (or a blank one of <c>profileSize</c>, see <see cref="ProFileBlocks"/>: in memory without
+    ///  <c>profile</c>, or written to <c>profile</c>'s file when it isn't there yet, unless the build only looks) and
+    ///  the disk controller's RAM from the <c>parameterMemory</c> file, which keeps it between
     ///  sessions (see <see cref="SaveRecordings"/>) and the <c>sound</c>, <c>speaker</c> (the default) or
     ///  <c>off</c>, then runs it until the 68000 takes its reset exception and sets the COP's clock to the launch's
     ///  <c>time</c> or the host's. <c>floppyDrive</c> is <c>400K</c>, the Lisa 2's drive (the default), or
@@ -59,9 +61,13 @@ internal sealed partial class LisaDebugTarget
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
+    /// <param name="writesMedia">
+    ///  Whether the build may write a blank ProFile's new image: false for an off machine's, which only looks, and
+    ///  has the blank in memory instead.
+    /// </param>
     /// <returns>The target, stopped where the reset exception enters the boot ROM.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
-    internal static LisaDebugTarget Launch(JsonObject args)
+    internal static LisaDebugTarget Launch(JsonObject args, bool writesMedia = true)
     {
         bool doubleSided = (args.String("floppyDrive") ?? "400K") switch
         {
@@ -96,7 +102,38 @@ internal sealed partial class LisaDebugTarget
             InsertFloppy(machine.Bus.Floppy.Drive, Path.GetFullPath(disk));
         }
 
-        if (args.FullPath("profile") is { } profile) { InsertProFile(machine.Bus.ProFile.Drive, profile); }
+        ProFileDrive proFile = machine.Bus.ProFile.Drive;
+        int? blank = ProFileBlocks(args.String("profileSize"));
+        string? profile = args.FullPath("profile");
+        string? profileToCreate = null;
+        if (profile is not null && blank is { } size && !File.Exists(profile))
+        {
+            if (writesMedia)
+            {
+                WriteProFile(proFile, profile, BlankProFile(size), mounted: false);
+                profile = null;
+            }
+            else
+            {
+                profileToCreate = profile;
+                profile = null;
+            }
+        }
+
+        if (profile is not null)
+        {
+            InsertProFile(proFile, profile);
+        }
+        else if (blank is { } blocks && proFile.Image is null)
+        {
+            TaggedBlockDevice medium = BlankProFile(blocks);
+            proFile.Insert(medium, "blank", "IMAGE");
+            if (profileToCreate is not null)
+            {
+                target._pendingProfileCreation = (profileToCreate, medium);
+            }
+        }
+
         bool loaded = args.FullPath("parameterMemory") is { } parameters && target.KeepParameterMemory(parameters);
         DateTime time = args.String("time") is { } text ? ParseTime(text) : DateTime.Now;
         target.SetSound(args.String("sound") ?? "speaker");
@@ -276,6 +313,81 @@ internal sealed partial class LisaDebugTarget
         (TaggedBlockDevice blocks, ProFileImageCodec codec) = ProFileImageCodec.Load(bytes);
         drive.Insert(blocks, path, codec.Format);
         MediaActions.Register(blocks, path, codec, bytes);
+    }
+
+    /// <summary>
+    ///  Gets the blocks of the blank ProFile a launch's <c>profileSize</c> asks for: <c>none</c> (the default) for no
+    ///  blank drive, or a whole number of megabytes, such as <c>5MB</c>, <c>10MB</c>, <c>16MB</c> or <c>32MB</c>, up to
+    ///  <see cref="ProFileDrive.MostBlankMegabytes"/>, as <see cref="ProFileDrive.BlocksOf"/> gives them.
+    /// </summary>
+    /// <param name="size">The launch's <c>profileSize</c>, or null.</param>
+    /// <returns>The blocks, whole groups of 16 so that a DiskCopy image holds them, or null for none.</returns>
+    /// <exception cref="ArgumentException">The size is none of these.</exception>
+    internal static int? ProFileBlocks(string? size)
+    {
+        if (size is null or "none") { return null; }
+        if (size.EndsWith("MB", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(size.AsSpan(0, size.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out int megabytes)
+            && megabytes is > 0 and <= ProFileDrive.MostBlankMegabytes)
+        {
+            return ProFileDrive.BlocksOf(megabytes);
+        }
+
+        throw new ArgumentException(
+            $"profileSize is none, 5MB, 10MB or another whole number of megabytes up to {ProFileDrive.MostBlankMegabytes}MB, not {size}.");
+    }
+
+    // A blank ProFile's blocks, its data and tags all zeros, as a drive fresh from the factory's format.
+    private static TaggedBlockDevice BlankProFile(int blocks) =>
+        new(new byte[blocks * ProFileImage.BlockSize], new byte[blocks * ProFileImage.TagSize], ProFileImage.TagSize);
+
+    // Writes a blank ProFile's image where a launch's profile names a file that isn't there yet, raw for a .image and
+    // DiskCopy for a .dc42, never over a file.
+    private static void WriteProFile(ProFileDrive drive, string path, TaggedBlockDevice medium, bool mounted)
+    {
+        ProFileImageCodec codec = ProFileImageCodec.For(Path.GetExtension(path))
+            ?? throw new ArgumentException($"profile {Path.GetFileName(path)} is not there to read; a new ProFile is a .image or a .dc42.");
+
+        if (MediaLibraries.WritesIntoReadOnly(path))
+        {
+            throw new ArgumentException($"profile {path} is in a read-only library, into which no new ProFile is written.");
+        }
+
+        byte[] image = codec.IsDiskCopy
+            ? ProFileImage.ToDiskCopyImage(medium, codec.Name)
+            : ProFileImage.ToRawImage(medium);
+
+        ImageWrite written = ImageWriter.Write(path, image, expected: null);
+        if (written.Outcome == "conflict")
+        {
+            throw new IOException($"{Path.GetFileName(path)} already exists; the new ProFile was not written.");
+        }
+
+        if (written.Outcome != "written")
+        {
+            throw new UnauthorizedAccessException($"{Path.GetFileName(path)} could not be written: {written.Reason}.");
+        }
+
+        if (mounted) { drive.Saved(path, codec.Format); }
+        else { drive.Insert(medium, path, codec.Format); }
+        MediaActions.Register(medium, path, codec, image);
+    }
+
+    /// <summary>
+    ///  Creates the missing ProFile image after the saved machine's media have had the chance to replace the launch's
+    ///  blank disk.
+    /// </summary>
+    internal void CreateMissingProfileImage()
+    {
+        if (_pendingProfileCreation is not { } pending) { return; }
+        ProFileDrive drive = Machine.Bus.ProFile.Drive;
+        if (ReferenceEquals(drive.Image, pending.Medium))
+        {
+            if (File.Exists(pending.Path)) { InsertProFile(drive, pending.Path); }
+            else { WriteProFile(drive, pending.Path, pending.Medium, mounted: true); }
+        }
+
+        _pendingProfileCreation = null;
     }
 
     private static bool WriteProtected(JsonObject args) =>

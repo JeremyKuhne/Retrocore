@@ -43,6 +43,7 @@ public sealed class BbcCassette : ITapeDrive, IMediumSlot
             Controller = "Serial ULA: tones to and from the 6850 ACIA, and the motor relay",
             Formats = ["uef"],
             SaveFormats = ["uef"],
+            Blanks = [BlankMedium.RecordingTape("uef")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save | MediaOperations.Keys
         };
     }

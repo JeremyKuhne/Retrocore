@@ -297,6 +297,35 @@ internal sealed partial class RecoveryJournal
     }
 
     /// <summary>
+    ///  Retires the snapshot replaced by an off-machine client that has saved the new mount.
+    /// </summary>
+    /// <param name="drive">The drive whose mount was replaced.</param>
+    /// <param name="snapshot">The exact snapshot to retire.</param>
+    internal void ForgetMount(string drive, string snapshot)
+    {
+        if (snapshot.Length == 0 || Path.GetFileName(snapshot) != snapshot || snapshot is "." or "..")
+        {
+            throw new ArgumentException("The snapshot must be a file name.", nameof(snapshot));
+        }
+
+        bool removed = false;
+        foreach (JsonObject disk in Kept)
+        {
+            if (disk["ejected"] is not null || Text(disk, "drive") != drive || FileOf(disk) != snapshot)
+            {
+                Unplaced(disk);
+            }
+            else
+            {
+                _removable.Add(snapshot);
+                removed = true;
+            }
+        }
+
+        if (removed) { Commit([], close: true); }
+    }
+
+    /// <summary>
     ///  Commits a checkpoint: each changed disk's snapshot, then the journal naming them, then removes the snapshots no
     ///  longer named.
     /// </summary>

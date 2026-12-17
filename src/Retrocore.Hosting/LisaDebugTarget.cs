@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Lisa;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -36,6 +37,7 @@ internal sealed partial class LisaDebugTarget
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
     private readonly LisaMachine _machine;
+    private (string Path, TaggedBlockDevice Medium)? _pendingProfileCreation;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.White;
     private string? _parameterMemoryPath;
@@ -360,7 +362,8 @@ internal sealed partial class LisaDebugTarget
             "profile",
             "ProFile",
             "On the parallel port",
-            "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option.",
+            "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option; the profileSize option "
+                + "makes a blank one, 5 MB or 10 MB as Apple's were, or larger.",
             [_machine.Bus.ProFile.Drive.Id]),
         new(
             "serial",

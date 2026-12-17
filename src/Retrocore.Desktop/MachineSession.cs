@@ -796,8 +796,19 @@ internal sealed class MachineSession : DisposableBase
     /// <returns>Media's answer, such as <c>saved</c> or <c>changed</c>; null when the machine simply acted.</returns>
     internal JsonObject? Device(string id, string action, JsonObject? args = null)
     {
-        JsonObject? answer = Host.DeviceAction(id, action, args ?? []);
-        Keep();
+        JsonObject? answer;
+        if (action == "createBlank" && !Host.Running && _start is { } start)
+        {
+            if (start.NotWritten() is { } why) { throw new IOException(why); }
+            answer = Host.DeviceAction(id, action, args ?? [], captured => start.Keep(captured, Places.Folders));
+            if (answer?.String("outcome") != "changed") { Mirror(start.Path); }
+        }
+        else
+        {
+            answer = Host.DeviceAction(id, action, args ?? []);
+            Keep();
+        }
+
         OnChanged();
         return answer;
     }

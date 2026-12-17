@@ -128,6 +128,24 @@ test("the menus offer Save for a changed disk, a Save that will ask for a change
         "off, a disk the last run kept saves and reverts");
 });
 
+test("a drive that makes blank media offers to create a blank image while on or off", () => {
+    const profile: Device = {
+        id: "profile", kind: "blockStorage", name: "ProFile", description: "Lisa ProFile", controller: "parallel port",
+        formats: ["image", "dc42"], saveFormats: ["image", "dc42"], operations: ["insert", "eject", "save"],
+        tracks: 0, sides: 0, media: null, activity: "idle", mountGeneration: 3,
+        blanks: [{ id: "5MB", label: "5 MB", description: "", formats: ["dc42", "image"], fileSystem: null, size: null }]
+    };
+    assert.ok(contextWords(profile, true).includes("newBlank"));
+    assert.ok(contextWords({ ...profile, mountGeneration: 0 }, false).includes("newBlank"), "an empty off drive has a token");
+    assert.ok(!contextWords({ ...profile, blanks: null }, false).includes("newBlank"), "a drive that makes none");
+    assert.ok(!contextWords({ ...profile, mountGeneration: undefined }, true).includes("newBlank"), "nothing to check the mount by");
+    const tape: Device = { ...profile, id: "cassette", kind: "tapeDrive", blanks: [{ ...profile.blanks![0], id: "tape", formats: ["cas"], creation: "record" }] };
+    assert.ok(contextWords(tape, true).includes("newBlank"), "a blank tape while the machine runs");
+    assert.ok(!contextWords(tape, false).includes("newBlank"), "a tape cannot record while the machine is off");
+    const insertedTape: Device = { ...tape, blanks: [{ ...tape.blanks![0], creation: "insert" }] };
+    assert.ok(contextWords(insertedTape, false).includes("newBlank"), "an inserted blank can be prepared while off");
+});
+
 test("a Datasette's keys show while the machine runs; a tape drive without them records to a file instead", () => {
     const deck: Device = {
         ...drive(false), id: "cassette1", kind: "tapeDrive", name: "Cassette #1", formats: ["tap", "wav"],

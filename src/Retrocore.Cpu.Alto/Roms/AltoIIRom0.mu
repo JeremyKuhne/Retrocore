@@ -239,9 +239,9 @@ $377&DISP$M7:377;
 !1776,1,BLANK1776;
 !1777,1,BLANK1777;
 ;
-; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt
-; bits into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); the
-; cursor's three (4.4); and PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names).
+; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt bits
+; into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); the cursor's
+; three (4.4); PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names); and the Ethernet's two (7.3).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
 $SAD$R5;                         The emulator's temporary (5.5: for indirection).
 $PC$R6;                          The emulator's program counter (5.5).
@@ -255,6 +255,8 @@ $HTAB$R26;                       Tab words left on the scan line (4.3).
 $DWA$R30;                        The address of the bit map doubleword being fetched (4.3).
 $KNMAR$R33;                      The disk's word pointer (5.5); the sector task also keeps a disk address in it.
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
+$ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
+$EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
@@ -270,8 +272,14 @@ DiskSectorTask: MAR_ 523, :KsecClearLatches;          Reset, and after an error:
 DvtClearCursorBits: CursorBits_ L, :DvtClearSlc; No cursor bits for the field's first lines.
 DvtClearSlc: SLC_ L, :DvtReadInterruptMask;        SLC 0: DHT starts by following that link.
 ;
-; Task 7, the Ethernet task (7).
-EthernetTask: L_ 0, ERBFCT, :A152;
+; Task 7, the Ethernet task (7.3). SIO wakes it with a command, which it dispatches on: an output command counts
+; down a random interval (the clock ANDed with ELLOC, which gains a one bit from the right each try; status 3 when
+; its top bit was set), listening under it when EICLOC is not 0, then loads ECNTR and EPNTR from EOCLOC and EOPLOC
+; and fills the FIFO, retrying after a collision. An input command starts the receiver, accepts a packet whose
+; destination is the host, 0, or anything when EHLOC is 0, loads ECNTR and EPNTR from EICLOC and EIPLOC, and stores
+; words until the packet ends or the buffer fills. Every end posts: EELOC gets ECNTR, EPLOC the status (7.1), and
+; EBLOC is ORed into NWW.
+EthernetTask: L_ 0, ERBFCT, :EthClearFlag;         ERBFCT picks the command.
 ;
 ; Task 10B, MRT, memory refresh (2.3), woken every 38.08 microseconds (appendix D). Each time it makes four refresh
 ; cycles and, between them, moves the mouse coordinates one step (5.2), ticks the clock in R37 and RTC, runs the
@@ -395,13 +403,13 @@ DwtStoreDwa: DWA_ L, :DwtLastDoubleword;
 DwtSecondWord: DDR_ MD, :DwtFetchDoubleword;
 DwtLastSecondWord: DDR_ MD, TASK, :DwtNextLine;
 DwtNextLine: SINK_ R0, :DisplayWordTask;
-A151: SINK_ R0, :A200;
-A152: R13_ L, :A203;
-A153: MAR_ 610, :A266;
-A154: SINK_ R0, EISFCT, :A250;
-A155: SINK_ R0, :A250;
-A156: R12_ L, TASK, :A322;
-A157: SINK_ R0, EEFCT, :A323;
+EthCommandDispatch: SINK_ R0, :EthRestartReceiver;
+EthClearFlag: EPNTR_ L, :EthNoCommand;             EPNTR 0: no transmission waits.
+EthCheckAddress: MAR_ 610, :EthHostMask;           EHLOC (610B).
+EthReceiveUnder: SINK_ R0, EISFCT, :EthCountdown;  The receiver listens under the transmitter (7.3).
+EthCountdownAlone: SINK_ R0, :EthCountdown;
+EthOutputSave: ECNTR_ L, TASK, :EthOutputData;
+EthOutputEnd: SINK_ R0, EEFCT, :EthOutputWait;     The buffer is in the FIFO: no more data wakeups.
 A160: R7_ L, :A746;
 A161: R7_ LMLSH1, :A746;
 A162: R7_ LMLSH1, :A743;
@@ -418,93 +426,93 @@ A174: R7_ LMRSH1, :A741;
 A175: R7_ LMRSH1, :A737;
 A176: R7_ LMRSH1, :A735;
 A177: R7_ LMRSH1, :A746;
-A200: SINK_ R0, :A254;
-A201: R13_ L, L_ T, :A156;
-A202: L_ 3377, :A237;
-A203: L_ 3377, :A237;
-A204: L_ 2777, :A237;
-A205: L_ 2777, :A237;
-A206: L_ 777, :A237;
-A207: MAR_ 603, :A274;
-A210: L_ 2777, :A237;
-A211: SINK_ R0, EPFCT, :A207;
-A212: SINK_ R0, EPFCT, :A207;
-A213: SINK_ R0, :A254;
-A214: L_ 2777, :A237;
-A215: L_ 2777, :A237;
-A216: L_ 2777, :A237;
-A217: L_ 2777, :A237;
-A220: R13_ L, TASK, :A222;
-A221: R25_ LLCY8, :A246;
-A222: MD_ R12, :A224;
-A223: R12_ L, EWFCT, :A250;
-A224: MAR_ 600, :A230;
-A225: SINK_ R0, TASK, ERBFCT, :A151;
-A226: SINK_ R0, EWFCT, :A250;
-A227: SINK_ R0, :A153;
-A230: T_ NWW, :A240;
-A231: L_ R12-1, TASK, BUS=0, :A223;
-A232: MAR_ L_ R13+1, EBFCT, :A321;
-A233: L_ 1377, :A237;
-A234: R12_ L, :A236;
-A235: L_ 2777, :A237;
-A236: T_ R12-1, BUS=0, :A273;
-A237: MAR_ 602, :A220;
-A240: MD_ R13, EPFCT, :A260;
-A241: MD_ EIDFCT, TASK, :A234;
-A242: L_ R25+1, :A301;
-A243: L_ 1777, :A237;
-A244: R13_ L, L_ T, ECBFCT, :A241;
-A245: L_ 377, :A233;
-A246: L_ T_ 177400, EILFCT, :A270;
-A247: SINK_ R0, TASK, :A257;
-A250: L_ 177400, EBFCT, :A316;
-A251: MAR_ 606, :A317;
-A252: R12_ L, L_ T, TASK, ECBFCT, :A265;
-A253: L_ 2377, :A237;
-A254: SINK_ R13, EPFCT, BUS=0, :A272;
-A255: MAR_ 604, :A262;
-A256: SINK_ R0, :A254;
-A257: SINK_ R0, :A255;
-A260: L_ MDORT, TASK, :A261;
-A261: NWW_ L, :EthernetTask;
-A262: SINK_ R0, :A263;
-A263: L_ MD, BUS=0, :A264;
-A264: T_ MD-1, :A252;
-A265: R13_ L, :A232;
-A266: T_ 377, EBFCT, :A267;
-A267: L_ MDANDT, BUS=0, :A221;
-A270: L_ R25-T, SH=0, :A271;
-A271: SINK_ R0, TASK, SH=0, :A256;
-A272: SINK_ R0, TASK, EISFCT, :A226;
-A273: MAR_ L_ R13+1, EBFCT, :A244;
-A274: L_ R37, :A275;
-A275: R13_ LRSH1, :A276;
-A276: L_ MD, EOSFCT, :A277;
-A277: R12_ L, SH<0, :A300;
-A300: R25_ LLSH1, :A242;
-A301: MAR_ 603, :A302;
-A302: R25_ L, TASK, :A303;
-A303: MD_ R25, :A304;
-A304: L_ R13, :A305;
-A305: R13_ LRSH1, :A306;
-A306: T_ 377, :A307;
-A307: L_ R13ANDT, TASK, :A310;
-A310: R13_ L, :A311;
-A311: MAR_ 604, :A312;
-A312: T_ R12, :A313;
-A313: L_ R13ANDT, :A314;
-A314: SINK_ MD, BUS=0, :A315;
-A315: R12_ L, EPFCT, SH=0, :A154;
-A316: R13_ L, ECBFCT, :A231;
-A317: SINK_ R0, EPFCT, :A320;
-A320: SINK_ R0, EOSFCT, :A262;
-A321: T_ R12-1, BUS=0, :A201;
-A322: EODFCT_ MD, :A232;
-A323: SINK_ R0, TASK, :A324;
-A324: SINK_ R0, :A325;
-A325: SINK_ R0, EBFCT, :A326;
-A326: SINK_ R0, :A202;
+EthRestartReceiver: SINK_ R0, :EthReceive;         No command: listen again.
+EthOutputAdvance: EPNTR_ L, L_ T, :EthOutputSave;
+EthOutputNothing: L_ 3377, :EthPost;               Status 6, impossible (7.1).
+EthNoCommand: L_ 3377, :EthPost;                   Woken without a command: status 6 (7.1).
+EthBusyOutput: L_ 2777, :EthPost;                  Status 5, reset (7.1).
+EthOutputReset: L_ 2777, :EthPost;                 Status 5, reset (7.1).
+EthOutputComplete: L_ 777, :EthPost;               Status 1, output done (7.1).
+EthOutput: MAR_ 603, :EthRandom;                   ELLOC (603B); collisions come back here to retry.
+EthBusyInput: L_ 2777, :EthPost;                   Status 5, reset (7.1).
+EthCollision: SINK_ R0, EPFCT, :EthOutput;         A collision: reset the interface, retry.
+EthEndCollision: SINK_ R0, EPFCT, :EthOutput;      A collision: reset the interface, retry.
+EthInput: SINK_ R0, :EthReceive;
+EthBusyReset: L_ 2777, :EthPost;                   Status 5, reset (7.1).
+EthOutputResetCollision: L_ 2777, :EthPost;             Status 5, reset (7.1).
+EthEndReset: L_ 2777, :EthPost;                    Status 5, reset (7.1).
+EthResetCommand: L_ 2777, :EthPost;                Both bits: reset, status 5 (7.1).
+EthPostStatus: EPNTR_ L, TASK, :EthPostCount;      EPNTR: the status, microcode byte then 377B.
+EthHostLeft: R25_ LLCY8, :EthDestination;          The host address in the left byte.
+EthPostCount: MD_ ECNTR, :EthPostAddress;          EELOC: ECNTR (7.3).
+EthCountdownWait: ECNTR_ L, EWFCT, :EthCountdown;  EWFCT after TASK: wake at the next tick (7.3).
+EthPostAddress: MAR_ 600, :EthPostNww;             EPLOC (600B), then EBLOC (601B).
+EthCommandDuring: SINK_ R0, TASK, ERBFCT, :EthCommandDispatch; ERBFCT picks the command.
+EthReceiveCountdown: SINK_ R0, EWFCT, :EthCountdown; A transmission waits: back to the countdown.
+EthAwaitPacket: SINK_ R0, :EthCheckAddress;        Resumes at EthCheckAddress when a packet arrives.
+EthPostNww: T_ NWW, :EthPostWord;
+EthCountdownTick: L_ ECNTR-1, TASK, BUS=0, :EthCountdownWait; BUS=0 picks EthTransmit at 0.
+EthOutputWord: MAR_ L_ EPNTR+1, EBFCT, :EthOutputCount; EBFCT picks EthOutputReset or EthCollision.
+EthOverrun: L_ 1377, :EthPost;                     Status 2, input buffer overrun (7.1).
+EthInputSave: ECNTR_ L, :EthInputCount;
+EthCountdownReset: L_ 2777, :EthPost;              Status 5, reset (7.1).
+EthInputCount: T_ ECNTR-1, BUS=0, :EthInputWord;   BUS=0 picks EthInputEnd when ECNTR is 0.
+EthPost: MAR_ 602, :EthPostStatus;                 EELOC (602B).
+EthPostWord: MD_ EPNTR, EPFCT, :EthPostInterrupts; EPFCT ANDs in the interface's status byte (7.1).
+EthInputData: MD_ EIDFCT, TASK, :EthInputSave;     EIDFCT: the FIFO's word into memory.
+EthLoadOne: L_ R25+1, :EthStoreLoadAddress;        A one shifted into ELLOC from the right (7.1).
+EthLoadOverflow: L_ 1777, :EthPost;                Status 3, load overflow (7.1).
+EthInputAdvance: EPNTR_ L, L_ T, ECBFCT, :EthInputData; ECBFCT: after the end, a FIFO not empty posts 0.
+EthInputEnd: L_ 377, :EthOverrun;                  Status 0, input done, or EthOverrun's 2 (ORs above).
+EthDestination: L_ T_ 177400, EILFCT, :EthCompareHost; EILFCT: the packet's first word, left in the FIFO.
+EthPromiscuous: SINK_ R0, TASK, :EthBroadcast;     All packets are accepted (7.3).
+EthCountdown: L_ 177400, EBFCT, :EthCountdownFlag; EBFCT picks EthCountdownReset (SIO, data late, done).
+EthTransmit: MAR_ 606, :EthTransmitReset;          EOCLOC (606B).
+EthSetCount: ECNTR_ L, L_ T, TASK, ECBFCT, :EthSetPointer; ECBFCT picks the input loop when the FIFO holds words.
+EthZeroLength: L_ 2377, :EthPost;                  Status 4, zero length buffer (7.1).
+EthReceive: SINK_ EPNTR, EPFCT, BUS=0, :EthReceiveStart; Resets the interface; BUS=0 (EPNTR 0) picks EthAwaitPacket.
+EthAccept: MAR_ 604, :EthCountWait;                EICLOC (604B).
+EthNotBroadcast: SINK_ R0, :EthReceive;            Neither: restart the receiver.
+EthBroadcast: SINK_ R0, :EthAccept;
+EthPostInterrupts: L_ MDORT, TASK, :EthPostNwwStore; EBLOC OR NWW (7.3).
+EthPostNwwStore: NWW_ L, :EthernetTask;
+EthCountWait: SINK_ R0, :EthLoadCount;
+EthLoadCount: L_ MD, BUS=0, :EthLoadPointer;       BUS=0 picks EthZeroLength for a count of 0.
+EthLoadPointer: T_ MD-1, :EthSetCount;             The second word: the buffer pointer, less 1.
+EthSetPointer: EPNTR_ L, :EthOutputWord;
+EthHostMask: T_ 377, EBFCT, :EthHost;              EBFCT picks EthCommandDuring (SIO, data late, done).
+EthHost: L_ MDANDT, BUS=0, :EthHostLeft;           BUS=0 picks EthPromiscuous when EHLOC is 0.
+EthCompareHost: L_ R25-T, SH=0, :EthMatch;         SH=0 picks EthBroadcast for destination 0.
+EthMatch: SINK_ R0, TASK, SH=0, :EthNotBroadcast;  SH=0 picks EthAccept when it is the host.
+EthReceiveStart: SINK_ R0, TASK, EISFCT, :EthReceiveCountdown; EISFCT: hunt for a packet (7.3).
+EthInputWord: MAR_ L_ EPNTR+1, EBFCT, :EthInputAdvance; EBFCT picks EthInputEnd at the end; with ECNTR 0, posts 0.
+EthRandom: L_ R37, :EthRandomShift;                The clock (R37) for the random interval (7.3).
+EthRandomShift: EPNTR_ LRSH1, :EthFetchLoad;
+EthFetchLoad: L_ MD, EOSFCT, :EthSaveLoad;         L: ELLOC. EOSFCT here as well as at EthTransmitStart.
+EthSaveLoad: ECNTR_ L, SH<0, :EthShiftLoad;        SH<0 picks EthLoadOverflow when ELLOC[0] is 1.
+EthShiftLoad: R25_ LLSH1, :EthLoadOne;
+EthStoreLoadAddress: MAR_ 603, :EthNewLoad;
+EthNewLoad: R25_ L, TASK, :EthStoreLoad;
+EthStoreLoad: MD_ R25, :EthClock;
+EthClock: L_ EPNTR, :EthClockShift;
+EthClockShift: EPNTR_ LRSH1, :EthByteMask;
+EthByteMask: T_ 377, :EthClockByte;
+EthClockByte: L_ EPNTRANDT, TASK, :EthSaveClock;
+EthSaveClock: EPNTR_ L, :EthFetchInputCount;
+EthFetchInputCount: MAR_ 604, :EthOldLoad;         EICLOC (604B).
+EthOldLoad: T_ ECNTR, :EthInterval;                T: ELLOC as it was.
+EthInterval: L_ EPNTRANDT, :EthTestInputCount;     The clock bits AND ELLOC: the interval (7.3).
+EthTestInputCount: SINK_ MD, BUS=0, :EthSetCountdown; BUS=0 picks EthCountdownAlone when EICLOC is 0.
+EthSetCountdown: ECNTR_ L, EPFCT, SH=0, :EthReceiveUnder; ECNTR: the countdown; SH=0 picks EthTransmit at 0.
+EthCountdownFlag: EPNTR_ L, ECBFCT, :EthCountdownTick; EPNTR 177400B: a transmission waits; ECBFCT picks EthAwaitPacket.
+EthTransmitReset: SINK_ R0, EPFCT, :EthTransmitStart; Resets the interface, stopping the receiver.
+EthTransmitStart: SINK_ R0, EOSFCT, :EthCountWait; OBUSY: data wakeups fill the FIFO (7.3).
+EthOutputCount: T_ ECNTR-1, BUS=0, :EthOutputAdvance; BUS=0 picks EthOutputEnd when ECNTR is 0.
+EthOutputData: EODFCT_ MD, :EthOutputWord;         The word into the FIFO.
+EthOutputWait: SINK_ R0, TASK, :EthOutputPause;
+EthOutputPause: SINK_ R0, :EthOutputDone;
+EthOutputDone: SINK_ R0, EBFCT, :EthOutputDispatch; EBFCT: done, a collision, or neither.
+EthOutputDispatch: SINK_ R0, :EthOutputNothing;
 MrtClearCursorBits: CursorBits_ L, :MemoryRefreshTask;
 MrtTimerOn: R37_ L, :MrtFetchEia;                  Interval timer mode 1 or 3 (3.1, SIT).
 MrtTimerOff: R37_ L, :MrtSecondRefresh;            Mode 0 or 2: off.

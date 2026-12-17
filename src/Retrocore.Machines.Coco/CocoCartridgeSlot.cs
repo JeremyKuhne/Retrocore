@@ -17,7 +17,6 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
     private readonly int _slot;
     private CartridgeSlot<CocoCartridge> _state;
     private CocoPak? _observed;
-    private bool _seen;
 
     /// <summary>
     ///  Creates the direct port's slot (0), or one of the Multi-Pak's slots (1 to 4).
@@ -104,7 +103,6 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
 
             _state = State(mount.Cartridge, mount);
             _observed = mount.Cartridge;
-            _seen = true;
         }
     }
 
@@ -129,7 +127,6 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
             Apply(cartridge);
             _state.Insert(mount.Cartridge, mount.Label, mount.Format, mount.Board, mount.Source, mount.SourceHash);
             _observed = cartridge;
-            _seen = true;
         }
     }
 
@@ -148,7 +145,6 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
             Apply(cartridge: null);
             bool ejected = _state.Eject();
             _observed = null;
-            _seen = true;
             return ejected;
         }
     }
@@ -190,13 +186,9 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
     {
         if (!Active) { return; }
         CocoPak? current = Pak();
-        if (_seen && ReferenceEquals(current, _observed)) { return; }
+        if (ReferenceEquals(current, _observed)) { return; }
         bool hardware = current is not null and not CocoCartridge;
-        if (!_seen)
-        {
-            _state = State(current, current is CocoCartridge initial ? Fallback(initial) : null);
-        }
-        else if (hardware || _state.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly))
+        if (hardware || _state.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly))
         {
             _state = State(current, initial: null);
             if (current is CocoCartridge cartridge) { InsertFallback(cartridge); }
@@ -211,7 +203,6 @@ internal sealed class CocoCartridgeSlot : ICartridgeSlot<CocoCartridge>
         }
 
         _observed = current;
-        _seen = true;
     }
 
     private void InsertFallback(CocoCartridge cartridge)

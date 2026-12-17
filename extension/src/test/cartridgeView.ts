@@ -8,7 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-interface Row { id: string; description: string; contextValue: string; tooltip: string }
+interface Row { id: string; description: string; contextValue: string; tooltip: string; session?: string }
 interface Device { id: string; mountGeneration: number; launchOnly: boolean; resetRequired: boolean }
 
 const rows = (): Thenable<Row[]> => vscode.commands.executeCommand<Row[]>("retrocore.device.driveRows");
@@ -58,11 +58,46 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         assert.match(mounted.tooltip, /ROM-only; not saved back/);
         const current = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
         assert.ok(current);
-        await vscode.commands.executeCommand("retrocore.device.reset", { device: current });
+        await vscode.commands.executeCommand("retrocore.device.reset", { device: current, session: session.id });
         const reset = await row("cartridge", candidate => !candidate.description.includes("reset to start"));
         assert.doesNotMatch(reset.contextValue, /\bresetCartridge\b/);
         await vscode.commands.executeCommand("retrocore.device.eject", { device: current });
         await row("cartridge", candidate => candidate.description.includes("empty") && candidate.description.includes("reset to start"));
+        const oldSession = session.id;
+        const oldDevice = current;
+        await vscode.debug.stopDebugging(session);
+
+        session = await start(workspace, "colecovision", {});
+        const emptyColeco = await row("cartridge", candidate => candidate.contextValue.includes("insert"));
+        assert.doesNotMatch(emptyColeco.contextValue, /\beject\b/);
+        const colecoEmpty = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
+        assert.ok(colecoEmpty);
+        assert.equal(await vscode.commands.executeCommand("retrocore.machine.change", "device",
+            { id: "cartridge", action: "insert", path: first, generation: colecoEmpty.mountGeneration }), true);
+        const firstMount = await row("cartridge", candidate => candidate.description.includes("first.rom"));
+        assert.match(firstMount.contextValue, /\bresetCartridge\b/);
+        const firstDevice = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
+        assert.ok(firstDevice);
+        const staleSession = await vscode.commands.executeCommand("retrocore.device.reset",
+            { device: { ...oldDevice, mountGeneration: firstDevice.mountGeneration }, session: oldSession });
+        const afterSession = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
+        assert.equal(afterSession?.resetRequired, true, "an old session's action must not reset the new machine");
+        assert.equal(staleSession, false);
+        assert.equal(firstMount.session, session.id, "the real row binds its action to the session that drew it");
+
+        assert.equal(await vscode.commands.executeCommand("retrocore.machine.change", "device",
+            { id: "cartridge", action: "insert", path: second, generation: firstDevice.mountGeneration }), true);
+        const secondMount = await row("cartridge", candidate => candidate.description.includes("second.rom"));
+        assert.match(secondMount.contextValue, /\bresetCartridge\b/);
+        const staleGeneration = await vscode.commands.executeCommand("retrocore.device.reset", { device: firstDevice, session: session.id });
+        const afterGeneration = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
+        assert.equal(afterGeneration?.resetRequired, true, "an older slot generation must not reset the newer mount");
+        assert.equal(staleGeneration, false);
+        const secondDevice = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
+        assert.ok(secondDevice);
+        await vscode.commands.executeCommand("retrocore.device.reset", { device: secondDevice, session: session.id });
+        const currentReset = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
+        assert.equal(currentReset?.resetRequired, false);
         await vscode.debug.stopDebugging(session);
 
         session = await start(workspace, "colecovision", { cartridge: [first, second] });

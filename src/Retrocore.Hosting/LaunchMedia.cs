@@ -86,7 +86,7 @@ internal static class LaunchMedia
             JsonObject copy = (JsonObject)layout.DeepClone();
             JsonArray fitted = (JsonArray)slots.DeepClone();
             copy["slots"] = fitted;
-            for (int index = 0; index < slots.Count && index < 4; index++)
+            for (int index = 0; index < 4; index++)
             {
                 string id = index switch
                 {
@@ -96,7 +96,9 @@ internal static class LaunchMedia
                     _ => CartridgeSlotIds.MultiPakSlot4
                 };
 
-                if (!media.ContainsKey(id) || slots[index] is JsonValue hardware
+                if (!media.ContainsKey(id)) { continue; }
+                if (index < slots.Count
+                    && slots[index] is JsonValue hardware
                     && hardware.TryGetValue(out string? kind)
                     && kind is "diskController" or "rs232Pak")
                 {
@@ -105,6 +107,8 @@ internal static class LaunchMedia
 
                 if (Cartridge(media[id], out JsonNode? value))
                 {
+                    if (index >= slots.Count && value is null) { continue; }
+                    while (fitted.Count <= index) { fitted.Add(item: null); }
                     fitted[index] = value;
                     changed = true;
                 }
@@ -135,7 +139,7 @@ internal static class LaunchMedia
             if (media.ContainsKey(CartridgeSlotIds.Cartridge)
                 && (machine != "coco"
                     || configuration["cartridge"] is not null
-                    || (configuration["diskController"] is null && configuration["rs232Pak"] is null))
+                    || (!DiskController(configuration) && configuration.Bool("rs232Pak") != true))
                 && Cartridge(media[CartridgeSlotIds.Cartridge], out JsonNode? value))
             {
                 if (value is null) { moved.Remove("cartridge"); }
@@ -157,12 +161,17 @@ internal static class LaunchMedia
 
     private static bool ImplicitMultiPak(JsonObject configuration, out bool disk, out bool rs232)
     {
-        bool disks = configuration["disks"] is JsonArray { Count: > 0 };
-        if (configuration.String("disks") is { Length: > 0 }) { disks = true; }
-        disk = configuration.Bool("diskController") ?? disks;
+        disk = DiskController(configuration);
         rs232 = configuration.Bool("rs232Pak") == true;
         int paks = (configuration.String("cartridge") is not null ? 1 : 0) + (disk ? 1 : 0) + (rs232 ? 1 : 0);
         return paks >= 2;
+    }
+
+    private static bool DiskController(JsonObject configuration)
+    {
+        bool disks = configuration["disks"] is JsonArray { Count: > 0 };
+        if (configuration.String("disks") is { Length: > 0 }) { disks = true; }
+        return configuration.Bool("diskController") ?? disks;
     }
 
     private static bool Cartridge(JsonNode? saved, out JsonNode? value)

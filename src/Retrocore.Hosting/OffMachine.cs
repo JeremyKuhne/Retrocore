@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -449,6 +450,11 @@ internal static class OffMachine
         if (device is ICartridgeSlot cartridge)
         {
             string cartridgeKey = $"{device.Id}|{cartridge.Source}|{cartridge.SourceHash}|{device.Media?.Label}|{cartridge.Board}|{device.Media is null}";
+            if (device is ICartridgeSlot<CocoCartridge> { Cartridge: { } pack })
+            {
+                cartridgeKey += $"|autostart:{pack.Autostart}";
+            }
+
             return Token(cartridgeKey);
         }
 

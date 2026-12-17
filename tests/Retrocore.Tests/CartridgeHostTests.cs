@@ -486,6 +486,250 @@ public sealed class CartridgeHostTests
         }
     }
 
+    /// <summary>
+    ///  The same ROM with a different CoCo autostart choice is a different off-machine mount.
+    /// </summary>
+    [TestMethod]
+    public void OffMachineCartridgeTokenChangesWhenAutostartChanges()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-autostart-").FullName;
+        try
+        {
+            string image = Image(folder, "game.rom", [0x12]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["cartridge"] = image, ["autostart"] = true
+            };
+
+            JsonObject described = OffMachine.Describe(new() { ["configuration"] = configuration });
+            int old = CartridgeDevice(described).Int("mountGeneration") ?? throw new AssertFailedException("There is no cartridge token.");
+            JsonObject saved = described.Object("configuration") ?? throw new AssertFailedException("There is no saved state.");
+            JsonObject changed = OffMachine.Change(new()
+            {
+                ["configuration"] = configuration.DeepClone(), ["machineState"] = saved.DeepClone(), ["request"] = "device",
+                ["arguments"] = new JsonObject
+                {
+                    ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "insert", ["path"] = image,
+                    ["generation"] = old, ["autostart"] = false
+                }
+            });
+
+            changed.String("outcome").Should().Be("inserted");
+            JsonObject next = changed.Object("configuration") ?? throw new AssertFailedException("There is no changed state.");
+            next.Object("media")?.Object(CartridgeSlotIds.Cartridge)?.Bool("autostart").Should().BeFalse();
+            Action stale = () => OffMachine.Change(new()
+            {
+                ["configuration"] = configuration.DeepClone(), ["machineState"] = next.DeepClone(), ["request"] = "device",
+                ["arguments"] = new JsonObject
+                {
+                    ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "eject", ["generation"] = old
+                }
+            });
+
+            stale.Should().Throw<InvalidOperationException>().WithMessage("*since you were asked*");
+            int token = CartridgeDevice(changed).Int("mountGeneration") ?? throw new AssertFailedException("There is no changed token.");
+            token.Should().NotBe(old);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A saved direct CoCo cartridge is in the launch even when the hardware options are explicitly false.
+    /// </summary>
+    [TestMethod]
+    public void SavedCocoCartridgeWithDisabledHardwareIsInLaunch()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-disabled-").FullName;
+        try
+        {
+            string image = Image(folder, "game.rom", [0x12]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["diskController"] = false, ["rs232Pak"] = false
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.Cartridge] = new JsonObject { ["path"] = image, ["autostart"] = false }
+                }
+            };
+
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            launch.String("cartridge").Should().Be(image);
+            launch.Bool("autostart").Should().BeFalse();
+            using CocoDebugTarget target = CocoDebugTarget.Launch(launch);
+            ICartridgeSlot<CocoCartridge> slot = Slot<CocoCartridge>(target, CartridgeSlotIds.Cartridge);
+            slot.Cartridge?.Autostart.Should().BeFalse();
+            slot.ResetRequired.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A saved CoCo Multi-Pak slot omitted from the launch array is fitted before the machine is built.
+    /// </summary>
+    [TestMethod]
+    public void SavedMultiPakCartridgeBeyondLaunchArrayIsInLaunch()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-omitted-").FullName;
+        try
+        {
+            string image = Image(folder, "game.rom", [0x12]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["multiPak"] = new JsonObject { ["slots"] = new JsonArray((JsonNode?)null), ["switch"] = 4 }
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot4] = new JsonObject { ["path"] = image, ["autostart"] = false }
+                }
+            };
+
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            JsonArray? slots = launch.Object("multiPak")?.Array("slots");
+            slots?.Count.Should().Be(4);
+            JsonObject? pack = slots?[3] as JsonObject;
+            pack?.String("path").Should().Be(image);
+            using CocoDebugTarget target = CocoDebugTarget.Launch(launch);
+            ICartridgeSlot<CocoCartridge> slot = Slot<CocoCartridge>(target, CartridgeSlotIds.MultiPakSlot4);
+            slot.Cartridge?.Autostart.Should().BeFalse();
+            slot.ResetRequired.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A cartridge restore that could not be applied at launch still needs a real reset.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeRestoreAfterLaunchKeepsResetRequired()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-restore-").FullName;
+        try
+        {
+            string image = Image(folder, "game.rom", [0x12]);
+            using CocoDebugTarget target = Coco();
+            ICartridgeSlot<CocoCartridge> slot = Slot<CocoCartridge>(target, CartridgeSlotIds.Cartridge);
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.Cartridge] = new JsonObject { ["path"] = image }
+                }
+            };
+
+            MachineConfiguration.Restore(target, saved).Should().BeEmpty();
+            slot.Cartridge.Should().NotBeNull();
+            slot.ResetRequired.Should().BeTrue();
+            target.Reset();
+            JsonObject empty = new()
+            {
+                ["media"] = new JsonObject { [CartridgeSlotIds.Cartridge] = null }
+            };
+
+            MachineConfiguration.Restore(target, empty).Should().BeEmpty();
+            slot.Cartridge.Should().BeNull();
+            slot.ResetRequired.Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A direct bus change before the first device read is runtime state, not a host launch mount.
+    /// </summary>
+    [TestMethod]
+    public void CocoBusCartridgeBeforeFirstDeviceReadRequiresReset()
+    {
+        using CocoDebugTarget target = Coco();
+        CocoCartridge cartridge = new([0x12]);
+        target.Machine.Bus.CartridgePort = cartridge;
+        ICartridgeSlot<CocoCartridge> slot = Slot<CocoCartridge>(target, CartridgeSlotIds.Cartridge);
+        slot.Cartridge.Should().BeSameAs(cartridge);
+        slot.ResetRequired.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Desktop reset actions reject another host and a newer slot generation without clearing either pending reset.
+    /// </summary>
+    [TestMethod]
+    public void DesktopCartridgeResetRejectsAnotherHostAndGeneration()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-desktop-reset-").FullName;
+        try
+        {
+            string first = Image(folder, "first.rom", [0x12]);
+            string second = Image(folder, "second.rom", [0x34]);
+            using MachineHost origin = new(new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false
+            });
+
+            using MachineHost current = new(new()
+            {
+                ["machine"] = "colecovision", ["roms"] = "sdk", ["controllers"] = false
+            });
+
+            origin.DeviceAction(CartridgeSlotIds.Cartridge, "insert", new() { ["path"] = first });
+            DeviceState old = origin.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge);
+            current.DeviceAction(CartridgeSlotIds.Cartridge, "insert", new() { ["path"] = first });
+            bool another = MachinePane.ResetCartridge(origin, current, old);
+            current.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).ResetRequired.Should().BeTrue();
+
+            origin.DeviceAction(CartridgeSlotIds.Cartridge, "insert", new() { ["path"] = second });
+            bool newer = MachinePane.ResetCartridge(origin, origin, old);
+            origin.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).ResetRequired.Should().BeTrue();
+            another.Should().BeFalse();
+            newer.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A cartridge row with unchanged text still replaces its actions when its host or mount changes.
+    /// </summary>
+    [TestMethod]
+    public void DesktopCartridgeRowRevisionRefreshesUnchangedActions()
+    {
+        ViewTree tree = new();
+        List<string> calls = [];
+        tree.Show([new TreeNode
+        {
+            Id = "cartridge", Label = "Cartridge", Revision = "first:1", Command = () => calls.Add("first")
+        }]);
+
+        tree.Click("cartridge").Should().BeTrue();
+        tree.Show([new TreeNode
+        {
+            Id = "cartridge", Label = "Cartridge", Revision = "second:1", Command = () => calls.Add("second")
+        }]);
+
+        tree.Click("cartridge").Should().BeTrue();
+        calls.Should().Equal("first", "second");
+    }
+
     private static CocoDebugTarget Coco(JsonObject? extra = null)
     {
         JsonObject args = new() { ["roms"] = "sdk", ["controllers"] = false };

@@ -91,7 +91,7 @@ interface Devices {
  */
 type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settings: MachineChoice[] } | { setting: MachineChoice }
     | { hardware: HardwareRow; devices: Device[] } | { switch: HardwareSetting; row: HardwareRow }
-    | { controller: HardwareRow; devices: Device[] } | { device: Device } | { detail: string; value: string; parent: string }
+    | { controller: HardwareRow; devices: Device[] } | { device: Device; session?: string } | { detail: string; value: string; parent: string }
     | { kept: KeptDisk; device: Device }
     | { history: Device } | { version: MediaVersion; device: Device; previous: boolean } | { damaged: DamagedVersion; drive: Device }
     | { basic: BasicSummary } | { memory: MemoryBank[] } | { bank: MemoryBank };
@@ -538,10 +538,10 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
             const grouped = group(this.state.hardware, this.state.devices);
             return [
                 ...grouped.rows.filter(({ devices }) => devices.length > 0).map(({ row, devices }) => ({ controller: row, devices })),
-                ...grouped.loose.map(device => ({ device }))
+                ...grouped.loose.map(device => ({ device, session: this.state.session?.id }))
             ];
         }
-        if ("controller" in node) return node.devices.map(device => ({ device }));
+        if ("controller" in node) return node.devices.map(device => ({ device, session: this.state.session?.id }));
         // The disks the machine ejected come first under their drive, then its details.
         if ("history" in node) return this.versions(node.history);
         if ("device" in node && !("version" in node)) {
@@ -1402,13 +1402,26 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.reset", async (node?: Node) => {
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.reset", async (node?: Node): Promise<boolean> => {
         const session = tree.session;
-        if (node === undefined || !("device" in node) || session === undefined || node.device.kind !== "cartridge") return;
+        if (node === undefined || !("device" in node) || session === undefined || node.device.kind !== "cartridge") return false;
+        const stale = (): false => {
+            void vscode.window.showWarningMessage(`Retrocore: ${node.device.name} changed since Reset to Start was offered, so nothing was reset.`);
+            return false;
+        };
+        const origin = "session" in node ? node.session : undefined;
+        const generation = mountGeneration(node.device);
+        if (origin !== session.id || vscode.debug.activeDebugSession?.id !== session.id || generation === undefined) return stale();
         try {
+            const body = await session.customRequest("retro/devices") as Devices;
+            if (tree.session?.id !== session.id || vscode.debug.activeDebugSession?.id !== session.id) return stale();
+            const current = body.devices.find(device => device.id === node.device.id);
+            if (current?.kind !== "cartridge" || mountGeneration(current) !== generation) return stale();
             await session.customRequest("retro/reset");
+            return true;
         } catch (error) {
             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
         }
     }));
     // Send File... sends a file into a serial port, as the line's far end would, at the port's rate: a text file with
@@ -1849,7 +1862,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 return {
                     id: item.id, label: item.label, description: item.description, contextValue: item.contextValue,
                     icon: icon?.light.fsPath, mark: item.resourceUri?.query ?? "",
-                    tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip
+                    tooltip: item.tooltip instanceof vscode.MarkdownString ? item.tooltip.value : item.tooltip,
+                    session: "session" in node ? node.session : undefined
                 };
             }))));
     // A drive's History rows as the view draws them, listed afresh, with the history's id, for the tests.

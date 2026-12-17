@@ -167,7 +167,6 @@ internal static class MachineConfiguration
             if (device.Media is not null && device.Info.Operations.HasFlag(MediaOperations.Eject))
             {
                 target.DeviceAction(device, "eject", []);
-                if (device is ICartridgeSlot slot) { slot.AcknowledgeReset(); }
             }
 
             return;
@@ -195,8 +194,8 @@ internal static class MachineConfiguration
             JsonObject args = new() { ["path"] = path };
             if (saved?.Bool("autostart") is { } start) { args["autostart"] = start; }
             if (device is ICartridgeSlot && saved?.String("sha256") is { } hash) { args["sha256"] = hash; }
+            // LaunchMedia fits saved cartridges before boot; a restore that still inserts is a runtime change.
             target.DeviceAction(device, "insert", args);
-            if (device is ICartridgeSlot slot) { slot.AcknowledgeReset(); }
         }
 
         // The drive's choice wins over the disk's default lock; with none, the disk keeps the lock it loaded with.

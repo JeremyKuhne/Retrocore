@@ -336,6 +336,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private TreeNode DriveRow(DeviceState device)
     {
+        MachineHost host = _session.Host;
         bool running = _session.Running;
         // An output device's warning is long, so it goes in the tip, as the extension has it, not a row that would
         // widen the pane over the screen.
@@ -385,7 +386,11 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             inline.Add(new("debug-restart", "Reset to Start", () => Try(() =>
             {
-                _session.Host.Reset();
+                if (!ResetCartridge(host, _session.Host, device))
+                {
+                    _window.Notify($"Retrocore: {device.Info.Name} changed since Reset to Start was offered, so nothing was reset.", "warning");
+                }
+
                 Refresh();
             })));
         }
@@ -442,6 +447,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 _ => device.Media is null ? Palette.Disabled : Palette.Icon,
             },
             Tooltip = tooltip,
+            Revision = device.Kind == DeviceKind.Cartridge ? $"{RuntimeHelpers.GetHashCode(host)}:{device.Generation}" : null,
             State = TreeState.Collapsed,
             Inline = inline,
             Menu = menu,
@@ -453,6 +459,26 @@ internal sealed partial class MachinePane : ScrollViewer
                 Tooltip = Tip.Escape(row.Value),
             })],
         };
+    }
+
+    /// <summary>
+    ///  Resets the machine that offered a cartridge's Reset to Start action.
+    /// </summary>
+    /// <param name="origin">The host that drew the action.</param>
+    /// <param name="current">The host now shown.</param>
+    /// <param name="device">The cartridge as the action saw it.</param>
+    /// <returns>Whether the reset went through.</returns>
+    internal static bool ResetCartridge(MachineHost origin, MachineHost current, DeviceState device)
+    {
+        if (!ReferenceEquals(origin, current) || device.Kind != DeviceKind.Cartridge || device.Generation is not { } generation)
+        {
+            return false;
+        }
+
+        DeviceState? slot = current.DeviceStates().FirstOrDefault(candidate => candidate.Id == device.Id);
+        if (slot?.Kind != DeviceKind.Cartridge || slot.Generation != generation) { return false; }
+        origin.Reset();
+        return true;
     }
 
     // An action that may fail, as a file the machine cannot read: the error shows as a notification.

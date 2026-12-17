@@ -406,3 +406,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   tasks first, then the numbers it never wakes) through NEXT and the values each branch condition ORs into it (2.1,
   3.4, 4, 6, 7); 738 words that no start reaches, entered through BUS dispatches and from other banks, are named as
   the emulator's for now. Documenting the source from the manual is phase 2c-2 onward.
+- **Phase 2c-2a, the tasks' entry points and the cursor task** (2026-12-17): `AltoIIRom0.mu` names each standard
+  task's first word for the task (`CursorTask`, `MemoryRefreshTask`, appendix D's tasks with their sections) and
+  documents the cursor task from 4.4: its two words copy `CursorXComplement` (R20, CURSORX XOR 177777, which the
+  display vertical task loads each field) and `CursorBits` (R21, which the memory refresh task sets up for each scan
+  line) into XPREG and CSR. Other code still uses R21 as a temporary. The rest keeps its address labels until its task
+  is documented. The statements stay in address order, one per word, so the source remains plain Mu.

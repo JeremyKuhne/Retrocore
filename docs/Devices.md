@@ -339,7 +339,8 @@ tape in place; an empty Datasette can receive a blank tape, but with no backing 
 A WAV save moves each change of level to its sample, which the machines read the same, and says so in `notes`.
 The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
 a snapshot while it records takes the bytes those bits make so far, without stopping it. A `record` with `new` set, as
-`createBlank` sends, writes the blank file only where none is, and fails, recording nothing, if one is there.
+`createBlank` sends, writes the blank file only where none is, and fails before asking about the mounted tape if one
+is there, even when `overwrite.sha256` names it.
 
 ### The default lock
 

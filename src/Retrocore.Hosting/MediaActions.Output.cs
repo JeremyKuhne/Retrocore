@@ -86,6 +86,12 @@ internal static partial class MediaActions
     private static JsonObject? RecordingDestination(IDevice device, string path, JsonObject args)
     {
         string full = TapeMedia.Destination(path);
+        if (args.Bool("new") == true)
+        {
+            TapeMedia.RequireNew(full, ImageWriter.Destination(full, authorized: null));
+            return null;
+        }
+
         ImageWrite written = ImageWriter.Destination(full, TapeMedia.Authorized(args), args.Bool("makeWritable") == true);
         return DestinationAnswer(device, full, written, args);
     }

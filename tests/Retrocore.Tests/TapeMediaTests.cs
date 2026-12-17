@@ -415,6 +415,60 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
+    ///  A new-only recording rejects an occupied destination before asking about the changed tape, even when the
+    ///  request names that file's revision or asks to make it writable.
+    /// </summary>
+    /// <param name="supports">Whether the client speaks the media answers.</param>
+    /// <param name="readOnly">Whether the occupied destination is read-only.</param>
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void ANewRecordingRejectsAnOccupiedDestinationBeforeAskingAboutTheTape(bool supports, bool readOnly)
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string old = Path.Join(s_root, $"new-old-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(old));
+        Send(target, "OLD");
+        AltairTape tape = In(drive.Tape);
+        string path = Path.Join(s_root, $"new-occupied-{Guid.NewGuid():N}.tap");
+        File.WriteAllText(path, "outside");
+        if (readOnly) { File.SetAttributes(path, FileAttributes.ReadOnly); }
+        JsonObject args = supports ? To(path) : At(path);
+        args["new"] = true;
+        args["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 };
+        args["makeWritable"] = true;
+        bool called = false;
+        try
+        {
+            FluentActions.Invoking(() => MediaActions.Device(drive, "record", args, (_, request) =>
+            {
+                called = true;
+                target.DeviceAction(drive, "record", request);
+            })).Should().Throw<IOException>().WithMessage("*already exists*blank image was not written*");
+
+            called.Should().BeFalse("the occupied destination is refused in preflight");
+            drive.Tape.Should().BeSameAs(tape);
+            MediaActions.Undoable(drive).Should().BeNull();
+            File.ReadAllText(path).Should().Be("outside");
+
+            if (supports)
+            {
+                string absent = Path.Join(s_root, $"new-absent-{Guid.NewGuid():N}.tap");
+                JsonObject waiting = To(absent);
+                waiting["new"] = true;
+                MediaActions.Device(drive, "record", waiting)?.String("outcome").Should().Be("changed");
+                File.Exists(absent).Should().BeFalse("an absent destination still asks about the mounted tape");
+                drive.Tape.Should().BeSameAs(tape);
+            }
+        }
+        finally
+        {
+            if (readOnly) { File.SetAttributes(path, FileAttributes.Normal); }
+        }
+    }
+
+    /// <summary>
     ///  The legacy media request still returns the machine's media state after an empty recorder was handled by the host.
     /// </summary>
     [TestMethod]

@@ -93,7 +93,25 @@ internal static class TapeMedia
     internal static void Write(string full, byte[] blank, bool isNew)
     {
         ImageWrite written = ImageWriter.Write(full, blank, expected: null, exactOverwrite: true);
-        if (written.Outcome == "conflict" && isNew)
+        if (isNew)
+        {
+            RequireNew(full, written);
+        }
+        else if (written.Outcome != "written")
+        {
+            throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
+        }
+    }
+
+    /// <summary>
+    ///  Refuses a new-only recording destination unless no file is there, without asking about the mounted tape.
+    /// </summary>
+    /// <param name="full">The file's full path.</param>
+    /// <param name="written">What checking or writing it came to.</param>
+    /// <exception cref="IOException">The file is there or could not be written.</exception>
+    internal static void RequireNew(string full, ImageWrite written)
+    {
+        if (written.Outcome == "conflict")
         {
             throw new IOException($"{Path.GetFileName(full)} already exists; the blank image was not written.");
         }

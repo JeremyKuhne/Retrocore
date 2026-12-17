@@ -1,0 +1,450 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# WDC W65C816S data sheet, https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf
+# The long jump at 5C is spelled JML here, as WDC permits (section 6.3.2.4).
+
+[isa]
+endian little
+address-bits 24
+pc-wrap-bits 16
+registers A:16 X:16 Y:16 S:16 D:16 DBR:8 PBR:8 P:8 PC:16 E:1
+register-alias AL A 0 8
+register-alias B A 8 8
+register-alias C A 0 16
+emulation-register E
+flags P N=7 V=6 M=5 X=4 D=3 I=2 Z=1 C=0
+emulation-flag M unused
+emulation-flag X break
+flag N negative "The sign bit of the result."
+flag V overflow "Set on signed arithmetic overflow."
+flag M accumulator-width "When set in native mode, the accumulator operates on eight bits."
+flag X index-width "When set in native mode, the index registers operate on eight bits."
+flag D decimal "Selects decimal arithmetic."
+flag I interrupt "Masks IRQ interrupts."
+flag Z zero "Set when the result is zero."
+flag C carry "The carry out of an addition or the inverse of borrow in a subtraction."
+native-vectors COP=FFE4 BRK=FFE6 ABORT=FFE8 NMI=FFEA IRQ=FFEE
+emulation-vectors COP=FFF4 ABORT=FFF8 NMI=FFFA RESET=FFFC IRQ=FFFE BRK=FFFE
+
+alias BLT=BCC BGE=BCS TAD=TCD TDA=TDC TAS=TCS TSA=TSC SWA=XBA
+
+flow branch BPL BMI BVC BVS BCC BCS BNE BEQ
+flow jump BRA BRL JMP JML
+flow indirect-jump JMP:AbsoluteIndirect JMP:AbsoluteIndexedIndirect JML:AbsoluteIndirectLong
+flow call JSR JSL
+flow return RTS RTL RTI
+flow break BRK COP
+flow repeat MVN MVP
+flow wait WAI
+flow stop STP
+access write STA STX STY STZ
+access read-write ASL LSR ROL ROR INC DEC TRB TSB
+access read ASL:Accumulator LSR:Accumulator ROL:Accumulator ROR:Accumulator INC:Accumulator DEC:Accumulator
+access address PER
+
+stack S
+parts A=AL,B
+effects ADC SBC     reads A carry decimal accumulator-width      writes AL negative overflow zero carry may-write B
+effects AND EOR ORA reads A accumulator-width                    writes AL negative zero may-write B
+effects ASL         reads accumulator-width                      writes negative zero carry
+effects LSR         reads accumulator-width                      writes negative=0 zero carry
+effects ROL ROR     reads carry accumulator-width                writes negative zero carry
+effects INC DEC     reads accumulator-width                      writes negative zero
+effects BIT         reads A accumulator-width                    writes negative overflow zero
+effects BIT:ImmediateM reads A accumulator-width                 writes zero
+effects TRB TSB     reads A accumulator-width                    writes zero
+effects CMP         reads A accumulator-width                    writes negative zero carry
+effects CPX         reads X index-width                          writes negative zero carry
+effects CPY         reads Y index-width                          writes negative zero carry
+effects LDA         reads accumulator-width                        writes AL negative zero may-write B
+effects LDX         reads index-width                            writes X negative zero
+effects LDY         reads index-width                            writes Y negative zero
+effects STA         reads A accumulator-width
+effects STX         reads X index-width
+effects STY         reads Y index-width
+effects STZ         reads accumulator-width
+effects DEX INX     reads X index-width                          writes X negative zero
+effects DEY INY     reads Y index-width                          writes Y negative zero
+effects TAX         reads A index-width                          writes X negative zero
+effects TAY         reads A index-width                          writes Y negative zero
+effects TXA         reads X accumulator-width                    writes AL negative zero may-write B
+effects TYA         reads Y accumulator-width                    writes AL negative zero may-write B
+effects TSX         reads S index-width                          writes X negative zero
+effects TXS         reads X E                                    writes S
+effects TCD         reads A                                      writes D negative zero
+effects TCS         reads A E                                    writes S
+effects TDC         reads D                                      writes A negative zero
+effects TSC         reads S                                      writes A negative zero
+effects TXY         reads X index-width                          writes Y negative zero
+effects TYX         reads Y index-width                          writes X negative zero
+effects XBA         reads A                                      writes A negative zero
+effects XCE         reads E carry                                writes E carry may-write S X Y accumulator-width index-width
+effects REP         reads P E                                    may-write P
+effects SEP         reads P E                                    may-write P X Y
+effects CLC         writes carry=0
+effects SEC         writes carry=1
+effects CLD         writes decimal=0
+effects SED         writes decimal=1
+effects CLI         writes interrupt=0
+effects SEI         writes interrupt=1
+effects CLV         writes overflow=0
+effects BCC         reads carry                                  taken carry=0
+effects BCS         reads carry                                  taken carry=1
+effects BEQ         reads zero                                   taken zero=1
+effects BNE         reads zero                                   taken zero=0
+effects BMI         reads negative                               taken negative=1
+effects BPL         reads negative                               taken negative=0
+effects BVC         reads overflow                               taken overflow=0
+effects BVS         reads overflow                               taken overflow=1
+effects BRA BRL JMP NOP WAI WDM STP none
+effects JML         writes PBR
+effects MVN MVP     reads A X Y index-width                       writes A X Y DBR
+
+# Frame sizes are resolved at each instruction's entry. A saved frame retains its original push size.
+# Even fixed-size stack transfers update S differently in emulation mode.
+effects PHA         reads A S accumulator-width E writes S push m
+effects PHX         reads X S index-width E       writes S push x
+effects PHY         reads Y S index-width E       writes S push x
+effects PLA         reads S accumulator-width E   writes AL S negative zero may-write B pull m
+effects PLX         reads S index-width E         writes X S negative zero pull x
+effects PLY         reads S index-width E         writes Y S negative zero pull x
+effects RTI         reads S E                     writes S P may-write PBR X Y pull e
+effects BRK COP     reads S E P PBR               writes S PBR interrupt=1 decimal=0 push e
+effects PHP         reads P S E                   writes S push 1
+effects PHB         reads DBR S E                 writes S push 1
+effects PHD         reads D S E                   writes S push 2
+effects PHK         reads PBR S E                 writes S push 1
+effects PLP         reads S E                     writes S P may-write X Y pull 1
+effects PLB         reads S E                     writes S DBR negative zero pull 1
+effects PLD         reads S E                     writes S D negative zero pull 2
+effects PEA PEI PER reads S E                     writes S push 2
+effects JSR         reads S E                     writes S push 2
+effects JSL         reads S PBR E                 writes S PBR push 3
+effects RTS         reads S E                     writes S pull 2
+effects RTL         reads S E                     writes S PBR pull 3
+effects :Accumulator reads A writes AL may-write B
+effects :Absolute reads DBR
+effects :AbsoluteIndexedX reads DBR X
+effects :AbsoluteIndexedY reads DBR Y
+effects :AbsoluteLongIndexedX reads X
+effects :AbsoluteIndexedIndirect reads PBR X
+effects :DirectPage :DirectPageIndirectLong :StackDirectIndirect reads D
+effects :DirectPageIndirect reads D DBR E
+effects :DirectPageIndexedX reads D X E
+effects :DirectPageIndexedY reads D Y E
+effects :DirectPageIndirectLongIndexedY reads D Y
+effects :DirectPageIndexedIndirect reads D DBR X E
+effects :DirectPageIndirectIndexedY reads D DBR Y E
+effects :StackRelative reads S
+effects :StackRelativeIndirectIndexedY reads S DBR Y
+
+[forms]
+Implied                       ""
+BlockMove                     "{},{}" fields=byte,byte reverse-fields exclusive
+Stack                         ""
+Accumulator                   "A" ""
+ImmediateM                    "#{}" fields=m
+ImmediateX                    "#{}" fields=x
+Immediate                     "#{}" fields=byte
+# Use an explicit byte, even though these instructions don't address memory with it.
+Signature                     "{}" fields=signature exclusive
+Relative                      "{}" fields=rel8 exclusive bank=pbr
+RelativeLong                  "{}" fields=rel16 exclusive bank=pbr
+StackRelativeLong             "{}" fields=rel16 bank=pbr exclusive
+AbsoluteIndexedIndirect       "({},X)" fields=word pointer indexed pointer-bank=pbr bank=pbr
+DirectPageIndexedIndirect     "({},X)" fields=byte narrow pointer indexed register-relative pointer-bank=zero bank=dbr
+StackRelativeIndirectIndexedY "({},S),Y" fields=byte pointer indexed register-relative pointer-bank=zero bank=dbr
+DirectPageIndirectIndexedY    "({}),Y" fields=byte narrow pointer indexed register-relative pointer-bank=zero bank=dbr
+DirectPageIndirectLongIndexedY "[{}],Y" fields=byte narrow pointer indexed register-relative pointer-bank=zero bank=pointer
+AbsoluteIndirectLong          "[{}]" fields=word pointer pointer-bank=zero bank=pointer
+DirectPageIndirectLong        "[{}]" fields=byte narrow pointer register-relative pointer-bank=zero bank=pointer
+AbsoluteIndirect              "({})" fields=word pointer pointer-bank=zero bank=pbr
+DirectPageIndirect            "({})" fields=byte narrow pointer register-relative pointer-bank=zero bank=dbr
+StackDirectIndirect           "({})" fields=byte narrow pointer register-relative pointer-bank=zero
+AbsoluteLongIndexedX          "{},X" fields=long memory indexed bank=encoded
+AbsoluteIndexedX              "{},X" fields=word memory indexed bank=dbr narrow-of=AbsoluteLongIndexedX
+DirectPageIndexedX            "{},X" fields=byte memory indexed register-relative bank=zero narrow-of=AbsoluteIndexedX
+AbsoluteIndexedY              "{},Y" fields=word memory indexed bank=dbr
+DirectPageIndexedY            "{},Y" fields=byte memory indexed register-relative bank=zero narrow-of=AbsoluteIndexedY
+StackRelative                 "{},S" fields=byte memory indexed register-relative bank=zero
+AbsoluteLong                  "{}" fields=long memory bank=encoded
+AbsoluteLongProgram           "{}" fields=long bank=encoded
+AbsoluteProgram               "{}" fields=word bank=pbr narrow-of=AbsoluteLongProgram
+Absolute                      "{}" fields=word memory bank=dbr narrow-of=AbsoluteLong
+DirectPage                    "{}" fields=byte memory register-relative bank=zero narrow-of=Absolute
+StackAbsolute                 "{}" fields=word
+
+[W65C816]
+00 BRK Signature
+01 ORA DirectPageIndexedIndirect
+02 COP Signature
+03 ORA StackRelative
+04 TSB DirectPage
+05 ORA DirectPage
+06 ASL DirectPage
+07 ORA DirectPageIndirectLong
+08 PHP Stack
+09 ORA ImmediateM
+0A ASL Accumulator
+0B PHD Stack
+0C TSB Absolute
+0D ORA Absolute
+0E ASL Absolute
+0F ORA AbsoluteLong
+
+10 BPL Relative
+11 ORA DirectPageIndirectIndexedY
+12 ORA DirectPageIndirect
+13 ORA StackRelativeIndirectIndexedY
+14 TRB DirectPage
+15 ORA DirectPageIndexedX
+16 ASL DirectPageIndexedX
+17 ORA DirectPageIndirectLongIndexedY
+18 CLC Implied
+19 ORA AbsoluteIndexedY
+1A INC Accumulator
+1B TCS Implied
+1C TRB Absolute
+1D ORA AbsoluteIndexedX
+1E ASL AbsoluteIndexedX
+1F ORA AbsoluteLongIndexedX
+
+20 JSR AbsoluteProgram
+21 AND DirectPageIndexedIndirect
+22 JSL AbsoluteLongProgram
+23 AND StackRelative
+24 BIT DirectPage
+25 AND DirectPage
+26 ROL DirectPage
+27 AND DirectPageIndirectLong
+28 PLP Stack
+29 AND ImmediateM
+2A ROL Accumulator
+2B PLD Stack
+2C BIT Absolute
+2D AND Absolute
+2E ROL Absolute
+2F AND AbsoluteLong
+
+30 BMI Relative
+31 AND DirectPageIndirectIndexedY
+32 AND DirectPageIndirect
+33 AND StackRelativeIndirectIndexedY
+34 BIT DirectPageIndexedX
+35 AND DirectPageIndexedX
+36 ROL DirectPageIndexedX
+37 AND DirectPageIndirectLongIndexedY
+38 SEC Implied
+39 AND AbsoluteIndexedY
+3A DEC Accumulator
+3B TSC Implied
+3C BIT AbsoluteIndexedX
+3D AND AbsoluteIndexedX
+3E ROL AbsoluteIndexedX
+3F AND AbsoluteLongIndexedX
+
+40 RTI Stack
+41 EOR DirectPageIndexedIndirect
+42 WDM Signature
+43 EOR StackRelative
+44 MVP BlockMove
+45 EOR DirectPage
+46 LSR DirectPage
+47 EOR DirectPageIndirectLong
+48 PHA Stack
+49 EOR ImmediateM
+4A LSR Accumulator
+4B PHK Stack
+4C JMP AbsoluteProgram
+4D EOR Absolute
+4E LSR Absolute
+4F EOR AbsoluteLong
+
+50 BVC Relative
+51 EOR DirectPageIndirectIndexedY
+52 EOR DirectPageIndirect
+53 EOR StackRelativeIndirectIndexedY
+54 MVN BlockMove
+55 EOR DirectPageIndexedX
+56 LSR DirectPageIndexedX
+57 EOR DirectPageIndirectLongIndexedY
+58 CLI Implied
+59 EOR AbsoluteIndexedY
+5A PHY Stack
+5B TCD Implied
+5C JML AbsoluteLongProgram
+5D EOR AbsoluteIndexedX
+5E LSR AbsoluteIndexedX
+5F EOR AbsoluteLongIndexedX
+
+60 RTS Stack
+61 ADC DirectPageIndexedIndirect
+62 PER StackRelativeLong
+63 ADC StackRelative
+64 STZ DirectPage
+65 ADC DirectPage
+66 ROR DirectPage
+67 ADC DirectPageIndirectLong
+68 PLA Stack
+69 ADC ImmediateM
+6A ROR Accumulator
+6B RTL Stack
+6C JMP AbsoluteIndirect
+6D ADC Absolute
+6E ROR Absolute
+6F ADC AbsoluteLong
+
+70 BVS Relative
+71 ADC DirectPageIndirectIndexedY
+72 ADC DirectPageIndirect
+73 ADC StackRelativeIndirectIndexedY
+74 STZ DirectPageIndexedX
+75 ADC DirectPageIndexedX
+76 ROR DirectPageIndexedX
+77 ADC DirectPageIndirectLongIndexedY
+78 SEI Implied
+79 ADC AbsoluteIndexedY
+7A PLY Stack
+7B TDC Implied
+7C JMP AbsoluteIndexedIndirect
+7D ADC AbsoluteIndexedX
+7E ROR AbsoluteIndexedX
+7F ADC AbsoluteLongIndexedX
+
+80 BRA Relative
+81 STA DirectPageIndexedIndirect
+82 BRL RelativeLong
+83 STA StackRelative
+84 STY DirectPage
+85 STA DirectPage
+86 STX DirectPage
+87 STA DirectPageIndirectLong
+88 DEY Implied
+89 BIT ImmediateM
+8A TXA Implied
+8B PHB Stack
+8C STY Absolute
+8D STA Absolute
+8E STX Absolute
+8F STA AbsoluteLong
+
+90 BCC Relative
+91 STA DirectPageIndirectIndexedY
+92 STA DirectPageIndirect
+93 STA StackRelativeIndirectIndexedY
+94 STY DirectPageIndexedX
+95 STA DirectPageIndexedX
+96 STX DirectPageIndexedY
+97 STA DirectPageIndirectLongIndexedY
+98 TYA Implied
+99 STA AbsoluteIndexedY
+9A TXS Implied
+9B TXY Implied
+9C STZ Absolute
+9D STA AbsoluteIndexedX
+9E STZ AbsoluteIndexedX
+9F STA AbsoluteLongIndexedX
+
+A0 LDY ImmediateX
+A1 LDA DirectPageIndexedIndirect
+A2 LDX ImmediateX
+A3 LDA StackRelative
+A4 LDY DirectPage
+A5 LDA DirectPage
+A6 LDX DirectPage
+A7 LDA DirectPageIndirectLong
+A8 TAY Implied
+A9 LDA ImmediateM
+AA TAX Implied
+AB PLB Stack
+AC LDY Absolute
+AD LDA Absolute
+AE LDX Absolute
+AF LDA AbsoluteLong
+
+B0 BCS Relative
+B1 LDA DirectPageIndirectIndexedY
+B2 LDA DirectPageIndirect
+B3 LDA StackRelativeIndirectIndexedY
+B4 LDY DirectPageIndexedX
+B5 LDA DirectPageIndexedX
+B6 LDX DirectPageIndexedY
+B7 LDA DirectPageIndirectLongIndexedY
+B8 CLV Implied
+B9 LDA AbsoluteIndexedY
+BA TSX Implied
+BB TYX Implied
+BC LDY AbsoluteIndexedX
+BD LDA AbsoluteIndexedX
+BE LDX AbsoluteIndexedY
+BF LDA AbsoluteLongIndexedX
+
+C0 CPY ImmediateX
+C1 CMP DirectPageIndexedIndirect
+C2 REP Immediate
+C3 CMP StackRelative
+C4 CPY DirectPage
+C5 CMP DirectPage
+C6 DEC DirectPage
+C7 CMP DirectPageIndirectLong
+C8 INY Implied
+C9 CMP ImmediateM
+CA DEX Implied
+CB WAI Implied
+CC CPY Absolute
+CD CMP Absolute
+CE DEC Absolute
+CF CMP AbsoluteLong
+
+D0 BNE Relative
+D1 CMP DirectPageIndirectIndexedY
+D2 CMP DirectPageIndirect
+D3 CMP StackRelativeIndirectIndexedY
+D4 PEI StackDirectIndirect
+D5 CMP DirectPageIndexedX
+D6 DEC DirectPageIndexedX
+D7 CMP DirectPageIndirectLongIndexedY
+D8 CLD Implied
+D9 CMP AbsoluteIndexedY
+DA PHX Stack
+DB STP Implied
+DC JML AbsoluteIndirectLong
+DD CMP AbsoluteIndexedX
+DE DEC AbsoluteIndexedX
+DF CMP AbsoluteLongIndexedX
+
+E0 CPX ImmediateX
+E1 SBC DirectPageIndexedIndirect
+E2 SEP Immediate
+E3 SBC StackRelative
+E4 CPX DirectPage
+E5 SBC DirectPage
+E6 INC DirectPage
+E7 SBC DirectPageIndirectLong
+E8 INX Implied
+E9 SBC ImmediateM
+EA NOP Implied
+EB XBA Implied
+EC CPX Absolute
+ED SBC Absolute
+EE INC Absolute
+EF SBC AbsoluteLong
+
+F0 BEQ Relative
+F1 SBC DirectPageIndirectIndexedY
+F2 SBC DirectPageIndirect
+F3 SBC StackRelativeIndirectIndexedY
+F4 PEA StackAbsolute
+F5 SBC DirectPageIndexedX
+F6 INC DirectPageIndexedX
+F7 SBC DirectPageIndirectLongIndexedY
+F8 SED Implied
+F9 SBC AbsoluteIndexedY
+FA PLX Stack
+FB XCE Implied
+FC JSR AbsoluteIndexedIndirect
+FD SBC AbsoluteIndexedX
+FE INC AbsoluteIndexedX
+FF SBC AbsoluteLongIndexedX

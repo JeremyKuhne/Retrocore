@@ -299,8 +299,27 @@ public sealed partial class Assembler
     /// <param name="project">The ordered statements.</param>
     /// <param name="options">The CPU/image options.</param>
     /// <param name="cancellationToken">Cancellation.</param>
-    /// <returns>The immutable output or model diagnostics.</returns>
-    public AssemblyResult Assemble(AssemblyProject project, AssemblyOptions options, CancellationToken cancellationToken = default)
+    /// <returns>The immutable linear-load output or model diagnostics.</returns>
+    public AssemblyResult Assemble(AssemblyProject project, AssemblyOptions options, CancellationToken cancellationToken = default) =>
+        Assemble(project, options, allowNonlinearLoad: false, cancellationToken);
+
+    /// <summary>
+    ///  Assembles a model for a caller that uses <see cref="AssemblySection.LoadRanges"/> to load its bytes.
+    /// </summary>
+    /// <param name="project">The ordered statements.</param>
+    /// <param name="options">The CPU and image options.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The mapped output or model diagnostics.</returns>
+    internal AssemblyResult AssembleWithLoadRanges(
+        AssemblyProject project,
+        AssemblyOptions options,
+        CancellationToken cancellationToken = default) => Assemble(project, options, allowNonlinearLoad: true, cancellationToken);
+
+    private AssemblyResult Assemble(
+        AssemblyProject project,
+        AssemblyOptions options,
+        bool allowNonlinearLoad,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(options);
@@ -352,6 +371,13 @@ public sealed partial class Assembler
             AssemblyProject input = project.MerlinOutput is not null ? MerlinFiles.Prepare(project) : project;
             if (link) { linker = AssemblyLinker.Create(input, options, out input); }
             image = AssemblyCompiler.Assemble(input, options, _sets, errors, cancellationToken);
+            if (image is not null
+                && (!allowNonlinearLoad || project.MerlinOutput is not null)
+                && image.Sections.Any(section => section.HasNonlinearLoad))
+            {
+                throw new AssemblyError(-1, "This output cannot represent nonlinear load addresses.");
+            }
+
             if (image is not null && linker is not null)
             {
                 linker.Emit(image);

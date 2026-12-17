@@ -5,7 +5,7 @@
 namespace Retrocore.Assembler;
 
 /// <summary>
-///  An immutable owned, absolute output region.
+///  An immutable owned output section.
 /// </summary>
 public sealed class AssemblySection
 {
@@ -43,7 +43,7 @@ public sealed class AssemblySection
     public string Name { get; }
 
     /// <summary>
-    ///  Gets the load address.
+    ///  Gets the load address of the first byte.
     /// </summary>
     public int Origin { get; }
 
@@ -58,7 +58,22 @@ public sealed class AssemblySection
     public int Size { get; }
 
     /// <summary>
-    ///  Gets emitted bytes, including declared padding; empty for a no-output section.
+    ///  Gets emitted bytes in file order, including declared padding; empty for a no-output section.
     /// </summary>
     public ReadOnlyMemory<byte> Bytes { get; }
+
+    /// <summary>
+    ///  Gets or initializes the explicit map when the section is not contiguous in load order.
+    /// </summary>
+    internal IReadOnlyList<AssemblyAddressRange>? NonlinearLoadRanges { private get; init; }
+
+    /// <summary>
+    ///  Gets whether the occupied bytes need a load map.
+    /// </summary>
+    internal bool HasNonlinearLoad => NonlinearLoadRanges is not null;
+
+    /// <summary>
+    ///  Gets the occupied load ranges in section order, including storage with no file output.
+    /// </summary>
+    internal IEnumerable<AssemblyAddressRange> LoadRanges => AssemblyAddressRange.Ranges(Origin, Size, NonlinearLoadRanges);
 }

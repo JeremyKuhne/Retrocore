@@ -77,6 +77,11 @@ public sealed class AssemblyProject
     internal Dictionary<string, int>? LabelSizes { get; set; }
 
     /// <summary>
+    ///  Gets or sets the private byte-offset symbols at the bounds of scopes measured with .sizeof.
+    /// </summary>
+    internal Dictionary<string, int>? ScopeOffsets { get; set; }
+
+    /// <summary>
     ///  Gets or sets Merlin source-name aliases without exposing mutable preprocessing state.
     /// </summary>
     internal Dictionary<string, string>? SymbolAliases { get; set; }

@@ -108,7 +108,8 @@ execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf
 
 The fixed-width native encoder is exercised with an injected instruction set in
 [`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs). The default CPU catalog, CLI, and
-language server do not expose this CPU. This is an encoding contract, not support for wrapped output layout.
+language server do not expose this CPU. Internal callers can use [banked load ranges](NativeAssembly.md#layout-and-sections);
+the public assembler and raw-file output still require linear loads.
 
 The operand forms declare their bank sources according to the
 [W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf)

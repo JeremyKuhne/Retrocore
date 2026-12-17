@@ -59,7 +59,10 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 0, 0, 0, 0, 14, false, true, "7", "L<- ACSOURCE, :7")]
     [DataRow(0, 0, 0, 1, 0, 11, false, false, "7", "ACDEST<- L, :7")]
     [DataRow(0, 0, 0, 2, 0, 11, false, false, "7", "ACDEST, :7")]
-    [DataRow(0, 4, 0, 0, 0, 11, false, true, "7", "L<- R4+ACDEST, :7")]
+    [DataRow(0, 4, 0, 0, 0, 11, false, true, "7", "L<- ACDEST(R4-R7), :7")]
+    [DataRow(0, 5, 6, 0, 0, 14, false, true, "7", "L<- ACSOURCE(R4-R7)-1, :7")]
+    [DataRow(0, 0, 0, 1, 0, 14, false, false, "7", "ACSOURCE<- L, :7")]
+    [DataRow(0, 4, 0, 1, 4, 10, false, false, "7", "DNS(R4-R7)<- L LSH 1, :7")]
     [DataRow(0, 0, 0, 1, 6, 10, false, false, "7", "DNS<- L LCY 8, :7")]
     [DataRow(0, 0, 0, 2, 0, 10, false, false, "7", "DNS, :7")]
     [DataRow(0, 1, 0, 1, 4, 9, false, false, "7", "R1<- L MLSH 1, :7")]
@@ -80,10 +83,12 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 0, 0, 3, 0, 0, false, true, "11", "L<- M, :11")]
     [DataRow(0, 7, 1, 4, 0, 0, false, true, "11", "L<- T, S7<- M, :11")]
     // The emulator's Ethernet and I/O functions (3.4, 7).
-    [DataRow(0, 0, 0, 2, 14, 0, false, true, "12", "L<- 177777, RSNF, :12")]
+    [DataRow(0, 0, 0, 2, 14, 0, false, true, "12", "L<- RSNF, :12")]
+    [DataRow(0, 0, 3, 2, 14, 0, false, true, "12", "L<- RSNF AND T, :12")]
     [DataRow(0, 0, 1, 0, 15, 0, false, false, "12", "SINK<- R0, STARTF, :12")]
     // The disk tasks (6).
     [DataRow(4, 0, 0, 3, 0, 0, false, true, "13", "L<- KSTAT, :13")]
+    [DataRow(4, 0, 1, 3, 0, 0, false, true, "13", "L<- T, :13")]
     [DataRow(14, 2, 0, 0, 15, 0, false, false, "13", "KDATA<- R2, :13")]
     [DataRow(14, 0, 1, 4, 0, 0, false, true, "13", "L<- T, SINK<- KDATA, :13")]
     [DataRow(4, 0, 0, 2, 11, 10, false, false, "13", "INCRECNO, RECNO, :13")]
@@ -91,6 +96,10 @@ public class AltoMicrocodeDisassemblerTests
     // The Ethernet task (7).
     [DataRow(7, 0, 0, 4, 0, 0, false, true, "14", "L<- EIDFCT, :14")]
     [DataRow(7, 0, 1, 2, 13, 14, false, false, "14", "EWFCT, EISFCT, :14")]
+    [DataRow(7, 0, 0, 2, 11, 0, false, true, "14", "L<- EILFCT, :14")]
+    [DataRow(7, 5, 0, 1, 12, 3, false, false, "14", "R5<- L, SINK<- 0 & EPFCT, SH=0, :14")]
+    [DataRow(7, 0, 0, 5, 0, 8, false, false, "14", "EODFCT<- MD, :14")]
+    [DataRow(7, 0, 1, 0, 0, 12, false, false, "14", "EBFCT, :14")]
     // The display tasks (4).
     [DataRow(9, 0, 0, 5, 0, 8, false, false, "15", "DDR<- MD, :15")]
     [DataRow(10, 0, 0, 5, 0, 9, false, false, "15", "CSR<- MD, :15")]
@@ -145,7 +154,7 @@ public class AltoMicrocodeDisassemblerTests
         withRom.Disassemble(addConstant, 0).Should().Be("L<- 177777+T, :0");
         withRom.Disassemble(fetch, 0).Should().Be("L<- (377 & MD)+T, :0");
 
-        // A constant with a bus test and no destination is still written, and the R load doesn't happen.
+        // A constant that reaches no destination is still written, and the R load doesn't happen.
         withRom.Disassemble(sink, 0).Should().Be("SINK<- 1, :0");
     }
 

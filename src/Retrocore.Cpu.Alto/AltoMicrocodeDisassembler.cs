@@ -24,7 +24,9 @@ namespace Retrocore.Cpu.Alto;
 ///   Destinations that take the bus rather than the ALU's output (<c>MD&lt;-</c>, <c>IR&lt;-</c> and the devices'
 ///   registers, and <c>T&lt;-</c> after the functions that load it from the bus) join the ALU's chain when the ALU
 ///   passes the bus through and form a chain of their own otherwise. A bus that reaches no destination is written
-///   <c>SINK&lt;- bus</c>, as Mu writes it, when it matters: a source with an effect, or a function that reads it.
+///   <c>SINK&lt;- bus</c>, as Mu writes it, when it matters: a source with an effect, a function that reads it, or a
+///   constant, which would otherwise not show. The devices' functions that drive the bus (<c>RSNF</c>,
+///   <c>EILFCT</c>, <c>EPFCT</c>) are written as its sources.
 ///  </para>
 ///  <para>
 ///   Which functions an F1 or F2 of 10B-17B, or a BS of 3 or 4, names depends on the task, and for F1 on whether the
@@ -134,7 +136,9 @@ public sealed class AltoMicrocodeDisassembler
                     break;
                 case AltoBusSource.TaskSpecific3:
                     busParts.Add(controlRam ? rSelect == 0 ? "M" : $"S{Octal(rSelect)}" : TaskBusName(task, bs));
-                    busHasEffect = !controlRam;
+
+                    // The disk's KSTAT is only read; another task's BS 3 is unknown.
+                    busHasEffect = !controlRam && task is not (AltoTasks.DiskSector or AltoTasks.DiskWord);
                     break;
                 case AltoBusSource.TaskSpecific4:
                     if (!controlRam)
@@ -156,9 +160,6 @@ public sealed class AltoMicrocodeDisassembler
                     break;
             }
         }
-
-        string bus = busParts.Count == 0 ? "177777" : string.Join(" & ", busParts);
-        string busOperand = busParts.Count > 1 ? $"({bus})" : bus;
 
         // Destinations: those that take the ALU's output, and those that take the bus.
         List<string> aluDestinations = [];
@@ -197,7 +198,7 @@ public sealed class AltoMicrocodeDisassembler
 
         if (f1 >= 8)
         {
-            Function1Name(task, controlRam, f1, busDestinations, functions, ref readsBus);
+            Function1Name(task, controlRam, f1, busParts, busDestinations, functions, ref readsBus, ref busHasEffect);
         }
 
         // F2.
@@ -264,7 +265,7 @@ public sealed class AltoMicrocodeDisassembler
                         functions.Add("IDISP");
                         break;
                     case AltoFunction2.AcSource:
-                        if (constant || bs != AltoBusSource.ReadR)
+                        if (constant || bs is not (AltoBusSource.ReadR or AltoBusSource.LoadR))
                         {
                             functions.Add("ACSOURCE");
                         }
@@ -280,6 +281,9 @@ public sealed class AltoMicrocodeDisassembler
                 Function2Name(task, f2, busDestinations, functions, ref readsBus);
             }
         }
+
+        string bus = busParts.Count == 0 ? "177777" : string.Join(" & ", busParts);
+        string busOperand = busParts.Count > 1 ? $"({bus})" : bus;
 
         // The ALU, its BUS input the bus above (2.1).
         string alu = aluf switch
@@ -331,7 +335,7 @@ public sealed class AltoMicrocodeDisassembler
 
         if (!constant && bs == AltoBusSource.LoadR)
         {
-            clauses.Add($"{(novaShiftShown ? "DNS" : rName)}<- {shifter}");
+            clauses.Add($"{(novaShiftShown ? AcName("DNS", rSelect) : rName)}<- {shifter}");
         }
         else if (f1 is AltoFunction1.LeftShift1 or AltoFunction1.RightShift1 or AltoFunction1.LeftCycle8)
         {
@@ -358,9 +362,11 @@ public sealed class AltoMicrocodeDisassembler
         int task,
         bool controlRam,
         int f1,
+        List<string> busParts,
         List<string> busDestinations,
         List<string> functions,
-        ref bool readsBus)
+        ref bool readsBus,
+        ref bool busHasEffect)
     {
         bool emulator = task == AltoTasks.Emulator;
 
@@ -396,7 +402,8 @@ public sealed class AltoMicrocodeDisassembler
                     busDestinations.Add("ESRB");
                     return;
                 case AltoFunction1.ReadHostNumber:
-                    functions.Add("RSNF");
+                    // The Ethernet interface gates the host address onto the bus (3.4).
+                    busParts.Add("RSNF");
                     return;
                 case AltoFunction1.StartFunction:
                     functions.Add("STARTF");
@@ -438,12 +445,13 @@ public sealed class AltoMicrocodeDisassembler
             switch (f1)
             {
                 case 11:
-                    functions.Add("EILFCT");
-                    readsBus = true;
+                    // The FIFO's next word onto the bus.
+                    busParts.Add("EILFCT");
                     return;
                 case 12:
-                    functions.Add("EPFCT");
-                    readsBus = true;
+                    // The interface's status onto the bus, and a reset.
+                    busParts.Add("EPFCT");
+                    busHasEffect = true;
                     return;
                 case 13:
                     functions.Add("EWFCT");
@@ -479,7 +487,7 @@ public sealed class AltoMicrocodeDisassembler
             // Section 7.
             AltoTasks.Ethernet => f2 switch
             {
-                8 => "EODFCT",
+                8 => "EODFCT<-",
                 9 => "EOSFCT",
                 10 => "ERBFCT",
                 11 => "EEFCT",
@@ -510,7 +518,7 @@ public sealed class AltoMicrocodeDisassembler
         else
         {
             functions.Add(name);
-            readsBus |= name is "SETMODE" or "EODFCT" or "EBFCT";
+            readsBus |= name == "SETMODE";
         }
     }
 
@@ -524,10 +532,11 @@ public sealed class AltoMicrocodeDisassembler
 
     /// <summary>
     ///  Names the R register that ACSOURCE, ACDEST or DNS select: the Nova accumulator in R0-R3 when RSELECT's high
-    ///  bits are 0, as the emulator uses them, and otherwise the group of four they replace the low bits of.
+    ///  bits are 0, as the emulator uses them, and otherwise with the four registers whose low bits they replace:
+    ///  <c>ACDEST(R4-R7)</c>.
     /// </summary>
     private static string AcName(string name, int rSelect) =>
-        (rSelect & ~3) == 0 ? name : $"R{Octal(rSelect & ~3)}+{name}";
+        (rSelect & ~3) == 0 ? name : $"{name}(R{Octal(rSelect & ~3)}-R{Octal(rSelect | 3)})";
 
     private static string Chain(List<string> destinations, string source) =>
         $"{string.Join("<- ", destinations)}<- {source}";

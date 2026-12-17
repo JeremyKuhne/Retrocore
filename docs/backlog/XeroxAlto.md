@@ -424,7 +424,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   fall from 738 to 487. The bits are unchanged.
 - **Phase 2c-2c, the memory refresh task** (2026-12-17): `AltoIIRom0.mu` documents MRT (`Mrt...` labels) from sections
   2.3, 3.1 (RCLK, SIT), 4.4 and 5.2, and names R27 `CursorRow`. Each wakeup makes four refresh cycles (RSELECT 37B, at
-  R37 and at R37 XOR 2B, 200B and 202B) and between them takes one mouse step through a 16-way dispatch on MOUSE, ticks
+  R37 and R37 XOR 2B, 200B and 202B) and between them takes one mouse step through a 16-way dispatch on MOUSE, ticks
   the clock (R37[4-13], then RTC), runs the interval timer with TIMEMASK 7774B (mode 3 stores only the clock bits in
   ITQUAN), and sets up the cursor's x and bits for the next line. From the code: MOUSE values 1-8 move MOUSEX, MOUSEY or
   both by one step each (value 5 adds 2 to MOUSEY as written); past the cursor's 16 rows MRT zeroes `CursorXComplement`,

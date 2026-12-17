@@ -394,6 +394,55 @@ public sealed class W65C816AnalysisTests
         Reassemble(result);
     }
 
+    /// <summary>
+    ///  The end of a code pin does not resolve an unknown immediate width, but a separate pin can start a new trace.
+    /// </summary>
+    /// <param name="pinStop">Whether the last opcode has its own explicit entry boundary.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LinearAnalysisDoesNotGuessAfterAnUndecodedCodePin(bool pinStop)
+    {
+        AnalysisProject project = new([0xA9, 0x34, 0xEA, 0xDB], 0x12FFFE, W65C816Isa.Set)
+        {
+            Mode = DisassemblyMode.Linear
+        };
+
+        project.Regions.Add(new(0x12FFFE, 2, AnalysisRegionKind.Code));
+        if (pinStop) { project.Regions.Add(new(0x120001, 1, AnalysisRegionKind.Code)); }
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(pinStop ? [0x120001u] : []);
+        result.ExportSource().Should().NotContain("    NOP\n");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Rejecting an inline hint that conflicts with pinned code does not end linear discovery.
+    /// </summary>
+    [TestMethod]
+    public void LinearAnalysisContinuesAfterAnInlineHintConflictsWithCode()
+    {
+        AnalysisProject project = new([0x20, 0x00, 0x90, 0xEA, 0xDB, 0xEA], 0x12FFFC, W65C816Isa.Set)
+        {
+            Mode = DisassemblyMode.Linear
+        };
+
+        project.Regions.Add(new(0x12FFFF, 1, AnalysisRegionKind.Code));
+        project.Calls[0x129000] = AnalysisCall.InlineBytes(1);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
+        result.Instructions.Select(instruction => instruction.Address).Should()
+            .Equal(0x120000u, 0x120001u, 0x12FFFCu, 0x12FFFFu);
+
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+        Reassemble(result);
+    }
+
     private static AssemblyResult Reassemble(DisassemblyResult result)
     {
         result.Success.Should().BeTrue();

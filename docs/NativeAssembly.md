@@ -1104,6 +1104,7 @@ memory operands and control targets; an unknown data bank or register-relative o
 
 Export keeps file order and uses symbols only where the native assembler can reproduce the original encoding.
 Instructions crossing the bank or file seam, and those whose width needs unknown CPU mode, remain `.byte`.
+A code reservation does not establish a following instruction boundary if its width cannot be decoded.
 Reassembly of wrapped output needs the same instruction set and a loader that respects mapped load ranges.
 This does not register W65C816 in the default toolchain or infer its M, X, or data bank state.
 

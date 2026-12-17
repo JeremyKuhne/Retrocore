@@ -325,17 +325,8 @@ internal static partial class AssemblyCompiler
             ref LayoutStatement statement = ref statements[index];
             if (statement.Kind == LayoutOperation.Instruction)
             {
-                ReadOnlySpan<char> mnemonic = project.Statements[statement.Line].OperationMemory.Span;
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
-
-                // A bit-pattern set's sizes are mnemonics of their own, as the 68000's MOVE.W and BRA.W.
-                if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase) && !selected.HasOpcodePatterns)
-                {
-                    statement.ForcesAbsolute = true;
-                    mnemonic = mnemonic[..^2];
-                }
-
-                statement.Mnemonic = selected.GetMnemonic(mnemonic);
+                ResolveInstructionMnemonic(selected, project.Statements[statement.Line].OperationMemory.Span, ref statement);
                 ClassifyOperand(selected, matchers?[statement.CpuIndex] ?? matcher, ref statement);
                 shrinkBudget += ShrinkBytes(in statement, selected);
             }

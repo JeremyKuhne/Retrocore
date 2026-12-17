@@ -1026,6 +1026,35 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  Banked export cannot spell a distinct byte opcode with a suffix the assembler treats as a width.
+    /// </summary>
+    [TestMethod]
+    public void BankedExportPreservesOpcodesCollidingWithNativeWidthSuffixes()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            [forms]
+            Cell "{}" fields=word memory bank=pbr
+            [Cpu]
+            10 LOAD.W Cell
+            11 LOAD Cell
+            """);
+
+        byte[] image = [0x10, 0x34, 0x12, 0x11, 0x34, 0x12];
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x121000, description.InstructionSets["Cpu"]));
+
+        result.Instructions.Select(instruction => instruction.Mnemonic).Should().Equal("LOAD.W", "LOAD");
+        string source = result.ExportSource();
+        source.Should().Contain("\n    .byte $10, $34, $12\n").And.NotContain("    LOAD.W ");
+        source.Should().Contain("\n    LOAD a:D_121234\n");
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(source), result.Options);
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
     ///  A byte-sized PBR target must name the current bank and fit before narrowing; a following byte is data.
     /// </summary>
     /// <param name="operand">The native operand text.</param>

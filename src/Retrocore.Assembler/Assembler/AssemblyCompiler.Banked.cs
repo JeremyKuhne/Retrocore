@@ -18,6 +18,19 @@ internal static partial class AssemblyCompiler
         symbols.LocationKind = IsBanked(set) ? new(1 << set.PcWrapBits) : ExpressionAddressKind.Qualified;
     }
 
+    private static void ResolveInstructionMnemonic(
+        InstructionSet set, ReadOnlySpan<char> mnemonic, ref LayoutStatement statement)
+    {
+        // A bit-pattern set's sizes are mnemonics of their own, as in the 68000's MOVE.W and BRA.W.
+        if (!set.HasOpcodePatterns && mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase))
+        {
+            statement.ForcesAbsolute = true;
+            mnemonic = mnemonic[..^2];
+        }
+
+        statement.Mnemonic = set.GetMnemonic(mnemonic);
+    }
+
     /// <summary>
     ///  Checks a banked export candidate with the same width selection and emitter used for assembly.
     /// </summary>
@@ -43,15 +56,17 @@ internal static partial class AssemblyCompiler
         ReadOnlySpan<byte> expected)
     {
         IsaEncoding decoded = set.Encodings[encoding];
-        if (set.Exclusion(decoded.Mnemonic) is not null) { return false; }
-
         LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand)
         {
-            Mnemonic = decoded.Mnemonic,
-            Encoding = encoding,
             Size = expected.Length,
             Address = address
         };
+
+        ResolveInstructionMnemonic(set, set.MnemonicName(decoded.Mnemonic).AsSpan(), ref statement);
+        if (statement.Mnemonic == InstructionSet.UnknownMnemonic || set.Exclusion(statement.Mnemonic) is not null)
+        {
+            return false;
+        }
 
         ClassifyOperand(set, matcher, ref statement);
         if (statement.Form == OperandFormMatcher.NoForm) { return false; }
@@ -60,12 +75,17 @@ internal static partial class AssemblyCompiler
         try
         {
             LayoutStatement first = statement;
-            if (SelectBankedForm(set, matcher, ref first, firstPassSymbols, address, allowShrink: true) != decoded.Form
-                || SelectBankedForm(set, matcher, ref statement, symbols, address, allowShrink: true) != decoded.Form)
+            int firstForm = SelectBankedForm(set, matcher, ref first, firstPassSymbols, address, allowShrink: true);
+            int finalForm = SelectBankedForm(set, matcher, ref statement, symbols, address, allowShrink: true);
+            if (!set.TryGet(first.Mnemonic, firstForm, out int firstEncoding)
+                || firstEncoding != encoding
+                || !set.TryGet(statement.Mnemonic, finalForm, out int finalEncoding)
+                || finalEncoding != encoding)
             {
                 return false;
             }
 
+            statement.Encoding = finalEncoding;
             Emit(in statement, set, matcher, symbols, scratch);
             return expected.SequenceEqual(scratch.AsSpan(0, expected.Length));
         }

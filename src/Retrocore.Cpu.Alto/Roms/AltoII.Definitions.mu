@@ -1,8 +1,8 @@
 ; Retrocore's symbols for Mu, Xerox's Alto microassembler, in its literal form, $name$Lw1,w2,w3: the type and
 ; value as a destination or function, the type and value as a source, and the attributes (Mu: Alto
 ; Microassembler, appendix I). The names are the Alto Hardware Manual's (May 1979) where it gives one, with
-; blanks left out as Mu ignores them (L LSH 1 is LLSH1), and Retrocore's where it doesn't (NONE, UNDEFINED, BS3,
-; ANDNOTT, F1=17).
+; blanks left out as Mu ignores them (L LSH 1 is LLSH1, BUS AND NOTT is ANDNOTT after a bus source), and
+; Retrocore's where it gives none (BS3, BS4, ALUF16, ALUF17, F1=17).
 ;
 ; The processor's registers and memory (sections 2.1-2.3).
 $L$L040000,036000,140200;        L<- takes the ALU's output; <-L feeds the shifter.

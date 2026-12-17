@@ -5,16 +5,16 @@
 ; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so the machine runs without the
 ; dumps. Each statement is one microinstruction, in address order and labeled by its address (A1234 is 1234B), so
 ; Mu's placement, the lowest free location, puts it back where it was. Documenting it from the manual, with names
-; for what each routine does, comes next. The names of functions and registers are the manual's, from
-; AltoII.Definitions.mu; a function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the
-; task the code is reached from, following each task's start at the address of its number (2.4), and for the
-; emulator where no task start reaches it.
+; for what each routine does, comes next. The names of functions and registers are AltoII.Definitions.mu's; a
+; function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the task the code is reached
+; from, following each task's start at the address of its number (2.4), and for the emulator where no task start
+; reaches it.
 ;
 #AltoII.Definitions.mu;
 ;
-; The constant ROM (2.2), in address order, so each constant takes the location the dump gives it: an ordinary
-; constant is named by its value, and one read through BS 4-7, ANDed with that source, is also a mask (MD, MOUSE,
-; DISP or the task's BS 4 source after the &). The constants from 240B to 337B are used only by ROM1.
+; The constant ROM (2.2), declared in address order so that Mu's placement puts each constant where the dump has
+; it: an ordinary constant is named by its value, and one read through BS 4-7, ANDed with that source, is also a
+; mask (MD, MOUSE, DISP or the task's BS 4 source after the &). ROM0 reads none of those from 240B to 337B.
 $0$0;
 $1$1;
 $2$2;

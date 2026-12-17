@@ -15,7 +15,7 @@ public class AltoEngineTests
 {
     /// <summary>
     ///  Section 8.3's example: <c>L&lt;-MD, TASK, :LOCA</c> with LOCA at 325B is 132B and 100325B in the control
-    ///  RAM's form, F1's, F2's and LOADL's high bits complemented.
+    ///  RAM's form, F1's and F2's high bits and LOADL complemented.
     /// </summary>
     [TestMethod]
     public void MicroinstructionHasTheControlRamForm()

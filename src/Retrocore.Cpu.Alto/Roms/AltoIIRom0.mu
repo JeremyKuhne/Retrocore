@@ -1250,12 +1250,12 @@ KwdFillWord: MAR_ KNMAR, :KwdFillChecksum;         Memory held 0: store the disk
 KwdCheckError: KCOMM_ 44000, :KwdCheckErrorStatus; Unequal: transfers off, error (6.1).
 KwdCheckMatch: R32_ L, :KwdDecrement;
 KwdDelayCount: L_ R32+1, BLOCK, INIT, :KwdFinishDelay; INIT picks KwdNewSector.
-KwdNextRecord: SINK_ R0, BLOCK, RECNO, :KwdRecordDispatch; RECNO: the record just done picks the next.
+KwdNextRecord: SINK_ R0, BLOCK, RECNO, :KwdRecordDispatch; RECNO: header KwdLabel, label KwdData, data KwdSectorDone.
 KwdStartTransfer: T_ KNMAR, :DiskWordTask;         T: the word count.
 KwdStartDelayCount: L_ R32+1, BLOCK, INIT, :KwdStartDelay; INIT picks KwdNewSector.
-KwdHeaderMode: T_ KNMAR, BLOCK, RWC, :KwdHeaderPointer; RWC picks the delay.
+KwdHeaderMode: T_ KNMAR, BLOCK, RWC, :KwdHeaderPointer; RWC: write picks KwdHeaderWriteDelay.
 KwdFillChecksum: R32_ L, L_ 0+T, :KwdFillHold;
-KwdReadMode: KCOMM_ 10000, :KwdChecksumSeed;       KCOM: WFFO 0 awaits the sync bit (6.1); check too.
+KwdReadMode: KCOMM_ 10000, :KwdChecksumSeed;       KCOM: WFFO 0 awaits the sync bit (6.1); also check, by KwdCheckBase.
 KwdStartDelayWord: KDATA_ 0, :KwdStartTransfer;
 KwdCheckMode: L_ R31-1, :KwdCheckBase;              Check takes one word more: the checksum.
 KwdWriteSync: KDATA_ 1, :KwdChecksumSeed;          The sync word (6.1).
@@ -1268,7 +1268,7 @@ KwdLabelPointer: T_ 4, :KwdFetchPointer;           DCB+4.
 KwdData: L_ 400, INCRECNO, :KwdDataPointer;        After the label, the data: 400B words.
 KwdSectorDone: KSTAT_ 4, :KwdDelayCount;           After the data: wait for the next sector.
 KwdChecksumError: KSTAT_ 0, :KwdFinishDelay;       The command goes on.
-KwdFinishDelay: R32_ L, TASK, SH=0, :KwdDelayWord; R32 counts up; SH=0 picks KwdNextRecord at 0.
+KwdFinishDelay: R32_ L, TASK, SH=0, :KwdDelayWord; R32 counts up; SH=0 picks KwdNextRecord when it ends.
 KwdHeaderReadCheckDelay: T_ 177757, BLOCK, :KwdLoadPointer; Record 0's delays are longer (6.1).
 KwdHeaderWriteDelay: T_ 177744, BLOCK, :KwdLoadPointer;
 KwdRead: T_ R32, BLOCK, SH=0, :KwdStoreDiskWord;   SH=0 picks KwdLastWord.
@@ -1284,7 +1284,7 @@ KwdHeader: L_ 2, TASK, :KwdHeaderCount;            The header: 2 words (6.0).
 KwdSetPointer: R31_ L, L_ T, :KwdTransferOn;       R31: the block's address.
 KwdNewSector: SINK_ R0, BLOCK, :KwdHeader;         A sector's transfer starts with the header.
 KwdTransferOn: KCOMM_ 4000, :KwdStartDelay;        KCOM: XFEROFF 0, WFFO 1.
-KwdStartDelay: R32_ L, TASK, SH<0, :KwdStartDelayWord; R32 counts up; SH<0 picks KwdStartDelayCount.
+KwdStartDelay: R32_ L, TASK, SH<0, :KwdStartDelayWord; R32 counts up; while negative SH<0 picks KwdStartDelayCount.
 KwdSetAddress: KNMAR_ L, BLOCK, :KwdReadMode;
 KwdCheckBase: R31_ L, :KwdReadMode;
 KwdChecksumSeed: L_ 521, TASK, :KwdNextWord;       The checksum starts at 521B.

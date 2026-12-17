@@ -647,6 +647,10 @@ configuration's recovery id only then, as the configuration no longer launches w
    Automation, as the session had no screen to capture: Save as Machine... and Open Machine File... were not opened
    there (the section's **More Actions...** offers UI Automation no Invoke), the association was not registered (the
    Debug build leaves it to the published app), and the History settings were not changed there.
+
+   **Changed 2026-12-16.** The pane's Machines section is now the Desktop's **Machine Library** view, which opens
+   first, with Recent, Starred and Saved and a dot on machines not saved yet; nothing starts unless `--start` is given
+   ([Desktop](Desktop.md#the-window)).
 7. **ROM libraries.** Finding dumps by hash before `RETROCORE_CACHE`. Done when a machine whose dumps are only in a
    ROM library, under other names, starts with them, and a launch's explicit paths still win.
 

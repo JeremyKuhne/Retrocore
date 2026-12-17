@@ -19,7 +19,18 @@ namespace Retrocore.Desktop;
 ///  For a smoke run, how long to run before reporting and closing; null to run until closed.
 /// </param>
 /// <param name="tour">For a tour, the folder its pictures go in and a disk to boot; null for none.</param>
-internal sealed class DesktopApp(MachineSession session, DesktopSettings settings, double? smokeSeconds, (string Folder, string? Disk)? tour) : Application
+/// <param name="start">
+///  Whether the machine starts as the app opens, as <c>--start</c>, a smoke run and a tour ask; otherwise it waits, off,
+///  for Start.
+/// </param>
+/// <param name="first">The view the side pane opens with.</param>
+internal sealed class DesktopApp(
+    MachineSession session,
+    DesktopSettings settings,
+    double? smokeSeconds,
+    (string Folder, string? Disk)? tour,
+    bool start,
+    PaneView first) : Application
 {
     /// <inheritdoc/>
     public override void Initialize()
@@ -36,17 +47,17 @@ internal sealed class DesktopApp(MachineSession session, DesktopSettings setting
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow window = new(session, settings);
+            MainWindow window = new(session, settings, first);
             desktop.MainWindow = window;
 
             // A machine whose last session did not end cleanly waits, off, for the person to decide about what it kept.
-            if (session.Crashed is null)
-            {
-                session.Start();
-            }
-            else
+            if (session.Crashed is not null)
             {
                 window.OfferRecovery();
+            }
+            else if (start)
+            {
+                session.Start();
             }
 
             // The machines set aside for another, with what their journals keep.

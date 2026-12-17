@@ -20,6 +20,7 @@ internal sealed class TreeRow : Border
     private readonly ViewTree _tree;
     private readonly TextBlock _label;
     private readonly TextBlock? _description;
+    private readonly Control? _unsaved;
     private readonly Control? _chevron;
     private readonly StackPanel _actions = new()
     {
@@ -101,6 +102,14 @@ internal sealed class TreeRow : Border
 
         StackPanel text = new() { Orientation = Orientation.Horizontal, ClipToBounds = true };
         text.Children.Add(_label);
+        if (node.Unsaved)
+        {
+            _unsaved = Codicon.Create("circle-filled", Palette.Icon, 10);
+            _unsaved.Margin = new Thickness(6, 0, 0, 0);
+            _unsaved.VerticalAlignment = VerticalAlignment.Center;
+            text.Children.Add(_unsaved);
+        }
+
         if (!string.IsNullOrEmpty(node.Description))
         {
             // As VS Code draws a description: a little smaller, at 70% of the label's colour, after a gap.
@@ -119,7 +128,8 @@ internal sealed class TreeRow : Border
 
         content.Children.Add(text);
         Child = content;
-        AutomationProperties.SetName(this, string.IsNullOrEmpty(node.Description) ? node.Label : $"{node.Label}, {node.Description}");
+        string spoken = string.IsNullOrEmpty(node.Description) ? node.Label : $"{node.Label}, {node.Description}";
+        AutomationProperties.SetName(this, node.Unsaved ? $"{spoken}, unsaved" : spoken);
         Tip.Set(this, node.Tooltip);
 
         // The context menu has the row's inline actions first, so the keyboard reaches every one through it with
@@ -180,6 +190,11 @@ internal sealed class TreeRow : Border
         if (_chevron is not null)
         {
             Codicon.Recolour(_chevron, selected && focused ? Palette.ListSelectionText : Palette.Icon);
+        }
+
+        if (_unsaved is not null)
+        {
+            Codicon.Recolour(_unsaved, selected && focused ? Palette.ListSelectionText : Palette.Icon);
         }
 
         if (selected && focused)

@@ -56,7 +56,7 @@ public class AltoEngineDebugViewTests
         Get(view, "pc").Should().Be(0x55u);
         Get(view, "MPC0").Should().Be(0x66u);
 
-        // Loading L takes the ALU's carry, none for BUS.
+        // ALUF 0 (BUS) gives no carry, so loading L clears ALUC0.
         Set(view, "ALUC0", 1);
         alto.Step();
         Get(view, "L").Should().Be(0xFFFFu);

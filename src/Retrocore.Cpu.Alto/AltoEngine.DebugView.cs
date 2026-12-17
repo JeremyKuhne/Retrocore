@@ -101,8 +101,8 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     ///   would, it leaves that task to fetch the instruction's NEXT, in that bank. <c>BANK</c> must be one the
     ///   control store has. Setting <c>TASK</c> changes only the task the microinstruction runs as, and <c>MPCn</c>
     ///   only the address that task fetches next, in its bank. Setting <c>MAR</c> while a memory reference is under
-    ///   way moves the rest of it: its stores, and its reads in the I/O page, go by MAR; main memory's words were
-    ///   read when the reference started.
+    ///   way moves the rest of it: its stores, and its reads in the I/O page, go by MAR; a reference that started in
+    ///   main memory read both its words then.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.TrySetRegister(string name, uint value)

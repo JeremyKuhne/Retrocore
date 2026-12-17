@@ -367,7 +367,7 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 - OS7, SmartWriter and EOS as native Z80 source, byte-identical to the dumps, documented as the Kaypro's monitor is,
   so a cartridge's or SmartBASIC's calls step into OS7's and EOS's routines by name, with EOS's calls named for
   breakpoints and descriptions as `SosCalls` names SOS's.
-- The 6801 firmware (master, keyboard, Data Pack, disk) after those.
+- The 6801 firmware (keyboard, printer, Data Pack, disk, master) after those.
 
 ### 8. Later
 

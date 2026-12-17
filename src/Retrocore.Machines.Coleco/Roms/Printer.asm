@@ -9,13 +9,15 @@
 ;; The printer's motors and solenoids (ADAMTRM: the daisy wheel motor, the carriage motor, the platen advance, the
 ;; print solenoid and the ribbon solenoid) move at once: MAIN_LOOP asks for a move and TICK, the output compare
 ;; interrupt, runs each part's steps. Port 1 drives the two stepper motors, the wheel's phases in its high nibble and
-;; the carriage's in its low; port 4's low bits drive the hammer, the ribbon, the platen's drive and its brake, active
-;; low, and its high bits read the margin switch, the platen's detent, the wheel's home sensor and the self-test pin.
-;; Which line is which is worked out from what the firmware does with each, as the names say. Port 3's inputs tune
-;; the motors' speeds. With the self-test pin low at reset, the printer types SELF_TEST_TEXT over and over.
+;; the carriage's in its low; port 4's low bits drive the hammer, the ribbon, the platen's drive and its brake,
+;; active low, and its high bits read the margin switch, the platen's detent, the wheel's home sensor and the
+;; self-test pin. Which line is which is worked out from what the firmware does with each, as the names say. Port 3's
+;; inputs tune the motors' speeds. With the self-test pin low at reset, the printer types SELF_TEST_TEXT over and
+;; over.
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
-;; MC6801's registers and their bits have MC6801RM's names. TICK runs every TICK_CYCLES E cycles, 417 microseconds.
+;; MC6801's registers and their bits have MC6801RM's names. TICK runs every TICK_CYCLES E cycles and a few
+;; more, a little over 417 microseconds.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
@@ -36,7 +38,7 @@ P3DDR = $0004
 ;; Port 4's data direction register.
 P4DDR = $0005
 ;; Port 3's data: the motors' speed tuning, the wheel's in the high nibble and the carriage's in the low, each
-;; low bit adding a tick to each step.
+;; inverted, a count of ticks added to each step: a clear bit adds 1, 2, 4 or 8.
 P3DATA = $0006
 ;; Port 4's data: the solenoids and the platen out, the switches in.
 P4DATA = $0007
@@ -205,7 +207,7 @@ RELEASING = $40
 RIBBON_HELD = $20
 ;; The ribbon solenoid off, for RIBBON_FREE_TICKS.
 RIBBON_FREED = $10
-;; Changed by each strike: the ribbon solenoid works after every second one.
+;; Changed by each strike: the ribbon solenoid works after the first and every second one after it.
 RIBBON_TURN = $01
 
 ; PLATEN_STATE's bits.
@@ -279,7 +281,7 @@ WHEEL_TIMER = $00D5
 WHEEL_STEPS_DONE = $00D6
 ;; The wheel's place while it is still; the steps it has left while it moves.
 WHEEL_PLACE = $00D7
-;; The ticks the hammer is to strike for, 0 once it has struck.
+;; The ticks the hammer is to strike for, 0 once its release is over.
 HAMMER_STRENGTH = $00D8
 ;; The hammer's state (STRIKING, RELEASING, RIBBON_HELD, RIBBON_FREED, RIBBON_TURN).
 HAMMER_STATE = $00D9
@@ -311,13 +313,14 @@ NET_STATE = $00E6
 NET_COUNT = $00E7
 ;; Its low byte.
 NET_COUNT_LOW = $00E8
-;; The checksum of the message received or being sent.
+;; The checksum of the message's data, received or being sent: STATUS_MESSAGE's after its first byte.
 NET_CHECKSUM = $00E9
 ;; The next byte of the message.
 NET_INDEX = $00EA
 ;; 1 while the serial interface's interrupts are for transmitting.
 NET_TRANSMITTING = $00EB
-;; The message received (BUFFER_SIZE bytes; a longer one runs on into the variables after it).
+;; The message received (BUFFER_SIZE bytes). Nothing checks the length: the 18th to 20th bytes of a
+;; longer one land on RECEIVED, RECEIVED_LENGTH and RECEIVED_COUNT, and any after them fall past the end of RAM.
 RECEIVE_BUFFER = $00EC
 ;; Nonzero while RECEIVE_BUFFER holds a message MAIN_LOOP hasn't taken.
 RECEIVED = $00FD
@@ -402,7 +405,9 @@ MAIN_LOOP:
 MAIN_LOOP_IDLE:
     JMP IDLE
 
-;; Copies the message received to TEXT_BUFFER and frees RECEIVE_BUFFER.
+;; Copies the message received to TEXT_BUFFER and frees RECEIVE_BUFFER. It copies RECEIVED_COUNT bytes, so
+;; more than BUFFER_SIZE run on into the variables after TEXT_BUFFER and past the end of RAM, and a count of 0
+;; copies 256.
 TAKE_RECEIVED:
     LDAB >RECEIVED_COUNT
     STAB TEXT_COUNT
@@ -436,7 +441,7 @@ CONTROL_CHARACTER:
     CMPA #LF
     BEQ LINE_FEED
     CMPA #BS
-    BEQ BACKSPACE_KEY
+    BEQ BACKSPACE
     CMPA #ESC
     BEQ ESCAPE
     CMPA #SO
@@ -448,7 +453,7 @@ CONTROL_CHARACTER:
 SKIP_CHARACTER:
     JMP CHARACTER_DONE
 
-;; Shift-in: left and right as they are.
+;; Shift-in: left and right back the usual way round.
 SHIFT_IN:
     LDAA PRINTER_FLAGS
     ANDA #<~REVERSED
@@ -477,7 +482,7 @@ MOVE_RIGHT:
     BRA CHARACTER_DONE
 
 ;; Backspace: moves a column back, right when REVERSED.
-BACKSPACE_KEY:
+BACKSPACE:
     LDAA PRINTER_FLAGS
     BITA #REVERSED
     BNE MOVE_RIGHT
@@ -490,7 +495,7 @@ MOVE_LEFT:
     DEC COLUMN
     BRA CHARACTER_DONE
 
-;; Carriage return: back to FIRST_COLUMN, with left and right as they are.
+;; Carriage return: back to FIRST_COLUMN, and left and right back the usual way round, as shift-in.
 CARRIAGE_RETURN:
     LDAA PRINTER_FLAGS
     ANDA #<~REVERSED
@@ -557,7 +562,8 @@ MAIN_LOOP_AGAIN:
     JMP MAIN_LOOP
 
 ;; With nothing to type, moves the carriage to COLUMN, then waits for a message. After IDLE_TIMER's 65,535
-;; ticks (about 27 seconds) it sets port 1 high, and when a message comes homes the carriage and the wheel again.
+;; ticks (a little over 27 seconds) it sets port 1 high, and when a message comes homes the carriage and the
+;; wheel again.
 IDLE:
     TST CARRIAGE_TARGET
     BNE MAIN_LOOP_AGAIN
@@ -897,8 +903,8 @@ CARRIAGE_DONE:
     CLR CARRIAGE_TARGET
     CLR CARRIAGE_STATE
 
-;; The hammer: strikes for HAMMER_STRENGTH ticks, releases, clears HAMMER_STRENGTH and, after every second
-;; strike, works the ribbon solenoid.
+;; The hammer: strikes for HAMMER_STRENGTH ticks, releases, clears HAMMER_STRENGTH and, after the first
+;; strike and every second one after it, works the ribbon solenoid.
 TICK_HAMMER:
     LDAA HAMMER_STATE
     BITA #STRIKING | RELEASING | RIBBON_HELD | RIBBON_FREED
@@ -1116,7 +1122,8 @@ HAMMER_STRENGTHS:
     .byte $3B
 
 ;; The serial interface's interrupt: while transmitting, runs NET_STATE's step for the next byte; else reads
-;; the byte received and runs NET_STATE's step with it, which for a command must be addressed to PRINTER_ID.
+;; the byte received and runs NET_STATE's step with it. A byte with an overrun or framing error goes back to waiting
+;; for a command, and a command for another device is ignored (wake-up mode).
 NET_INTERRUPT:
     LDAA NET_TRANSMITTING
     BEQ NET_RECEIVE
@@ -1320,7 +1327,8 @@ NET_RETURN:
     RTI
 
 ;; The status the printer gives (ADAMTRM 3.3i): the response, then its four bytes, the largest message it
-;; takes, low byte first, then 0 and 0; NET_CHECKSUM follows.
+;; takes, low byte first (the order is the ROM's: ADAMTRM gives none), then 0 and 0; NET_CHECKSUM, of those four,
+;; follows.
 STATUS_MESSAGE:
     .byte RESPONSE_STATUS | PRINTER_ID
     .byte <BUFFER_SIZE, >BUFFER_SIZE, $00, $00

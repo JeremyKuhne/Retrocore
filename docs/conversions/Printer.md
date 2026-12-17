@@ -26,8 +26,8 @@ owner to review, is a later step.
 
 1. **Finding the code.** The vectors and the Adam's tests, the printing test among them, run with a scratch hook that
    recorded every address the printer's 6801 ran, gave the disassembler its entry points; what is left as data is the
-   self-test's text, the motors' delay tables, each character's place on the wheel and its hammer strength, the
-   network's steps, the status message and the vectors.
+   self-test's text, the motors' delay tables, each character's place on the wheel and its hammer strength, an unused
+   RTI byte, the network's steps, the status message, the unused `$FF` fill and the vectors.
 2. **Naming.** Each routine, label, table and variable, read from its code and checked against ADAMTRM's description.
 3. **Writing the source.** A script wrote the source from the disassembly, the names and the doc blocks; from here
    it is maintained by hand. Each step was assembled and compared with the ROM.
@@ -41,11 +41,14 @@ The IDs are PRN.
   of words as `.dbyt`. The printer answers type 13 with ACK while its receive buffer is free and NACK while it holds a
   message.
 - PRN-2. The character tables (`WHEEL_PLACES`, `HAMMER_STRENGTHS`) are one line for each 16 characters, from the
-  space to DEL, each line's comment listing its characters; the code indexes them as `TABLE - ' '`. The delay tables
-  are indexed from 1, as `TABLE - 1`.
+  space to DEL, each line's comment listing its characters; the code indexes `WHEEL_PLACES` as
+  `WHEEL_PLACES - ' '` and subtracts the space from the character for `HAMMER_STRENGTHS`. The delay tables are
+  indexed from 1, as `TABLE - 1`.
 - PRN-3. A wheel move's shorter way round is written with `PLACES` (`CMPB #PLACES / 2 + 1`, `SUBB #PLACES`); the
-  phase rotations' masks in the stepping routines stay numbers, as they are the nibble's bits shifted by one.
-- PRN-4. Behavior the code shows that a reader might not expect is said where it happens: a message longer than 16
-  bytes runs on into the variables after `RECEIVE_BUFFER`, and a platen that doesn't move in 2 seconds stops the
-  printer for good (`PLATEN_STUCK`).
+  masks in the stepping routines, which rotate a nibble of phases by a bit, stay numbers.
+- PRN-4. Some behavior the code shows that a reader might not expect is said where it happens: nothing checks a
+  message's length against the 16 bytes the status gives, so a longer one runs on into the variables after
+  `RECEIVE_BUFFER` (its own count among them) and past the end of RAM, and when `TAKE_RECEIVED` copies it, after
+  `TEXT_BUFFER` (a length of 0 copies 256 bytes); and a
+  platen that doesn't move in about 2 seconds stops the printer for good (`PLATEN_STUCK`).
 - PRN-5. As for the keyboard (KB-5), the Adam runs the printer's dump; this source is for reading and for the tests.

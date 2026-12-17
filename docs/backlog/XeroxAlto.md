@@ -471,5 +471,16 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   IR_ dispatches on IR[0] and IR[5-7]: the index mode loads the base (0, PC-1, AC2 or AC3), ACSOURCE's IR[5] picks
   direct or one-level indirect, and IDISP picks JMP, JSR (AC3 gets the return address), ISZ, DSZ (a result of 0 skips),
   LDA or STA. The A group's ALU function runs, then ACSOURCE's 3-SH picks the shift word, whose DNS sets SKIP and,
-  unless the no-load bit is set, stores the result and sets CARRY (3.4). The S group, boot and the long instructions
-  follow.
+  unless the no-load bit is set, stores the result and sets CARRY (3.4).
+- **Phase 2c-2h-2, the emulator's S group** (2026-12-17): `AltoIIRom0.mu` documents CYCLE, JSRII and JSRIS, the traps
+  and the 61xxxB instructions from sections 3.1, 3.2, 8.5 and 8.6, and names R7 XREG (8.6; also the emulator's
+  temporary). EmuNopar cycles the instruction into XREG, traps DISP 27B and up, and dispatches the rest on DISP.
+  EmuTrap1 (8.6's TRAP1) saves PC in TRAPPC and simulates JMP@ TRAPVEC+OP with IR 37B; RAMTRAP's SWMODE sends it to the
+  RAM's TRAP1 when there is one. JSRII and JSRIS fetch the first pointer and become a JSR through EmuIndirect with IR
+  4000B. CYCLE rotates by MAGIC shifts and byte cycles (left up to 4, or 8 then 1 to 3 either way, or right up to 4) and
+  returns through a SAD dispatch, 0 for its own store. DIR and DIRS set NWW[0] (DIRS skips when it was clear); EIR and
+  BRI clear it and take the interrupt check, which ORs WW back in. BLT and BLKS count AC3 up to 0, backing PC up when an
+  interrupt waits and interrupts are on. Both, either way, and parts of MUL and DIV leave through 9.2.1's PC CALL
+  return: the main loop, or, when PC is 177000B or above (ALUCY), PC AND 777B in the bank SWMODE picks. WRTRAM leaves
+  through it too, which 9.2.1 doesn't list. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE,
+  DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. MUL, DIV, CONVERT, BITBLT and boot follow.

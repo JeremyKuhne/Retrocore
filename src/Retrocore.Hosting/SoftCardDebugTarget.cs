@@ -456,12 +456,11 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The memory the Z80 sees through the card's address translation, under its bank's name, such as <c>z80</c>.
+    ///   Its <see cref="Bank"/>: the memory the Z80 sees through the card's address translation, such as <c>z80</c>,
+    ///   which reads whichever card is installed, so a view kept open across a card's replacement goes on working.
     ///  </para>
     /// </remarks>
-    public override IAddressSpace Memory => _memory ??= new ProcessorAddressSpace(this, Bank.Name, Bank.Label);
-
-    private IAddressSpace? _memory;
+    public override IAddressSpace Memory => Bank;
 
     /// <inheritdoc/>
     public override IReadOnlyList<IAddressSpace> AddressSpaces => _host.AddressSpaces;

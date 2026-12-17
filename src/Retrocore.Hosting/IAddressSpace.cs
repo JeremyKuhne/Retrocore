@@ -10,10 +10,10 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A processor runs in one space, its <see cref="IDebugProcessor.Memory"/>; storage a memory reference names
-///   apart from it, such as a bank of RAM or the memory the SoftCard Z80 sees through its translation, is a space of
-///   its own. A unit is a byte on the machines so far; a word-addressed machine, such as the Xerox Alto, has 16-bit
-///   units.
+///   A processor runs in one space, its <see cref="IDebugProcessor.Memory"/>: for the machine's CPU, memory as the
+///   memory map shows it now; for the SoftCard Z80, its bank, the memory it sees through the card's translation.
+///   Storage a memory reference names apart from them, such as a bank of RAM, is a space of its own. A unit is a byte
+///   on the machines so far; a word-addressed machine, such as the Xerox Alto, has 16-bit units.
 ///  </para>
 /// </remarks>
 internal interface IAddressSpace

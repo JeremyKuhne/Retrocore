@@ -28,6 +28,27 @@ internal static class ImageWriter
     // How many links a path may go through, as the file systems' own limits are about this.
     private const int MaximumLinks = 40;
 
+    private static readonly AsyncLocal<Action<string>?> s_outputBackupPublishing = new();
+    private static readonly AsyncLocal<Action<string>?> s_outputBackupCleaning = new();
+
+    /// <summary>
+    ///  Gets or sets a test barrier before an output backup is published, with its destination path.
+    /// </summary>
+    internal static Action<string>? OutputBackupPublishing
+    {
+        get => s_outputBackupPublishing.Value;
+        set => s_outputBackupPublishing.Value = value;
+    }
+
+    /// <summary>
+    ///  Gets or sets a test barrier before a committed output's staging file is removed, with its path.
+    /// </summary>
+    internal static Action<string>? OutputBackupCleaning
+    {
+        get => s_outputBackupCleaning.Value;
+        set => s_outputBackupCleaning.Value = value;
+    }
+
     /// <summary>
     ///  Writes an image.
     /// </summary>

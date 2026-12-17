@@ -678,6 +678,58 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  A cancelled keeper that deduplicates a manifest another host published after clear must not delete that host's
+    ///  version as its own.
+    /// </summary>
+    [TestMethod]
+    public void CancelledDedupKeepsAnotherHostsPostClearVersion()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("clear-dedup.po");
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        bool pause = false;
+        MediaHistory store = new(Path.Join(s_root, $"clear-dedup-{Guid.NewGuid():N}"))
+        {
+            BeforeLookup = (_, why) =>
+            {
+                if (!pause || why != "checkpoint") { return; }
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15)))
+                {
+                    throw new IOException("clear lookup barrier timed out");
+                }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Write(drive, block: 0, 0x42);
+        MediumSnapshot snapshot = medium.Snapshot();
+        pause = true;
+        keeper.Look([drive], why: "checkpoint");
+        HistoryVersion? other = null;
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            MediaActions.Device(drive, "clearHistory", Speaking())?.String("outcome").Should().Be("cleared");
+            other = new MediaHistory(store.Root).Add(history, medium.GetType().Name, snapshot, "checkpoint");
+            other.Should().NotBeNull("the other host published after clear");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        store.Versions(history).Select(version => version.Id).Should().Equal(other?.Id);
+        store.Read(other ?? throw new InvalidOperationException("No other host version.")).Image.ToArray().Should().Equal(snapshot.Image.ToArray());
+    }
+
+    /// <summary>
     ///  Save As starts a new history even while the old history has a failed snapshot; the new history publishes and
     ///  its drive-scoped retry has nothing old to retry.
     /// </summary>

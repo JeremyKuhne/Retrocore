@@ -38,8 +38,8 @@ internal static partial class MediaActions
                 try
                 {
                     file.Commit();
-                    device.Detach();
                     file.PublishBackup();
+                    device.Detach();
                     device.Attach(file, path, OutputFormat(path));
                     file.Keep();
                 }

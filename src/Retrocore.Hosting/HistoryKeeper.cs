@@ -481,7 +481,7 @@ internal sealed class HistoryKeeper : DisposableBase
     private void Write(HistorySnapshotWork work)
     {
         HistoryVersion? version = null;
-        string? published = null;
+        string? created = null;
         try
         {
             lock (_state)
@@ -500,7 +500,7 @@ internal sealed class HistoryKeeper : DisposableBase
                 work.Deferred = false;
             }
 
-            version = Store.Add(work.History, work.Type, work.Snapshot, work.Why, work.Facts, added => published = added.Id);
+            version = Store.Add(work.History, work.Type, work.Snapshot, work.Why, work.Facts, added => created = added.Id);
             Added?.Invoke(version);
             lock (_state)
             {
@@ -546,7 +546,7 @@ internal sealed class HistoryKeeper : DisposableBase
         finally
         {
             lock (_state) { work.Queued = false; }
-            if (work.Cancelled && published is not null) { Store.DeleteIfPresent(work.History, published); }
+            if (work.Cancelled && created is not null) { Store.DeleteIfPresent(work.History, created); }
         }
     }
 

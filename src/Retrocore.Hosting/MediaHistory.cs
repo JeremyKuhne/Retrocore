@@ -126,6 +126,11 @@ internal sealed partial class MediaHistory
     internal Action<Guid, string>? BeforePublish { get; init; }
 
     /// <summary>
+    ///  Gets or initializes a test barrier before a version looks for the history's newest manifest.
+    /// </summary>
+    internal Action<Guid, string>? BeforeLookup { get; init; }
+
+    /// <summary>
     ///  Gets the history's folder in local data.
     /// </summary>
     internal static string DefaultRoot => Path.Join(LocalData.Root, "History");
@@ -207,13 +212,13 @@ internal sealed partial class MediaHistory
     /// <param name="snapshot">The medium's snapshot.</param>
     /// <param name="why">What took it, such as <c>checkpoint</c>.</param>
     /// <param name="facts">The machine, drive, disk's label and image it matches.</param>
-    /// <param name="published">Told when the manifest is published or found, before metadata can fail.</param>
+    /// <param name="created">Told when this call publishes a new manifest, before metadata can fail.</param>
     /// <returns>
     ///  The version; or null when the medium's newest version is the same snapshot already, as it then needs no other.
     /// </returns>
     /// <exception cref="IOException">The store could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal HistoryVersion? Add(Guid medium, string type, MediumSnapshot snapshot, string why, HistoryVersion? facts = null, Action<HistoryVersion>? published = null)
+    internal HistoryVersion? Add(Guid medium, string type, MediumSnapshot snapshot, string why, HistoryVersion? facts = null, Action<HistoryVersion>? created = null)
     {
         ReadOnlySpan<byte> image = snapshot.Image.Span;
         List<string> chunks = [with((image.Length + ChunkSize - 1) / ChunkSize)];
@@ -222,6 +227,7 @@ internal sealed partial class MediaHistory
             chunks.Add(Convert.ToHexStringLower(SHA256.HashData(image.Slice(offset, Math.Min(ChunkSize, image.Length - offset)))));
         }
 
+        BeforeLookup?.Invoke(medium, why);
         HistoryVersion? newest = Versions(medium).FirstOrDefault();
         bool same = newest is not null
             && newest.Type == type
@@ -236,6 +242,7 @@ internal sealed partial class MediaHistory
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not; repair chunks
         // and finish metadata here too, as a prior add may have published its manifest before metadata failed.
+        // A matching manifest belongs to whoever published it; cancellation only removes one this call created.
         if (same && newest is not null && (facts?.Image is null || facts.Image == newest.Image))
         {
             using FileStream repairing = TakeLock();
@@ -244,7 +251,6 @@ internal sealed partial class MediaHistory
                 WriteAgain(chunks, image, unsure);
             }
 
-            published?.Invoke(newest);
             WriteMetadata(medium, facts?.Image);
             return null;
         }
@@ -291,7 +297,7 @@ internal sealed partial class MediaHistory
         string folder = MediumFolder(medium);
         Directory.CreateDirectory(folder);
         WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
-        published?.Invoke(version);
+        created?.Invoke(version);
         // The image a history follows is the one it last matched, and its medium.json's time when it last did.
         WriteMetadata(medium, facts?.Image, refresh: true);
 

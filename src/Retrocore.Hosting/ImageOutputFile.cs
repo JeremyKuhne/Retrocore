@@ -87,11 +87,12 @@ internal sealed class ImageOutputFile : Stream
     }
 
     /// <summary>
-    ///  Publishes the backup once the old attachment has let go; the older backup remains available for abort.
+    ///  Publishes the backup before the old attachment lets go; the older backup remains available for abort.
     /// </summary>
     internal void PublishBackup()
     {
         if (_backup is null || _stagedBackup is null || _backupPublished) { return; }
+        ImageWriter.OutputBackupPublishing?.Invoke(_backup);
         string temporary = $"{_backup}.{Guid.NewGuid():N}.saving";
         try
         {
@@ -204,11 +205,37 @@ internal sealed class ImageOutputFile : Stream
 
     private void Clean()
     {
-        if ((_kept || !_committed) && _stagedBackup is not null) { File.Delete(_stagedBackup); }
-        if ((!_backupPublished || _kept) && _previousBackup is { } previous)
+        if ((_kept || !_committed) && _stagedBackup is not null)
         {
-            File.Delete(previous);
+            DeleteStaging(_stagedBackup, hook: _kept);
+        }
+
+        if ((!_backupPublished || _kept) && _previousBackup is { } previous && DeleteStaging(previous))
+        {
             _previousBackup = null;
+        }
+    }
+
+    private bool DeleteStaging(string path, bool hook = false)
+    {
+        try
+        {
+            if (hook) { ImageWriter.OutputBackupCleaning?.Invoke(path); }
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception exception) when (_kept && exception is (IOException or UnauthorizedAccessException))
+        {
+            try
+            {
+                Console.Error.WriteLine($"Retrocore: could not remove output backup staging {path}: {exception.Message}");
+            }
+            catch (Exception log) when (log is IOException or UnauthorizedAccessException)
+            {
+                // The output already moved; even an unavailable diagnostic must not fail it.
+            }
+
+            return false;
         }
     }
 }

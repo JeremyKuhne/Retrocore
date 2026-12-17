@@ -541,6 +541,118 @@ public sealed class OutputDeviceTests
     }
 
     /// <summary>
+    ///  A failure publishing the backup leaves the old output attached and restores the destination; the switch has
+    ///  not detached it yet.
+    /// </summary>
+    [TestMethod]
+    public void OutputBackupPublicationFailureKeepsTheOldAttachment()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string old = Path.Join(folder, "old.txt");
+        string path = Path.Join(folder, "next.txt");
+        string backup = LocalData.BackupFor(path);
+        try
+        {
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = old });
+            printer.Send((byte)'A');
+            printer.Flush();
+            File.WriteAllText(path, "kept");
+            Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+            File.WriteAllText(backup, "older backup");
+            JsonObject args = new()
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+            };
+
+            ImageWriter.OutputBackupPublishing = at =>
+            {
+                if (at == backup) { throw new IOException("backup disk full"); }
+            };
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
+                .Should().Throw<IOException>().WithMessage("backup disk full");
+
+            printer.Media.Should().NotBeNull();
+            printer.Media?.Label.Should().Be(old);
+            printer.Held.Length.Should().Be(0);
+            File.ReadAllText(path).Should().Be("kept");
+            File.ReadAllText(backup).Should().Be("older backup");
+            printer.Send((byte)'B');
+            printer.Flush();
+            ReadWhileOpen(old).Should().Be("AB");
+        }
+        finally
+        {
+            ImageWriter.OutputBackupPublishing = null;
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A cleanup failure after the new output is attached does not turn a committed switch into a failed request.
+    /// </summary>
+    /// <param name="access">Whether cleanup fails with access rather than an I/O error.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void OutputBackupCleanupFailureDoesNotFailACommittedSwitch(bool access)
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string old = Path.Join(folder, "old.txt");
+        string path = Path.Join(folder, "next.txt");
+        string backup = LocalData.BackupFor(path);
+        string? staged = null;
+        try
+        {
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = old });
+            printer.Send((byte)'A');
+            printer.Flush();
+            File.WriteAllText(path, "kept");
+            Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+            File.WriteAllText(backup, "older backup");
+            JsonObject args = new()
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+            };
+
+            ImageWriter.OutputBackupCleaning = at =>
+            {
+                if (!at.StartsWith(backup + ".", StringComparison.Ordinal)) { return; }
+                staged = at;
+                if (access) { throw new UnauthorizedAccessException("cleanup unavailable"); }
+                throw new IOException("cleanup unavailable");
+            };
+
+            JsonObject recorded = MediaActions.Device(printer, "record", args) ?? throw new InvalidOperationException("No answer.");
+            recorded.String("backup").Should().Be(backup);
+            recorded["outcome"].Should().BeNull();
+            staged.Should().NotBeNull("the committed output tried to clean its staging file");
+            printer.Media?.Label.Should().Be(path);
+            File.ReadAllText(backup).Should().Be("kept");
+            printer.Send((byte)'B');
+            printer.Flush();
+            ReadWhileOpen(path).Should().Be("B");
+            File.ReadAllText(old).Should().Be("A");
+        }
+        finally
+        {
+            ImageWriter.OutputBackupCleaning = null;
+            printer.Detach();
+            if (staged is not null) { File.Delete(staged); }
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A failed replacement restores both the bytes and the read-only attribute of an authorized output destination.
     /// </summary>
     [TestMethod]

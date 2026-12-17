@@ -247,9 +247,10 @@ A printer's or serial port's `record` sends what it gets to the file at `path`: 
 byte as the machine sends it, with the file flushed as the frames run and readable by other programs meanwhile. An
 existing file is a `conflict` unless `overwrite.sha256` names its exact current revision; `makeWritable: true` can
 also authorize clearing a read-only file's flag after that revision is agreed to. The revision replaced is kept as the
-image's one backup, but the older backup stays in place until the old attachment detaches; an aborted switch restores
-it. A failed open leaves the old attachment and its held bytes in place; a failed replacement also restores a
-read-only destination's flag. Recording to the
+image's one backup. The older backup is kept for rollback while the new backup is staged and published before the old
+attachment detaches; an aborted switch restores it. A failed open or backup leaves the old attachment and its held
+bytes in place; a failed replacement also restores a read-only destination's flag. Staging cleanup after a committed
+switch is best-effort and does not fail the request. Recording to the
 currently attached path is a no-op; eject first to start it over. Another `record` closes the first file only
 after the new one opens; `eject` closes it, and later bytes are held for the next. A file that cannot be written keeps
 its place with the reason as the media's `warning` and every byte held, so naming another file loses nothing; the
@@ -587,7 +588,8 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   memory until they succeed, their history is cleared, or the keeper ends; a persistent failure can therefore grow
   memory, and a crash or timeout does not retry them in another process. Comparisons include that same failure, and
   shutdown reports a history failure or timeout separately from the journal. Clearing cancels a pending snapshot even
-  if it publishes its manifest before metadata fails; that manifest is removed. The journal remains independent.
+  if it publishes its own manifest before metadata fails; that manifest is removed, but a manifest another host
+  published after clear is left alone. The journal remains independent.
 
 `retro/device` acts on a version, named by its `version` id:
 

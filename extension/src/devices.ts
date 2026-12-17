@@ -20,6 +20,7 @@ import { folder as firstWorkspaceFolder, folderOf, type OffMachine, type OffTarg
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
+import { MediaHistorySettings, minimumHistorySize, type HistorySettings } from "./historySettings";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
 import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
@@ -66,7 +67,7 @@ interface Target {
     devices(): Device[];
     /** Whether a disk it lets go can be put back with Undo: a running machine's can, an off one's cannot. */
     undoes: boolean;
-    /** Asks retro/mediaHistory: a drive's disk's versions or a comparison, the settings, or clearing it all. */
+    /** Asks retro/mediaHistory: a drive's disk's versions or a comparison, or clearing it all. */
     history(args: Record<string, unknown>): Promise<Record<string, unknown>>;
     /** The machine file it runs or describes, if any. */
     machineFile?: string;
@@ -746,6 +747,9 @@ const resumes = new Set(["continue", "next", "stepIn", "stepOut", "stepBack", "r
 /** Registers the Retrocore activity bar's Machine and Drives views and their actions. */
 export function registerDevices(context: vscode.ExtensionContext, basic: BasicPrograms, saved: SavedMachines, off: OffMachine, files: MachineFiles): void {
     const tree = new MachineState();
+    // The media history's settings, which settings.json owns and every host reads for itself.
+    const historySettings = new MediaHistorySettings(context.globalState);
+    context.subscriptions.push(historySettings);
     const showBasic = (): void => {
         tree.basic = basic.summary(vscode.debug.activeDebugSession);
         tree.show({ devices: tree.devices, hardware: tree.hardware });
@@ -1116,7 +1120,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         show,
         devices: () => sessionDevices.get(session.id)?.devices ?? (tree.session?.id === session.id ? tree.devices : []),
         undoes: true,
-        history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>,
+        history: async args => await session.customRequest("retro/mediaHistory", args) as Record<string, unknown>,
         machineFile: machineFileOf(session.configuration, session.workspaceFolder?.uri.fsPath)
     });
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
@@ -1133,7 +1137,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             show: () => undefined,
             devices: () => off.devices,
             undoes: false,
-            history: async args => await off.history({ settings: historySettings(), ...args }),
+            history: async args => await off.history(args),
             // Its own, or its launch configuration's or project target's, resolved against the launch's folder.
             machineFile: off.filePath()
         };
@@ -1560,11 +1564,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }
         return device !== undefined && await saveAs(on, device, generation, format, kept);
     };
-    // The media history's settings, as the launch and each history request carry them.
-    const historySettings = (): { enabled: boolean; size: number } => {
-        const media = vscode.workspace.getConfiguration("retrocore.media.history");
-        return { enabled: media.get<boolean>("enabled", true), size: media.get<number>("size", 1024) };
-    };
     // A drive's disk's versions, from the machine the views show.
     const historyOf = async (device: Device): Promise<HistoryList | undefined> => {
         const on = targetNow();
@@ -1581,7 +1580,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const on = targetNow();
         return on !== undefined
             ? await on.history(args)
-            : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: { settings: historySettings(), ...args } });
+            : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: args });
     };
     // A version written to another image: Save As... from its menu, or from a question about writing it over the image.
     const saveVersionAs = async (on: Target | undefined, id: string, version: string, format?: string, suggested?: string): Promise<boolean> => {
@@ -1677,7 +1676,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const list = drives.listed(device) ?? await historyOf(device);
         if (list === undefined) return;
         const disk = path.basename(device.media?.label ?? device.name);
-        const choice = await vscode.window.showQuickPick(historyChoices(list, historySettings().enabled), { title: `History of ${disk}` });
+        const choice = await vscode.window.showQuickPick(historyChoices(list, historySettings.settings.enabled), { title: `History of ${disk}` });
         switch (choice?.action) {
             case "off": await diskHistory(device, false); break;
             case "on": await diskHistory(device, true); break;
@@ -1688,7 +1687,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 if (answer === remove) await send("device", { id: device.id, action: "clearHistory" });
                 break;
             }
-            case "settings": await vscode.commands.executeCommand("workbench.action.openSettings", "retrocore.media"); break;
+            case "settings": await vscode.commands.executeCommand("retrocore.media.history.settings"); break;
         }
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.history", async (node?: Node) => {
@@ -1710,10 +1709,26 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             else await vscode.commands.executeCommand("retrocore.device.history", { device });
         });
     }));
-    // The media history for all media: the clock in the Drives view's title, written at the scope its value comes from;
-    // turning it off asks once whether to keep or clear the versions already there.
+    // Changed settings reach the running machine at once, by a history request, as it reads settings.json again with
+    // each one.
+    const historyChanged = (): void => {
+        const session = vscode.debug.activeDebugSession;
+        if (session?.type === "retrocore") void Promise.resolve(session.customRequest("retro/mediaHistory", {})).catch(() => undefined);
+        void refresh(session);
+    };
+    context.subscriptions.push(historySettings.onDidChange(historyChanged));
+    const writeHistory = async (change: Partial<HistorySettings>): Promise<boolean> => {
+        try {
+            await historySettings.update(change);
+            return true;
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+            return false;
+        }
+    };
+    // The media history for all media: the clock in the Drives view's title; turning it off asks once whether to keep
+    // or clear the versions already there.
     const mediaHistory = async (enabled: boolean): Promise<void> => {
-        const setting = vscode.workspace.getConfiguration("retrocore.media.history");
         if (!enabled) {
             const keep = "Keep Versions";
             const drop = "Clear Versions";
@@ -1721,19 +1736,27 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 { modal: true, detail: "The versions already there can be kept or cleared. The recovery journal still keeps changed disks, and a save still keeps one backup." },
                 keep, drop);
             if (choice === undefined) return;
-            if (choice === drop) await historyAll({ clearAll: true, settings: { enabled: false } });
+            if (!await writeHistory({ enabled: false })) return;
+            if (choice === drop) await historyAll({ clearAll: true });
+            return;
         }
-        const inspected = setting.inspect<boolean>("enabled");
-        const scope = inspected?.workspaceFolderValue !== undefined ? vscode.ConfigurationTarget.WorkspaceFolder
-            : inspected?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await setting.update("enabled", enabled, scope);
+        await writeHistory({ enabled: true });
     };
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.toggle", () => mediaHistory(false)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.toggleOn", () => mediaHistory(true)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.turnOff", () => mediaHistory(false)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.turnOn", () => mediaHistory(true)));
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.settings",
-        () => vscode.commands.executeCommand("workbench.action.openSettings", "retrocore.media")));
+    // The history's size, in settings.json with whether it is on.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.settings", async () => {
+        const answer = await vscode.window.showInputBox({
+            title: "Media History Size",
+            prompt: "Megabytes the media history aims to stay within, kept in Retrocore's settings.json. Pinned versions, each disk's newest and the version matching each image are always kept.",
+            value: String(historySettings.settings.size),
+            validateInput: text => /^\d+$/.test(text.trim()) && Number(text) >= minimumHistorySize && Number(text) <= 2147483647
+                ? undefined : `A whole number of megabytes, at least ${minimumHistorySize}.`
+        });
+        if (answer !== undefined) await writeHistory({ size: Number(answer.trim()) });
+    }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.media.history.clear", async () => {
         let size = "";
         try {
@@ -1752,13 +1775,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         } catch (error) {
             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
         }
-    }));
-    // A change of the settings applies to the running machine at once.
-    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-        if (!event.affectsConfiguration("retrocore.media.history")) return;
-        const session = vscode.debug.activeDebugSession;
-        if (session?.type === "retrocore") void Promise.resolve(session.customRequest("retro/mediaHistory", { settings: historySettings() })).catch(() => undefined);
-        void refresh(session);
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.saveAs", async (node?: Node) => {
         if (node !== undefined && "device" in node) await saveAs(targetNow(), node.device);

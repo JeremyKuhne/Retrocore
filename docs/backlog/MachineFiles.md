@@ -14,7 +14,8 @@ Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retire
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
 the off machine and a project target run a machine file and write it as its cards and media change. [Phase 3](#phases)
 was built the same day: the language server's machine library, the extension's Machines view, quick starts, stars
-and Save as Machine..., and VS Code's media history settings kept in step with `settings.json`'s. [Phase 6](#phases),
+and Save as Machine..., and VS Code's media history settings kept in step with `settings.json`'s (retired on
+2026-12-16: `settings.json` alone owns them). [Phase 6](#phases),
 Retrocore Desktop on machine files, was built on 2026-12-15.
 
 ## What there is
@@ -25,7 +26,7 @@ Retrocore Desktop on machine files, was built on 2026-12-15.
 | A launch configuration's recovery id, which names its journal | workspace state, `retrocore.recoveryId:<folder>\|<name>`, made the first time it launches, unless the configuration gives `recoveryId`; `retrocore.recoveryOwner:<id>` remembers whose each id is |
 | The machine shown while off, and a setup changed while off | workspace state, `retrocore.offMachine` and `retrocore.lastSetup` ([offMachine.ts](../../extension/src/offMachine.ts)), with `retrocore.recoveryTarget:<id>` for a journal's machine; since phase 3 Start Machine's machines are recent quick starts, machine files of their own |
 | Favorites: a setup (catalog machine, settings, what it runs), a name, a description and a saved machine | the `retrocore.favorites` setting, user or workspace, until phase 3 replaced it with machine files and the Machines view ([machineFiles.ts](../../extension/src/machineFiles.ts)), their stars in `settings.json` |
-| The media history's settings | VS Code's `retrocore.media.history.enabled` and `size`, which the extension sends to the hosts with its requests and keeps in step with `settings.json`'s `media.history`; Retrocore Desktop reads that as it starts and writes it from its Settings view, since phase 6 |
+| The media history's settings | `settings.json`'s `media.history`, which every host reads itself; the extension's Drives view and Retrocore Desktop's Settings view write it. Until 2026-12-16 VS Code had its own `retrocore.media.history.*`, kept in step with the file |
 | Retrocore Desktop's settings, its machine shown, and the machines set aside | Its settings in Retrocore's roaming `settings.json`, under `desktop` ([DesktopSettings.cs](../../src/Retrocore.Desktop/DesktopSettings.cs)); since phase 6 its machines are machine files, the one shown and those set aside named in local data's `desktop.json` ([DesktopMachines.cs](../../src/Retrocore.Desktop/DesktopMachines.cs)); until then `desktop` held `machine`, `machineState`, `recoveryId` and `setAside` |
 | Local data: the recovery journal (`Recovery\`), the media history (`History\`), each image's one backup (`Backups\`) and the image locks (`Locks\`) | `%LOCALAPPDATA%\Retrocore\`, or `RETROCORE_LOCAL_DATA` ([RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs), which [LocalData.cs](../../src/Retrocore.Hosting/LocalData.cs) uses) |
 | Fetched ROM dumps, test images and the SDK's boot media | `RETROCORE_CACHE`, by default `%USERPROFILE%\Retrocore` ([BootMedia.cs](../../src/Retrocore.Hosting/Project/BootMedia.cs), [ExternalTestData.cs](../../tests/Retrocore.Tests/ExternalTestData.cs), [MachineLoopCase.cs](../../tests/Retrocore.Perf/MachineLoopCase.cs) take it from [RetrocorePlaces.cs](../../src/Retrocore.Hosting/RetrocorePlaces.cs); the `tools\` scripts each work it out) |
@@ -332,10 +333,9 @@ A library is a folder of images, organized however its owner likes, with one `li
 ```
 
 Retrocore Desktop writes this file, keeping the keys outside `desktop` as they were, and keeps its own settings
-under `desktop`, which it writes whole. VS Code keeps its `retrocore.media.history.*` in step with `media.history`
-([below](#settings-and-locations)) and sends them to the hosts with the extension's requests; Retrocore Desktop reads
-`media.history` as it starts and writes it from its Settings view (phase 6), and the checkpoint's interval is the hosts'
-own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
+under `desktop`, which it writes whole. The hosts read `media.history` themselves ([below](#settings-and-locations));
+the extension's Drives view and Retrocore Desktop's Settings view (phase 6) write it, and the checkpoint's interval is
+the hosts' own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
 
 `locations.json`, local:
 
@@ -354,26 +354,15 @@ own (30 seconds, or `RETROCORE_CHECKPOINT_SECONDS` for tests).
 Libraries in data folders are found by looking; `libraries` adds the others. New machines go in the default data folder.
 Local data holds `Recovery\`, `History\`, `Backups\` and `Locks\`, as built, and `Recent\` beside them.
 
-In VS Code, the shared settings are also VS Code settings (`retrocore.media.*`), so the Settings editor, the gear
-and the clock show and change them. The extension keeps the two in step at the user level, both ways, against a
-**merge base**: the value both last agreed on, which it keeps for each setting.
-- One side differs from the base: that side changed, and its value is written to the other.
-- Both differ: the newer change wins, by the shared file's time and the time the extension saw VS Code's change;
-  where VS Code's time is unknown, as for a change made while the extension was not running (Settings Sync applying
-  one at start among them), VS Code's value wins and the other is reported once.
-- A value is written only when it differs, so neither write sets off the other again.
-- A workspace value applies in that workspace only and is never written to the shared file. The clock and the gear
-  change a setting at the scope its value comes from, as they already do in VS Code.
+`settings.json` owns the shared settings; VS Code has no settings of its own for them. In VS Code the Drives view's
+clock and gear change the media history's, writing the file through the language server (`retrocore/settings/get` and
+`set`, [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), which holds `settings.json.lock` while it
+writes ([historySettings.ts](../../extension/src/historySettings.ts)); with the language server off they cannot be
+changed from VS Code. The hosts read the file themselves, so nothing passes the values along. A value in the file the
+setting cannot be is read as its default.
 
-Built in phase 3 for the two shared settings VS Code has, `retrocore.media.history.enabled` and `size`
-([sharedSettings.ts](../../extension/src/sharedSettings.ts)), the merge base kept in the extension's global state and
-the times VS Code's changes were seen held for the session only. The language server reads and writes the file for it
-(`retrocore/settings/get` and `set`, [`SharedSettings`](../../src/Retrocore.Hosting/SharedSettings.cs)), holding
-`settings.json.lock`, so with the language server off the two are not kept in step. VS Code's change counts as unknown
-in time when it was made while the extension was not running, as when Settings Sync applied it before the extension
-started, or was not yet in step when VS Code last closed; one made while it runs is timed as the extension sees it, for
-that session only. A VS Code user value the setting cannot be is left out both ways; a value in the file it cannot be is
-read as none, VS Code's default. The other `media` settings above have no VS Code setting yet.
+Phase 3 first built them as VS Code settings too, `retrocore.media.history.enabled` and `size`, kept in step with the
+file both ways against a merge base; that was retired on 2026-12-16 as more than a single-user app needs.
 
 ## The hosts
 
@@ -452,9 +441,8 @@ configuration's recovery id only then, as the configuration no longer launches w
 - **In use.** Built: of two hosts launching one machine only the first keeps its journal, and a crashed session is
   offered for recovery by its launch configuration's name (`Test-RecoveryDap.mjs`, `RecoveryJournalTests`). With
   machine files, a crashed session names its machine file.
-- **Settings in step.** A change on either side reaches the other once; both changed keeps the newer, and VS Code's
-  when its time is unknown, as for a change made while the extension was not running (Settings Sync's at start among
-  them); a workspace value stays out of the shared file; Retrocore Desktop's `desktop` settings are kept.
+- **Shared settings.** The Drives view's clock writes `settings.json`'s `media.history` and keeps Retrocore Desktop's
+  `desktop` settings (`historySettings.ts` in the editor tests, `SharedSettingsTests`).
 - **Launches.** `machine` alone behaves as today; `machineFile` launches the file; both, disagreeing, are an error, as
   is a `recoveryId` other than the file's; a launch's hardware option overrides the file for that launch and is not
   written back.
@@ -512,11 +500,11 @@ configuration's recovery id only then, as the configuration no longer launches w
    `MachineFileLaunchTests` and `tools/Test-OffMachine.mjs` check them ([Devices](../Devices.md)). Offering a
    machine file's journal after a crash, which the extension does by a configuration's name, is left to phase 3.
 3. **VS Code moves over.** The Machines view in place of Favorites, with stars; New Machine..., Recent quick starts and
-   Save as Machine..., which can link a launch configuration to the file it makes; keeping the settings in step; and
-   offering a machine file's journal after a crash by its `session.json`'s `machineFile`. Nothing is moved from
-   favorites or saved machines ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in VS Code, as a
-   new machine or a quick start, launches from the Machines view off and running, and a crashed machine file's journal
-   is offered under its machine.
+   Save as Machine..., which can link a launch configuration to the file it makes; keeping the settings in step (retired
+   on 2026-12-16); and offering a machine file's journal after a crash by its `session.json`'s `machineFile`. Nothing
+   is moved from favorites or saved machines ([decided 2026-12-14](#decided-2026-12-14)). Done when a machine made in
+   VS Code, as a new machine or a quick start, launches from the Machines view off and running, and a crashed machine
+   file's journal is offered under its machine.
 
    **Started 2026-12-14.** The language server's side is built:
    [`MachineLibrary`](../../src/Retrocore.Hosting/MachineLibrary.cs) answers `retrocore/machines/list` (each data
@@ -543,12 +531,11 @@ configuration's recovery id only then, as the configuration no longer launches w
    starts. Crash recovery by `machineFile`, the stop notice and a launch configuration's Save as Machine... are not
    in them.
 
-   The settings are kept in step too: [sharedSettings.ts](../../extension/src/sharedSettings.ts) keeps
-   `retrocore.media.history.*` and `settings.json`'s `media.history` in step at the user level against a merge base,
-   through the language server's `retrocore/settings/get` and `set`. `SharedSettingsTests` checks the file is written
-   only when it differs and keeps what else it holds; the editor tests' `sharedSettings.ts` changes the size in VS
-   Code and in the file, and sets a workspace value that stays out of the file. Both sides changed, and a change made
-   while the extension was not running, are not in them.
+   The settings were kept in step too, `retrocore.media.history.*` and `settings.json`'s `media.history` at the user
+   level against a merge base, until 2026-12-16, when `settings.json` became their only owner
+   ([settings and locations](#settings-and-locations)). `SharedSettingsTests` checks the file is written only when it
+   differs and keeps what else it holds; the editor tests' `historySettings.ts` turns the history on from the Drives
+   view's clock and checks the file.
 4. **References and the machine's own media.** Library, relative and absolute references, finding by hash, `Disks\`,
    `Tapes\`, and the [`Unsaved\` mirror](#the-unsaved-mirror) of the recovery journal. This is [the media
    plan's](MediaPersistence.md#phases) sixth phase. Done when a machine's folder copied to a PC with no journal for it
@@ -719,7 +706,7 @@ Building phase 2 raised one question, and starting phase 3 four more, which the 
 - **Quick starts stay in local data**, the last 10 under **Recent**, until **Save as Machine...** makes them machine
   files; the stop notification offers it when one stopped with changed disks.
 - **VS Code's settings and the shared `settings.json` are kept in step both ways** at the user level; workspace values
-  stay VS Code's own.
+  stay VS Code's own. Replaced on 2026-12-16: `settings.json` alone owns the media history's settings.
 - **A data folder's library is `Software\`**, beside `Machines\` and `ROMs\`.
 
 After the reviews:

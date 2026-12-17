@@ -115,11 +115,9 @@ internal static class Program
 
         if (!trial) { FileAssociation.RegisterPublished(); }
 
-        // The media history's settings are the ones the hosts share, in settings.json, as VS Code keeps its own in step.
-        if (!trial && SharedSettings.Describe(RetrocorePlaces.Current.Settings)["media"]?["history"] is JsonObject history)
-        {
-            MediaHistory.Configure(history);
-        }
+        // The media history's settings are the ones the hosts share, in settings.json, which owns them.
+        MediaHistory.ReadsSettings = !trial;
+        MediaHistory.Configure();
 
         // A smoke run or tour shows the configuration, kept nowhere. Otherwise the machine is a machine file: the one the
         // command line opens, a new quick start of the configuration it names, or the one shown last; the one shown

@@ -103,8 +103,9 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
-    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
+    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it, after
+    ///  reading the history's settings from <c>settings.json</c> again (<see cref="MediaHistory.Configure"/>, so a change
+    ///  another host wrote applies at once): <c>clearAll</c>, which empties every
     ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
     ///  (<see cref="History"/>). Without an id it answers how large the whole history is.
     /// </summary>
@@ -114,7 +115,7 @@ internal static partial class MediaActions
     /// <exception cref="ArgumentException">There is no such device.</exception>
     internal static JsonObject HistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
     {
-        MediaHistory.Configure(args.Object("settings"));
+        MediaHistory.Configure();
         MediaHistory store = new();
         JsonObject answer = [];
         if (args.Bool("clearAll") == true)

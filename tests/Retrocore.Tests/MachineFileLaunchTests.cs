@@ -60,7 +60,6 @@ public sealed class MachineFileLaunchTests
             ["machine"] = "apple2",
             ["sound"] = "mockingboard",
             ["mediaSpeedDefaults"] = new JsonObject { ["disk"] = "fast" },
-            ["mediaHistory"] = new JsonObject { ["enabled"] = true },
             ["retrocoreOrigin"] = "startMachine",
             ["speed"] = "max",
             ["ioMode"] = "fast",

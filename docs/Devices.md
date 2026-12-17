@@ -589,17 +589,15 @@ month and of each week before that; then, while the history is larger than its t
 in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
 image as loaded or saved; what must be kept past the target is reported as `over`.
 
-In VS Code the settings are `retrocore.media.history.enabled` and `size`, and they are also Retrocore's roaming
-`settings.json`'s `media.history`, which the extension keeps in step at the user level, both ways, against the value the
-two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's when
-its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at start, or
-one not yet in step when VS Code last closed), and the other is reported once. A workspace value applies in that
-workspace only and is never written to the file; a VS Code user value the setting cannot be is neither written to the
-file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
-everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
-`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
-server off the two are not kept in step. Retrocore Desktop reads `media.history` as it starts, and its Settings view's
-**History** and **History size** write it.
+The settings are Retrocore's roaming `settings.json`'s `media.history` (`enabled` and `size`), which owns them; VS Code
+has no settings of its own for them. Every host reads the file itself: a debug session as it launches and with each
+`retro/mediaHistory` request, the language server with each history request, and Retrocore Desktop as it starts, so a
+change one writes reaches another at its next history request. In VS Code, the Drives view's clock turns the history on
+or off and its gear sets the size, writing the file through the language server (`retrocore/settings/get` and
+`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so they need the
+language server; the extension reads the file again when its window comes back into focus. A file that cannot be read
+leaves the settings as they were. Retrocore Desktop's Settings view's **History** and **History size** write it too. A
+value in the file the setting cannot be is read as its default, and the file keeps everything else it holds.
 
 A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
 to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
@@ -612,8 +610,8 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;
-- `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
-  The launch takes the same settings as `mediaHistory`.
+- `{ clearAll: true }`, which empties every medium's history. Each request, and each launch, reads the history's
+  settings from `settings.json` again.
 
 `retro/device` acts on a version, named by its `version` id:
 

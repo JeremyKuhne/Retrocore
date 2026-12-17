@@ -7,13 +7,13 @@
 ;; turns the left and right directions round, and shift-in, and also the space and vertical tab.
 ;;
 ;; The printer's motors and solenoids (ADAMTRM: the daisy wheel motor, the carriage motor, the platen advance, the
-;; print solenoid and the ribbon solenoid) move at once: MAIN_LOOP asks for a move and TICK, the output compare
-;; interrupt, runs each part's steps. Port 1 drives the two stepper motors, the wheel's phases in its high nibble and
-;; the carriage's in its low; port 4's low bits drive the hammer, the ribbon, the platen's drive and its brake,
-;; active low, and its high bits read the margin switch, the platen's detent, the wheel's home sensor and the
-;; self-test pin. Which line is which is worked out from what the firmware does with each, as the names say. Port 3's
-;; inputs tune the motors' speeds. With the self-test pin low at reset, the printer types SELF_TEST_TEXT over and
-;; over.
+;; print solenoid and the ribbon solenoid) are run by TICK, the output compare interrupt: MAIN_LOOP asks for a move
+;; and TICK runs each part's steps, so the wheel, the carriage and the platen move at once (ADAMTRM). Port 1 drives
+;; the two stepper motors, the wheel's phases in its high nibble and the carriage's in its low; port 4's low bits
+;; drive the hammer, the ribbon, the platen's drive and its brake, active low, and its high bits read the margin
+;; switch, the platen's detent, the wheel's home sensor and the self-test pin. Which line is which is worked out from
+;; what the firmware does with each, as the names say. Port 3's inputs tune the motors' speeds. With the self-test
+;; pin low at reset, the printer types SELF_TEST_TEXT over and over.
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
 ;; MC6801's registers and their bits have MC6801RM's names. TICK runs every TICK_CYCLES E cycles and a few
@@ -92,7 +92,7 @@ PLATEN_BRAKE = $08
 MARGIN_SWITCH = $10
 ;; High while the platen is in a detent.
 DETENT = $20
-;; Low while the wheel is at its home.
+;; High while the wheel is at its home.
 WHEEL_HOME = $40
 ;; Low at reset for the self-test.
 SELF_TEST_PIN = $80
@@ -313,14 +313,14 @@ NET_STATE = $00E6
 NET_COUNT = $00E7
 ;; Its low byte.
 NET_COUNT_LOW = $00E8
-;; The checksum of the message's data, received or being sent: STATUS_MESSAGE's after its first byte.
+;; The checksum of the message's data, received or being sent: the bytes of STATUS_MESSAGE after its first.
 NET_CHECKSUM = $00E9
 ;; The next byte of the message.
 NET_INDEX = $00EA
 ;; 1 while the serial interface's interrupts are for transmitting.
 NET_TRANSMITTING = $00EB
-;; The message received (BUFFER_SIZE bytes). Nothing checks the length: the 18th to 20th bytes of a
-;; longer one land on RECEIVED, RECEIVED_LENGTH and RECEIVED_COUNT, and any after them fall past the end of RAM.
+;; The message received (BUFFER_SIZE bytes). Nothing checks the length: a longer one overwrites the
+;; variables after it, RECEIVED and its count among them.
 RECEIVE_BUFFER = $00EC
 ;; Nonzero while RECEIVE_BUFFER holds a message MAIN_LOOP hasn't taken.
 RECEIVED = $00FD
@@ -406,8 +406,7 @@ MAIN_LOOP_IDLE:
     JMP IDLE
 
 ;; Copies the message received to TEXT_BUFFER and frees RECEIVE_BUFFER. It copies RECEIVED_COUNT bytes, so
-;; more than BUFFER_SIZE run on into the variables after TEXT_BUFFER and past the end of RAM, and a count of 0
-;; copies 256.
+;; more than BUFFER_SIZE overwrite the variables after TEXT_BUFFER, from LINES_TO_FEED on.
 TAKE_RECEIVED:
     LDAB >RECEIVED_COUNT
     STAB TEXT_COUNT
@@ -562,7 +561,7 @@ MAIN_LOOP_AGAIN:
     JMP MAIN_LOOP
 
 ;; With nothing to type, moves the carriage to COLUMN, then waits for a message. After IDLE_TIMER's 65,535
-;; ticks (a little over 27 seconds) it sets port 1 high, and when a message comes homes the carriage and the
+;; ticks (about 28 seconds) it sets port 1 high, and when a message comes homes the carriage and the
 ;; wheel again.
 IDLE:
     TST CARRIAGE_TARGET

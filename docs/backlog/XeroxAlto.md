@@ -477,10 +477,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   temporary). EmuNopar cycles the instruction into XREG, traps DISP 27B and up, and dispatches the rest on DISP.
   EmuTrap1 (8.6's TRAP1) saves PC in TRAPPC and simulates JMP@ TRAPVEC+OP with IR 37B; RAMTRAP's SWMODE sends it to the
   RAM's TRAP1 when there is one. JSRII and JSRIS fetch the first pointer and become a JSR through EmuIndirect with IR
-  4000B. CYCLE rotates by MAGIC shifts and byte cycles (left up to 3, or 8 then 1 to 3 either way, or right up to 4) and
+  4000B. CYCLE rotates by MAGIC shifts and byte cycles (left up to 4, or 8 then 1 to 3 either way, or right up to 4) and
   returns through a SAD dispatch, 0 for its own store. DIR and DIRS set NWW[0] (DIRS skips when it was clear); EIR and
   BRI clear it and take the interrupt check, which ORs WW back in. BLT and BLKS count AC3 up to 0, backing PC up when an
-  interrupt waits. Both, either way, and WRTRAM leave through a check that, when PC is 177000B or above (ALUCY), jumps
-  through SWMODE to PC AND 777B, as JMPRAM does; the manual does not describe it. RCLK, SIO, VERS (30003B), SIT, JMPRAM
-  (NOVEM 0), RDRAM, DREAD, DWRITE, DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. MUL, DIV,
-  CONVERT, BITBLT and boot follow.
+  interrupt waits and interrupts are on. Both, either way, WRTRAM and parts of MUL and DIV leave through a check that,
+  when PC is 177000B or above (ALUCY), jumps through SWMODE to PC AND 777B, as JMPRAM does; the manual does not describe
+  it. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE, DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and
+  XMSTA are as 3.1 and 8.5 give them. MUL, DIV, CONVERT, BITBLT and boot follow.

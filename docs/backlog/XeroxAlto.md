@@ -280,8 +280,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - Mu's language in `AltoMicroassembler`: operations, functions, successors, predefinitions, symbols, placement,
   and a source map from each microaddress to its line (done in phase 2b).
 - ROM0 as SDK source (`Roms/AltoIIRom0.mu` and its includes), assembling byte-identically to the eight PROMs with
-  the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it, documented as the
-  maintained style documents a ROM: each task's microcode, the emulator's instructions, the boot.
+  the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it (phase 2c-1, as a
+  first form generated from the dump), then documented as the maintained style documents a ROM: each task's
+  microcode, the emulator's instructions, the boot (2c-2 onward).
 - The constant, `2KCTL.U3` and `U38` (with the roles phase 0 found), ALU (from section 2.1's table) and bank switch
   (SW1K, `SW1_U51_0180`, and SW2K, `SW2_U51_0240`) PROMs as sources, byte-identical where a dump exists, so the engine
   runs without dumps; the dumps check them.
@@ -387,3 +388,21 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   puts its first name at 14B); a constant takes the first location searching up from 0 that
   is free or already holds its value, and a mask constant the same among its bus source's locations; a source that
   is an F1 or F2 function alone sets BS 2. Xerox's sources stay out of the repository.
+- **Phase 2c-1, ROM0's source, first form** (2026-12-17): `Retrocore.Cpu.Alto/Roms` holds `AltoII.Definitions.mu`,
+  Retrocore's own Mu symbols, by the manual's names where it gives one (appendix A's functions per task, the bus
+  sources, the ALU's functions such as `ANDNOTT`, the shifts) and Retrocore's otherwise (`BS3`, `ALUF16`), and
+  `AltoIIRom0.mu`, ROM0 and the constant ROM as Mu statements, one per microinstruction in address order and labeled
+  by address (`A1234`), written from the dump by a generator in the plans repo (`RetroCore/tools/alto-rom0-source`).
+  `AltoSdkMicrocode` assembles them from embedded resources; `AltoRom0SourceTests` check the twelve PROM images
+  against committed SHA-256s, and against the dumped files with `RETROCORE_ALTO_ROMS`. What the round trip showed: an
+  unprogrammed PROM location reads 0 on every output (the three unused microwords 1775B-1777B and every unused
+  constant, 177777B logically); the constant ROM holds ROM1's constants too (240B-337B, which ROM0 doesn't read), so
+  the source declares them for their addresses; an ordinary constant may sit at a BS 4-7 location, which a read
+  through F1 or F2 7 leaves ungated (2.1), and a word that reads such a location through BS alone, ANDed with its
+  source (2.2's "BS≥4"), names it as a mask too; ACDEST, RSNF, EILFCT and EPFCT appear beside other bus sources, so
+  they are functions as well as sources, and DNS appears beside R loads (`R0<- LLCY8, DNS`), so it is a function; and
+  an S register's load from M (BS 4) leaves the bus undefined (8.7), which the source writes as `UNDEFINED`. Which
+  task runs each word, for the task-specific names, follows each task's start (its own number; the standard Alto's
+  tasks first, then the numbers it never wakes) through NEXT and the values each branch condition ORs into it (2.1,
+  3.4, 4, 6, 7); 738 words that no start reaches, entered through BUS dispatches and from other banks, are named as
+  the emulator's for now. Documenting the source from the manual is phase 2c-2 onward.

@@ -114,8 +114,10 @@ closing or dragging it never moves or resizes the machine's picture.
 
   **Sharp keeps the picture's whole-pixel size independent of UI zoom. Fit always shows the complete picture**
   inside the actual space left by the activity bar and status bar, preserving its aspect ratio as the window or
-  UI zoom changes. The side pane overlays the picture, so opening or resizing it does not change either mode's
-  sizing. The pane keeps its width, scrolling when its zoomed contents need more.
+  UI zoom changes. Sharp enforces a minimum window size for its first whole-pixel step; if the desktop cannot
+  accommodate that size, Sharp clips rather than using fractional scaling. The side pane overlays the picture,
+  so opening or resizing it does not change either mode's sizing. The pane keeps its width, scrolling when its
+  zoomed contents need more.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as
   VS Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to
   100%) for how much of the machine shows through the pane. They are kept in Retrocore's roaming `settings.json`

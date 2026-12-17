@@ -367,6 +367,18 @@ internal sealed class MainWindow : Window
         _screen.InvalidateVisual();
     }
 
+    private void UpdateSharpMinimum()
+    {
+        Size minimum = _screen.SharpMinimum;
+        // Sharp must have room for 1x in both the fixed sizing area and the actual viewport.
+        double chromeScale = Math.Max(1, _settings.Scale);
+        MinWidth = minimum.Width == 0 ? 0 : Math.Ceiling(minimum.Width + ActivityWidth * chromeScale);
+        MinHeight = minimum.Height == 0 ? 0 : Math.Ceiling(minimum.Height + StatusHeight * chromeScale);
+        if (WindowState != WindowState.Normal) { return; }
+        if (ClientSize.Width < MinWidth) { Width = MinWidth; }
+        if (ClientSize.Height < MinHeight) { Height = MinHeight; }
+    }
+
     private void ApplyZoom()
     {
         double scale = _settings.Scale;
@@ -879,6 +891,7 @@ internal sealed class MainWindow : Window
 
     private void Refresh()
     {
+        UpdateSharpMinimum();
         MachineHost host = _session.Host;
         string keysFor = $"{host.KeyMapName}|{host.Model}|{host.GetHashCode()}";
         if (keysFor != _keysFor)

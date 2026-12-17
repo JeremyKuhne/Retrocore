@@ -700,7 +700,7 @@ A604: L_ XREG, :A1240;
 A605: MAR_ R35, :A1016;
 EmuBlockData: XREG_ L, L_ T, :EmuBlockCountStore;
 EmuPcCheck: T_ 777, :EmuPcCheckSum;                PC CALL's return (9.2.1).
-EmuBlockInterrupt: PC_ L, :EmuPcCheck;             PC backs up to the BLT or BLKS (3.1).
+EmuPcCallSetPc: PC_ L, :EmuPcCheck;                PC-1 for an interrupted BLT or BLKS, PC+1 for DIV.
 EmuBlockLoop: SINK_ R0, :EmuDir;
 EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J), 3-SH (A) or S codes (3.4).
 EmuIndirectSave: XREG_ L, :EmuIndirectAddress;
@@ -743,7 +743,7 @@ A657: L_ AC0-T, :A672;
 A660: L_ AC0, :A674;
 A661: SINK_ R0, :EmuPcCheck;
 A662: L_ AC0, :A674;
-A663: L_ PC+1, TASK, :EmuBlockInterrupt;
+A663: L_ PC+1, TASK, :EmuPcCallSetPc;
 A664: AC1_ LLSH1, L_ T, :A676;
 A665: AC1_ LLSH1, L_ 0+T+1, :A676;
 A666: T_ AC1, :A671;
@@ -856,7 +856,7 @@ EmuSioHost: L_ RSNFANDT, :EmuSetAc0;               RSNF: the host address in bit
 EmuSetAc0: AC0_ L, TASK, :EmuPcCheckEnd;
 EmuVersValue: L_ 3+T, :EmuSetAc0;                  30003B: an Alto II with XM, version 3.
 EmuBltSource: AC0_ L, :EmuBltWord;
-EmuBlockPending: SINK_ DISP, SINK_ 7&DISP, BUS, :EmuBlockInterrupt;
+EmuBlockPending: SINK_ DISP, SINK_ 7&DISP, BUS, :EmuPcCallSetPc;
 EmuBlockNext: SINK_ DISP, SINK_ 7&DISP, BUS, :EmuBlockLoop; BUS: DISP picks BLT or BLKS again.
 EmuBltWord: L_ MD, :EmuBlockCount;
 EmuBlockCount: T_ R0+1, BUS=0, :EmuBlockAddress;   BUS=0 (AC3 0) picks EmuPcCheck: done.

@@ -402,7 +402,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   source (2.2's "BS≥4"), names it as a mask too; ACDEST, RSNF, EILFCT and EPFCT appear beside other bus sources, so
   they are functions as well as sources, and DNS appears beside R loads (`R0<- LLCY8, DNS`), so it is a function; and
   an S register's load from M (BS 4) leaves the bus undefined (8.7), which the source writes as `UNDEFINED`. Which
-  task runs each word, for the task-specific names, follows each of the standard Alto's task starts (its own number)
-  through NEXT and the values each branch condition ORs into it (2.1, 3.4, 4, 6, 7); 738 words that no start reaches,
-  entered through BUS dispatches and from other banks, are named as the emulator's for now. Documenting the source
-  from the manual is phase 2c-2 onward.
+  task runs each word, for the task-specific names, follows each task's start (its own number; the standard Alto's
+  tasks first, then the numbers it never wakes) through NEXT and the values each branch condition ORs into it (2.1,
+  3.4, 4, 6, 7); 738 words that no start reaches, entered through BUS dispatches and from other banks, are named as
+  the emulator's for now. Documenting the source from the manual is phase 2c-2 onward.

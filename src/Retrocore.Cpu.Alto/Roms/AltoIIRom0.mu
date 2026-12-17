@@ -258,12 +258,12 @@ $KNMAR$R33;                      The disk's word pointer (5.5); the sector task 
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
 $EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
-$AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: every task
-$AC1$R2;                         uses it as an idle bus source, and ACSOURCE, ACDEST and DNS replace its
+$AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: most tasks
+$AC1$R2;                         use it as an idle bus source, and ACSOURCE, ACDEST and DNS replace RSELECT's
 $AC2$R1;                         low bits with the instruction's AC (3.4).
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
-; starts at EmuStart: it fetches at PC (plus SKIP), takes an interrupt first when NWW has a channel and interrupts
+; starts at EmuStart: it fetches at PC (plus SKIP), goes to the interrupt check when NWW has a channel and interrupts
 ; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words.
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
@@ -353,7 +353,7 @@ DhtSkipLink: SINK_ MD, :DhtSetMode;                The link, not needed.
 DhtSetMode: L_ MDANDT, T_ MD, SETMODE, :DhtStoreHtab; SETMODE takes bits 0-1, branching on low resolution.
 DhtStoreHtab: HTAB_ LLCY8, :DhtHighResolution;     HTAB, cycled to the low bits.
 EmuDirect: L_ DISP+T, TASK, IDISP, :EmuEffectiveAddress; I = 0: the effective address; IDISP picks the function.
-EmuIndirect: MAR_ L_ DISP+T, :EmuIndirectSave;     I = 1: fetch the address (one level, 3.1).
+EmuIndirect: MAR_ L_ DISP+T, :EmuIndirectSave;     Fetches the address (one level, 3.1).
 A62: L_ DISP, SINK_ 17&DISP, BUS=0, :A734;
 A63: R7_ LLCY8, :A635;
 A64: MAR_ DISP+T, :A627;
@@ -650,18 +650,18 @@ EmuCheckInterrupts: L_ NWW, BUS=0, :EmuNextPc;     BUS=0 picks EmuNoInterrupt wh
 EmuInterruptPending: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
 EmuNoInterrupt: PC_ L, :EmuFetch;
 EmuSwap: R0_ LLCY8, DNS, :EmuStart;                S: bytes swapped. DNS: CARRY, SKIP, the store (3.4).
-EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: right 1.
-EmuLeftShift: R0_ LLSH1, DNS, :EmuStart;           L: left 1.
+EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: rotate right 1 (3.1).
+EmuLeftShift: R0_ LLSH1, DNS, :EmuStart;           L: rotate left 1 (3.1).
 EmuNoShift: R0_ L, DNS, :EmuStart;                 No shift.
 EmuInterrupt: MAR_ 452, :EmuInterruptEntry;        WW (452B), then ACTIVE (453B) (3.2).
 EmuFetch: L_ T_ IR_ MD, :EmuDispatch;              IR_ dispatches on IR[0] and IR[5-7] (3.4).
 EmuSavePc: MAR_ 500, :EmuFirstChannel;             PCLOC (500B).
-EmuNoActive: MAR_ 452, :EmuNewNww;                 WW (452B) gets the channels still waiting.
+EmuUpdateWw: MAR_ 452, :EmuNewNww;                 WW (452B) gets the channels still waiting.
 EmuPageZero: T_ 0, :EmuDirect;                     X = 0: page 0 (3.1).
 EmuPcRelative: T_ PC-1, :EmuDirect;                X = 1: PC is already one past the instruction.
 EmuBaseAc2: T_ AC2, :EmuDirect;                    X = 2.
 EmuBaseAc3: T_ R0, :EmuDirect;                     X = 3: R0 is AC3.
-EmuIndirectPageZero: T_ 0, :EmuDirect;             The same four with I = 1.
+EmuIndirectPageZero: T_ 0, :EmuDirect;             I = 1: ACSOURCE turns :EmuDirect into EmuIndirect.
 EmuIndirectPcRelative: T_ PC-1, :EmuDirect;
 EmuIndirectBaseAc2: T_ AC2, :EmuDirect;
 EmuIndirectBaseAc3: T_ R0, :EmuDirect;
@@ -680,7 +680,7 @@ EmuDsz: MAR_ SAD, :EmuDszStep;
 EmuLda: MAR_ SAD, :EmuLdaWait;
 EmuSta: MAR_ SAD, :EmuStaWord;
 A566: MAR_ R7+1, :A751;
-EmuInterruptEntry: PC_ L, IR_ 0, :EmuInterruptNww; PC backs up to the instruction not run; IR_ 0.
+EmuInterruptEntry: PC_ L, IR_ 0, :EmuInterruptNww; L: the PC to resume. IR_ 0 clears SKIP (3.4).
 EmuVector: MAR_ 500+T+1, :EmuChannelBit;           INTVEC (501B on), channel 15 first (3.2).
 EmuNextChannel: L_ 0+T+1, TASK, :EmuChannelIndex;
 A572: L_ MD, :EmuInterrupt;
@@ -699,7 +699,7 @@ A606: R7_ L, L_ T, :A1051;
 A607: T_ 777, :A1055;
 A610: PC_ L, :A607;
 A611: SINK_ R0, :A100;
-EmuDispatch: T_ ACSOURCE, :EmuPageZero;            T: the source AC; ACSOURCE dispatches again (3.4).
+EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] or 3-SH (3.4); T: A group source.
 EmuIndirectSave: R7_ L, :EmuIndirectAddress;
 EmuIndirectAddress: L_ MD, TASK, IDISP, :EmuEffectiveAddress; IDISP picks the function.
 A615: T_ 77777, :A616;
@@ -891,7 +891,7 @@ A1106: MD_ AC0, :EmuStart;
 EmuInterruptNww: T_ NWW, :EmuWaiting;
 EmuWaiting: T_ MDORT, :EmuActiveWaiting;           WW OR NWW.
 EmuActiveWaiting: L_ MDANDT, :EmuSaveActive;       ACTIVE AND the waiting channels.
-EmuSaveActive: SAD_ L, L_ T, SH=0, :EmuMergeWaiting; SH=0 picks EmuNoActive when none is active.
+EmuSaveActive: SAD_ L, L_ T, SH=0, :EmuMergeWaiting; SH=0 picks EmuUpdateWw when none is active.
 EmuMergeWaiting: NWW_ L, L_ 0+1, :EmuSavePc;
 EmuNewNww: L_ SAD, :EmuStoreWw;
 EmuStoreWw: MD_ NWW, TASK, :EmuSetNww;
@@ -901,7 +901,7 @@ EmuStorePc: MD_ PC, TASK, :EmuChannelIndex;
 EmuChannelIndex: PC_ L, :EmuActiveBits;            PC counts the channels passed.
 EmuActiveBits: T_ SAD, :EmuTestChannel;
 EmuTestChannel: L_ R7ANDT, T_ R7, :EmuChannelResult;
-EmuChannelResult: L_ T, T_ PC, SH=0, :EmuShiftChannel; SH=0 picks EmuNextChannel when it doesn't wait.
+EmuChannelResult: L_ T, T_ PC, SH=0, :EmuShiftChannel; SH=0 picks EmuNextChannel unless active and waiting.
 EmuShiftChannel: R7_ LLSH1, :EmuVector;
 EmuChannelBit: R7_ L, :EmuClearChannel;
 EmuClearChannel: T_ R7, :EmuClearWaiting;
@@ -909,7 +909,7 @@ EmuClearWaiting: L_ NWWXORT, :EmuVectorWord;
 EmuVectorWord: T_ MD, :EmuStoreWaiting;
 EmuStoreWaiting: NWW_ L, L_ T, :EmuJumpVector;
 EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
-EmuDisable: SAD_ LMRSH1, :EmuNoActive;             MAGIC shifts T's 1 in: 100000B, interrupts off.
+EmuDisable: SAD_ LMRSH1, :EmuUpdateWw;             MAGIC shifts T's 1 in: 100000B, interrupts off.
 A1135: SINK_ S0, BUSODD, :A1142;
 A1136: L_ T_ 4, :A1140;
 A1137: AC1_ L, :A607;

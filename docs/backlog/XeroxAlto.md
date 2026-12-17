@@ -81,7 +81,7 @@ the plans repository. None may be committed.
 
 | ROM | Size | What it is |
 | --- | --- | --- |
-| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. Which bits each chip holds, in which order and polarity, is read from the control board's schematics in phase 0, so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
+| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. The 2K control board's PROM table and sheets 12-13 give the order (U55 bits 0-3, then U64, U65, U63, U53, U60, U61, U62) and the complemented address; the chips hold the control RAM form's complement (`AltoProms`, phase 2a), so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783`, presumably the 3K RAM's, is for phase 0 to identify; the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
@@ -360,3 +360,15 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   or with ALUC0 set after one of those three, a state the emulator's microcode never reaches (the runner clears them
   there); BS 4's own source in the emulator adds nothing, so the bus is its constant, as here. Not yet covered: memory
   timing past one cycle, task switching with wakeups, and the other tasks.
+- **Phase 2a, the PROM layouts** (2026-12-17): `AltoProms` reads and writes ROM0's and the constant ROM's PROM images.
+  ROM0's chip order is the 2K control board's PROM table (drawing 218094, sheet 4: 0/S in U55 to 28/S in U62), and its
+  sheets 12 and 13 drive the chips' address pins with the complemented microaddress, SAD00' on A9. The stored polarity,
+  the control RAM form complemented (F1's, F2's and LOADL's high bits as they are), is what makes the dumped NEXT fields
+  point near their own addresses, and it agrees word for word with the decoded listing kept with the 1997 dump; the
+  sheets' output names alone don't settle it, since their primes don't follow one rule across the fields. The constant
+  PROMs' sheet is not among the 2K boards' drawings, so their layout (each bit complemented, each nibble's bits
+  reversed, and the address lines in the order A0 RSELECT[4], A1-A2 BS[0-1], A3-A6 RSELECT[3-0], A7 BS[2]) is read from
+  the dumps, and agrees with the constants listed with the 1997 dump and with those ContrAlto 2 runs with. The dumped
+  ROM0 disassembles and runs in the engine from the boot. Found on the way: the same sheet 4 puts CTR in U51 (`CTR.MB`),
+  C03 in U3 and 2KSW (`SWMODE2KSW`) in U38, which phase 2c sets against section 8.4's "position 51" and the dump's file
+  names.

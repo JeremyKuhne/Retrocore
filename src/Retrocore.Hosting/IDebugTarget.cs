@@ -29,6 +29,13 @@ internal interface IDebugTarget : IDebugProcessor
     IReadOnlyList<IDebugProcessor> Processors { get; }
 
     /// <summary>
+    ///  Gets the memory the debugger can name by address: the machine's CPU's <see cref="IDebugProcessor.Memory"/>
+    ///  first, then the storage in <see cref="Banks"/>, with a bank that is another processor's view, such as the
+    ///  SoftCard Z80's, as that processor's space.
+    /// </summary>
+    IReadOnlyList<IAddressSpace> AddressSpaces { get; }
+
+    /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
     ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>

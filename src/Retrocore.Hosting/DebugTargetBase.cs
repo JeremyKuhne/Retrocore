@@ -44,6 +44,51 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual IReadOnlyList<IDebugProcessor> Processors => [this];
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's memory as this CPU reads it, under the name <c>cpu</c> that expressions use for it.
+    ///  </para>
+    /// </remarks>
+    public virtual IAddressSpace Memory => _memory ??= new ProcessorAddressSpace(this, "cpu", "The CPU's memory");
+
+    private IAddressSpace? _memory;
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<IAddressSpace> AddressSpaces
+    {
+        get
+        {
+            IReadOnlyList<DebugMemoryBank> banks = Banks;
+            if (ReferenceEquals(banks, _spacesFor) && _spaces is not null) { return _spaces; }
+            IReadOnlyList<IDebugProcessor> processors = Processors;
+            IAddressSpace[] spaces = new IAddressSpace[banks.Count + 1];
+            spaces[0] = Memory;
+            for (int index = 0; index < banks.Count; index++)
+            {
+                DebugMemoryBank bank = banks[index];
+                IAddressSpace? processor = null;
+                if (bank.InstructionSet is not null)
+                {
+                    processor = processors
+                        .Select(other => other.Memory)
+                        .FirstOrDefault(memory => memory.Name == bank.Name);
+                }
+
+                spaces[index + 1] = processor ?? new BankAddressSpace(bank);
+            }
+
+            _spacesFor = banks;
+            _spaces = spaces;
+            return spaces;
+        }
+    }
+
+    // The banks the spaces were last made for, and the spaces: a target whose banks change, as cards go in and out,
+    // gives a new list, which makes new spaces.
+    private IReadOnlyList<DebugMemoryBank>? _spacesFor;
+    private IAddressSpace[]? _spaces;
+
+    /// <inheritdoc/>
     public virtual IDebugTarget Machine => this;
 
     /// <inheritdoc/>

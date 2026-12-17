@@ -85,6 +85,23 @@ public sealed class RetrocorePlacesTests
     }
 
     /// <summary>
+    ///  A system that cannot name its special folders, as Windows cannot when a profile is not loaded, keeps every
+    ///  place in the temporary folder rather than in a path relative to the working folder.
+    /// </summary>
+    [TestMethod]
+    public void NoSpecialFoldersMeansTheTemporaryFolder()
+    {
+        RetrocorePlaces places = Places("", "", "", "");
+        string temp = Path.GetTempPath();
+
+        places.Settings.Should().Be(Path.Join(temp, "Retrocore", "settings.json"));
+        places.LocalData.Should().Be(Path.Join(temp, "Retrocore"));
+        places.DataFolder.Should().Be(Path.Join(temp, "Retrocore"));
+        places.Cache.Should().Be(Path.Join(temp, "Retrocore"));
+        Path.IsPathFullyQualified(places.LocationsFile).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Each place's variable moves it, and a variable that is set but empty means the place's default, as
     ///  <c>${env:RETROCORE_CACHE}</c> gives when it is not set.
     /// </summary>
@@ -146,7 +163,14 @@ public sealed class RetrocorePlacesTests
             Path.IsPathFullyQualified(places.LocalData).Should().BeTrue("local data is where .NET names it, not relative");
         }
 
-        places.Cache.Should().Be(Path.Join(profile, "Retrocore"));
+        if (profile.Length > 0)
+        {
+            places.Cache.Should().Be(Path.Join(profile, "Retrocore"));
+        }
+        else
+        {
+            Path.IsPathFullyQualified(places.Cache).Should().BeTrue("the cache is where .NET names it, not relative");
+        }
     }
 
     /// <summary>

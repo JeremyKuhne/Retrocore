@@ -649,8 +649,11 @@ session, built as a launch builds it and never run:
   what `retro/hardware` or `retro/device` would take, such as `{ "id": "slot5", "action": "addDiskII", "sectors": 16 }`
   or `{ "id": "slot5disk1", "action": "insert", "path": "games.dsk" }`.
   If creating a blank replaces a recovery snapshot for a launch without a machine file, the response includes
-  `blankRecovery` (`drive` and `snapshot`). Only after persisting the new `configuration` does the editor send
-  `retrocore/machine/blankKept` with those fields and the `recoveryId` to retire that snapshot.
+  `blankRecovery` (`drive` and `snapshot`). The `configuration` carries the exact snapshot to retire alongside the
+  new attachment. The editor persists them together before sending `retrocore/machine/blankKept` with those fields
+  and the `recoveryId`. If acknowledgment fails, the next off-machine build or launch retries retirement before
+  restoring recovered media; it reports an error rather than mounting the old snapshot if retirement still fails.
+  A machine file likewise saves the attachment and the retirement together before updating the journal.
 
 Both answer as `retro/devices` does, with the new saved machine as `configuration`, and add `problems`: what of the
 saved machine could not be restored, such as a disk image that no longer exists. Nothing is kept between requests, so

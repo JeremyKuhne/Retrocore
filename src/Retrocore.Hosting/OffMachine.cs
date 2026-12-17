@@ -69,7 +69,7 @@ internal static class OffMachine
 
             try
             {
-                journal.ForgetMount(drive, snapshot);
+                journal.RetireBlankReplacements(new JsonObject { [drive] = snapshot });
             }
             finally
             {
@@ -220,6 +220,16 @@ internal static class OffMachine
             JsonObject result;
             try
             {
+                if (savedState is JsonObject durable && RecoveryJournal.BlankReplacements(durable) is { } replacements)
+                {
+                    if (journal is null)
+                    {
+                        throw new IOException("The recovery journal is unavailable to retire media replaced by a blank image.");
+                    }
+
+                    journal.RetireBlankReplacements(replacements, durable);
+                }
+
                 // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
                 // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept,
                 // leaves its drive for the kept disk; for slot 7's, the card goes in empty.
@@ -237,6 +247,9 @@ internal static class OffMachine
                     problems.AddRange(MediaActions.Recover(target.Devices, journal));
                 }
 
+                string? blankDrive = createBlank ? actionArguments.String("id") : null;
+                IDevice? drive = blankDrive is null ? null : target.Devices.FirstOrDefault(device => device.Id == blankDrive);
+                DiskSource? outgoing = drive is IMediumSlot { Medium: { } medium } ? MediaActions.Source(medium) : null;
                 JsonObject? answer = act(target);
                 JsonObject body = DeviceJson.Write(target.Devices);
                 body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
@@ -244,18 +257,14 @@ internal static class OffMachine
                 body["configuration"] = captured;
                 bool changed = changes && answer?.String("outcome") != "changed";
                 bool deferBlank = false;
-                if (createBlank
-                    && start is null
-                    && answer?.String("outcome") == "discarded"
-                    && actionArguments.String("id") is { } drive
-                    && s_snapshots.TryGetValue(drive, out string? snapshot))
+                if (journal is not null && outgoing is not null && blankDrive is not null && answer?.String("outcome") == "discarded")
                 {
-                    deferBlank = true;
-                    body["blankRecovery"] = new JsonObject
+                    journal.NoteBlankReplacement(captured, blankDrive, outgoing.Id);
+                    if (start is null && RecoveryJournal.BlankReplacements(captured)?.String(blankDrive) is { } snapshot)
                     {
-                        ["drive"] = drive,
-                        ["snapshot"] = snapshot
-                    };
+                        deferBlank = true;
+                        body["blankRecovery"] = new JsonObject { ["drive"] = blankDrive, ["snapshot"] = snapshot };
+                    }
                 }
 
                 bool keptInFile = true;
@@ -277,8 +286,16 @@ internal static class OffMachine
                 if (changed && journal is not null && keptInFile && !deferBlank)
                 {
                     // The machine file is durable before its recovery journal drops media the new state no longer names.
-                    journal.Commit(MediaActions.Journal(target.Devices, journal), close: true);
-                    s_snapshots = Snapshots(journal);
+                    try
+                    {
+                        journal.Commit(MediaActions.Journal(target.Devices, journal), close: true);
+                        s_snapshots = Snapshots(journal);
+                    }
+                    catch (Exception exception) when (RecoveryJournal.BlankReplacements(captured) is not null
+                        && exception is (IOException or UnauthorizedAccessException))
+                    {
+                        problems.Add($"The blank image was attached, but the recovery journal could not be updated: {exception.Message}");
+                    }
                 }
 
                 ToTokens(body, answer, target.Devices);
@@ -323,35 +340,60 @@ internal static class OffMachine
 
     /// <summary>
     ///  Gets a launch configuration without the images it names that are gone, of disks the recovery journal its
-    ///  <c>recoveryId</c> names keeps, as a launch builds its machine. A configuration that names a file that is gone
-    ///  opens the journal, only to look at it, and gives it back still held, for the session to claim once the machine
-    ///  is built (<see cref="RecoveryJournal.Claim"/>), so no other session takes it meanwhile.
+    ///  <c>recoveryId</c> names keeps, as a launch builds its machine. A configuration with a file that is gone or
+    ///  media replaced by a saved blank image opens the journal and gives it back still held, for the session to
+    ///  claim once the machine is built (<see cref="RecoveryJournal.Claim"/>).
     /// </summary>
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="problems">Where to say which images are gone, and what was wrong with the journal.</param>
     /// <param name="journal">The journal, held, not claimed, for the caller to claim or release; or null.</param>
     /// <returns>
-    ///  The configuration, or a copy without them; the configuration as it is when it names no journal or no file that
-    ///  is gone, or the journal is another session's or cannot be opened, so a gone image still fails the launch.
+    ///  The configuration, or a copy without them. If a journal is not available, no gone image is left out.
     /// </returns>
     /// <exception cref="ArgumentException">The recovery id is not one.</exception>
+    /// <exception cref="IOException">The journal could not be updated for a saved blank image.</exception>
     internal static JsonObject WithoutGoneImages(JsonObject configuration, List<string> problems, out RecoveryJournal? journal)
     {
         journal = null;
-        if (configuration.String("recoveryId") is not { } id || !NamesGoneFile(configuration)) { return configuration; }
+        JsonObject? replacements = RecoveryJournal.BlankReplacements(configuration["machineState"]);
+        if (configuration.String("recoveryId") is not { } id)
+        {
+            if (replacements is not null)
+            {
+                throw new IOException("The recovery journal id for the replaced media is missing.");
+            }
+
+            return configuration;
+        }
+
+        if (replacements is null && !NamesGoneFile(configuration)) { return configuration; }
         try
         {
             journal = RecoveryJournal.Open(id, problems, claim: false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (replacements is null && exception is (IOException or UnauthorizedAccessException))
         {
             problems.Add($"The recovery journal cannot be opened, so a gone image is not left out for a disk it kept: {exception.Message}");
             return configuration;
         }
 
-        if (journal is null) { return configuration; }
+        if (journal is null)
+        {
+            if (replacements is not null)
+            {
+                throw new IOException("The recovery journal is in use; a replaced medium could not be retired.");
+            }
+
+            return configuration;
+        }
+
         try
         {
+            if (replacements is not null)
+            {
+                journal.RetireBlankReplacements(replacements, configuration.Object("machineState"));
+            }
+
             return WithoutGoneImages(configuration, journal, problems);
         }
         catch
@@ -391,7 +433,7 @@ internal static class OffMachine
     internal static JsonObject WithoutGoneImages(JsonObject configuration, RecoveryJournal journal, List<string> problems)
     {
         List<string> kept = [];
-        foreach (JsonObject entry in journal.Kept)
+        foreach (JsonObject entry in journal.Named)
         {
             if (entry.Object("source")?.String("path") is { } path) { kept.Add(path); }
         }

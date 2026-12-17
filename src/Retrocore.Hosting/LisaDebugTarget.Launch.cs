@@ -383,8 +383,7 @@ internal sealed partial class LisaDebugTarget
         ProFileDrive drive = Machine.Bus.ProFile.Drive;
         if (ReferenceEquals(drive.Image, pending.Medium))
         {
-            if (File.Exists(pending.Path)) { InsertProFile(drive, pending.Path); }
-            else { WriteProFile(drive, pending.Path, pending.Medium, mounted: true); }
+            WriteProFile(drive, pending.Path, pending.Medium, mounted: true);
         }
 
         _pendingProfileCreation = null;

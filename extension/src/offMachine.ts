@@ -345,10 +345,14 @@ export class OffMachine {
                     throw new Error(`The blank image at ${String(args.path)} was created but its attachment could not be saved: ${String(error)}`);
                 }
                 if (body.blankRecovery !== undefined) {
-                    const kept = await languageRequest<{ problems?: string[] }>("retrocore/machine/blankKept", {
-                        recoveryId: configuration.recoveryId, ...body.blankRecovery
-                    });
-                    if (kept.problems?.length) void vscode.window.showWarningMessage(kept.problems.join("\n"));
+                    try {
+                        const kept = await languageRequest<{ problems?: string[] }>("retrocore/machine/blankKept", {
+                            recoveryId: configuration.recoveryId, ...body.blankRecovery
+                        });
+                        body.problems.push(...(kept.problems ?? []));
+                    } catch (error) {
+                        body.problems.push(`The blank image was attached, but the recovery journal could not be updated: ${String(error)}`);
+                    }
                 }
             }
             if (target === this.target) {

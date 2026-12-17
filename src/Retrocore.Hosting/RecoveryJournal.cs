@@ -35,6 +35,11 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal sealed partial class RecoveryJournal
 {
+    /// <summary>
+    ///  The saved-state property mapping a drive to its snapshot replaced by a blank image.
+    /// </summary>
+    internal const string BlankReplacementsKey = "blankReplacements";
+
     private const string SessionFile = "session.json";
     private const string LockFile = "journal.lock";
 
@@ -278,7 +283,7 @@ internal sealed partial class RecoveryJournal
     {
         string file = disk.String("file") ?? "";
         bool midWrite = disk.Bool("midWrite") == true;
-        _written[medium] = new(version, file, disk.String("kind") ?? "", disk.Bool("writeProtected") == true, midWrite);
+        _written[medium] = new(version, file, SnapshotIdOf(disk), disk.String("kind") ?? "", disk.Bool("writeProtected") == true, midWrite);
         DateTime when = DateTime.TryParse(Text(disk, "kept"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime kept)
             ? kept.ToUniversalTime()
             : DateTime.UtcNow;
@@ -297,32 +302,76 @@ internal sealed partial class RecoveryJournal
     }
 
     /// <summary>
-    ///  Retires the snapshot replaced by an off-machine client that has saved the new mount.
+    ///  Gets the blank-image retirement receipts kept with saved machine state.
     /// </summary>
-    /// <param name="drive">The drive whose mount was replaced.</param>
-    /// <param name="snapshot">The exact snapshot to retire.</param>
-    internal void ForgetMount(string drive, string snapshot)
+    /// <param name="state">The saved machine state.</param>
+    /// <returns>The receipts, or null if it keeps none.</returns>
+    internal static JsonObject? BlankReplacements(JsonNode? state)
     {
-        if (snapshot.Length == 0 || Path.GetFileName(snapshot) != snapshot || snapshot is "." or "..")
-        {
-            throw new ArgumentException("The snapshot must be a file name.", nameof(snapshot));
-        }
+        return state is JsonObject saved && saved[BlankReplacementsKey] is JsonObject { Count: > 0 } replacements
+            ? replacements
+            : null;
+    }
 
-        bool removed = false;
-        foreach (JsonObject disk in Kept)
+    /// <summary>
+    ///  Records the old mount's snapshot in the state that is saved atomically with the new attachment.
+    /// </summary>
+    /// <param name="captured">The new state to save.</param>
+    /// <param name="drive">The drive receiving the blank.</param>
+    /// <param name="medium">The outgoing medium's journal id.</param>
+    internal void NoteBlankReplacement(JsonObject captured, string drive, Guid medium)
+    {
+        string id = medium.ToString("N");
+        foreach (JsonObject disk in Named)
         {
-            if (disk["ejected"] is not null || Text(disk, "drive") != drive || FileOf(disk) != snapshot)
+            if (disk["ejected"] is null
+                && Text(disk, "drive") == drive
+                && Text(disk, "medium") == id
+                && SnapshotIdOf(disk) is { Length: > 0 } snapshot)
             {
-                Unplaced(disk);
+                captured[BlankReplacementsKey] = new JsonObject { [drive] = snapshot };
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Before recovering any mounts, replays the receipts from durable state, matching the exact journal entry.
+    /// </summary>
+    /// <param name="replacements">The drives and replaced snapshots.</param>
+    /// <param name="saved">
+    ///  The saved state when replaying at startup, or null for the editor's immediate acknowledgment.
+    /// </param>
+    internal void RetireBlankReplacements(JsonObject replacements, JsonObject? saved = null)
+    {
+        JsonArray remaining = [];
+        HashSet<string> retired = [with(StringComparer.OrdinalIgnoreCase)];
+        JsonObject? savedMedia = saved?.Object("media");
+        foreach (JsonObject disk in Named)
+        {
+            string snapshot = FileOf(disk);
+            if (IsLeaf(snapshot)
+                && disk["ejected"] is null
+                && Text(disk, "drive") is { } drive
+                && Text(replacements, drive) == SnapshotIdOf(disk)
+                && !IsRestored(disk, savedMedia?.Object(drive)))
+            {
+                retired.Add(snapshot);
             }
             else
             {
-                _removable.Add(snapshot);
-                removed = true;
+                remaining.Add(disk.DeepClone());
             }
         }
 
-        if (removed) { Commit([], close: true); }
+        if (retired.Count == 0) { return; }
+        WriteIndex(remaining);
+        retired.ExceptWith(Named.Select(FileOf));
+        foreach (string snapshot in retired) { TryDelete(Path.Join(_folder, MediaFolder, snapshot)); }
+
+        // Desktop Undo can put the old medium back and save that attachment even while the journal cannot be written.
+        static bool IsRestored(JsonObject disk, JsonObject? mount) =>
+            mount?.String("path") is { } path && string.Equals(path, disk.Object("source")?.String("path"), LaunchMedia.PathComparison);
     }
 
     /// <summary>
@@ -379,7 +428,7 @@ internal sealed partial class RecoveryJournal
                 string file = $"{disk.Medium:N}-{_next++}.{Extension(snapshot.Kind)}";
                 WriteDurably(Path.Join(_folder, MediaFolder, file), snapshot.Image.Span);
                 _removable.Add(file);
-                written = new(disk.Version, file, snapshot.Kind, snapshot.WriteProtected, disk.MidWrite);
+                written = new(disk.Version, file, Guid.NewGuid().ToString("N"), snapshot.Kind, snapshot.WriteProtected, disk.MidWrite);
                 _written[disk.Medium] = written;
                 kept = new(disk.Version, now, disk.MidWrite);
             }
@@ -402,6 +451,7 @@ internal sealed partial class RecoveryJournal
             entry["kind"] = written.Kind;
             entry["writeProtected"] = written.WriteProtected;
             entry["file"] = written.File;
+            entry["snapshotId"] = written.Id;
             entry["kept"] = kept.When.ToString("O", CultureInfo.InvariantCulture);
             if (written.MidWrite) { entry["midWrite"] = true; }
             entries.Add((JsonNode)entry);
@@ -410,10 +460,7 @@ internal sealed partial class RecoveryJournal
 
         foreach (JsonObject unplaced in _unplaced) { entries.Add((JsonNode)unplaced.DeepClone()); }
 
-        string temporary = Path.Join(_folder, JournalFile + ".tmp");
-        WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
-        File.Move(temporary, Path.Join(_folder, JournalFile), overwrite: true);
-        _named = [.. entries.OfType<JsonObject>()];
+        WriteIndex(entries);
 
         // What the journal holds now, for the drives' rows.
         foreach (Guid gone in _committed.Keys.Where(medium => !committed.ContainsKey(medium)).ToList())
@@ -435,6 +482,14 @@ internal sealed partial class RecoveryJournal
         {
             _written.TryRemove(gone, out _);
         }
+    }
+
+    private void WriteIndex(JsonArray entries)
+    {
+        string temporary = Path.Join(_folder, JournalFile + ".tmp");
+        WriteDurably(temporary, Utf8(new JsonObject { ["disks"] = entries }));
+        File.Move(temporary, Path.Join(_folder, JournalFile), overwrite: true);
+        _named = [.. entries.OfType<JsonObject>()];
     }
 
     /// <summary>
@@ -491,6 +546,13 @@ internal sealed partial class RecoveryJournal
     // The snapshot an entry names, or nothing for an entry that names none as text.
     private static string FileOf(JsonObject entry) =>
         entry["file"] is JsonValue value && value.TryGetValue(out string? file) ? file : "";
+
+    /// <summary>
+    ///  Gets the snapshot's identity, unchanged when a portable copy renames its file.
+    /// </summary>
+    /// <param name="entry">The journal entry for the snapshot.</param>
+    /// <returns>The id, or the original file name for snapshots written before ids were recorded.</returns>
+    internal static string SnapshotIdOf(JsonObject entry) => Text(entry, "snapshotId") ?? FileOf(entry);
 
     // A JSON file as people read it, indented.
     private static byte[] Utf8(JsonObject json)

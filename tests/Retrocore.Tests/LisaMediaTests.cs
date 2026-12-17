@@ -431,9 +431,14 @@ public sealed class LisaMediaTests
 
     /// <summary>
     ///  Discarding a recovered disk does not remove its snapshot before the editor saves the replacement attachment.
+    ///  If acknowledgment fails after the save, both an off-machine build and a debug launch can retry the retirement.
     /// </summary>
+    /// <param name="next">Whether to acknowledge normally, retry while off, or retry at debug launch.</param>
     [TestMethod]
-    public void TheOffLisaRetiresAReplacedSnapshotOnlyOnAcknowledgment()
+    [DataRow("acknowledge")]
+    [DataRow("describe")]
+    [DataRow("launch")]
+    public void TheOffLisaRetiresAReplacedSnapshotOnlyAfterSavingTheAttachment(string next)
     {
         string roms = LisaDebugTargetTests.RomFolder();
         string image = Path.Join(s_root, $"before-{Guid.NewGuid():N}.image");
@@ -463,8 +468,44 @@ public sealed class LisaMediaTests
             JsonObject acknowledgment = (JsonObject)receipt.DeepClone();
             setup["machineState"] = created["configuration"]?.DeepClone();
             acknowledgment["recoveryId"] = id;
-            OffMachine.BlankKept(acknowledgment);
-            OffProFile(OffMachine.Describe(setup)).Object("media")?.String("label").Should().Be(blank);
+            if (next == "acknowledge")
+            {
+                OffMachine.BlankKept(acknowledgment);
+            }
+            else
+            {
+                string blocked = Path.Join(RecoveryJournal.Root, id, "journal.json.tmp");
+                Directory.CreateDirectory(blocked);
+                try
+                {
+                    Action acknowledge = () => OffMachine.BlankKept(acknowledgment);
+                    acknowledge.Should().Throw<Exception>().Where(exception => exception is IOException || exception is UnauthorizedAccessException);
+                    RecoveryJournal.Keeps(id).Should().BeTrue("the old checkpoint stands after an unsuccessful retirement");
+                }
+                finally
+                {
+                    Directory.Delete(blocked);
+                }
+            }
+
+            if (next == "launch")
+            {
+                using DapTestClient client = new();
+                client.Request("initialize", []);
+                JsonObject launch = (JsonObject)(setup["configuration"]?.DeepClone() ?? throw new AssertFailedException("No configuration."));
+                launch["machineState"] = setup["machineState"]?.DeepClone();
+                launch["stopOnEntry"] = true;
+                client.Request("launch", launch);
+                client.Request("configurationDone", []);
+                client.Event("stopped");
+                OffProFile(client.Request("retro/devices", [])).Object("media")?.String("label").Should().Be(blank);
+            }
+            else
+            {
+                OffProFile(OffMachine.Describe(setup)).Object("media")?.String("label").Should().Be(blank);
+            }
+
+            RecoveryJournal.Keeps(id).Should().BeFalse("the replaced snapshot has been retired");
         }
         finally
         {
@@ -517,6 +558,14 @@ public sealed class LisaMediaTests
             IBlockDevice? mounted = drive.Image;
             int generation = drive.MountGeneration;
             WriteBlock(drive, 4, 0x5A);
+            File.Copy(savedImage, missing);
+            Action create = blank.CreateMissingProfileImage;
+            create.Should().Throw<IOException>().WithMessage("*already exists*");
+            File.ReadAllBytes(missing).Should().Equal(File.ReadAllBytes(savedImage));
+            drive.Image.Should().BeSameAs(mounted);
+            drive.MountGeneration.Should().Be(generation);
+            File.Delete(missing);
+
             blank.CreateMissingProfileImage();
             File.Exists(missing).Should().BeTrue("the launch's blank remained mounted");
             drive.Media?.Label.Should().Be(missing);
@@ -591,7 +640,9 @@ public sealed class LisaMediaTests
 
                 Action create = () => host.DeviceAction("profile", "createBlank", args, _ => throw new IOException("Write failed."));
                 create.Should().Throw<IOException>().WithMessage("*not attached*Write failed.");
-                host.DeviceStates().Single(device => device.Id == "profile").Media?.Label.Should().Be(image);
+                DeviceState restored = host.DeviceStates().Single(device => device.Id == "profile");
+                restored.Media?.Label.Should().Be(image);
+                restored.Media?.Changed.Should().BeTrue();
             }
 
             using MachineHost reopened = new(configuration, recoveryId: id);
@@ -602,6 +653,118 @@ public sealed class LisaMediaTests
         {
             Directory.Delete(roms, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  Desktop accepts its own successive saved changes, but not a blank attachment that would overwrite newer state.
+    /// </summary>
+    [TestMethod]
+    public void DesktopDoesNotReplaceNewerSavedMediaWithABlank()
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        DesktopUser user = DesktopUser.In(s_root);
+        MachineFile file = MachineFile.Create("Lisa", "lisa");
+        file.Options = new JsonObject { ["romDirectory"] = roms };
+        string path = Path.Join(roms, $"Lisa{MachineFile.Extension}");
+        file.Save(path);
+        try
+        {
+            using MachineSession session = new(user.Settings, user.Machines, open: path);
+            string first = Path.Join(roms, "first.image");
+            string second = Path.Join(roms, "second.image");
+            session.Device("profile", "createBlank", Args(first));
+            session.Device("profile", "createBlank", Args(second));
+            MachineFile latest = MachineFile.Read(path);
+            latest.State?.Object("media")?.Object("profile")?.String("path").Should().Be(Path.GetFileName(second));
+
+            JsonObject media = latest.State?.Object("media") ?? throw new AssertFailedException("No saved drives.");
+            media["profile"] = null;
+            latest.Save(path);
+            string newer = File.ReadAllText(path);
+            Action stale = () => session.Device("profile", "createBlank", Args(Path.Join(roms, "stale.image")));
+            stale.Should().Throw<IOException>().WithMessage("*newer saved machine state*");
+            session.Host.DeviceStates().Single(device => device.Id == "profile").Media?.Label.Should().Be(second);
+            session.Dispose();
+            File.ReadAllText(path).Should().Be(newer, "neither the failed action nor closing overwrites the newer state");
+
+            JsonObject Args(string image) => new()
+            {
+                ["path"] = image,
+                ["blank"] = "MB",
+                ["size"] = 1,
+                ["mountGeneration"] = session.Host.DeviceStates().Single(device => device.Id == "profile").Generation
+            };
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The attachment saved while the journal cannot be written wins at the next startup, including an Undo.
+    /// </summary>
+    /// <param name="undo">Whether to put the recovered medium back before the journal can be written again.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DesktopRecoversTheSavedAttachmentAfterAFailedJournalUpdate(bool undo)
+    {
+        string roms = LisaDebugTargetTests.RomFolder();
+        DesktopUser user = DesktopUser.In(s_root);
+        string image = Path.Join(roms, "previous.image");
+        string blank = Path.Join(roms, "blank.image");
+        string path = Path.Join(roms, $"Lisa{MachineFile.Extension}");
+        MachineFile file = MachineFile.Create("Lisa", "lisa");
+        file.Options = new JsonObject { ["romDirectory"] = roms, ["profile"] = image };
+        File.WriteAllBytes(image, ProFileImage.ToRawImage(new TaggedBlockDevice(32, ProFileImage.TagSize)));
+        file.Save(path);
+        try
+        {
+            ProFileDrive drive = Launch(roms, image);
+            WriteBlock(drive, 4, 0x5A);
+            RecoveryJournal journal = RecoveryJournal.Open(file.Id, []) ?? throw new AssertFailedException("The journal is taken.");
+            journal.Commit(MediaActions.Journal([drive], journal), close: true);
+            using (MachineSession session = new(user.Settings, user.Machines, open: path))
+            {
+                string blocked = Path.Join(RecoveryJournal.Root, file.Id, "journal.json.tmp");
+                Directory.CreateDirectory(blocked);
+                try
+                {
+                    JsonObject args = new()
+                    {
+                        ["path"] = blank,
+                        ["blank"] = "MB",
+                        ["size"] = 1,
+                        ["mountGeneration"] = Profile(session).Generation,
+                        ["discard"] = true
+                    };
+
+                    JsonObject result = session.Device("profile", "createBlank", args) ?? throw new AssertFailedException("No replacement.");
+                    Profile(session).Media?.Label.Should().Be(blank);
+                    session.TakeOutputNotes().Should().Contain(note => note.Contains("The recovery journal could not be written", StringComparison.Ordinal));
+                    if (undo)
+                    {
+                        session.Device("profile", "undo", new JsonObject { ["medium"] = result.String("undo") });
+                        Profile(session).Media?.Label.Should().Be(image);
+                    }
+                }
+                finally
+                {
+                    Directory.Delete(blocked);
+                }
+            }
+
+            using MachineSession reopened = new(user.Settings, user.Machines, open: path);
+            Profile(reopened).Media?.Label.Should().Be(undo ? image : blank);
+            Profile(reopened).Media?.Changed.Should().Be(undo);
+        }
+        finally
+        {
+            Directory.Delete(roms, recursive: true);
+        }
+
+        static DeviceState Profile(MachineSession session) => session.Host.DeviceStates().Single(device => device.Id == "profile");
     }
 
     private static JsonObject OffProFile(JsonObject body) =>

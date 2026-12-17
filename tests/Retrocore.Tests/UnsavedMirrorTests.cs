@@ -62,6 +62,7 @@ public sealed class UnsavedMirrorTests
         JsonObject mirror = Read(Path.Join(unsaved, UnsavedMirror.FileName));
         JsonObject disk = (JsonObject)(mirror["disks"]?[0] ?? throw new InvalidOperationException("No disk."));
         ((string?)disk["file"]).Should().Be("disk1 game.woz");
+        string snapshot = RecoveryJournal.SnapshotIdOf(disk);
         File.Exists(Path.Join(unsaved, "disk1 game.woz")).Should().BeTrue();
         (disk["source"]?["reference"]?.ToJsonString() ?? "").Should().Be("""{"path":"Disks/game.dsk"}""");
         UnsavedMirror.Mirror(path, Places).Should().Be("unchanged");
@@ -88,11 +89,15 @@ public sealed class UnsavedMirrorTests
         try
         {
             string here = Path.Join(other, "Disks", "game.dsk");
-            journal.Kept.Should().ContainSingle().Which["source"]?["path"]?.GetValue<string>().Should().Be(here);
+            JsonObject adopted = journal.Kept.Should().ContainSingle().Which;
+            adopted["source"]?["path"]?.GetValue<string>().Should().Be(here);
+            adopted.String("file").Should().NotBe(disk.String("file"));
+            RecoveryJournal.SnapshotIdOf(adopted).Should().Be(snapshot);
             Apple2FloppyDrive drive = Floppy(here);
             MediaActions.Recover([drive], journal).Should().BeEmpty();
             (drive.Media?.Changed ?? false).Should().BeTrue("the disk is still changed against its image");
             journal.Commit(MediaActions.Journal([drive], journal), close: true);
+            RecoveryJournal.SnapshotIdOf(journal.Named.Should().ContainSingle().Which).Should().Be(snapshot);
         }
         finally
         {

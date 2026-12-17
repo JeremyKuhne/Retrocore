@@ -90,9 +90,10 @@ disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it 
 **New Blank Image...** on the Lisa's ProFile or floppy row in **Drives** creates and inserts a blank image, whether the
 machine is on or off. If it is off, the image is in the drive on the next start. For the ProFile, pick 5 MB, 10 MB,
 16 MB, 32 MB or another whole-megabyte size up to 64 MB, then choose `.dc42` or `.image`. A launch's missing `profile`
-file is created at start, after saved and recovered media have been restored and before booting. The floppy drive makes a
-400K disk (and, as the 800K drive, an 800K one) as a `.dc42` or `.image`, both DiskCopy 4.2. A DiskCopy image can't
-hold a disk with nothing on it, so every sector is there, zeroed, for the Office System, the Workshop or MacWorks to
+file is created at start, after saved and recovered media have been restored and before booting, if the launch's blank
+is still mounted. If another file appears at the deferred path, startup reports a conflict rather than mounting it.
+The floppy drive makes a 400K disk (and, as the 800K drive, an 800K one) as a `.dc42` or `.image`, both DiskCopy 4.2.
+A DiskCopy image can't hold a disk with nothing on it, so every sector is there, zeroed, for the Office System, the Workshop or MacWorks to
 initialize. A file already there is never overwritten. Replacing a changed disk asks whether to save it or discard its
 changes. In VS Code, Undo is only available while the machine has an active session. The picker starts in the machine
 file's `Disks` folder. For a quick start it uses the default data folder's `Disks`; for a VS Code workspace launch

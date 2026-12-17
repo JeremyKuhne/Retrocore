@@ -800,7 +800,7 @@ internal sealed class MachineSession : DisposableBase
         if (action == "createBlank" && !Host.Running && _start is { } start)
         {
             if (start.NotWritten() is { } why) { throw new IOException(why); }
-            answer = Host.DeviceAction(id, action, args ?? [], captured => start.Keep(captured, Places.Folders));
+            answer = Host.DeviceAction(id, action, args ?? [], captured => start.Keep(captured, Places.Folders, requireSameState: true));
             if (answer?.String("outcome") != "changed") { Mirror(start.Path); }
         }
         else
@@ -837,7 +837,7 @@ internal sealed class MachineSession : DisposableBase
         if (_start is not { } start) { return; }
         try
         {
-            start.Keep(Host.Capture(), Places.Folders);
+            start.Keep(Host.Capture(), Places.Folders, requireSameState: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -894,6 +894,12 @@ internal sealed class MachineSession : DisposableBase
         JsonObject? kept = configuration["machineState"] as JsonObject;
         foreach (string key in (string[])["machineState", "recoveryId", "machineFile"]) { configuration.Remove(key); }
         saved ??= (JsonObject?)kept?.DeepClone();
+        if (saved is not null && RecoveryJournal.BlankReplacements(kept) is { } replacements)
+        {
+            saved = (JsonObject)saved.DeepClone();
+            saved[RecoveryJournal.BlankReplacementsKey] = replacements.DeepClone();
+        }
+
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
         MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path);

@@ -210,7 +210,7 @@ internal static partial class MediaActions
         // The drives a kept disk went back in: a second kept for the same drive, as when one could not go back before
         // and another changed there since, stays in the journal rather than replace the first.
         HashSet<string> filled = [];
-        foreach (JsonObject disk in journal.Kept)
+        foreach (JsonObject disk in journal.Named)
         {
             string label = "a disk or tape";
             try

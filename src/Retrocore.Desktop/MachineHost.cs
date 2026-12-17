@@ -136,6 +136,16 @@ internal sealed class MachineHost : DisposableBase
 
         try
         {
+            if (RecoveryJournal.BlankReplacements(saved) is { } replacements)
+            {
+                if (_journal is not { } journal)
+                {
+                    throw new IOException("The recovery journal is unavailable to retire media replaced by a blank image.");
+                }
+
+                journal.RetireBlankReplacements(replacements, saved);
+            }
+
             // The journal's kept disks take the drives of their gone images; any other start file that is gone, such as
             // a cartridge moved since the machine was started with it, is left out, so the machine is still built.
             launch = _journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems);
@@ -974,17 +984,25 @@ internal sealed class MachineHost : DisposableBase
 
                 IMediumSlot? slot = device as IMediumSlot;
                 IMedium? previous = slot?.Medium;
+                bool dirty = previous?.IsDirty == true;
                 MediaState? state = device.Media;
                 _target.DeviceAction(device, what, with);
                 try
                 {
-                    keepBlank(MachineConfiguration.Capture(_target));
+                    JsonObject captured = MachineConfiguration.Capture(_target);
+                    if (dirty && previous is not null && MediaActions.Source(previous) is { } source)
+                    {
+                        _journal?.NoteBlankReplacement(captured, id, source.Id);
+                    }
+
+                    keepBlank(captured);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     if (previous is not null && state is { } media)
                     {
                         slot?.Mount(previous, media.Label, media.Format);
+                        if (dirty && !previous.IsDirty) { previous.MarkChanged(); }
                     }
                     else
                     {

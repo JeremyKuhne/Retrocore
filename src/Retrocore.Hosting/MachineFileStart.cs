@@ -172,6 +172,7 @@ internal sealed record MachineFileStart(
 
     // The length and time of each library image the launch put in, by its full path, as last seen.
     private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
+    private JsonObject? _expectedState = File.State;
 
     /// <summary>
     ///  Gets whether an image in a library the machine was launched with was written since the file last kept its
@@ -238,13 +239,26 @@ internal sealed record MachineFileStart(
                 $"{Path} has changed since the machine was launched from it, to another machine or a newer format, so the machine's changes are not kept in it.");
         }
 
-        if (requireSameState && !JsonNode.DeepEquals(now.State, File.State))
+        if (requireSameState && !JsonNode.DeepEquals(now.State, _expectedState))
         {
             throw new IOException($"{Path} has newer saved machine state. Refresh the drive and try again.");
         }
 
+        // A failed journal update may leave the old snapshot named after later saves. Keep its receipt with the state.
+        if (RecoveryJournal.BlankReplacements(now.State) is { } previous)
+        {
+            JsonObject replacements = (JsonObject)previous.DeepClone();
+            foreach ((string drive, JsonNode? snapshot) in RecoveryJournal.BlankReplacements(captured) ?? [])
+            {
+                replacements[drive] = snapshot?.DeepClone();
+            }
+
+            captured[RecoveryJournal.BlankReplacementsKey] = replacements;
+        }
+
         now.TakeState(captured, folders, WorkspaceFolder, References);
         bool written = now.Save(Path);
+        _expectedState = now.State;
         SeeLibraryImages();
         return written;
     }

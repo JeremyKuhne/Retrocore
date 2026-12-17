@@ -498,7 +498,7 @@ MrtClearCursorBits: CursorBits_ L, :MemoryRefreshTask;
 MrtTimerOn: R37_ L, :MrtFetchEia;                  Interval timer mode 1 or 3 (3.1, SIT).
 MrtTimerOff: R37_ L, :MrtSecondRefresh;            Mode 0 or 2: off.
 MrtSecondRefresh: T_ 2, :MrtRefresh2;
-MrtTimerInterrupt: MAR_ 422, :MrtStopTimer;        Fetch ITQUAN and ITBITS (422B, 423B).
+MrtTimerInterrupt: MAR_ 422, :MrtStopTimer;        Store ITQUAN (422B), fetch ITBITS (423B).
 MrtCursorRow: L_ T_ CursorRow, :MrtCheckBelow;     Negative above the cursor.
 MrtCursorOff: CursorBits_ L, TASK, :MrtClearCursorBits; No cursor bits.
 MrtFetchCursorWord: MAR_ 430+T+1, :MrtInCursor;    Fetch CURMAP (431B) + CursorRow.
@@ -528,13 +528,13 @@ MrtClockWrapped: SINK_ R0, TASK, SH=0, :MrtAfterClock;
 MrtAfterClock: SINK_ R0, :MrtThirdRefresh;
 MrtRefresh3: MAR_ R37XORT, :MrtCheckCursorX;       A third refresh cycle.
 MrtCheckCursorX: L_ CursorXComplement, BLOCK, :MrtFourthRefresh; MRT blocks until its next wakeup.
-MrtFourthRefresh: T_ 2ORT, SH=0, :MrtRefresh4;     SH=0: x is -1, the cursor is off (4.4).
+MrtFourthRefresh: T_ 2ORT, SH=0, :MrtRefresh4;     SH=0: x is -1 or the rows are done (4.4).
 MrtRefresh4: MAR_ R37XORT, :MrtCursorRow;          A fourth refresh cycle.
 MrtFetchEia: MAR_ 177701, :MrtTimerMode;           Fetch EIALOC.
 MrtTimerMode: L_ 2ANDT, :MrtTimerClock;            R37[14] tells mode 3 from mode 1.
 MrtTimerClock: L_ T_ 7774.T, SH=0, :MrtSaveR37;    TIMEMASK 7774B: the clock bits.
-MrtSaveR37: R21_ L, :MrtMode3;                     R37 with its mode cleared, for MrtStopTimer.
-MrtSaveItquan: R11_ L, :MrtSecondRefresh;          ITQUAN's value: EIA state (1) or R37 (3).
+MrtSaveR37: R21_ L, :MrtMode3;                     R21, a temporary: the clock bits alone.
+MrtSaveItquan: R11_ L, :MrtSecondRefresh;          ITQUAN: EIA state (1) or the clock bits (3).
 MrtFetchIttime: MAR_ 526-1, :MrtSaveEia;           Fetch ITTIME (525B).
 MrtSaveEia: R25_ L, :MrtCompareIttime;
 MrtCompareIttime: L_ MD-T, :MrtEiaState;           Zero when the clock reaches ITTIME.

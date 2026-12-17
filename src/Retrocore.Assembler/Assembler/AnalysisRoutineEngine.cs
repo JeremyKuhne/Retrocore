@@ -231,6 +231,7 @@ internal sealed class AnalysisRoutineEngine
         string? incomplete = null;
         ushort incompleteAt = 0;
         bool changesCallerStack = false;
+        bool unboundedStackEffect = false;
         bool breaks = false;
         int steps = 0;
         HashSet<ushort>? indexedWriteTargets = null;
@@ -252,7 +253,7 @@ internal sealed class AnalysisRoutineEngine
             {
                 if (needsMode)
                 {
-                    Stop("an instruction's size depends on unavailable CPU mode", pc, stack: true);
+                    Stop("an instruction's size depends on unavailable CPU mode", pc, unboundedStack: true);
                 }
                 else
                 {
@@ -277,6 +278,7 @@ internal sealed class AnalysisRoutineEngine
         bool mayChangeCode = IsM6800Family(_set) && incomplete is not null && HasWritableDefinedBytes();
         return Summarize(exit, incomplete, incompleteAt, changesCallerStack) with
         {
+            UnboundedStackEffect = unboundedStackEffect,
             Breaks = breaks,
             Conditions = outcomes,
             Visited = new HashSet<ushort>(states.Keys),
@@ -290,27 +292,27 @@ internal sealed class AnalysisRoutineEngine
             InstructionEffects effects = instruction.Effects;
             if (!effects.IsKnown)
             {
-                Stop("its instruction effects are unavailable", pc, stack: effects.DependsOnPostbyte || flow == DisassemblyFlow.Repeat);
+                Stop("its instruction effects are unavailable", pc, unboundedStack: effects.DependsOnPostbyte || flow == DisassemblyFlow.Repeat);
                 return;
             }
 
             if (effects.BytesPushed(state: default) is null || effects.BytesPulled(state: default) is null)
             {
                 breaks |= flow == DisassemblyFlow.Break;
-                Stop("its stack count depends on unavailable CPU mode or operand information", pc, stack: true);
+                Stop("its stack count depends on unavailable CPU mode or operand information", pc, unboundedStack: true);
                 return;
             }
 
             if (!HasFlatAddressModel || instruction.Form.IsBankQualified)
             {
-                Stop("it uses addressing outside the flat 16-bit routine model", pc, stack: true);
+                Stop("it uses addressing outside the flat 16-bit routine model", pc, unboundedStack: true);
                 return;
             }
 
             if (flow == DisassemblyFlow.Repeat)
             {
                 // Even a read-only repeat leaves an unexamined continuation that may write the stack.
-                Stop("it repeats with no known iteration count", pc, stack: true);
+                Stop("it repeats with no known iteration count", pc, unboundedStack: true);
                 return;
             }
 
@@ -433,10 +435,15 @@ internal sealed class AnalysisRoutineEngine
             ushort? target = (ushort?)instruction.DirectTarget;
             if (target is { } observed) { CallObserver?.Invoke(pc, observed, state); }
             AnalysisRoutineSummary? callee = target is { } address ? _callee(address) : null;
-            // A callee can reach below both return addresses, even if this routine did not push anything.
+            // An unbounded effect can reach beyond even a frameless wrapper.
             if (callee is { ChangesCallerStack: true })
             {
-                Stop($"it calls ${target:X4}, which changes the stack under its return address", pc, stack: true);
+                Stop(
+                    $"it calls ${target:X4}, which changes the stack under its return address",
+                    pc,
+                    stack: state.StackLost || HasFrames(state),
+                    unboundedStack: callee.UnboundedStackEffect);
+
                 return;
             }
 
@@ -482,9 +489,10 @@ internal sealed class AnalysisRoutineEngine
         }
 
         // Anything about the stack the analysis cannot follow is a stack the callers cannot trust.
-        void Stop(string reason, ushort at, bool stack = false)
+        void Stop(string reason, ushort at, bool stack = false, bool unboundedStack = false)
         {
-            changesCallerStack |= stack;
+            unboundedStackEffect |= unboundedStack;
+            changesCallerStack |= stack || unboundedStack;
             if (incomplete is null)
             {
                 incomplete = reason;
@@ -506,7 +514,12 @@ internal sealed class AnalysisRoutineEngine
             {
                 if (tail.ChangesCallerStack)
                 {
-                    Stop($"it goes on into ${target:X4}, which changes the stack under its return address", from, stack: true);
+                    Stop(
+                        $"it goes on into ${target:X4}, which changes the stack under its return address",
+                        from,
+                        stack: true,
+                        unboundedStack: tail.UnboundedStackEffect);
+
                     return;
                 }
 

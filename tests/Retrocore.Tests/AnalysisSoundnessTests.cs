@@ -284,7 +284,7 @@ public class AnalysisSoundnessTests
     [DataRow("repeat", false)]
     [DataRow("repeat", true)]
     [DataRow("mode", true)]
-    [DataRow("plain", true)]
+    [DataRow("plain", false)]
     public void AnUnexaminedContinuationDoesNotPreserveTheCallersStack(string prefixKind, bool wrapper)
     {
         IsaDescription description = AccessRoutineIsa(

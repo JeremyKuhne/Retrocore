@@ -434,3 +434,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   it stores all ones in MECR (177026B), then a count in R21 dispatches through BUS to save SAD, PC, CBA, DWA, KNMAR
   and DCBR in 621B down to 614B, and NWW[15] interrupts the emulator. Those registers take 5.5's names: SAD (R5),
   PC (R6), KNMAR (R33) and DCBR (R34).
+- **Phase 2c-2e, the disk sector task** (2026-12-17): `AltoIIRom0.mu` documents KSEC (`Ksec...` labels) from
+  sections 6.0 and 6.1. Each sector wakeup first ends the previous sector's command (status into DCB+1, DCB+6 or
+  DCB+7's interrupts, KBLK advanced to the link), then interrupts through KBLK+3, stores the status in KBLK+1, and
+  takes the next command: it checks the 110B seal, folds C[15] into A[14], rejects a sector of 14B or more by the
+  carry of A+40000B, compares cylinder and drive with KBLK+2 under mask 7772B, seeks with STROBE when they differ,
+  and clears WDINHIB (KCOM 44000B) when the sector arrives. Any error restarts the task at DiskSectorTask, which
+  stores -1 in KBLK+2 and 0 in KBLK. The KSTAT<- values the task loads are left uninterpreted. The word task follows.

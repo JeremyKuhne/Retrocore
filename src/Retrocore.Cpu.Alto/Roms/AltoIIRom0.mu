@@ -262,8 +262,11 @@ DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT firs
 DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
 DvtEvenFieldCursorCount: L_ 177700-T, TASK, :DvtStoreCursorCount;
 ;
-; Task 4, KSEC, the disk sector task (6).
-DiskSectorTask: MAR_ 523, :A1574;
+; Task 4, KSEC, the disk sector task (6). At each sector it ends the command the last sector ran, storing the
+; status and interrupting through DCB+6 or DCB+7, advances KBLK, interrupts through KBLK+3 and stores the status in
+; KBLK+1, then checks the next command's seal, sector and drive, seeks if the cylinder differs, and lets the word
+; task run when the sector comes round (6.1). An error abandons the chain: KBLK 0, KBLK+2 -1.
+DiskSectorTask: MAR_ 523, :KsecClearLatches;          Reset, and after an error: KBLK+2.
 DvtClearCursorBits: CursorBits_ L, :DvtClearSlc; No cursor bits for the field's first lines.
 DvtClearSlc: SLC_ L, :DvtReadInterruptMask;        SLC 0: DHT starts by following that link.
 ;
@@ -1155,85 +1158,85 @@ A1542: R7_ L, L_ 0+1, SH=0, :A1543;
 A1543: SINK_ R3, BUS, :A1522;
 A1544: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1545;
 A1545: R36_ L, :A1463;
-A1546: T_ 2, :A1615;
-A1547: L_ 177777, CLRSTAT, :A1642;
-A1550: T_ 10, :A1621;
-A1551: L_ 177777, :A1642;
-A1552: KSTAT_ 7, :A1661;
-A1553: KNMAR_ L, :A1626;
-A1554: R32_ L, :A1633;
-A1555: KSTAT_ 7, :A1562;
-A1556: MD_ KNMAR, :A1636;
-A1557: SINK_ R0, NFER, :A1562;
-A1560: SINK_ R0, CLRSTAT, :A1664;
-A1561: T_ KNMAR, NFER, :A1640;
-A1562: SINK_ R0, BLOCK, :A1570;
-A1563: R32_ L, XFRDAT, :A1641;
-A1564: KSTAT_ 4, :A1562;
-A1565: L_ 170000ANDT, :A1642;
-A1566: KSTAT_ 177774, :A1576;
-A1567: KCOMM_ 44000, :A1643;
-A1570: SINK_ R0, TASK, :A1663;
-A1571: SINK_ R0, TASK, :A1566;
-A1572: L_ 2XORT, TASK, :A1552;
-A1573: L_ T, SINK_ R0, TASK, :A1552;
-A1574: SINK_ R0, CLRSTAT, :A1575;
-A1575: L_ 177777+1, MD_ 177777, :A1601;
-A1576: MAR_ 521, :A1577;
-A1577: SINK_ R0, :A1600;
-A1600: L_ MD, :A1601;
-A1601: DCBR_ L, TASK, :A1602;
-A1602: KCOMM_ 66000, :A1603;
-A1603: MAR_ 524, :A1604;
-A1604: T_ NWW, :A1605;
-A1605: L_ MDORT, :A1606;
-A1606: MAR_ 521+1, :A1607;
-A1607: NWW_ L, TASK, :A1610;
-A1610: MD_ KSTAT, :A1611;
-A1611: MAR_ 521, :A1612;
-A1612: KSTAT_ 5, :A1613;
-A1613: L_ DCBR, TASK, BUS=0, :A1614;
-A1614: MD_ DCBR, :A1546;
-A1615: MAR_ DCBR+T, :A1616;
-A1616: T_ 44000, :A1617;
-A1617: L_ MDXORT, TASK, STROBON, :A1620;
-A1620: R31_ L, :A1550;
-A1621: MAR_ DCBR+T+1, :A1622;
-A1622: T_ R31, :A1623;
-A1623: L_ 1ANDT, :A1624;
-A1624: L_ 177400ANDT, SH=0, :A1625;
-A1625: T_ MD, SH=0, :A1572;
-A1626: MAR_ 523, :A1627;
-A1627: T_ 40000, :A1630;
-A1630: L_ KNMAR+T, KDATA_ T_ KNMAR, :A1631;
-A1631: KADR_ R31, ALUCY, :A1632;
-A1632: L_ MDXORT, TASK, :A1554;
-A1633: MAR_ 523, :A1634;
-A1634: T_ 7772, SWRNRDY, :A1635;
-A1635: L_ R32ANDT, :A1556;
-A1636: SINK_ R0, TASK, SH=0, :A1637;
-A1637: SINK_ R0, :A1560;
-A1640: L_ KSTATXORT, :A1562;
-A1641: T_ R32, :A1564;
-A1642: SINK_ R0, BLOCK, SH=0, :A1571;
-A1643: T_ 277, :A1650;
-A1644: T_ 7, :A1654;
-A1645: T_ 6, :A1654;
-A1646: SINK_ R0, :DiskSectorTask;
-A1647: MAR_ DCBR, :A1577;
-A1650: L_ KSTATANDT, :A1651;
-A1651: MAR_ DCBR+1, :A1652;
-A1652: R31_ L, TASK, SH=0, :A1653;
-A1653: MD_ KSTAT, :A1644;
-A1654: MAR_ DCBR+T, :A1655;
-A1655: T_ NWW, :A1656;
-A1656: L_ MDORT, :A1657;
-A1657: SINK_ R31, TASK, BUS=0, :A1660;
-A1660: NWW_ L, :A1646;
-A1661: SINK_ R0, BLOCK, :A1662;
-A1662: SINK_ R0, TASK, :A1646;
-A1663: SINK_ R0, :A1643;
-A1664: L_ 177777, STROBE, :A1563;
+KsecCommand: T_ 2, :KsecFetchCommand;
+KsecIdle: L_ 177777, CLRSTAT, :KsecSleep;          No command: wait a sector.
+KsecFetchAddress: T_ 10, :KsecAddressDiskAddress;
+KsecStrobeOn: L_ 177777, :KsecSleep;               A seek strobe is still on: wait a sector.
+KsecBadSeal: KSTAT_ 7, :KsecAbandon;               Not a disk command.
+KsecValidCommand: KNMAR_ L, :KsecFetchCurrentAddress; KNMAR holds the disk address.
+KsecSaveDifference: R32_ L, :KsecAddressCurrent;
+KsecIllegalSector: KSTAT_ 7, :KsecWaitSector;      Completes with an error next sector.
+KsecStoreAddress: MD_ KNMAR, :KsecSameCylinder;    KBLK+2 gets the new address (6.1).
+KsecNotReady: SINK_ R0, NFER, :KsecWaitSector;     NFER: no fatal error waits a sector.
+KsecSeek: SINK_ R0, CLRSTAT, :KsecStrobe;
+KsecCheckSector: T_ KNMAR, NFER, :KsecCompareSector; NFER picks KsecSaveSector.
+KsecWaitSector: SINK_ R0, BLOCK, :KsecWaitSectorTask; Complete the command at the next sector.
+KsecSaveSector: R32_ L, XFRDAT, :KsecReadSector;   XFRDAT picks KsecTransfer.
+KsecNoTransfer: KSTAT_ 4, :KsecWaitSector;         C[14]: no transfer.
+KsecTransfer: L_ 170000ANDT, :KsecSleep;           Zero at the command's sector.
+KsecRetry: KSTAT_ 177774, :KsecFetchKblk;          Not yet: try again next sector.
+KsecStartWords: KCOMM_ 44000, :KsecComplete;       WDINHIB off: the word task runs (6.1).
+KsecWaitSectorTask: SINK_ R0, TASK, :KsecResume;
+KsecSleepTask: SINK_ R0, TASK, :KsecRetry;
+KsecOtherDrive: L_ 2XORT, TASK, :KsecBadSeal;      A[14] XOR C[15]: the drive (6.0).
+KsecSameDrive: L_ T, SINK_ R0, TASK, :KsecBadSeal;
+KsecClearLatches: SINK_ R0, CLRSTAT, :KsecForgetAddress;
+KsecForgetAddress: L_ 177777+1, MD_ 177777, :KsecSetDcbr; KBLK+2 = -1, so the next command seeks; DCBR 0.
+KsecFetchKblk: MAR_ 521, :KsecWaitKblk;            Each idle sector starts here.
+KsecWaitKblk: SINK_ R0, :KsecReadKblk;
+KsecReadKblk: L_ MD, :KsecSetDcbr;
+KsecSetDcbr: DCBR_ L, TASK, :KsecSetKcom;          DCBR: the first command block, or 0.
+KsecSetKcom: KCOMM_ 66000, :KsecFetchSectorMask;   XFEROFF, WDINHIB, WFFO, SENDADR (6.1).
+KsecFetchSectorMask: MAR_ 524, :KsecReadNww;       KBLK+3, the sector interrupt mask.
+KsecReadNww: T_ NWW, :KsecMergeSectorMask;
+KsecMergeSectorMask: L_ MDORT, :KsecAddressStatus;
+KsecAddressStatus: MAR_ 521+1, :KsecSectorInterrupt; KBLK+1.
+KsecSectorInterrupt: NWW_ L, TASK, :KsecStoreSectorStatus;
+KsecStoreSectorStatus: MD_ KSTAT, :KsecAddressKblk; The status at the sector's start.
+KsecAddressKblk: MAR_ 521, :KsecPresetStatus;
+KsecPresetStatus: KSTAT_ 5, :KsecCheckCommand;
+KsecCheckCommand: L_ DCBR, TASK, BUS=0, :KsecStoreKblk; BUS=0 picks KsecIdle when DCBR is 0.
+KsecStoreKblk: MD_ DCBR, :KsecCommand;             KBLK gets DCBR.
+KsecFetchCommand: MAR_ DCBR+T, :KsecSeal;          DCB+2, the command.
+KsecSeal: T_ 44000, :KsecCheckSeal;                C[0-7]'s seal, 110B (6.0).
+KsecCheckSeal: L_ MDXORT, TASK, STROBON, :KsecSaveCommand; STROBON picks KsecStrobeOn.
+KsecSaveCommand: R31_ L, :KsecFetchAddress;        R31: the command, its seal 0 if valid.
+KsecAddressDiskAddress: MAR_ DCBR+T+1, :KsecReadCommand; DCB+11B, the disk address.
+KsecReadCommand: T_ R31, :KsecDriveBit;
+KsecDriveBit: L_ 1ANDT, :KsecCheckSealByte;        C[15].
+KsecCheckSealByte: L_ 177400ANDT, SH=0, :KsecReadDiskAddress; SH=0 picks KsecSameDrive when C[15] is 0.
+KsecReadDiskAddress: T_ MD, SH=0, :KsecOtherDrive; A; SH=0 picks KsecValidCommand for a good seal.
+KsecFetchCurrentAddress: MAR_ 523, :KsecSectorLimit; KBLK+2.
+KsecSectorLimit: T_ 40000, :KsecLoadAddress;
+KsecLoadAddress: L_ KNMAR+T, KDATA_ T_ KNMAR, :KsecLoadKadr; Carries if A[0-3] is 14B or more.
+KsecLoadKadr: KADR_ R31, ALUCY, :KsecCompareAddress; ALUCY picks KsecIllegalSector.
+KsecCompareAddress: L_ MDXORT, TASK, :KsecSaveDifference; KBLK+2 XOR the new address.
+KsecAddressCurrent: MAR_ 523, :KsecCylinderMask;
+KsecCylinderMask: T_ 7772, SWRNRDY, :KsecCompareCylinder; Cylinder and disk; SWRNRDY picks KsecNotReady.
+KsecCompareCylinder: L_ R32ANDT, :KsecStoreAddress;
+KsecSameCylinder: SINK_ R0, TASK, SH=0, :KsecAfterCompare; SH=0 picks KsecCheckSector when no seek is needed.
+KsecAfterCompare: SINK_ R0, :KsecSeek;
+KsecCompareSector: L_ KSTATXORT, :KsecWaitSector;  KSTAT XOR A: [0-3] 0 at the sector.
+KsecReadSector: T_ R32, :KsecNoTransfer;
+KsecSleep: SINK_ R0, BLOCK, SH=0, :KsecSleepTask;  SH=0 picks KsecStartWords.
+KsecComplete: T_ 277, :KsecErrorBits;              A command's end: the status's error bits.
+KsecErrorMask: T_ 7, :KsecFetchMask;               DCB+7: error interrupts (6.0).
+KsecGoodMask: T_ 6, :KsecFetchMask;                DCB+6: no-error interrupts.
+KsecRestart: SINK_ R0, :DiskSectorTask;            An error abandons the chain (6.1).
+KsecNextCommand: MAR_ DCBR, :KsecWaitKblk;         Fetch the link.
+KsecErrorBits: L_ KSTATANDT, :KsecAddressDcbStatus;
+KsecAddressDcbStatus: MAR_ DCBR+1, :KsecSaveErrors; DCB+1.
+KsecSaveErrors: R31_ L, TASK, SH=0, :KsecStoreDcbStatus; SH=0 picks KsecGoodMask.
+KsecStoreDcbStatus: MD_ KSTAT, :KsecErrorMask;
+KsecFetchMask: MAR_ DCBR+T, :KsecReadNwwForMask;
+KsecReadNwwForMask: T_ NWW, :KsecMergeMask;
+KsecMergeMask: L_ MDORT, :KsecCheckErrors;
+KsecCheckErrors: SINK_ R31, TASK, BUS=0, :KsecCompletionInterrupt; BUS=0 picks KsecNextCommand.
+KsecCompletionInterrupt: NWW_ L, :KsecRestart;
+KsecAbandon: SINK_ R0, BLOCK, :KsecAbandonTask;
+KsecAbandonTask: SINK_ R0, TASK, :KsecRestart;     The next sector restarts at DiskSectorTask.
+KsecResume: SINK_ R0, :KsecComplete;
+KsecStrobe: L_ 177777, STROBE, :KsecSaveSector;    Start the seek (6.1).
 A1665: KNMAR_ L, :A1702;
 A1666: R32_ L, :A1745;
 A1667: R32_ L, :A1757;

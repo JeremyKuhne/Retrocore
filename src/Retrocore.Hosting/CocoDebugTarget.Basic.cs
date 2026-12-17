@@ -60,6 +60,9 @@ internal sealed partial class CocoDebugTarget
     private ushort _unhookedError;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic => Coco3
         ? BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion)
         : BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion);

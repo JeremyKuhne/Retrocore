@@ -466,6 +466,14 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override IReadOnlyList<IAddressSpace> AddressSpaces => _host.AddressSpaces;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's languages, as its host gives them: each hosted by the machine's CPU, not this Z80.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<ILanguageRuntime> Runtimes => _host.Runtimes;
+
+    /// <inheritdoc/>
     public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>

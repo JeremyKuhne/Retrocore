@@ -45,6 +45,9 @@ internal sealed partial class KayproDebugTarget
     private byte[] _gone = [];
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic => BasicDialect.Mbasic;
 
     /// <inheritdoc/>

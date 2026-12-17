@@ -28,6 +28,9 @@ internal sealed partial class C64DebugTarget
     private string? _basicSdk;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Commodore BASIC 2, whose tokens are the PET's BASIC 2's and whose page zero is the VIC-20's but for USR's

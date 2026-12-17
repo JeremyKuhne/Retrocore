@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Basic;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -34,6 +33,12 @@ internal interface IDebugTarget : IDebugProcessor
     ///  memory map, such as the IIe's auxiliary RAM or the SoftCard Z80's memory, which is that processor's own.
     /// </summary>
     IReadOnlyList<IAddressSpace> AddressSpaces { get; }
+
+    /// <summary>
+    ///  Gets the languages the machine can host, such as its BASIC, each saying whether it is in memory now; none on
+    ///  a machine whose languages the debugger does not know.
+    /// </summary>
+    IReadOnlyList<ILanguageRuntime> Runtimes { get; }
 
     /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
@@ -173,172 +178,6 @@ internal interface IDebugTarget : IDebugProcessor
     int MaximumKey { get; }
 
     /// <summary>
-    ///  Reads a byte of BASIC's memory: what the CPU reads, except on a machine whose BASIC lives in RAM a ROM can be
-    ///  banked over, as the Kaypro's does.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>The byte.</returns>
-    byte BasicPeek(ushort address);
-
-    /// <summary>
-    ///  Writes a byte of BASIC's memory, as <see cref="BasicPeek"/> reads it.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <param name="value">The byte.</param>
-    void BasicPoke(ushort address, byte value);
-
-    /// <summary>
-    ///  Gets the machine's BASIC, or null when it has none the debugger knows.
-    /// </summary>
-    BasicDialect? Basic { get; }
-
-    /// <summary>
-    ///  Gets whether the debugger has the source of the BASIC this machine runs, or will load from its disk, which a
-    ///  basic launch needs to find BASIC's prompt.
-    /// </summary>
-    bool HasBasicSource { get; }
-
-    /// <summary>
-    ///  Gets how long, in the machine's time, a basic launch waits for BASIC's prompt after power-on.
-    /// </summary>
-    double BasicBootSeconds { get; }
-
-    /// <summary>
-    ///  Gets whether a basic launch presses RETURN once a second on the way to BASIC's prompt, as the Model I's
-    ///  MEMORY SIZE? needs.
-    /// </summary>
-    bool PressesReturnForPrompt { get; }
-
-    /// <summary>
-    ///  Gets the BASIC ROM's statement dispatch and command loop, or null when the SDK's source of the running ROM
-    ///  was not assembled.
-    /// </summary>
-    BasicRom? BasicRom { get; }
-
-    /// <summary>
-    ///  Gets whether BASIC's code is in memory now, so <see cref="BasicRom"/>'s addresses are BASIC's: always, but on a
-    ///  machine whose BASIC is a paged ROM, as the BBC Micro's is, only while it is paged in, and on one whose ROM runs
-    ///  other programs, as the Model 100's does, only while BASIC is the program running.
-    /// </summary>
-    bool BasicPagedIn { get; }
-
-    /// <summary>
-    ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
-    ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Hosting.BasicRom.Gone"/>'s
-    ///  statement, or <see cref="Hosting.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
-    ///  the CPU's view of memory, which may have a ROM banked over it, or where no loaded source covers it.
-    /// </summary>
-    bool BasicRomInMemory { get; }
-
-    /// <summary>
-    ///  Gets whether BASIC is in direct mode, running no line of the program, as its dialect reads it, or with no BASIC.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   A target whose BASIC runs a line that its dialect cannot see in memory alone says so here, as Level I's
-    ///   READ, which keeps its line on the stack while it stores a DATA item.
-    ///  </para>
-    /// </remarks>
-    bool BasicInDirectMode { get; }
-
-    /// <summary>
-    ///  Gets what to do when BASIC is not in direct mode and the debugger cannot bring it there, for a target where
-    ///  that can mean more than a program running; null for the session's own message. A target that gives one is
-    ///  refused at once while <see cref="BasicPagedIn"/> is false.
-    /// </summary>
-    string? BasicAwayMessage { get; }
-
-    /// <summary>
-    ///  Gets the number of the BASIC line running, or last run.
-    /// </summary>
-    int BasicCurrentLine { get; }
-
-    /// <summary>
-    ///  Gets the statement that starts at an instruction: its line's number and the address of its first byte.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   The Microsoft BASICs start every statement at <see cref="Hosting.BasicRom.Gone"/>. A BASIC that starts them in
-    ///   more than one place, or only sometimes at one, says so here, as AppleSoft does under ProDOS's BASIC.SYSTEM,
-    ///   which enters each statement past <c>GONE</c>.
-    ///  </para>
-    /// </remarks>
-    /// <param name="pc">The instruction's address.</param>
-    /// <returns>The statement, or null when none starts there.</returns>
-    (int Line, int Address)? BasicStatementStart(ushort pc);
-
-    /// <summary>
-    ///  Gets the GOSUBs in progress, most recent first: the line each was in and the address before the place it
-    ///  returns to; null when they are read from the CPU's stack by their tokens, as the Microsoft BASICs keep them.
-    /// </summary>
-    IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs { get; }
-
-    /// <summary>
-    ///  Gets the calls in progress, most recent first, for a BASIC with more kinds than GOSUB, as BBC BASIC's PROCs
-    ///  and FNs: the line each was made from, the address before the place it returns to, and its kind; null to take
-    ///  <see cref="BasicGosubs"/>, each a GOSUB.
-    /// </summary>
-    IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls { get; }
-
-    /// <summary>
-    ///  Gets the text pointer at the start of a statement, at <see cref="Hosting.BasicRom.Gone"/>: the colon or line
-    ///  start before the statement.
-    /// </summary>
-    int BasicTextPointer { get; }
-
-    /// <summary>
-    ///  Gets the address of BASIC's most recent stack entry, a FOR or GOSUB, as saved when the statement began.
-    /// </summary>
-    int BasicStack { get; }
-
-    /// <summary>
-    ///  Gets the address of BASIC's most recent stack entry from the stack pointer, which is right at
-    ///  <see cref="Hosting.BasicRom.Gone"/> even where the saved one is stale, as AppleSoft's is after a GOSUB.
-    /// </summary>
-    int BasicLiveStack { get; }
-
-    /// <summary>
-    ///  Gets the size of a FOR entry on BASIC's stack.
-    /// </summary>
-    int BasicForSize { get; }
-
-    /// <summary>
-    ///  Gets the size of a GOSUB entry on BASIC's stack, with anything left under it.
-    /// </summary>
-    int BasicGosubSize { get; }
-
-    /// <summary>
-    ///  Describes the error being reported, at <see cref="Hosting.BasicRom.Error"/>.
-    /// </summary>
-    /// <returns>The error's code as BASIC gives it, its message, and whether an error handler will take it.</returns>
-    (int Code, string Message, bool Handled) BasicError();
-
-    /// <summary>
-    ///  Moves BASIC to another statement, at <see cref="Hosting.BasicRom.Gone"/>: sets the current line and the text
-    ///  pointer the statement fetch continues from. A statement start past <c>GONE</c> moves back to it.
-    /// </summary>
-    /// <param name="line">The line number.</param>
-    /// <param name="textPointer">The address before the statement's first byte.</param>
-    void SetBasicStatement(int line, int textPointer);
-
-    /// <summary>
-    ///  Tests whether an address is one a BASIC step into machine code steps over now: the machine's ROM, a
-    ///  cartridge's included, rather than RAM, and on some targets more, each saying which: the BBC Micro's I/O pages,
-    ///  the CoCo 3's copy of its ROM in RAM while its map is in place, or MBASIC and CP/M from the BDOS up on the Kaypro
-    ///  while MBASIC runs.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>Whether it is ROM, or what the target counts with it.</returns>
-    bool InRom(uint address);
-
-    /// <summary>
-    ///  Puts BASIC at its prompt, as after an error or a typed line: resets its stack and flags, marks direct
-    ///  mode, and continues at the command loop. The CPU must be between instructions.
-    /// </summary>
-    /// <param name="rom">The ROM's addresses.</param>
-    void EnterBasicPrompt(BasicRom rom);
-
-    /// <summary>
     ///  Runs cycles with nothing tracked for a debugger, for a host that runs the machine with none attached.
     /// </summary>
     /// <remarks>
@@ -377,23 +216,6 @@ internal interface IDebugTarget : IDebugProcessor
     ///  debugger cannot draw them.
     /// </summary>
     ICharacterSet? CharacterSet { get; }
-
-    /// <summary>
-    ///  Reads memory through an Apple III extended address, as an indirect access through zero page with that X-byte
-    ///  would; a machine without extended addressing reads the address as mapped now.
-    /// </summary>
-    /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
-    /// <param name="address">The address.</param>
-    /// <returns>The value.</returns>
-    byte PeekFar(byte xByte, uint address);
-
-    /// <summary>
-    ///  Writes memory through an Apple III extended address.
-    /// </summary>
-    /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
-    /// <param name="address">The address.</param>
-    /// <param name="value">The value.</param>
-    void PokeFar(byte xByte, uint address, byte value);
 
     /// <summary>
     ///  Copies a program into RAM.

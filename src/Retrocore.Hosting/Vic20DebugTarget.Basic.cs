@@ -22,6 +22,9 @@ internal sealed partial class Vic20DebugTarget
     private IReadOnlyDictionary<string, long>? _basicSymbols;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Commodore BASIC 2, whose tokens are the PET's BASIC 2's and whose page zero is its own.

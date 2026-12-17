@@ -6,98 +6,104 @@ namespace Retrocore.Cpu.W65C816;
 
 internal sealed partial class W65C816Processor<TBus>
 {
-    private bool _previousNmi;
-    private bool _nmiPending;
-    private bool _wakeIrqPending;
-    private byte _wakeClocks;
-    private byte _resetClocks;
-
     /// <summary>
     ///  Gets or sets whether IRQB is low. IRQ is level-sensitive at the next instruction or block-byte boundary.
     /// </summary>
-    internal bool IrqAsserted { get; set; }
+    internal bool IrqAsserted
+    {
+        get => _state.IrqAsserted;
+        set => _state.IrqAsserted = value;
+    }
 
     /// <summary>
     ///  Gets or sets whether NMIB is low. A falling edge sampled on a clock latches an NMI.
     /// </summary>
-    internal bool NmiAsserted { get; set; }
+    internal bool NmiAsserted
+    {
+        get => _state.NmiAsserted;
+        set => _state.NmiAsserted = value;
+    }
 
     /// <summary>
     ///  Gets or sets whether RESB is low. Reset must be asserted for at least two clocks before release.
     /// </summary>
-    internal bool ResetAsserted { get; set; }
+    internal bool ResetAsserted
+    {
+        get => _state.ResetAsserted;
+        set => _state.ResetAsserted = value;
+    }
 
     /// <summary>
     ///  Gets the execution status. External RDY or a bus wait does not change it.
     /// </summary>
-    internal ProcessorExecutionStatus Status { get; private set; }
+    internal ProcessorExecutionStatus Status => _state.Status;
 
     /// <summary>
     ///  Gets whether the processor is pulling RDY low during WAI, separately from the external RDY input.
     /// </summary>
     internal bool PullsReadyLow => Status == ProcessorExecutionStatus.Waiting;
 
-    private bool InterruptRequested => _nmiPending || IrqAsserted;
-    private bool IrqEligible => IrqAsserted && (_p & InterruptDisable) == 0;
-    private bool CanTakeInterrupt => _nmiPending || _wakeIrqPending || IrqEligible;
+    private bool InterruptRequested => _state.NmiPending || IrqAsserted;
+    private bool IrqEligible => IrqAsserted && (_state.P & InterruptDisable) == 0;
+    private bool CanTakeInterrupt => _state.NmiPending || _state.WakeIrqPending || IrqEligible;
 
     // Sample at PHI2 clock granularity. True means the sequencer remains idle on this clock.
     private bool SampleSignals()
     {
         if (ResetAsserted)
         {
-            if (_resetClocks == 0)
+            if (_state.ResetClocks == 0)
             {
-                _nextStep = _stepCount = 0;
-                _pendingBus = false;
-                _waitClocks = 0;
-                _linearStack = false;
-                _nmiPending = false;
-                _wakeIrqPending = false;
-                _wakeClocks = 0;
-                Status = ProcessorExecutionStatus.Running;
-                _emulation = true;
-                _d = 0;
-                _dbr = _pbr = 0;
-                SetStatus((byte)((_p | InterruptDisable) & ~Decimal));
+                _state.NextStep = _state.StepCount = 0;
+                _state.PendingBus = false;
+                _state.WaitClocks = 0;
+                _state.LinearStack = false;
+                _state.NmiPending = false;
+                _state.WakeIrqPending = false;
+                _state.WakeClocks = 0;
+                _state.Status = ProcessorExecutionStatus.Running;
+                _state.Emulation = true;
+                _state.D = 0;
+                _state.Dbr = _state.Pbr = 0;
+                SetStatus((byte)((_state.P | InterruptDisable) & ~Decimal));
             }
 
-            if (_resetClocks < 2) { _resetClocks++; }
-            _previousNmi = NmiAsserted;
+            if (_state.ResetClocks < 2) { _state.ResetClocks++; }
+            _state.PreviousNmi = NmiAsserted;
             return true;
         }
 
-        if (_resetClocks != 0)
+        if (_state.ResetClocks != 0)
         {
-            if (_resetClocks < 2)
+            if (_state.ResetClocks < 2)
             {
                 throw new InvalidOperationException("RESB must be asserted for at least two clocks.");
             }
 
-            _resetClocks = 0;
-            _vector = 0xFFFC;
+            _state.ResetClocks = 0;
+            _state.Vector = 0xFFFC;
             AddSteps(
                 MicroStep.DiscardOpcode, MicroStep.Idle,
                 MicroStep.ResetStackRead, MicroStep.ResetStackRead, MicroStep.ResetStackRead,
                 MicroStep.VectorLow, MicroStep.VectorHigh);
         }
 
-        _nmiPending |= NmiAsserted && !_previousNmi;
-        _previousNmi = NmiAsserted;
+        _state.NmiPending |= NmiAsserted && !_state.PreviousNmi;
+        _state.PreviousNmi = NmiAsserted;
         if (Status == ProcessorExecutionStatus.Waiting)
         {
             // WDC Table 5-7, 19d and note 9: hold cycle 2 for two wake clocks before internal cycle 3.
-            if (_wakeClocks < 2)
+            if (_state.WakeClocks < 2)
             {
-                if (_wakeClocks != 0) { _wakeClocks++; }
+                if (_state.WakeClocks != 0) { _state.WakeClocks++; }
                 else if (InterruptRequested) { BeginWakeDelay(); }
 
                 return true;
             }
 
-            _wakeClocks = 0;
-            Status = ProcessorExecutionStatus.Running;
-            _nextStep = _stepCount = 0;
+            _state.WakeClocks = 0;
+            _state.Status = ProcessorExecutionStatus.Running;
+            _state.NextStep = _state.StepCount = 0;
             AddSteps(MicroStep.Idle);
         }
 
@@ -106,13 +112,13 @@ internal sealed partial class W65C816Processor<TBus>
 
     private void BeginWakeDelay()
     {
-        _wakeIrqPending = IrqEligible;
-        _wakeClocks = 1;
+        _state.WakeIrqPending = IrqEligible;
+        _state.WakeClocks = 1;
     }
 
     private void StartHardwareInterrupt()
     {
-        _vector = (_nmiPending, _emulation) switch
+        _state.Vector = (_state.NmiPending, _state.Emulation) switch
         {
             (true, true) => 0xFFFA,
             (true, false) => 0xFFEA,
@@ -120,12 +126,12 @@ internal sealed partial class W65C816Processor<TBus>
             _ => 0xFFEE
         };
 
-        _nmiPending = false;
-        _wakeIrqPending = false;
-        _linearStack = false;
-        _nextStep = _stepCount = 0;
+        _state.NmiPending = false;
+        _state.WakeIrqPending = false;
+        _state.LinearStack = false;
+        _state.NextStep = _state.StepCount = 0;
         AddSteps(MicroStep.DiscardOpcode, MicroStep.Idle);
-        if (!_emulation) { AddSteps(MicroStep.PushProgramBank); }
+        if (!_state.Emulation) { AddSteps(MicroStep.PushProgramBank); }
         AddSteps(
             MicroStep.PushProgramHigh, MicroStep.PushProgramLow, MicroStep.PushHardwareStatus,
             MicroStep.VectorLow, MicroStep.VectorHigh);

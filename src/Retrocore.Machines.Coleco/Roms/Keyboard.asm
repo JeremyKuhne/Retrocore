@@ -13,9 +13,7 @@
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
 ;; MC6801's registers and their bits have MC6801RM's names. The key codes are ADAMTRM's (its ASCII keycode table).
-;; With CONTROL, the letters and a few symbols give ASCII's control codes, which ADAMTRM's table leaves out; the
-;; other keys give their plain codes.
-;; TICK counts time in ticks of 946 E cycles, a little under a millisecond.
+;; TICK counts time in ticks of a little under a millisecond.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
@@ -141,15 +139,16 @@ RAM_END = $00FF
 STACK_TOP = $00F7
 
 ; Time.
-;; The E cycles between TICK's interrupts: 946 microseconds.
+;; The E cycles from TICK's read of the counter to its next interrupt; a tick adds the time from match to read.
 TICK_CYCLES = $03B2
 ;; The ticks after which TICK restarts the keyboard unless MAIN_LOOP or COMBINE_KEYS sets WATCHDOG again.
 WATCHDOG_TICKS = $10
 ;; The ticks a change must last before DEBOUNCE takes it.
 DEBOUNCE_TICKS = 10
-;; The ticks a key is held before it repeats: about half a second.
+;; The ticks a held key waits in REPEAT_DELAYING before REPEAT_KEY counts to its first repeat: about half a
+;; second.
 REPEAT_DELAY_TICKS = $0215
-;; The ticks between repeats.
+;; One less than the ticks between repeats; the first comes REPEAT_TICKS + 2 ticks after REPEAT_DELAY_TICKS.
 REPEAT_TICKS = $002D
 ;; How many times COMBINE_KEYS reads no key, waiting for a second key, before it takes the first alone.
 COMBINE_TRIES = $003C
@@ -322,9 +321,9 @@ WATCHDOG = $00AB
 REPEAT_STATE = $00AC
 ;; The code that repeats.
 REPEAT_CODE = $00AD
-;; When it starts repeating (TICKS).
+;; When REPEAT_DELAY_TICKS end (TICKS).
 REPEAT_START = $00AE
-;; When it repeats next.
+;; When it repeats next: the first tick after this.
 REPEAT_NEXT = $00B0
 ;; The ticks since RESET, counted by TICK.
 TICKS = $00B2
@@ -1235,9 +1234,9 @@ COMBINING_KEYS:
 HOME_ARROW_CODES:
     .byte HOME_UP, HOME_UP + 1, HOME_UP + 2, HOME_UP + 3
 
-;; Repeats the held key: a key that repeats (BACKSPACE, SHIFT with BACKSPACE, the characters from the space to
-;; DEL, and UP_ARROW to HOME_UP) starts repeating after REPEAT_DELAY_TICKS, then every REPEAT_TICKS until a key
-;; changes.
+;; Repeats the held key. A key that repeats (BACKSPACE, SHIFT with BACKSPACE, the characters from the
+;; space to DEL, and UP_ARROW to HOME_UP) repeats REPEAT_DELAY_TICKS + REPEAT_TICKS + 2 ticks after DEBOUNCE takes
+;; it, then every REPEAT_TICKS + 1, until a key changes.
 ;; In: A = DEBOUNCE's code, or NO_KEY
 ;; Out: A = the code, the repeated code when one is due, or NO_KEY
 REPEAT_KEY:

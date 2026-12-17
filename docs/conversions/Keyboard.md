@@ -13,9 +13,8 @@ owner to review, is a later step.
   outputs) and rows (its inputs), debounces, buffers the characters, and answers the master's Reset and Send character
   (chapter 2, the keyboard); ADAMnet's messages, the type in the high nibble and the device's address in the low, and
   the XOR checksum of a data message (chapter 3); the keyboard's address, `KEYBOARD_ID`, from its listings; the 6801s'
-  1 MHz clock and the network's 62.5 kilobaud; and the key codes of its ASCII keycode table, which the firmware's
-  tables give. The table has no CONTROL column for the letters: with CONTROL, the letters and a few symbols give
-  ASCII's control codes (`$01`-`$1F`), the other keys their plain codes.
+  1 MHz clock and the network's 62.5 kilobaud; and the key codes of its keycode table, which the firmware's tables
+  give, CONTROL's included.
 - **MC6801RM**: the 6801's registers and their bits (`TCSR`, `TRCS`, `RMCR`, `TX`, `RX`, `OUTCMP`, `TIE`, `TDRE`...)
   by the names its listings use; `P2DATA`, which they don't use, follows `P2DDR`.
 - **SDK**: every routine, label, table and variable name, made for this source in the style of EOS's and
@@ -26,8 +25,9 @@ owner to review, is a later step.
 ## How it was done
 
 1. **Finding the code.** The vectors and the Adam's tests, run with a scratch hook that recorded every address the
-   keyboard's 6801 ran, gave the disassembler its entry points; what is left as data is the key tables, the matrix's
-   column table, the start-up table, the network's step table, the status message and the vectors.
+   keyboard's 6801 ran, gave the disassembler its entry points; what is left as data is the tables (the key codes,
+   their offsets, the bit masks, the columns, the start-up values, HOME's and the arrows' combinations, the network's
+   steps), the status message and the vectors.
 2. **Naming.** Each routine, label, table and variable, read from its code and checked against ADAMTRM's description.
 3. **Writing the source.** A script wrote the source from the disassembly, the names and the doc blocks; from here
    it is maintained by hand. Each step was assembled and compared with the ROM.
@@ -47,6 +47,6 @@ The IDs are KB.
   literals and the rest (the smart keys, the editing keys, the arrows) as numbers, ADAMTRM's codes; each line's
   comment names its keys.
 - KB-4. The tables of words are `.dbyt`, as the 6801 reads its words high byte first: the start-up table's addresses,
-  the network's steps and the vectors.
-- KB-5. The SDK doesn't build the keyboard's ROM from source yet: the Adam runs its dump. The debugger shows the Z80's
-  sources only, so this source is for reading and for the tests.
+  the columns' data direction bits, the network's steps and the vectors.
+- KB-5. The SDK doesn't build the keyboard's ROM from source yet: the Adam runs its dump. The Adam's debug target loads only
+  its Z80 sources (OS7, EOS, SmartWriter), so this source is for reading and for the tests.

@@ -49,7 +49,8 @@ public class AltoMicrocodeDisassemblerTests
     // A shift without an R load feeds only the SH tests.
     [DataRow(0, 0, 1, 0, 4, 2, false, false, "5", "L LSH 1, SH<0, :5")]
     [DataRow(0, 0, 1, 0, 0, 3, false, false, "5", "SH=0, :5")]
-    // A bus that reaches no destination is SINK<- when it is tested or has a source other than an R register.
+    // A bus that reaches no destination is SINK<- when it is tested or has a source other than an R register or
+    // BS 1's zero (ACSOURCE, which also dispatches, counts).
     [DataRow(0, 0, 1, 5, 0, 1, false, false, "6", "SINK<- MD, BUS=0, :6")]
     [DataRow(0, 0, 1, 7, 2, 4, false, false, "6", "SINK<- DISP, TASK, BUS, :6")]
     [DataRow(0, 0, 1, 0, 0, 5, false, true, "6", "L<- T, ALUCY, :6")]
@@ -63,6 +64,7 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 5, 6, 0, 0, 14, false, true, "7", "L<- ACSOURCE(R4-R7)-1, :7")]
     [DataRow(0, 0, 0, 1, 0, 14, false, false, "7", "ACSOURCE<- L, :7")]
     [DataRow(0, 0, 1, 0, 0, 14, false, true, "7", "L<- T, SINK<- ACSOURCE, :7")]
+    [DataRow(0, 4, 0, 0, 0, 14, false, false, "7", "SINK<- ACSOURCE(R4-R7), :7")]
     [DataRow(0, 4, 0, 1, 4, 10, false, false, "7", "DNS(R4-R7)<- L LSH 1, :7")]
     [DataRow(0, 0, 0, 1, 6, 10, false, false, "7", "DNS<- L LCY 8, :7")]
     [DataRow(0, 0, 0, 2, 0, 10, false, false, "7", "DNS, :7")]
@@ -136,10 +138,10 @@ public class AltoMicrocodeDisassemblerTests
     [TestMethod]
     public void WritesConstantsByAddressOrValue()
     {
-        AltoMicroinstruction loadConstant = AltoMicroinstruction.Create(1, 0, 0, 0, 7, loadT: false, loadL: true, next: 0);
-        AltoMicroinstruction addConstant = AltoMicroinstruction.Create(1, 7, 2, 7, 0, loadT: false, loadL: true, next: 0);
-        AltoMicroinstruction fetch = AltoMicroinstruction.Create(2, 7, 5, 0, 0, loadT: false, loadL: true, next: 0);
-        AltoMicroinstruction sink = AltoMicroinstruction.Create(3, 1, 1, 7, 0, loadT: false, loadL: false, next: 0);
+        AltoMicroinstruction loadConstant = Mi(1, 0, 0, 0, 7, loadL: true);
+        AltoMicroinstruction addConstant = Mi(1, 7, 2, 7, 0, loadL: true);
+        AltoMicroinstruction fetch = Mi(2, 7, 5, 0, 0, loadL: true);
+        AltoMicroinstruction sink = Mi(3, 1, 1, 7, 0);
 
         AltoMicrocodeDisassembler withoutRom = new();
         withoutRom.Disassemble(loadConstant, 0).Should().Be("L<- CONST[10], :0");
@@ -152,6 +154,7 @@ public class AltoMicrocodeDisassemblerTests
         constants[O("12")] = 0xFFFF;
         constants[O("25")] = (ushort)O("377");
         constants[O("31")] = 1;
+        constants[O("41")] = 0;
 
         AltoMicrocodeDisassembler withRom = new(constants: constants);
         withRom.Disassemble(loadConstant, 0).Should().Be("L<- 20, :0");
@@ -160,17 +163,18 @@ public class AltoMicrocodeDisassemblerTests
 
         // A constant that reaches no destination is still written, and the R load doesn't happen.
         withRom.Disassemble(sink, 0).Should().Be("SINK<- 1, :0");
+        withRom.Disassemble(Mi(4, 1, 1, 7, 0), 0).Should().Be("SINK<- 0, :0");
     }
 
     /// <summary>
-    ///  A RAM-related task other than the emulator has the control RAM's F1 functions, 13B being <c>SRB&lt;-</c> with the
-    ///  3K RAM and <c>RMR&lt;-</c> otherwise, and the S registers for BS 3 and 4 (8.1).
+    ///  A RAM-related task other than the emulator has the control RAM's F1 functions, 13B being
+    ///  <c>SRB&lt;-</c> with the 3K RAM and <c>RMR&lt;-</c> otherwise, and the S registers for BS 3 and 4 (8.1).
     /// </summary>
     [TestMethod]
     public void RamRelatedTasksHaveTheControlRamsFunctions()
     {
-        AltoMicroinstruction loadBank = AltoMicroinstruction.Create(3, 0, 0, 11, 0, loadT: false, loadL: false, next: 0);
-        AltoMicroinstruction readS = AltoMicroinstruction.Create(5, 0, 3, 10, 0, loadT: false, loadL: true, next: 0);
+        AltoMicroinstruction loadBank = Mi(3, 0, 0, 11, 0);
+        AltoMicroinstruction readS = Mi(5, 0, 3, 10, 0, loadL: true);
 
         AltoMicrocodeDisassembler threeK = new(AltoControlStoreConfiguration.ThreeKRam) { RamRelatedTasks = 0b11 };
         threeK.Disassemble(loadBank, 1).Should().Be("SRB<- R3, :0");
@@ -199,6 +203,9 @@ public class AltoMicrocodeDisassemblerTests
         FluentActions.Invoking(() => new AltoMicrocodeDisassembler((AltoControlStoreConfiguration)7))
             .Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    private static AltoMicroinstruction Mi(int r, int alu, int bs, int f1, int f2, bool loadL = false) =>
+        AltoMicroinstruction.Create(r, alu, bs, f1, f2, loadT: false, loadL, next: 0);
 
     private static int O(string octal) => Convert.ToInt32(octal, 8);
 }

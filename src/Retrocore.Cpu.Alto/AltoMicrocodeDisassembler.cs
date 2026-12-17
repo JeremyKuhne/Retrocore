@@ -25,7 +25,8 @@ namespace Retrocore.Cpu.Alto;
 ///   registers, and <c>T&lt;-</c> after the functions that load it from the bus) join the ALU's chain when the ALU
 ///   passes the bus through and form a chain of their own otherwise. A bus that reaches no destination is written
 ///   <c>SINK&lt;- bus</c>, as Mu writes it, when a function reads it or it has a source other than an R register or
-///   BS 1's zero (memory, a constant, a device, <c>ACSOURCE</c>), so that every source shows. The devices' functions that drive the bus
+///   BS 1's zero (memory, a constant, a device), so that every source shows; <c>ACSOURCE</c>, which also
+///   dispatches, counts as such a source. The devices' functions that drive the bus
 ///   (<c>RSNF</c>, <c>EILFCT</c>, <c>EPFCT</c>) are written as its sources.
 ///  </para>
 ///  <para>
@@ -346,7 +347,8 @@ public sealed class AltoMicrocodeDisassembler
         // A bus no destination takes is written when something reads it or it has a source other than an R
         // register or BS 1's zero, so that no source is lost; ACSOURCE counts, as it also dispatches (3.4).
         bool acSource = emulatorF2 == AltoFunction2.AcSource;
-        bool busNamed = busParts.Exists(part => part != "0" && (part != rName || acSource));
+        bool loadsR = !constant && bs == AltoBusSource.LoadR;
+        bool busNamed = busParts.Exists(part => (part != rName || acSource) && !(loadsR && part == "0"));
         if (!busShown && busParts.Count > 0 && (readsBus || busNamed))
         {
             clauses.Add($"SINK<- {bus}");

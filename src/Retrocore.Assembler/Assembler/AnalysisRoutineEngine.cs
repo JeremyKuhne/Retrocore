@@ -626,14 +626,22 @@ internal sealed class AnalysisRoutineEngine
     ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after, as STA Patch+1
     ///  may patch an operand's two bytes, or every byte an index can reach from a base, as STA Patch,Y, within the
     ///  zero page for a zero-page form. Empty where the operand does not say, as for a pointer, a base register,
-    ///  as the Z80's [IX+d], or the 6809's direct page, which DP decides.
+    ///  as the Z80's [IX+d], or the 6809's direct page, which DP decides. Also empty outside the flat 16-bit
+    ///  address model or for a bank-qualified operand.
     /// </summary>
     /// <param name="instruction">The instruction.</param>
     /// <returns>The first address, how many bytes, and whether they wrap within the zero page.</returns>
     internal (int First, int Count, bool ZeroPage) StoredBytes(DisassembledInstruction instruction)
     {
         int span = _spans[instruction.Form.Id];
-        if (span == 0 || (_directPage >= 0 && instruction.Effects.Reads(_directPage))) { return (0, 0, false); }
+        if (!HasFlatAddressModel
+            || instruction.Form.IsBankQualified
+            || span == 0
+            || (_directPage >= 0 && instruction.Effects.Reads(_directPage)))
+        {
+            return (0, 0, false);
+        }
+
         return ((ushort)instruction.Operand, span, instruction.Form.Size == 1 && span > 2);
     }
 

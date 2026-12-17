@@ -177,6 +177,36 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  The patch scan must not invent a fixed 16-bit write from unsupported addressing.
+    /// </summary>
+    /// <param name="geometry">The address or PC geometry, if overridden.</param>
+    /// <param name="fields">The store operand's field and bank qualifier.</param>
+    /// <param name="hex">The complete encoded store.</param>
+    /// <param name="address">The first byte known to be written, or zero when unknown.</param>
+    /// <param name="count">The statically reported footprint.</param>
+    [TestMethod]
+    [DataRow("", "word", "108030", 0x3080, 2)]
+    [DataRow("", "word bank=dbr", "108030", 0, 0)]
+    [DataRow("pc-wrap-bits 8", "word", "108030", 0, 0)]
+    [DataRow("address-bits 24", "long", "10563412", 0, 0)]
+    public void PatchScanDoesNotInventFixedWrites(string geometry, string fields, string hex, int address, int count)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            {{geometry}}
+            access write STORE
+            [forms]
+            Address "{}" fields={{fields}} memory
+            [Cpu]
+            10 STORE Address
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode(Convert.FromHexString(hex), 0x1000, set, out DisassembledInstruction store).Should().BeTrue();
+        AnalysisRoutineEngine engine = new(set, new byte[0x10000], new bool[0x10000], _ => null, _ => null);
+        engine.StoredBytes(store).Should().Be((address, count, false));
+    }
+
+    /// <summary>
     ///  One pull does not balance an instruction that may push repeatedly.
     /// </summary>
     /// <param name="repeats">Whether the push can execute more than once.</param>

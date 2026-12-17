@@ -38,7 +38,6 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     private ushort _operand;
     private ushort _data;
     private byte _opcode;
-    private byte _pulledStatus;
     private ushort _vector;
 
     private uint _busAddress;

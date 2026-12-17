@@ -102,7 +102,7 @@ internal sealed partial class W65C816Processor<TBus>
         VectorHigh,
 
         /// <summary>
-        ///  Latches the status from a return frame.
+        ///  Pulls and installs the status before reading the rest of the return frame.
         /// </summary>
         PullStatus,
 

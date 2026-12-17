@@ -52,9 +52,18 @@ public sealed partial class W65C816ProcessorTests
                 if (before.Emulation) { pins |= W65C816BusPins.Emulation; }
                 if ((before.Status & 0x20) != 0) { pins |= W65C816BusPins.Accumulator8; }
                 if ((before.Status & 0x10) != 0) { pins |= W65C816BusPins.Index8; }
+                W65C816BusPins expectedPins = expected.Pins;
+                if (opcode == "40" && mode == 'n' && index >= 4)
+                {
+                    // The pinned model delays the width outputs until retirement; WDC loads P on clock 4.
+                    expectedPins &= ~(W65C816BusPins.Accumulator8 | W65C816BusPins.Index8);
+                    if ((test.Final.Status & 0x20) != 0) { expectedPins |= W65C816BusPins.Accumulator8; }
+                    if ((test.Final.Status & 0x10) != 0) { expectedPins |= W65C816BusPins.Index8; }
+                }
+
                 W65C816Rwb rwb = actual.IsW65C816RwbLow ? W65C816Rwb.Write : W65C816Rwb.Read;
                 BusOperation operation = expected.IsMemoryRead ? BusOperation.Read : expected.IsMemoryWrite ? BusOperation.Write : BusOperation.None;
-                if (pins != expected.Pins
+                if (pins != expectedPins
                     || (expected.Rwb != W65C816Rwb.NotDriven && rwb != expected.Rwb)
                     || actual.Operation != operation
                     || bus.Transfers - transfers != (expected.IsAddressValid ? 1 : 0)
@@ -63,7 +72,7 @@ public sealed partial class W65C816ProcessorTests
                     || processor.IsInstructionBoundary != (index == test.Cycles.Count - 1))
                 {
                     Assert.Fail($"""
-                        {test.Name}, clock {index + 1}: expected {expected}.
+                        {test.Name}, clock {index + 1}: fixture {expected}; expected pins={expectedPins}.
                         Observed ${actual.Address:X6}/${actual.Value:X2} {pins} {rwb} {actual.Operation},
                         boundary={processor.IsInstructionBoundary}, transfers={bus.Transfers - transfers}.
                         """);
@@ -200,7 +209,7 @@ public sealed partial class W65C816ProcessorTests
 
         cpu.Ready = false;
         cpu.StepCycle();
-        cpu.LastCycle.Address.Should().Be(Target);
+        cpu.LastCycle.Address.Should().Be(Target + 1);
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         cpu.LastCycle.IsStalled.Should().BeTrue();
         cpu.LastCycle.IsW65C816RwbLow.Should().BeTrue();
@@ -228,10 +237,46 @@ public sealed partial class W65C816ProcessorTests
         cpu.LastCycle.Operation.Should().Be(BusOperation.None);
         Clock(cpu, 1);
         cpu.LastCycle.Operation.Should().Be(BusOperation.Write);
+        cpu.LastCycle.Address.Should().Be(Target);
         cpu.LastCycle.Value.Should().Be(0);
         bus.Transfers.Should().Be(5);
         bus.ValueAt(Target).Should().Be(0);
         cpu.Registers.Status.Should().Be(0x36);
+    }
+
+    /// <summary>
+    ///  RTI installs P when that pull completes, before either return address byte, even if a later clock is held.
+    /// </summary>
+    [TestMethod]
+    public void RtiRestoresStatusBeforeTheReturnAddressPulls()
+    {
+        TestBus bus = new([(0x128000, 0x40), (0x01FC, 0x30), (0x01FD, 0x67), (0x01FE, 0x45), (0x01FF, 0x34)]);
+        W65C816Processor<TestBus> cpu = new(bus)
+        {
+            Registers = new(0, 0xA123, 0xB234, 0x01FB, 0, 0, 0x12, 0x8000, 0, Emulation: false)
+        };
+
+        for (int i = 0; i < 3; i++) { cpu.StepCycle(); }
+        bus.NextWait = 1;
+        cpu.StepCycle();
+        cpu.Registers.Status.Should().Be(0);
+        cpu.Registers.X.Should().Be(0xA123);
+
+        cpu.StepCycle();
+        cpu.Ready = false;
+        cpu.StepCycle();
+        cpu.LastCycle.Address.Should().Be(0x01FDu);
+        cpu.LastCycle.IsStalled.Should().BeTrue();
+        cpu.Registers.Status.Should().Be(0x30);
+        cpu.Registers.X.Should().Be(0x23);
+        cpu.Registers.Y.Should().Be(0x34);
+        cpu.Registers.ProgramCounter.Should().Be(0x8001);
+        bus.Transfers.Should().Be(2);
+
+        cpu.Ready = true;
+        Clock(cpu, 3);
+        cpu.Registers.ProgramCounter.Should().Be(0x4567);
+        cpu.Registers.ProgramBank.Should().Be(0x34);
     }
 
     private static void Clock(W65C816Processor<TestBus> cpu, int clocks)

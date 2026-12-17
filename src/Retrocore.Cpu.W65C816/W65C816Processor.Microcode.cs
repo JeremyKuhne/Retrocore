@@ -146,7 +146,7 @@ internal sealed partial class W65C816Processor<TBus>
                 _access = W65C816BusAccess.Data | W65C816BusAccess.MemoryLock;
                 break;
             case MicroStep.IncrementLocked:
-                _busAddress = AccumulatorIsByte ? DataAddress : NextDataAddress;
+                _busAddress = NextDataAddress;
                 _access = W65C816BusAccess.MemoryLock;
                 // Table 5-7 note 17: emulation drives RWB low, but no memory access is qualified.
                 _rwbLow = _emulation;
@@ -232,7 +232,7 @@ internal sealed partial class W65C816Processor<TBus>
                 break;
             case MicroStep.PullStatus:
                 _s = AddStack(1);
-                _pulledStatus = _busValue;
+                SetStatus(_busValue);
                 break;
             case MicroStep.PullProgramLow:
                 _s = AddStack(1);
@@ -241,12 +241,10 @@ internal sealed partial class W65C816Processor<TBus>
             case MicroStep.PullProgramHigh:
                 _s = AddStack(1);
                 _pc = (ushort)(_operand | (_busValue << 8));
-                if (_emulation) { SetStatus(_pulledStatus); }
                 break;
             case MicroStep.PullProgramBank:
                 _s = AddStack(1);
                 _pbr = _busValue;
-                SetStatus(_pulledStatus);
                 break;
             case MicroStep.ReadLockedLow:
                 _data = _busValue;

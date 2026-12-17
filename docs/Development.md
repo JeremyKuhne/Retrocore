@@ -264,6 +264,9 @@ subset covers NOP, absolute INC and JSR, BRK, and RTI in both modes. It checks r
 and data, and the pins on every clock. Separate vectors check RDY and width and program-bank transitions
 against the [WDC W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf),
 Table 5-7 and sections 2.24, 7.5 and 7.10. Fixture agreement is software-model evidence, not a hardware trace.
+For native RTI, the tests expect restored M/X after the status pull on clock 4 (Table 5-7 row 22g and
+section 7.4.1.2), rather than at retirement as in the pinned model. The raw modify-clock address for
+absolute INC follows row 1d; the clock still does not qualify a transfer.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

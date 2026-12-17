@@ -2,13 +2,13 @@
 ; sections 2.4 and 8.4), and the constant ROM it shares with ROM1, in the language of Mu, Xerox's microassembler.
 ;
 ; This is the first form of Retrocore's source: written by Retrocore's tools from the dumped PROMs of an Alto II
-; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so the machine runs without the
-; dumps. Each statement is one microinstruction, in address order and labeled by its address (A1234 is 1234B), so
-; Mu's placement, the lowest free location, puts it back where it was. Documenting it from the manual, with names
-; for what each routine does, comes next. The names of functions and registers are AltoII.Definitions.mu's; a
-; function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the task the code is reached
-; from, following each task's start at the address of its number (2.4), and for the emulator where no task start
-; reaches it.
+; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so ROM0 and the constant ROM can
+; be built without the dumps. Each statement is one microinstruction, in address order and labeled by its address
+; (A1234 is 1234B), so Mu's placement, the lowest free location, puts it back where it was. Documenting it from the
+; manual, with names for what each routine does, comes next. The names of functions and registers are
+; AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the
+; task whose start (the address of its number, 2.4) reaches the code through NEXT and the branch conditions, and
+; for the emulator where none does (code reached through BUS dispatches or from other banks).
 ;
 #AltoII.Definitions.mu;
 ;
@@ -240,23 +240,13 @@ $377&DISP$M7:377;
 ;
 ; Task 0, the emulator, starts here.
 A0: R5_ L, MAR_ L_ IR_ 0, :A522;
-;
-; Task 1 starts here.
 A1: R22_ L, L_ 0, :A5;
-;
-; Task 2 starts here.
 A2: L_ 177700-T-1, TASK, :A52;
-;
-; Task 3 starts here.
 A3: L_ 177700-T, TASK, :A52;
 ;
 ; Task 4, KSEC, the disk sector task, starts here.
 A4: MAR_ 523, :A1574;
-;
-; Task 5 starts here.
 A5: R21_ L, :A6;
-;
-; Task 6 starts here.
 A6: R24_ L, :A17;
 ;
 ; Task 7, the Ethernet task, starts here.
@@ -282,8 +272,6 @@ A15: T_ 10, :A1765;
 ;
 ; Task 16, KWD, the disk word task, starts here.
 A16: L_ R31+T, RWC, :A1742;
-;
-; Task 17 starts here.
 A17: T_ MD, :A23;
 A20: MAR_ T_ R6+SKIP, :A525;
 A21: T_ R7, SWMODE, BUS, :A1060;
@@ -309,7 +297,7 @@ A44: DDR_ MD, BLOCK, :A147;
 A45: SINK_ MD, TASK, BUSODD, :A146;
 A46: R4_ L, T_ 0-1, :A47;
 A47: L_ MDXORT, :A50;
-A50: T_ MD, F2=10, :A51;
+A50: T_ MD, EVENFIELD, :A51;
 A51: R20_ L, :A2;
 A52: R27_ L, :A14;
 A53: L_ R24-1, BUS=0, :A54;
@@ -416,10 +404,10 @@ A217: L_ 2777, :A237;
 A220: R13_ L, TASK, :A222;
 A221: R25_ LLCY8, :A246;
 A222: MD_ R12, :A224;
-A223: R12_ L, EWFCT, :A250;
+A223: R12_ L, ESRB_ 0, :A250;
 A224: MAR_ 600, :A230;
 A225: SINK_ R0, TASK, DNS, :A151;
-A226: SINK_ R0, EWFCT, :A250;
+A226: ESRB_ R0, :A250;
 A227: SINK_ R0, :A153;
 A230: T_ R4, :A240;
 A231: L_ R12-1, TASK, BUS=0, :A223;
@@ -430,18 +418,18 @@ A235: L_ 2777, :A237;
 A236: T_ R12-1, BUS=0, :A273;
 A237: MAR_ 602, :A220;
 A240: MD_ R13, EPFCT, :A260;
-A241: MD_ EIDFCT, TASK, :A234;
+A241: S0_ M, MD_ UNDEFINED, TASK, :A234;
 A242: L_ R25+1, :A301;
 A243: L_ 1777, :A237;
-A244: R13_ L, L_ T, ECBFCT, :A241;
+A244: R13_ L, L_ T, IDISP, :A241;
 A245: L_ 377, :A233;
-A246: L_ T_ 177400, EILFCT, :A270;
+A246: L_ T_ RMR_ 177400, :A270;
 A247: SINK_ R0, TASK, :A257;
-A250: L_ 177400, EBFCT, :A316;
+A250: L_ IR_ 177400, :A316;
 A251: MAR_ 606, :A317;
-A252: R12_ L, L_ T, TASK, ECBFCT, :A265;
+A252: R12_ L, L_ T, TASK, IDISP, :A265;
 A253: L_ 2377, :A237;
-A254: SINK_ R13, EPFCT, BUS=0, :A272;
+A254: SINK_ R13, F1=14, BUS=0, :A272;
 A255: MAR_ 604, :A262;
 A256: SINK_ R0, :A254;
 A257: SINK_ R0, :A255;
@@ -451,12 +439,12 @@ A262: SINK_ R0, :A263;
 A263: L_ MD, BUS=0, :A264;
 A264: T_ MD-1, :A252;
 A265: R13_ L, :A232;
-A266: T_ 377, EBFCT, :A267;
+A266: T_ IR_ 377, :A267;
 A267: L_ MDANDT, BUS=0, :A221;
 A270: L_ R25-T, SH=0, :A271;
 A271: SINK_ R0, TASK, SH=0, :A256;
-A272: SINK_ R0, TASK, EISFCT, :A226;
-A273: MAR_ L_ R13+1, EBFCT, :A244;
+A272: SINK_ ACSOURCE, TASK, :A226;
+A273: MAR_ L_ R13+1, IR_ R13, :A244;
 A274: L_ R37, :A275;
 A275: R13_ LRSH1, :A276;
 A276: L_ MD, MAGIC, :A277;
@@ -475,9 +463,9 @@ A312: T_ R12, :A313;
 A313: L_ R13ANDT, :A314;
 A314: SINK_ MD, BUS=0, :A315;
 A315: R12_ L, F1=14, SH=0, :A154;
-A316: R13_ L, ECBFCT, :A231;
-A317: SINK_ R0, EPFCT, :A320;
-A320: SINK_ R0, EOSFCT, :A262;
+A316: R13_ L, IDISP, :A231;
+A317: SINK_ R0, F1=14, :A320;
+A320: SINK_ R0, MAGIC, :A262;
 A321: T_ R12-1, BUS=0, :A201;
 A322: EODFCT_ MD, :A232;
 A323: SINK_ R0, TASK, :A324;

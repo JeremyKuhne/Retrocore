@@ -397,10 +397,12 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   against committed SHA-256s, and against the dumped files with `RETROCORE_ALTO_ROMS`. What the round trip showed: an
   unprogrammed PROM location reads 0 on every output (the three unused microwords 1775B-1777B and every unused
   constant, 177777B logically); the constant ROM holds ROM1's constants too (240B-337B, which ROM0 doesn't read), so
-  the source declares them for their addresses; an ordinary constant may sit at a BS 4-7 location, where reading it
-  also gates that source (2.2's "BS≥4"), and a word that reads such a location through BS alone names it as a mask
-  too; DNS, ACDEST, RSNF, EILFCT and EPFCT appear beside other bus sources and R loads (`R0<- L, DNS`), so they are
-  functions as well as sources; and an S register's load from M (BS 4) leaves the bus undefined (8.7), which the
-  source writes as `UNDEFINED`. Which task runs each word, for the task-specific names, follows each task's start (its
-  own number) through NEXT and the branch conditions; 682 words that no start reaches, entered through dispatches and
-  other banks, are named as the emulator's for now. Documenting the source from the manual is phase 2c-2 onward.
+  the source declares them for their addresses; an ordinary constant may sit at a BS 4-7 location, which a read
+  through F1 or F2 7 leaves ungated (2.1), and a word that reads such a location through BS alone, ANDed with its
+  source (2.2's "BS≥4"), names it as a mask too; ACDEST, RSNF, EILFCT and EPFCT appear beside other bus sources, so
+  they are functions as well as sources, and DNS appears beside R loads (`R0<- LLCY8, DNS`), so it is a function; and
+  an S register's load from M (BS 4) leaves the bus undefined (8.7), which the source writes as `UNDEFINED`. Which
+  task runs each word, for the task-specific names, follows each of the standard Alto's task starts (its own number)
+  through NEXT and the values each branch condition ORs into it (2.1, 3.4, 4, 6, 7); 738 words that no start reaches,
+  entered through BUS dispatches and from other banks, are named as the emulator's for now. Documenting the source
+  from the manual is phase 2c-2 onward.

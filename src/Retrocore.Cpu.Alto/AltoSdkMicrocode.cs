@@ -7,8 +7,8 @@ using System.Reflection;
 namespace Retrocore.Cpu.Alto;
 
 /// <summary>
-///  The SDK's microcode sources, in Mu's language (<c>Roms/</c>): ROM0 and the constant ROM, built with
-///  <see cref="AltoMicroassembler"/>, so the machine needs no dumped PROMs.
+///  The SDK's microcode sources, in Mu's language (<c>Roms/</c>), from which <see cref="AltoMicroassembler"/> builds
+///  ROM0 and the constant ROM without the dumped PROMs.
 /// </summary>
 /// <remarks>
 ///  <para>

@@ -176,12 +176,15 @@ public sealed class W65C816AssemblerTests
     [TestMethod]
     [DataRow("Low", true)]
     [DataRow("__ZERO_START__", true)]
+    [DataRow("%S", true)]
     [DataRow("Low-Low+3", false)]
+    [DataRow("%S-%S+3", false)]
     public void LinkerAliasesRetainAddressProvenance(string expression, bool qualified)
     {
         AssemblyOptions options = new(W65C816Isa.Name, 0x128000, 3)
         {
             LinkerConfiguration = new($$"""
+                FEATURES { STARTADDRESS: default = $001234; }
                 SYMBOLS { Alias: value = {{expression}}; }
                 MEMORY {
                     Main: start = $128000, size = 3;

@@ -128,7 +128,8 @@ rule, regardless of spelling. A label or `*` keeps its defining CPU's address ar
 a variable version, or a linker alias. Adding a scalar to a location (in either order), or subtracting one,
 preserves a bank-local location's bank; a linear location or a qualified literal instead advances linearly.
 Subtracting two addresses, extracting a byte, and other arithmetic apart from unary `+` produce scalars.
-Linker and section placement coordinates are linear; lengths and file offsets are scalars.
+Linker and section placement coordinates, including ld65's `%S` start address, are linear; lengths and file
+offsets are scalars.
 
 `JSR` stays a near call with the two-byte `RTS` frame in either layout policy. `JSL` always uses the
 three-byte `RTL` frame, even for a same-bank callee. A near call or jump cannot silently become `JSL` or

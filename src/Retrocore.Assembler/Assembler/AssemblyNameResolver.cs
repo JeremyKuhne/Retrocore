@@ -600,6 +600,7 @@ internal sealed partial class AssemblyNameResolver
     private AssemblyOperand Rewrite(AssemblyStatement node, Site site, int index, InstructionSet? codes)
     {
         ReadOnlyMemory<char> operand = node.Operand.Memory;
+        ReadOnlyMemory<char> compact = operand;
         bool instruction = node.Kind == AssemblyStatementKind.Instruction;
         Span<Range> expressions = stackalloc Range[OperandFormMatcher.MaximumHoles];
         int count = -1;
@@ -613,17 +614,18 @@ internal sealed partial class AssemblyNameResolver
             if (forcesAbsolute) { mnemonic = mnemonic[..^2]; }
 
             int id = codes.GetMnemonic(mnemonic);
-            operand = AssemblySyntax.Compact(operand);
-            count = AssemblyCompiler.OperandExpressionRanges(codes, id, operand, forcesAbsolute, expressions, out prefixLength);
+            compact = AssemblySyntax.Compact(operand);
+            count = AssemblyCompiler.OperandExpressionRanges(codes, id, compact, forcesAbsolute, expressions, out prefixLength);
             if (count == 0) { return node.Operand; }
             if (count < 0)
             {
                 matcher = OperandFormMatcher.Get(codes.Description);
-                if (IsSymbolFreeOperand(codes, matcher, id, operand.Span[prefixLength..])) { return node.Operand; }
+                if (IsSymbolFreeOperand(codes, matcher, id, compact.Span[prefixLength..])) { return node.Operand; }
                 bitBranch = matcher.HasFieldList(codes, id);
             }
         }
 
+        // Tokenize before compaction: a space can separate an unnamed reference from an operator.
         // Unchanged text is copied into the result only once a name actually changes.
         ReadOnlySpan<char> text = operand.Span;
         List<string>? result = null;
@@ -699,10 +701,11 @@ internal sealed partial class AssemblyNameResolver
             if (node.Kind == AssemblyStatementKind.Section && text[..start].IndexOf(',') < 0) { continue; }
             if (instruction)
             {
-                bool syntax = start < prefixLength
+                int at = CompactedOffset(operand, compact, start);
+                bool syntax = at < prefixLength
                     || (count >= 0
-                        ? !InExpression(expressions[..count], start, token.Length)
-                        : IsOperandSyntaxWord(codes, matcher, bitBranch, text, start, token.Length));
+                        ? !InExpression(expressions[..count], at, token.Length)
+                        : IsOperandSyntaxWord(codes, matcher, bitBranch, compact.Span, at, token.Length));
 
                 if (syntax) { continue; }
             }
@@ -763,7 +766,7 @@ internal sealed partial class AssemblyNameResolver
         InstructionSet codes, int mnemonic, ReadOnlyMemory<char> text, int start, int length, bool forcesAbsolute)
     {
         ReadOnlyMemory<char> compact = AssemblySyntax.Compact(text);
-        int at = compact.Length == text.Length ? start : AssemblySyntax.Compact(text[..start]).Length;
+        int at = CompactedOffset(text, compact, start);
         Span<Range> expressions = stackalloc Range[OperandFormMatcher.MaximumHoles];
         int count = AssemblyCompiler.OperandExpressionRanges(codes, mnemonic, compact, forcesAbsolute, expressions, out int prefix);
         if (at < prefix) { return true; }
@@ -773,6 +776,9 @@ internal sealed partial class AssemblyNameResolver
         return IsSymbolFreeOperand(codes, matcher, mnemonic, compact.Span[prefix..])
             || IsOperandSyntaxWord(codes, matcher, matcher.HasFieldList(codes, mnemonic), compact.Span, at, length);
     }
+
+    private static int CompactedOffset(ReadOnlyMemory<char> text, ReadOnlyMemory<char> compact, int offset) =>
+        compact.Length == text.Length ? offset : AssemblySyntax.Compact(text[..offset]).Length;
 
     private static bool InExpression(ReadOnlySpan<Range> expressions, int start, int length)
     {

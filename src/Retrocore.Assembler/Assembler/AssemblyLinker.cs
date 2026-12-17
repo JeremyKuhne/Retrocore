@@ -67,7 +67,7 @@ internal sealed partial class AssemblyLinker
         _configuration = configuration;
         _output = output;
         _text = configuration.Text;
-        _defaultStart = defaultStart.ToString(CultureInfo.InvariantCulture);
+        _defaultStart = StartAddressExpression(defaultStart);
     }
 
     /// <summary>
@@ -351,7 +351,7 @@ internal sealed partial class AssemblyLinker
             case "STARTADDRESS":
                 string value = Take(values, "default", required: true) ?? "";
                 Unknown(values);
-                _startAddress = Number(value).ToString(CultureInfo.InvariantCulture);
+                _startAddress = StartAddressExpression(Number(value));
                 return;
             case "CONDES":
                 // Constructor and destructor tables only collect .constructor entries, which this front end lacks.
@@ -364,6 +364,10 @@ internal sealed partial class AssemblyLinker
 
     private string Expression(string? text) =>
         (text ?? throw Failure("Expected a linker expression.")).Replace("%S", $"({_startAddress})");
+
+    // Wide hex keeps bank-zero start addresses qualified for the native expression evaluator.
+    private static string StartAddressExpression(int address) =>
+        address < 0 ? address.ToString(CultureInfo.InvariantCulture) : $"${address:X6}";
 
     private AssemblySectionDefinition? FindSegment(string name)
     {

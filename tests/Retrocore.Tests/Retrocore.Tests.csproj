@@ -46,6 +46,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M6809\Retrocore.Cpu.M6809.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.Cop400\Retrocore.Cpu.Cop400.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.W65C816\Retrocore.Cpu.W65C816.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Debug\Retrocore.Debug.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Desktop\Retrocore.Desktop.csproj" />
     <ProjectReference Include="..\..\tools\DosDisk\DosDisk.csproj" />

@@ -389,7 +389,7 @@ public class AltoEngineTests
     }
 
     /// <summary>
-    ///  The bus ANDs its sources: a constant masks &lt;-MOUSE when BS is over 4, F1 = 7 takes BS as part of the
+    ///  The bus ANDs its sources: a constant masks &lt;-MOUSE when BS is 4 or more, F1 = 7 takes BS as part of the
     ///  constant's address, and loading R puts 0 on the bus (sections 2.1 and 2.2).
     /// </summary>
     [TestMethod]
@@ -532,6 +532,51 @@ public class AltoEngineTests
         {
             alto.R[destinationR].Should().Be((ushort)destination);
         }
+    }
+
+    /// <summary>
+    ///  DNS "causes a store into R unless IR[12] is set" (section 3.4) without BS = 1: the store comes from DNS
+    ///  itself, whatever the instruction's bus source.
+    /// </summary>
+    /// <param name="instruction">The emulated instruction in IR.</param>
+    /// <param name="expectedDestination">The destination AC after.</param>
+    [TestMethod]
+    // SUBZL 1 1 stores 1 in AC1.
+    [DataRow(0xAD50, 0x0001)]
+    // SUBZL# 1 1 (IR[12] set) leaves AC1.
+    [DataRow(0xAD58, 0x1234)]
+    public void DoNovaShiftStoresRWithoutLoadR(int instruction, int expectedDestination)
+    {
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, bs: AltoBusSource.ReadR, alu: 8, l: true, f2: AltoFunction2.AcDestination)),
+            (1, I(2, f1: AltoFunction1.LeftShift1, f2: AltoFunction2.DoNovaShift)),
+            (2, I(2)));
+
+        alto.IR = (ushort)instruction;
+        alto.R[2] = 0x1234;
+        alto.T = 0x1234;
+
+        alto.Step();
+        alto.Step();
+        alto.R[2].Should().Be((ushort)expectedDestination);
+    }
+
+    /// <summary>
+    ///  BS 4 also selects the constant ROM (section 2.2's "four bus sources"; section 9: "DISP is a bus source
+    ///  &gt;3"): in the emulator it puts nothing else on the bus, so L takes the constant addressed by RSELECT and BS.
+    /// </summary>
+    [TestMethod]
+    public void BusSourceFourReadsTheConstantRom()
+    {
+        ushort[] constants = Ones();
+        constants[(1 << 3) | AltoBusSource.TaskSpecific4] = 0x00FF;
+        AltoEngine<AltoTestHost> alto = Engine(
+            constants,
+            (0, I(1, bs: AltoBusSource.TaskSpecific4, r: 1, l: true)),
+            (1, I(1)));
+
+        alto.Step();
+        alto.L.Should().Be(0x00FF);
     }
 
     /// <summary>

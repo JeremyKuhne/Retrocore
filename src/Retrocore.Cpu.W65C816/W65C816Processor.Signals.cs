@@ -9,6 +9,7 @@ internal sealed partial class W65C816Processor<TBus>
     private bool _previousNmi;
     private bool _nmiPending;
     private bool _wakeIrqPending;
+    private byte _wakeClocks;
     private byte _resetClocks;
 
     /// <summary>
@@ -53,6 +54,7 @@ internal sealed partial class W65C816Processor<TBus>
                 _linearStack = false;
                 _nmiPending = false;
                 _wakeIrqPending = false;
+                _wakeClocks = 0;
                 Status = ProcessorExecutionStatus.Running;
                 _emulation = true;
                 _d = 0;
@@ -82,26 +84,28 @@ internal sealed partial class W65C816Processor<TBus>
 
         _nmiPending |= NmiAsserted && !_previousNmi;
         _previousNmi = NmiAsserted;
-        if (Status == ProcessorExecutionStatus.Waiting && InterruptRequested)
-        {
-            ResumeWait();
-        }
-
-        return Status != ProcessorExecutionStatus.Running;
-    }
-
-    private void ResumeWait()
-    {
-        _wakeIrqPending = IrqEligible;
         if (Status == ProcessorExecutionStatus.Waiting)
         {
+            // WDC Table 5-7, 19d and note 9: hold cycle 2 for two wake clocks before internal cycle 3.
+            if (_wakeClocks < 2)
+            {
+                if (_wakeClocks != 0) { _wakeClocks++; }
+                else if (InterruptRequested)
+                {
+                    _wakeIrqPending = IrqEligible;
+                    _wakeClocks = 1;
+                }
+
+                return true;
+            }
+
+            _wakeClocks = 0;
             Status = ProcessorExecutionStatus.Running;
             _nextStep = _stepCount = 0;
-            // WDC Table 5-7, 19d and note 9: resume the wait clock before the final internal clock.
             AddSteps(MicroStep.Idle);
         }
 
-        AddSteps(MicroStep.Idle);
+        return Status != ProcessorExecutionStatus.Running;
     }
 
     private void StartHardwareInterrupt()

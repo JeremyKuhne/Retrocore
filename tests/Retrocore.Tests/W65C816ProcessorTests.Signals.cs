@@ -202,18 +202,49 @@ public sealed partial class W65C816ProcessorTests
         cpu.Registers.ProgramCounter.Should().Be(1);
         bus.Transfers.Should().Be(1);
 
-        cpu.Ready = false;
         cpu.IrqAsserted = true;
+        CheckWaitClock(cpu);
+        CheckWaitClock(cpu);
+        cpu.Ready = false;
         cpu.StepCycle();
         cpu.PullsReadyLow.Should().BeFalse();
         cpu.LastCycle.IsStalled.Should().BeTrue();
         cpu.Ready = true;
-        Clock(cpu, 2);
+        Clock(cpu, 1);
         cpu.Status.Should().Be(ProcessorExecutionStatus.Running);
         bus.Transfers.Should().Be(1);
         Clock(cpu, 2);
         cpu.Registers.ProgramCounter.Should().Be(2);
         bus.Transfers.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  NMI wakes WAI after two held clocks and one internal completion clock, before the first qualified read.
+    /// </summary>
+    [TestMethod]
+    public void NmiWakeLeavesTwoWaitClocksBeforeTheInternalCompletion()
+    {
+        TestBus bus = new([(0, 0xCB), (1, 0xEA), (0xFFFA, 0x34), (0xFFFB, 0x12)]);
+        W65C816Processor<TestBus> cpu = new(bus);
+
+        Clock(cpu, 2);
+        cpu.NmiAsserted = true;
+        CheckWaitClock(cpu);
+        cpu.NmiAsserted = false;
+        CheckWaitClock(cpu);
+        Clock(cpu, 1);
+        cpu.PullsReadyLow.Should().BeFalse();
+        cpu.LastCycle.Operation.Should().Be(BusOperation.None);
+        cpu.LastCycle.IsStalled.Should().BeFalse();
+        bus.Transfers.Should().Be(1);
+
+        cpu.StepCycle();
+        cpu.FetchedOpcode.Should().BeFalse();
+        cpu.LastCycle.W65C816Access.Should().Be(W65C816BusAccess.OpcodeFetch);
+        cpu.LastCycle.Address.Should().Be(1u);
+        bus.Transfers.Should().Be(2);
+        Clock(cpu, 6);
+        cpu.Registers.ProgramCounter.Should().Be(0x1234);
     }
 
     /// <summary>
@@ -242,8 +273,15 @@ public sealed partial class W65C816ProcessorTests
         cpu.IrqAsserted = alreadyAsserted;
         cpu.StepCycle();
         cpu.PullsReadyLow.Should().Be(!alreadyAsserted);
-        cpu.IrqAsserted = true;
-        Clock(cpu, alreadyAsserted ? 1 : 2);
+        if (!alreadyAsserted)
+        {
+            cpu.IrqAsserted = true;
+            CheckWaitClock(cpu);
+            cpu.IrqAsserted = false;
+            CheckWaitClock(cpu);
+        }
+
+        Clock(cpu, 1);
         cpu.IrqAsserted = false;
         cpu.NmiAsserted = nmiOnEntry;
         bus.Transfers.Should().Be(1);
@@ -262,6 +300,14 @@ public sealed partial class W65C816ProcessorTests
             Clock(cpu, 2);
             cpu.Registers.ProgramCounter.Should().Be(0x8002);
         }
+    }
+
+    private static void CheckWaitClock(W65C816Processor<TestBus> cpu)
+    {
+        cpu.StepCycle();
+        cpu.PullsReadyLow.Should().BeTrue();
+        cpu.LastCycle.IsStalled.Should().BeTrue();
+        cpu.LastCycle.Operation.Should().Be(BusOperation.None);
     }
 
     /// <summary>

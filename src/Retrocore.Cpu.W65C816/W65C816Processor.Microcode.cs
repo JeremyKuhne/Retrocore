@@ -286,7 +286,11 @@ internal sealed partial class W65C816Processor<TBus>
                 CompleteImplied();
                 break;
             case MicroStep.Wait:
-                if (InterruptRequested) { ResumeWait(); }
+                if (InterruptRequested)
+                {
+                    _wakeIrqPending = IrqEligible;
+                    AddSteps(MicroStep.Idle);
+                }
                 else { Status = ProcessorExecutionStatus.Waiting; }
                 break;
             case MicroStep.Stop:

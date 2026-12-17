@@ -316,7 +316,8 @@ public sealed class AltoMicrocodeDisassembler
             busShown = true;
         }
 
-        // The R register loads from the shifter, on L, unless the bus is a constant (2.1, 3.4).
+        // The R register loads from the shifter, on L, unless the bus is a constant; DNS stores it unless IR[12] is
+        // set, which is run-time state, so DNS<- is always shown (2.1, 3.4).
         string shifter = f1 switch
         {
             AltoFunction1.LeftShift1 => magicShown ? "L MLSH 1" : "L LSH 1",

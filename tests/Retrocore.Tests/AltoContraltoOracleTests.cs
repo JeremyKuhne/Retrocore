@@ -116,6 +116,8 @@ public class AltoContraltoOracleTests
         Compare(differences, "PC", alto.InstructionAddress, final.GetProperty("pc").GetInt32());
 
         // The engine ORs this cycle's branch into the NEXT of the microinstruction it fetched; ContrAlto keeps it.
+        // Only pc holds an instruction in this engine's RAM0, so the fetched NEXT is the test's own when it loops,
+        // else 0.
         int fetchedNext = instruction.Next == pc ? instruction.Next : 0;
         Compare(
             differences,

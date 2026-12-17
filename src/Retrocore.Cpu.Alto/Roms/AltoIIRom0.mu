@@ -241,9 +241,9 @@ $377&DISP$M7:377;
 ;
 ; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt
 ; bits into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); the
-; cursor's three (4.4); and the rest of those the parity task saves (5.5's names).
+; cursor's three (4.4); and PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
-$SAD$R5;                         The emulator's temporary for indirection (5.5).
+$SAD$R5;                         The emulator's temporary (5.5: for indirection).
 $PC$R6;                          The emulator's program counter (5.5).
 $CursorXComplement$R20;          CURSORX (426B) XOR 177777 from the display vertical task; 0 below the cursor.
 $CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
@@ -253,7 +253,7 @@ $AECL$R23;                       The address of the scan line's last doubleword 
 $SLC$R24;                        Scan lines left in the current DCB in this field (4.3).
 $HTAB$R26;                       Tab words left on the scan line (4.3).
 $DWA$R30;                        The address of the bit map doubleword being fetched (4.3).
-$KNMAR$R33;                      The disk's word fetch and store pointer (5.5).
+$KNMAR$R33;                      The disk's word pointer (5.5); the sector task also keeps a disk address in it.
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
@@ -573,7 +573,7 @@ MrtStoreMouseX: MD_ R25, TASK, :MrtStoreMouseY;
 MrtStoreMouseY: MD_ R11, :MrtMouse;                Back through MrtMouse, now to MrtNoMotion.
 ; The cursor task's second word: the shift register takes the bits, and the task goes back to its start.
 LoadCursorBits: CSR_ CursorBits, :CursorTask;
-ParStoreNww: NWW_ L, :ParityTask;                  Then sleep until the next error.
+ParStoreNww: NWW_ L, :ParityTask;                  After TASK; PART resumes at ParityTask.
 A441: L_ 0, :A451;
 ParInterrupt: L_ NWWORT, TASK, :ParStoreNww;       NWW[15]: interrupt channel 15 (5.5).
 ParSaveDcbr: L_ DCBR, :ParAddressSave;

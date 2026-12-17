@@ -258,7 +258,7 @@ $KNMAR$R33;                      The disk's word pointer (5.5); the sector task 
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
 $EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
-$AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: most tasks
+$AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: many tasks
 $AC1$R2;                         use it as an idle bus source, and ACSOURCE, ACDEST and DNS replace RSELECT's
 $AC2$R1;                         low bits with the instruction's AC (3.4).
 ;
@@ -650,8 +650,8 @@ EmuCheckInterrupts: L_ NWW, BUS=0, :EmuNextPc;     BUS=0 picks EmuNoInterrupt wh
 EmuInterruptPending: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
 EmuNoInterrupt: PC_ L, :EmuFetch;
 EmuSwap: R0_ LLCY8, DNS, :EmuStart;                S: bytes swapped. DNS: CARRY, SKIP, the store (3.4).
-EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: rotate right 1 (3.1).
-EmuLeftShift: R0_ LLSH1, DNS, :EmuStart;           L: rotate left 1 (3.1).
+EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: rotate right 1 through CARRY (3.1).
+EmuLeftShift: R0_ LLSH1, DNS, :EmuStart;           L: rotate left 1 through CARRY (3.1).
 EmuNoShift: R0_ L, DNS, :EmuStart;                 No shift.
 EmuInterrupt: MAR_ 452, :EmuInterruptEntry;        WW (452B), then ACTIVE (453B) (3.2).
 EmuFetch: L_ T_ IR_ MD, :EmuDispatch;              IR_ dispatches on IR[0] and IR[5-7] (3.4).
@@ -699,7 +699,7 @@ A606: R7_ L, L_ T, :A1051;
 A607: T_ 777, :A1055;
 A610: PC_ L, :A607;
 A611: SINK_ R0, :A100;
-EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] or 3-SH (3.4); T: A group source.
+EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J) or 3-SH (A) (3.4).
 EmuIndirectSave: R7_ L, :EmuIndirectAddress;
 EmuIndirectAddress: L_ MD, TASK, IDISP, :EmuEffectiveAddress; IDISP picks the function.
 A615: T_ 77777, :A616;

@@ -464,7 +464,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   word, into NWW.
 - **Phase 2c-2h-1, the emulator's main path** (2026-12-17): `AltoIIRom0.mu` documents the emulator's fetch, interrupt
   and dispatch words and its M, J and A group instructions (`Emu...` labels) from sections 3.1, 3.2 and 3.4, and names
-  R3-R1 AC0-AC2 (R0, AC3, keeps its name: most tasks sink it as an idle source, and ACSOURCE, ACDEST and DNS replace
+  R3-R1 AC0-AC2 (R0, AC3, keeps its name: many tasks sink it as an idle source, and ACSOURCE, ACDEST and DNS replace
   RSELECT's low bits with the instruction's AC). EmuStart fetches at PC+SKIP; a nonzero NWW with NWW[0] clear goes to
   the interrupt check, which ORs WW into NWW and ANDs ACTIVE. With an active channel it saves PC in PCLOC, scans from
   channel 15 (bit 15) down, jumps through INTVEC and leaves NWW 100000B; either way WW gets the channels still waiting.

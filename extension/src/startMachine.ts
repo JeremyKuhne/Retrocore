@@ -69,12 +69,12 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
         // its file, so its cards and media come too.
         const file = await newest();
         if (file === undefined) {
-            await vscode.window.showInformationMessage("Retrocore: start a machine first, then save it.");
+            await vscode.window.showInformationMessage("Retrocore: Start a machine first before saving a launch configuration.");
             return false;
         }
         const listed = await list();
         if (listed === undefined) {
-            await vscode.window.showWarningMessage("Retrocore: the machines cannot be listed now, so whether the last is a quick start is not known; try again once the Machines view lists them.");
+            await vscode.window.showWarningMessage("Retrocore: Could not list machines; try again once the language server is ready.");
             return false;
         }
         if (!listed.recent.some(entry => samePath(entry.path, file.path))) {
@@ -82,7 +82,7 @@ export function registerStartMachine(context: vscode.ExtensionContext): void {
         }
         const setup = entrySetup(file);
         if (setup === undefined) {
-            await vscode.window.showInformationMessage(`Retrocore: ${entryName(file)} has no machine Retrocore's catalog has, so it cannot be saved as a setup.`);
+            await vscode.window.showInformationMessage(`Retrocore: ${entryName(file)} cannot be saved as a launch configuration.`);
             return false;
         }
         return save(setupConfiguration(setup), name);
@@ -105,7 +105,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
     if (items.length !== 0) items.push({ label: "Machines", kind: vscode.QuickPickItemKind.Separator });
 
     for (const machine of machines) items.push({ label: machine.label, detail: machine.detail, machine });
-    const chosen = await vscode.window.showQuickPick(items, { title: "Start a machine", placeHolder: "Which machine?" });
+    const chosen = await vscode.window.showQuickPick(items, { title: "Start Machine", placeHolder: "Select a machine" });
     if (chosen === undefined) return undefined;
     if (chosen.file !== undefined) return { file: chosen.file };
     const machine = chosen.machine;
@@ -120,10 +120,10 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
         const current = machineById(setup.machineId) ?? machine;
         const actions: ActionItem[] = [{ label: "$(play) Start", detail: describeSetup(setup), action: "start" }];
         if (current.choices.length !== 0) {
-            actions.push({ label: "$(settings) Options…", detail: "Change " + current.choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
+            actions.push({ label: "$(settings) Options…", detail: "Configure " + current.choices.map(choice => choice.label.toLowerCase()).join(", "), action: "options" });
         }
 
-        actions.push({ label: "$(save) Save as Launch Configuration", detail: "Adds it to the workspace's launch.json", action: "save" });
+        actions.push({ label: "$(save) Save as Launch Configuration", detail: "Add to workspace launch.json", action: "save" });
         const action = await vscode.window.showQuickPick(actions, { title: `Start ${current.label}` });
         if (action === undefined) return undefined;
         if (action.action !== "options") return { setup, action: action.action };
@@ -139,12 +139,12 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
     const items: RunItem[] = [];
     for (const choice of runChoices(machine)) {
         if (active !== undefined && choice.kind !== "dosSource" && choice.extensions.includes(activeExtension)) {
-            items.push({ label: `$(file) ${path.basename(active.fsPath)}`, detail: `${choice.label}: the open file`, choice, path: active.fsPath });
+            items.push({ label: `$(file) ${path.basename(active.fsPath)}`, detail: `${choice.label} (active editor)`, choice, path: active.fsPath });
         }
     }
 
     for (const choice of runChoices(machine)) items.push({ label: choice.label, detail: choice.detail, choice });
-    const picked = await vscode.window.showQuickPick(items, { title: `Start ${machine.label}`, placeHolder: "What should it run?" });
+    const picked = await vscode.window.showQuickPick(items, { title: `Start ${machine.label}`, placeHolder: "Select startup target" });
     if (picked === undefined) return undefined;
     let file = picked.path;
     if (picked.choice.kind !== "machine" && file === undefined) {
@@ -182,7 +182,7 @@ async function pickOptions(setup: Setup): Promise<Setup> {
             return { label: choice.label, description: choice.values.find(candidate => candidate.value === value)?.label, choice };
         });
 
-        const picked = await vscode.window.showQuickPick(items, { title: `${machine.label} options`, placeHolder: "Change which? Esc when done" });
+        const picked = await vscode.window.showQuickPick(items, { title: `${machine.label} Options`, placeHolder: "Select an option to change (Esc when done)" });
         if (picked === undefined) return current;
         const value = await vscode.window.showQuickPick(
             picked.choice.values.map(candidate => ({
@@ -212,18 +212,18 @@ async function pickOptions(setup: Setup): Promise<Setup> {
 async function save(configuration: Record<string, unknown>, given?: string): Promise<boolean> {
     const workspace = folder();
     if (workspace === undefined) {
-        await vscode.window.showWarningMessage("Retrocore: open a folder to save a launch configuration in.");
+        await vscode.window.showWarningMessage("Retrocore: Open a workspace folder before saving a launch configuration.");
         return false;
     }
 
-    const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Its name", value: String(configuration.name) });
+    const name = given ?? await vscode.window.showInputBox({ title: "Save as Launch Configuration", prompt: "Configuration name", value: String(configuration.name) });
     if (name === undefined || name.trim().length === 0) return false;
     configuration.name = name.trim();
     const launch = vscode.workspace.getConfiguration("launch", workspace.uri);
     const existing = (launch.get<Record<string, unknown>[]>("configurations") ?? []).filter(entry => entry.name !== configuration.name);
     await launch.update("configurations", [...existing, configuration], vscode.ConfigurationTarget.WorkspaceFolder);
     if (given === undefined) {
-        await vscode.window.showInformationMessage(`Retrocore: saved "${configuration.name}" in launch.json.`);
+        await vscode.window.showInformationMessage(`Retrocore: Saved "${configuration.name}" to launch.json.`);
     }
 
     return true;

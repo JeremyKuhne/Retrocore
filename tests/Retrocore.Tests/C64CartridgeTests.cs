@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests that start cartridges need MAME's <c>c64</c> set and its <c>c64_cart</c> list, with the list's
-///   <c>c64_cart.xml</c> from MAME 0.202 in <c>c64-media/hash</c>, which names each cartridge's board, EXROM and GAME;
-///   they are inconclusive without them.
+///   The tests that start cartridges need MAME's <c>c64_cart</c> list, with the list's <c>c64_cart.xml</c> from MAME
+///   0.202 in <c>c64-media/hash</c>, which names each cartridge's board, EXROM and GAME, and are inconclusive without
+///   them; the 64's ROMs are MAME's <c>c64</c> set or the SDK's builds (<see cref="C64MachineTests.Roms"/>).
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -447,9 +447,7 @@ public class C64CartridgeTests
     {
         C64Cartridge cartridge = C64Cartridge.Load(FromList(software).ToCrt(), software);
 
-        // Inconclusive without the 64's ROMs.
-        C64MachineTests.Machine();
-        return new(C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3), cartridge: cartridge);
+        return new(C64MachineTests.Roms(), cartridge: cartridge);
     }
 
     // Runs until the screen shows the text, failing after 30 emulated seconds.

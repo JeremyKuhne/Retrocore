@@ -7,7 +7,10 @@ using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Isa;
+using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Lisa;
+using Retrocore.Media;
 using System.Reflection;
 using System.Text.Json.Nodes;
 
@@ -70,6 +73,8 @@ public sealed class LisaDebugTargetTests
             target.Frame.StackPointer.Should().Be(0x8000);
             target.Frame.ProgramCounter.Should().Be(Entry);
             target.StackMask.Should().Be(0xFF_FFFF);
+            target.PointsTo(new IsaRegister("A0", 32), 0x12FE_0000).Should().Be(0xFE_0000, "the base masks to 24 bits");
+            target.PointsTo(new IsaRegister("SR", 16), 0x2700).Should().BeNull("a 16-bit register holds no address");
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);
@@ -122,6 +127,75 @@ public sealed class LisaDebugTargetTests
         finally
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The launch's <c>profileSize</c> puts a blank ProFile on the parallel port: Apple's 5 MB and 10 MB drives' blocks,
+    ///  or 2,048 blocks a megabyte for a larger one, in memory without <c>profile</c>, or written to a <c>profile</c> file
+    ///  that isn't there yet, as its extension says, by a launch, though not by an off machine's build, which only looks.
+    ///  An image already there keeps its size, the drive's description follows the image, and a size or a new file's
+    ///  kind the launch doesn't know is refused.
+    /// </summary>
+    [TestMethod]
+    public void ProFileSizeMakesABlankDrive()
+    {
+        string folder = RomFolder();
+        string path = Path.Join(folder, "hard.dc42");
+        try
+        {
+            ProFileDrive empty = Drive(size: null, file: null);
+            empty.Connected.Should().BeFalse("none is the default");
+            empty.Info.Description.Should().Be("ProFile hard disk");
+
+            ProFileDrive five = Drive("5MB", file: null);
+            five.BlockCount.Should().Be(9728);
+            five.Info.Description.Should().Be("ProFile 5 MB hard disk");
+            ProFileDrive ten = Drive("10MB", file: null);
+            ten.BlockCount.Should().Be(19456);
+            ten.Info.Description.Should().Be("ProFile 10 MB hard disk");
+            (ten.Media?.Label).Should().Be("blank");
+
+            ProFileDrive written = Drive("32MB", path);
+            written.BlockCount.Should().Be(65536);
+            written.Info.Description.Should().Be("32 MB hard disk answering as a ProFile");
+            ProFileImage.IsDiskCopy(File.ReadAllBytes(path)).Should().BeTrue("a .dc42 is written as DiskCopy");
+            Drive("5MB", path).BlockCount.Should().Be(65536, "the image there keeps its size");
+            Drive("65MB", path).BlockCount.Should().Be(65536, "the creation limit does not apply to an existing image");
+
+            Action wrongSize = () => Drive("2.5MB", file: null);
+            wrongSize.Should().Throw<ArgumentException>().WithMessage("profileSize is none, 5MB, 10MB*not 2.5MB.");
+            Action tooLarge = () => Drive("65MB", file: null);
+            tooLarge.Should().Throw<ArgumentException>().WithMessage("*up to 64MB*");
+            string other = Path.Join(folder, "new.po");
+            Action wrongKind = () => Drive("5MB", other);
+            wrongKind.Should().Throw<ArgumentException>().WithMessage("*a new ProFile is a .image or a .dc42.");
+            File.Exists(other).Should().BeFalse();
+
+            string looked = Path.Join(folder, "looked.dc42");
+            JsonObject off = new()
+            {
+                ["machine"] = "lisa",
+                ["romDirectory"] = folder,
+                ["profileSize"] = "5MB",
+                ["profile"] = looked
+            };
+
+            ProFileDrive shown = LisaDebugTarget.Launch(off, writesMedia: false).Machine.Bus.ProFile.Drive;
+            shown.BlockCount.Should().Be(9728, "an off machine shows the blank in memory");
+            File.Exists(looked).Should().BeFalse("describing an off machine only looks");
+            OffMachine.Describe(new JsonObject { ["configuration"] = off.DeepClone() });
+            File.Exists(looked).Should().BeFalse("the off-machine host builds without writing");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        ProFileDrive Drive(string? size, string? file)
+        {
+            JsonObject launch = new() { ["romDirectory"] = folder, ["profileSize"] = size, ["profile"] = file };
+            return LisaDebugTarget.Launch(launch).Machine.Bus.ProFile.Drive;
         }
     }
 
@@ -374,7 +448,14 @@ public sealed class LisaDebugTargetTests
     [TestMethod]
     public void AppleRomsStopAtTheBootRomsEntry()
     {
-        _ = LisaRoms.CreateMachineOrSkip();
+        // Apple's dumps, not the SDK's builds: inconclusive without every chip the launch reads.
+        string[] chips = ["lisa2/341-0175-h", "lisa2/341-0176-h", LisaRoms.VideoProm, LisaRoms.CopRom, LisaRoms.FloppyRom];
+        chips = [.. chips, LisaRoms.FloppyStateProm];
+        if (!chips.All(chip => File.Exists(Path.Join(LisaVideoProms.Directory, chip))))
+        {
+            Assert.Inconclusive("Set RETROCORE_LISA_ROMS to a folder with MAME's lisa2, lisa2fdc and lisavideo sets unzipped.");
+        }
+
         LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = LisaVideoProms.Directory });
         target.ProgramCounter.Should().Be(0xFE_00F6);
         target.Boot(1);

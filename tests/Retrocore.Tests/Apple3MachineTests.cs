@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Apple III on its own boot ROM, which needs the dump: MAME's <c>apple3</c> set, unzipped, in
-///  <c>RETROCORE_APPLE3_ROMS</c> or <c>%USERPROFILE%\Retrocore\apple3-roms\mame\apple3</c>.
+///  The Apple III on its own boot ROM: MAME's <c>apple3</c> set, unzipped, in <c>RETROCORE_APPLE3_ROMS</c> or
+///  <c>%USERPROFILE%\Retrocore\apple3-roms\mame\apple3</c>, else the SDK's build.
 /// </summary>
 [TestClass]
 public class Apple3MachineTests
@@ -21,19 +22,24 @@ public class Apple3MachineTests
         ?? Path.Join(ExternalTestData.Root, "apple3-roms", "mame", "apple3");
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dump.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's builds.
     /// </summary>
     /// <param name="ramKilobytes">128, 256 or 512.</param>
     /// <returns>The machine.</returns>
-    internal static Apple3Machine Machine(int ramKilobytes = 256)
-    {
-        if (!File.Exists(Path.Join(RomDirectory, Apple3Roms.BootRomFile)))
-        {
-            Assert.Inconclusive("Set RETROCORE_APPLE3_ROMS to a directory with MAME's apple3 set unzipped.");
-        }
+    internal static Apple3Machine Machine(int ramKilobytes = 256) => new(Roms(), ramKilobytes);
 
-        return new(Apple3Roms.LoadFromDirectory(RomDirectory), ramKilobytes);
-    }
+    /// <summary>
+    ///  Gets the boot ROM and the disk sequencer: MAME's <c>apple3</c> set, or without it the SDK's builds of
+    ///  <c>BootRom.asm</c> and the Disk II's <c>Sequencer16.asm</c>, as the debug host builds them.
+    /// </summary>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static Apple3Roms Roms() => File.Exists(Path.Join(RomDirectory, Apple3Roms.BootRomFile))
+        ? Apple3Roms.LoadFromDirectory(RomDirectory)
+        : s_sdkRoms.Value;
+
+    private static readonly Lazy<Apple3Roms> s_sdkRoms = new(() => new Apple3Roms(
+        Apple3SdkModules.AssembleBootRom(Path.Join(Apple3SdkModules.Directory(directory: null), "BootRom.asm")).Sections[0].Bytes.Span,
+        SdkModules.AssembleDiskII(SdkModules.DiskIIPath("Sequencer16.asm"), origin: 0).Sections[0].Bytes.Span));
 
     /// <summary>
     ///  The boot ROM tests the RAM, the ROM, the VIAs and the serial port, then, finding no disk to boot, prints

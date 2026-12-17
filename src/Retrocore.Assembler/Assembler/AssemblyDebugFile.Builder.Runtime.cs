@@ -90,7 +90,7 @@ public static partial class AssemblyDebugFile
         }
 
         /// <summary>
-        ///  Groups emitted bytes into segments by constant address offset and records each statement as a span.
+        ///  Groups logical ranges into segments by constant address offset and records each as a span.
         /// </summary>
         private void CollectSpans()
         {
@@ -98,12 +98,9 @@ public static partial class AssemblyDebugFile
             {
                 // Reserved space such as BSS emits nothing but is still memory a debugger can map to its line.
                 if (entry.OccupiedSize == 0 || entry.Location is not { } location) { continue; }
-                int segment = Segment(entry);
-                (_, int start, int firstOffset, int end) = _segments[segment];
-                int spanStart = entry.Offset - firstOffset;
-                _segments[segment] = (entry.Section, start, firstOffset, Math.Max(end, spanStart + entry.OccupiedSize));
-                int span = _spans.Count;
-                _spans.Add((segment, spanStart, entry.OccupiedSize));
+                (AssemblyAddressRange first, AssemblyAddressRange second) = entry.RunRanges;
+                int firstSpan = AddSpan(entry.Section, first);
+                int? secondSpan = second.Length == 0 ? null : AddSpan(entry.Section, second);
 
                 // The first location outside any macro is the line a debugger steps by. Each macro body line is also a
                 // line, counted as ld65 does from the outermost expansion (1) inward.
@@ -115,30 +112,42 @@ public static partial class AssemblyDebugFile
                     call = from;
                 }
 
-                _lines[Line(call, type: 0, count: 0)].Spans.Add(span);
+                Associate(Line(call, type: 0, count: 0), firstSpan, secondSpan);
                 for (AssemblyLocation level = location; level.IsMacroExpansion && level.ExpandedFrom is { } from; level = from)
                 {
-                    _lines[Line(level, MacroLineType, depth--)].Spans.Add(span);
+                    Associate(Line(level, MacroLineType, depth--), firstSpan, secondSpan);
                 }
             }
         }
 
-        /// <summary>
-        ///  Finds or adds the segment for an entry's section and address base.
-        /// </summary>
-        /// <param name="entry">The source map entry.</param>
-        /// <returns>The segment id.</returns>
-        private int Segment(AssemblySourceMapEntry entry)
+        private void Associate(int line, int first, int? second)
         {
-            (int Section, int Base) key = (entry.Section, entry.Address - entry.Offset);
+            _lines[line].Spans.Add(first);
+            if (second is int span) { _lines[line].Spans.Add(span); }
+        }
+
+        private int AddSpan(int section, AssemblyAddressRange range)
+        {
+            int segment = Segment(section, range);
+            (_, int start, int firstOffset, int end) = _segments[segment];
+            int spanStart = range.Offset - firstOffset;
+            _segments[segment] = (section, start, firstOffset, Math.Max(end, spanStart + range.Length));
+            int id = _spans.Count;
+            _spans.Add((segment, spanStart, range.Length));
+            return id;
+        }
+
+        private int Segment(int section, AssemblyAddressRange range)
+        {
+            (int Section, int Base) key = (section, range.Address - range.Offset);
             if (_segmentIds.TryGetValue(key, out int id))
             {
                 // A run may begin later in the section than an entry seen afterwards; keep the lowest offset first.
-                (int section, int start, int firstOffset, int end) = _segments[id];
-                if (entry.Offset < firstOffset)
+                (_, _, int firstOffset, int end) = _segments[id];
+                if (range.Offset < firstOffset)
                 {
-                    int shift = firstOffset - entry.Offset;
-                    _segments[id] = (section, entry.Address, entry.Offset, end + shift);
+                    int shift = firstOffset - range.Offset;
+                    _segments[id] = (section, range.Address, range.Offset, end + shift);
                     for (int index = 0; index < _spans.Count; index++)
                     {
                         (int segment, int spanStart, int size) = _spans[index];
@@ -151,7 +160,7 @@ public static partial class AssemblyDebugFile
 
             id = _segments.Count;
             _segmentIds.Add(key, id);
-            _segments.Add((entry.Section, entry.Address, entry.Offset, 0));
+            _segments.Add((section, range.Address, range.Offset, 0));
             return id;
         }
 

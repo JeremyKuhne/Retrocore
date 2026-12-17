@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROMs are the user's, so the tests are inconclusive without them (<see cref="Trs80Model100RomTests"/>).
+///   The ROMs are the dumps, or the SDK's builds without them (<see cref="Trs80Model100RomTests.Rom"/>).
 ///   Printing, sending and receiving run on both the Model 100's and the Tandy 102's; MAME 0.264's <c>trsm100</c> sends the
 ///   same bytes to its null modem as <see cref="ComSends"/> expects.
 ///  </para>

@@ -225,7 +225,7 @@ public class LisaProFileTests
     [TestCategory("Conformance")]
     public void TheBootRomBootsFromTheProFile()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         TaggedBlockDevice image = new(9728, 20);
         byte[] tags = new byte[20];
         tags[BootMarkTag] = 0xAA;

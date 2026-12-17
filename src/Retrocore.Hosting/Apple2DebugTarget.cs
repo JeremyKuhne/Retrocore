@@ -9,7 +9,6 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
-using Touki;
 
 namespace Retrocore.Hosting;
 
@@ -17,7 +16,7 @@ namespace Retrocore.Hosting;
 ///  The Apple IIe as the debugger sees it: a 6502 or 65C02, the IIe's memory areas, and its text, video, beam
 ///  and Disk II views.
 /// </summary>
-internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
+internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -116,7 +115,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   auxiliary 64K, which the interpreter's code bank follows at each fetch.
     ///  </para>
     /// </remarks>
-    public PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
+    public override PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
         "Apple Pascal",
         new Apple2PascalMemory(_machine.Bus),
         _machine.Bus.Peek,
@@ -533,7 +532,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   The IIe adds an RGB monitor, through an RGB card in its auxiliary slot.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithColor;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -541,7 +540,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   A monochrome monitor shows each of the 560 dots on its own, rather than the color a run of them makes.
     ///  </para>
     /// </remarks>
-    public string Screen
+    public override string Screen
     {
         get => _machine.Bus.Video.Monitor switch
         {
@@ -601,10 +600,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
-    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+    public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
-    public bool TakeAudio(out PcmBlock block)
+    public override bool TakeAudio(out PcmBlock block)
     {
         if (_sound is null)
         {
@@ -667,7 +666,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public string ThreadName => _model switch
+    public override string ThreadName => _model switch
     {
         Apple2Model.II => "II CPU",
         Apple2Model.IIPlus => "II Plus CPU",
@@ -675,19 +674,19 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     };
 
     /// <inheritdoc/>
-    public string Cpu => _model.Processor().ToString();
+    public override string Cpu => _model.Processor().ToString();
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -699,7 +698,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
+    public override bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -708,7 +707,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   NMOS 6502 none either, so it is never idle; the check keeps the stop rule the other 6502 targets have.
     ///  </para>
     /// </remarks>
-    public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
+    public override bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -716,10 +715,11 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   While the SoftCard's Z80 has the bus, the card holds the 6502 at its next opcode fetch.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => CoprocessorActive && _machine.Processor.IsInstructionBoundary;
+    public override bool IsHeld =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && _machine.Processor.IsInstructionBoundary;
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -727,22 +727,22 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
+    public override bool InInstruction => _machine.Processor.CurrentOpCode is not null;
 
     /// <inheritdoc/>
-    public ulong CycleCount => _machine.Bus.CycleCount;
+    public override ulong CycleCount => _machine.Bus.CycleCount;
 
     /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
+    public override IMachineClock Clock => _machine;
 
     /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
+    public override IMemoryInspection MemoryInspection => _machine;
 
     /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
+    public override int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -751,7 +751,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   so the drive takes to stop. Only the pacing changes; the machine runs the same cycles.
     ///  </para>
     /// </remarks>
-    public bool Accelerated
+    public override bool Accelerated
     {
         get
         {
@@ -774,25 +774,26 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     internal bool FastDisk { get; set; } = true;
 
     /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
+    public override IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
-    public int DefaultLoadAddress => 0x6000;
+    public override int DefaultLoadAddress => 0x6000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => Apple2MemoryArea.MainRam;
+    public override Enum ProgramArea => Apple2MemoryArea.MainRam;
 
     /// <inheritdoc/>
-    public string ContractModel => _model.DocumentationName();
+    public override string ContractModel => _model.DocumentationName();
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyList<DebugRegion> Regions => _machine.Bus.MockingboardInstalled ? s_mockingboardRegions : s_regions;
+    public override IReadOnlyList<DebugRegion> Regions =>
+        _machine.Bus.MockingboardInstalled ? s_mockingboardRegions : s_regions;
 
     private static readonly DebugRegion[] s_regions = AppleRegions();
 
@@ -824,13 +825,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public byte Peek(uint address) => ((IMachine)_machine).Peek(address);
+    public override byte Peek(uint address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
-    public Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
+    public override Enum ReadArea(uint address) => _machine.Bus.ReadArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -838,7 +839,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   Finishing a cycle the Z80's view started may run no 6502 cycle, and fetches no opcode.
     ///  </para>
     /// </remarks>
-    public bool StepCycle()
+    public override bool StepCycle()
     {
         Advance(halfCycle: false);
         return Stepped && _machine.Processor.FetchedOpcode;
@@ -886,7 +887,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void RunCycles(int cycles)
+    public override void RunCycles(int cycles)
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
@@ -895,8 +896,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
-    /// <inheritdoc/>
-    public IDebugTarget? Coprocessor
+    /// <summary>
+    ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
+    /// </summary>
+    internal SoftCardDebugTarget? SoftCard
     {
         get
         {
@@ -907,36 +910,45 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool CoprocessorActive => _machine.Bus.SoftCard is { OwnsBus: true };
+    /// <remarks>
+    ///  <para>
+    ///   This CPU, then the SoftCard's Z80 while one is installed.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors => SoftCard is { } z80 ? [this, z80] : [this];
+
+    /// <inheritdoc/>
+    public override IDebugProcessor ActiveProcessor =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && SoftCard is { } z80 ? z80 : this;
 
     /// <inheritdoc/>
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(_model.Processor());
+    public override InstructionSet InstructionSet => M6502Isa.Get(_model.Processor());
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
-    public bool HasBeam => true;
+    public override bool HasBeam => true;
 
     /// <inheritdoc/>
-    public void SetBeamBreaks(IReadOnlyCollection<int> positions)
+    public override void SetBeamBreaks(IReadOnlyCollection<int> positions)
     {
         _beamBreaks = [.. positions.Distinct().Order()];
         _nextBeamCycle = NextBeamBreak();
     }
 
     /// <inheritdoc/>
-    public int? CycleBreak()
+    public override int? CycleBreak()
     {
         if (_nextBeamCycle != CycleCount) { return null; }
         int position = (int)(CycleCount % Apple2Video.CyclesPerFrame);
@@ -966,7 +978,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
-    public void Poke(uint address, byte value)
+    public override void Poke(uint address, byte value)
     {
         if (!MemoryInspection.CanPoke(address))
         {
@@ -977,13 +989,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
+    public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
-    public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
+    public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
     /// <inheritdoc/>
-    public Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
+    public override Enum WriteArea(uint address) => _machine.Bus.WriteArea((ushort)address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -996,7 +1008,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   With the SoftCard, <c>z80</c> is memory as its Z80 sees it, through the card's translation.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugMemoryBank> Banks
+    public override IReadOnlyList<DebugMemoryBank> Banks
     {
         get
         {
@@ -1007,7 +1019,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 _bankCards = _machine.Bus.CardChanges;
             }
 
-            if (Coprocessor is not SoftCardDebugTarget softCard) { return _banks; }
+            if (SoftCard is not { } softCard) { return _banks; }
             if (_softCardBanks?[^1] != softCard.Bank || !ReferenceEquals(_softCardBase, _banks))
             {
                 _softCardBanks = [.. _banks, softCard.Bank];
@@ -1030,9 +1042,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     private List<DebugMemoryBank> CreateBanks()
     {
@@ -1145,7 +1157,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     };
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address >= 0xC000 || bytes.Length > 0xC000 - address)
         {
@@ -1159,7 +1171,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }
 
@@ -1195,13 +1207,16 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The BASIC in memory now: Integer BASIC when its syntax tables are at $EC00, from the II's ROM, a firmware
     ///   card or a language card DOS loaded; otherwise the model's AppleSoft, which a II has only on a firmware card.
     ///  </para>
     /// </remarks>
-    public BasicDialect? Basic => IntegerActive ? BasicDialect.Integer : _model switch
+    public override BasicDialect? Basic => IntegerActive ? BasicDialect.Integer : _model switch
     {
         Apple2Model.IIeEnhanced => BasicDialect.AppleSoft,
         Apple2Model.II when !_machine.Bus.FirmwareCardInstalled => null,
@@ -1209,10 +1224,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     };
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => IntegerActive ? _integerRom : _basicRom;
+    public override BasicRom? BasicRom => IntegerActive ? _integerRom : _basicRom;
 
     /// <inheritdoc/>
-    public bool InRom(uint address) =>
+    public override bool InRom(uint address) =>
         _machine.Bus.ReadArea((ushort)address) == Apple2MemoryArea.SystemRom || (IntegerActive && address is >= 0xE000 and < 0xF800);
 
     // AppleSoft's GONE is JSR CHRGET, then JSR GONE3 to run the statement CHRGET fetched. ProDOS's BASIC.SYSTEM turns
@@ -1254,16 +1269,17 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public int BasicTextPointer => IntegerActive ? IntegerWord(IntegerBasicDialect.Px) - 1 : IntegerWord(TextPointer);
+    public override int BasicTextPointer =>
+        IntegerActive ? IntegerWord(IntegerBasicDialect.Px) - 1 : IntegerWord(TextPointer);
 
     /// <inheritdoc/>
-    public int BasicStack => 0x0100 + Peek(StatementStack) + 1;
+    public override int BasicStack => 0x0100 + Peek(StatementStack) + 1;
 
     /// <inheritdoc/>
-    public int BasicLiveStack => 0x0100 + _machine.Processor.Registers.StackPointer + 1;
+    public override int BasicLiveStack => 0x0100 + _machine.Processor.Registers.StackPointer + 1;
 
     /// <inheritdoc/>
-    public int BasicForSize => ForEntrySize;
+    public override int BasicForSize => ForEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -1271,10 +1287,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   GOSUB pushes its five bytes over the statement fetcher's return address, which RETURN uses.
     ///  </para>
     /// </remarks>
-    public int BasicGosubSize => 7;
+    public override int BasicGosubSize => 7;
 
     /// <inheritdoc/>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         if (IntegerActive) { return IntegerError(); }
         int code = _machine.Processor.Registers.X;
@@ -1283,7 +1299,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         if (IntegerActive)
         {
@@ -1307,7 +1323,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         if (IntegerActive)
         {
@@ -1328,7 +1344,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool Key(int code) => ((IKeyboard)_machine).Type(code);
+    public override bool Key(int code) => ((IKeyboard)_machine).Type(code);
+
+    /// <inheritdoc/>
+    public override int MaximumKey => ((IKeyboard)_machine).MaximumCode;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -1337,17 +1356,17 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   own type-ahead, which overflows if a pasted program comes faster.
     ///  </para>
     /// </remarks>
-    public (ulong Key, ulong Line)? TypingPace => _fastIo ? null : (30_000, 300_000);
+    public override (ulong Key, ulong Line)? TypingPace => _fastIo ? null : (30_000, 300_000);
 
     /// <inheritdoc/>
-    public bool SetFastIo(bool enabled)
+    public override bool SetFastIo(bool enabled)
     {
         _fastIo = enabled;
         return true;
     }
 
     /// <inheritdoc/>
-    public void Reset()
+    public override void Reset()
     {
         ((IMachineLifecycle)_machine).Reset(ResetKind.Warm);
         _resetPending = true;
@@ -1360,7 +1379,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///   instruction, where the reset vector points.
     ///  </para>
     /// </remarks>
-    public bool TakeResetStop()
+    public override bool TakeResetStop()
     {
         if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
@@ -1368,7 +1387,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     // The launch's 3.5 controller: disk35 names its slot, and disk35Images the disks in its drives, in order.
     private void InstallDisk35(JsonObject args)
@@ -1402,7 +1421,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
+    public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         switch (device, action)
         {
@@ -1450,13 +1469,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("apple2/disk", DiskState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
         string[] rows = new string[24];
@@ -1499,7 +1518,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public DebugTextSurface? ReadTextSurface(string surface)
+    public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
         Apple2Switches switches = _machine.Bus.Switches;
@@ -1589,7 +1608,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     internal Apple2FloppyDrive BootDrive => _machine.Drives[0];
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         if (!_model.IsIIe()) { return BoardHardware(); }
         bool enhanced = _model == Apple2Model.IIeEnhanced;
@@ -1844,7 +1863,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public void HardwareAction(string id, string action, JsonObject args)
+    public override void HardwareAction(string id, string action, JsonObject args)
     {
         int slot = id is ['s', 'l', 'o', 't', >= '0' and <= '7' and var digit] ? digit - '0' : -1;
         switch (action)
@@ -1941,7 +1960,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public JsonObject? Cards()
+    public override JsonObject? Cards()
     {
         JsonObject cards = [];
         ReadOnlySpan<int> slots = _model.IsIIe() ? [1, 2, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
@@ -1950,7 +1969,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public IEnumerable<string> RestoreCards(JsonObject cards)
+    public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];
 
@@ -2082,19 +2101,19 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.RenderScannedBitmap(_pixels);
         return _pixels;
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (Apple2Video.Width, Apple2Video.Height);
+    public override (int Width, int Height) VideoSize => (Apple2Video.Width, Apple2Video.Height);
 
     // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video.
     private JsonObject TextFrame()
     {
-        JsonObject frame = ((IDebugTarget)this).DisplayFrame(running: false);
+        JsonObject frame = DisplayFrame(running: false);
         frame["width"] = (frame.Int("columns") ?? 0) * 7;
         frame["height"] = 192;
         frame["pixels"] = Convert.ToBase64String(_machine.Bus.RenderTextBitmap());
@@ -2102,7 +2121,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = Apple2Video.Width,
         ["height"] = Apple2Video.Height,

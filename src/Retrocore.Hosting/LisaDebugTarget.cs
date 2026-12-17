@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
 using Retrocore.Machines.Lisa;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -22,7 +23,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class LisaDebugTarget
-    : MachineDebugTarget<M68000Stepper<LisaDebugTarget.Core>>, IDebugTarget, IRecordingTarget
+    : MachineDebugTarget<M68000Stepper<LisaDebugTarget.Core>>, IRecordingTarget
 {
     /// <summary>
     ///  The most 68000 steps an instruction takes, with an exception it takes: a <c>MOVEM.L</c> of every register and
@@ -36,6 +37,7 @@ internal sealed partial class LisaDebugTarget
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
     private readonly LisaMachine _machine;
+    private (string Path, TaggedBlockDevice Medium)? _pendingProfileCreation;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.White;
     private string? _parameterMemoryPath;
@@ -67,7 +69,7 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal LisaMachine Machine => _machine;
+    internal new LisaMachine Machine => _machine;
 
     /// <summary>
     ///  Gets whether the launch built the ROMs from the SDK's sources rather than loading the dumps.
@@ -75,25 +77,25 @@ internal sealed partial class LisaDebugTarget
     internal bool BuiltRoms { get; init; }
 
     /// <inheritdoc/>
-    public string ThreadName => "Lisa 68000";
+    public override string ThreadName => "Lisa 68000";
 
     /// <inheritdoc/>
-    public string Cpu => M68000Isa.Name;
+    public override string Cpu => M68000Isa.Name;
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M68000Isa.InstructionSet;
+    public override InstructionSet InstructionSet => M68000Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M68000Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M68000Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter & M68000Frames.AddressMask;
         set
@@ -111,18 +113,15 @@ internal sealed partial class LisaDebugTarget
     ///   address or bus error's is not one: it cuts short the instruction it faults in.
     ///  </para>
     /// </remarks>
-    public bool IsTakingInterrupt =>
+    public override bool IsTakingInterrupt =>
         !_machine.Processor.IsInstructionBoundary
             && _machine.Processor.Sequence is M68000Sequence.Interrupt or M68000Sequence.Trace;
 
     /// <inheritdoc/>
-    public int StackMask => (int)M68000Frames.AddressMask;
+    public override int InstructionSteps => StepsPerInstruction;
 
     /// <inheritdoc/>
-    public int InstructionSteps => StepsPerInstruction;
-
-    /// <inheritdoc/>
-    public bool Accelerated => false;
+    public override bool Accelerated => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -130,41 +129,32 @@ internal sealed partial class LisaDebugTarget
     ///   The LisaTest disk's program starts there, in main memory.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x02_0000;
+    public override int DefaultLoadAddress => 0x02_0000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => LisaMemoryArea.Ram;
+    public override Enum ProgramArea => LisaMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Lisa";
+    public override string ContractModel => "Lisa";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } =
+    public override IReadOnlyList<string> UsedRegisters { get; } =
         ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "A0", "A1", "A2", "A3", "A4", "A5", "A6"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Exception vectors", 0x0000, 0x400);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Exception vectors", 0x0000, 0x400);
 
     /// <inheritdoc/>
-    public IReadOnlyList<DebugRegion> Regions { get; } = [new("Exception vectors", 0x0000, 0x400, "ram")];
+    public override IReadOnlyList<DebugRegion> Regions { get; } = [new("Exception vectors", 0x0000, 0x400, "ram")];
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The address registers and the stack pointers point at 24-bit addresses; a data register may hold one too.
-    ///  </para>
-    /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 32 ? (int)(value & M68000Frames.AddressMask) : null;
+    public override (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);
-
-    /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -175,7 +165,7 @@ internal sealed partial class LisaDebugTarget
     ///  </para>
     /// </remarks>
     /// <exception cref="ArgumentException">The program does not fit in main memory.</exception>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         Span<byte> ram = _machine.Bus.Ram;
         if (address < 0 || address + bytes.Length > ram.Length)
@@ -196,7 +186,7 @@ internal sealed partial class LisaDebugTarget
     ///   assembles to the same bytes: revision H. Another revision, or a source that no longer assembles, gets none.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string source = Path.Join(SourceFolder(directory), "BootRom.asm");
         if (!File.Exists(source)) { return; }
@@ -238,7 +228,7 @@ internal sealed partial class LisaDebugTarget
     internal static AssemblyResult AssembleChip(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
-        return new Assembler.Assembler().Assemble(
+        return SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, origin, size)
             {
@@ -247,7 +237,7 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
@@ -258,14 +248,14 @@ internal sealed partial class LisaDebugTarget
     ///   The Lisa's screen is all graphics, so it has no rows of text.
     ///  </para>
     /// </remarks>
-    public JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject DisplayState(bool running) => new JsonObject
     {
         ["machine"] = DebugMachines.Lisa,
         ["model"] = "Lisa 2",
         ["columns"] = 0,
         ["rows"] = new JsonArray(),
         ["cycles"] = CycleCount,
-        ["video"] = VideoState(),
+        ["video"] = VideoObject(),
         ["media"] = MediaState(),
         ["sound"] = SoundMode,
         ["screen"] = _screen,
@@ -317,7 +307,7 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware() =>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", "Lisa 2", "68000 at 5 MHz", "Apple's Lisa 2 (1984), with boot ROM revision H."),
         new(
@@ -360,7 +350,8 @@ internal sealed partial class LisaDebugTarget
             "profile",
             "ProFile",
             "On the parallel port",
-            "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option.",
+            "A hard disk image, raw 532-byte blocks or DiskCopy 4.2, with the profile option; the profileSize option "
+                + "makes a blank one, 5 MB or 10 MB as Apple's were, or larger.",
             [_machine.Bus.ProFile.Drive.Id]),
         new(
             "serial",
@@ -379,17 +370,17 @@ internal sealed partial class LisaDebugTarget
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -397,7 +388,7 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
 
     // lisa/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.
     private JsonObject Mouse(JsonObject args)
@@ -407,7 +398,7 @@ internal sealed partial class LisaDebugTarget
         return [];
     }
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Bus.Video.Width,
         ["height"] = _machine.Bus.Video.Height,

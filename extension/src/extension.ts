@@ -12,7 +12,6 @@ import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { listMachines, registerMachineFiles, samePath } from "./machineFiles";
 import { inMediaFolder, machineFileOf, mediaFolder } from "./machineMedia";
-import { registerSharedSettings } from "./sharedSettings";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -47,13 +46,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     registerInactiveRanges(context, targets);
     registerLaunchBreakpoints(context);
     const basic = registerBasic(context);
-    const saved = registerSavedMachines(context);
+    const saved = registerSavedMachines(context, () => off.waitForChanges());
     const off = new OffMachine(context.workspaceState, saved);
     registerDevices(context, basic, saved, off, registerMachineFiles(context, off, saved));
     registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);
-    registerSharedSettings(context);
     registerBreakpoints(context);
     registerMemory(context);
     registerBasicLanguage(context);
@@ -136,8 +134,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     const end = editor.document.lineAt(line.line - 1).range.end;
                     return {
                         range: new vscode.Range(end, end),
-                        hoverMessage: `The last call from this line took ${line.cycles.toLocaleString()} cycles, counting the call, `
-                            + "the subroutine with any calls it made, and its return.",
+                        hoverMessage: `Last call took ${line.cycles.toLocaleString()} cycles (including called subroutines and return).`,
                         renderOptions: { after: { contentText: `⤷ ${line.cycles.toLocaleString()}c` } }
                     };
                 }));
@@ -287,9 +284,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 if (isMediaSpeed(mode)) defaults[kind] = mode;
             }
             if (Object.keys(defaults).length !== 0) configuration.mediaSpeedDefaults = defaults;
-            // The media history's settings, which the session takes as it starts; a change later is sent to it.
-            const history = vscode.workspace.getConfiguration("retrocore.media.history");
-            configuration.mediaHistory = { enabled: history.get<boolean>("enabled", true), size: history.get<number>("size", 1024) };
             return configuration;
         }
     }));

@@ -53,6 +53,18 @@ public sealed class AssemblyOptions
     ///  against the widest of the source's CPUs.
     /// </exception>
     public AssemblyOptions(string cpu, int origin, int imageSize)
+        : this(cpu, origin, imageSize, allowPcWrap: false)
+    {
+    }
+
+    /// <summary>
+    ///  Creates image options for a caller that can use a non-contiguous load map.
+    /// </summary>
+    /// <param name="cpu">The starting CPU's name.</param>
+    /// <param name="origin">The first byte's load address.</param>
+    /// <param name="imageSize">The full output size.</param>
+    /// <param name="allowPcWrap">Whether to defer linear fit validation until layout knows the CPU mix.</param>
+    internal AssemblyOptions(string cpu, int origin, int imageSize, bool allowPcWrap)
     {
         // The generator's .NET Standard 2.0 lacks ArgumentException.ThrowIfNullOrWhiteSpace.
         if (string.IsNullOrWhiteSpace(cpu)) { throw new ArgumentException("A CPU name is required.", nameof(cpu)); }
@@ -61,7 +73,9 @@ public sealed class AssemblyOptions
             throw new ArgumentOutOfRangeException(nameof(origin));
         }
 
-        if (imageSize <= 0 || imageSize > InstructionEncoding.MaximumAddressSpaceSize - origin)
+        if (imageSize <= 0
+            || imageSize > InstructionEncoding.MaximumAddressSpaceSize
+            || (!allowPcWrap && imageSize > InstructionEncoding.MaximumAddressSpaceSize - origin))
         {
             throw new ArgumentOutOfRangeException(nameof(imageSize));
         }
@@ -97,6 +111,11 @@ public sealed class AssemblyOptions
     ///  Gets the full padded image size.
     /// </summary>
     public int ImageSize { get; }
+
+    /// <summary>
+    ///  Gets whether the default section ends at its last emitted byte rather than filling its capacity.
+    /// </summary>
+    internal bool TrimDefaultSection { get; init; }
 
     /// <summary>
     ///  Gets the default address-width policy. Native sources shrink unless explicitly overridden.

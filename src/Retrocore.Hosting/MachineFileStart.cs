@@ -41,7 +41,7 @@ internal sealed record MachineFileStart(
     private static readonly string[] s_programs = ["source", "program", "basic", "basicSource", "executable"];
 
     // The launch's options that do not shape the machine's cards and media: the debugger's, the extension's own (its
-    // media speeds and history settings, and what started it), VS Code's, how fast and how the machine runs, and what it runs. Any other the
+    // media speeds, and what started it), VS Code's, how fast and how the machine runs, and what it runs. Any other the
     // launch gives another value for than its file's launch does is an override, whether or not the file gives it: a
     // launch's sound, say, can add a card the file would then keep.
     private static readonly HashSet<string> s_debugger =
@@ -50,7 +50,7 @@ internal sealed record MachineFileStart(
         "checkUses", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
         "basic", "basicSource", "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress",
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
-        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults", "mediaHistory",
+        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults",
         "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
         "command"
     ];
@@ -172,6 +172,7 @@ internal sealed record MachineFileStart(
 
     // The length and time of each library image the launch put in, by its full path, as last seen.
     private readonly Dictionary<string, (long Length, DateTime Written)?> _libraryImages = [];
+    private JsonObject? _expectedState = File.State;
 
     /// <summary>
     ///  Gets whether an image in a library the machine was launched with was written since the file last kept its
@@ -211,12 +212,15 @@ internal sealed record MachineFileStart(
     /// </summary>
     /// <param name="captured">The machine's configuration (<see cref="MachineConfiguration.Capture"/>).</param>
     /// <param name="folders">The user's folders and variables, for the file's variables.</param>
+    /// <param name="requireSameState">
+    ///  Whether to refuse to replace media state that changed since this request read it.
+    /// </param>
     /// <returns>Whether the file was written.</returns>
     /// <exception cref="IOException">
     ///  The file cannot be read or written, or is now another machine's or of a newer format.
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be read or written.</exception>
-    internal bool Keep(JsonObject captured, PlaceFolders folders)
+    internal bool Keep(JsonObject captured, PlaceFolders folders, bool requireSameState = false)
     {
         if (!Writes) { return false; }
         MachineFile now;
@@ -235,8 +239,26 @@ internal sealed record MachineFileStart(
                 $"{Path} has changed since the machine was launched from it, to another machine or a newer format, so the machine's changes are not kept in it.");
         }
 
+        if (requireSameState && !JsonNode.DeepEquals(now.State, _expectedState))
+        {
+            throw new IOException($"{Path} has newer saved machine state. Refresh the drive and try again.");
+        }
+
+        // A failed journal update may leave the old snapshot named after later saves. Keep its receipt with the state.
+        if (RecoveryJournal.BlankReplacements(now.State) is { } previous)
+        {
+            JsonObject replacements = (JsonObject)previous.DeepClone();
+            foreach ((string drive, JsonNode? snapshot) in RecoveryJournal.BlankReplacements(captured) ?? [])
+            {
+                replacements[drive] = snapshot?.DeepClone();
+            }
+
+            captured[RecoveryJournal.BlankReplacementsKey] = replacements;
+        }
+
         now.TakeState(captured, folders, WorkspaceFolder, References);
         bool written = now.Save(Path);
+        _expectedState = now.State;
         SeeLibraryImages();
         return written;
     }
@@ -261,6 +283,7 @@ internal sealed record MachineFileStart(
         }
 
         bool changed = false;
+        JsonObject? expected = _expectedState is null ? null : (JsonObject)_expectedState.DeepClone();
         foreach (string drive in moved)
         {
             // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
@@ -271,11 +294,17 @@ internal sealed record MachineFileStart(
                 && !JsonNode.DeepEquals(own["path"], found["path"]))
             {
                 own["path"] = found["path"]?.DeepClone();
+                if (expected?["media"]?[drive] is JsonObject expectedEntry)
+                {
+                    expectedEntry["path"] = own["path"]?.DeepClone();
+                }
+
                 changed = true;
             }
         }
 
         if (changed) { now.Save(Path); }
+        _expectedState = expected;
     }
 
     /// <summary>

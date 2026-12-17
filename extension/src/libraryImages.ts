@@ -36,7 +36,7 @@ export interface LibraryPick {
 }
 
 /** The open dialog's entry, first among the picks. */
-export const openFilePick: LibraryPick = { label: "$(folder-opened) Open File...", description: "Choose an image anywhere" };
+export const openFilePick: LibraryPick = { label: "$(folder-opened) Open File...", description: "Browse for an image file" };
 
 /**
  * An image's pick: its title (and side) as the label; its library and folder as the description, which the filter

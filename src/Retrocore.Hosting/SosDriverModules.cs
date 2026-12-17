@@ -182,7 +182,7 @@ internal sealed class SosDriverModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(text, path), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text, path), options);
         return result.Success ? result : null;
     }
 

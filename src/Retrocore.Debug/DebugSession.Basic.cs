@@ -47,13 +47,36 @@ internal sealed partial class DebugSession
     }
 
     private BasicDialect Basic =>
-        Target.Basic ?? throw new InvalidOperationException("The debugger does not support this machine's BASIC yet.");
+        Interpreter.Dialect ?? throw new InvalidOperationException(UnsupportedBasic);
+
+    // The machine's BASIC, for a request that needs one.
+    private IBasicRuntime Interpreter =>
+        BasicRuntime ?? throw new InvalidOperationException(UnsupportedBasic);
+
+    // The BASIC the machine can host, or null when it hosts none the debugger knows; its Dialect is null while the
+    // machine sees none in memory, as before SOS loads the Apple III's Business BASIC. Checked before every
+    // instruction, so it indexes the list rather than enumerating it.
+    private IBasicRuntime? BasicRuntime
+    {
+        get
+        {
+            IReadOnlyList<ILanguageRuntime> runtimes = Target.Runtimes;
+            for (int index = 0; index < runtimes.Count; index++)
+            {
+                if (runtimes[index] is IBasicRuntime basic) { return basic; }
+            }
+
+            return null;
+        }
+    }
+
+    private const string UnsupportedBasic = "The debugger does not support this machine's BASIC yet.";
 
     // The program in memory as text, with the version that identifies its bytes.
     private JsonObject BasicProgramNow()
     {
         BasicDialect dialect = Basic;
-        TargetBasicMemory memory = new(Target);
+        IBasicMemory memory = Interpreter.Memory;
         string text = "";
         string? error = null;
         try
@@ -71,7 +94,7 @@ internal sealed partial class DebugSession
             ["displayName"] = dialect.DisplayName,
             ["text"] = text,
             ["version"] = BasicVersion(),
-            ["running"] = !Target.BasicInDirectMode,
+            ["running"] = !Interpreter.InDirectMode,
             ["error"] = error
         };
     }
@@ -113,7 +136,7 @@ internal sealed partial class DebugSession
     private JsonObject ExportBasic(string path, string? format, string? name)
     {
         BasicDialect dialect = Basic;
-        BasicProgram program = BasicProgram.Read(dialect, new TargetBasicMemory(Target));
+        BasicProgram program = BasicProgram.Read(dialect, Interpreter.Memory);
         format ??= Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".cas" => "tape",
@@ -144,26 +167,26 @@ internal sealed partial class DebugSession
     // back to its prompt afterwards, as it does when a line is typed.
     private JsonObject StoreBasic(BasicProgram program, IReadOnlyList<BasicDiagnostic> diagnostics)
     {
-        TargetBasicMemory memory = new(Target);
+        IBasicMemory memory = Interpreter.Memory;
         BasicRom? prompt = null;
-        if (!Target.BasicInDirectMode)
+        if (!Interpreter.InDirectMode)
         {
             // A machine that knows another program is running, the Model 100 at its menu or in TEXT, refuses at once.
-            if (!Target.BasicPagedIn && Target.BasicAwayMessage is { } away)
+            if (!Interpreter.PagedIn && Interpreter.AwayMessage is { } away)
             {
                 throw new InvalidOperationException(away);
             }
 
             // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
-            prompt = Target.BasicRom is { } rom
-                && (Target.BasicRomInMemory || _debug.Position(Target, rom.StatementStart) is not null)
+            prompt = Interpreter.Rom is { } rom
+                && (Interpreter.RomInMemory || _debug.Position(Target, rom.StatementStart) is not null)
                     ? rom
-                    : throw new InvalidOperationException(Target.BasicAwayMessage ?? NoPromptMessage);
+                    : throw new InvalidOperationException(Interpreter.AwayMessage ?? NoPromptMessage);
 
             if (!ReachStatement(prompt))
             {
                 // A program that ended while it was waited for is at the prompt already, which is where it is going.
-                if (Target.BasicInDirectMode)
+                if (Interpreter.InDirectMode)
                 {
                     prompt = null;
                 }
@@ -171,13 +194,13 @@ internal sealed partial class DebugSession
                 {
                     // In the ROM, BASIC is between statements, but only if it is the ROM paged in, as a BBC Micro may
                     // be running the DFS in BASIC's place, and not in an interrupt's handler (ReachStatement).
-                    if (!Target.InRom(Target.ProgramCounter))
+                    if (!Interpreter.InRom(Target.ProgramCounter))
                     {
                         throw new InvalidOperationException(
                             $"BASIC did not reach a statement, and the CPU is at ${Target.ProgramCounter:X4}, outside the ROM. {StopFirst}");
                     }
 
-                    if (!Target.BasicPagedIn)
+                    if (!Interpreter.PagedIn)
                     {
                         throw new InvalidOperationException(
                             $"BASIC did not reach a statement, and another ROM is paged in at ${Target.ProgramCounter:X4}. {StopFirst}");
@@ -195,7 +218,7 @@ internal sealed partial class DebugSession
         program.Write(memory);
         if (prompt is not null)
         {
-            Target.EnterBasicPrompt(prompt);
+            Interpreter.EnterPrompt(prompt);
             Notify("output", new JsonObject
             {
                 ["category"] = "console",
@@ -240,7 +263,7 @@ internal sealed partial class DebugSession
         {
             if (Target.IsInstructionBoundary)
             {
-                if (Target.ProgramCounter == rom.StatementStart && Target.BasicPagedIn && !Target.CallStack.InInterrupt())
+                if (Target.ProgramCounter == rom.StatementStart && Interpreter.PagedIn && !Target.CallStack.InInterrupt())
                 {
                     return true;
                 }
@@ -254,7 +277,7 @@ internal sealed partial class DebugSession
 
     // Whether the CPU is in BASIC's code, between instructions, rather than in another ROM, RAM or a handler.
     private bool InBasicCode =>
-        Target.InRom(Target.ProgramCounter) && Target.BasicPagedIn && !Target.CallStack.InInterrupt();
+        Interpreter.InRom(Target.ProgramCounter) && Interpreter.PagedIn && !Target.CallStack.InInterrupt();
 
     private JsonObject Unsaved(IReadOnlyList<BasicDiagnostic> diagnostics) =>
         new JsonObject
@@ -275,7 +298,7 @@ internal sealed partial class DebugSession
     // Sends retro/basic/changed when the program's bytes have changed since the last one sent.
     private void NotifyBasic()
     {
-        if (Target.Basic is null) { return; }
+        if (BasicRuntime?.Dialect is null) { return; }
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;
@@ -290,13 +313,13 @@ internal sealed partial class DebugSession
     // back, as VersionOf hashes a file.
     private string BasicVersion()
     {
-        (int start, int end) = Basic.ProgramBounds(new TargetBasicMemory(Target));
+        (int start, int end) = Basic.ProgramBounds(Interpreter.Memory);
         if (start == 0 || end < start + 2) { return "none"; }
         if (Basic.RewritesLines)
         {
             try
             {
-                return VersionOf(BasicProgram.Read(Basic, new TargetBasicMemory(Target)));
+                return VersionOf(BasicProgram.Read(Basic, Interpreter.Memory));
             }
             catch (InvalidDataException)
             {
@@ -315,10 +338,14 @@ internal sealed partial class DebugSession
         return hash.ToString("X16", CultureInfo.InvariantCulture);
     }
 
-    private int Word(int address) => Target.Basic?.BigEndian == true
-        ? (Target.BasicPeek((ushort)address) << 8) | Target.BasicPeek((ushort)(address + 1))
-        : Target.BasicPeek((ushort)address) | (Target.BasicPeek((ushort)(address + 1)) << 8);
+    private int Word(int address)
+    {
+        IBasicMemory memory = Interpreter.Memory;
+        return memory.BigEndian
+            ? (memory.Read(address) << 8) | memory.Read(address + 1)
+            : memory.Read(address) | (memory.Read(address + 1) << 8);
+    }
 
     // The machine's memory by the addresses BASIC's program and text pointers hold, which may reach banked memory.
-    private IBasicMemory TextMemory => Basic.Text(new TargetBasicMemory(Target));
+    private IBasicMemory TextMemory => Basic.Text(Interpreter.Memory);
 }

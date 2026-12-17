@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 ///  A launched machine's memory as BASIC sees it: the CPU's memory map, read and written without side effects.
 /// </summary>
 /// <param name="target">The machine.</param>
-internal sealed class TargetBasicMemory(IDebugTarget target) : IBasicMemory
+internal sealed class TargetBasicMemory(DebugTargetBase target) : IBasicMemory
 {
     /// <inheritdoc/>
     public byte Read(int address) => target.BasicPeek((ushort)address);

@@ -242,7 +242,7 @@ public class StepInstructionTests
         }
 
         using IDisposable? disposable = host as IDisposable;
-        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+        SoftCardDebugTarget target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
             ?? throw new AssertFailedException("No SoftCard target.");
 
         target.Load(0xFE00, [0xE5]); // PUSH HL
@@ -282,7 +282,7 @@ public class StepInstructionTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));
         SoftCard card = machine.Bus.InstallSoftCard(slot: 4);
         using Apple2DebugTarget host = new(machine, Apple2Model.IIeEnhanced);
-        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+        SoftCardDebugTarget target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
             ?? throw new AssertFailedException("No SoftCard target.");
 
         target.Load(0xFE00, [0xE5]); // PUSH HL
@@ -605,7 +605,7 @@ public class StepInstructionTests
         }
 
         using IDisposable? disposable = host as IDisposable;
-        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+        SoftCardDebugTarget target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
             ?? throw new AssertFailedException("No SoftCard target.");
 
         target.Load(0xFE00, [0xCD, 0x79, 0xFE]);

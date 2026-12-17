@@ -206,7 +206,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "sound"]);
     }
     const lisa = machineById("lisa");
-    assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"]], "as the launch defaults it");
+    assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");

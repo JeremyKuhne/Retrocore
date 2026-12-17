@@ -47,6 +47,7 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     private readonly List<int> _resolved;
     private long[] _values;
     private bool[] _known;
+    private Dictionary<int, ExpressionAddressKind>? _addresses;
 
     // Created only for sources that use .set: each variable's current version and each version's variable.
     private Dictionary<int, int>? _bindings;
@@ -67,6 +68,16 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     ///  Gets whether any .set variable was declared.
     /// </summary>
     internal bool HasVariables => _versions is not null;
+
+    /// <summary>
+    ///  Gets or sets the widest bank-local PC width used in this compilation, or null for a flat build.
+    /// </summary>
+    internal int? BankPcWidth { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the provenance of the current statement's location counter.
+    /// </summary>
+    internal ExpressionAddressKind LocationKind { get; set; }
 
     /// <summary>
     ///  Creates an ordinal content-keyed symbol table.
@@ -211,6 +222,47 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
         int id = Declare(name);
         return SetValue(id, value);
     }
+
+    /// <summary>
+    ///  Records a placed label with the current statement's CPU geometry.
+    /// </summary>
+    /// <param name="name">The label's name.</param>
+    /// <param name="address">The label's address.</param>
+    /// <returns>Whether the value or its provenance changed.</returns>
+    internal bool SetLocation(string name, long address) => SetValue(Declare(name), address, LocationKind);
+
+    /// <summary>
+    ///  Records a linear configuration address, not a location reached by advancing a PC.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="value">The address.</param>
+    /// <returns>Whether the value or its provenance changed.</returns>
+    internal bool SetBusAddress(int id, long value) =>
+        SetValue(id, value, BankPcWidth.HasValue ? ExpressionAddressKind.Qualified : default);
+
+    /// <summary>
+    ///  Records both the value and its provenance; either can change during relaxation.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="value">The resolved value.</param>
+    /// <param name="kind">The resolved value's provenance.</param>
+    /// <returns>Whether the value or its provenance changed.</returns>
+    internal bool SetValue(int id, long value, ExpressionAddressKind kind)
+    {
+        bool changed = SetValue(id, value);
+        if (kind == ExpressionAddressKind.Scalar) { return (_addresses?.Remove(id) == true) || changed; }
+        if (AddressKind(id) == kind) { return changed; }
+        (_addresses ??= [])[id] = kind;
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets the kind of a resolved symbol or alias, or scalar when it has none.
+    /// </summary>
+    /// <param name="id">The symbol's ID.</param>
+    /// <returns>The symbol's address provenance.</returns>
+    internal ExpressionAddressKind AddressKind(int id) =>
+        _addresses is { } addresses && addresses.TryGetValue(id, out ExpressionAddressKind kind) ? kind : default;
 
     /// <summary>
     ///  Updates an already declared compiler symbol without hashing its name again.

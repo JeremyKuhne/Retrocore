@@ -38,10 +38,13 @@ internal sealed partial class AtariDebugTarget
     private BasicRom? _basicRom;
 
     /// <inheritdoc/>
-    public BasicDialect? Basic => _basicRom is null ? null : BasicDialect.AtariBasic;
+    public override bool HostsBasic => true;
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => _basicRom;
+    public override BasicDialect? Basic => _basicRom is null ? null : BasicDialect.AtariBasic;
+
+    /// <inheritdoc/>
+    public override BasicRom? BasicRom => _basicRom;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -49,10 +52,10 @@ internal sealed partial class AtariDebugTarget
     ///   Atari BASIC prints READY at power-on itself.
     ///  </para>
     /// </remarks>
-    public bool PressesReturnForPrompt => false;
+    public override bool PressesReturnForPrompt => false;
 
     /// <inheritdoc/>
-    public double BasicBootSeconds => 5;
+    public override double BasicBootSeconds => 5;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -60,7 +63,7 @@ internal sealed partial class AtariDebugTarget
     ///   The number of the line STMCUR points at.
     ///  </para>
     /// </remarks>
-    public int BasicCurrentLine => Word(Word(Stmcur));
+    public override int BasicCurrentLine => Word(Word(Stmcur));
 
     /// <inheritdoc/>
     /// <remarks>
@@ -68,10 +71,10 @@ internal sealed partial class AtariDebugTarget
     ///   One before the statement's offset byte.
     ///  </para>
     /// </remarks>
-    public int BasicTextPointer => Word(Stmcur) + Peek(TokenOffset) - 3;
+    public override int BasicTextPointer => Word(Stmcur) + Peek(TokenOffset) - 3;
 
     /// <inheritdoc/>
-    public (int Line, int Address)? BasicStatementStart(ushort pc) =>
+    public override (int Line, int Address)? BasicStatementStart(ushort pc) =>
         _basicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, BasicTextPointer + 1) : null;
 
     /// <inheritdoc/>
@@ -81,7 +84,7 @@ internal sealed partial class AtariDebugTarget
     ///   entries too, which RETURN tells apart by the statement's own token.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {
@@ -106,7 +109,7 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = Peek(ErrorNumber);
         string message = code is >= 2 and < 2 + 20
@@ -123,7 +126,7 @@ internal sealed partial class AtariDebugTarget
     ///   new line, NEXT_STATEMENT and TOKEN_OFFSET to the new statement, and A takes its token.
     ///  </para>
     /// </remarks>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         if (FindLine(line) is not { } address) { throw new ArgumentException($"There is no line {line}."); }
         int offset = textPointer + 1 - address;
@@ -144,7 +147,7 @@ internal sealed partial class AtariDebugTarget
     ///   left for CONT.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         ProcessorRegisters registers = _machine.Processor.Registers;
         registers.StackPointer = 0xFF;

@@ -43,15 +43,18 @@ internal sealed partial class BbcDebugTarget
     private (int Line, int Address)? _lastResult;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   BBC BASIC II, when a socket holds the ROM the SDK's source builds.
     ///  </para>
     /// </remarks>
-    public BasicDialect? Basic => _basicSocket >= 0 ? BasicDialect.BbcBasic : null;
+    public override BasicDialect? Basic => _basicSocket >= 0 ? BasicDialect.BbcBasic : null;
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => _basicRom;
+    public override BasicRom? BasicRom => _basicRom;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -59,10 +62,10 @@ internal sealed partial class BbcDebugTarget
     ///   While ROMSEL has BASIC's socket paged in: BASIC's addresses are another ROM's while a filing system runs.
     ///  </para>
     /// </remarks>
-    public bool BasicPagedIn => _machine.Bus.Socket == _basicSocket;
+    public override bool BasicPagedIn => _machine.Bus.Socket == _basicSocket;
 
     /// <inheritdoc/>
-    public bool HasBasicSource => _basicRom is not null;
+    public override bool HasBasicSource => _basicRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -70,10 +73,10 @@ internal sealed partial class BbcDebugTarget
     ///   The MOS starts BASIC within a second, or a little more with the DFS, and needs no key pressed.
     ///  </para>
     /// </remarks>
-    public double BasicBootSeconds => 3;
+    public override double BasicBootSeconds => 3;
 
     /// <inheritdoc/>
-    public bool PressesReturnForPrompt => false;
+    public override bool PressesReturnForPrompt => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -81,7 +84,8 @@ internal sealed partial class BbcDebugTarget
     ///   The line PTRA is in.
     ///  </para>
     /// </remarks>
-    public int BasicCurrentLine => BbcBasicDialect.LineAt(new TargetBasicMemory(this), BasicTextPointer + 1) ?? 0;
+    public override int BasicCurrentLine =>
+        BbcBasicDialect.LineAt(new TargetBasicMemory(this), BasicTextPointer + 1) ?? 0;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -89,10 +93,10 @@ internal sealed partial class BbcDebugTarget
     ///   PTRA's base and offset, less one: at a statement's start, the colon or the line's length byte before it.
     ///  </para>
     /// </remarks>
-    public int BasicTextPointer => Word(BbcBasicDialect.PtrA) + Peek(BbcBasicDialect.PtrAOffset) - 1;
+    public override int BasicTextPointer => Word(BbcBasicDialect.PtrA) + Peek(BbcBasicDialect.PtrAOffset) - 1;
 
     /// <inheritdoc/>
-    public (int Line, int Address)? BasicStatementStart(ushort pc)
+    public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (_basicRom is not { } rom || pc != rom.Gone || !BasicPagedIn) { return null; }
         int address = BasicTextPointer + 1;
@@ -112,7 +116,7 @@ internal sealed partial class BbcDebugTarget
     ///   the FN and PROC calls the target has seen made, most recent first.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls
+    public override IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls
     {
         get
         {
@@ -138,7 +142,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public int BasicForSize => BbcBasicDialect.ForEntrySize;
+    public override int BasicForSize => BbcBasicDialect.ForEntrySize;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -147,7 +151,7 @@ internal sealed partial class BbcDebugTarget
     ///   own messages holding tokens. ON ERROR takes it when its text is not the ROM's default.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int at = Word(ErrorPointer);
         int code = Peek((ushort)at);
@@ -169,7 +173,7 @@ internal sealed partial class BbcDebugTarget
     ///   colon or at a line's start. The line goes with it, as BASIC keeps none of its own.
     ///  </para>
     /// </remarks>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         PokeWord(BbcBasicDialect.PtrA, textPointer);
         Poke(BbcBasicDialect.PtrAOffset, 1);
@@ -192,7 +196,7 @@ internal sealed partial class BbcDebugTarget
     ///   stacks.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         ProcessorRegisters registers = _machine.Processor.Registers;
         registers.StackPointer = EmptyStack;

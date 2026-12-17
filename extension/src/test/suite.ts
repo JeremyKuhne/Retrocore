@@ -17,7 +17,7 @@ import { testMachineMenu } from "./machineMenu";
 import { testTwoMachines } from "./twoMachines";
 import { testOffMachine } from "./offMachine";
 import { testMachineFiles } from "./machineFiles";
-import { testSharedSettings } from "./sharedSettings";
+import { testHistorySettings } from "./historySettings";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
 import { testCartridgeView } from "./cartridgeView";
@@ -61,7 +61,7 @@ export async function run(): Promise<void> {
     await testMachineMenu(workspace);
     await testOffMachine(workspace);
     await testMachineFiles();
-    await testSharedSettings();
+    await testHistorySettings();
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
     await testSerialTerminal(workspace);

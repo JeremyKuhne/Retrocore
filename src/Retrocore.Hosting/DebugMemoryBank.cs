@@ -5,7 +5,8 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Storage a memory reference can name directly, whatever the memory map, such as the IIe's auxiliary RAM.
+///  Storage a memory reference can name directly, whatever the memory map, such as the IIe's auxiliary RAM: an
+///  address space of bytes at the CPU addresses they answer at.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -54,8 +55,38 @@ internal sealed record DebugMemoryBank(
     Func<ushort, bool>? CanPoke = null,
     Func<ushort, bool>? ReadsHere = null,
     Func<ushort, string?>? PartAt = null,
-    Func<ushort, bool>? WritesHere = null)
+    Func<ushort, bool>? WritesHere = null) : IAddressSpace
 {
+    /// <inheritdoc/>
+    public int UnitBits => 8;
+
+    /// <inheritdoc/>
+    public int AddressBits => 16;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only within <see cref="Ranges"/>, as some banks' readers index their storage from where the bank starts.
+    ///  </para>
+    /// </remarks>
+    public uint? Read(uint address) => Holds(address) ? Peek((ushort)address) : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only within <see cref="Ranges"/>, and only where <see cref="Writable"/> allows.
+    ///  </para>
+    /// </remarks>
+    public bool Write(uint address, uint value) =>
+        Holds(address)
+            && value <= byte.MaxValue
+            && Writable((ushort)address)
+            && Poke is { } poke
+            && poke((ushort)address, (byte)value);
+
+    // Whether the bank has a byte at an address: within its ranges.
+    private bool Holds(uint address) => address <= ushort.MaxValue && AreaOf((ushort)address) is not null;
+
     /// <summary>
     ///  Gets whether the CPU reads the bank's byte at an address now: where it reads one of the bank's areas, or, for
     ///  a bank that is a view of storage the areas do not tell apart, such as the Apple III's X-byte addressing,

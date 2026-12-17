@@ -430,7 +430,8 @@ internal sealed partial class LanguageWorkspace
         }
 
         cpu ??= SourceText.InstructionSetOf(lines, line);
-        if (wide && !cpu.HasOpcodePatterns) { mnemonic = mnemonic[..^2]; }
+        bool forcesAbsolute = wide && !cpu.HasOpcodePatterns;
+        if (forcesAbsolute) { mnemonic = mnemonic[..^2]; }
         int id = cpu.GetMnemonic(mnemonic);
         if (id == InstructionSet.UnknownMnemonic) { return false; }
         if (operation) { return true; }
@@ -439,7 +440,7 @@ internal sealed partial class LanguageWorkspace
         return MemoryMarshal.TryGetString(operand, out _, out int column, out int size)
             && start >= column
             && start + length <= column + size
-            && AssemblyNameResolver.IsInstructionOperandSyntax(cpu, id, operand.Span, start - column, length);
+            && AssemblyNameResolver.IsInstructionOperandSyntax(cpu, id, operand, start - column, length, forcesAbsolute);
     }
 
     // Definition tests look up a spelling at this point in the source; replacing it can change the test's result.

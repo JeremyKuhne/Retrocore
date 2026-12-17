@@ -1,9 +1,10 @@
 # Backlog: the Xerox Alto
 
 Status: **proposed 2026-12-16, revised the same day** for Jeremy's rule that every machine is designed from its
-documentation first. Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy changes
-them; each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the
-TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
+documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of the order below: phase 1's engine
+is in `Retrocore.Cpu.Alto` ([progress](#progress)). The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md))
+first and the TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a
 bitmapped portrait display, a mouse, a removable 2.5 MB disk pack and the Ethernet, with Bravo, Smalltalk, Mesa and
@@ -59,7 +60,7 @@ versions I:24 and II:3), section numbers in brackets. Phase 0 checks each row ag
 | Microinstructions | 32 bits [2, App. A]: RSELECT (bits 0-4), ALUF (5-8), BS (9-11), F1 (12-15), F2 (16-19), LOADT (20), LOADL (21, loading L and M) and NEXT (22-31). There is no program counter: each instruction names its successor, and branch conditions OR bits into the NEXT field of the instruction already fetched, since the engine fetches one ahead [2.4]. The ALUF field is mapped by a PROM onto the 74181's functions, 14 values defined and 16B-17B undefined, tabulated in section 2.1. F1 and F2 values 0-7 mean the same in every task (except BLOCK); 10B-17B mean different things in each [2.1]. |
 | Tasks | Sixteen, numbered by priority, 0 lowest [2.4, App. D]: 0 emulator (always awake), 4 KSEC (disk sector), 7 ETHER, 10B MRT (memory refresh, every 38.08 µs), 11B DWT (display word), 12B CURT (cursor), 13B DHT (display horizontal), 14B DVT (display vertical, every 16.666 ms), 15B PART (parity), 16B KWD (disk word); 1, 2, 3, 5, 6 and 17B are unused in the standard machine, and the option boards (the Trident controller, the Orbit) use some of them, as their own documents give. Each task saves only its micro program counter; a task switch happens only at a microinstruction with TASK, and at a boot each task starts at the address of its number. |
 | Control store | 1K × 32 of microinstruction ROM (ROM0) and 1K of RAM; an Alto II may instead have 2K of PROM (ROM0 and ROM1) or 3K of RAM [1, 2.4, 8]. The emulator's `JMPRAM`, `RDRAM` and `WRTRAM` instructions run, read and write RAM microcode [8.5]; Smalltalk, BITBLT's S registers [3.1] and the Trident controller need the RAM. |
-| Constant ROM | 256 16-bit constants, addressed by RSELECT and BS together, gated to the bus by F1 = 7, F2 = 7 or BS > 4; with BS > 4 another source is on the bus as well and the bus ANDs them, so those constants act as masks for the `<-MOUSE` and `<-DISP` sources [2.2]. |
+| Constant ROM | 256 16-bit constants, addressed by RSELECT and BS together, gated to the bus by F1 = 7, F2 = 7 or BS ≥ 4 (as the printed page reads; the text scan reads it as "BS>4"); with BS ≥ 4 another source is on the bus as well (a task's own source where it has one, or `<-MOUSE` and `<-DISP` at BS 6 and 7) and the bus ANDs them, so those constants act as masks for the `<-MOUSE` and `<-DISP` sources [2.2]. |
 | Memory | 16-bit words. Addresses 0-176777B are memory and 177000B-177777B the I/O devices on the memory bus [2.3]. 64K words, to 256K on the extended memory (XM) Alto II, whose bank registers at 177740B + N choose task N's bank [2.3, App. B]. A reference starts with `MAR<-` in cycle 1 and lasts 5 or 6 cycles; on the Alto II a store's `MD<-` comes in cycle 3 or 4 and a fetch's `<-MD` in cycle 5 or 6 (or later, since the Alto II latches it), the second word of a double word at the address XOR 1, and the processor waits when the interface isn't ready [2.3]. The Alto II checks parity on stores and fetches, keeps error correction, and wakes the parity task on an error, with MEAR, MESR and MECR at 177024B-177026B [2.3, 5.5, App. B]. |
 | Emulator | Task 0's microcode in ROM0 [3]: the Nova's arithmetic, memory reference and jump instructions, and the Alto's in place of the Nova's I/O ones (App. E's S group): `CYCLE`, interrupts, `RCLK`, `SIO`, `BLT`, `BLKS`, `SIT`, `JMPRAM`, `RDRAM`, `WRTRAM`, `VERS`, `DREAD`, `DWRITE`, `DEXCH`, `MUL`, `DIV`, `BITBLT` and more, with traps to RAM for the rest [3.1, 8.6]. Interrupts, with `DIR`, `EIR`, `BRI` and `DIRS`, come from the I/O microcode setting bits in a word of channels [3.2]. BCPL compiles to this instruction set. |
 | Display | 606 by 808 points on an 875-line portrait monitor, 60 fields (30 frames) a second, 38 words a scan line [1, 4]. Software gives a chain of display control blocks starting at DASTART (420B), each a band of scan lines with its bitmap's address, width, indent (HTAB), low resolution and polarity [4.1]. The bit clock is 50 or 100 ns, set per line by the horizontal task's SETMODE [4.2]; DVT starts each field, DHT each line, DWT feeds the FIFO [4.3]. A 16 by 16 cursor at CURMAP (431B-450B), placed by CURSORX and CURSORY (426B, 427B), is drawn by DVT fetching the coordinates, MRT the bitmap's rows and CURT loading the cursor's shift register [4.4]. |
@@ -80,13 +81,13 @@ the plans repository. None may be committed.
 
 | ROM | Size | What it is |
 | --- | --- | --- |
-| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. Which bits each chip holds, in which order and polarity, is read from the control board's schematics in phase 0, so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
+| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. The 2K control board's PROM table and sheets `2KCONTR.SIL-12` and `-13` give the order (U55 bits 0-3, then U64, U65, U63, U53, U60, U61, U62) and the complemented address; the chips hold the control RAM form's complement (`AltoProms`, phase 2a), so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
-| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783`, presumably the 3K RAM's, is for phase 0 to identify; the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
+| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
-| ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table and appendix A (which also say which functions load T), checked by the engine's tests from those tables and by the oracles' behavior; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
+| ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
 
 Software is on disk packs, not in ROM. Bitsavers has a collection of Diablo images (`bits/Xerox/Alto/disk_images`):
@@ -117,13 +118,16 @@ code.
    XM with 256K words, the 2K ROM configuration (ROM0, ROM1 with Mesa, 1K RAM), two Diablo 31 drives and the
    Ethernet. The 1K ROM and 3K RAM configurations, the Diablo 44 and the Trident are options, though the 1K ROM is the
    default until ROM1 has its source (decision 5); the Alto I is a later variant.
-2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format as data
-   (`AltoMicrocodeIsa.txt`, the fields and the F1, F2 and BS values per task, from appendix A), the engine (tasks,
-   wakeups, R and S registers, the ALU and shifter, the constant ROM, the control store's banks, the memory
-   reference's timing and the XM's banks) and its debug view (the running task, each task's micro PC, T, L, M, the R
-   and S registers, MAR and MD). The clock is one microinstruction; nothing finer is visible to software. A device is
+2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
+   fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
+   `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
+   for the debugger, as microinstructions are fields, not opcodes), the engine (tasks, wakeups, R and S registers,
+   the ALU and shifter, the constant ROM, the control store's banks, the memory reference's timing; the XM's bank
+   registers are the machine's memory, which the engine tells the task and whether a reference is extended) and its
+   debug view (the running task, each task's micro PC, T, L, M, the R and S registers and MAR; MD is memory's answer
+   to a read, not a register). The clock is one microinstruction; nothing finer is visible to software. A device is
    the hardware half of its task: it raises and drops the wakeup, and answers its task's F1, F2 and BS values,
-   through an interface the engine calls (`IAltoTaskDevice`), so the machine assembles the engine from its devices
+   through an interface the engine calls (`IAltoEngineHost`), so the machine assembles the engine from its devices
    rather than the engine knowing them.
 3. **Two levels in the debugger.** The engine is the target's processor, with microcode breakpoints, steps and a
    microcode disassembly. The emulator's instruction set is a second level, as Apple Pascal's p-code and the TI-99's
@@ -145,12 +149,12 @@ code.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
-     symbols for registers and constants. Retrocore's assembler takes that notation, with the native dialect's
-     labels, `;;` documentation, `.include` and `.if`, as a new instruction set (`.cpu AltoMicrocode`). The placement
-     constraints (a dispatch's targets at consecutive addresses, a branch's two successors at an even and an odd
-     address) are solved by the assembler, with directives to fix an address where other code depends on it (the
-     task starting addresses, the emulator's entry points, the addresses section 9.1 guarantees, such as START and
-     TRAP1).
+     symbols for registers and constants. Phase 2b built `AltoMicroassembler` in `Retrocore.Cpu.Alto`, an assembler
+     for Mu's own language from the Mu document (declarations, `!` and `%` predefinitions, executable statements),
+     checked by assembling Xerox's ROM0 source to the dump word for word. Taking the notation into Retrocore's native
+     assembler as an instruction set (`.cpu AltoMicrocode`, with its labels, `;;` documentation and `.if`) is left
+     for the editor integration, since Mu's placement (predefinitions, the lowest free location) is what makes
+     Xerox's sources and the dump agree.
    - **How the source is written.** ROM0's source is written by disassembling the dump with Retrocore's own microcode
      disassembler and documenting it from the manual: the emulator's instructions from section 3, each task from its
      chapter, the boot from section 3.3. Names are the manual's (fields, functions, registers, low-memory locations,
@@ -177,16 +181,19 @@ code.
    sends. IFS gives net boot, file service and time, by the Pup, boot and CopyDisk specifications. Raw host Ethernet
    is later.
 9. **Fixtures outside the repository.** Tests that need Xerox's PROMs read them from `RETROCORE_ALTO_ROMS`, and those
-   that need packs from `RETROCORE_ALTO_MEDIA`; both are Inconclusive without them. The SDK's microcode, built by
-   the tests, needs neither.
+   that need packs from `RETROCORE_ALTO_MEDIA` (from phase 3), the ContrAlto 2 oracle's tests read its results from
+   `RETROCORE_ALTO_ORACLE`, and the test that assembles Xerox's own microcode sources reads them from
+   `RETROCORE_ALTO_MICROCODE`; all are Inconclusive without them. The SDK's microcode, built by the tests,
+   needs none of them.
 
 ## Shape in the code base
 
-A new processor project, `Retrocore.Cpu.Alto`, with `AltoEngine`, `AltoMicroinstruction`, `AltoControlStore` (ROM
-and RAM banks), `AltoConstantRom`, `AltoAlu`, `AltoShifter`, `AltoMemoryReference` and `IAltoTaskDevice`; and a new
-machine project, `Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM registers, error checking
-and the I/O page), `AltoEmulatorTask` (the emulator's F1 and F2 hardware: IR, the dispatches, the bank registers),
-`AltoDisplay`, `AltoCursor`, `AltoKeyboard`, `AltoMouse` (with the keyset), `AltoMemoryRefresh`,
+A new processor project, `Retrocore.Cpu.Alto`, with `AltoEngine` (the control store's ROM and RAM banks, the
+constant ROM, the shifter, the memory reference's timing, and the emulator's own F2 hardware: IR, SKIP, CARRY and
+the dispatches, which sit on the processor's boards and change its R addressing, shifter and NEXT), `AltoAlu`,
+`AltoMicroinstruction` and `IAltoEngineHost` (memory, wakeups and each task's device); and a new machine project,
+`Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM bank registers, error checking and the I/O
+page), `AltoDisplay`, `AltoCursor`, `AltoKeyboard`, `AltoMouse` (with the keyset), `AltoMemoryRefresh`,
 `AltoDiskController`, `DiabloDrive`, `AltoEthernet`, and later `TridentController`, `AltoOrbit` and `AltoAudio`.
 
 What it reuses:
@@ -250,8 +257,7 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
   engine's code, which comes after the engine's own design.
 
 Then: the pack image format, whether MAME's `alto2` boots the Executive from a pack (its status is that oracle's
-limit), which Mesa version each ROM1 set is, which of section 2.1's ALUF table and appendix A's governs where they
-disagree on which functions load T (ALUF 0), whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
+limit), which Mesa version each ROM1 set is, whether the ALU and Ethernet PROMs were ever dumped, and how the Alto I
 PROMs marked 23 differ from the manual's version 24.
 
 ### 1. The engine
@@ -259,19 +265,24 @@ PROMs marked 23 differ from the manual's version 24.
 - The microinstruction format and the F1, F2 and BS values as data, with each task's own values, from appendix A.
 - The engine: task priority and switching at TASK, wakeups, BLOCK, the R, M and S registers, the ALU through the
   ALUF mapping of section 2.1, the shifter and its special functions, the constant ROM, NEXT's branch modifiers with
-  the one-ahead fetch, the control store's banks and RAM reads and writes, and the memory reference's timing with
-  the XM's banks. The engine's tests bring their own constants and microcode, so phase 1 needs no dump.
+  the one-ahead fetch, the control store's banks and RAM reads and writes, and the memory reference's timing; the XM
+  bank registers belong to the machine's memory, which the engine tells each reference's task and whether it is
+  extended. The engine's tests bring their own constants and microcode, so phase 1 needs no dump.
 - Tests from the manual's rules and examples. Then, with the engine designed, the ContrAlto 2 runner (in the plans
   repository's `tools/contralto-oracle`) and the SingleStepTests-format suite it generates.
 - The debug view and the microcode disassembler.
 
+Settled while building the engine (2026-12-17): section 2.1's table and appendix A disagree only on whether ALUF 0
+(BUS) loads T from the ALU or the bus, which for that function are the same value, so the question is moot.
+
 ### 2. The microassembler and ROM0's source
 
-- Mu's notation in the assembler: operations, functions, successors, predefinitions, symbols, the placement solver,
-  and a source map from each microaddress to its line.
+- Mu's language in `AltoMicroassembler`: operations, functions, successors, predefinitions, symbols, placement,
+  and a source map from each microaddress to its line (done in phase 2b).
 - ROM0 as SDK source (`Roms/AltoIIRom0.mu` and its includes), assembling byte-identically to the eight PROMs with
-  the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it, documented as the
-  maintained style documents a ROM: each task's microcode, the emulator's instructions, the boot.
+  the dumps present (and to a committed SHA-256 without), with the constant ROM built beside it (phase 2c-1, as a
+  first form generated from the dump), then documented as the maintained style documents a ROM: each task's
+  microcode, the emulator's instructions, the boot (2c-2 onward).
 - The constant, `2KCTL.U3` and `U38` (with the roles phase 0 found), ALU (from section 2.1's table) and bank switch
   (SW1K, `SW1_U51_0180`, and SW2K, `SW2_U51_0240`) PROMs as sources, byte-identical where a dump exists, so the engine
   runs without dumps; the dumps check them.
@@ -320,3 +331,213 @@ PROMs marked 23 differ from the manual's version 24.
 - Building Alto programs: BCPL and Mesa run on the Alto, so the SDK path is a pack built on the host with the
   program's sources and a command file, the way the Apple III's Pascal tools are run on the emulated machine.
 - RS-232, the other communications boards and raw host Ethernet.
+
+## Progress
+
+- **Phase 1, the engine** (2026-12-17): `Retrocore.Cpu.Alto`'s `AltoEngine`, from sections 2, 3.1, 3.4 and 8 of the May
+  1979 manual, with `AltoEngineTests` from its rules and examples (the ALU table, the one-ahead branch, the task
+  switching table, the Alto II memory sequences, the Nova arithmetic's carry and skip, the IDISP and ACSOURCE tables,
+  the SWMODE tables, WRTRAM and RDRAM in the control RAM's form, M and the S registers). What it leaves open, to be
+  settled against the schematics and ContrAlto 2 run as an oracle: the clock stop of RDRAM and WRTRAM (8.8), a store
+  before cycle 3 (forbidden; suspended here), the undefined ALUF 16B and 17B (BUS here), BS 4's undefined source in a
+  RAM-related task (nothing here, so the bus is its constant), when a new `MAR<-` may start (cycle 6 here, from the
+  store examples), which word a lone `<-MD` after cycle 5 returns (the first here: rule h's latch), how the hardware
+  makes DNS's carry (here CY applied to CARRY, complemented by the ALU's carry, which gives every section 3.1 rule), and
+  whether DNS ever clears SKIP (no here). Whether DNS stores R without `RName<-` was settled in phase 1d.
+- **Phase 1, the disassembler and debug view** (2026-12-17): `AltoMicrocodeDisassembler` writes microinstructions
+  in Mu's notation, by the manual's names per task (`L<- MD, TASK, :325`); not yet compared with ROM0, whose PROMs
+  phase 2 decodes. The engine's `ICpuDebugView` reads and sets `PC`, `BANK`, `TASK`, `NEXTTASK`, T, L, M, MAR, IR,
+  SKIP, CARRY and ALUC0, which `AltoMicrocodeIsa.txt` lists for a debug frame (a description with registers and no
+  encodings; a frame holds 24), and by name `R0`-`R37`, `S1`-`S37` and each task's `MPC0`-`MPC17` (octal numbers),
+  which the machine's debugger will show some other way.
+- **Phase 1d, the ContrAlto 2 oracle** (2026-12-17): a runner in the plans repo (`RetroCore/tools/contralto-oracle`)
+  drives ContrAlto 2's `ContraltoLib` (BSD-3, run, not ported) for one emulator-task cycle per test from random
+  registers and a random microinstruction in its control RAM, and writes the results as JSON. `AltoContraltoOracleTests`
+  replays `alto-emulator.json` from the folder `RETROCORE_ALTO_ORACLE` names (or from `alto-oracle` under the external
+  test data), and is inconclusive without one. The first 2,000 tests found two places where the engine misread the
+  manual, both fixed from its own text: the constant ROM is selected by BS 4 as well (2.2's printed "BS≥4", which the
+  text scan reads as "BS>4"), and DNS stores R whatever BS is ("causes a store into R unless IR[12] is set", 3.4). After
+  them 20,000 tests match. Where ContrAlto goes past the manual, the runner keeps to states the manual defines:
+  ContrAlto rejects ALUF 16B and 17B (left out); its DNS loads SKIP, clearing it when no skip is taken, and gates its
+  carry inversion by IR's ALU field (COM, MOV and AND don't invert), which matter only for a DNS entered with SKIP set,
+  or with ALUC0 set after one of those three, a state the emulator's microcode never reaches (the runner clears them
+  there); BS 4's own source in the emulator adds nothing, so the bus is its constant, as here. Not yet covered: memory
+  timing past one cycle, task switching with wakeups, and the other tasks.
+- **Phase 2a, the PROM layouts** (2026-12-17): `AltoProms` reads and writes ROM0's and the constant ROM's PROM images.
+  ROM0's chip order is the 2K control board's PROM table (drawing 218147, sheet 3, `2KCONTR.SIL-10`, in
+  `218094A_CTL2K.pdf`: 0/S in U55 to 28/S in U62), and its sheets `2KCONTR.SIL-12` and `-13` drive the chips' address
+  pins with the complemented microaddress, SAD00' on A9. The stored polarity, the control RAM form complemented (F1's
+  and F2's high bits and LOADL as they are), is what makes the dumped NEXT fields point near their own addresses, and it
+  agrees word for word with the decoded listing kept with the 1997 dump; the sheets' output names alone don't settle it,
+  since their primes don't follow one rule across the fields. The constant PROMs' sheet is not among the 2K boards'
+  drawings, so their layout (each bit complemented, each nibble's bits reversed, and the address lines in the order A0
+  RSELECT[4], A1-A2 BS[0-1], A3-A6 RSELECT[3-0], A7 BS[2]) is read from the dumps, and agrees with the constants listed
+  with the 1997 dump and with those ContrAlto 2 runs with. The dumped ROM0 disassembles and runs in the engine from the
+  boot. Found on the way: the same sheet 3 puts CTR in U51 (`CTR.MB`), C03 in U3 and 2KSW (`SWMODE2KSW`) in U38, which
+  phase 2c sets against section 8.4's "position 51" and the dump's file names.
+- **Phase 2b, the microassembler** (2026-12-17): `AltoMicroassembler` assembles Mu's language as *Mu: Alto
+  Microassembler* (March 1978, in *Alto Subsystems*, October 1979) describes it: `#` includes, `$` symbol, R,
+  constant and mask constant declarations, `!` and `%` predefinitions, and executable statements whose
+  assignments are checked and split by appendix I's attribute bits. It returns the microcode, a source line per
+  address, the constant memory, the labels and any errors. `AltoMicroassemblerTests` follow the document's rules
+  and examples. Where the document leaves the rule open, Xerox's ROM0 source (`altoIIcode3.mu` with
+  `altoconsts23.mu` and the 16K memory refresh task, Bitsavers' `pdf/xerox/alto/microcode`) settled it, by
+  assembling to the dump's 1,021 microinstructions and its constants exactly (`AltoMicroassemblerXeroxTests`, with
+  `RETROCORE_ALTO_MICROCODE` and `RETROCORE_ALTO_ROMS`): a `!` block takes the lowest place where all k locations
+  are still free, named or not; a `%` block puts its names at P ORed with mask2's free bits (Xerox's `%17,17,14`
+  puts its first name at 14B); a constant takes the first location searching up from 0 that
+  is free or already holds its value, and a mask constant the same among its bus source's locations; a source that
+  is an F1 or F2 function alone sets BS 2. Xerox's sources stay out of the repository.
+- **Phase 2c-1, ROM0's source, first form** (2026-12-17): `Retrocore.Cpu.Alto/Roms` holds `AltoII.Definitions.mu`,
+  Retrocore's own Mu symbols, by the manual's names where it gives one (appendix A's functions per task, the bus
+  sources, the ALU's functions such as `ANDNOTT`, the shifts) and Retrocore's otherwise (`BS3`, `ALUF16`), and
+  `AltoIIRom0.mu`, ROM0 and the constant ROM as Mu statements, one per microinstruction in address order and labeled
+  by address (`A1234`), written from the dump by a generator in the plans repo (`RetroCore/tools/alto-rom0-source`).
+  `AltoSdkMicrocode` assembles them from embedded resources; `AltoRom0SourceTests` check the twelve PROM images
+  against committed SHA-256s, and against the dumped files with `RETROCORE_ALTO_ROMS`. What the round trip showed: an
+  unprogrammed PROM location reads 0 on every output (the three unused microwords 1775B-1777B and every unused
+  constant, 177777B logically); the constant ROM holds ROM1's constants too (240B-337B, which ROM0 doesn't read), so
+  the source declares them for their addresses; an ordinary constant may sit at a BS 4-7 location, which a read
+  through F1 or F2 7 leaves ungated (2.1), and a word that reads such a location through BS alone, ANDed with its
+  source (2.2's "BS≥4"), names it as a mask too; ACDEST, RSNF, EILFCT and EPFCT appear beside other bus sources, so
+  they are functions as well as sources, and DNS appears beside R loads (`R0<- LLCY8, DNS`), so it is a function; and
+  an S register's load from M (BS 4) leaves the bus undefined (8.7), which the source writes as `UNDEFINED`. Which
+  task runs each word, for the task-specific names, follows each task's start (its own number; the standard Alto's
+  tasks first, then the numbers it never wakes) through NEXT and the values each branch condition ORs into it (2.1,
+  3.4, 4, 6, 7); 738 words that no start reaches, entered through BUS dispatches and from other banks, are named as
+  the emulator's for now. Documenting the source from the manual is phase 2c-2 onward.
+- **Phase 2c-2a, the tasks' entry points and the cursor task** (2026-12-17): `AltoIIRom0.mu` names each standard
+  task's first word for the task (`CursorTask`, `MemoryRefreshTask`, appendix D's tasks with their sections) and
+  documents the cursor task from 4.4: its two words copy `CursorXComplement` (R20, CURSORX XOR 177777, which the
+  display vertical task loads each field) and `CursorBits` (R21, which the memory refresh task sets up for each scan
+  line) into XPREG and CSR. Other code still uses R21 as a temporary. The rest keeps its address labels until its task
+  is documented. The statements stay in address order, one per word, so the source remains plain Mu.
+- **Phase 2c-2b, the display tasks** (2026-12-17): `AltoIIRom0.mu` documents DVT, DHT and DWT from section 4.3, with
+  a label for each word (`Dvt...`, `Dht...`, `Dwt...`) and the registers they use named: NWW (R4, 3.2), CBA (R22),
+  AECL (R23), SLC (R24), HTAB (R26) and DWA (R30). The code has no MTEMP. Two details the manual leaves out: DHT
+  leaves NWRDS in AECL and DWT turns it into the address of the line's last doubleword, and DVT leaves 177700B less
+  the cursor's y (one less in the odd field) in R27 for the memory refresh task. Walking the display code showed
+  that the generator (plans `RetroCore/tools/alto-rom0-source`) applied each branch condition to the NEXT of the
+  instruction that tests it; section 2.4 ORs it into the NEXT of the instruction after. With that fixed (and
+  ACSOURCE's ten values and IR<- of a constant followed exactly, 3.4), 60 words are named for a different task:
+  DDR<-, SETMODE and EVENFIELD in the display tasks, the Ethernet functions, and the disk functions. Unreached words
+  fall from 738 to 487. The bits are unchanged.
+- **Phase 2c-2c, the memory refresh task** (2026-12-17): `AltoIIRom0.mu` documents MRT (`Mrt...` labels) from sections
+  2.3, 3.1 (RCLK, SIT), 4.4 and 5.2, and names R27 `CursorRow`. Each wakeup makes four refresh cycles (RSELECT 37B, at
+  R37 and R37 XOR 2B, 200B and 202B) and between them takes one mouse step through a 16-way dispatch on MOUSE, ticks
+  the clock (R37[4-13], then RTC), runs the interval timer with TIMEMASK 7774B (mode 3 stores only the clock bits in
+  ITQUAN), and sets up the cursor's x and bits for the next line. From the code: MOUSE values 1-8 move MOUSEX, MOUSEY or
+  both by one step each (value 5 adds 2 to MOUSEY as written); past the cursor's 16 rows MRT zeroes `CursorXComplement`,
+  which is the manual's flag that stops cursor work for the field. R11 (MRT's own temporary) and R25 (shared by several
+  tasks) stay unnamed.
+- **Phase 2c-2d, the parity task** (2026-12-17): `AltoIIRom0.mu` documents PART (`Par...` labels) from section 5.5:
+  it stores all ones in MECR (177026B), then a count in R21 dispatches through BUS to save SAD, PC, CBA, DWA, KNMAR
+  and DCBR in 621B down to 614B, and NWW[15] interrupts the emulator. Those registers take 5.5's names: SAD (R5),
+  PC (R6), KNMAR (R33) and DCBR (R34).
+- **Phase 2c-2e, the disk sector task** (2026-12-17): `AltoIIRom0.mu` documents KSEC (`Ksec...` labels) from sections
+  6.0 and 6.1. A sector wakeup that ends a command first completes it (status into DCB+1, DCB+6 or DCB+7's interrupts,
+  DCBR to the link); every wakeup then interrupts through KBLK+3, stores the status in KBLK+1, and takes the next
+  command: it checks the 110B seal, folds C[15] into A[14], fails a sector of 14B or more (by the carry of A+40000B) at
+  the next sector, compares cylinder and drive with KBLK+2 under mask 7772B, seeks with STROBE when they differ, and
+  clears WDINHIB (KCOM 44000B) when the sector arrives. Any error restarts the task at DiskSectorTask, which stores -1
+  in KBLK+2 and 0 in KBLK. The KSTAT<- values the task loads are left uninterpreted.
+- **Phase 2c-2f, the disk word task** (2026-12-17): `AltoIIRom0.mu` documents KWD (`Kwd...` labels) from sections 6.0
+  and 6.1. Each sector starts with the header (2 words, pointer DCB+3), then RECNO's dispatch takes the label (10B
+  words, DCB+4) and the data (400B words, DCB+5), with INCRECNO as each starts. RWC picks the mode for each record. A
+  start delay counts up to 0 in R32 (177774B reading or checking, 177775B writing; for the header 177757B and 177744B),
+  and INIT ends any wait at KwdNewSector. Words go from R31 plus the count less one down to R31, high to low, with the
+  checksum seeded at 521B in R32. Writing sends the sync word 1 first and the checksum last; reading compares the disk's
+  checksum with its own; check mode takes one word more, the checksum, and a memory word of 0 takes the disk's word
+  instead of being compared. A check mismatch turns transfers off and loads KSTAT<- 6 (check error); a checksum mismatch
+  loads KSTAT<- 0 and the command goes on. Section 6.1 says a checksum error is noted in the status (S[13]), yet by its
+  own KSTAT<- rule 0 cannot set S[13] while the normal end (KSTAT<- 4) does, the same bit 13 puzzle as the sector
+  task's, so these values stay uninterpreted beyond bits 14-15.
+- **Phase 2c-2g, the Ethernet task** (2026-12-17): `AltoIIRom0.mu` documents task 7 (`Eth...` labels) from section 7,
+  and names R12 and R13 ECNTR and EPNTR (7.3). ERBFCT dispatches the SIO command: neither bit posts status 6, both reset
+  (5). Output ANDs R37's bits with ELLOC for a countdown, shifts a one into ELLOC (status 3 when its top bit was already
+  set), counts down with EWFCT while the receiver listens when EICLOC is not 0 (EPNTR 177400B meanwhile flags the
+  waiting transmission), then loads ECNTR and EPNTR from EOCLOC and EOPLOC (status 4 for a count of 0) and fills the
+  FIFO, retrying from ELLOC on a collision and posting 1 when done. Input starts the receiver, accepts a destination
+  equal to EHLOC's host, 0, or any when EHLOC is 0, loads from EICLOC and EIPLOC, and stores words until the packet ends
+  (0, or 2 when the FIFO is empty by then) or the buffer fills (2). Posting stores ECNTR in EELOC, the status word
+  (microcode byte, then 377B ANDed with the interface's byte by EPFCT) in EPLOC, and ORs EBLOC, the reference's second
+  word, into NWW.
+- **Phase 2c-2h-1, the emulator's main path** (2026-12-17): `AltoIIRom0.mu` documents the emulator's fetch, interrupt
+  and dispatch words and its M, J and A group instructions (`Emu...` labels) from sections 3.1, 3.2 and 3.4, and names
+  R3-R1 AC0-AC2 (R0, AC3, keeps its name: many tasks sink it as an idle source, and ACSOURCE, ACDEST and DNS select the
+  instruction's AC through RSELECT's low bits). EmuStart fetches at PC+SKIP; a nonzero NWW with NWW[0] clear goes to the
+  interrupt check, which ORs WW into NWW and ANDs ACTIVE. With an active channel it saves PC in PCLOC, scans from
+  channel 15 (bit 15) down, jumps through INTVEC and leaves NWW 100000B; either way WW gets the channels still waiting.
+  IR_ dispatches on IR[0] and IR[5-7]: the index mode loads the base (0, PC-1, AC2 or AC3), ACSOURCE's IR[5] picks
+  direct or one-level indirect, and IDISP picks JMP, JSR (AC3 gets the return address), ISZ, DSZ (a result of 0 skips),
+  LDA or STA. The A group's ALU function runs, then ACSOURCE's 3-SH picks the shift word, whose DNS sets SKIP and,
+  unless the no-load bit is set, stores the result and sets CARRY (3.4).
+- **Phase 2c-2h-2, the emulator's S group** (2026-12-17): `AltoIIRom0.mu` documents CYCLE, JSRII and JSRIS, the traps
+  and the 61xxxB instructions from sections 3.1, 3.2, 8.5 and 8.6, and names R7 XREG (8.6; also the emulator's
+  temporary). EmuNopar cycles the instruction into XREG, traps DISP 27B and up, and dispatches the rest on DISP.
+  EmuTrap1 (8.6's TRAP1) saves PC in TRAPPC and simulates JMP@ TRAPVEC+OP with IR 37B; RAMTRAP's SWMODE sends it to the
+  RAM's TRAP1 when there is one. JSRII and JSRIS fetch the first pointer and become a JSR through EmuIndirect with IR
+  4000B. CYCLE rotates by MAGIC shifts and byte cycles (left up to 4, or 8 then 1 to 3 either way, or right up to 4) and
+  returns through a SAD dispatch, 0 for its own store. DIR and DIRS set NWW[0] (DIRS skips when it was clear); EIR and
+  BRI clear it and take the interrupt check, which ORs WW back in. BLT and BLKS count AC3 up to 0, backing PC up when an
+  interrupt waits and interrupts are on. Both, either way, and parts of MUL and DIV leave through 9.2.1's PC CALL
+  return: the main loop, or, when PC is 177000B or above (ALUCY), PC AND 777B in the bank SWMODE picks. WRTRAM leaves
+  through it too, which 9.2.1 doesn't list. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE,
+  DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. CONVERT and BITBLT follow.
+- **Phase 2c-2h-3, MUL, DIV and boot** (2026-12-17): `AltoIIRom0.mu` documents MUL, DIV and the bootstrap from sections
+  3.1 and 3.3. MUL keeps AC2-1 in XREG so that XREG+T+1 adds AC2, and runs 8 passes of 2 bits with SAD counting up from
+  -7: each bit of AC1 (BUSODD) adds AC2 to AC0 when set, then AC0 and AC1 shift right together, the carry coming in
+  through MAGIC. AC2 0 takes a shortcut that leaves AC0 0 and AC1 the old AC0. DIV leaves without a skip when AC0 is at
+  least AC2 (ALUCY); otherwise SAD holds a bit shifted left each pass, 16 passes in all, and each pass shifts AC0 and
+  AC1 left as one 32-bit value, subtracts AC2 when the 17-bit AC0 is at least AC2, and shifts the quotient bit into AC1.
+  Success skips through the PC CALL return's PC store. MUL and a failed DIV leave through the PC CALL return. A boot
+  starts at EmulatorTask: location 0 gets PC, then a table dispatched on IR builds the boot DCB at 1B (link and status
+  1, so 1B is also JMP 1; command 44000B; header and label to 402B; data to 1B) and sets EICLOC to 400B and EIPLOC to
+  1B. DASTART gets 0, NWW 100000B, and KBDAD[15] (BUSODD) picks the boot: a disk boot stores the keys down as the disk
+  address at 12B and points KBLK at the DCB with PC 1; an Ethernet boot sets EHLOC to 377B, issues STARTF 2 and waits on
+  EPLOC until a good packet (status 377B) whose location 2 is 602B, then starts at PC 3.
+- **Phase 2c-2h-4, CONVERT and RAMCYCX** (2026-12-17): `AltoIIRom0.mu` documents CONVERT from section 3.1 and the cycle
+  subroutine's REGISTER CALL from 9.2.1, which names SAD (R5) CYRET: each caller sets SAD and the cycle returns through
+  600B+SAD. RAMCYCX (22B) enters with SAD 1, and its return dispatches on PC's low 10 bits into the bank SWMODE picks.
+  CONVERT reaches EmuConvert through ACSOURCE's indirect path and IDISP 6 with XREG the table address and SAD NWRDS. AC1
+  gets DBA AND 17B, AC3 the address of XW, R10 HD and then XH, R35 the line above the next row's (AC0, which is DWA-
+  NWRDS, then down HD lines), and R36 the MASKTAB word. Each row word, top first, rotates left by DBA AND 17B plus 1
+  through the cycle table (SAD 5); the bits under the mask are ORed into the destination word and the rest, when any,
+  into the next. After the last row an IR of 14023B makes the A group's right shift put XW over 2 in AC3 and skip when
+  XW's low bit is 1, a width rather than an extension code. R10, R35 and R36 stay unnamed: BITBLT uses them too. The IR_
+  dispatches land on 577B and 777B, whose low four bits are already set. BITBLT and its cycle returns (SAD 2-4) follow.
+- **Phase 2c-2h-5, BITBLT** (2026-12-17): `AltoIIRom0.mu` documents BITBLT from section 3.1, which leaves no statement
+  named by its address. BITBLT checks for the RAM card by reading M (S0), which only that card drives, and traps without
+  it. It reads the BBTable in word pairs, AC2 being even, and works out a direction (S7: right to left when SLX <= DLX),
+  the skew ((SLX-DLX) AND 17B, in AC0), the edge masks from MASKTAB (AC3 the first word's, S11 the last's), the line's
+  words less 2 (S10), the vertical order (S6), and each block's first word address and line step (R36 and S2 for the
+  source, R35 and S4 for the destination) by a shift-and-add multiply. The cycle subroutine does its shifts through SAD
+  returns 2-4. Each line checks for an interrupt first, backing PC up with AC1 the lines done, then loads its gray word
+  and goes word by word: the source word (merged with the one before under S3's skew mask and rotated left by the skew),
+  its source type, its operation, and, for the first and last words, the bits outside the mask kept. The new
+  `AltoRom0BitBltTests` runs the SDK's ROM0 on the engine for 17 cases, three of them interrupted and resumed, against a
+  model of the documents. Running it settled what the manual leaves open: a block goes bottom to top when DTY is at
+  least STY (3.1 names only DTY > STY); each line takes gray word (lines left - 1) AND 3, counting down; and source type
+  2 is the November 1975 BitBLT memo's brush, the gray where the source is 1 and the destination where it is 0, rather
+  than 3.1's plain AND.
+- **Phase 2c-3a, the control board's logic PROMs** (2026-12-17): `AltoControlProms` builds the 2K control board's
+  dispatch (U3, dumped as `2KCTL.U3` and `C03`), task counter (U38, `2KCTL.U38` and `CTR`) and bank switch (U51: SW1K,
+  SW2K and the 3K board's SW3K) PROMs from sections 3.4's and 8.4's tables, and `AltoControlPromsTests` checks each
+  against the dump bit for bit (committed SHA-256s, and the files when `RETROCORE_ALTO_ROMS` names them). The engine now
+  takes IDISP's and ACSOURCE's dispatch for IR[0] = 0 and SWMODE's next bank from these images. The chips' pins (the
+  3601's and 82S129's A0 on pin 5, outputs from pin 12; the 82S23's A0 on pin 10, B0 on pin 1) settle the layouts the
+  sheets' labels leave open (U51's A labels on `2KCONTR.SIL-3` run in order while its pins don't). What the dumps
+  showed: U3's IR inputs are complemented, and it sends ACSOURCE's S-group IR[3-7] = 1, 3 and 4 to 16B rather than 3.4's
+  5, 6 and 7 (all RAMTRAP; appendix G's bug list, for Alto II version 2, says ACSOURCE "does not work precisely as
+  documented"), so ACSOURCE never reaches ROM0's EmuRamTrap5-7, and the ContrAlto 2 oracle test, which follows the
+  table, takes the PROM's value there. U51's bank codes are 0 ROM0, 1 RAM0, 2 ROM1 or RAM1, 3 RAM2; A2 is NEXT[2]' on
+  the 3K board and grounded on the 2K one; EMACT' gates the switch, so, as 8.4 says, tasks other than the emulator
+  cannot switch banks (the engine let them before). U38 gives, for task count c, c+1 on RDCT and c on NEXT[6-9]: the
+  next count and task c's starting address. The sheet 3 PROM table's positions (CTR in U51, 2KSW in U38) are wrong
+  against the boards' drawings and the dumps. The ALU PROM, from the ALU board's sheets and 2.1's table, is next.
+- **Phase 2c-3b, the ALU PROM** (2026-12-17): `AltoAlu.BuildProm` builds the ALU board's U10 (an 82S23 on
+  `ALU09.sil`: A0-A3 ALUF[3]-ALUF[0], A4 SKIP; B1 TSELECT, B2 ALUCI', B3 ALUM', B4-B7 ALUS0'-ALUS3') from section 2.1's
+  table read as 74181 functions, and `AltoAluPromTests` checks it against the `alu.a10` image from Salto's PROM folder
+  (now in the plans repository) and runs a 74181 model on its outputs against `AltoAlu.Compute`. The image gives ALUF
+  16B and 17B as BUS (logical A), as the engine already had, and shows TSELECT taking T from the bus for ALUF 0 and
+  from the ALU for 16B and 17B: the same value either way, so `LoadsTFromAlu` keeps section 2.1's marks.

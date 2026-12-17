@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The BBC Micro on its own ROMs, which need the dumps: MAME's <c>bbcb</c> set, unzipped, in
-///  <c>RETROCORE_BBC_ROMS</c> or <c>%USERPROFILE%\Retrocore\bbc-roms\extract\bbcb</c>.
+///  The BBC Micro on its own ROMs: MAME's <c>bbcb</c> set, unzipped, in <c>RETROCORE_BBC_ROMS</c> or
+///  <c>%USERPROFILE%\Retrocore\bbc-roms\extract\bbcb</c>, else the SDK's byte-identical builds.
 /// </summary>
 [TestClass]
 public class BbcMachineTests
@@ -21,10 +22,12 @@ public class BbcMachineTests
         ?? Path.Join(ExternalTestData.Root, "bbc-roms", "extract", "bbcb");
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's byte-identical builds.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="filingSystem">The filing system ROM for socket 0, or null for none.</param>
+    /// <param name="filingSystem">
+    ///  The filing system ROM for socket 0, or null for none; without the dumps, <c>dnfs120.rom</c> is DNFS's build.
+    /// </param>
     /// <param name="diskInterface">Whether the 8271 is fitted; by default with the Model B.</param>
     /// <returns>The machine.</returns>
     internal static BbcMachine Machine(
@@ -32,12 +35,13 @@ public class BbcMachineTests
         string? filingSystem = null,
         bool? diskInterface = null)
     {
-        if (!File.Exists(Path.Join(RomDirectory, "os12.rom")))
+        if (File.Exists(Path.Join(RomDirectory, "os12.rom")))
         {
-            Assert.Inconclusive("Set RETROCORE_BBC_ROMS to a folder with MAME's bbcb set unzipped.");
+            return new(BbcRoms.LoadFromDirectory(RomDirectory, filingSystem), model, diskInterface);
         }
 
-        return new(BbcRoms.LoadFromDirectory(RomDirectory, filingSystem), model, diskInterface);
+        filingSystem?.Should().Be("dnfs120.rom", "the SDK builds DNFS 1.20 alone of the filing systems");
+        return new(BbcSdkModules.Build(BbcSdkModules.SdkDirectory(directory: null), filingSystem is not null), model, diskInterface);
     }
 
     /// <summary>

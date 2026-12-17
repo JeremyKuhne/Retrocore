@@ -60,15 +60,18 @@ internal sealed partial class CocoDebugTarget
     private ushort _unhookedError;
 
     /// <inheritdoc/>
-    public BasicDialect? Basic => Coco3
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
+    public override BasicDialect? Basic => Coco3
         ? BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion)
         : BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion);
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => _basicRom;
+    public override BasicRom? BasicRom => _basicRom;
 
     /// <inheritdoc/>
-    public int BasicCurrentLine => Word(CurrentLine);
+    public override int BasicCurrentLine => Word(CurrentLine);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -77,7 +80,7 @@ internal sealed partial class CocoDebugTarget
     ///   the line's link and number.
     ///  </para>
     /// </remarks>
-    public int BasicTextPointer
+    public override int BasicTextPointer
     {
         get
         {
@@ -95,7 +98,7 @@ internal sealed partial class CocoDebugTarget
     ///   Disk BASIC 1.1's, run CLOAD and CSAVE without GONE2, from <c>XVEC20_CLOAD</c> and <c>XVEC20_CSAVE</c>.
     ///  </para>
     /// </remarks>
-    public (int Line, int Address)? BasicStatementStart(ushort pc)
+    public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (_basicRom is not { } rom) { return null; }
         if (Array.IndexOf(_cassetteStarts, pc) >= 0) { return (BasicCurrentLine, BasicTextPointer + 1); }
@@ -119,14 +122,14 @@ internal sealed partial class CocoDebugTarget
     ///   where Extended BASIC's loop runs CLOAD and CSAVE itself, right at the stack pointer.
     ///  </para>
     /// </remarks>
-    public int BasicStack => BasicLiveStack;
+    public override int BasicStack => BasicLiveStack;
 
     /// <inheritdoc/>
-    public int BasicLiveStack => _machine.Processor.Registers.S
+    public override int BasicLiveStack => _machine.Processor.Registers.S
         + (Array.IndexOf(_cassetteStarts, _machine.Processor.Registers.PC) >= 0 ? 0 : 2);
 
     /// <inheritdoc/>
-    public int BasicForSize => 18;
+    public override int BasicForSize => 18;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -135,7 +138,7 @@ internal sealed partial class CocoDebugTarget
     ///   that address once it pulls them, so each GOSUB takes seven bytes.
     ///  </para>
     /// </remarks>
-    public int BasicGosubSize => 7;
+    public override int BasicGosubSize => 7;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -145,7 +148,7 @@ internal sealed partial class CocoDebugTarget
     ///   <c>ONTRAP_UL</c> raises ?UL ERROR in the line that set the trap past ERROR's hook, so ON ERR does not take it.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.B;
         string message = code / 2 < s_errors.Length ? $"?{s_errors[code / 2]} ERROR" : $"error {code}";
@@ -167,7 +170,7 @@ internal sealed partial class CocoDebugTarget
     ///   not the line number's low byte, which may itself be zero, or anything that is not a colon for CONT.
     ///  </para>
     /// </remarks>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         PokeWord(CurrentLine, line);
         PokeWord(StatementPointer, Peek((ushort)textPointer) == ':' ? textPointer : textPointer - 4);
@@ -197,7 +200,7 @@ internal sealed partial class CocoDebugTarget
     ///   own map puts at <c>$8000</c>: those are its interpreter, as long as that map is in place.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address)
+    public override bool InRom(uint address)
     {
         if (_machine.Bus.Area((ushort)address) is CocoMemoryArea.ColorBasic or CocoMemoryArea.ExtendedBasic or CocoMemoryArea.Cartridge)
         {
@@ -216,7 +219,7 @@ internal sealed partial class CocoDebugTarget
     ///   as its <c>RSTSTK20</c> does, ON ERR and ON BRK go off and ERNO and ERLIN show no error.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         ushort stack = (ushort)(Word(StringFloor) - 1);
         Poke(stack, 0);

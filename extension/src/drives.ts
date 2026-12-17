@@ -66,6 +66,21 @@ export interface MediaRecovery {
     problem?: string;
 }
 
+/** A kind of blank medium a drive makes, such as a 400K floppy disk or a hard disk of a chosen size. */
+export interface Blank {
+    id: string;
+    label: string;
+    description: string;
+    /** The extensions its image is written as, the usual one first. */
+    formats: string[];
+    /** The file system it comes formatted with, or null for the machine's software to format. */
+    fileSystem: string | null;
+    /** Whether it is inserted, or made by starting the machine's RECORD action to a new file. */
+    creation?: "insert" | "record";
+    /** The whole units a person chooses for one of a chosen size, or null for one size. */
+    size: { unit: string; minimum: number; maximum: number; default: number } | null;
+}
+
 /** A device as the debug host's retro/devices describes it. */
 export interface Device {
     id: string;
@@ -76,13 +91,16 @@ export interface Device {
     formats: string[];
     saveFormats?: string[];
     recordFormats?: string[] | null;
+    /** The blank media the drive makes for New Blank Image, or null for none. */
+    blanks?: Blank[] | null;
+    /** A writable drive's or cartridge slot's mount generation, including when it is empty. */
+    mountGeneration?: number;
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
     operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder")[];
     tracks: number;
     sides: number;
     media: Media | null;
     activity: "idle" | "seeking" | "reading" | "writing";
-    mountGeneration?: number;
     launchOnly?: boolean;
     resetRequired?: boolean;
     resetOnChange?: boolean;
@@ -367,8 +385,9 @@ function outputTooltipLines(device: Device): string[] {
 }
 
 /**
- * The words the drive's menus pick their actions by. While the machine is off, a tape cannot record, and only a disk
- * its last run kept, still changed, has anything to save or revert.
+ * The words the drive's menus pick their actions by. While the machine is off, a tape that must start recording
+ * cannot be made; an inserted blank tape can. Only a disk its last run kept, still changed, has anything to save or
+ * revert.
  */
 export function contextWords(device: Device, running: boolean): string[] {
     const words = ["device", device.media ? "loaded" : "empty"];
@@ -383,6 +402,8 @@ export function contextWords(device: Device, running: boolean): string[] {
 
     const live = running || device.media?.changed === true;
     if (device.operations.includes("insert")) words.push("insert");
+    if (device.blanks?.length && device.mountGeneration !== undefined
+        && (running || device.blanks.some(blank => blank.creation !== "record"))) words.push("newBlank");
     // A drive that serves a host folder as its disk.
     if (device.operations.includes("folder")) words.push("folder");
     // A deck with keys records onto its tape, or a blank one, with nothing to name; its other keys move the tape.

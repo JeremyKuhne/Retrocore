@@ -107,7 +107,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public void HardwareAction(string id, string action, JsonObject args)
+    public override void HardwareAction(string id, string action, JsonObject args)
     {
         int address = id.StartsWith("serial", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out int number)
             ? number
@@ -131,7 +131,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject? Cards()
+    public override JsonObject? Cards()
     {
         JsonObject cards = [];
         for (int address = Vic20DebugTarget.FirstDiskAddress; address <= Vic20DebugTarget.LastDiskAddress; address++)
@@ -143,7 +143,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<string> RestoreCards(JsonObject cards)
+    public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];
         foreach ((string key, JsonNode? node) in cards)

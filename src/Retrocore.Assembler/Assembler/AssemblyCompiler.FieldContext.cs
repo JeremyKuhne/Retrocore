@@ -13,7 +13,19 @@ internal static partial class AssemblyCompiler
     /// </summary>
     /// <param name="OpcodeByte">Where the last opcode byte is, which an opcode field is written into.</param>
     /// <param name="Next">The address after the instruction, which relative fields count from.</param>
-    /// <param name="Endianness">The byte order of a word.</param>
+    /// <param name="Address">The instruction's logical address, before advancing its PC.</param>
+    /// <param name="Codes">The set's byte order and address geometry.</param>
+    /// <param name="Form">The operand's bank metadata.</param>
     /// <param name="Line">The input-model statement index for diagnostics.</param>
-    private readonly record struct FieldContext(int OpcodeByte, int Next, Endianness Endianness, int Line);
+    /// <param name="ForcesAbsolute">Whether an absolute operand was explicitly requested.</param>
+    /// <param name="ForcesZeroPage">Whether a direct-page operand was explicitly requested.</param>
+    private readonly record struct FieldContext(
+        int OpcodeByte,
+        int Next,
+        int Address,
+        InstructionSet Codes,
+        OperandForm Form,
+        int Line,
+        bool ForcesAbsolute,
+        bool ForcesZeroPage);
 }

@@ -71,11 +71,13 @@ export async function testSerialTerminal(workspace: vscode.WorkspaceFolder): Pro
         }), true);
         const session = vscode.debug.activeDebugSession;
         if (session === undefined) throw new Error("VS Code did not create a debug session.");
+        const terminalName = "RS-232 Pak (Serial terminal)";
+        const hasBanner = (text: string): boolean => text.includes(`${terminalName} — `);
 
         // The serial I/O port is on a printer's cable, so the pak is the only port to type into: it opens at once.
         await vscode.commands.executeCommand("retrocore.serial.openTerminal");
-        await shown("rs232", text => text.includes("RS-232 Pak, Serial terminal."), "the pak's terminal");
-        const terminal = vscode.window.terminals.find(candidate => candidate.name === "RS-232 Pak (Serial terminal)");
+        await shown("rs232", hasBanner, "the pak's terminal");
+        const terminal = vscode.window.terminals.find(candidate => candidate.name === terminalName);
         assert.ok(terminal !== undefined, `the terminal is named for its port and session: ${vscode.window.terminals.map(candidate => candidate.name).join(", ")}`);
 
         await session.customRequest("continue", { threadId: 1 });
@@ -94,10 +96,10 @@ export async function testSerialTerminal(workspace: vscode.WorkspaceFolder): Pro
         }
         assert.equal(vscode.debug.activeDebugSession?.id, session.id, "a restart keeps the session's id");
         await vscode.commands.executeCommand("retrocore.serial.openTerminal");
-        const again = await shown("rs232", text => text.includes("RS-232 Pak, Serial terminal.") && !text.includes("The session ended."), "the new terminal");
+        const again = await shown("rs232", text => hasBanner(text) && !text.includes("The session ended."), "the new terminal");
         assert.equal(again.ended, false);
         assert.equal((await terminals()).length, 1, "the new terminal takes the old one's place");
-        const restarted = vscode.window.terminals.find(candidate => candidate.name === "RS-232 Pak (Serial terminal)" && candidate !== terminal);
+        const restarted = vscode.window.terminals.find(candidate => candidate.name === terminalName && candidate !== terminal);
         assert.ok(restarted !== undefined, "a new terminal opened");
         for (const end = Date.now() + 5000; vscode.window.terminals.includes(terminal) && Date.now() < end;) {
             await new Promise(resolve => setTimeout(resolve, 50));

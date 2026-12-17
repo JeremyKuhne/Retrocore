@@ -136,6 +136,7 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
   "controller": "FD1771 with a Percom doubler's WD1791, in the Expansion Interface",
   "formats": ["dsk", "jv1", "jv3"], "operations": ["insert", "eject", "writeProtect"],
   "tracks": 40, "sides": 2,
+  "mountGeneration": 3,
   "media": { "label": "C:\\disks\\newdos.dsk", "format": "JV1", "writeProtected": false, "changed": false },
   "activity": "reading",
   "head": { "motor": true, "selected": true, "track": 17, "side": 0, "sector": 4 }
@@ -243,6 +244,10 @@ exists is reported in the Debug Console and skipped.
 { "id": "slot5profile", "action": "save", "path": "hard.2mg" }
 { "id": "disk2", "action": "eject", "discards": [{ "device": "disk2", "generation": 3 }] }
 { "id": "disk2", "action": "eject", "discard": true }
+{ "id": "profile", "action": "createBlank", "path": "Lisa ProFile.dc42",
+  "blank": "MB", "size": 16, "generation": 3, "mountGeneration": 3 }
+{ "id": "floppy", "action": "createBlank", "path": "Blank.dc42", "blank": "400K", "mountGeneration": 5 }
+{ "id": "cassette", "action": "createBlank", "path": "Blank.cas", "blank": "tape", "mountGeneration": 2 }
 { "id": "printer", "action": "record", "path": "listing.txt" }
 { "id": "printer", "action": "eject" }
 { "id": "rs232", "action": "send", "text": "ATDT5551234\n" }
@@ -257,6 +262,28 @@ The older `retro/media` request still accepts the machine's legacy device names:
 Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
 
 An action the device does not support is an error.
+
+A drive that makes blank media lists them in `blanks`, each with its `id`, `label`, `description`, the `formats` its
+image is written as (the usual one first), the `fileSystem` it comes formatted with (null for one the machine's own
+software formats), how it is made ready (`creation`, `insert` or `record`) and, for one whose size a person chooses,
+`size` (`unit`, `minimum`, `maximum`, `default`); a drive that makes none has `blanks` null. `createBlank` writes a
+new image of the blank `blank` names, with `size` the whole units for one of a chosen size, to `path`, whose extension
+must be one of its `formats`, then inserts it or starts the machine's RECORD action as `creation` says. It needs the
+drive's `mountGeneration`, never writes over a file already there or into a read-only library, and refuses an image
+format that cannot hold the blank whole. **New Blank Image...** on a drive's row sends it. The Lisa's ProFile makes
+5, 10, 16 and 32 MB drives and any whole number of megabytes up to 64 (`MB`), and its floppy drive a 400K
+disk, or with the 800K drive an 800K one too ([Lisa.md](Lisa.md)).
+If an image is written but cannot be attached, the error gives its path. The image is left there so it can be
+inserted manually; Retrocore does not delete a file another process may have replaced.
+
+Every tape drive but the Adam's Data Pack drives, which don't yet, makes a blank tape (`tape`), with nothing recorded on it.
+A recorder whose `record` with a `path` names a new tape (the TRS-80's, CoCo's, Apple-1's, Altair's, Model 100's,
+BBC's and Atari's) takes it as that `record`, with `new` set so the blank file is written only where none is, and
+records onto it at once. The Datasette (PET, VIC-20, C64) inserts it as a TAP to play, for its RECORD key to record
+onto in place; a WAV holds the pulses only to the nearest sample, so a blank is not made as one. Only the blanks whose
+`creation` is `record` need a running machine; an inserted blank, such as a Datasette TAP, can be made while off and
+will be ready to record when the machine next runs. Tape images go in the machine's `Tapes` folder. Other drives make
+no blanks yet.
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
 then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
@@ -296,7 +323,8 @@ and not the session's end; the recovery journal keeps its unsaved changes (below
 path writes onto the mounted tape in place; an empty Datasette can receive a blank tape, but with no backing image
 that tape is not journalled. A WAV save moves each change of level to its sample, which the machines read the same, and says so
 in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
-a snapshot while it records takes the bytes those bits make so far, without stopping it.
+a snapshot while it records takes the bytes those bits make so far, without stopping it. A `record` with `new` set, as
+`createBlank` sends, writes the blank file only where none is, and fails, recording nothing, if one is there.
 
 ### The default lock
 
@@ -361,7 +389,8 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `outcome` | When | What the client does |
 | --- | --- | --- |
 | `saved` | The disk was saved; `notes` and `losses` say what the save should, such as a WOZ1 image written as WOZ2 or a sector read from its second copy | Nothing, or shows the notes |
-| `changed` | An `eject`, an `insert` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
+| `inserted` | A new blank image (`createBlank`) was written and inserted | Refreshes the device list |
+| `changed` | An `eject`, an `insert` or `createBlank` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
 | `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `library` (an image in a read-only library or linked into one, or a new one asked for in it), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
@@ -379,6 +408,12 @@ saved, or once a save was refused for it, or `file` for a file marked read-only,
 file changed or went since the disk matched it, with its `baseline` revision and the `current` one (null for no file).
 The host watches each image a disk came from, and sends `retro/devices` when one changes, even while the machine is
 stopped.
+
+A medium slot also gives its current `mountGeneration` at the device level, even while empty. Actions chosen after a
+dialog can send it to ensure the slot still has the same contents (or is still empty); `generation` continues to name a
+mounted medium for media-change questions. The off-machine host uses a stable token for `mountGeneration` across
+requests. `createBlank` works there too for a disk, keeping the image in the drive for the next start. If the disk is
+saved before retrying creation, use the generations from the device in the successful save's response.
 
 A disk can also leave its drive and come back. `revert` reads the disk's image again in its place, as an insert of
 the image would (a bad image leaves the disk), and answers `reverted`; a changed disk it replaced, or one an `eject` or
@@ -554,17 +589,15 @@ month and of each week before that; then, while the history is larger than its t
 in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
 image as loaded or saved; what must be kept past the target is reported as `over`.
 
-In VS Code the settings are `retrocore.media.history.enabled` and `size`, and they are also Retrocore's roaming
-`settings.json`'s `media.history`, which the extension keeps in step at the user level, both ways, against the value the
-two last agreed on: a change on one side is written to the other, and when both changed, the newer wins, VS Code's when
-its time is unknown (a change made while the extension was not running, as when Settings Sync applied it at start, or
-one not yet in step when VS Code last closed), and the other is reported once. A workspace value applies in that
-workspace only and is never written to the file; a VS Code user value the setting cannot be is neither written to the
-file nor replaced from it, while a value in the file it cannot be is read as none, VS Code's default; and the file keeps
-everything else it holds. The language server reads and writes the file (`retrocore/settings/get` and
-`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so with the language
-server off the two are not kept in step. Retrocore Desktop reads `media.history` as it starts, and its Settings view's
-**History** and **History size** write it.
+The settings are Retrocore's roaming `settings.json`'s `media.history` (`enabled` and `size`), which owns them; VS Code
+has no settings of its own for them. Every host reads the file itself: a debug session as it launches and with each
+`retro/mediaHistory` request, the language server with each history request, and Retrocore Desktop as it starts, so a
+change one writes reaches another at its next history request. In VS Code, the Drives view's clock turns the history on
+or off and its gear sets the size, writing the file through the language server (`retrocore/settings/get` and
+`retrocore/settings/set`, holding `settings.json.lock` while it writes, as Retrocore Desktop does), so they need the
+language server; the extension reads the file again when its window comes back into focus. A file that cannot be read
+leaves the settings as they were. Retrocore Desktop's Settings view's **History** and **History size** write it too. A
+value in the file the setting cannot be is read as its default, and the file keeps everything else it holds.
 
 A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
 to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
@@ -577,8 +610,8 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   `{ bytes, target, over }` for the whole history;
 - `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
   differences }`, the text a document listing each track or block that differs;
-- `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
-  The launch takes the same settings as `mediaHistory`.
+- `{ clearAll: true }`, which empties every medium's history. Each request, and each launch, reads the history's
+  settings from `settings.json` again.
 
 `retro/device` acts on a version, named by its `version` id:
 
@@ -605,7 +638,7 @@ versions, while the journal still keeps it, a save still keeps one backup and Un
 
 ## A machine that is off
 
-The language server, which is the same `Retrocore.Debug.dll`, answers two requests about a machine with no debug
+The language server, which is the same `Retrocore.Debug.dll`, describes and changes a machine with no debug
 session, built as a launch builds it and never run:
 
 - `retrocore/machine/describe` takes `{ "configuration": { launch arguments }, "machineState": { saved } }`, the
@@ -613,6 +646,12 @@ session, built as a launch builds it and never run:
 - `retrocore/machine/change` takes the same, plus `"request": "hardware"` or `"device"` and `"arguments"`, which are
   what `retro/hardware` or `retro/device` would take, such as `{ "id": "slot5", "action": "addDiskII", "sectors": 16 }`
   or `{ "id": "slot5disk1", "action": "insert", "path": "games.dsk" }`.
+  If creating a blank replaces a recovery snapshot for a launch without a machine file, the response includes
+  `blankRecovery` (`drive` and `snapshot`). The `configuration` carries the exact snapshot to retire alongside the
+  new attachment. The editor persists them together before sending `retrocore/machine/blankKept` with those fields
+  and the `recoveryId`. If acknowledgment fails, the next off-machine build or launch retries retirement before
+  restoring recovered media; it reports an error rather than mounting the old snapshot if retirement still fails.
+  A machine file likewise saves the attachment and the retirement together before updating the journal.
 
 Both answer as `retro/devices` does, with the new saved machine as `configuration`, and add `problems`: what of the
 saved machine could not be restored, such as a disk image that no longer exists. Nothing is kept between requests, so
@@ -658,8 +697,8 @@ session's own values and do not change. Each change is saved in its machine file
 machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
 the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
 what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
-built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
-**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
+built says why at the top of the Machine view. When no machine is selected, the Machine view's welcome text offers
+**Start Machine** and **Select Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.
@@ -683,7 +722,7 @@ A drive's inline buttons, icons with tooltips, insert media (the libraries' imag
 runs, each once, in its innermost library, in a quick pick found by title, tag or folder, with **Open File...** first
 for an open dialog filtered to its formats; the pick shows at once, busy while the libraries are read, and the dialog
 opens in its place when no library has an image) or record to a new tape in an empty drive; in a full one, the lock
-toggle, which shows the lock as it is ("Locked: click to let the machine write it"), **Save** for a changed disk, and
+toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"), **Save** for a changed disk, and
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
@@ -747,15 +786,18 @@ file, as Windows reads a machine file's extension from its last dot; one that is
 `library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
-with **Show It** and **Discard**. Off, a setting is written into the file's options and the cards and media into its
-state, as the extension's off machine writes them. Its pane's **Machines** section lists what the Machines view lists
-but the workspace's files: **Starred**, each data folder's `Machines` and **Recent**, each with its star; clicking one
-shows it, and its menu has **Show This Machine** and, for a quick start, **Save as Machine...**, which moves it into the
-default data folder under the name given (`keep`); the one shown is moved only while off. A machine left for another,
-running or not, is kept in its file as it is first. Save As and a tape's Record start in a machine file's `Disks` or
-`Tapes` folder, other than a quick start's, as the extension's do. The section's title bar has **Open Machine File...**
-and **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The
-machine's row has the star, as the Machine view's does.
+with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
+last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
+is written into the file's options and the cards and media into its state, as the extension's off machine writes
+them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
+starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
+a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
+one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
+here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.
+Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
+extension's do. Saved has **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as
+Machine... too. The machine's row has the star, as the Machine view's does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

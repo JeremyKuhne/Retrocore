@@ -455,7 +455,8 @@ public sealed class CartridgeHostTests
                 ["configuration"] = configuration.DeepClone(), ["machineState"] = saved.DeepClone(), ["request"] = "device",
                 ["arguments"] = new JsonObject
                 {
-                    ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "insert", ["path"] = second, ["generation"] = token
+                    ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "insert", ["path"] = second,
+                    ["generation"] = token, ["mountGeneration"] = token
                 }
             });
 

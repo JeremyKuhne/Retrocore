@@ -202,8 +202,8 @@ Checked by hand against MAME 0.264 (2026-11-27): `CLOAD` read MAME's recording o
 read Retrocore's. The tests check Retrocore's own `CSAVE` and `CLOAD` against each other, and the recording's blocks
 against the format MAME's showed. A `.ba` file's tape has a `CSAVE` recording's blocks byte for byte (where the
 header's unused bytes are zeros in RAM, as they are here), and the ROM's `CLOAD`, `CLOADM` and `OPEN "CAS:"` read
-`.ba`, `.co` and `.do` tapes, a text of three blocks included (the `Trs80Model100CassetteTests`, which need the ROM and
-are inconclusive without it; the tapes' own tests do not). No byte-level tape format for the Model 100 was found (MAME's driver
+`.ba`, `.co` and `.do` tapes, a text of three blocks included (the `Trs80Model100CassetteTests`, which run the ROM: the
+dump, else the SDK's build; the tapes' own tests do not). No byte-level tape format for the Model 100 was found (MAME's driver
 takes WAV and FLAC), so the Model 100's own files stand in for one.
 
 ## Sound
@@ -284,8 +284,8 @@ error. Both drives' requests, the TPDD's FDC-emulation mode and the TPDD-2's sec
 ([backlog](backlog/Trs80Model100.md#phase-4-part-2-the-tpdds-drive-built-2026-12-11)).
 
 TS-DOS 4.10, installed over the line as its loader is (`RUN "COM:98N1E"`), lists a `.pdd1` disk, a `.pdd2` disk and
-a folder, saves to a `.pdd1` disk and a folder, and loads from a folder (`Trs80Model100TpddTests`, which need the ROM
-and TS-DOS's loader and are inconclusive without them). Its other paths, such as loading from a disk image or saving
+a folder, saves to a `.pdd1` disk and a folder, and loads from a folder (`Trs80Model100TpddTests`, which need TS-DOS's
+loader and are inconclusive without it). Its other paths, such as loading from a disk image or saving
 to a TPDD-2, are untested.
 
 ## The ROM's source
@@ -361,7 +361,8 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
 - `Trs80Model100RomTests`: both ROMs boot to the menu with the bytes free MAME 0.264 shows at each RAM size (MAME's
   Tandy 102 offers only 24 and 32 KB, so its 8 and 16 are the Model 100's figures), BASIC runs what is typed, sets the clock and keeps its variables through `POWER OFF,RESUME`, and the menu's LCD dots
   match MAME's screen. They read `m100.bin` and `t102.bin` from `RETROCORE_TRS80M100_ROMS` or the external test
-  data's `trs80m100-roms` folder, and are inconclusive without them.
+  data's `trs80m100-roms` folder, and without them run on the SDK's builds, which have the same digests
+  (`Trs80Model100RomSourceTests.SourceComparesWithTheDump` alone needs the dumps).
 - `Trs80Model100DebugTargetTests`: the launch's messages for a missing ROM, the RAM image across sessions, cold
   starts, a mismatched size and failed saves, the launch's files on the menu, a tape recorded and played through the
   cassette's actions, a recording as a changed tape that an eject holds back until it is saved, and the session's end

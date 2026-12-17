@@ -297,7 +297,11 @@ internal sealed partial class DebugSession
     private GuestInputPath? InputDemand()
     {
         IDebugTarget target = Target;
-        if (target.CoprocessorActive || !target.IsInstructionBoundary || target.IsHeld) { return null; }
+        if (!ReferenceEquals(target.ActiveProcessor, target) || !target.IsInstructionBoundary || target.IsHeld)
+        {
+            return null;
+        }
+
         if (target is Apple3DebugTarget { MayBeUnmappedConsoleWait: true }) { AddLoadedModules(); }
         return target.WaitingForInput();
     }

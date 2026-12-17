@@ -907,7 +907,7 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
   its screen: Dead Test (Ultimax), Print Technik Help (8K), Block Copy (16K), Magic Desk and Megafun (Magic Desk),
   Chase HQ II (Ocean, 256K in 16K mode), Fun Play, the C64 Game System (System 3) and After the War (Dinamic). The
   cartridges' boards come from MAME 0.202's `c64_cart.xml`, fetched into `c64-media/hash`, shown before fetching;
-  without it, the list or the 64's ROMs, those tests are inconclusive.
+  without it or the list, those tests are inconclusive (the 64's ROMs are MAME's set or the SDK's builds).
 - Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
   Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) has not been seen to start: it runs
   its own code in ROML with the screen blank, which is not yet looked into.

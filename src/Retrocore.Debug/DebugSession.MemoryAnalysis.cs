@@ -381,7 +381,7 @@ internal sealed partial class DebugSession
     // the sources give for code, from which the analysis follows calls and jumps into memory no source describes.
     private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels)
     {
-        IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? Target.Coprocessor : null;
+        IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? SecondProcessor : null;
         uint mask = (bank?.InstructionSet ?? Target.InstructionSet).AddressMask;
         if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
         foreach (int label in codeLabels) { yield return label; }

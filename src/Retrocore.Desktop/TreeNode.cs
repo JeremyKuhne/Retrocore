@@ -28,6 +28,17 @@ internal sealed class TreeNode
     internal string? Description { get; init; }
 
     /// <summary>
+    ///  Gets whether the row marks what it shows as not saved, with a dot after its text, as VS Code marks an unsaved
+    ///  editor's tab.
+    /// </summary>
+    internal bool Unsaved { get; init; }
+
+    /// <summary>
+    ///  Gets a non-visible identity that requires the row's actions to be rebound when it changes.
+    /// </summary>
+    internal string? RefreshKey { get; init; }
+
+    /// <summary>
     ///  Gets the Codicon the row shows, or null for none.
     /// </summary>
     internal string? Icon { get; init; }

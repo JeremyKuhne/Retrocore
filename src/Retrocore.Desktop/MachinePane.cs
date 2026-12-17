@@ -18,7 +18,8 @@ namespace Retrocore.Desktop;
 ///  The machine's side pane, as the extension's Retrocore views are: the Machine section with the machine, its
 ///  settings and its hardware slot by slot; the Drives section with each controller's drives and their media; and
 ///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
-///  Card to Insert Media and Save Disk As.
+///  Card to Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), which the
+///  window shows beside the machine's view.
 /// </summary>
 internal sealed partial class MachinePane : ScrollViewer
 {
@@ -42,6 +43,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private readonly ViewTree _driveTree = new();
     private readonly ViewSection _machine;
     private readonly ViewSection _drives;
+    private (string? File, bool Running)? _machineActionsFor;
     private readonly StackPanel _display = new() { Margin = new Thickness(0, 2, 0, 8) };
     // The machine the Display and Sound section was built for, with the sound modes and screens it offered then.
     private string? _displayFor;
@@ -59,13 +61,16 @@ internal sealed partial class MachinePane : ScrollViewer
         _settings = settings;
         _machine = new ViewSection("Machine", _machineTree, first: true);
         _drives = new ViewSection("Drives", _driveTree);
-        _machines = new ViewSection("Machines", _machineList) { IsVisible = session.KeepsMachines };
+        _recent = new ViewSection("Recent", _recentTree, first: true);
+        _starredSection = new ViewSection("Starred", _starredTree);
+        _saved = new ViewSection("Saved", _savedTree);
+        Library = LibraryView();
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         Content = new StackPanel
         {
             Children =
             {
-                _machine, _drives, new ViewSection("Display and Sound", _display), _machines
+                _machine, _drives, new ViewSection("Display and Sound", _display)
             }
         };
 
@@ -119,18 +124,24 @@ internal sealed partial class MachinePane : ScrollViewer
 
         _machineTree.Show(MachineRows(host, hardware, rows));
         _driveTree.Show(DriveRows(rows, loose));
-        _machine.SetActions(
-            _session.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
-            [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
+        // Replacing the header buttons on a periodic refresh dismisses an open menu.
+        (string? File, bool Running) actionsFor = (_session.MachineFile, _session.Running);
+        if (_machineActionsFor != actionsFor)
+        {
+            _machineActionsFor = actionsFor;
+            _machine.SetActions(
+                actionsFor.Running ? [] : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine())],
+                [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
+        }
 
-        _machine.SetMessage(_session.Problems.Count == 0 ? null : $"{_session.Name} could not be fully set up: {string.Join(" ", _session.Problems)}");
-        foreach (string note in _session.TakeOutputNotes()) { _window.Notify($"Retrocore: {note}", "warning"); }
+        _machine.SetMessage(_session.Problems.Count == 0 ? null : $"Setup warning: {string.Join(" ", _session.Problems)}");
+        foreach (string note in _session.TakeOutputNotes()) { _window.Notify(note, "warning"); }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
         // ejected.
         int ejected = _session.Host.UnsavedEjected().Count;
         int changed = ejected + devices.Count(device => device.Media?.Changed == true && device.Can(MediaOperations.Save));
-        _drives.SetBadge(changed, $"{changed} {(changed == 1 ? "disk or tape" : "disks or tapes")} changed and not saved to {(changed == 1 ? "its image" : "their images")}");
+        _drives.SetBadge(changed, $"{changed} {(changed == 1 ? "disk or tape" : "disks or tapes")} with unsaved changes");
 
         // Built again for another machine, or when a card changes what this one offers, as adding a Mockingboard does.
         string displayFor = $"{RuntimeHelpers.GetHashCode(host)}|{string.Join(',', host.SoundModes)}|{string.Join(',', host.Screens)}";
@@ -186,10 +197,10 @@ internal sealed partial class MachinePane : ScrollViewer
                 Id = "settings",
                 Label = "Settings",
                 Icon = "settings-gear",
-                Description = running ? "fixed while it runs" : null,
+                Description = running ? "read-only while running" : null,
                 Tooltip = running
-                    ? "What the machine was built with. Stop it to change them."
-                    : "What the machine is built with. A change keeps the cards and media you added, where they still fit.",
+                    ? "Hardware settings. Stop the machine to change them."
+                    : "Hardware settings. Compatible added cards and media are preserved.",
                 State = running ? TreeState.Collapsed : TreeState.Expanded,
                 Children = [.. catalog.Choices.Select(choice => SettingRow(choice, running))],
             });
@@ -201,12 +212,14 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         string name = _session.Name;
+        bool unsaved = ShownIsUnsaved();
         string tooltip = (model is null ? "" : $"**{Tip.Escape(model.Name)}**: {Tip.Escape(model.Value)}\n\n{Tip.Escape(model.Description)}\n\n")
             + (!running
-                ? $"*{Tip.Escape(name)}*, off. Cards and media changed now are there when it starts."
+                ? $"*{Tip.Escape(name)}* · Off"
                 : host.Stopped is { } why
-                    ? $"Started as *{Tip.Escape(name)}*, stopped: {Tip.Escape(why)} Press Reset to go on."
-                    : $"Started as *{Tip.Escape(name)}*, running.");
+                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press Reset to continue."
+                    : $"*{Tip.Escape(name)}* · Running")
+            + (unsaved ? $"\n\n{UnsavedTip}" : "");
 
         List<TreeNode> roots =
         [
@@ -217,11 +230,12 @@ internal sealed partial class MachinePane : ScrollViewer
                 Description = string.Join(" · ", new[] { model?.Value, status }.Where(part => part is not null)),
                 IconControl = () => MachineIcon.Create(machine, lit: running && host.Stopped is null),
                 Tooltip = tooltip,
+                Unsaved = unsaved,
                 State = TreeState.Expanded,
                 Children = children,
                 Inline = [.. ShownStar(), .. running
-                    ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : (TreeAction[])[new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
+                    ? [new("debug-restart", "Restart", () => _ = Release("restarting", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
+                    : (TreeAction[])[.. ShownSave(), new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
             },
         ];
 
@@ -233,7 +247,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 Label = "BASIC program",
                 Description = $"{basic.DisplayName} · {(basic.Lines == 0 ? "no program" : basic.Lines == 1 ? "1 line" : $"{basic.Lines} lines")}",
                 Icon = "file-code",
-                Tooltip = $"**BASIC program**: the {Tip.Escape(basic.DisplayName)} program in the machine's memory.",
+                Tooltip = $"**BASIC program**: {Tip.Escape(basic.DisplayName)} program in memory.",
             });
         }
 
@@ -244,7 +258,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 Id = "switch",
                 Label = "Switch to Another Machine…",
                 Icon = "arrow-swap",
-                Tooltip = "Pick a machine to set up, off, and start from here.",
+                Tooltip = "Choose a different machine",
                 Command = () => _ = SwitchMachine(),
             });
         }
@@ -260,8 +274,8 @@ internal sealed partial class MachinePane : ScrollViewer
         string standard = choice.Values.FirstOrDefault(candidate => Equals(candidate.Value, choice.Default))?.Label ?? choice.Default.ToString() ?? "";
         string tooltip = $"**{Tip.Escape(choice.Label)}**: {Tip.Escape(chosen?.Label ?? value.ToString() ?? "")}";
         if (chosen?.Detail is { } detail) { tooltip += $"\n\n{Tip.Escape(detail)}"; }
-        tooltip += $"\n\nThe launch option `{choice.Option}`; {Tip.Escape(standard)} by default.";
-        if (running) { tooltip += " Stop the machine to change it."; }
+        tooltip += $"\n\nDefault: {Tip.Escape(standard)}.";
+        if (running) { tooltip += " Stop the machine to change this setting."; }
 
         return new TreeNode
         {
@@ -344,9 +358,17 @@ internal sealed partial class MachinePane : ScrollViewer
         string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
         string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
 
-        // While the machine is off, a tape cannot record, and the only changed disks and tapes to save are those the
-        // recovery journal kept from its last run.
+        // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
+        // while it is off too. The only changed media to save while off are those the recovery journal kept.
         List<TreeAction> inline = [];
+        bool blanks = device.Info.Blanks.Count > 0
+            && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
+
+        if (blanks)
+        {
+            inline.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)));
+        }
+
         if (device.Can(MediaOperations.Insert))
         {
             string insert = device.Kind == DeviceKind.Cartridge ? "Insert Cartridge..." : "Insert Media...";
@@ -410,10 +432,15 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (device.Media?.Changed == true && device.Can(MediaOperations.Save))
         {
-            inline.Add(new("save", "Save to Its Image", () => _ = Save(device)));
+            inline.Add(new("save", "Save Image", () => _ = Save(device)));
         }
 
         List<IReadOnlyList<TreeAction>> menu = [];
+        if (blanks)
+        {
+            menu.Add([new("new-file", "New Blank Image...", () => _ = NewBlank(device))]);
+        }
+
         if ((running || device.Media?.Changed == true) && device.Media is not null && device.Can(MediaOperations.Save))
         {
             string saveAs = device.Kind == DeviceKind.TapeDrive ? "Save Tape As..." : "Save Disk As...";
@@ -429,6 +456,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Id = device.Id,
             Label = device.Info.Name,
+            RefreshKey = device.Generation?.ToString(CultureInfo.InvariantCulture),
             Description = device.Summary,
             Icon = device.Kind switch
             {
@@ -492,7 +520,7 @@ internal sealed partial class MachinePane : ScrollViewer
             or NotSupportedException
             or InvalidDataException)
         {
-            _window.Notify($"Retrocore: {exception.Message}");
+            _window.Notify(exception.Message);
         }
 
         Refresh();
@@ -508,18 +536,18 @@ internal sealed partial class MachinePane : ScrollViewer
         List<QuickPickItem<JsonObject>> items = HistoryItems(list);
         if (items.Count == 0)
         {
-            _window.Notify($"The history keeps no versions of the {Medium(device)} in {device.Info.Name} yet.", "info");
+            _window.Notify($"No saved versions for {device.Info.Name}.", "info");
             return;
         }
 
-        QuickPickItem<JsonObject>? picked = await _window.Pick(items, $"History of {Path.GetFileName(device.Media?.Label ?? device.Info.Name)}", "Which version?");
+        QuickPickItem<JsonObject>? picked = await _window.Pick(items, $"History — {Path.GetFileName(device.Media?.Label ?? device.Info.Name)}", "Select a version");
         if (picked?.Value is not { } chosen || chosen["id"]?.GetValue<string>() is not { } id) { return; }
         bool damaged = IsDamaged(chosen);
         bool pinned = chosen["pinned"]?.GetValue<bool>() == true;
         QuickPickItem<string>? action = await _window.Pick(
             VersionActions(chosen),
             picked.Label,
-            damaged ? "This version is damaged, so it can only be deleted." : "What to do with this version?");
+            damaged ? "Damaged version (can only be deleted)" : "Select an action");
 
         switch (action?.Value)
         {
@@ -530,7 +558,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 bool done = await Send(args => restored = _session.Device(device.Id, "restoreVersion", args), restore);
                 if (done && restored?["undo"]?.GetValue<string>() is { } undo)
                 {
-                    _window.Notify($"Restored the {Medium(device)} in {device.Info.Name} to {picked.Label}.", "info",
+                    _window.Notify($"Restored {device.Info.Name} to {picked.Label}.", "info",
                         [("Undo", () => Act(device, "undo", new JsonObject { ["medium"] = undo }))]);
                 }
 
@@ -543,7 +571,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
                 break;
             case "delete":
-                if (await _window.Ask($"Delete the {(damaged ? "damaged " : "")}{picked.Label} version from the history?", ["Delete"]) == "Delete")
+                if (await _window.Ask($"Delete {(damaged ? "damaged " : "")}version {picked.Label}?", ["Delete"]) == "Delete")
                 {
                     Act(device, "deleteVersion", new JsonObject
                     {
@@ -688,7 +716,7 @@ internal sealed partial class MachinePane : ScrollViewer
         // questions, so one asking while another is would let go of the other's hold.
         if (Busy)
         {
-            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            _window.Notify(BusyMessage, "info");
             return false;
         }
 
@@ -712,6 +740,8 @@ internal sealed partial class MachinePane : ScrollViewer
             if (!released) { held.Resume(); }
         }
     }
+
+    private const string BusyMessage = "Finish the open media prompt first.";
 
     /// <summary>
     ///  Gets whether something that sets the machine up again is asking about its changed disks, holding it still.
@@ -742,9 +772,9 @@ internal sealed partial class MachinePane : ScrollViewer
             string file = Path.GetFileName(device.Media?.Label) ?? "its image";
             string? answer = saved.Contains(mount)
                 ? await _window.Ask(
-                    $"{file} cannot hold all of the {Medium(device)} in {device.Info.Name}, so it still has changes. Let them go before {what}?",
+                    $"{file} cannot store all changes from {device.Info.Name}. Discard remaining changes before {what}?",
                     ["Discard"])
-                : await _window.Ask($"The {Medium(device)} in {device.Info.Name} has changes not saved to {file}. Save them before {what}?", ["Save", "Discard"]);
+                : await _window.Ask($"Save changes to {file} in {device.Info.Name} before {what}?", ["Save", "Discard"]);
 
             if (answer == "Discard")
             {
@@ -767,10 +797,10 @@ internal sealed partial class MachinePane : ScrollViewer
             string file = Path.GetFileName(label) is { Length: > 0 } name ? name : "its image";
             string? answer = savedEjected.Contains(ejected)
                 ? await _window.Ask(
-                    $"{file} cannot hold all of the disk the machine ejected from {drive.Info.Name}, so it still has changes. Let them go before {what}?",
+                    $"{file} (ejected from {drive.Info.Name}) has changes its format cannot store. Discard them before {what}?",
                     ["Discard"])
                 : await _window.Ask(
-                    $"The machine ejected {file} from {drive.Info.Name} with changes not saved. Save them before {what}?",
+                    $"Save changes to {file} (ejected from {drive.Info.Name}) before {what}?",
                     ["Save", "Discard"]);
 
             if (answer == "Discard")
@@ -803,7 +833,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task Stop()
     {
         MachineHost running = _session.Host;
-        await Release("Stop", _session.Stop, keeping: true);
+        await Release("stopping", _session.Stop, keeping: true);
         if (ReferenceEquals(_session.Host, running) || _session.Running) { return; }
         List<string> kept = KeptMedia(out int tapes);
         if (kept.Count == 0) { return; }
@@ -811,11 +841,11 @@ internal sealed partial class MachinePane : ScrollViewer
         string media = $"{kept.Count} {MediaNoun(kept.Count, tapes)}";
         MachineHost off = _session.Host;
         string after = _session.KeptAll
-            ? $"{(kept.Count == 1 ? "It is" : "They are")} kept, still changed, for its next start."
-            : "The recovery journal could not keep their last changes, only those of its last checkpoint: save them now.";
+            ? "Changes are kept for next start."
+            : "Latest changes could not be journaled; save them now.";
 
         _window.Notify(
-            $"{machine} stopped with {media} not saved: {string.Join(", ", kept)}. {after}",
+            $"{machine} stopped with unsaved {media}: {string.Join(", ", kept)}. {after}",
             "info",
             [
                 ("Save All", () => _ = WhileOff(off, SaveAll)),
@@ -842,26 +872,27 @@ internal sealed partial class MachinePane : ScrollViewer
         if (DateTime.TryParse(crashed["kept"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime when))
         {
             DateTime local = when.ToLocalTime();
-            last = ", the last kept at " + (local.Date == DateTime.Now.Date ? local.ToShortTimeString() + " today" : local.ToString("g", CultureInfo.CurrentCulture));
+            string time = local.Date == DateTime.Now.Date ? local.ToShortTimeString() : local.ToString("g", CultureInfo.CurrentCulture);
+            last = $" (last recovery checkpoint: {time})";
         }
 
         string what = MediaNoun(files.Count, tapes);
         _window.Notify(
-            $"{machine} did not stop cleanly. {files.Count} {MediaNoun(files.Count, tapes)} had changes not saved: {string.Join(", ", files)}{last}.",
+            $"{machine} did not stop cleanly. Unsaved {what}: {string.Join(", ", files)}{last}.",
             "warning",
             [
                 ("Recover", () =>
                 {
                     if (Resolve(recover: true, id))
                     {
-                        _window.Notify($"Retrocore: {machine} has the {what} it kept in its drives, still changed: start it to use them, or save them now.", "info");
+                        _window.Notify($"Recovered unsaved {what} for {machine}.", "info");
                     }
                 }),
                 ("Review", () =>
                 {
                     if (Resolve(recover: true, id)) { Review(); }
                 }),
-                ("Discard", () => _ = DiscardCrashed(machine, files, tapes, id)),
+                ("Discard", () => _ = DiscardCrashed(machine, files, id)),
             ]);
     }
 
@@ -884,11 +915,11 @@ internal sealed partial class MachinePane : ScrollViewer
             int tapes = aside["tapes"]?.GetValue<int>() ?? 0;
             string? revision = aside["revision"]?.GetValue<string>();
             _window.Notify(
-                $"{machine}, set aside for another machine, keeps {files.Count} {MediaNoun(files.Count, tapes)} with changes not saved: {string.Join(", ", files)}.",
+                $"{machine} has unsaved {MediaNoun(files.Count, tapes)}: {string.Join(", ", files)}.",
                 "warning",
                 [
                     ("Show It", () => _ = ShowSetAside(id)),
-                    ("Discard", () => _ = DiscardSetAside(id, machine, files, tapes, revision)),
+                    ("Discard", () => _ = DiscardSetAside(id, machine, files, revision)),
                 ]);
         }
     }
@@ -898,22 +929,25 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (Busy)
         {
-            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            _window.Notify(BusyMessage, "info");
             return;
         }
 
         // A machine put back whose last run did not end cleanly is offered; one left in place was offered already.
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.ShowSetAside(id), keeping: true);
-        if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+        if (!ReferenceEquals(_session.Host, before))
+        {
+            _window.Reveal(PaneView.Machine);
+            if (_session.Crashed is not null) { OfferRecovery(); }
+        }
     }
 
     // Discard asks once, as nothing can put them back, and lets go only of what the person was asked about.
-    private async Task DiscardSetAside(string id, string machine, List<string> files, int tapes, string? revision)
+    private async Task DiscardSetAside(string id, string machine, List<string> files, string? revision)
     {
-        string media = files.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{files.Count} {MediaNoun(files.Count, tapes)}";
         string? answer = await _window.Ask(
-            $"Discard the changes to {media} {machine} kept? {string.Join(", ", files)}. Their images stay as they are; the changes cannot be put back.",
+            $"Discard unsaved changes for {machine} ({string.Join(", ", files)})? This cannot be undone.",
             ["Discard"]);
 
         if (answer != "Discard") { return; }
@@ -921,7 +955,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             if (!_session.DiscardSetAside(id, revision))
             {
-                throw new InvalidOperationException($"What {machine} keeps changed since you were asked, so nothing was discarded.");
+                throw new InvalidOperationException($"Saved state for {machine} changed; nothing was discarded.");
             }
         });
     }
@@ -935,7 +969,7 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (Busy)
         {
-            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            _window.Notify(BusyMessage, "info");
             return false;
         }
 
@@ -944,7 +978,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             if (!_session.ResolveCrash(recover, id))
             {
-                throw new InvalidOperationException("The kept disks and tapes changed since you were asked, so nothing was discarded: they are in the drives, kept from the last run.");
+                throw new InvalidOperationException("Saved media changed; nothing was discarded.");
             }
 
             done = true;
@@ -954,11 +988,10 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Discard asks once, as nothing can put them back.
-    private async Task DiscardCrashed(string machine, List<string> files, int tapes, string? id)
+    private async Task DiscardCrashed(string machine, List<string> files, string? id)
     {
-        string media = files.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{files.Count} {MediaNoun(files.Count, tapes)}";
         string? answer = await _window.Ask(
-            $"Discard the changes to {media} {machine} kept? {string.Join(", ", files)}. Their images stay as they are; the changes cannot be put back.",
+            $"Discard unsaved changes for {machine} ({string.Join(", ", files)})? This cannot be undone.",
             ["Discard"]);
 
         if (answer == "Discard") { Resolve(recover: false, id); }
@@ -968,23 +1001,22 @@ internal sealed partial class MachinePane : ScrollViewer
     // the person answers.
     private async Task DiscardKept(MachineHost off, string machine)
     {
-        List<string> kept = KeptMedia(out int tapes);
+        List<string> kept = KeptMedia(out _);
         if (kept.Count == 0) { return; }
-        string media = kept.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{kept.Count} {MediaNoun(kept.Count, tapes)}";
         if (off.JournalRevision is not { } revision)
         {
-            _window.Notify($"Retrocore: the recovery journal cannot be read now, so nothing {machine} kept can be discarded.");
+            _window.Notify($"Could not read recovery journal for {machine}.");
             return;
         }
 
         string? answer = await _window.Ask(
-            $"Discard the changes to {media} {machine} kept? {string.Join(", ", kept)}. Their images stay as they are; the changes cannot be put back.",
+            $"Discard unsaved changes for {machine} ({string.Join(", ", kept)})? This cannot be undone.",
             ["Discard"]);
 
         if (answer != "Discard") { return; }
         if (Busy || !ReferenceEquals(_session.Host, off) || _session.Running)
         {
-            _window.Notify($"Retrocore: {_session.Name} started or changed while you were asked, so nothing was discarded.", "info");
+            _window.Notify($"{_session.Name} changed while confirming; nothing was discarded.", "info");
             return;
         }
 
@@ -1012,13 +1044,13 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (Busy)
         {
-            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            _window.Notify(BusyMessage, "info");
             return;
         }
 
         if (!ReferenceEquals(_session.Host, off) || _session.Running)
         {
-            _window.Notify($"Retrocore: {_session.Name} started or changed since; its drives show what it has now.", "info");
+            _window.Notify($"{_session.Name} is no longer stopped.", "info");
             return;
         }
 
@@ -1061,11 +1093,12 @@ internal sealed partial class MachinePane : ScrollViewer
     // or saved as a new image, and a read-only image is saved as a new one. Says whether the action went through.
     // Each answer goes back for the disk it was about (its mount's generation, or the mount in discards), so a disk
     // that went in while a question was open is never saved or let go by it.
-    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args)
+    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null)
     {
         args["supportsRetrocoreMedia"] = 1;
         while (true)
         {
+            if (still is not null && !still()) { return false; }
             JsonObject? answer = null;
             bool failed = false;
             Try(() =>
@@ -1091,7 +1124,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     Said(answer, name, medium);
                     return true;
                 case "changed":
-                    string? choice = await _window.Ask($"The {medium} in {name} has changes not saved to {label}.", ["Save", "Discard"]);
+                    string? choice = await _window.Ask($"Save unsaved changes to {label} in {name}?", ["Save", "Discard"]);
                     if (choice is null) { return false; }
                     // A disk the machine ejected, which a card's removal would take, is named by its ejected id.
                     JsonNode? ejected = answer["ejected"]?.DeepClone();
@@ -1107,7 +1140,10 @@ internal sealed partial class MachinePane : ScrollViewer
                     {
                         JsonObject save = SaveOf(generation);
                         if (ejected is not null) { save["ejected"] = ejected; }
-                        if (!await Send(saveArgs => _session.Device(device, "save", saveArgs), save)) { return false; }
+                        if (!await Send(saveArgs => _session.Device(device, "save", saveArgs), save, still))
+                        {
+                            return false;
+                        }
                     }
 
                     continue;
@@ -1115,10 +1151,10 @@ internal sealed partial class MachinePane : ScrollViewer
                     string image = Path.GetFileName(answer["path"]?.GetValue<string>()) ?? "The image";
                     string? replace = await _window.Ask(
                         answer["current"] is null
-                            ? $"{image} was deleted since the {medium} in {name} was read from it. Save the {medium} there again?"
+                            ? $"{image} was deleted after {name} loaded it. Save to {image} anyway?"
                             : answer["baseline"] is null
-                                ? $"{image} changed since you chose it. Replace it with the {medium} in {name}?"
-                                : $"{image} changed since the {medium} in {name} was read from it. Replace it with the {medium}?",
+                                ? $"{image} was modified on disk. Replace it?"
+                                : $"{image} was modified on disk since {name} loaded it. Replace it?",
                         ["Replace", "Save As..."]);
 
                     if (replace == "Replace")
@@ -1128,11 +1164,11 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return replace == "Save As..." && await SaveAsNew(device, generation, args);
+                    return replace == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "losses":
                     string losses = string.Join(" ", (answer["losses"]?.AsArray() ?? []).Select(loss => loss?.GetValue<string>()));
                     string? accept = await _window.Ask(
-                        $"{answer["format"]?.GetValue<string>()} cannot hold all of the {medium} in {name}: {losses}",
+                        $"{answer["format"]?.GetValue<string>()} format cannot store all data from {name}: {losses}",
                         ["Save Anyway", "Save As..."]);
 
                     if (accept == "Save Anyway")
@@ -1142,19 +1178,21 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return accept == "Save As..." && await SaveAsNew(device, generation, args);
+                    return accept == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "readOnly":
                     string why = answer["reason"]?.GetValue<string>() switch
                     {
-                        "noImage" => $"The {medium} in {name} has no image of its own.",
-                        "format" => $"The {medium} in {name} came from an image that can only be read.",
-                        "file" => $"The image of the {medium} in {name} is read-only.",
-                        "cache" => $"The image of the {medium} in {name} is in Retrocore's cache, which keeps the SDK's boot media as they came.",
-                        "library" => $"The image of the {medium} in {name} is in a read-only library, into which nothing is written.",
-                        _ => $"The image of the {medium} in {name} cannot be written.",
+                        "noImage" => $"The {medium} in {name} has no image file.",
+                        "format" => $"The {medium} format in {name} is read-only.",
+                        "file" => $"The image file for {name} is read-only.",
+                        "cache" => $"The image in {name} is a built-in read-only boot image.",
+                        "library" => $"The image in {name} is in a read-only library.",
+                        _ => $"The image for {name} is read-only.",
                     };
 
-                    return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null && await SaveAsNew(device, generation, args);
+                    return await _window.Ask($"{why} Save as a new image?", ["Save As..."]) is not null
+                        && await SaveAsNew(device, generation, args, still);
+
                 case "cartridgeOverlay":
                     string? overlayChoice = await _window.Ask(
                         $"Discard the loaded program in {name}?", ["Discard"]);
@@ -1184,7 +1222,7 @@ internal sealed partial class MachinePane : ScrollViewer
             .Select(node => node?.GetValue<string>());
 
         string text = string.Join(" ", said.Where(line => line is not null));
-        if (text.Length != 0) { _window.Notify($"Saved the {medium} in {name}. {text}", "info"); }
+        if (text.Length != 0) { _window.Notify($"Saved {name}. {text}", "info"); }
     }
 
     // What a drive holds, as a question names it: a tape or a disk.
@@ -1201,11 +1239,12 @@ internal sealed partial class MachinePane : ScrollViewer
     // Save As for a device by its id, as the answers offer it.
     // It carries the mount the answer was about, so a disk that went in since is not the one saved, or the disk the
     // machine ejected that the save was for.
-    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args) =>
-        _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
-            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>());
+    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args, Func<bool>? still) =>
+        (still is null || still())
+            && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
+            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still);
 
-    private async Task SwitchMachine()
+    private async Task SwitchMachine(string title = "Switch Machine")
     {
         // The machine shown has a check, as the extension's $(check) marks it.
         CatalogMachine? current = _session.CatalogMachine;
@@ -1219,7 +1258,7 @@ internal sealed partial class MachinePane : ScrollViewer
             Value = machine,
         }));
 
-        QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, "Switch Machine", "Which machine to set up?");
+        QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, title, "Select a machine");
         if (picked?.Value is not { } chosen) { return; }
         // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);
@@ -1233,7 +1272,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 Label = machine.Label, Detail = machine.Detail, Value = machine
             })],
             "Start Machine",
-            "Which machine to start?");
+            "Select a machine to start");
 
         if (picked?.Value is not { } chosen) { return; }
 
@@ -1251,7 +1290,7 @@ internal sealed partial class MachinePane : ScrollViewer
                     Value = choice,
                 })],
                 $"Start {chosen.Label}",
-                "Start it with what?");
+                "Select startup media");
 
             with = kind?.Value;
         }
@@ -1262,7 +1301,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = $"Start {chosen.Label} with {with.Label.ToLowerInvariant()}",
+                Title = $"Start {chosen.Label} — {with.Label}",
                 AllowMultiple = false,
                 FileTypeFilter = Filters(with.Kind switch
                 {
@@ -1276,7 +1315,7 @@ internal sealed partial class MachinePane : ScrollViewer
             if (files.Count == 0) { return; }
             if (files[0].TryGetLocalPath() is not { } local)
             {
-                _window.Notify($"Retrocore: {files[0].Name} is not a file on this computer, so {chosen.Label} cannot start with it.");
+                _window.Notify($"Cannot start {chosen.Label}: {files[0].Name} is not a local file.");
                 return;
             }
 
@@ -1295,7 +1334,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private async Task ResetSaved()
     {
-        string? answer = await _window.Ask($"Forget the cards and media kept for {_session.Name}, and set it up as it comes?", ["Reset"]);
+        string? answer = await _window.Ask($"Reset {_session.Name} to its default hardware and media?", ["Reset"]);
         if (answer == "Reset") { await Release("resetting the machine", _session.ResetSaved); }
     }
 
@@ -1303,7 +1342,7 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (_session.Running)
         {
-            _window.Notify("Retrocore: stop the machine to change its settings.", "info");
+            _window.Notify("Stop the machine before changing hardware settings.", "info");
             return;
         }
 
@@ -1318,7 +1357,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 Value = candidate,
             })],
             $"{_session.Name}: {choice.Label}",
-            "Applies when it starts; cards and disks you added stay");
+            "Select a value");
 
         if (picked?.Value is not { } value || Equals(value.Value, current)) { return; }
         Try(() => _session.SetSetting(choice, value.Value));
@@ -1331,8 +1370,8 @@ internal sealed partial class MachinePane : ScrollViewer
             {
                 Label = card.Label, Detail = card.Detail, Value = card
             })],
-            $"Add a card to {row.Name}",
-            "");
+            $"Add Card — {row.Name}",
+            "Select a card");
 
         if (picked?.Value is { } card) { _ = Send(args => _session.Hardware(row.Id, args), card.Args()); }
     }
@@ -1342,7 +1381,7 @@ internal sealed partial class MachinePane : ScrollViewer
     {
         if (devices.Any(device => device.Media is not null))
         {
-            string? answer = await _window.Ask($"Remove the {row.Value} from {row.Name}? Its disks are ejected.", ["Remove Card"]);
+            string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove Card"]);
             if (answer != "Remove Card") { return; }
         }
 
@@ -1398,12 +1437,100 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
+    // A blank medium of a kind the drive makes, written to a new image and inserted. Once picked, everything after an
+    // await checks the machine is still the one the kind was picked for.
+    private async Task NewBlank(DeviceState device)
+    {
+        MachineHost host = _session.Host;
+        bool running = _session.Running;
+        string name = device.Info.Name;
+        bool Still()
+        {
+            if (ReferenceEquals(host, _session.Host) && _session.Running == running) { return true; }
+            _window.Notify($"Machine state changed; canceled creating {name} image.", "info");
+            return false;
+        }
+
+        QuickPickItem<BlankMedium>[] kinds =
+        [
+            .. device.Info.Blanks.Where(blank => running || blank.Creation != BlankCreation.Record).Select(blank => new QuickPickItem<BlankMedium>
+            {
+                Label = blank.Label,
+                Description = blank.FileSystem,
+                Detail = blank.Description.Length > 0 ? blank.Description : null,
+                Value = blank
+            })
+        ];
+
+        BlankMedium? kind = kinds.Length == 1
+            ? kinds[0].Value
+            : (await _window.Pick(kinds, $"New Blank {name} Image", "Select image type"))?.Value;
+
+        if (kind is null || !Still()) { return; }
+        int? size = null;
+        if (kind.Size is { } range)
+        {
+            string? entered = await _window.Input(
+                $"{name} Size",
+                $"Size in {range.Unit} ({range.Minimum}–{range.Maximum})",
+                range.Default.ToString(CultureInfo.InvariantCulture),
+                value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int units) && range.Holds(units)
+                    ? null
+                    : $"Enter a whole number from {range.Minimum} to {range.Maximum}.");
+
+            if (entered is null || !Still()) { return; }
+            size = int.Parse(entered, NumberStyles.None, CultureInfo.InvariantCulture);
+        }
+
+        IReadOnlyList<string> formats = kind.Formats.Count > 0 ? kind.Formats : device.Info.SaveFormats;
+        string suggested = size is { } units && kind.Size is { } chosen ? $"{units}{chosen.Unit}" : kind.Id;
+        IStorageFile? file = await InMediaFolder(
+            BlankFolder(device),
+            async start =>
+            {
+                return await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = $"New Blank {name} Image",
+                    SuggestedFileName = $"{name} {suggested}.{formats[0]}",
+                    SuggestedStartLocation = start,
+                    FileTypeChoices = Filters($"{name} images", formats),
+                });
+            });
+
+        if (file is null) { return; }
+        if (file.TryGetLocalPath() is not { } path)
+        {
+            _window.Notify($"Choose a local file path for the {name} image.");
+            return;
+        }
+
+        JsonObject args = new()
+        {
+            ["path"] = path,
+            ["blank"] = kind.Id,
+            ["size"] = size,
+            ["generation"] = device.Generation,
+            ["mountGeneration"] = device.Generation,
+        };
+
+        JsonObject? answer = null;
+        bool created = await Send(request => answer = _session.Device(device.Id, "createBlank", request), args, Still);
+        if (created && answer?["undo"]?.GetValue<string>() is { } undo)
+        {
+            _window.Notify($"Created blank {name} image.", "info",
+                [("Undo", () =>
+                {
+                    if (Still()) { Act(device, "undo", new JsonObject { ["medium"] = undo }); }
+                })]);
+        }
+    }
+
     // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
     private async Task InsertFolder(DeviceState device)
     {
         IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = $"Insert a folder in {device.Info.Name}",
+            Title = $"Insert Folder — {device.Info.Name}",
             AllowMultiple = false,
         });
 
@@ -1428,7 +1555,7 @@ internal sealed partial class MachinePane : ScrollViewer
         string? own = output || device.Kind != DeviceKind.TapeDrive ? null : OwnFolder(device);
         IStorageFile? file = await InMediaFolder(own, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = output ? $"Send what {device.Info.Name} gets to" : $"Record from {device.Info.Name} to",
+            Title = output ? $"Save {device.Info.Name} Output" : $"Record {device.Info.Name} To",
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
         }));
@@ -1440,7 +1567,7 @@ internal sealed partial class MachinePane : ScrollViewer
     private async Task Save(DeviceState device)
     {
         if (device.Media is not { } media) { return; }
-        string? answer = await _window.Ask($"Replace {media.Label} with the {Medium(device)} in {device.Info.Name}?", ["Save"]);
+        string? answer = await _window.Ask($"Overwrite {media.Label} with changes from {device.Info.Name}?", ["Save"]);
         if (answer == "Save") { Act(device, "save"); }
     }
 
@@ -1462,6 +1589,24 @@ internal sealed partial class MachinePane : ScrollViewer
         _session.MachineFile is { } machineFile && !_session.IsQuickStart(machineFile)
             ? Path.Join(Path.GetDirectoryName(machineFile), device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks")
             : null;
+
+    private string? BlankFolder(DeviceState device)
+    {
+        if (OwnFolder(device) is { } own) { return own; }
+
+        if (_session.ListMachines()["dataFolders"] is not JsonArray folders) { return null; }
+        foreach (JsonNode? node in folders)
+        {
+            if (node is JsonObject folder
+                && folder["default"]?.GetValue<bool>() == true
+                && folder["path"]?.GetValue<string>() is { } path)
+            {
+                return Path.Join(path, device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks");
+            }
+        }
+
+        return null;
+    }
 
     // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
     // that is not there, and removed after when it is still empty and the file chosen is not in it. One that cannot be
@@ -1519,7 +1664,7 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Saves a disk to an image the person picks; says whether it was saved.
-    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
+    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null, Func<bool>? still = null)
     {
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
         string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
@@ -1529,7 +1674,7 @@ internal sealed partial class MachinePane : ScrollViewer
         string? beside = Path.GetDirectoryName(label) is { Length: > 0 } directory ? directory : null;
         IStorageFile? file = await InMediaFolder(own ?? beside, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = $"Save the {Medium(device)} in {device.Info.Name} as",
+            Title = $"Save {device.Info.Name} Image As",
             SuggestedFileName = SuggestedName(label, device.Info.SaveFormats),
             SuggestedStartLocation = start,
             FileTypeChoices = Filters(device.Kind == DeviceKind.TapeDrive ? "Tape images" : "Disk images", device.Info.SaveFormats),
@@ -1551,7 +1696,7 @@ internal sealed partial class MachinePane : ScrollViewer
         FileRevision? chosen = null;
         Try(() => chosen = FileRevision.Read(path));
         if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
-        return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args);
+        return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args, still);
     }
 
     private static List<FilePickerFileType> Filters(string name, IReadOnlyList<string> formats) =>
@@ -1582,9 +1727,9 @@ internal sealed partial class MachinePane : ScrollViewer
             _ => 1,
         };
 
-        _display.Children.Add(Options.Row("Speed", speed, "How fast the machine runs, as a multiple of its clock. Sound plays only at 1x."));
+        _display.Children.Add(Options.Row("Speed", speed, "Emulation speed. Audio plays only at 1×."));
 
-        const string MediaHelp = "Skip supported media operations. Other operations run at Fast speed.";
+        const string MediaHelp = "Accelerate or skip supported drive operations.";
         foreach (bool tape in new[] { true, false })
         {
             if (!host.HasMedia(tape)) { continue; }
@@ -1636,12 +1781,13 @@ internal sealed partial class MachinePane : ScrollViewer
         sound.SelectionChanged += (_, _) => _session.Host.SoundMode = modes[Math.Max(0, sound.SelectedIndex)];
         _display.Children.Add(Options.Row("Sound", sound, host.KeyMapName switch
         {
-            "apple3" => "What you hear while the machine runs at its real speed: off, or the speaker and the DAC",
-            "vic20" => "What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV",
-            "c64" => "What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV",
-            "lisa" => "What you hear while the machine runs at its real speed: off, or the speaker, which the keyboard VIA drives",
-            "colecovision" or "adam" => "What you hear while the machine runs at its real speed: off, or the three tones and noise of the SN76489A, through the TV",
-            _ => "What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)"
+            "apple2" => "Audio output (speaker, plus Mockingboard when in slot 4)",
+            "apple3" => "Audio output (speaker and DAC)",
+            "vic20" => "Audio output (VIC sound)",
+            "c64" => "Audio output (SID sound)",
+            "lisa" => "Audio output (speaker)",
+            "colecovision" or "adam" => "Audio output (SN76489A sound)",
+            _ => "Audio output",
         }));
 
         Slider volume = new()
@@ -1654,7 +1800,7 @@ internal sealed partial class MachinePane : ScrollViewer
         };
 
         volume.ValueChanged += (_, _) => _session.Host.Volume = (float)(volume.Value / 100);
-        _display.Children.Add(Options.Row("Volume", volume, "The sound's volume"));
+        _display.Children.Add(Options.Row("Volume", volume, "Audio volume"));
 
         ComboBox scale = Options.Choice(["Sharp", "Fit"], _window.Screen.Sharp ? 0 : 1);
         scale.SelectionChanged += (_, _) =>
@@ -1663,15 +1809,14 @@ internal sealed partial class MachinePane : ScrollViewer
             _window.Screen.InvalidateVisual();
         };
 
-        _display.Children.Add(Options.Row("Scale", scale, "Sharp: each dot a whole number of screen pixels, as large as fits. Fit: fills the window."));
+        _display.Children.Add(Options.Row("Scale", scale, "Sharp uses integer pixel scaling. Fit scales to the window."));
 
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {
             ComboBox screen = Options.Choice([.. screens.Select(ScreenName)], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
             screen.SelectionChanged += (_, _) => _session.Host.Screen = screens[Math.Max(0, screen.SelectedIndex)];
-            _display.Children.Add(Options.Row("Screen", screen,
-                "The monitor: color, a IIe's RGB card and monitor (Color RGB: solid colors without fringing), or a monochrome monitor of the time"));
+            _display.Children.Add(Options.Row("Screen", screen, "Monitor display mode"));
         }
     }
 

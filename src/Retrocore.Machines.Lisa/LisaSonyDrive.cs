@@ -47,7 +47,7 @@ namespace Retrocore.Machines.Lisa;
 ///   so a host saves what the disk holds.
 ///  </para>
 /// </remarks>
-public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
+public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot, IBlankMediumSource
 {
     private const int ClocksPerBit = 8;
 
@@ -104,6 +104,7 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
         Formats = ["image", "dc42"],
         SaveFormats = ["image", "dc42"],
         Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
+        Blanks = [Blank400K],
         Tracks = DiskCopyImage.Tracks,
         Sides = 1
     };
@@ -111,8 +112,40 @@ public sealed class LisaSonyDrive : IDiskDrive, IEjectingSlot
     private static readonly DeviceInfo s_doubleSidedInfo = s_info with
     {
         Description = "3½-inch Sony 800K floppy drive, two sides, 80 tracks (Sun Remarketing's upgrade)",
+        Blanks = [Blank400K, Blank800K],
         Sides = 2
     };
+
+    // A DiskCopy image can't hold a disk with nothing on it, so a blank one's every sector is there, zeroed, with the
+    // format byte Apple's 400K and 800K disks have, for the Office System, the Workshop or MacWorks to initialize.
+    private static BlankMedium Blank400K => new()
+    {
+        Id = "400K",
+        Label = "400K disk",
+        Description = "One side, 800 sectors, for the Lisa's software to initialize",
+        Formats = ["dc42", "image"]
+    };
+
+    private static BlankMedium Blank800K => new()
+    {
+        Id = "800K",
+        Label = "800K disk",
+        Description = "Two sides, 1,600 sectors, for the 800K drive, as MacWorks Plus reads",
+        Formats = ["dc42", "image"]
+    };
+
+    /// <inheritdoc/>
+    public IMedium CreateBlank(string kind, int? size)
+    {
+        if (size is not null) { throw new ArgumentException($"A blank {kind} disk has one size.", nameof(size)); }
+        return kind switch
+        {
+            "400K" => DiskCopyImage.Create("Blank", new byte[DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize], [], 0x02),
+            "800K" when IsDoubleSided =>
+                DiskCopyImage.Create("Blank", new byte[2 * DiskCopyImage.SectorsPerSide * DiskCopyImage.SectorSize], [], 0x22),
+            _ => throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind)),
+        };
+    }
 
     /// <summary>
     ///  Gets or sets whether the drive is the double-sided 800K drive of Sun Remarketing's upgrade, in place of the

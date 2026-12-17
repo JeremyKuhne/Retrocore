@@ -42,8 +42,9 @@ public class DebugTargetVideoSizeTests
         IDebugTarget launched = Launch(machine);
         try
         {
-            // The SoftCard's target is the Apple II's coprocessor, which shows the Apple's display.
-            IDebugTarget? target = machine == "softcard" ? launched.Coprocessor : launched;
+            // The SoftCard's target is the Apple II's second processor, which shows the Apple's display.
+            IDebugTarget? second = launched.Processors.ElementAtOrDefault(1) as IDebugTarget;
+            IDebugTarget? target = machine == "softcard" ? second : launched;
             target.Should().NotBeNull();
             JsonObject? video = target.DisplayState(running: true)["video"] as JsonObject;
             (int width, int height) = target.VideoSize;

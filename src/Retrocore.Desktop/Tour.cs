@@ -7,6 +7,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -15,8 +16,8 @@ namespace Retrocore.Desktop;
 ///  Walks the window through what the side pane does, a step a second, and saves a picture of the window at each:
 ///  running, a row selected, stopped and off with its settings, Switch Machine's quick pick, a card added with its
 ///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, and fitted screens at
-///  zoom and resize extremes. Checks the printer's file lifecycle and that fitted pictures stay within their
-///  viewports, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
+///  zoom and resize extremes. Checks the printer's file lifecycle, fitted pictures and the off-screen controls'
+///  layout, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
 /// </summary>
 internal static class Tour
 {
@@ -71,10 +72,10 @@ internal static class Tour
             {
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Light; }
             }),
-            ("10-settings", () => window.ShowView(settings: true)),
+            ("10-settings", () => window.ShowView(PaneView.Settings)),
             ("11-trs80", () =>
             {
-                window.ShowView(settings: false);
+                window.ShowView(PaneView.Machine);
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Dark; }
                 session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")));
                 session.Start();
@@ -148,7 +149,7 @@ internal static class Tour
             }),
             ("12-fit", () =>
             {
-                window.ShowView(settings: false);
+                window.ShowView(PaneView.Machine);
                 window.Screen.Sharp = false;
                 window.Screen.InvalidateVisual();
                 window.ZoomTo(0);
@@ -171,6 +172,12 @@ internal static class Tour
                 window.Width = 650;
                 window.Height = 900;
             }),
+            ("18-off-narrow", () =>
+            {
+                session.Stop();
+                window.Width = 500;
+            }),
+            ("19-off-zoom-check", () => CheckOffControls(window)),
         ];
 
         // With a disk, it goes in the first drive while off, and the machine boots from it.
@@ -229,6 +236,22 @@ internal static class Tour
         };
 
         timer.Start();
+    }
+
+    private static void CheckOffControls(MainWindow window)
+    {
+        FlatButton[] buttons = [.. window.OffControls.GetVisualDescendants().OfType<FlatButton>()];
+        Rect viewport = new Rect(window.Screen.Bounds.Size).Inflate(1);
+        Expect(buttons.Length == 2, "both off-screen buttons are shown");
+        foreach (FlatButton button in buttons)
+        {
+            Point topLeft = button.TranslatePoint(point: default, window.Screen) ?? throw new TourCheckException("The off-screen button has no position.");
+            Point bottomRight = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window.Screen)
+                ?? throw new TourCheckException("The off-screen button has no bounds.");
+
+            Expect(viewport.Contains(new Rect(topLeft, bottomRight)), "the off-screen button fits at maximum zoom in a narrow window");
+            Expect(bottomRight.Y - topLeft.Y > 2.9 * button.Bounds.Height, "the off-screen button scales with the UI");
+        }
     }
 
     // A check the tour makes; one that fails ends it with exit code 1.

@@ -9,9 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 2040 dual drive on the PET's IEEE-488 bus, running DOS 1.2 and its controller ROM. It needs MAME's
-///  <c>c2040</c> set with DOS 1.2's two chips, the PET sets, and the <c>pet_flop</c> software list's <c>2040demo</c>,
-///  whose <c>2040demov1</c> is a DOS 1 disk.
+///  The 2040 dual drive on the PET's IEEE-488 bus, running DOS 1.2 and its controller ROM. Its ROMs are MAME's
+///  <c>c2040</c> set with DOS 1.2's two chips and the PET sets, or the SDK's builds without them; it needs the
+///  <c>pet_flop</c> software list's <c>2040demo</c>, whose <c>2040demov1</c> is a DOS 1 disk.
 /// </summary>
 [TestClass]
 public class Pet2040DiskTests
@@ -25,24 +25,15 @@ public class Pet2040DiskTests
     internal static string RomDirectory => Path.Join(PetMachineTests.RomRoot, "c2040");
 
     /// <summary>
-    ///  Makes a BASIC 2 PET with one 2040 as device 8, or marks the test inconclusive without the dumps.
+    ///  Makes a BASIC 2 PET with one 2040 as device 8, on the dumps or the SDK's builds.
     /// </summary>
     /// <param name="ramKilobytes">The PET's RAM.</param>
     /// <returns>The machine.</returns>
-    internal static PetMachine Machine(int ramKilobytes = 32)
-    {
-        string pet = PetMachineTests.RomDirectory(PetModel.Pet2001Basic2);
-        if (!File.Exists(Path.Join(RomDirectory, "901468-06.ul1")) || !File.Exists(Path.Join(pet, "901465-03.ud9")))
-        {
-            Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's pet2001n and c2040 sets unzipped.");
-        }
-
-        return new(
-            PetRoms.LoadFromDirectory(pet, PetModel.Pet2001Basic2),
-            PetModel.Pet2001Basic2,
-            ramKilobytes,
-            Cbm4040Roms.Load2040FromDirectory(RomDirectory));
-    }
+    internal static PetMachine Machine(int ramKilobytes = 32) => new(
+        PetMachineTests.Roms(PetModel.Pet2001Basic2),
+        PetModel.Pet2001Basic2,
+        ramKilobytes,
+        PetMachineTests.Drive2040Roms());
 
     /// <summary>
     ///  Reads the DOS 1 demo disk's G64 image, or marks the test inconclusive without it.

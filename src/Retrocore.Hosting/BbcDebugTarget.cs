@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class BbcDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>
 {
     /// <summary>
     ///  The BBC Micro's code for £, which its character set shows in place of the backquote: SHIFT with the _ key.
@@ -64,7 +64,7 @@ internal sealed partial class BbcDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal BbcMachine Machine => _machine;
+    internal new BbcMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette plays or records.
@@ -77,28 +77,28 @@ internal sealed partial class BbcDebugTarget
     internal bool SdkRoms { get; set; }
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Model == BbcModel.ModelA ? "Model A 6502" : "Model B 6502";
+    public override string ThreadName => _machine.Model == BbcModel.ModelA ? "Model A 6502" : "Model B 6502";
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -110,7 +110,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -118,7 +118,7 @@ internal sealed partial class BbcDebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -126,7 +126,7 @@ internal sealed partial class BbcDebugTarget
     ///   The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
+    public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -135,25 +135,25 @@ internal sealed partial class BbcDebugTarget
     ///   below every mode's screen on both models.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x2000;
+    public override int DefaultLoadAddress => 0x2000;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => BbcMemoryArea.Ram;
+    public override Enum ProgramArea => BbcMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Bbc";
+    public override string ContractModel => "Bbc";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -161,12 +161,12 @@ internal sealed partial class BbcDebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -175,7 +175,7 @@ internal sealed partial class BbcDebugTarget
     ///   The MOS and the languages raise errors with BRK: an error number and a message, ending in a zero, follow it.
     ///  </para>
     /// </remarks>
-    public string? Trap(uint address)
+    public override string? Trap(uint address)
     {
         if (Peek(address) != BrkOpcode) { return null; }
 
@@ -192,10 +192,11 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
+    public override bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > _machine.Bus.Ram.Length)
         {
@@ -213,7 +214,7 @@ internal sealed partial class BbcDebugTarget
     ///   socket.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = BbcSdkModules.SdkDirectory(directory);
         if (!File.Exists(Path.Join(sdk, "Mos.asm"))) { return; }
@@ -242,13 +243,13 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool SupportsGuestInput => true;
+    public override bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput() => _mosInput?.Waiting((ushort)ProgramCounter);
+    public override GuestInputPath? WaitingForInput() => _mosInput?.Waiting((ushort)ProgramCounter);
 
     /// <inheritdoc/>
-    public bool SetFastIo(bool enabled)
+    public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;
         return true;
@@ -274,13 +275,13 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         string[] rows = _machine.ReadTextScreen();
         return new JsonObject
@@ -300,7 +301,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public DebugTextSurface? ReadTextSurface(string surface)
+    public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface != "visibleText") { return null; }
         BbcVideo video = _machine.Video;
@@ -314,17 +315,17 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -332,10 +333,10 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         bool modelB = _machine.Model == BbcModel.ModelB;
         return
@@ -384,7 +385,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Video.Width,
         ["height"] = _machine.Video.Height,

@@ -27,7 +27,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AltairDebugTarget
-    : MachineDebugTarget<I8080Stepper<AltairDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<I8080Stepper<AltairDebugTarget.Core>>
 {
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
@@ -149,44 +149,44 @@ internal sealed partial class AltairDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal AltairMachine Machine => _machine;
+    internal new AltairMachine Machine => _machine;
 
     /// <inheritdoc/>
-    public string ThreadName => "Altair 8080";
+    public override string ThreadName => "Altair 8080";
 
     /// <inheritdoc/>
-    public string Cpu => I8080Isa.Name;
+    public override string Cpu => I8080Isa.Name;
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => I8080Isa.InstructionSet;
+    public override InstructionSet InstructionSet => I8080Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public bool HasPorts => true;
+    public override bool HasPorts => true;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => FrameOf(_machine.Processor.Registers);
+    public override DebugFrame Frame => FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.SP;
+    public override int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set => _machine.Processor.Registers = _machine.Processor.Registers with { PC = (ushort)value };
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
-    public bool Accelerated =>
+    public override bool Accelerated =>
         FastCassette && _machine.Bus.Cassette?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
     /// <summary>
@@ -195,31 +195,31 @@ internal sealed partial class AltairDebugTarget
     internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
 
     /// <inheritdoc/>
-    public int DefaultLoadAddress => 0x0100;
+    public override int DefaultLoadAddress => 0x0100;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => AltairMemoryArea.Ram;
+    public override Enum ProgramArea => AltairMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Altair";
+    public override string ContractModel => "Altair";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Page zero", 0x0000, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Page zero", 0x0000, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
@@ -249,11 +249,11 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address)
+    public override (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return I8080CallStack.CallLength(opcode, is8085: false) switch
@@ -265,10 +265,10 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
         {
@@ -295,7 +295,7 @@ internal sealed partial class AltairDebugTarget
     ///  loop and all of MBL map to their sources. A PROM maps to its source only when the source assembles to its
     ///  bytes, as MITS's dumps do, so other dumps get no map.
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = directory ?? AltairSdkModules.RomDirectory;
         AltairRoms roms = _machine.Roms;
@@ -329,13 +329,13 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         AltairTerminal terminal = _machine.Terminal;
         string[] rows = new string[AltairTerminal.Rows];
@@ -347,7 +347,7 @@ internal sealed partial class AltairDebugTarget
             ["rows"] = rows.ToJsonArray(),
             ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },
             ["cycles"] = CycleCount,
-            ["video"] = VideoState(),
+            ["video"] = VideoObject(),
             ["media"] = MediaState(),
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
@@ -356,7 +356,7 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Terminal.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -364,10 +364,10 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         AltairConfiguration configuration = _machine.Configuration;
         return
@@ -420,7 +420,7 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)
@@ -440,7 +440,7 @@ internal sealed partial class AltairDebugTarget
             case (AltairCassette cassette, "record"):
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 AltairTape blank = new();
-                string full = TapeMedia.Record(path, blank, new AltairTapeCodec());
+                string full = TapeMedia.Record(path, blank, new AltairTapeCodec(), args.Bool("new") == true);
                 cassette.Eject();
                 cassette.Record(blank, full);
                 break;
@@ -616,7 +616,7 @@ internal sealed partial class AltairDebugTarget
         return new JsonObject { ["cassette"] = cassette, ["disks"] = disks };
     }
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Terminal.Width,
         ["height"] = _machine.Terminal.Height,

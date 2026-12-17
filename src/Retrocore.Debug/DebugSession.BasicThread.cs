@@ -40,7 +40,7 @@ internal sealed partial class DebugSession
     private string? _basicDocumentBase;
 
     // The machine-program document's URI. Its name follows the BASIC in memory now, as DOS's INT and FP switch it.
-    private string? BasicDocument => _basicDocumentBase is null || Target.Basic is not { } dialect
+    private string? BasicDocument => _basicDocumentBase is null || BasicRuntime?.Dialect is not { } dialect
         ? null
         : $"{_basicDocumentBase}Program.{dialect.Name}.bas";
 
@@ -89,17 +89,17 @@ internal sealed partial class DebugSession
     ];
 
     // The BASIC ROM's addresses, when its source applies to the ROM mapped now.
-    private BasicRom? ActiveBasic => Target.BasicRom is { } rom
-        && (Target.BasicRomInMemory || _debug.Position(Target, rom.Gone) is not null) ? rom : null;
+    private BasicRom? ActiveBasic => BasicRuntime is { Rom: { } rom } basic
+        && (basic.RomInMemory || _debug.Position(Target, rom.Gone) is not null) ? rom : null;
 
-    private bool BasicDirect => Target.BasicInDirectMode;
+    private bool BasicDirect => BasicRuntime?.InDirectMode ?? true;
 
-    private int CurrentLine => Target.BasicCurrentLine;
+    private int CurrentLine => BasicRuntime?.CurrentLine ?? 0;
 
-    private bool HasBasicThread => _target is { Basic: not null, BasicRom: not null };
+    private bool HasBasicThread => _target is not null && BasicRuntime is { Dialect: not null, Rom: not null };
 
     // The threads: the CPU's, and BASIC's on a machine with a BASIC the debugger knows.
-    // Pascal's too once its interpreter is found, and the coprocessor's while the machine has one.
+    // Pascal's too once its interpreter is found, and the second processor's while the machine has one.
     private JsonArray Threads()
     {
         // As a JsonNode, so the array takes it with Add(JsonNode) rather than Add<T>, which Native AOT cannot compile.
@@ -120,11 +120,11 @@ internal sealed partial class DebugSession
             });
         }
 
-        if (_target?.Coprocessor is { } coprocessor)
+        if (SecondProcessor is { } second)
         {
             threads.Add((JsonNode)new JsonObject
             {
-                ["id"] = SoftCardThread, ["name"] = coprocessor.ThreadName
+                ["id"] = SoftCardThread, ["name"] = second.ThreadName
             });
         }
 
@@ -134,8 +134,14 @@ internal sealed partial class DebugSession
     // Records the statement that starts at GONE, for the BASIC thread's top frame.
     private void ObserveBasic(ushort pc)
     {
-        if (Target.BasicRom is null || Target.BasicStatementStart(pc) is not { } start || BasicDirect) { return; }
-        _basicStatement = (start.Line, start.Address, Target.BasicLiveStack);
+        if (BasicRuntime is not { Rom: not null } basic
+            || basic.StatementStart(pc) is not { } start
+            || basic.InDirectMode)
+        {
+            return;
+        }
+
+        _basicStatement = (start.Line, start.Address, basic.LiveStack);
         _basicEnded = false;
     }
 
@@ -147,10 +153,10 @@ internal sealed partial class DebugSession
     /// <returns>Whether the run stopped.</returns>
     private bool BasicStops(ushort pc)
     {
-        if (Target.BasicRom is not { } rom) { return false; }
+        if (BasicRuntime is not { Rom: { } rom } basic) { return false; }
         if (_basicGoal is { } goal)
         {
-            if (goal.Step == BasicStep.Into && goal.CallsMachine && !Target.InRom(pc))
+            if (goal.Step == BasicStep.Into && goal.CallsMachine && !basic.InRom(pc))
             {
                 Stopped("step", description: $"Machine code at ${pc:X4}");
                 return true;
@@ -165,9 +171,9 @@ internal sealed partial class DebugSession
         }
 
         // BASIC's own addresses mean BASIC only while it is paged in.
-        if (!Target.BasicPagedIn) { return false; }
+        if (!basic.PagedIn) { return false; }
 
-        if (Target.BasicStatementStart(pc) is { } start) { return StatementStops(start.Line, start.Address); }
+        if (basic.StatementStart(pc) is { } start) { return StatementStops(start.Line, start.Address); }
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
         if (pc == rom.Prompt) { _basicStarting = null; }
@@ -204,7 +210,7 @@ internal sealed partial class DebugSession
         // The program's first statement after RUN or CONT; a breakpoint or step stopping there is its one stop.
         string? starting = _basicStarting;
         _basicStarting = null;
-        _basicStatement = (line, address, Target.BasicLiveStack);
+        _basicStatement = (line, address, Interpreter.LiveStack);
         _basicEnded = false;
         if (_basicSites.TryGetValue(address, out List<(int Line, BreakpointState State)>? sites))
         {
@@ -256,8 +262,8 @@ internal sealed partial class DebugSession
         if (!BreaksOn(BasicErrorsFilter) && !BreaksOn(BasicHandledFilter)) { return false; }
         // Another program at BASIC's error entry, one the Model 100's menu, TEXT or TELCOM catches with its own error
         // hook, or another ROM paged in, is not BASIC's error.
-        if (ActiveBasic is null || BasicDirect || !Target.BasicPagedIn) { return false; }
-        (int code, string message, bool handled) = Target.BasicError();
+        if (ActiveBasic is null || BasicDirect || !Interpreter.PagedIn) { return false; }
+        (int code, string message, bool handled) = Interpreter.Error();
         if (!BreaksOn(handled ? BasicHandledFilter : BasicErrorsFilter)) { return false; }
         string description = handled
             ? $"{message} in {CurrentLine} (code {code}); the error handler will take it."
@@ -345,7 +351,7 @@ internal sealed partial class DebugSession
     // The calls in progress, most recent first: GOSUBs, and a BASIC's other kinds, as BBC BASIC's PROCs and FNs.
     private List<(int Line, int TextPointer, string Kind)> BasicCallEntries()
     {
-        if (Target.BasicCalls is { } calls) { return [.. calls]; }
+        if (BasicRuntime?.Calls is { } calls) { return [.. calls]; }
         return [.. GosubEntries().Select(entry => (entry.Line, entry.TextPointer, "GOSUB"))];
     }
 
@@ -353,22 +359,22 @@ internal sealed partial class DebugSession
     private List<(int Line, int TextPointer)> GosubEntries()
     {
         List<(int, int)> entries = [];
-        if (Target.Basic is not { } dialect) { return entries; }
-        if (Target.BasicGosubs is { } gosubs) { return [.. gosubs]; }
+        if (BasicRuntime is not { Dialect: { } dialect } basic) { return entries; }
+        if (basic.Gosubs is { } gosubs) { return [.. gosubs]; }
         int gosub = dialect.StackGosubToken;
         int forToken = dialect.StackForToken;
         int at = BasicStackTop;
         for (int count = 0; count < MaximumStackEntries && at < 0xFFFB; count++)
         {
-            int token = Target.BasicPeek((ushort)at);
+            int token = basic.Memory.Read(at);
             if (token == forToken)
             {
-                at += Target.BasicForSize;
+                at += basic.ForSize;
             }
             else if (token == gosub)
             {
                 entries.Add((Word(at + 1), Word(at + 3)));
-                at += Target.BasicGosubSize;
+                at += basic.GosubSize;
             }
             else
             {
@@ -380,7 +386,7 @@ internal sealed partial class DebugSession
     }
 
     // BASIC's most recent stack entry: as the current statement began, else as BASIC saved it.
-    private int BasicStackTop => _basicStatement is { } last && last.Line == CurrentLine ? last.Stack : Target.BasicStack;
+    private int BasicStackTop => _basicStatement is { } last && last.Line == CurrentLine ? last.Stack : Interpreter.Stack;
 
     // The program as the machine-program document shows it, made again when the program changes.
     private BasicView? View()
@@ -390,9 +396,9 @@ internal sealed partial class DebugSession
         BasicDialect dialect = Basic;
         try
         {
-            BasicProgram program = BasicProgram.Read(dialect, new TargetBasicMemory(Target));
+            BasicProgram program = BasicProgram.Read(dialect, Interpreter.Memory);
             Dictionary<int, int> addresses = [];
-            int address = dialect.ProgramBounds(new TargetBasicMemory(Target)).Start;
+            int address = dialect.ProgramBounds(Interpreter.Memory).Start;
             foreach (BasicLine line in program.Lines)
             {
                 addresses.TryAdd(line.Number, address);
@@ -419,7 +425,7 @@ internal sealed partial class DebugSession
     // The first reserved word of the statement that started last.
     private string? StatementWord()
     {
-        if (_basicStatement is not { } statement || Target.Basic is not { } dialect) { return null; }
+        if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return null; }
         IBasicMemory text = TextMemory;
         if (dialect is Level1Dialect) { return Level1Dialect.StatementWord(text, statement.Address); }
         if (dialect is AtariBasicDialect)
@@ -481,7 +487,7 @@ internal sealed partial class DebugSession
     // and EXFN., or Color BASIC's EXEC.
     private bool CallsMachine()
     {
-        if (_basicStatement is not { } statement || Target.Basic is not { } dialect) { return false; }
+        if (_basicStatement is not { } statement || BasicRuntime?.Dialect is not { } dialect) { return false; }
         if (dialect is IntegerBasicDialect)
         {
             byte[] tokens = new byte[256];
@@ -554,7 +560,7 @@ internal sealed partial class DebugSession
                 ? last.Address
                 : view?.Addresses.GetValueOrDefault(line) + Basic.LineHeader ?? 0;
 
-            string note = Target.InRom(Target.ProgramCounter) ? "" : $" (in machine code at ${Target.ProgramCounter:X4})";
+            string note = Interpreter.InRom(Target.ProgramCounter) ? "" : $" (in machine code at ${Target.ProgramCounter:X4})";
             frames.Add(BasicFrame(view, file, frames.Count, line, address, note));
             foreach ((int caller, int pointer, string kind) in BasicCallEntries())
             {
@@ -617,7 +623,7 @@ internal sealed partial class DebugSession
         RemoveBasicSites(BasicGroup);
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
-        BasicView? view = _target is null || Target.Basic is null ? null : View();
+        BasicView? view = _target is null || BasicRuntime?.Dialect is null ? null : View();
         _basicAnchors.Clear();
         _basicBoundLines = view is null ? [] : [.. view.Source.NumberedLines.Select(line => view.Source.Lines[line.Line])];
         JsonArray requested = args["breakpoints"] as JsonArray ?? [];
@@ -676,7 +682,7 @@ internal sealed partial class DebugSession
     {
         if (_basicBreakpoints is not { } request) { return; }
         string path = Required((JsonObject)(request["source"] ?? new JsonObject()), "path");
-        BasicView? view = Target.Basic is null ? null : View();
+        BasicView? view = BasicRuntime?.Dialect is null ? null : View();
         bool gone = view is null
             || view.Source.NumberedLines.Count == 0
             || !string.Equals(path, BasicDocument, StringComparison.OrdinalIgnoreCase)
@@ -830,7 +836,7 @@ internal sealed partial class DebugSession
     {
         if (ActiveBasic is null
             || !Target.IsInstructionBoundary
-            || Target.BasicStatementStart((ushort)Target.ProgramCounter) is null
+            || Interpreter.StatementStart((ushort)Target.ProgramCounter) is null
             || BasicDirect)
         {
             throw new InvalidOperationException(NotAtStatement);
@@ -841,8 +847,8 @@ internal sealed partial class DebugSession
         int statement = target & 0xFF;
         BasicSourceLine source = view.Source.NumberedLines[line - 1];
         int address = view.Addresses[source.Number] + Basic.LineHeader + source.Statements[statement].Offset;
-        Target.SetBasicStatement(source.Number, address - 1);
-        _basicStatement = (source.Number, address, Target.BasicLiveStack);
+        Interpreter.SetStatement(source.Number, address - 1);
+        _basicStatement = (source.Number, address, Interpreter.LiveStack);
         Stopped("goto", threadId: BasicThread);
         return [];
     }

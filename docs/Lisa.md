@@ -54,6 +54,7 @@ the debug host is used, or the folder `sdkRoms` names, such as the repository's 
 | `disks` | The floppy disk: a DiskCopy 4.2 image of a 400K disk (TOSEC's `.image` files), or of an 800K disk in the 800K drive. |
 | `floppyDrive` | `400K` (the default) or `800K`: the Lisa 2's single-sided drive, or the double-sided drive of Sun Remarketing's 800K upgrade with its floppy disk controller ROM, 341-8003-B, which MAME has no set for (the plans repository keeps a dump in `lisa-roms/extract/sun800k`). MacWorks Plus reads 800K Macintosh disks, such as System 6's, in it; the boot ROM still boots only from 400K disks, so MacWorks Plus boots from its 400K disk first. |
 | `profile` | The ProFile's disk: raw 532-byte blocks (each block's 20 tag bytes, then its 512 data bytes, in block order) or a DiskCopy 4.2 image with 20-byte tags. |
+| `profileSize` | A blank ProFile: `none` (the default), `5MB` or `10MB` (Apple's drives, 9,728 and 19,456 blocks), or another whole number of megabytes up to `64MB`, at 2,048 blocks a megabyte. The blank limit keeps creation within the image codecs' in-memory budget; existing ProFile images can be larger. Without `profile` the blank drive is in memory, to keep with Save As; with a `profile` file that isn't there yet, it is written there first, raw for a `.image` and DiskCopy for a `.dc42`. An existing `profile` image keeps its own size. |
 | `parameterMemory` | A file that keeps the floppy disk controller's 1K of RAM between sessions, as the Lisa's battery does: parameter memory, where the boot ROM keeps the startup device and the Office System its configuration, is in it. When the file exists it is loaded before the power comes on; it is saved as the session ends, and at the recovery journal's checkpoints once it has changed (a file that did not exist yet, at the first checkpoint). |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. The clock keeps the year as 0-15 from 1980, so the year moves by twelve years at a time into 1983-1994, which keeps the day of the year and leap years (but for a century year that isn't a leap year, such as 2100). |
 | `sound` | `speaker` (the default) or `off`: what the display panel plays, the speaker, which the keyboard VIA's CB2 tone drives at the volume on its PB1-PB3, 0 silent to 7 the loudest. Sound plays in time only at the machine's real speed. |
@@ -68,6 +69,12 @@ real one's time for each block: its seek, half a turn of the disk and the block'
 was installed on starts again only with the parameter memory its installer set up (without it the system stops with
 error 10738, no driver for the boot device), so keep a `parameterMemory` file with it.
 
+The ProFile protocol numbers blocks with 24 bits, so the drive takes an image of any size; the software on the Lisa
+decides how much of it is used. Apple made 5 MB and 10 MB ProFiles (the Lisa 2/10's built-in Widget is 10 MB too), and
+the drive answers as the one its image's size is, larger images as a 10 MB one, as the hardware emulators that make
+larger drives do. By the X/ProFile's notes, Lisa OS 1.0 uses up to 5 MB, the Office System 2.0 to 3.1 up to 10 MB,
+MacWorks XL up to 16 MB, MacWorks Plus 1.0.18 up to 32 MB and MacWorks Plus II up to 2 GB.
+
 A launch's program (`source` or `program`) loads into main memory at its physical address, `$020000` by default,
 past the MMU, and the PC is set to that address. It runs from there only once a segment maps that memory. In setup mode,
 as the 68000 leaves reset, an address with bits 14-16 clear, as `$020000` is, bypasses the MMU and reads the boot ROM.
@@ -79,6 +86,18 @@ the new file's name instead: raw blocks to a `.image`, and a DiskCopy image to a
 image the disk came from, or `-not a Macintosh disk-` for one that came from raw blocks. A changed disk is kept across a
 crash as other machines' disks are. When a program ejects the floppy disk with the controller's eject command, a changed
 disk is kept, as `ejected`, until a `save`, `insertAgain` or `discard` names it (see [Devices](Devices.md)).
+
+**New Blank Image...** on the Lisa's ProFile or floppy row in **Drives** creates and inserts a blank image, whether the
+machine is on or off. If it is off, the image is in the drive on the next start. For the ProFile, pick 5 MB, 10 MB,
+16 MB, 32 MB or another whole-megabyte size up to 64 MB, then choose `.dc42` or `.image`. A launch's missing `profile`
+file is created at start, after saved and recovered media have been restored and before booting, if the launch's blank
+is still mounted. If another file appears at the deferred path, startup reports a conflict rather than mounting it.
+The floppy drive makes a 400K disk (and, as the 800K drive, an 800K one) as a `.dc42` or `.image`, both DiskCopy 4.2.
+A DiskCopy image can't hold a disk with nothing on it, so every sector is there, zeroed, for the Office System, the Workshop or MacWorks to
+initialize. A file already there is never overwritten. Replacing a changed disk asks whether to save it or discard its
+changes. In VS Code, Undo is only available while the machine has an active session. The picker starts in the machine
+file's `Disks` folder. For a quick start it uses the default data folder's `Disks`; for a VS Code workspace launch
+without a machine file, it uses an existing workspace `Disks` folder, or the workspace itself.
 
 The two serial ports, `serialA` and `serialB`, are the serial controller's channels A and B. What a channel sends goes
 to the file its port's **Record** names, each character as its last bit leaves. What the host **sends** to a port

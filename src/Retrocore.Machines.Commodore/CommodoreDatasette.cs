@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Commodore;
 ///   and 0.98 or 0.90 of one on the VIC-20.
 ///  </para>
 /// </remarks>
-public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot
+public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot, IBlankMediumSource
 {
     private readonly double _cyclesPerMicrosecond;
     private CommodoreTape? _tape;
@@ -65,6 +65,8 @@ public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot
             Controller = controller,
             Formats = ["tap", "wav", "prg", "t64"],
             SaveFormats = ["tap", "wav"],
+            // A WAV holds pulses to the nearest sample, not whole, so a blank is made as TAP only.
+            Blanks = [BlankMedium.Tape("tap")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save | MediaOperations.Keys
         };
     }
@@ -87,6 +89,22 @@ public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot
 
     /// <inheritdoc/>
     public DeviceInfo Info { get; }
+
+    /// <inheritdoc/>
+    public IMedium CreateBlank(string kind, int? size)
+    {
+        if (kind != BlankMedium.TapeId)
+        {
+            throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
+        }
+
+        if (size is not null)
+        {
+            throw new ArgumentException("A blank tape has one size.", nameof(size));
+        }
+
+        return new CommodoreTape();
+    }
 
     /// <summary>
     ///  Gets the tape in the Datasette, or null.

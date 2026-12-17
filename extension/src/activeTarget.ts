@@ -87,12 +87,11 @@ export function registerActiveTarget(context: vscode.ExtensionContext): ActiveTa
         } else {
             const machine = machineById(target.machine);
             item.text = `$(target) ${target.project} · ${target.name}`;
-            item.tooltip = new vscode.MarkdownString(`**Retrocore target:** ${target.project} · ${target.name}`
-                + `${machine === undefined ? "" : `, on the ${machine.label}`}\n\n`
-                + "F5 with no launch.json builds and debugs it, as does a launch whose target is "
-                + "`${command:retrocore.activeTarget}` when the launch's "
-                + "project is this target's retrocore.json or a root file that lists it. "
-                + `Click to pick another of the workspace's targets.\n\n\`${target.file.replaceAll("`", "'")}\``);
+            item.tooltip = new vscode.MarkdownString(`**Active target:** ${target.project} · ${target.name}`
+                + `${machine === undefined ? "" : ` (${machine.label})`}\n\n`
+                + "F5 uses this target without launch.json. Matching launch configurations can use "
+                + "`${command:retrocore.activeTarget}`. Click to switch targets.\n\n"
+                + `\`${target.file.replaceAll("`", "'")}\``);
             item.show();
         }
         if (text !== shown) {
@@ -236,7 +235,7 @@ async function pick(targets: readonly ProjectTarget[], chosen: ProjectTarget | u
     }
     const picked = await vscode.window.showQuickPick(items, {
         title: "Retrocore: Pick Target",
-        placeHolder: "Which target do F5 and launches of the active target build and debug?",
+        placeHolder: "Select the active build and debug target",
         matchOnDescription: true
     });
     return picked?.target;

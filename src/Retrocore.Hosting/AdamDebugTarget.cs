@@ -24,7 +24,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class AdamDebugTarget
-    : MachineDebugTarget<Z80Stepper<AdamDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Z80Stepper<AdamDebugTarget.Core>>
 {
     private const ushort EosStart = 0x6000;
     private const ushort UpperStart = 0x8000;
@@ -62,7 +62,7 @@ internal sealed partial class AdamDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal AdamMachine Machine => _machine;
+    internal new AdamMachine Machine => _machine;
 
     /// <summary>
     ///  Gets the cartridge's file names for the Machine view, or null with none.
@@ -70,31 +70,31 @@ internal sealed partial class AdamDebugTarget
     internal string? CartridgeName { get; private set; }
 
     /// <inheritdoc/>
-    public string ThreadName => "Adam Z80";
+    public override string ThreadName => "Adam Z80";
 
     /// <inheritdoc/>
-    public string Cpu => "Z80";
+    public override string Cpu => "Z80";
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => Z80Isa.InstructionSet;
+    public override InstructionSet InstructionSet => Z80Isa.InstructionSet;
 
     /// <inheritdoc/>
-    public bool HasPorts => true;
+    public override bool HasPorts => true;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => Trs80DebugTarget.FrameOf(_machine.Processor.Registers);
+    public override DebugFrame Frame => Trs80DebugTarget.FrameOf(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.SP;
+    public override int StackPointer => _machine.Processor.Registers.SP;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.PC;
         set
@@ -106,10 +106,10 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
-    public bool Accelerated => false;
+    public override bool Accelerated => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -117,19 +117,19 @@ internal sealed partial class AdamDebugTarget
     ///   The upper 32K, which is RAM in SmartWriter's memory map.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => UpperStart;
+    public override int DefaultLoadAddress => UpperStart;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => AdamMemoryArea.Ram;
+    public override Enum ProgramArea => AdamMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Adam";
+    public override string ContractModel => "Adam";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("RAM", UpperStart, UpperStart);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("RAM", UpperStart, UpperStart);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -137,7 +137,7 @@ internal sealed partial class AdamDebugTarget
     ///   As SmartWriter's memory map has them; a program can map RAM, OS7 or a cartridge in instead.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<DebugRegion> Regions { get; } =
+    public override IReadOnlyList<DebugRegion> Regions { get; } =
     [
         new("SmartWriter ROM", 0x0000, EosStart, "rom"),
         new("EOS ROM", EosStart, UpperStart - EosStart, "rom"),
@@ -145,14 +145,14 @@ internal sealed partial class AdamDebugTarget
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address)
+    public override (uint Target, int Length)? CallAt(uint address)
     {
         byte opcode = Peek(address);
         return Z80CallStack.CallLength(opcode) switch
@@ -164,7 +164,7 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public string? Trap(uint address) => null;
+    public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -173,7 +173,7 @@ internal sealed partial class AdamDebugTarget
     ///   it. Bytes anywhere else are refused.
     ///  </para>
     /// </remarks>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (bytes.IsEmpty) { return; }
         int end = address + bytes.Length;
@@ -201,7 +201,7 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
@@ -209,7 +209,7 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
     /// <inheritdoc/>
     /// <remarks>
@@ -218,10 +218,10 @@ internal sealed partial class AdamDebugTarget
     ///   launch.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args)
+    public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         switch (device, action)
         {
@@ -274,12 +274,12 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject DisplayState(bool running) => new JsonObject
     {
         ["machine"] = DebugMachines.Adam,
         ["model"] = ModelName,
         ["cycles"] = CycleCount,
-        ["video"] = VideoState(),
+        ["video"] = VideoObject(),
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["sound"] = SoundMode,
@@ -311,7 +311,7 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware() =>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's Adam (1983)."),
         new(
@@ -359,17 +359,17 @@ internal sealed partial class AdamDebugTarget
     ];
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -377,11 +377,11 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
 
     private static string ModelName => "Adam";
 
-    private JsonObject VideoState() => new JsonObject
+    private JsonObject VideoObject() => new JsonObject
     {
         ["width"] = _machine.Bus.Video.Width,
         ["height"] = _machine.Bus.Video.Height,

@@ -99,8 +99,9 @@ internal sealed class FlatButton : Border
     /// <param name="text">The button's text.</param>
     /// <param name="primary">Whether it is the primary button.</param>
     /// <param name="name">Its tooltip, if not its text.</param>
+    /// <param name="wrap">Whether the label can wrap in a narrow layout.</param>
     /// <returns>The button.</returns>
-    internal static FlatButton Text(string text, bool primary, string? name = null)
+    internal static FlatButton Text(string text, bool primary, string? name = null, bool wrap = false)
     {
         TextBlock label = new TextBlock
         {
@@ -108,13 +109,16 @@ internal sealed class FlatButton : Border
             FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = wrap ? TextAlignment.Center : TextAlignment.Left,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
         }.Themed(TextBlock.ForegroundProperty, primary ? Palette.ButtonText : Palette.SecondaryButtonText);
 
         FlatButton button = new(label, text, primary ? Palette.Button : Palette.SecondaryButton, primary ? Palette.ButtonHover : Palette.SecondaryButtonHover)
         {
             MinWidth = 70,
-            Height = 26,
-            Padding = new Thickness(12, 0),
+            Height = wrap ? double.NaN : 26,
+            MinHeight = wrap ? 26 : 0,
+            Padding = new Thickness(12, wrap ? 2 : 0),
             CornerRadius = new CornerRadius(2),
         };
 

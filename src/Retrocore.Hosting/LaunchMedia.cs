@@ -8,8 +8,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch installs, with
-///  its block <c>diskImage</c> or empty.
+///  The media a launch reads before restoring saved state: the Lisa's floppy and ProFile, and the Apple II's
+///  Retrocore Block Controller, whose card the launch installs with its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -35,11 +35,36 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy of it with saved media in place of the launch's, when the saved image still
-    ///  exists. CoCo and Coleco cartridge slots are ROM-only; split-file launches stay their own.
+    ///  The configuration, or a copy with saved Lisa drives, CoCo and Coleco cartridges, or the saved slot 7 block
+    ///  image in place of the launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only;
+    ///  split-file launches stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
+        if (Text(configuration, "machine") == DebugMachines.Lisa
+            && saved is JsonObject lisaState
+            && lisaState["media"] is JsonObject lisaMedia)
+        {
+            JsonObject launch = (JsonObject)configuration.DeepClone();
+            if (SavedPath(lisaMedia, "floppy") is { } floppy)
+            {
+                launch["disks"] = new JsonArray(floppy);
+            }
+            else if (lisaMedia.ContainsKey("floppy") && lisaMedia["floppy"] is null)
+            {
+                launch["disks"] = new JsonArray();
+            }
+
+            if (SavedPath(lisaMedia, "profile") is { } profile) { launch["profile"] = profile; }
+            else if (lisaMedia.ContainsKey("profile") && lisaMedia["profile"] is null)
+            {
+                launch.Remove("profile");
+                launch.Remove("profileSize");
+            }
+
+            return launch;
+        }
+
         // Each level is checked as an object: an indexer on another kind of node throws, and a saved machine of
         // another shape gives the launch nothing.
         if (saved is not JsonObject state || state["media"] is not JsonObject media)
@@ -236,6 +261,11 @@ internal static class LaunchMedia
 
         return true;
     }
+
+    private static string? SavedPath(JsonObject media, string id) =>
+        media[id] is JsonObject slot && Text(slot, "path") is { } path && Path.IsPathFullyQualified(path) && File.Exists(path)
+            ? path
+            : null;
 
     private static bool BlockImage(string path) => Path.GetExtension(path).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
 

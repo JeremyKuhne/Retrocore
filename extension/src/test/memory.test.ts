@@ -703,8 +703,8 @@ test("labels show in the gutter and the inspector", async () => {
     assert.match(page.elements.get("rows")!.innerHTML, /class="lab" style="width:10ch" data-a="1024" title="TEXT_PAGE at \$0400&#10;Click to go to \$0400.">TEXT_PAGE</);
     // The headings name the columns, the label column's at its width.
     const heading = page.elements.get("head")!.innerHTML;
-    assert.match(heading, /<span class="addr"[^>]*>Addr<\/span><span class="lab" style="width:10ch"><button class="heading" data-fold="label" aria-label="Collapse the Label column" title="The first label starting in each row[^"]*">Label<\/button><button class="tog codicon codicon-list-tree" data-toggle="align" aria-pressed="false" aria-label="Align to labels"/);
-    assert.match(heading, />00<\/span>.*>0F<\/span><\/button><span class="txt"><button class="heading" data-fold="text" aria-label="Collapse the Text column" title="The bytes as text\. Click to collapse the column\.">Text</);
+    assert.match(heading, /<span class="addr"[^>]*>Addr<\/span><span class="lab" style="width:10ch"><button class="heading" data-fold="label" aria-label="Collapse the Label column" title="Labels starting in each row\. Click to collapse\.">Label<\/button><button class="tog codicon codicon-list-tree" data-toggle="align" aria-pressed="false" aria-label="Align to labels"/);
+    assert.match(heading, />00<\/span>.*>0F<\/span><\/button><span class="txt"><button class="heading" data-fold="text" aria-label="Collapse the Text column" title="Bytes as text\. Click to collapse\.">Text</);
     assert.match(page.elements.get("rows")!.innerHTML, /class=" lb" data-o="1024" title="TEXT_PAGE"/);
     assert.match(page.elements.get("inspector")!.innerHTML, /\$0402  TEXT_PAGE\+2/);
     // Clicking a name goes to its label's byte.
@@ -1017,7 +1017,7 @@ test("the inspector watches bytes in VS Code's Watch view, freezes them, and typ
     assert.deepEqual(Array.from(lists.frozen), [[0x0400, 0xA0]]);
     assert.match(page.elements.get("rows")!.innerHTML, /class="[^"]*frz[^"]*" data-o="1024"/);
     // Watch, Freeze, Name and Comment are buttons; the rest are in the Mark, Edit and Export menus.
-    assert.match(page.elements.get("inspector")!.innerHTML, /Watch<\/button><button data-act="freeze" title="Thaw: let the program change these bytes again\.">Thaw</);
+    assert.match(page.elements.get("inspector")!.innerHTML, /Watch<\/button><button data-act="freeze" title="Thaw: allow the program to modify these bytes\.">Thaw</);
     assert.match(page.elements.get("inspector")!.innerHTML, /data-act="name".*data-act="comment".*data-menu="mark".*data-menu="edit".*data-menu="export"/);
     assert.doesNotMatch(page.elements.get("inspector")!.innerHTML, /data-act="fill"/);
     page.elements.get("side")!.dispatch("click", { target: { closest: (selector: string) => selector === "[data-act]" ? { dataset: { act: "menu", menu: "edit" } } : null } });

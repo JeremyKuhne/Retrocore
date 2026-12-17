@@ -290,13 +290,24 @@ internal static partial class AssemblyCompiler
 
         // The widest CPU bounds sections and counters; each instruction is also bounded by its own CPU (see Layout).
         InstructionSet widest = codes;
+        if (IsBanked(codes)) { symbols.BankPcWidth = codes.PcWrapBits; }
         foreach (InstructionSet set in cpuSettings ?? [])
         {
-            if (set.AddressBits > widest.AddressBits) { widest = set; }
+            if (set.AddressBits > widest.AddressBits
+                || (set.AddressBits == widest.AddressBits && set.PcWrapBits > widest.PcWrapBits))
+            {
+                widest = set;
+            }
+
+            if (IsBanked(set)) { symbols.BankPcWidth = Math.Max(symbols.BankPcWidth ?? 0, set.PcWrapBits); }
         }
 
         int addressSpace = InstructionEncoding.AddressSpace(widest);
-        if (options.Origin > addressSpace - options.ImageSize)
+        int imageBankSize = AssemblyAddressRange.BankSize(widest);
+        int maximumBankSize = symbols.BankPcWidth is int bits ? 1 << bits : 0;
+        if (options.Origin >= addressSpace
+            || options.ImageSize > addressSpace
+            || (maximumBankSize == 0 && options.Origin > addressSpace - options.ImageSize))
         {
             throw new AssemblyError(
                 line: 0,
@@ -314,17 +325,8 @@ internal static partial class AssemblyCompiler
             ref LayoutStatement statement = ref statements[index];
             if (statement.Kind == LayoutOperation.Instruction)
             {
-                ReadOnlySpan<char> mnemonic = project.Statements[statement.Line].OperationMemory.Span;
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
-
-                // A bit-pattern set's sizes are mnemonics of their own, as the 68000's MOVE.W and BRA.W.
-                if (mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase) && !selected.HasOpcodePatterns)
-                {
-                    statement.ForcesAbsolute = true;
-                    mnemonic = mnemonic[..^2];
-                }
-
-                statement.Mnemonic = selected.GetMnemonic(mnemonic);
+                ResolveInstructionMnemonic(selected, project.Statements[statement.Line].OperationMemory.Span, ref statement);
                 ClassifyOperand(selected, matchers?[statement.CpuIndex] ?? matcher, ref statement);
                 shrinkBudget += ShrinkBytes(in statement, selected);
             }
@@ -345,24 +347,19 @@ internal static partial class AssemblyCompiler
             cpuSettings);
 
         DeclareLinkerSymbols(project, symbols, declared, errors);
-        Dictionary<int, int>? labelSizes = null;
-        if (project.LabelSizes is { } sized)
-        {
-            labelSizes = [with(sized.Count)];
-            foreach (KeyValuePair<string, int> pair in sized)
-            {
-                labelSizes[pair.Value] = DeclareSectionSymbol(pair.Key, pair.Value, symbols, declared, errors);
-            }
-        }
+        Dictionary<int, int>? labelSizes = DeclareLayoutSymbols(project.LabelSizes, symbols, declared, errors);
+        Dictionary<int, int>? scopeOffsets = DeclareLayoutSymbols(project.ScopeOffsets, symbols, declared, errors);
 
         foreach (LayoutSection section in sections) { noOutputRegions |= section.NoOutput; }
         bool stable = false;
         bool needsBoundsCheck = false;
         List<(int Line, string Message)>? clamped = null;
+        List<AssemblyError> placementErrors = [];
         for (int pass = 0; pass < MaximumLayoutPasses; pass++)
         {
+            placementErrors.Clear();
             bool changed = EvaluateLinkerValues(project, symbols, addressSpace, firstPass: pass == 0);
-            changed |= PlaceSections(sections, addressSpace);
+            changed |= PlaceSections(sections, addressSpace, maximumBankSize, placementErrors);
             bool allowShrink = pass < ShrinkingLayoutPasses;
             symbols.ResetBindings();
 
@@ -373,13 +370,16 @@ internal static partial class AssemblyCompiler
                 Address = sections[current].RunOrigin,
                 AddressSpace = addressSpace,
                 Capacity = sections[current].Capacity,
+                BoundsMayMove = sections[current].Definition is { Origin: null },
+                MaximumBankSize = maximumBankSize,
                 ShrinkBudget = sections[current].ShrinkBudget,
                 NoOutput = sections[current].NoOutput,
-                RunOrigin = sections[current].RunOrigin,
+                RunAddress = sections[current].RunOrigin,
                 SectionProvisional = sections[current].Provisional,
                 Provisional = sections[current].Provisional,
                 SegmentRelative = sections[current].Definition?.Memory is not null,
                 LabelSizes = labelSizes,
+                ScopeOffsets = scopeOffsets,
                 DummyLine = -1
             };
 
@@ -389,6 +389,8 @@ internal static partial class AssemblyCompiler
                 try
                 {
                     ref LayoutStatement statement = ref statements[index];
+                    InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
+                    SetLocationKind(symbols, selected);
                     if (statement.Kind == LayoutOperation.Section)
                     {
                         if (context.DummyLine >= 0)
@@ -404,7 +406,7 @@ internal static partial class AssemblyCompiler
                         statement.Offset = context.Offset;
                         if (statement.Label is { } sectionLabel)
                         {
-                            changed |= symbols.SetValue(sectionLabel, context.Address);
+                            changed |= symbols.SetLocation(sectionLabel, context.Address);
                         }
                     }
                     else
@@ -416,7 +418,6 @@ internal static partial class AssemblyCompiler
                             statement.IsDummy = dummy;
                         }
 
-                        InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
                         changed |= Layout(
                             ref statement,
                             selected,
@@ -435,13 +436,19 @@ internal static partial class AssemblyCompiler
                 }
             }
 
-            SaveSection(sections, current, context.Address, context.Offset);
+            SaveSection(sections, current, in context);
             needsBoundsCheck = context.RelaxedBounds;
             clamped = context.Clamped;
-            changed |= UpdateSectionSymbols(sections, symbols);
-            changed |= UpdateMemorySymbols(project, sections, symbols);
             if (context.DummyLine >= 0) { errors.Add(new(context.DummyLine, "Unterminated .dum region.")); }
             if (errors.Count != 0) { return null; }
+
+            if (maximumBankSize != 0)
+            {
+                changed |= MapSectionLoads(sections, statements.AsSpan(0, statementCount), codes, cpuSettings, imageBankSize);
+            }
+
+            changed |= UpdateSectionSymbols(sections, symbols);
+            changed |= UpdateMemorySymbols(project, sections, symbols);
 
             // Both symbol values and instruction widths must stabilize; either can move later labels.
             if (!changed)
@@ -458,12 +465,15 @@ internal static partial class AssemblyCompiler
 
         // A .res or .org still behind the counter in the stable layout really is.
         foreach ((int line, string message) in clamped ?? []) { errors.Add(new(line, message)); }
-        CheckSections(sections, errors);
-        if (needsBoundsCheck)
+        errors.AddRange(placementErrors);
+        if (errors.Count != 0) { return null; }
+        if (needsBoundsCheck || maximumBankSize != 0)
         {
-            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, errors);
+            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, addressSpace, maximumBankSize != 0, errors);
         }
 
+        if (errors.Count != 0) { return null; }
+        CheckSections(sections, addressSpace, errors);
         if (errors.Count != 0) { return null; }
 
         // Zero-initialized fixed images supply .org gaps and any unused tail padding.
@@ -494,6 +504,7 @@ internal static partial class AssemblyCompiler
             {
                 ref LayoutStatement statement = ref statements[index];
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
+                SetLocationKind(symbols, selected);
                 OperandFormMatcher selectedMatcher = matchers?[statement.CpuIndex] ?? matcher;
                 Emit(in statement, selected, selectedMatcher, symbols, statement.NoOutput ? scratch : images[statement.Section]);
             }
@@ -527,7 +538,10 @@ internal static partial class AssemblyCompiler
                 sections[index].Origin,
                 sections[index].RunOrigin,
                 sections[index].Size,
-                images[index]);
+                images[index])
+            {
+                NonlinearLoadRanges = sections[index].LoadRanges is { Count: > 1 } ranges ? ranges.AsReadOnly() : null
+            };
         }
 
         return new(output, exported, symbols.Snapshot(), declared, statements, statementCount, project)
@@ -574,19 +588,39 @@ internal static partial class AssemblyCompiler
     };
 
     /// <summary>
-    ///  Reports sections whose names repeat or whose address ranges overlap.
+    ///  Validates the stabilized physical ranges, independently of logical relocation.
     /// </summary>
     /// <param name="sections">The stabilized sections in declaration order.</param>
+    /// <param name="addressSpace">The number of physical bus addresses.</param>
     /// <param name="errors">Receives an error at each later conflicting section.</param>
-    private static void CheckSections(List<LayoutSection> sections, List<AssemblyError> errors)
+    private static void CheckSections(List<LayoutSection> sections, int addressSpace, List<AssemblyError> errors)
     {
-        for (int later = 1; later < sections.Count; later++)
+        for (int later = 0; later < sections.Count; later++)
         {
             LayoutSection current = sections[later];
+            if (current.Size == 0) { continue; }
+            if (current.Definition?.Memory is not null && current.LoadRanges is { Count: > 1 })
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' cannot wrap in a linear linker MEMORY region."));
+                continue;
+            }
+
+            if (current.Ranges.Any(range => !range.Fits(addressSpace)))
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' exceeds the CPU address space."));
+                continue;
+            }
+
+            if (current.LoadRanges is { Count: > 1 } ranges && OverlapsItself(ranges))
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' overlaps itself after a program-bank wrap."));
+                continue;
+            }
+
             for (int earlier = 0; earlier < later; earlier++)
             {
                 LayoutSection previous = sections[earlier];
-                if (current.Size == 0 || previous.Size == 0) { continue; }
+                if (previous.Size == 0) { continue; }
                 if (string.Equals(previous.Name, current.Name, StringComparison.Ordinal))
                 {
                     errors.Add(new(current.Line, $"Duplicate section '{current.Name}'."));
@@ -600,12 +634,25 @@ internal static partial class AssemblyCompiler
                     continue;
                 }
 
-                if (current.Origin < previous.Origin + previous.Size && previous.Origin < current.Origin + current.Size)
+                if (current.Ranges.Any(range => previous.Ranges.Any(range.Overlaps)))
                 {
                     errors.Add(new(current.Line, $"Section '{current.Name}' overlaps section '{previous.Name}'."));
                     break;
                 }
             }
+        }
+
+        static bool OverlapsItself(List<AssemblyAddressRange> ranges)
+        {
+            for (int index = 1; index < ranges.Count; index++)
+            {
+                for (int earlier = 0; earlier < index; earlier++)
+                {
+                    if (ranges[index].Overlaps(ranges[earlier])) { return true; }
+                }
+            }
+
+            return false;
         }
     }
 
@@ -633,6 +680,8 @@ internal static partial class AssemblyCompiler
     {
         int address = context.Address;
         int offset = context.Offset;
+        int bankSize = AssemblyAddressRange.BankSize(codes, statement.Kind);
+        bool boundsMayMove = context.BoundsMayMove || (context.DummyLine < 0 && context.PaddingMayShrink);
         bool changed = false;
         if (statement.Kind is LayoutOperation.LogicalOrigin or LayoutOperation.DummyStart or LayoutOperation.DummyEnd)
         {
@@ -644,6 +693,8 @@ internal static partial class AssemblyCompiler
                 }
 
                 address = context.DummyAddress;
+                context.Logical = context.DummyLogical;
+                context.Provisional = context.SectionProvisional && !context.Logical;
                 context.DummyLine = -1;
                 statement.IsDummy = false;
             }
@@ -656,7 +707,7 @@ internal static partial class AssemblyCompiler
 
                 // An empty .logicalorg ends a logical region: the counter returns to the section's own address.
                 int target = statement.Kind == LayoutOperation.LogicalOrigin && statement.EncodingOperand.IsEmpty
-                    ? context.RunOrigin + offset
+                    ? context.RunAddress
                     : Address(LayoutValue(ref statement, statement.EncodingOperand, symbols, address), context.AddressSpace, statement.Line);
 
                 if (statement.Kind == LayoutOperation.LogicalOrigin)
@@ -669,7 +720,9 @@ internal static partial class AssemblyCompiler
                 if (statement.Kind == LayoutOperation.DummyStart)
                 {
                     context.DummyAddress = address;
+                    context.DummyLogical = context.Logical;
                     context.DummyLine = statement.Line;
+                    context.DummyOffset = 0;
                     statement.IsDummy = true;
                 }
 
@@ -681,7 +734,7 @@ internal static partial class AssemblyCompiler
             statement.Address = address;
             statement.Offset = offset;
             statement.Size = 0;
-            if (statement.Label is { } logicalLabel) { changed |= symbols.SetValue(logicalLabel, address); }
+            if (statement.Label is { } logicalLabel) { changed |= symbols.SetLocation(logicalLabel, address); }
             return changed;
         }
 
@@ -692,9 +745,9 @@ internal static partial class AssemblyCompiler
             int constantId = symbols.Declare(
                 statement.Label ?? throw new AssemblyError(statement.Line, "Constant name is missing."));
 
-            if (TryLayoutValue(ref statement, statement.EncodingOperand, symbols, address, out long constant))
+            if (TryLayoutValue(ref statement, statement.EncodingOperand, symbols, address, out long constant, out ExpressionAddressKind kind))
             {
-                changed = symbols.SetValue(constantId, constant);
+                changed = symbols.SetValue(constantId, constant, kind);
             }
 
             // A .set version becomes visible only after its own operand reads the previous version.
@@ -704,7 +757,14 @@ internal static partial class AssemblyCompiler
 
         // A label in a provisionally placed section stays unknown, like a forward reference, so instruction
         // widths chosen this pass do not depend on an address the linker has not determined.
-        if (statement.Label is { } name && !context.Provisional) { changed = symbols.SetValue(name, address); }
+        if (!context.Provisional)
+        {
+            if (statement.Label is { } name) { changed = symbols.SetLocation(name, address); }
+            if (context.ScopeOffsets?.TryGetValue(statement.Line, out int anchor) == true)
+            {
+                changed |= symbols.SetValue(anchor, context.DummyLine < 0 ? offset : context.DummyOffset);
+            }
+        }
 
         // Data and assertions evaluate only at emission, which other errors skip. Checking them in the first
         // pass reports a .set variable read before its assignment alongside those errors.
@@ -724,7 +784,7 @@ internal static partial class AssemblyCompiler
                 if (target < address)
                 {
                     // Before instructions shrink to their final widths the counter can be ahead of where it ends up.
-                    if (address - target > context.ShrinkBudget)
+                    if (address - target > context.ShrinkBudget && !boundsMayMove)
                     {
                         throw new AssemblyError(statement.Line, ".org cannot overlap or move backwards.");
                     }
@@ -764,17 +824,22 @@ internal static partial class AssemblyCompiler
                 ReadOnlyMemory<char> reserveCount = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 long count = LayoutValue(ref statement, reserveCount, symbols, address);
                 long remaining = context.DummyLine >= 0
-                    ? context.AddressSpace - (long)address : context.Capacity - (long)offset;
+                    ? AssemblyAddressRange.Capacity(address, context.AddressSpace, bankSize)
+                    : context.Capacity - (long)offset;
 
-                if (count < -(long)context.ShrinkBudget || count > remaining + context.ShrinkBudget)
+                const string ReserveBounds = ".res exceeds the current section.";
+                bool reserveMoves = context.DummyLine < 0 && boundsMayMove;
+                bool provisionalWrap = count > remaining && CanShrinkPastWrap(count, remaining, in context);
+                bool exceedsCapacity = !provisionalWrap && count > remaining + context.ShrinkBudget;
+                if ((count < -(long)context.ShrinkBudget && !reserveMoves)
+                    || (exceedsCapacity && !(reserveMoves && count <= context.AddressSpace - offset)))
                 {
-                    throw new AssemblyError(statement.Line, ".res exceeds the current section.");
+                    throw new AssemblyError(statement.Line, ReserveBounds);
                 }
 
-                // A count that is negative only until instructions shrink, as for padding to an address.
-                if (count < 0)
+                if (count < 0 || provisionalWrap)
                 {
-                    (context.Clamped ??= []).Add((statement.Line, ".res exceeds the current section."));
+                    (context.Clamped ??= []).Add((statement.Line, ReserveBounds));
                     count = 0;
                 }
 
@@ -794,6 +859,23 @@ internal static partial class AssemblyCompiler
                 length = context.SegmentRelative && !context.Logical
                     ? AlignAddress(offset, (int)alignment) - offset
                     : AlignAddress(address, (int)alignment) - address;
+
+                if ((!context.SegmentRelative || context.Logical) && bankSize != 0 && alignment > bankSize && length != 0)
+                {
+                    int toEnd = AssemblyAddressRange.BytesToBankEnd(address, bankSize);
+                    int bankOrigin = AssemblyAddressRange.Advance(address, toEnd, bankSize);
+                    if ((bankOrigin & (alignment - 1)) == 0)
+                    {
+                        length = toEnd;
+                    }
+                    else
+                    {
+                        (context.Clamped ??= []).Add(
+                            (statement.Line, ".align cannot reach that alignment within the current program bank."));
+
+                        length = 0;
+                    }
+                }
 
                 break;
             case LayoutOperation.Checksum:
@@ -825,18 +907,31 @@ internal static partial class AssemblyCompiler
         }
 
         // A 16-bit CPU's instructions stay within its own 64 KiB even when another CPU in the source reaches further.
-        int available = (encoding is not null ? InstructionEncoding.AddressSpace(codes) : context.AddressSpace) - address;
+        int addressSpace = statement.Kind == LayoutOperation.Instruction
+            ? InstructionEncoding.AddressSpace(codes) : context.AddressSpace;
+
+        int available = AssemblyAddressRange.Capacity(address, addressSpace, bankSize);
         if (context.DummyLine < 0) { available = Math.Min(available, context.Capacity - offset); }
         if (length < 0)
         {
             throw new AssemblyError(statement.Line, "Statement exceeds the current section.");
         }
 
+        bool wrapPadding = statement.Kind is LayoutOperation.Origin or LayoutOperation.Reserve
+            && CanShrinkPastWrap(length, available, in context);
+
         if (length > available)
         {
-            if (length > available + (long)context.ShrinkBudget)
+            const string BoundsError = "Statement exceeds the current section.";
+            if (wrapPadding)
             {
-                throw new AssemblyError(statement.Line, "Statement exceeds the current section.");
+                (context.Clamped ??= []).Add((statement.Line, BoundsError));
+                length = 0;
+            }
+            else if (length > available + (long)context.ShrinkBudget
+                && !(context.DummyLine < 0 && boundsMayMove && length <= context.AddressSpace - offset))
+            {
+                throw new AssemblyError(statement.Line, BoundsError);
             }
 
             context.RelaxedBounds = true;
@@ -856,9 +951,32 @@ internal static partial class AssemblyCompiler
         }
 
         statement.Encoding = encoding;
-        context.Address = address + length;
-        if (context.DummyLine < 0) { context.Offset = offset + length; }
+        context.Address = AssemblyAddressRange.Advance(address, length, bankSize);
+        if (context.DummyLine < 0)
+        {
+            context.PaddingMayShrink |= wrapPadding && length != 0;
+            context.RunAddress = context.Logical
+                ? AssemblyAddressRange.Advance(context.RunAddress, length, bankSize)
+                : context.Address;
+
+            context.Offset = offset + length;
+        }
+        else
+        {
+            context.DummyOffset += length;
+        }
+
         return changed;
+    }
+
+    // An instruction shrinking by a byte at the seam can remove nearly a whole bank of apparent padding.
+    private static bool CanShrinkPastWrap(long count, long available, in LayoutContext context)
+    {
+        long withoutWrap = count - context.MaximumBankSize;
+        return context.MaximumBankSize != 0
+            && context.ShrinkBudget > 0
+            && withoutWrap >= -(long)context.ShrinkBudget
+            && withoutWrap <= available + context.ShrinkBudget;
     }
 
     /// <summary>
@@ -917,6 +1035,7 @@ internal static partial class AssemblyCompiler
             case LayoutOperation.FarAddress:
                 // Apple II text sets bit 7 on every character, including numeric control codes.
                 byte high = statement.Kind == LayoutOperation.HighAscii ? HighAsciiBit : (byte)0;
+                int bankSize = AssemblyAddressRange.BankSize(codes);
                 foreach (ReadOnlyMemory<char> expression in new AssemblyOperands(statement.EncodingOperand, statement.Line))
                 {
                     if (AssemblySyntax.IsStringLiteral(expression.Span))
@@ -932,7 +1051,8 @@ internal static partial class AssemblyCompiler
                     }
 
                     // The location counter advances for each data element, not only once per directive.
-                    long value = Value(expression, symbols, statement.Address + offset - start, statement.Line);
+                    int elementAddress = AssemblyAddressRange.Advance(statement.Address, offset - start, bankSize);
+                    long value = Value(expression, symbols, elementAddress, statement.Line);
                     if (statement.Kind is LayoutOperation.Byte or LayoutOperation.HighAscii)
                     {
                         image[offset++] = (byte)(Byte(value, statement.Line) | high);
@@ -1006,8 +1126,12 @@ internal static partial class AssemblyCompiler
         FieldContext fields = new(
             first + encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size),
             statement.Address + statement.Size,
-            codes.Endianness,
-            statement.Line);
+            statement.Address,
+            codes,
+            form,
+            statement.Line,
+            statement.ForcesAbsolute,
+            statement.ForcesZeroPage);
 
         if (matcher.HasHoles(form.Id))
         {
@@ -1019,10 +1143,11 @@ internal static partial class AssemblyCompiler
                 throw new AssemblyError(statement.Line, form.FieldMessage ?? $"Expected {form.FieldCount} operands.");
             }
 
-            for (int field = 0; field < form.FieldCount; field++)
+            for (int output = 0; output < form.FieldCount; output++)
             {
-                long value = Value(expressions[field], symbols, statement.Address, statement.Line);
-                offset = EmitField(image, offset, form.Field(field), value, in fields);
+                int field = form.EncodedFieldIndex(output);
+                long value = Value(expressions[field], symbols, statement.Address, statement.Line, out ExpressionAddressKind kind);
+                offset = EmitField(image, offset, field, value, kind, in fields);
             }
 
             return;
@@ -1046,11 +1171,12 @@ internal static partial class AssemblyCompiler
             }
 
             // An address operand's layout expression is the emitted expression; other forms evaluate it here once.
+            ExpressionAddressKind kind;
             long value = statement.HasNarrowForm
-                ? EmittedLayoutValue(in statement, operand, symbols)
-                : Value(operand, symbols, statement.Address, statement.Line);
+                ? EmittedLayoutValue(in statement, operand, symbols, out kind)
+                : Value(operand, symbols, statement.Address, statement.Line, out kind);
 
-            EmitField(image, offset, singleField, value, in fields);
+            EmitField(image, offset, 0, value, kind, in fields);
             return;
         }
 
@@ -1067,8 +1193,10 @@ internal static partial class AssemblyCompiler
         for (int field = 0; field < form.FieldCount; field++)
         {
             parts.MoveNext();
-            long value = Value(parts.Current, symbols, statement.Address, statement.Line);
-            offset = EmitField(image, offset, form.Field(field), value, in fields);
+            long value = Value(parts.Current, symbols, statement.Address, statement.Line, out ExpressionAddressKind kind);
+            int position = form.ReverseFields ? offset + form.FieldOffset(field) : offset;
+            int next = EmitField(image, position, field, value, kind, in fields);
+            if (!form.ReverseFields) { offset = next; }
         }
     }
 
@@ -1078,20 +1206,41 @@ internal static partial class AssemblyCompiler
     /// </summary>
     /// <param name="image">The output.</param>
     /// <param name="offset">Where the field starts.</param>
-    /// <param name="field">The field's kind.</param>
+    /// <param name="fieldIndex">The field's index in source order.</param>
     /// <param name="value">The field's value: a target address for a relative field.</param>
+    /// <param name="kind">The expression's address provenance.</param>
     /// <param name="fields">The instruction's opcode position, next address, byte order and line.</param>
     /// <returns>The offset after the field; an opcode field takes no operand byte.</returns>
-    private static int EmitField(byte[] image, int offset, OperandFieldKind field, long value, in FieldContext fields)
+    private static int EmitField(
+        byte[] image,
+        int offset,
+        int fieldIndex,
+        long value,
+        ExpressionAddressKind kind,
+        in FieldContext fields)
     {
         int line = fields.Line;
+        OperandFieldKind field = fields.Form.Field(fieldIndex);
+        if (IsBanked(fields.Codes))
+        {
+            string? error = BankedOperandError(
+                fields.Codes, fields.Form, fieldIndex, fields.Address, kind, fields.ForcesAbsolute, fields.ForcesZeroPage, ref value);
+
+            if (error is not null) { throw new AssemblyError(line, error); }
+        }
+
+        bool big = fields.Codes.Endianness == Endianness.Big;
         switch (field)
         {
-            case OperandFieldKind.Byte:
+            case OperandFieldKind.Byte or OperandFieldKind.Signature:
                 image[offset] = Byte(value, line);
                 return offset + 1;
             case OperandFieldKind.Relative8:
-                image[offset] = Relative(value, fields.Next, line);
+                long displacement = RelativeDisplacement(value, in fields);
+                image[offset] = displacement is >= sbyte.MinValue and <= sbyte.MaxValue
+                    ? unchecked((byte)displacement)
+                    : throw new AssemblyError(line, "Branch target is outside the signed 8-bit range.");
+
                 return offset + 1;
             case OperandFieldKind.Displacement8:
                 image[offset] = value is >= sbyte.MinValue and <= sbyte.MaxValue
@@ -1118,12 +1267,21 @@ internal static partial class AssemblyCompiler
 
                 return offset;
             case OperandFieldKind.Word or OperandFieldKind.Relative16:
-                int word = field == OperandFieldKind.Word ? Word(value, line) : Relative16(value, fields.Next, line);
+                int word = field == OperandFieldKind.Word ? Word(value, line) : Relative16(value, in fields);
                 byte low = (byte)word;
                 byte high = (byte)(word >> InstructionEncoding.BitsPerByte);
-                image[offset] = fields.Endianness == Endianness.Little ? low : high;
-                image[offset + 1] = fields.Endianness == Endianness.Little ? high : low;
+                image[offset + (big ? 1 : 0)] = low;
+                image[offset + (big ? 0 : 1)] = high;
                 return offset + 2;
+            case OperandFieldKind.Long:
+                int addressSpace = fields.Form.AddressBank == IsaBankSource.Encoded
+                    ? InstructionEncoding.AddressSpace(fields.Codes) : 1 << 24;
+
+                int address = Address(value, addressSpace, line);
+                image[offset + (big ? 2 : 0)] = (byte)address;
+                image[offset + 1] = (byte)(address >> InstructionEncoding.BitsPerByte);
+                image[offset + (big ? 0 : 2)] = (byte)(address >> (2 * InstructionEncoding.BitsPerByte));
+                return offset + 3;
             default:
                 throw new AssemblyError(line, $"The {field} operand field cannot be assembled.");
         }
@@ -1135,9 +1293,16 @@ internal static partial class AssemblyCompiler
     /// <param name="codes">The selected instruction set.</param>
     /// <param name="form">The operand form.</param>
     /// <returns>Whether native syntax can encode the form.</returns>
-    internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form)
+    internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form) =>
+        SupportsNativeForm(codes, form, assembling: IsBanked(codes));
+
+    private static bool SupportsNativeForm(InstructionSet codes, OperandForm form, bool assembling)
     {
-        if (form.IsBankQualified || form.ReverseFields) { return false; }
+        // Flat export retains its conservative field support; banked export verifies the emitted bytes.
+        if ((form.IsBankQualified && !(assembling && IsBanked(codes))) || (form.ReverseFields && !assembling))
+        {
+            return false;
+        }
 
         for (int index = 0; index < form.FieldCount; index++)
         {
@@ -1148,12 +1313,22 @@ internal static partial class AssemblyCompiler
             }
             else if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
             {
-                // The native relative emitter uses a 16-bit target and computes the displacement modulo 64 KiB.
-                if (codes.AddressBits != 16 || codes.PcWrapBits != 16) { return false; }
+                bool declaredBank = assembling
+                    && IsBanked(codes)
+                    && form.AddressBank is IsaBankSource.Program or IsaBankSource.Zero;
+
+                if (!declaredBank && (codes.AddressBits != 16 || codes.PcWrapBits != 16))
+                {
+                    return false;
+                }
             }
             else if (OperandForm.IsPostbyte(field))
             {
                 if (!form.HasPostbyte || codes.Postbytes is null) { return false; }
+            }
+            else if (assembling && field is OperandFieldKind.Long or OperandFieldKind.Signature)
+            {
+                continue;
             }
             else if (field is not (OperandFieldKind.Byte
                 or OperandFieldKind.Word
@@ -1171,7 +1346,12 @@ internal static partial class AssemblyCompiler
 
     private static void RequireNativeForm(InstructionSet codes, OperandForm form, int line)
     {
-        if (!SupportsNativeForm(codes, form))
+        if (form.StateWidth != IsaStateWidth.Fixed)
+        {
+            throw new AssemblyError(line, "The operand width depends on the M/X CPU mode, which the assembler cannot determine.");
+        }
+
+        if (!SupportsNativeForm(codes, form, assembling: true))
         {
             throw new AssemblyError(line, $"Form '{form.Name}' cannot be assembled in instruction set '{codes.Name}'; use .byte to preserve its bytes.");
         }
@@ -1182,7 +1362,7 @@ internal static partial class AssemblyCompiler
     private const int RestartMask = 0x38;
 
     /// <summary>
-    ///  Classifies operand syntax once, since only the zero-page or absolute width can change between passes.
+    ///  Classifies operand syntax once, before choosing an address width during layout.
     /// </summary>
     /// <param name="codes">The CPU's instruction set.</param>
     /// <param name="matcher">The instruction set's operand forms.</param>
@@ -1215,10 +1395,18 @@ internal static partial class AssemblyCompiler
             statement.EncodingOperand = statement.EncodingOperand[zeroPrefix..];
         }
 
+        bool banked = IsBanked(codes);
+        if (banked && AssemblySyntax.LongPrefixLength(statement.EncodingOperand.Span) is int longPrefix and > 0)
+        {
+            statement.ForcesLong = true;
+            statement.EncodingOperand = statement.EncodingOperand[longPrefix..];
+        }
+
         ReadOnlySpan<char> span = statement.EncodingOperand.Span;
         if (codes.Description.AngleWidths
             && !statement.ForcesAbsolute
             && !statement.ForcesZeroPage
+            && !statement.ForcesLong
             && !span.IsEmpty
             && span[0] is '<' or '>'
             && codes.Postbytes?.HasSyntax(OperandFieldKind.IndexedPostbyte, span) != true)
@@ -1235,8 +1423,100 @@ internal static partial class AssemblyCompiler
             statement.EncodingOperand = statement.EncodingOperand[1..].TrimStart();
         }
 
-        statement.Form = matcher.Classify(codes, statement.Mnemonic, statement.EncodingOperand.Span, out ushort narrow);
+        statement.Form = matcher.Classify(
+            codes,
+            statement.Mnemonic,
+            statement.EncodingOperand.Span,
+            out ushort narrow,
+            forceAddress: banked && (statement.ForcesAbsolute || statement.ForcesZeroPage || statement.ForcesLong));
+
         statement.HasNarrowForm = narrow != OperandFormMatcher.NoForm;
+    }
+
+    /// <summary>
+    ///  Finds expression ranges in the compact operand using the assembler's form and codec selection.
+    /// </summary>
+    /// <param name="codes">The selected instruction set.</param>
+    /// <param name="mnemonic">The instruction's mnemonic ID.</param>
+    /// <param name="compact">The compact operand, including any width prefix.</param>
+    /// <param name="forcesAbsolute">Whether the mnemonic has a forced-absolute suffix.</param>
+    /// <param name="ranges">Receives the expression ranges in the compact operand.</param>
+    /// <param name="prefixLength">Receives the length of any width prefix.</param>
+    /// <returns>The number of ranges, or -1 if the operand is not yet a match.</returns>
+    internal static int OperandExpressionRanges(
+        InstructionSet codes,
+        int mnemonic,
+        ReadOnlyMemory<char> compact,
+        bool forcesAbsolute,
+        Span<Range> ranges,
+        out int prefixLength)
+    {
+        OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
+        LayoutStatement statement = new()
+        {
+            Mnemonic = mnemonic,
+            EncodingOperand = compact,
+            ForcesAbsolute = forcesAbsolute
+        };
+
+        ClassifyOperand(codes, matcher, ref statement);
+        ReadOnlyMemory<char> operand = statement.EncodingOperand;
+        prefixLength = compact.Length - operand.Length;
+        int formId = statement.Form;
+        if (!codes.TryGet(mnemonic, formId, out int encoding))
+        {
+            if (!statement.HasNarrowForm) { return -1; }
+            formId = codes.Forms[formId].Narrow;
+            if (!codes.TryGet(mnemonic, formId, out encoding)) { return -1; }
+        }
+
+        OperandForm form = codes.Forms[formId];
+        if (form.FieldCount == 0) { return 0; }
+        if (form.HasPostbyte && codes.Postbytes is { } postbytes)
+        {
+            bool matched = postbytes.TryParse(form.Field(0), operand, out PostbyteOperand parsed, out _)
+                && TryExpressionRange(operand.Span, parsed.Expression.Span, prefixLength, out ranges[0]);
+
+            return !matched ? -1 : parsed.Expression.IsEmpty ? 0 : 1;
+        }
+
+        int count = matcher.ExpressionRanges(operand.Span, form.Id, ranges);
+        for (int field = 0; field < count; field++)
+        {
+            ReadOnlyMemory<char> expression = operand[ranges[field]];
+            if (codes.HasOpcodePatterns && form.Field(field) == OperandFieldKind.Extended)
+            {
+                if (!Codec(codes).TryParse(
+                    codes.ExtendedFieldClass(encoding, field), expression, out ExtensionOperand parsed, out _))
+                {
+                    return -1;
+                }
+
+                expression = parsed.Expression;
+            }
+
+            if (!TryExpressionRange(operand.Span, expression.Span, prefixLength, out ranges[field])) { return -1; }
+        }
+
+        return count;
+    }
+
+    private static bool TryExpressionRange(
+        ReadOnlySpan<char> operand,
+        ReadOnlySpan<char> expression,
+        int prefix,
+        out Range range)
+    {
+        range = default;
+        if (expression.IsEmpty) { return true; }
+        if (!operand.Overlaps(expression, out int start) || start < 0 || expression.Length > operand.Length - start)
+        {
+            return false;
+        }
+
+        start += prefix;
+        range = start..(start + expression.Length);
+        return true;
     }
 
     /// <summary>
@@ -1291,7 +1571,7 @@ internal static partial class AssemblyCompiler
         {
             OperandForm narrowForm = codes.Forms[narrow];
             if (!TryValue(expression, symbols, address, statement.Line, out long value, out bool contextual)
-                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm, value), in statement) != form)
+                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm.Size, value), in statement) != form)
             {
                 return false;
             }
@@ -1299,7 +1579,7 @@ internal static partial class AssemblyCompiler
             if (!contextual) { return true; }
             bool known = TryValue(expression, firstPassSymbols, address, statement.Line, out long firstValue);
             needsNarrowPrefix = SelectAddressForm(
-                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm, firstValue), in statement) != form;
+                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm.Size, firstValue), in statement) != form;
 
             return !needsNarrowPrefix;
         }
@@ -1417,7 +1697,36 @@ internal static partial class AssemblyCompiler
     {
         int mnemonic = statement.Mnemonic;
         int line = statement.Line;
+        int form = IsBanked(codes)
+            ? SelectBankedForm(codes, matcher, ref statement, symbols, address, allowShrink)
+            : SelectFlatForm(codes, matcher, ref statement, symbols, address, allowShrink);
+
+        if (!codes.TryGet(mnemonic, form, out int encoding))
+        {
+            string operation = project.Statements[line].Operation.ToUpperInvariant();
+            throw new AssemblyError(
+                line,
+                $"Unknown instruction or unsupported addressing mode: {operation} {statement.EncodingOperand}.");
+        }
+
+        return codes.Exclusion(mnemonic) is { } reason
+            ? throw new AssemblyError(
+                line,
+                string.Format(CultureInfo.InvariantCulture, reason, project.Statements[line].Operation))
+            : encoding;
+    }
+
+    private static int SelectFlatForm(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        ref LayoutStatement statement,
+        AssemblySymbols symbols,
+        int address,
+        bool allowShrink)
+    {
         int form = statement.Form;
+        int mnemonic = statement.Mnemonic;
+        int line = statement.Line;
         bool narrowForm = statement.HasNarrowForm || (form != OperandFormMatcher.NoForm && codes.Forms[form].IsNarrow);
         if (statement.ForcesZeroPage && (statement.ForcesAbsolute || !narrowForm))
         {
@@ -1439,31 +1748,19 @@ internal static partial class AssemblyCompiler
             bool known = TryLayoutValue(ref statement, expression, symbols, address, out long value);
             if (statement.SourceOrder && statement.Encoding is { } fixedEncoding)
             {
-                return fixedEncoding;
+                return codes.Encodings[fixedEncoding].Form;
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
-            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow], value);
+            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow].Size, value);
             form = SelectAddressForm(codes, mnemonic, form, narrow, small, in statement);
         }
 
-        if (!codes.TryGet(mnemonic, form, out int encoding))
-        {
-            string operation = project.Statements[line].Operation.ToUpperInvariant();
-            throw new AssemblyError(
-                line,
-                $"Unknown instruction or unsupported addressing mode: {operation} {statement.EncodingOperand}.");
-        }
-
-        return codes.Exclusion(mnemonic) is { } reason
-            ? throw new AssemblyError(
-                line,
-                string.Format(CultureInfo.InvariantCulture, reason, project.Statements[line].Operation))
-            : encoding;
+        return form;
     }
 
-    private static bool FitsNarrowOperand(OperandForm form, long value) =>
-        value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
+    private static bool FitsNarrowOperand(int byteCount, long value) =>
+        value >= 0 && value <= (1L << (byteCount * InstructionEncoding.BitsPerByte)) - 1;
 
     private static int SelectAddressForm(
         InstructionSet codes,
@@ -1479,34 +1776,36 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Encodes a branch displacement with 16-bit program-counter wrapping and signed 8-bit range checks.
+    ///  Computes the signed displacement in the current PC window, after checking any PBR qualification.
     /// </summary>
     /// <param name="target">The resolved absolute target address.</param>
-    /// <param name="next">The address immediately after the complete branch instruction.</param>
-    /// <param name="line">The input-model statement index for diagnostics.</param>
-    /// <returns>The two's-complement displacement byte.</returns>
-    private static byte Relative(long target, int next, int line)
+    /// <param name="fields">The address after the instruction, address geometry and diagnostic position.</param>
+    /// <returns>The signed displacement in the PC window.</returns>
+    private static long RelativeDisplacement(long target, in FieldContext fields)
     {
-        Word(target, line);
-        // Normalize modulo 64 KiB before checking range, including branches across $FFFF/$0000.
-        int displacement = (int)((target - (next & ushort.MaxValue) + InstructionEncoding.AddressSpaceSize) & ushort.MaxValue);
-        if (displacement > short.MaxValue) { displacement -= InstructionEncoding.AddressSpaceSize; }
-        return displacement is < sbyte.MinValue or > sbyte.MaxValue
-            ? throw new AssemblyError(line, "Branch target is outside the signed 8-bit range.")
-            : (byte)displacement;
+        if (!IsBanked(fields.Codes)) { Word(target, fields.Line); }
+        else if (target < 0 || (ulong)target > fields.Codes.AddressMask)
+        {
+            throw new AssemblyError(fields.Line, "Relative target is outside the CPU address range.");
+        }
+
+        uint mask = PcMask(fields.Codes);
+        long displacement = (target - fields.Next) & mask;
+        return displacement > mask / 2 ? displacement - ((long)mask + 1) : displacement;
     }
 
     /// <summary>
-    ///  Encodes a long branch displacement, which reaches the whole 16-bit address space by wrapping.
+    ///  Encodes a signed 16-bit branch displacement with program-counter wrapping.
     /// </summary>
     /// <param name="target">The resolved absolute target address.</param>
-    /// <param name="next">The address immediately after the complete branch instruction.</param>
-    /// <param name="line">The input-model statement index for diagnostics.</param>
+    /// <param name="fields">The address after the instruction, address geometry and diagnostic position.</param>
     /// <returns>The displacement as an unsigned word.</returns>
-    private static int Relative16(long target, int next, int line)
+    private static int Relative16(long target, in FieldContext fields)
     {
-        Word(target, line);
-        return (int)((target - (next & ushort.MaxValue)) & ushort.MaxValue);
+        long displacement = RelativeDisplacement(target, in fields);
+        return displacement is >= short.MinValue and <= short.MaxValue
+            ? unchecked((ushort)displacement)
+            : throw new AssemblyError(fields.Line, "Branch target is outside the signed 16-bit range.");
     }
 
     /// <summary>
@@ -1610,7 +1909,19 @@ internal static partial class AssemblyCompiler
     /// <param name="line">The input-model statement index for diagnostics.</param>
     /// <returns>The resolved integer value.</returns>
     private static long Value(ReadOnlyMemory<char> text, AssemblySymbols symbols, int address, int line) =>
-        TryValue(text, symbols, address, line, out long value) ? value : throw new AssemblyError(line, $"Unresolved expression '{text}'.");
+        Value(text, symbols, address, line, out _);
+
+    private static long Value(
+        ReadOnlyMemory<char> text,
+        AssemblySymbols symbols,
+        int address,
+        int line,
+        out ExpressionAddressKind kind)
+    {
+        return TryValue(text, symbols, address, line, out long value, out _, out kind)
+            ? value
+            : throw new AssemblyError(line, $"Unresolved expression '{text}'.");
+    }
 
     /// <summary>
     ///  Evaluates without rejecting forward references and translates checked overflow to an addressed error.
@@ -1633,7 +1944,6 @@ internal static partial class AssemblyCompiler
     /// <param name="line">The input-model statement index for diagnostics.</param>
     /// <param name="value">The result, meaningful only when all referenced symbols resolved.</param>
     /// <param name="contextual">Whether the expression read a symbol or the location counter.</param>
-    /// <param name="recording">Receives the postfix steps of the evaluation, when supplied.</param>
     /// <returns>Whether the value is known in this pass.</returns>
     private static bool TryValue(
         ReadOnlyMemory<char> text,
@@ -1641,13 +1951,25 @@ internal static partial class AssemblyCompiler
         int address,
         int line,
         out long value,
+        out bool contextual)
+    {
+        return TryValue(text, symbols, address, line, out value, out contextual, out _);
+    }
+
+    private static bool TryValue(
+        ReadOnlyMemory<char> text,
+        AssemblySymbols symbols,
+        int address,
+        int line,
+        out long value,
         out bool contextual,
+        out ExpressionAddressKind kind,
         ExpressionPrograms? recording = null)
     {
         try
         {
             ExpressionEvaluator evaluator = new(text, symbols, address, line, recording);
-            bool known = evaluator.TryEvaluate(out value);
+            bool known = evaluator.TryEvaluate(out value, out kind);
             contextual = evaluator.IsContextual;
             return known;
         }
@@ -1680,20 +2002,32 @@ internal static partial class AssemblyCompiler
         int address,
         out long value)
     {
+        return TryLayoutValue(ref statement, text, symbols, address, out value, out _);
+    }
+
+    private static bool TryLayoutValue(
+        ref LayoutStatement statement,
+        ReadOnlyMemory<char> text,
+        AssemblySymbols symbols,
+        int address,
+        out long value,
+        out ExpressionAddressKind kind)
+    {
         if (statement.LiteralValue is { } literal)
         {
             value = literal;
+            kind = statement.LiteralIsQualified ? ExpressionAddressKind.Qualified : ExpressionAddressKind.Scalar;
             return true;
         }
 
         if (statement.ProgramLength != 0)
         {
-            return TryRecordedValue(in statement, symbols, address, out value);
+            return TryRecordedValue(in statement, symbols, address, out value, out kind);
         }
 
         ExpressionPrograms programs = symbols.Programs;
         int start = programs.Count;
-        bool known = TryValue(text, symbols, address, statement.Line, out value, out bool contextual, programs);
+        bool known = TryValue(text, symbols, address, statement.Line, out value, out bool contextual, out kind, programs);
         if (contextual)
         {
             statement.ProgramStart = start;
@@ -1703,6 +2037,7 @@ internal static partial class AssemblyCompiler
         {
             programs.Truncate(start);
             statement.LiteralValue = value;
+            statement.LiteralIsQualified = kind == ExpressionAddressKind.Qualified;
         }
 
         return known;
@@ -1715,8 +2050,14 @@ internal static partial class AssemblyCompiler
     /// <param name="symbols">The currently available symbol values and recorded programs.</param>
     /// <param name="address">The value of the location counter.</param>
     /// <param name="value">The result, meaningful only when all referenced symbols resolved.</param>
+    /// <param name="kind">The result's address provenance.</param>
     /// <returns>Whether the value is known in this pass.</returns>
-    private static bool TryRecordedValue(in LayoutStatement statement, AssemblySymbols symbols, int address, out long value)
+    private static bool TryRecordedValue(
+        in LayoutStatement statement,
+        AssemblySymbols symbols,
+        int address,
+        out long value,
+        out ExpressionAddressKind kind)
     {
         try
         {
@@ -1726,7 +2067,8 @@ internal static partial class AssemblyCompiler
                 symbols,
                 address,
                 statement.Line,
-                out value);
+                out value,
+                out kind);
         }
         catch (OverflowException)
         {
@@ -1743,12 +2085,29 @@ internal static partial class AssemblyCompiler
     /// <returns>The resolved integer value.</returns>
     private static long EmittedLayoutValue(in LayoutStatement statement, ReadOnlyMemory<char> text, AssemblySymbols symbols)
     {
-        // A layout expression is either a cached literal or a recording, never both.
-        return statement.ProgramLength != 0
-            ? TryRecordedValue(in statement, symbols, statement.Address, out long value)
+        return EmittedLayoutValue(in statement, text, symbols, out _);
+    }
+
+    private static long EmittedLayoutValue(
+        in LayoutStatement statement,
+        ReadOnlyMemory<char> text,
+        AssemblySymbols symbols,
+        out ExpressionAddressKind kind)
+    {
+        if (statement.ProgramLength != 0)
+        {
+            return TryRecordedValue(in statement, symbols, statement.Address, out long value, out kind)
                 ? value
-                : throw new AssemblyError(statement.Line, $"Unresolved expression '{text}'.")
-            : statement.LiteralValue ?? Value(text, symbols, statement.Address, statement.Line);
+                : throw new AssemblyError(statement.Line, $"Unresolved expression '{text}'.");
+        }
+
+        if (statement.LiteralValue is { } literal)
+        {
+            kind = statement.LiteralIsQualified ? ExpressionAddressKind.Qualified : ExpressionAddressKind.Scalar;
+            return literal;
+        }
+
+        return Value(text, symbols, statement.Address, statement.Line, out kind);
     }
 
     /// <summary>
@@ -1806,8 +2165,14 @@ internal static partial class AssemblyCompiler
     /// <param name="symbols">Values known so far in this layout pass.</param>
     /// <param name="address">The location counter before the section starts.</param>
     /// <param name="addressSpace">The number of bytes the assembly's widest CPU addresses.</param>
+    /// <param name="maximumBankSize">The largest program bank available to the source, or zero for linear CPUs.</param>
     /// <returns>The validated section.</returns>
-    private static LayoutSection SectionOperands(in LayoutStatement statement, AssemblySymbols symbols, int address, int addressSpace)
+    private static LayoutSection SectionOperands(
+        in LayoutStatement statement,
+        AssemblySymbols symbols,
+        int address,
+        int addressSpace,
+        int maximumBankSize)
     {
         int line = statement.Line;
         AssemblyOperands operands = new(statement.EncodingOperand, line);
@@ -1823,7 +2188,7 @@ internal static partial class AssemblyCompiler
 
         long start = Value(origin, symbols, address, line);
         long length = Value(size, symbols, address, line);
-        return start < 0 || start >= addressSpace || length <= 0 || length > addressSpace - start
+        return start < 0 || start >= addressSpace || length <= 0 || length > Math.Max(maximumBankSize, addressSpace - start)
             ? throw new AssemblyError(line, $".section must fit within the {AddressSpaceText(addressSpace)} address space.")
             : new(name.ToString(), (int)start, (int)length, line)
             {

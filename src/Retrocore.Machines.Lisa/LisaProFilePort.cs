@@ -91,7 +91,7 @@ public sealed class LisaProFilePort
         const string Controller = "Lisa parallel port";
         const bool TagsFirst = true;
         long rate = ticksPerSecond;
-        Drive = new("profile", "ProFile", Controller, clock, activityTime, TagsFirst, s_formats, s_formats, rate);
+        Drive = new("profile", "ProFile", Controller, clock, activityTime, TagsFirst, s_formats, s_formats, rate, ProFileDrive.LisaBlanks);
         Update();
     }
 

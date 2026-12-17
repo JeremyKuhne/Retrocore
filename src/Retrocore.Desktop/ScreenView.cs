@@ -100,6 +100,11 @@ internal sealed class ScreenView : Control
     internal bool Sharp { get; set; } = true;
 
     /// <summary>
+    ///  Gets the minimum viewport for the current picture in Sharp mode, in logical pixels.
+    /// </summary>
+    internal Size SharpMinimum => Sharp && _bitmap is { } bitmap ? SharpUnit(bitmap.PixelSize) : default;
+
+    /// <summary>
     ///  Gets or sets the space the sharp picture is sized for, which the window sets from its own size so the picture
     ///  changes with the window and not with the chrome's zoom; null to size it for the control.
     /// </summary>
@@ -239,27 +244,31 @@ internal sealed class ScreenView : Control
     // The Apple II's 560 by 192 dots fill a 280 by 192 shape, and the TRS-80's fill 4 by 3.
     private Rect PictureRect(WriteableBitmap bitmap)
     {
-        double width = bitmap.PixelSize.Width;
-        double aspect = Aspect(_host.KeyMapName, bitmap.PixelSize.Height);
-        double height = width / aspect;
-        Size area = Sharp ? SizingArea ?? Bounds.Size : Bounds.Size;
-        Size size;
-        double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        (double across, double down) = SharpBase(_host.KeyMapName, width, bitmap.PixelSize.Height);
-        double times = Math.Floor(Math.Min(area.Width * device / across, area.Height * device / down));
-        if (Sharp && times >= 1)
-        {
-            // Whole device pixels for every dot and every line: the machine's sharp size at 1x, times the largest whole
-            // number that fits. Too small a window for even 1x fits the picture instead, as the display panel does.
-            size = new(across * times / device, down * times / device);
-        }
-        else
-        {
-            double scale = Math.Min(area.Width / width, area.Height / height);
-            size = new(width * scale, height * scale);
-        }
-
+        Size size = Sharp ? SharpSize(bitmap.PixelSize) : FitSize(bitmap.PixelSize);
         return new Rect(new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2), size);
+    }
+
+    private Size FitSize(PixelSize pixels)
+    {
+        double width = pixels.Width;
+        double height = width / Aspect(_host.KeyMapName, pixels.Height);
+        double scale = Math.Min(Bounds.Width / width, Bounds.Height / height);
+        return new Size(width * scale, height * scale);
+    }
+
+    private Size SharpSize(PixelSize pixels)
+    {
+        Size area = SizingArea ?? Bounds.Size;
+        Size unit = SharpUnit(pixels);
+        double times = Math.Max(1, Math.Floor(Math.Min(area.Width / unit.Width, area.Height / unit.Height)));
+        return new Size(unit.Width * times, unit.Height * times);
+    }
+
+    private Size SharpUnit(PixelSize pixels)
+    {
+        double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        (double across, double down) = SharpBase(_host.KeyMapName, pixels.Width, pixels.Height);
+        return new Size(across / device, down / device);
     }
 
     // Each machine's picture at 1x in Sharp, in device pixels, as the display panel's sharpBase has them: each dot a

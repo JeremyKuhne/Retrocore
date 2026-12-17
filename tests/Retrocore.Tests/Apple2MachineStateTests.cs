@@ -386,7 +386,7 @@ public sealed class Apple2MachineStateTests
         {
             (Apple2Machine machine, Apple2DebugTarget target) = Active(mockingboard: false);
             target.FastDisk = fastDisk;
-            IDebugTarget debug = target;
+            Apple2DebugTarget debug = target;
             const ulong Booted = 4_000_000;
             if (fastDisk)
             {

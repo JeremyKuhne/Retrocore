@@ -225,10 +225,10 @@ internal sealed partial class Trs80DebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
+    public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");
         switch (device, action)
@@ -239,7 +239,7 @@ internal sealed partial class Trs80DebugTarget
             case (Trs80CassetteDrive cassette, "record"):
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 CassetteImage blank = new();
-                string full = TapeMedia.Record(path, blank, new CassetteCodec());
+                string full = TapeMedia.Record(path, blank, new CassetteCodec(), args.Bool("new") == true);
                 cassette.Eject();
                 cassette.Record(blank, full);
                 break;

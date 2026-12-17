@@ -14,6 +14,7 @@ internal static partial class LanguageHost
     {
         server.OnRequest("retrocore/machine/describe", parameters => OffMachine.Describe(parameters ?? []));
         server.OnRequest("retrocore/machine/change", parameters => OffMachine.Change(parameters ?? []));
+        server.OnRequest("retrocore/machine/blankKept", parameters => OffMachine.BlankKept(parameters ?? []));
         server.OnRequest("retrocore/machine/history", parameters => OffMachine.History(parameters ?? []));
 
         // The machine files: the data folders', the workspace's and the recent quick starts, with the ones starred.
@@ -31,7 +32,7 @@ internal static partial class LanguageHost
         // A machine's unsaved media copied beside its file, as its debug session ends.
         server.OnRequest("retrocore/machines/mirror", parameters => UnsavedMirror.Request(parameters ?? []));
 
-        // The roaming settings the extension keeps in step with VS Code's own.
+        // The roaming settings, which own the media history's settings; the extension's Drives view writes them here.
         string settings = RetrocorePlaces.Current.Settings;
         server.OnRequest("retrocore/settings/get", (JsonObject? _) => (JsonNode?)SharedSettings.Describe(settings));
         server.OnRequest("retrocore/settings/set", parameters => SharedSettings.Set(settings, parameters ?? []));

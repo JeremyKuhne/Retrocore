@@ -2,18 +2,21 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Media.Commodore;
+using System.Collections.Concurrent;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The VIC-20 on its own ROMs, which need the dumps: MAME's <c>vic20</c> and <c>vic20p</c> sets, unzipped, in
-///  <c>RETROCORE_VIC20_ROMS</c> (a folder holding them) or <c>%USERPROFILE%\Retrocore\vic20-roms\extract</c>.
+///  The VIC-20 on its own ROMs: MAME's <c>vic20</c> and <c>vic20p</c> sets, unzipped, in <c>RETROCORE_VIC20_ROMS</c>
+///  (a folder holding them) or <c>%USERPROFILE%\Retrocore\vic20-roms\extract</c>, else the SDK's byte-identical
+///  build.
 /// </summary>
 [TestClass]
 public class Vic20MachineTests
@@ -33,7 +36,7 @@ public class Vic20MachineTests
         Path.Join(RomRoot, standard == VicVideoStandard.Ntsc ? "vic20" : "vic20p");
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's byte-identical build.
     /// </summary>
     /// <param name="standard">The video standard.</param>
     /// <param name="expansion">The expansion RAM.</param>
@@ -44,15 +47,24 @@ public class Vic20MachineTests
         Vic20Expansion expansion = Vic20Expansion.None,
         Vic20Cartridge? cartridge = null)
     {
+        return new(Roms(standard), standard, expansion, cartridge);
+    }
+
+    /// <summary>
+    ///  Gets a standard's ROMs: MAME's set, or the SDK's byte-identical build of the chips without it.
+    /// </summary>
+    /// <param name="standard">The video standard.</param>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static Vic20Roms Roms(VicVideoStandard standard)
+    {
         string directory = RomDirectory(standard);
         string[] chips = ["901486-01.ue11", Vic20Roms.KernalFile(standard), "901460-03.ud7"];
-        if (!chips.All(file => File.Exists(Path.Join(directory, file))))
-        {
-            Assert.Inconclusive("Set RETROCORE_VIC20_ROMS to a folder with MAME's vic20 and vic20p sets unzipped.");
-        }
-
-        return new(Vic20Roms.LoadFromDirectory(directory, standard), standard, expansion, cartridge);
+        return chips.All(file => File.Exists(Path.Join(directory, file)))
+            ? Vic20Roms.LoadFromDirectory(directory, standard)
+            : s_sdkRoms.GetOrAdd(standard, static video => Vic20SdkModules.BuildRoms(video));
     }
+
+    private static readonly ConcurrentDictionary<VicVideoStandard, Vic20Roms> s_sdkRoms = new();
 
     /// <summary>
     ///  Runs until the screen shows <c>READY.</c>, for up to ten emulated seconds.

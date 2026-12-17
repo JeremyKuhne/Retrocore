@@ -40,6 +40,8 @@ errors, or worse, sources that assemble to the wrong bytes. Read these rules bef
     absolute and `z:` forces zero page.
 12. **`.cpu Name` picks the instruction set**: `Mos6502` (undocumented opcodes included), `Wdc65C02`,
     `Rockwell65C02`, `65SC02`, `Z80`, or `I8080` and `I8085` (Intel's mnemonics: `MOV A,M`, `LXI H,Table`).
+    The [W65C816](../../../docs/NativeAssembly.md#w65c816-fixed-width-tooling) is tooling-only and does not infer
+    M/X immediate widths.
 
 ## Writing a source
 

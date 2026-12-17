@@ -29,12 +29,12 @@ internal ref struct ExpressionEvaluator
     private const int BinaryRadix = 2;
     private const int DecimalRadix = 10;
     private const int HexadecimalRadix = 16;
-    private const int IntegerBitCount = sizeof(long) * InstructionEncoding.BitsPerByte;
 
     private readonly ReadOnlyMemory<char> _text;
     private readonly AssemblySymbols _symbols;
     private readonly int _address;
     private readonly int _line;
+    private readonly int _bankDigits;
     private int _position;
     private int _tokenStart;
     private int _tokenLength;
@@ -62,6 +62,7 @@ internal ref struct ExpressionEvaluator
         _address = address;
         _line = line;
         _recording = recording;
+        _bankDigits = symbols.BankPcWidth is int pcWidth ? (pcWidth + 3) / 4 + 1 : 0;
         _position = 0;
         _tokenStart = 0;
         _tokenLength = 0;
@@ -98,10 +99,15 @@ internal ref struct ExpressionEvaluator
     /// <exception cref="OverflowException">
     ///  Checked arithmetic overflowed; the compiler converts this to an assembly diagnostic.
     /// </exception>
-    internal bool TryEvaluate(out long value)
+    internal bool TryEvaluate(out long value) => TryEvaluate(out value, out _);
+
+    /// <inheritdoc cref="TryEvaluate(out long)"/>
+    /// <param name="addressKind">The address kind if fully resolved.</param>
+    internal bool TryEvaluate(out long value, out ExpressionAddressKind addressKind)
     {
         bool known = true;
-        value = Parse(minimum: 0, ref known);
+        value = Parse(minimum: 0, ref known, out addressKind);
+        if (!known) { addressKind = default; }
         return _tokenLength != 0 ? throw new AssemblyError(_line, "Unexpected expression suffix.") : known;
     }
 
@@ -110,6 +116,7 @@ internal ref struct ExpressionEvaluator
     /// </summary>
     /// <param name="minimum">The minimum accepted precedence; zero admits every binary operator.</param>
     /// <param name="known">The shared resolution flag, which stays false once any symbol is unresolved.</param>
+    /// <param name="addressKind">The provenance of the accumulated value.</param>
     /// <returns>The accumulated value, meaningful only while <paramref name="known"/> remains true.</returns>
     /// <remarks>
     ///  <para>
@@ -117,9 +124,9 @@ internal ref struct ExpressionEvaluator
     ///   operators. A closing parenthesis has no binary precedence and is left for its enclosing group.
     ///  </para>
     /// </remarks>
-    private long Parse(int minimum, ref bool known)
+    private long Parse(int minimum, ref bool known, out ExpressionAddressKind addressKind)
     {
-        long left = Primary(ref known);
+        long left = Primary(ref known, out addressKind);
         while (_tokenLength != 0 && Precedence(Current) >= minimum)
         {
             ReadOnlySpan<char> operation = Current;
@@ -127,7 +134,7 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
-            long right = Parse(Precedence(operation) + 1, ref known);
+            long right = Parse(Precedence(operation) + 1, ref known, out ExpressionAddressKind rightKind);
             _recording?.Add(new(kind));
             if (!known)
             {
@@ -136,31 +143,9 @@ internal ref struct ExpressionEvaluator
                 continue;
             }
 
-            left = kind switch
-            {
-                ExpressionOperationKind.Add => checked(left + right),
-                ExpressionOperationKind.Subtract => checked(left - right),
-                ExpressionOperationKind.Multiply => checked(left * right),
-                ExpressionOperationKind.Divide => right == 0 ? throw new AssemblyError(_line, "Division by zero.") : checked(left / right),
-                ExpressionOperationKind.Modulo => right == 0 ? throw new AssemblyError(_line, "Division by zero.") : checked(left % right),
-                ExpressionOperationKind.ShiftLeft => right is < 0 or >= IntegerBitCount
-                    ? throw new AssemblyError(_line, "Invalid shift count.") : left << (int)right,
-                ExpressionOperationKind.ShiftRight => right is < 0 or >= IntegerBitCount
-                    ? throw new AssemblyError(_line, "Invalid shift count.") : left >> (int)right,
-                ExpressionOperationKind.And => left & right,
-                ExpressionOperationKind.Or => left | right,
-                ExpressionOperationKind.Xor => left ^ right,
-                ExpressionOperationKind.Equal => left == right ? 1 : 0,
-                ExpressionOperationKind.NotEqual => left != right ? 1 : 0,
-                ExpressionOperationKind.Less => left < right ? 1 : 0,
-                ExpressionOperationKind.Greater => left > right ? 1 : 0,
-                ExpressionOperationKind.LessOrEqual => left <= right ? 1 : 0,
-                ExpressionOperationKind.GreaterOrEqual => left >= right ? 1 : 0,
-                ExpressionOperationKind.LogicalAnd => left != 0 && right != 0 ? 1 : 0,
-                ExpressionOperationKind.LogicalOr => left != 0 || right != 0 ? 1 : 0,
-                ExpressionOperationKind.LogicalXor => (left != 0) != (right != 0) ? 1 : 0,
-                _ => throw new AssemblyError(_line, "Unsupported expression operator.")
-            };
+            left = _bankDigits != 0
+                ? ExpressionPrograms.BankedBinary(kind, left, right, _line, ref addressKind, rightKind)
+                : ExpressionPrograms.Binary(kind, left, right, _line);
         }
 
         return left;
@@ -170,6 +155,7 @@ internal ref struct ExpressionEvaluator
     ///  Parses an operand, parenthesized expression or prefix operator before binary operators are considered.
     /// </summary>
     /// <param name="known">The shared resolution flag; a missing symbol sets it to false.</param>
+    /// <param name="addressKind">The operand's provenance.</param>
     /// <returns>The operand value, meaningful only while <paramref name="known"/> remains true.</returns>
     /// <remarks>
     ///  <para>
@@ -178,7 +164,7 @@ internal ref struct ExpressionEvaluator
     ///   A <c>*</c> in operand position is the location counter rather than multiplication.
     ///  </para>
     /// </remarks>
-    private long Primary(ref bool known)
+    private long Primary(ref bool known, out ExpressionAddressKind addressKind)
     {
         if (_tokenLength == 0) { throw new AssemblyError(_line, "Missing expression operand."); }
 
@@ -186,9 +172,10 @@ internal ref struct ExpressionEvaluator
         ReadOnlyMemory<char> memory = _text.Slice(_tokenStart, _tokenLength);
         ReadOnlySpan<char> token = memory.Span;
         Advance();
+        addressKind = default;
         if (token is "(")
         {
-            long value = Parse(minimum: 0, ref known);
+            long value = Parse(minimum: 0, ref known, out addressKind);
             if (Current is not ")") { throw new AssemblyError(_line, "Missing closing parenthesis."); }
             Advance();
             return value;
@@ -198,18 +185,16 @@ internal ref struct ExpressionEvaluator
             || (token[0] == '.' && token.Equals(".not", StringComparison.OrdinalIgnoreCase)))
         {
             // Here < and > select bytes; between operands Parse treats them as comparisons.
-            long value = Primary(ref known);
-            if (token is "+") { return value; }
+            long value = Primary(ref known, out ExpressionAddressKind operandKind);
+            if (token is "+")
+            {
+                addressKind = operandKind;
+                return value;
+            }
+
             ExpressionOperationKind operation = UnaryOperation(token);
             _recording?.Add(new(operation));
-            return operation switch
-            {
-                ExpressionOperationKind.Negate => checked(-value),
-                ExpressionOperationKind.Complement => ~value,
-                ExpressionOperationKind.LowByte => value & byte.MaxValue,
-                ExpressionOperationKind.LogicalNot => value == 0 ? 1 : 0,
-                _ => (value >> InstructionEncoding.BitsPerByte) & byte.MaxValue
-            };
+            return ExpressionPrograms.Unary(operation, value);
         }
 
         if (token[0] == '.' && (token.Equals(".lobyte", StringComparison.OrdinalIgnoreCase)
@@ -221,25 +206,21 @@ internal ref struct ExpressionEvaluator
                 throw new AssemblyError(_line, "Byte extraction functions require parentheses.");
             }
 
-            long value = Primary(ref known);
+            long value = Primary(ref known, out _);
             ExpressionOperationKind operation = token.Equals(".lobyte", StringComparison.OrdinalIgnoreCase)
                 ? ExpressionOperationKind.LowByte
                 : token.Equals(".hibyte", StringComparison.OrdinalIgnoreCase)
                     ? ExpressionOperationKind.HighByte : ExpressionOperationKind.BankByte;
 
             _recording?.Add(new(operation));
-            int shift = operation == ExpressionOperationKind.LowByte
-                ? 0
-                : operation == ExpressionOperationKind.HighByte
-                    ? InstructionEncoding.BitsPerByte : 2 * InstructionEncoding.BitsPerByte;
-
-            return (value >> shift) & byte.MaxValue;
+            return ExpressionPrograms.Unary(operation, value);
         }
 
         if (token is "*")
         {
             _contextual = true;
             _readsAddress = true;
+            addressKind = _symbols.LocationKind;
             _recording?.Add(new(ExpressionOperationKind.Address));
             return _address;
         }
@@ -247,13 +228,16 @@ internal ref struct ExpressionEvaluator
         if (token[0] == '\'') { return Literal(token[1]); }
         if (token[0] is '$' or '%')
         {
-            return Literal(Integer(token[1..], token[0] == '$' ? HexadecimalRadix : BinaryRadix));
+            bool hex = token[0] == '$';
+            addressKind = HexKind(hex, token.Length - 1);
+            return Literal(Integer(token[1..], hex ? HexadecimalRadix : BinaryRadix), addressKind);
         }
 
         if (char.IsAsciiDigit(token[0]))
         {
-            return Literal(token.Length > 2 && token[0] == '0' && token[1] is 'x' or 'X'
-                ? Integer(token[2..], HexadecimalRadix) : Integer(token, DecimalRadix));
+            bool hex = token.Length > 2 && token[0] == '0' && token[1] is 'x' or 'X';
+            addressKind = HexKind(hex, token.Length - 2);
+            return Literal(hex ? Integer(token[2..], HexadecimalRadix) : Integer(token, DecimalRadix), addressKind);
         }
 
         if (!AssemblySyntax.IsIdentifierStart(token[0]) && !(token.Length > 2 && token[0] == ':' && token[1] == ':'))
@@ -276,7 +260,11 @@ internal ref struct ExpressionEvaluator
         }
 
         _recording?.Add(new(ExpressionOperationKind.Symbol, id));
-        if (_symbols.TryGetValue(id, out long symbol)) { return symbol; }
+        if (_symbols.TryGetValue(id, out long symbol))
+        {
+            if (_bankDigits != 0) { addressKind = _symbols.AddressKind(id); }
+            return symbol;
+        }
 
         // A later layout pass may resolve this name. Zero is a placeholder, not a resolved symbol value.
         known = false;
@@ -425,12 +413,16 @@ internal ref struct ExpressionEvaluator
     ///  Records a literal operand when recording and returns its value.
     /// </summary>
     /// <param name="value">The literal value.</param>
+    /// <param name="addressKind">The literal's address kind.</param>
     /// <returns>The same value.</returns>
-    private readonly long Literal(long value)
+    private readonly long Literal(long value, ExpressionAddressKind addressKind = default)
     {
-        _recording?.Add(new(ExpressionOperationKind.Constant, value));
+        _recording?.Add(new(ExpressionOperationKind.Constant, value, addressKind));
         return value;
     }
+
+    private readonly ExpressionAddressKind HexKind(bool hex, int digits) =>
+        _bankDigits != 0 && hex && digits >= _bankDigits ? ExpressionAddressKind.Qualified : default;
 
     /// <summary>
     ///  Maps a binary operator token to its recorded step.

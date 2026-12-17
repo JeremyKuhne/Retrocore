@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Collections.Concurrent;
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Atari 400 and 800 on their own ROMs, which need the dumps: MAME's <c>a800</c> set, unzipped, in
-///  <c>RETROCORE_ATARI_ROMS</c> or <c>%USERPROFILE%\Retrocore\atari8-roms\extract\a800</c>, and Atari BASIC in
-///  <c>%USERPROFILE%\Retrocore\atari8-media\basic</c>.
+///  The Atari 400 and 800 on their own ROMs: MAME's <c>a800</c> set, unzipped, in <c>RETROCORE_ATARI_ROMS</c> or
+///  <c>%USERPROFILE%\Retrocore\atari8-roms\extract\a800</c>, and Atari BASIC in
+///  <c>%USERPROFILE%\Retrocore\atari8-media\basic</c>, else the SDK's byte-identical builds.
 /// </summary>
 [TestClass]
 public class AtariMachineTests
@@ -27,7 +29,7 @@ public class AtariMachineTests
     internal static string BasicDirectory => Path.Join(ExternalTestData.Root, "atari8-media", "basic");
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's byte-identical builds.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="basic">The BASIC revision to put in the left slot, or null for none.</param>
@@ -40,27 +42,64 @@ public class AtariMachineTests
         AtariVideoStandard standard = AtariVideoStandard.Ntsc,
         AtariGraphicsChip chip = AtariGraphicsChip.Gtia)
     {
-        string directory = RomDirectory;
-        if (standard == AtariVideoStandard.Pal)
-        {
-            directory = Path.Join(Path.GetDirectoryName(RomDirectory), "a800pal");
-        }
-
-        if (!File.Exists(Path.Join(directory, "co12399b.rom")))
-        {
-            Assert.Inconclusive("Set RETROCORE_ATARI_ROMS to a folder with MAME's a800 set unzipped.");
-        }
-
-        AtariCartridge? cartridge = null;
-        if (basic is char revision)
-        {
-            string path = Path.Join(BasicDirectory, $"basic-rev{char.ToLowerInvariant(revision)}.rom");
-            if (!File.Exists(path)) { Assert.Inconclusive($"Atari BASIC isn't at {path}."); }
-            cartridge = AtariCartridge.Load(path);
-        }
-
-        return new(AtariRoms.LoadFromDirectory(directory), model, left: cartridge, standard: standard, chip: chip);
+        AtariCartridge? cartridge = basic is char revision ? Basic(revision) : null;
+        return new(Roms(standard), model, left: cartridge, standard: standard, chip: chip);
     }
+
+    /// <summary>
+    ///  Gets the OS, the floating point package and the 810's firmware: MAME's <c>a800</c> (or <c>a800pal</c>) and
+    ///  <c>atari810</c> sets, or without each set, the SDK's byte-identical builds of the OS revision B (or the PAL OS)
+    ///  and the package, or of the 810's revision C.
+    /// </summary>
+    /// <param name="standard">The television standard.</param>
+    /// <returns>The ROMs, which nothing writes.</returns>
+    internal static AtariRoms Roms(AtariVideoStandard standard = AtariVideoStandard.Ntsc)
+    {
+        string directory = standard == AtariVideoStandard.Pal
+            ? Path.Join(Path.GetDirectoryName(RomDirectory), "a800pal")
+            : RomDirectory;
+
+        if (File.Exists(Path.Join(directory, "co12399b.rom")))
+        {
+            // The 810's firmware is a set of its own: without it, the SDK's build.
+            AtariRoms dumps = AtariRoms.LoadFromDirectory(directory);
+            return dumps.DiskDrive.IsEmpty ? new AtariRoms(dumps.Image, s_sdk810.Value) : dumps;
+        }
+
+        return s_sdkRoms.GetOrAdd(standard, BuildRoms);
+    }
+
+    // The SDK's builds of a standard's OS and floating point package, with the 810's firmware.
+    private static AtariRoms BuildRoms(AtariVideoStandard standard)
+    {
+        string sources = AtariSdkModules.SdkDirectory(directory: null);
+        int os = standard == AtariVideoStandard.Pal ? AtariSdkModules.OsPal : AtariSdkModules.OsRevisionB;
+        return new AtariRoms(AtariSdkModules.BuildImage(sources, os), s_sdk810.Value);
+    }
+
+    /// <summary>
+    ///  Gets Atari BASIC's cartridge: the dump, or the SDK's byte-identical build without it.
+    /// </summary>
+    /// <param name="revision">The revision, <c>'A'</c> to <c>'C'</c>.</param>
+    /// <returns>The cartridge.</returns>
+    internal static AtariCartridge Basic(char revision)
+    {
+        string path = Path.Join(BasicDirectory, $"basic-rev{char.ToLowerInvariant(revision)}.rom");
+        if (File.Exists(path)) { return AtariCartridge.Load(path); }
+        return new AtariCartridge(s_sdkBasic.GetOrAdd(char.ToUpperInvariant(revision), BuildBasic));
+    }
+
+    // The SDK's build of a revision of Atari BASIC.
+    private static byte[] BuildBasic(char revision)
+    {
+        int version = revision - 'A' + AtariSdkModules.BasicRevisionA;
+        return AtariSdkModules.AssembleBasic(AtariSdkModules.SdkDirectory(directory: null), version).Sections[0].Bytes.ToArray();
+    }
+
+    private static readonly ConcurrentDictionary<AtariVideoStandard, AtariRoms> s_sdkRoms = new();
+    private static readonly ConcurrentDictionary<char, byte[]> s_sdkBasic = new();
+    private static readonly Lazy<byte[]> s_sdk810 = new(() => AtariSdkModules
+        .Assemble810(AtariSdkModules.SdkDirectory(directory: null), 'C').Sections[0].Bytes.ToArray());
 
     /// <summary>
     ///  Runs until a line of the screen matches, for up to some emulated seconds.
@@ -109,13 +148,8 @@ public class AtariMachineTests
     [TestMethod]
     public void DrivesTakeBinaryLoadFiles()
     {
-        if (!File.Exists(Path.Join(RomDirectory, "co12399b.rom")))
-        {
-            Assert.Inconclusive("Set RETROCORE_ATARI_ROMS to a folder with MAME's a800 set unzipped.");
-        }
-
         AtariMachine machine = new(
-            AtariRoms.LoadFromDirectory(RomDirectory),
+            Roms(),
             diskDrives: 1,
             driveKind: AtariDiskDriveKind.CommandLevel);
 

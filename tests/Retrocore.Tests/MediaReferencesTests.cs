@@ -310,6 +310,39 @@ public sealed class MediaReferencesTests
     }
 
     /// <summary>
+    ///  Finding a moved library image updates the guard baseline only for that internal path rewrite, so the first
+    ///  guarded save succeeds but a concurrent state change is still rejected.
+    /// </summary>
+    [TestMethod]
+    public void FindingAMovedLibraryImageRefreshesTheExpectedState()
+    {
+        string found = Image(Path.Join(Software, "Found", "work.dsk"), 17);
+        string path = Machine(new JsonObject
+        {
+            ["path"] = "Work/work.dsk",
+            ["library"] = "Software",
+            ["sha256"] = Sha256(found)
+        });
+
+        MachineFileStart start = MachineFileStart.From(new JsonObject { ["machineFile"] = path }, Folders);
+        ((string?)start.Arguments["machineState"]?["media"]?["disk1"]?["path"]).Should().Be(found);
+        JsonObject captured = new()
+        {
+            ["cards"] = new JsonObject { ["6"] = "diskII16" },
+            ["media"] = new JsonObject { ["disk1"] = new JsonObject { ["path"] = found } }
+        };
+
+        start.Keep(captured, Folders, requireSameState: true).Should().BeFalse("KeepFound already wrote this state while locating the library image");
+        ((string?)MachineFile.Read(path).State?["media"]?["disk1"]?["path"]).Should().Be("Found/work.dsk");
+
+        MachineFile newer = MachineFile.Read(path);
+        newer.State?["media"]?["disk1"]?.AsObject()["lock"] = true;
+        newer.Save(path);
+        Action stale = () => start.Keep(captured, Folders, requireSameState: true);
+        stale.Should().Throw<IOException>().WithMessage("*newer saved machine state*");
+    }
+
+    /// <summary>
     ///  A library at a drive's root holds what is on the drive; a Windows path, with a drive or a share, is no path
     ///  relative to the machine on any system, and a relative path written with <c>\</c> is one on every system.
     /// </summary>

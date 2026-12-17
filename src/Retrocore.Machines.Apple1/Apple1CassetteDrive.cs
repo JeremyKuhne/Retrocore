@@ -30,6 +30,7 @@ public sealed class Apple1CassetteDrive : ITapeDrive, IMediumSlot
             Controller = "the Apple Cassette Interface, $C000-$C1FF",
             Formats = ["wav"],
             SaveFormats = ["wav"],
+            Blanks = [BlankMedium.RecordingTape("wav")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

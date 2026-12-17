@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <typeparam name="TStepper">The stepper for the machine's CPU.</typeparam>
 internal abstract class Osi400DebugTarget<TStepper>
-    : MachineDebugTarget<TStepper>, IDebugTarget, IOsi400DebugTarget where TStepper : struct, IStepper
+    : MachineDebugTarget<TStepper>, IOsi400DebugTarget where TStepper : struct, IStepper
 {
     private readonly Osi400Machine _machine;
     private readonly byte[] _pixels;
@@ -46,34 +46,34 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public Osi400Machine Machine => _machine;
+    public new Osi400Machine Machine => _machine;
 
     /// <inheritdoc/>
-    public abstract string ThreadName { get; }
+    public override abstract string ThreadName { get; }
 
     /// <inheritdoc/>
-    public abstract string Cpu { get; }
+    public override abstract string Cpu { get; }
 
     /// <inheritdoc/>
-    public abstract Isa.InstructionSet InstructionSet { get; }
+    public override abstract Isa.InstructionSet InstructionSet { get; }
 
     /// <inheritdoc/>
-    public abstract DebugRegisters Registers { get; }
+    public override abstract DebugRegisters Registers { get; }
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public abstract DebugFrame Frame { get; }
+    public override abstract DebugFrame Frame { get; }
 
     /// <inheritdoc/>
-    public abstract uint ProgramCounter { get; set; }
+    public override abstract uint ProgramCounter { get; set; }
 
     /// <inheritdoc/>
-    public abstract bool IsTakingInterrupt { get; }
+    public override abstract bool IsTakingInterrupt { get; }
 
     /// <inheritdoc/>
-    public bool Accelerated => false;
+    public override bool Accelerated => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -82,53 +82,48 @@ internal abstract class Osi400DebugTarget<TStepper>
     ///   68A its registers and stack in page 3, which its <c>$1Fxx</c> image mirrors.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x0200;
+    public override int DefaultLoadAddress => 0x0200;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => Osi400MemoryArea.Ram;
+    public override Enum ProgramArea => Osi400MemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Osi400";
+    public override string ContractModel => "Osi400";
 
     /// <inheritdoc/>
-    public abstract IReadOnlyList<string> UsedRegisters { get; }
+    public override abstract IReadOnlyList<string> UsedRegisters { get; }
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("RAM", 0x0000, Osi400Bus.RamSize);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("RAM", 0x0000, Osi400Bus.RamSize);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
     /// <inheritdoc/>
-    public virtual int StackMask => 0xFFFF;
+    public override bool InRom(uint address) =>
+        _machine.Bus.Area((ushort)address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
 
     /// <inheritdoc/>
-    public virtual int? PointsTo(Isa.IsaRegister register, long value) => register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+    public override abstract (uint Target, int Length)? CallAt(uint address);
 
     /// <inheritdoc/>
-    public bool InRom(uint address) => _machine.Bus.Area((ushort)address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
-
-    /// <inheritdoc/>
-    public abstract (uint Target, int Length)? CallAt(uint address);
-
-    /// <inheritdoc/>
-    public abstract string? Trap(uint address);
+    public override abstract string? Trap(uint address);
 
     /// <inheritdoc/>
     public void Boot(double seconds)
@@ -144,7 +139,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     ///   one of its mirrors: one that ran past the end would wrap through a mirror and write over the start of RAM.
     ///  </para>
     /// </remarks>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > 0xFFFF || address + bytes.Length > 0x10000)
         {
@@ -171,7 +166,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = Osi400SdkModules.SdkDirectory(directory);
         foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, ReadOnlyMemory<byte> prom)
@@ -224,10 +219,10 @@ internal abstract class Osi400DebugTarget<TStepper>
     private protected abstract string PromsValue { get; }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running)
+    public override JsonObject DisplayState(bool running)
     {
         SerialTerminal terminal = _machine.Terminal;
         string[] rows = new string[SerialTerminal.Rows];
@@ -248,7 +243,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Terminal.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -256,7 +251,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Terminal.Width,
         ["height"] = _machine.Terminal.Height,
@@ -265,7 +260,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     };
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         Osi400Configuration configuration = _machine.Configuration;
         return
@@ -300,7 +295,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args) =>
+    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
         throw new ArgumentException($"{device.Info.Name} does not support {action}.");
 
     private JsonObject VideoFrame()

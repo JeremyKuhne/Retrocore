@@ -28,13 +28,16 @@ internal sealed partial class C64DebugTarget
     private string? _basicSdk;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Commodore BASIC 2, whose tokens are the PET's BASIC 2's and whose page zero is the VIC-20's but for USR's
     ///   jump.
     ///  </para>
     /// </remarks>
-    public BasicDialect? Basic => BasicDialect.C64Basic;
+    public override BasicDialect? Basic => BasicDialect.C64Basic;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -43,13 +46,13 @@ internal sealed partial class C64DebugTarget
     ///   program puts in the RAM there may be a changed one, whose addresses the debugger does not know.
     ///  </para>
     /// </remarks>
-    public BasicRom? BasicRom => BasicPagedIn ? _basicRom : null;
+    public override BasicRom? BasicRom => BasicPagedIn ? _basicRom : null;
 
     /// <inheritdoc/>
-    public bool BasicRomInMemory => true;
+    public override bool BasicRomInMemory => true;
 
     /// <inheritdoc/>
-    public bool HasBasicSource => _basicRom is not null;
+    public override bool HasBasicSource => _basicRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -58,7 +61,7 @@ internal sealed partial class C64DebugTarget
     ///   starts.
     ///  </para>
     /// </remarks>
-    public double BasicBootSeconds => 4;
+    public override double BasicBootSeconds => 4;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -67,13 +70,13 @@ internal sealed partial class C64DebugTarget
     ///   program's, while BASIC's part in the kernal's chip still runs from ROM whenever the kernal is mapped.
     ///  </para>
     /// </remarks>
-    public bool BasicPagedIn => _machine.Bus.Area(0xA000) == C64MemoryArea.Basic;
+    public override bool BasicPagedIn => _machine.Bus.Area(0xA000) == C64MemoryArea.Basic;
 
     /// <inheritdoc/>
-    public bool PressesReturnForPrompt => false;
+    public override bool PressesReturnForPrompt => false;
 
     /// <inheritdoc/>
-    public int BasicCurrentLine => Word(Symbol("CURLIN"));
+    public override int BasicCurrentLine => Word(Symbol("CURLIN"));
 
     // Whether an address is in BASIC's CHRGET, from CHRGET to its RTS at CHRRTS, in page zero.
     private bool InChrget(ushort address) =>
@@ -84,7 +87,7 @@ internal sealed partial class C64DebugTarget
             && address <= last;
 
     /// <inheritdoc/>
-    public (int Line, int Address)? BasicStatementStart(ushort pc) =>
+    public override (int Line, int Address)? BasicStatementStart(ushort pc) =>
         !_returnedFromInterrupt && _basicRom is { } rom && pc == rom.Gone
             ? (BasicCurrentLine, BasicTextPointer + 1)
             : null;
@@ -95,7 +98,7 @@ internal sealed partial class C64DebugTarget
     ///   TXTPTR, inside CHRGET in page zero.
     ///  </para>
     /// </remarks>
-    public int BasicTextPointer => Word(Symbol("TXTPTR"));
+    public override int BasicTextPointer => Word(Symbol("TXTPTR"));
 
     /// <inheritdoc/>
     /// <remarks>
@@ -103,13 +106,13 @@ internal sealed partial class C64DebugTarget
     ///   This BASIC saves no stack pointer for each statement; at GONE its entries are right above the stack pointer.
     ///  </para>
     /// </remarks>
-    public int BasicStack => BasicLiveStack;
+    public override int BasicStack => BasicLiveStack;
 
     /// <inheritdoc/>
-    public int BasicLiveStack => 0x0100 + _machine.Processor.Registers.StackPointer + 1;
+    public override int BasicLiveStack => 0x0100 + _machine.Processor.Registers.StackPointer + 1;
 
     /// <inheritdoc/>
-    public int BasicForSize => 18;
+    public override int BasicForSize => 18;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -117,7 +120,7 @@ internal sealed partial class C64DebugTarget
     ///   GOSUB pushes its five bytes over the statement fetcher's return address, which RETURN uses.
     ///  </para>
     /// </remarks>
-    public int BasicGosubSize => 7;
+    public override int BasicGosubSize => 7;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -127,7 +130,7 @@ internal sealed partial class C64DebugTarget
     ///   which is in BASIC's ROM, read whatever is mapped.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.X;
         if (code == 0 || _basicSymbols?.TryGetValue("ERRTAB", out long table) != true)
@@ -159,7 +162,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         PokeWord(Symbol("CURLIN"), line);
         PokeWord(Symbol("TXTPTR"), textPointer);
@@ -173,7 +176,7 @@ internal sealed partial class C64DebugTarget
     ///   a line.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         Poke(Symbol("TEMPPT"), (byte)Symbol("TEMPST"));
         Poke(Symbol("SUBFLG"), 0);

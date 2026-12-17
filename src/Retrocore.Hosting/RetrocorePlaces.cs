@@ -14,7 +14,9 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Each place comes from a special folder, and a variable of its own moves it, as the tests move local data and
 ///   the cache; a variable that is set but empty means the place's default. The folders are asked for without
-///   verifying them, as .NET otherwise gives an empty path for a folder that is not there:
+///   verifying them, as .NET otherwise gives an empty path for a folder that is not there. A folder the system cannot
+///   name at all, as Windows cannot when a profile is not loaded, still comes back empty; the temporary folder stands
+///   in for it, so an empty folder never makes a place relative to the working folder:
 ///  </para>
 ///  <para>
 ///   <b>Settings</b>: <c>Retrocore\settings.json</c> in the roaming application data, <c>%APPDATA%</c> on Windows,
@@ -75,12 +77,13 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
     ///  Gets the roaming settings file, which both hosts share.
     /// </summary>
     internal string Settings =>
-        Variable(SettingsVariable) ?? Path.Join(folders.ApplicationData, "Retrocore", "settings.json");
+        Variable(SettingsVariable) ?? Path.Join(Special(folders.ApplicationData), "Retrocore", "settings.json");
 
     /// <summary>
     ///  Gets the local data folder: the recovery journal, the media history, the backups and the image locks.
     /// </summary>
-    internal string LocalData => Variable(LocalDataVariable) ?? Path.Join(folders.LocalApplicationData, "Retrocore");
+    internal string LocalData =>
+        Variable(LocalDataVariable) ?? Path.Join(Special(folders.LocalApplicationData), "Retrocore");
 
     /// <summary>
     ///  Gets the default data folder: <c>RETROCORE_DATA_FOLDER</c> if it is set, else <c>Retrocore</c> in Documents or
@@ -91,13 +94,13 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
         ?? Path.Join(
             folders.Documents is { Length: > 0 } documents && folders.FolderExists(documents)
                 ? documents
-                : folders.UserProfile,
+                : Special(folders.UserProfile),
             "Retrocore");
 
     /// <summary>
     ///  Gets the cache of fetched ROM dumps, test images and the SDK's boot media.
     /// </summary>
-    internal string Cache => Variable(CacheVariable) ?? Path.Join(folders.UserProfile, "Retrocore");
+    internal string Cache => Variable(CacheVariable) ?? Path.Join(Special(folders.UserProfile), "Retrocore");
 
     /// <summary>
     ///  Gets <c>locations.json</c>, in local data.
@@ -153,6 +156,10 @@ internal sealed class RetrocorePlaces(PlaceFolders folders)
         answer["libraries"] = new JsonArray([.. locations.Libraries.Select(library => (JsonNode)library.ToJson())]);
         return answer;
     }
+
+    // A special folder, or the temporary folder when the system has none, as Path.Join would otherwise make the place
+    // relative to the working folder.
+    private static string Special(string folder) => folder is { Length: > 0 } ? folder : Path.GetTempPath();
 
     // A variable's value, or null when it is not set or is empty, which means the place's default.
     private string? Variable(string name) => folders.Variable(name) is { Length: > 0 } value ? value : null;

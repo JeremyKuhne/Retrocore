@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///  keyboard, sound and Datasettes.
 /// </summary>
 internal sealed partial class PetDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<PetDebugTarget.Core>>, IDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<PetDebugTarget.Core>>
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -57,7 +57,7 @@ internal sealed partial class PetDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal PetMachine Machine => _machine;
+    internal new PetMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while a Datasette's motor runs with a key down.
@@ -81,7 +81,7 @@ internal sealed partial class PetDebugTarget
     internal BasicSourceKind BasicSource { get; init; } = BasicSourceKind.Native;
 
     /// <inheritdoc/>
-    public string ThreadName => _machine.Model switch
+    public override string ThreadName => _machine.Model switch
     {
         PetModel.Pet2001 => "PET 2001 6502",
         PetModel.Pet2001Basic2 => "PET 2001 (BASIC 2) 6502",
@@ -90,28 +90,28 @@ internal sealed partial class PetDebugTarget
     };
 
     /// <inheritdoc/>
-    public string Cpu => nameof(ProcessorVariant.Mos6502);
+    public override string Cpu => nameof(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
+    public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
     /// <inheritdoc/>
-    public ICharacterSet? CharacterSet => _machine.Video;
+    public override ICharacterSet? CharacterSet => _machine.Video;
 
     /// <inheritdoc/>
-    public DebugRegisters Registers => s_registers;
+    public override DebugRegisters Registers => s_registers;
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => _machine.LastCycle;
+    public override ProcessorCycle LastCycle => _machine.LastCycle;
 
     /// <inheritdoc/>
-    public DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
+    public override DebugFrame Frame => M6502Frames.Of(_machine.Processor.Registers);
 
     /// <inheritdoc/>
-    public int StackPointer => _machine.Processor.Registers.StackPointer;
+    public override int StackPointer => _machine.Processor.Registers.StackPointer;
 
     /// <inheritdoc/>
-    public uint ProgramCounter
+    public override uint ProgramCounter
     {
         get => _machine.Processor.Registers.ProgramCounter;
         set
@@ -123,7 +123,7 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+    public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -131,7 +131,7 @@ internal sealed partial class PetDebugTarget
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
-    public int StackMask => 0xFF;
+    public override int StackMask => 0xFF;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -139,7 +139,7 @@ internal sealed partial class PetDebugTarget
     ///   The machine runs as fast as it can while a Datasette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
-    public bool Accelerated => FastCassette
+    public override bool Accelerated => FastCassette
         && (_machine.Bus.Cassette1.Activity != DeviceActivity.Idle || _machine.Bus.Cassette2.Activity != DeviceActivity.Idle);
 
     /// <inheritdoc/>
@@ -148,25 +148,25 @@ internal sealed partial class PetDebugTarget
     ///   <c>$0800</c> is RAM on every PET, the 4K one included, above where a small BASIC program ends.
     ///  </para>
     /// </remarks>
-    public int DefaultLoadAddress => 0x0800;
+    public override int DefaultLoadAddress => 0x0800;
 
     /// <inheritdoc/>
-    public Enum ProgramArea => PetMemoryArea.Ram;
+    public override Enum ProgramArea => PetMemoryArea.Ram;
 
     /// <inheritdoc/>
-    public string ContractModel => "Pet";
+    public override string ContractModel => "Pet";
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "X", "Y"];
 
     /// <inheritdoc/>
-    public (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -174,9 +174,9 @@ internal sealed partial class PetDebugTarget
     ///   The stack pointer points into page one.
     ///  </para>
     /// </remarks>
-    public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
+    public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <summary>
     ///  Runs a bounded slice of a Fast project tape LOAD, retaining the state a failed boot can expose.
@@ -237,7 +237,7 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public (uint Target, int Length)? CallAt(uint address) =>
+    public override (uint Target, int Length)? CallAt(uint address) =>
         Peek(address) == JsrOpcode ? ((ushort)(Peek((ushort)(address + 1)) | (Peek((ushort)(address + 2)) << 8)), 3) : null;
 
     /// <inheritdoc/>
@@ -246,7 +246,7 @@ internal sealed partial class PetDebugTarget
     ///   On BASIC 2 and 4 a BRK enters the machine-language monitor, which saves the registers and shows them.
     ///  </para>
     /// </remarks>
-    public string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
+    public override string? Trap(uint address) => Peek(address) == BrkOpcode ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -255,12 +255,12 @@ internal sealed partial class PetDebugTarget
     ///   the machine code SYS calls, not in the CHRGET that fetches its address.
     ///  </para>
     /// </remarks>
-    public bool InRom(uint address) =>
+    public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
             || InChrget((ushort)address);
 
     /// <inheritdoc/>
-    public void Load(int address, ReadOnlySpan<byte> bytes)
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
         {
@@ -279,7 +279,7 @@ internal sealed partial class PetDebugTarget
     ///   BASIC 2's or 4's.
     ///  </para>
     /// </remarks>
-    public void AddSdkModules(DebugInfo debug, string? directory)
+    public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         PetModel model = _machine.Model;
@@ -315,10 +315,10 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool SupportsGuestInput => true;
+    public override bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public GuestInputPath? WaitingForInput() =>
+    public override GuestInputPath? WaitingForInput() =>
         ProgramCounter == _editorWait
             && _editorInput is not null
             && !_machine.Keyboard.IsTyping
@@ -343,20 +343,20 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool SetFastIo(bool enabled)
+    public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;
         return true;
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
     }
 
     /// <inheritdoc/>
-    public JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject DisplayState(bool running) => new JsonObject
     {
         ["machine"] = DebugMachines.Pet,
         ["model"] = ModelId(_machine.Model),
@@ -372,7 +372,7 @@ internal sealed partial class PetDebugTarget
     };
 
     /// <inheritdoc/>
-    public DebugTextSurface? ReadTextSurface(string surface)
+    public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
         bool enabled = _machine.Video.Enabled;
@@ -382,17 +382,17 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
     /// <inheritdoc/>
-    public string Screen
+    public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
     /// <inheritdoc/>
-    public ReadOnlySpan<byte> RenderVideo()
+    public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
         DebugScreens.Show(_pixels, _screen);
@@ -400,10 +400,10 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+    public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc/>
-    public IReadOnlyList<HardwareRow> Hardware()
+    public override IReadOnlyList<HardwareRow> Hardware()
     {
         PetMachine machine = _machine;
         int ram = machine.Bus.Ram.Length / 1024;
@@ -506,7 +506,7 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject VideoState() => new JsonObject
+    public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Video.Width,
         ["height"] = _machine.Video.Height,

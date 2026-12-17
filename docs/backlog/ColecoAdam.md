@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's, EOS's and SmartWriter's sources are built ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)), and the 6801 firmware's are next. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's, EOS's and SmartWriter's sources are built ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)), and of the 6801 firmware's the keyboard's ([log](../conversions/Keyboard.md)) and the printer's ([log](../conversions/Printer.md)); the Data Pack's, disk's and master's are next. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -91,7 +91,8 @@ All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be 
    Manual's tables, the EOS Programmer's Manual, the ColecoVision Programmer's Manual) and descriptive names
    elsewhere. The 6801 firmware's sources come after the Z80's.
 7. **ROMs outside the repository.** Tests that need Coleco's ROMs read them from `RETROCORE_COLECO_ROMS`, as the
-   Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it. Unit tests use synthetic ROMs and VDP
+   Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it. Once a ROM has an SDK source, the tests that run it
+   are to take the SDK's build when the dump is missing, as the other machines' do. Unit tests use synthetic ROMs and VDP
    programs written here.
 
 ## Shape in the code base
@@ -112,9 +113,9 @@ What it reuses:
 - **`Retrocore.Media`'s floppy images** (`FloppyDisk`, IMD and DMK) and its block devices, for disks, and its tapes'
   patterns for the Data Pack.
 - **The device model, debugger, extension and Desktop**, unchanged in shape. Each machine adds a debug target and
-  catalog entries. A debug target shows its CPU and at most one coprocessor today (`IDebugTarget.ThreadName` and
-  `Coprocessor`, which the SoftCard's Z80 uses), so the Adam's shows the Z80, and showing its several 6801s beside
-  it is its own item (phase 8).
+  catalog entries. A debug target lists the processors it shows as threads (`IDebugTarget.Processors`, each an
+  `IDebugProcessor`; the SoftCard's Z80 is the only second one so far), so the Adam's shows the Z80, and showing its
+  several 6801s beside it is its own item (phase 8).
 
 At the start, the missing pieces were (the dated entries below record what was built; the ColecoVision and Adam are
 now in both catalogs):
@@ -371,7 +372,7 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 - OS7, SmartWriter and EOS as native Z80 source, byte-identical to the dumps, documented as the Kaypro's monitor is,
   so a cartridge's or SmartBASIC's calls step into OS7's and EOS's routines by name, with EOS's calls named for
   breakpoints and descriptions as `SosCalls` names SOS's.
-- The 6801 firmware (master, keyboard, Data Pack, disk) after those.
+- The 6801 firmware (keyboard, printer, Data Pack, disk, master) after those.
 
 ### 8. Later
 

@@ -358,8 +358,9 @@ Turning history off asks whether to keep or clear the versions already there.
 | `media.onSessionEnd` | `keep` | `keep` changed media and ask, or `discard` it. |
 | `media.mirrorUnsaved` | `true` | Copy unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
 
-They live in Retrocore's roaming `settings.json` and show in VS Code as `retrocore.media.*`, kept in step as
-[machine files](MachineFiles.md#settings-and-locations) describes. A change applies to a running machine at once.
+They live in Retrocore's roaming `settings.json`, which owns them ([machine
+files](MachineFiles.md#settings-and-locations)); VS Code changes the history's from the Drives view's clock and gear. A
+running machine takes a change at its next history request.
 
 ## Write-through
 
@@ -455,8 +456,8 @@ writes no images, mirrors nothing and does not depend on a last event reaching t
   written, and a recording can.
 - **Inline buttons are icons**, with tooltips: VS Code shows no text there. They are `save` (or `save-as` for a
   read-only image), `eject`, and the lock toggle, which shows the disk's current state, closed or open, pressed while
-  locked, so it always agrees with the badge. Its tooltip says what a click does: "Locked: click to let the machine
-  write it".
+  locked, so it always agrees with the badge. Its tooltip says what a click does: "Write-Protected (Click to Allow
+  Writes)".
 - **Always visible.** Inline buttons show only while the pointer is on a row, so the icon, the description and the
   decoration carry the state.
 
@@ -479,7 +480,7 @@ DRIVES   History on                                                         [�
 ```
 
 - `(3)` is the badge: three media changed and not saved. Its tooltip names them.
-- Drive 1's `save` will ask, as its image changed; its tooltip says so ("Save... (the image changed on disk)").
+- Drive 1's `save` will ask, as its image changed; its tooltip says so ("Save... (Modified on Disk)").
 - Drive 2 loaded locked from a read-only library of master disks; a disk the same as its image has no `save`.
 
 A changed drive's tooltip:
@@ -721,10 +722,9 @@ DRIVES   History off                                                        [�
 ```
 
 - The clock is a toggle (VS Code's `toggled` state), and its tooltip says what a click does and how much the
-  history holds: "Turn Off Media History (312 MB of 1 GB)". It writes the setting at the scope its value comes from,
-  user or workspace.
-- The title bar's gear opens the Settings editor filtered to `retrocore.media`. A row's gear opens a list for the
-  disk:
+  history holds: "Turn Off Media History (312 MB of 1 GB)". It writes `settings.json`'s `media.history.enabled`.
+- The title bar's gear asks for the history's size, which it writes to `settings.json`. A row's gear opens a list for
+  the disk:
 
 ```text
 ┌ History of work.woz ──────────────────────────────────────────────┐
@@ -782,7 +782,8 @@ After the reviews:
 - **A lossy save leaves the disk changed**, with its full copy kept.
 - **History controls stay, trimmed**: the quota is in the clock's tooltip and the gear's list, and Save as starts a
   fresh history.
-- **Settings are kept in step both ways with a merge base.**
+- **Settings are kept in step both ways with a merge base.** Replaced on 2026-12-16: `settings.json` owns the history's
+  settings, and VS Code has none of its own.
 - **Saves come first**, then the journal, then the history, then machine files; write-through is separate.
 - **A recording is a changed tape**, saved like a disk and kept in the journal.
 
@@ -1210,21 +1211,22 @@ After the reviews:
      machine while off, a changed disk asked about first), `saveVersion` (Restore to Image without a path, Save As...
      with one, through `save`'s steps and answers), `pinVersion` (pin and label), `deleteVersion`, `history` (the disk's
      own choice, with `clear`) and `clearHistory`; `retro/mediaHistory` lists a drive's versions with their differences
-     and sizes, compares a version with the disk, the one before or another, and takes the settings (`enabled`, `size`)
-     and `clearAll`; the language server answers it for a machine while off as `retrocore/machine/history`. A drive's
-     `media` has `history: { enabled, own, id }`. [Devices.md](../Devices.md#the-media-history) has the protocol.
+     and sizes, compares a version with the disk, the one before or another, and takes `clearAll`, reading the settings
+     from `settings.json` each time; the language server answers it for a machine while off as
+     `retrocore/machine/history`. A drive's `media` has `history: { enabled, own, id }`.
+     [Devices.md](../Devices.md#the-media-history) has the protocol.
    - **The UI (built).** In the Drives view each drive with a disk has a **History** row, its clock lit or crossed out,
      listing its versions (time, what took it, its label and what changed) with **Restore to Drive** and **Compare with
      Disk** inline, and in the menu **Restore to Image**, **Save As...**, **Compare with Previous**, **Pin** or
      **Unpin**, **Label...** and **Delete**; Compare opens a read-only document. The row's clock turns the disk's
      history off (asking whether to keep or clear its versions) or on, and its gear lists the disk's choices, **Clear
      This Disk's History...** with its count and size, and **Media Settings...** with the whole history's size against
-     its target. The view's title has the clock for all media (written at the scope its value comes from, asking once
-     whether to keep or clear) and the gear; the Command Palette has **Turn On Media History**, **Turn Off Media
-     History**, **Media Settings** and **Clear Media History...**. `retrocore.media.history.enabled` and
-     `retrocore.media.history.size` go with each launch and to a running session as they change. Retrocore Desktop's
-     menu of a drive that saves has **Show History...**: a version restored to the drive, with Undo, pinned or
-     unpinned, or deleted.
+     its target. The view's title has the clock for all media (asking once whether to keep or clear) and the gear; the
+     Command Palette has **Turn On Media History**, **Turn Off Media History**, **Media Settings** and **Clear Media
+     History...**. The clock and **Media Settings** write `settings.json`'s `media.history`, which each host reads
+     itself (VS Code's `retrocore.media.history.*` settings were retired on 2026-12-16). Retrocore Desktop's menu of a
+     drive that saves has **Show History...**: a version restored to the drive, with Undo, pinned or unpinned, or
+     deleted.
    - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a WOZ disk's versions differing by whole
      track; a manifest whose length is not its chunks' unreadable; a chunk gone reported, not failed; interrupted chunk
      and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks; thinning by period;

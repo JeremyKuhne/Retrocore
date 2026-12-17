@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using System.Globalization;
@@ -13,8 +14,7 @@ using Touki.Text;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Disassembles a 6502 program into native source that assembles back to the same bytes, naming what it uses of
-///  the machine by the SDK sources' names.
+///  Disassembles a program into native source that assembles back to the same bytes, using SDK names for Apple II code.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -24,7 +24,8 @@ namespace Retrocore.Debug;
 ///   BASIC name addresses; <c>--dos</c> (<c>3.3</c>, <c>3.3-1980</c>, <c>3.2</c> or <c>none</c>, by default
 ///   <c>3.3</c>) whose DOS does, where it runs in 48K; <c>--cpu</c> the instruction set, by default <c>Mos6502</c>
 ///   (another CPU's program, such as a Z80's with <c>--cpu Z80</c>, gets no machine's names, as with
-///   <c>--machine none</c>, and a 68000's with <c>--cpu M68000</c> may sit anywhere below $1000000);
+///   <c>--machine none</c>; <c>--cpu M68000</c> takes flat 24-bit addresses and <c>--cpu W65C816</c> reads
+///   up to one program bank, preserving unknown-width instructions as bytes);
 ///   and <c>--hints</c> a <see cref="DisassemblyHints"/> file.
 ///  </para>
 ///  <para>
@@ -82,14 +83,20 @@ internal static partial class DisassembleCommand
                 : FromFile(positional[0], options);
 
             string cpu = options.GetValueOrDefault("--cpu") ?? "Mos6502";
-            if (!CpuCatalog.InstructionSets.ContainsKey(cpu))
+            if (!CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set))
             {
                 throw new ArgumentException($"--cpu must be one of {string.Join(", ", CpuCatalog.InstructionSets.Keys)}.");
             }
 
+            int bankSize = AssemblyAddressRange.BankSize(set);
+            if (bankSize != 0 && image.Length > bankSize)
+            {
+                throw new InvalidDataException($"--disassemble accepts at most one {set.Name} program bank ({bankSize} bytes).");
+            }
+
             // Only the Apple II's sources name addresses, for the 6502 family; another CPU's program gets no machine's
             // names, so asking for an Apple II with it is a mistake.
-            bool apple = CpuCatalog.Get(cpu).Description == CpuCatalog.Get("Mos6502").Description;
+            bool apple = set.Description == CpuCatalog.Get("Mos6502").Description;
             string machineName = options.GetValueOrDefault("--machine") ?? (apple ? "iiplus" : "none");
             if (!apple && machineName != "none")
             {
@@ -137,7 +144,7 @@ internal static partial class DisassembleCommand
         ScopedNames scoped = new(hinted.Concat(machine.Values.Select(symbol => symbol.Name)));
         foreach (uint target in found.References.Select(reference => reference.Target).Distinct())
         {
-            if (program.Contains(target) || program.Hints.Names.ContainsKey(target)) { continue; }
+            if (found.ImageMap.TryOffset(target, out _) || program.Hints.Names.ContainsKey(target)) { continue; }
 
             // Only the Apple II's sources name addresses, all of them 16-bit.
             if (target > ushort.MaxValue
@@ -180,14 +187,14 @@ internal static partial class DisassembleCommand
 
         string source = Arrange(result.ExportSource(), heading, files, hinted, scoped);
         File.WriteAllText(output, source);
-        string? difference = Difference(source, output, program);
+        string? difference = Difference(source, output, program, result);
         Report(program, result, output, names.Count, difference);
         return difference is null ? 0 : 1;
     }
 
-    // An address as the program's CPU writes it: four hex digits for a 16-bit CPU, six for the 68000.
+    // An address as the program's CPU writes it: four hex digits for a 16-bit CPU, six for a 24-bit CPU.
     private static string Hex(DisassemblyProgram program, uint address) =>
-        "$" + address.ToString($"X{program.Set.Description.AddressDigits}", CultureInfo.InvariantCulture);
+        "$" + address.ToString($"X{program.Set.AddressDigits}", CultureInfo.InvariantCulture);
 
     private static uint[] Refused(DisassemblyResult result, Dictionary<uint, string> names) =>
         [.. result.Diagnostics
@@ -263,24 +270,35 @@ internal static partial class DisassembleCommand
     }
 
     // Where the written source assembles differently from the program, or null when it assembles the same.
-    private static string? Difference(string source, string path, DisassemblyProgram program)
+    private static string? Difference(string source, string path, DisassemblyProgram program, DisassemblyResult result)
     {
-        AssemblyOptions options = new(program.Cpu, program.Origin, program.Image.Length)
-        {
-            SourceResolver = new FileAssemblySourceResolver()
-        };
-
-        AssemblyResult assembled = new Assembler.Assembler().Assemble(new AssemblySource(source, Path.GetFullPath(path)), options);
+        AssemblyParseResult parsed = Assembler.Assembler.Parse(new AssemblySource(source, Path.GetFullPath(path)), result.Options);
+        if (!parsed.Success) { return string.Join('\n', parsed.Diagnostics.Select(diagnostic => diagnostic.Message)); }
+        AssemblyResult assembled = new Assembler.Assembler().AssembleWithLoadRanges(parsed.Project, result.Options);
         if (!assembled.Success)
         {
             return string.Join('\n', assembled.Diagnostics.Select(diagnostic => diagnostic.Message));
         }
 
-        ReadOnlySpan<byte> bytes = assembled.Sections[0].Bytes.Span;
+        if (assembled.Sections is not [AssemblySection section])
+        {
+            return "the export defined a different set of sections";
+        }
+
+        ReadOnlySpan<byte> bytes = section.Bytes.Span;
         int same = bytes.CommonPrefixLength(program.Image);
-        return same == program.Image.Length && bytes.Length == program.Image.Length
+        AnalysisImageMap map = result.ImageMap;
+        if (same != program.Image.Length || bytes.Length != program.Image.Length)
+        {
+            return $"the first difference is at {Hex(program, map.AddressAtOffset(same))}";
+        }
+
+        (AssemblyAddressRange first, AssemblyAddressRange second) =
+            new AssemblyAddressRange(program.Origin, 0, program.Image.Length).Split(map.BankSize);
+
+        return section.LoadRanges.SequenceEqual(second.Length == 0 ? [first] : [first, second])
             ? null
-            : $"the first difference is at {Hex(program, (uint)(program.Origin + same))}";
+            : "the bytes have different load addresses";
     }
 
     private static void Report(

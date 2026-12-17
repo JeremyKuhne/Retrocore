@@ -62,7 +62,7 @@ public class AtariCartridgeTests
     {
         AtariMachine machine = AtariMachineTests.Machine();
         AtariCartridge cartridge = new(Banks(0x10000), AtariCartridgeType.Williams64);
-        machine = new(AtariRoms.LoadFromDirectory(AtariMachineTests.RomDirectory), left: cartridge);
+        machine = new(AtariMachineTests.Roms(), left: cartridge);
         AtariBus bus = machine.Bus;
         bus.Read(0xA000).Should().Be(0);
         bus.Read(0xD505);
@@ -131,9 +131,8 @@ public class AtariCartridgeTests
     [DataRow("dropzone", AtariCartridgeType.Williams64)]
     public void CartridgesStart(string set, AtariCartridgeType type)
     {
-        AtariMachineTests.Machine();
         AtariCartridge cartridge = new(FromList(set), type);
-        AtariMachine machine = new(AtariRoms.LoadFromDirectory(AtariMachineTests.RomDirectory), left: cartridge);
+        AtariMachine machine = new(AtariMachineTests.Roms(), left: cartridge);
         machine.RunFor(TimeSpan.FromSeconds(5));
         machine.RunFrame();
         machine.Bus.Peek(0x0244).Should().Be(0, "COLDST is clear once the OS hands over");
@@ -173,13 +172,7 @@ public class AtariCartridgeTests
         for (int i = 0; i < pattern.Length; i++) { pattern[i] = (byte)(i * 7); }
         file = [.. file, 0x00, 0x40, 0x57, 0x42, .. pattern];
 
-        AtariMachineTests.Machine();
-        AtariRoms roms = AtariRoms.LoadFromDirectory(AtariMachineTests.RomDirectory);
-        if (roms.DiskDrive.IsEmpty)
-        {
-            Assert.Inconclusive("The 810's firmware (MAME's atari810 set) isn't beside the OS ROMs.");
-        }
-
+        AtariRoms roms = AtariMachineTests.Roms();
         AtariMachine machine = new(roms, diskDrives: 1);
         machine.Drives[0].Insert(AtariExecutable.BootDisk(file), "test.xex", "XEX");
         for (int second = 0; second < 30 && machine.Bus.Peek(0x02C8) != 0x46; second++)

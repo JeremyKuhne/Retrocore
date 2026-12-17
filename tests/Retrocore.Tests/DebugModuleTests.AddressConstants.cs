@@ -3,8 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
@@ -97,6 +99,39 @@ public sealed partial class DebugModuleTests
             """);
 
         named.Should().BeEquivalentTo(new Dictionary<string, long> { ["Port"] = 0x35 });
+    }
+
+    /// <summary>
+    ///  Debugger names for a banked source use known bus addresses, not raw offsets into PBR, DBR or direct page.
+    /// </summary>
+    [TestMethod]
+    public void AddressConstantsRespectProgramAndDataBankProvenance()
+    {
+        Dictionary<string, InstructionSet> sets = new()
+        {
+            [W65C816Isa.Name] = W65C816Isa.Set
+        };
+
+        NativeAssembler assembler = new(sets);
+        AssemblyResult result = assembler.Assemble(new AssemblySource("""
+            DataOffset = $1234
+            DirectOffset = $56
+            ZeroBankPointer = $003000
+            ProgramBankTable = $128040
+            ProgramBankOffset = $8040
+            LongData = $234567
+                lda DataOffset
+                lda DirectOffset
+                lda LongData
+                jmp (ZeroBankPointer)
+                jmp (ProgramBankTable,x)
+                jsr (ProgramBankOffset,x)
+            """, "bank.asm"), new(W65C816Isa.Name, 0x128000, 32));
+
+        result.Diagnostics.Should().BeEmpty();
+        SourceMapModule module = new(result, area: null);
+        module.AddressConstants.Select(constant => (constant.Name, constant.Value)).Should()
+            .Equal(("ZeroBankPointer", 0x3000L), ("ProgramBankTable", 0x128040L), ("LongData", 0x234567L));
     }
 
     /// <summary>

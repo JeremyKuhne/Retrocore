@@ -49,16 +49,19 @@ internal sealed partial class Apple3DebugTarget
     private int _businessBank;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Business BASIC 1.23, while its interpreter is in memory where SOS loads it: at <c>$5200</c> in the bank
     ///   the window shows.
     ///  </para>
     /// </remarks>
-    public BasicDialect? Basic => BusinessBasicActive ? BasicDialect.BusinessBasic : null;
+    public override BasicDialect? Basic => BusinessBasicActive ? BasicDialect.BusinessBasic : null;
 
     /// <inheritdoc/>
-    public BasicRom? BasicRom => BusinessBasicActive ? _businessRom : null;
+    public override BasicRom? BasicRom => BusinessBasicActive ? _businessRom : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -66,7 +69,7 @@ internal sealed partial class Apple3DebugTarget
     ///   Business BASIC's source, before SOS has loaded it from the disk.
     ///  </para>
     /// </remarks>
-    public bool HasBasicSource => _businessRom is not null;
+    public override bool HasBasicSource => _businessRom is not null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -74,7 +77,7 @@ internal sealed partial class Apple3DebugTarget
     ///   SOS boots from the disk, loads BASIC, and BASIC runs the disk's HELLO before its prompt.
     ///  </para>
     /// </remarks>
-    public double BasicBootSeconds => 120;
+    public override double BasicBootSeconds => 120;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -82,7 +85,7 @@ internal sealed partial class Apple3DebugTarget
     ///   A key would reach the disk's HELLO, which may have ON KBD.
     ///  </para>
     /// </remarks>
-    public bool PressesReturnForPrompt => false;
+    public override bool PressesReturnForPrompt => false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -92,7 +95,7 @@ internal sealed partial class Apple3DebugTarget
     ///   stops at.
     ///  </para>
     /// </remarks>
-    public void EnterBasicPrompt(BasicRom rom)
+    public override void EnterBasicPrompt(BasicRom rom)
     {
         Poke(TemporaryPointerAddress, FirstTemporary);
         Poke(SubscriptFlagAddress, 0);
@@ -112,7 +115,7 @@ internal sealed partial class Apple3DebugTarget
     ///   TXTPTR with its X-byte, as a flat address (<see cref="BusinessBasicDialect.Flat(byte, int)"/>).
     ///  </para>
     /// </remarks>
-    public int BasicTextPointer => FlatPointer(TextPointerAddress);
+    public override int BasicTextPointer => FlatPointer(TextPointerAddress);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -122,7 +125,7 @@ internal sealed partial class Apple3DebugTarget
     ///   straight back to NextStatement without running anything; that is no statement.
     ///  </para>
     /// </remarks>
-    public (int Line, int Address)? BasicStatementStart(ushort pc)
+    public override (int Line, int Address)? BasicStatementStart(ushort pc)
     {
         if (BasicRom is not { } rom || pc != rom.Gone) { return null; }
         int address = BasicTextPointer + 1;
@@ -132,16 +135,16 @@ internal sealed partial class Apple3DebugTarget
     }
 
     /// <inheritdoc/>
-    public int BasicStack => BasicStackPage + Peek(StatementStackAddress) + 1;
+    public override int BasicStack => BasicStackPage + Peek(StatementStackAddress) + 1;
 
     /// <inheritdoc/>
-    public int BasicLiveStack => BasicStackPage + _machine.Processor.Registers.StackPointer + 1;
+    public override int BasicLiveStack => BasicStackPage + _machine.Processor.Registers.StackPointer + 1;
 
     /// <inheritdoc/>
-    public int BasicForSize => ForSize;
+    public override int BasicForSize => ForSize;
 
     /// <inheritdoc/>
-    public int BasicGosubSize => GosubSize;
+    public override int BasicGosubSize => GosubSize;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -151,7 +154,7 @@ internal sealed partial class Apple3DebugTarget
     ///   on from; the address given is the byte before it, in the GOSUB statement.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
+    public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
     {
         get
         {
@@ -195,7 +198,7 @@ internal sealed partial class Apple3DebugTarget
     ///   At ReportError, X is the error's place in ErrorMessages, from 1; the message is read from there.
     ///  </para>
     /// </remarks>
-    public (int Code, string Message, bool Handled) BasicError()
+    public override (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.X;
         string message = ErrorMessage(code) is { } text ? $"?{text} ERROR" : $"error {code}";
@@ -203,7 +206,7 @@ internal sealed partial class Apple3DebugTarget
     }
 
     /// <inheritdoc/>
-    public void SetBasicStatement(int line, int textPointer)
+    public override void SetBasicStatement(int line, int textPointer)
     {
         (byte xByte, int address) = BusinessBasicDialect.Split(textPointer);
         Poke(CurrentLineAddress, (byte)line);

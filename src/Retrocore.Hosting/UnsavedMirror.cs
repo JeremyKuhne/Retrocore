@@ -611,6 +611,7 @@ internal static class UnsavedMirror
             string name = Name(disk, names);
             string target = Path.Join(writing, name);
             JsonObject entry = (JsonObject)disk.DeepClone();
+            entry["snapshotId"] = RecoveryJournal.SnapshotIdOf(disk);
             entry["file"] = name;
             using (FileStream from = File.OpenRead(Path.Join(journal, "Media", snapshot)))
             using (FileStream to = new(target, FileMode.CreateNew, FileAccess.Write))

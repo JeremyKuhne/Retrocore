@@ -2287,8 +2287,9 @@ internal sealed partial class DebugSession
 
     // Runs the rest of the current instruction, or the next one, or an interrupt's response, within the CPU's
     // InstructionSteps. A Z80 interrupt response, which counts as an instruction, and an indexed bit instruction
-    // together stay under the 64 most CPUs take.
-    private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null)
+    // together stay under the 64 most CPUs take. A run (continuing) also meets BASIC's, Pascal's and BRK stops where
+    // the 6502 resumes beside the SoftCard's Z80, as its loop does at every other boundary; a step does not.
+    private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null, bool running = false)
     {
         Invalidate();
         _holdReleased = false;
@@ -2374,11 +2375,16 @@ internal sealed partial class DebugSession
                     return false;
                 }
 
-                // An automation run observes this boundary too: the run loop next sees the 6502 inside the instruction
-                // it starts here, so a stop at the address it resumes at would otherwise wait for it to come back. It
-                // comes after breakpoints, as in the run loop. No guest-demand key goes in from here; a keyboard read
-                // polls, so the run loop delivers at a later boundary where the run can advance (any boundary, for a
-                // scripted run). BASIC, Pascal and BRK stops are not checked at this boundary, with or without a run.
+                // The run loop next sees the 6502 inside the instruction it starts here, so what it checks at every
+                // boundary is checked here, in its order: breakpoints, BASIC's, Pascal's and BRK stops, then an
+                // automation run. Each is met here once, with this boundary's token, so continuing from a stop here
+                // does not meet it again. No guest-demand key goes in from here; a keyboard read polls, so the run loop
+                // delivers at a later boundary where the run can advance (any boundary, for a scripted run).
+                if (running && BoundaryStops(Cpu, Cpu.ProgramCounter, BoundaryToken(Cpu, Cpu.ProgramCounter), passed: false))
+                {
+                    return false;
+                }
+
                 if (_interaction is { } run && ObserveInteraction(run, Cpu, boundary: true, canAdvance: false))
                 {
                     return false;
@@ -2676,29 +2682,8 @@ internal sealed partial class DebugSession
                                 return;
                             }
 
-                            bool basic = boundary && IsMachineCpu(cpu);
-                            if (basic && _basicToken != here)
-                            {
-                                _basicToken = here;
-                                if (BasicStops((ushort)pc)) { return; }
-                            }
-
-                            if (basic && _pascalToken != here)
-                            {
-                                _pascalToken = here;
-                                if (PascalStops((ushort)pc)) { return; }
-                            }
-
                             // Continuing from a BRK stop runs the BRK.
-                            if (boundary && _trapToken != here && BreaksOn(BrkFilter))
-                            {
-                                _trapToken = here;
-                                if (!(first && trapReported) && cpu.Trap(pc) is { } trap)
-                                {
-                                    Stopped("exception", description: trap, exception: "brk");
-                                    return;
-                                }
-                            }
+                            if (boundary && BoundaryStops(cpu, pc, here, passed: first && trapReported)) { return; }
 
                             if ((_consoleCapture is not null && StopOnCaptureOverflow())
                                 || (interaction is not null && ObserveInteraction(interaction, cpu, boundary, canAdvance)))
@@ -2708,7 +2693,7 @@ internal sealed partial class DebugSession
 
                             if (!canAdvance) { break; }
                             first = false;
-                            if (!Execute(allowMediaSkip)) { return; }
+                            if (!Execute(allowMediaSkip, running: true)) { return; }
                         }
 
                         if (token.IsCancellationRequested) { return; }
@@ -2789,6 +2774,45 @@ internal sealed partial class DebugSession
                 }
             }
         });
+    }
+
+    /// <summary>
+    ///  Checks BASIC's and Pascal's stops and a BRK at a boundary of the CPU with the bus, each once at that boundary:
+    ///  what a run checks there after its breakpoints.
+    /// </summary>
+    /// <param name="cpu">The CPU with the bus, between instructions.</param>
+    /// <param name="pc">Its program counter.</param>
+    /// <param name="here">The boundary's token.</param>
+    /// <param name="passed">Whether a BRK reported here is being continued from, so it runs.</param>
+    /// <returns>Whether the run stopped.</returns>
+    private bool BoundaryStops(IDebugTarget cpu, uint pc, long here, bool passed)
+    {
+        if (IsMachineCpu(cpu))
+        {
+            if (_basicToken != here)
+            {
+                _basicToken = here;
+                if (BasicStops((ushort)pc)) { return true; }
+            }
+
+            if (_pascalToken != here)
+            {
+                _pascalToken = here;
+                if (PascalStops((ushort)pc)) { return true; }
+            }
+        }
+
+        if (_trapToken != here && BreaksOn(BrkFilter))
+        {
+            _trapToken = here;
+            if (!passed && cpu.Trap(pc) is { } trap)
+            {
+                Stopped("exception", description: trap, exception: "brk");
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RetireWorker()

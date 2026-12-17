@@ -87,7 +87,7 @@ the plans repository. None may be committed.
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
-| ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table and appendix A (which also say which functions load T), checked by the engine's tests from those tables and by the oracles' behavior; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
+| ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
 
 Software is on disk packs, not in ROM. Bitsavers has a collection of Diablo images (`bits/Xerox/Alto/disk_images`):
@@ -535,3 +535,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   cannot switch banks (the engine let them before). U38 gives, for task count c, c+1 on RDCT and c on NEXT[6-9]: the
   next count and task c's starting address. The sheet 3 PROM table's positions (CTR in U51, 2KSW in U38) are wrong
   against the boards' drawings and the dumps. The ALU PROM, from the ALU board's sheets and 2.1's table, is next.
+- **Phase 2c-3b, the ALU PROM** (2026-12-17): `AltoAlu.BuildProm` builds the ALU board's U10 (an 82S23 on
+  `ALU09.sil`: A0-A3 ALUF[3]-ALUF[0], A4 SKIP; B1 TSELECT, B2 ALUCI', B3 ALUM', B4-B7 ALUS0'-ALUS3') from section 2.1's
+  table read as 74181 functions, and `AltoAluPromTests` checks it against the `alu.a10` image from Salto's PROM folder
+  (now in the plans repository) and runs a 74181 model on its outputs against `AltoAlu.Compute`. The image gives ALUF
+  16B and 17B as BUS (logical A), as the engine already had, and shows TSELECT taking T from the bus for ALUF 0 and
+  from the ALU for 16B and 17B: the same value either way, so `LoadsTFromAlu` keeps section 2.1's marks.

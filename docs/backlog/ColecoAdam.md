@@ -91,7 +91,8 @@ All but the PAL OS7 are in MAME's `adam` set and its devices' sets; none may be 
    Manual's tables, the EOS Programmer's Manual, the ColecoVision Programmer's Manual) and descriptive names
    elsewhere. The 6801 firmware's sources come after the Z80's.
 7. **ROMs outside the repository.** Tests that need Coleco's ROMs read them from `RETROCORE_COLECO_ROMS`, as the
-   Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it. Unit tests use synthetic ROMs and VDP
+   Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it; once a ROM has an SDK source, tests that run it
+   take the SDK's build without the dump (2026-12-17). Unit tests use synthetic ROMs and VDP
    programs written here.
 
 ## Shape in the code base

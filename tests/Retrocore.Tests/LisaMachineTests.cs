@@ -15,9 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   All but the first need MAME's <c>lisa2</c>, <c>lisa2fdc</c> and <c>lisavideo</c> sets (see
-///   <see cref="LisaRoms"/>), and the boot needs the TOSEC images (see <see cref="LisaDiskController"/>); without them
-///   they are inconclusive.
+///   All but the first run on MAME's <c>lisa2</c>, <c>lisa2fdc</c> and <c>lisavideo</c> sets, or the SDK's builds without
+///   them (see <see cref="LisaRoms"/>); the boot needs the TOSEC images (see <see cref="LisaDiskController"/>), and is
+///   inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]

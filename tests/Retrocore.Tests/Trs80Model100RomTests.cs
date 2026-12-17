@@ -174,8 +174,9 @@ public sealed class Trs80Model100RomTests
     /// <returns>The ROM.</returns>
     internal static byte[] Rom(string name)
     {
-        byte[] rom = File.Exists(DumpPath(name)) ? File.ReadAllBytes(DumpPath(name)) : SdkRom(name);
-        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(s_digests[name], "{0} should be MAME's dump", name);
+        string path = DumpPath(name);
+        byte[] rom = File.Exists(path) ? File.ReadAllBytes(path) : SdkRom(name);
+        Convert.ToHexString(SHA256.HashData(rom)).Should().Be(s_digests[name], "{0} should have MAME's dump's digest", name);
         return rom;
     }
 

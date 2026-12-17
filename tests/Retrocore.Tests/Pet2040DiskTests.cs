@@ -9,9 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 2040 dual drive on the PET's IEEE-488 bus, running DOS 1.2 and its controller ROM. It needs MAME's
-///  <c>c2040</c> set with DOS 1.2's two chips, the PET sets, and the <c>pet_flop</c> software list's <c>2040demo</c>,
-///  whose <c>2040demov1</c> is a DOS 1 disk.
+///  The 2040 dual drive on the PET's IEEE-488 bus, running DOS 1.2 and its controller ROM. Its ROMs are MAME's
+///  <c>c2040</c> set with DOS 1.2's two chips and the PET sets, or the SDK's builds without them; it needs the
+///  <c>pet_flop</c> software list's <c>2040demo</c>, whose <c>2040demov1</c> is a DOS 1 disk.
 /// </summary>
 [TestClass]
 public class Pet2040DiskTests

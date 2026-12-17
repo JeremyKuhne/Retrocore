@@ -20,8 +20,7 @@ namespace Retrocore.Tests;
 ///  <c>RETROCORE_VICE_FILTER</c> keeps only the programs whose path contains it. A program listed in
 ///  <c>C64TestProgramKnownFailures.txt</c> is run too: failing, its test is inconclusive with the list's reason, and
 ///  passing, it fails until it leaves the list, so the list only shrinks. The programs that use a drive get a 1541 at
-///  device 8, from MAME's <c>c1541</c> set beside the 64's (see
-///  <see cref="C64DiskTests"/>); without it they are inconclusive.
+///  device 8, from MAME's <c>c1541</c> set beside the 64's or the SDK's build (see <see cref="C64DiskTests"/>).
 /// </remarks>
 [TestClass]
 public class C64TestProgramTests

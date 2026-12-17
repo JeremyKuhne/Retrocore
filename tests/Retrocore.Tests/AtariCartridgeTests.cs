@@ -131,7 +131,6 @@ public class AtariCartridgeTests
     [DataRow("dropzone", AtariCartridgeType.Williams64)]
     public void CartridgesStart(string set, AtariCartridgeType type)
     {
-        AtariMachineTests.Machine();
         AtariCartridge cartridge = new(FromList(set), type);
         AtariMachine machine = new(AtariMachineTests.Roms(), left: cartridge);
         machine.RunFor(TimeSpan.FromSeconds(5));
@@ -173,7 +172,6 @@ public class AtariCartridgeTests
         for (int i = 0; i < pattern.Length; i++) { pattern[i] = (byte)(i * 7); }
         file = [.. file, 0x00, 0x40, 0x57, 0x42, .. pattern];
 
-        AtariMachineTests.Machine();
         AtariRoms roms = AtariMachineTests.Roms();
         if (roms.DiskDrive.IsEmpty)
         {

@@ -60,8 +60,8 @@ internal sealed class LisaDiskController
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="doubleSided">
-    ///  Whether the drive is Sun Remarketing's 800K drive, with its program, 341-8003-B, from the ROM folder's
-    ///  <c>sun800k</c> folder, in place of the Lisa 2's.
+    ///  Whether the drive is Sun Remarketing's 800K drive, with its program, 341-8003-B (the ROM folder's
+    ///  <c>sun800k</c> dump or the SDK's build), in place of the Lisa 2's.
     /// </param>
     /// <returns>The controller.</returns>
     public static LisaDiskController Start(DiskCopyImage disk, bool doubleSided)

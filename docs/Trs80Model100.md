@@ -361,8 +361,8 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
 - `Trs80Model100RomTests`: both ROMs boot to the menu with the bytes free MAME 0.264 shows at each RAM size (MAME's
   Tandy 102 offers only 24 and 32 KB, so its 8 and 16 are the Model 100's figures), BASIC runs what is typed, sets the clock and keeps its variables through `POWER OFF,RESUME`, and the menu's LCD dots
   match MAME's screen. They read `m100.bin` and `t102.bin` from `RETROCORE_TRS80M100_ROMS` or the external test
-  data's `trs80m100-roms` folder, and without them run on the SDK's builds, which have the same digests;
-  `SourceComparesWithTheDump` alone needs the dumps.
+  data's `trs80m100-roms` folder, and without them run on the SDK's builds, which have the same digests
+  (`Trs80Model100RomSourceTests.SourceComparesWithTheDump` alone needs the dumps).
 - `Trs80Model100DebugTargetTests`: the launch's messages for a missing ROM, the RAM image across sessions, cold
   starts, a mismatched size and failed saves, the launch's files on the menu, a tape recorded and played through the
   cassette's actions, a recording as a changed tape that an eject holds back until it is saved, and the session's end

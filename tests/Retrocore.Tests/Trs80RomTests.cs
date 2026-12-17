@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace Retrocore.Tests;
 
@@ -28,8 +29,8 @@ public class Trs80RomTests
     [TestMethod]
     public void LevelTwoBootsToReady()
     {
-        byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
-        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Dump("mcm6670p.z29")));
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
         Run(machine, seconds: 1);
         Screen(machine).Should().Contain("MEMORY SIZE?");
 
@@ -50,8 +51,8 @@ public class Trs80RomTests
     [TestMethod]
     public void LevelTwoPointThreeTakesTypedLines()
     {
-        byte[] level2 = [.. Dump("rom-a_alt.z1"), .. Dump("rom-b_alt.z2"), .. Dump("rom-c_alt.z3")];
-        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Dump("mcm6670p.z29")));
+        byte[] level2 = [.. Chip("rom-a_alt.z1"), .. Chip("rom-b_alt.z2"), .. Chip("rom-c_alt.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
         Run(machine, seconds: 1);
         Screen(machine).Should().Contain("MEM SIZE?");
         Type(machine, "\r");
@@ -69,8 +70,8 @@ public class Trs80RomTests
     [TestMethod]
     public void LevelTwoSavesAndLoadsCassettes()
     {
-        byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
-        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Dump("mcm6670p.z29")));
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
         Run(machine, seconds: 1);
         Type(machine, "\r");
         Run(machine, seconds: 3);
@@ -111,7 +112,7 @@ public class Trs80RomTests
             ExpansionInterface = false
         };
 
-        Trs80Machine machine = new(configuration, new(Dump("level1.rom"), Dump("mcm6670p.z29")));
+        Trs80Machine machine = new(configuration, new(Chip("level1.rom"), Chip("mcm6670p.z29")));
         Run(machine, seconds: 2);
         Screen(machine).Should().Contain("READY");
     }
@@ -134,8 +135,8 @@ public class Trs80RomTests
             "NEWDOS_80sssd_jv1.DSK");
 
         if (!File.Exists(image)) { Assert.Inconclusive("The NEWDOS/80 image is missing."); }
-        byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
-        Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Dump("mcm6670p.z29")));
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Chip("mcm6670p.z29")));
         machine.Bus.Disks.Insert(0, Media.Trs80.Jv1Format.Read(File.ReadAllBytes(image)));
         RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
         Screen(machine).Should().Contain("NEWDOS/80 READY");
@@ -158,8 +159,8 @@ public class Trs80RomTests
 
         if (!File.Exists(image)) { Assert.Inconclusive("The NEWDOS/80 image is missing."); }
         byte[] jv3 = Media.Trs80.Jv3Format.Write(Media.Trs80.Jv1Format.Read(File.ReadAllBytes(image)));
-        byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
-        Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Dump("mcm6670p.z29")));
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Chip("mcm6670p.z29")));
         machine.Bus.Disks.Insert(0, Media.Trs80.Jv3Format.Read(jv3));
         RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
         Type(machine, "DIR 0\r");
@@ -168,7 +169,7 @@ public class Trs80RomTests
     }
 
     // A chip's dump, or without it the SDK's byte-identical build of the chip.
-    private static byte[] Dump(string name)
+    private static byte[] Chip(string name)
     {
         string directory = Environment.GetEnvironmentVariable("RETROCORE_TRS80_ROMS")
             ?? Path.Join(ExternalTestData.Root, "trs80-roms", "extract");
@@ -180,13 +181,11 @@ public class Trs80RomTests
     // The SDK's build of a chip: Level II's three 4K chips (1.2's, or 1.3's with _alt), Level I or the characters.
     private static byte[] Build(string name)
     {
-        string Source(string file) => Path.Join(Trs80SdkModules.RomDirectory, file);
         if (name.StartsWith("rom-", StringComparison.Ordinal))
         {
             int revision = name.Contains("_alt", StringComparison.Ordinal) ? 13 : 12;
-            int chip = name[4] - 'a';
-            return Trs80SdkModules.AssembleLevel2(Source("Level2.asm"), revision).Sections[0].Bytes
-                .Slice(chip * 0x1000, 0x1000).ToArray();
+            byte[] level2 = s_sdkChips.GetOrAdd($"Level2.asm {revision}", BuildLevel2);
+            return level2.AsSpan((name[4] - 'a') * 0x1000, 0x1000).ToArray();
         }
 
         return name switch
@@ -196,6 +195,12 @@ public class Trs80RomTests
             _ => throw new ArgumentException($"The SDK builds no {name}.", nameof(name))
         };
     }
+
+    // Level II's 12K for a key "Level2.asm 12" or "Level2.asm 13".
+    private static byte[] BuildLevel2(string key) =>
+        Trs80SdkModules.AssembleLevel2(Source("Level2.asm"), int.Parse(key[^2..], CultureInfo.InvariantCulture)).Sections[0].Bytes.ToArray();
+
+    private static string Source(string file) => Path.Join(Trs80SdkModules.RomDirectory, file);
 
     private static readonly ConcurrentDictionary<string, byte[]> s_sdkChips = new();
 

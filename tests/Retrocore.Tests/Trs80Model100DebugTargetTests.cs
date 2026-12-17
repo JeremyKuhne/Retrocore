@@ -475,7 +475,6 @@ public sealed class Trs80Model100DebugTargetTests
             string image = Path.Join(folder, "m100.ram");
             File.WriteAllBytes(image, new byte[32 * 1024]);
 
-            // The ROM is read first, so a missing one leaves the test inconclusive rather than failing the throw check.
             byte[] rom = Trs80Model100RomTests.Rom("m100.bin");
             Action launch = () => Launch(image, new JsonObject { ["ramKilobytes"] = 8 }, rom);
             launch.Should().Throw<ArgumentException>().WithMessage("*has 32768 bytes; a 8 KB machine's has 8192*");

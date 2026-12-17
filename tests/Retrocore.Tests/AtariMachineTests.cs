@@ -48,8 +48,8 @@ public class AtariMachineTests
 
     /// <summary>
     ///  Gets the OS, the floating point package and the 810's firmware: MAME's <c>a800</c> (or <c>a800pal</c>) and
-    ///  <c>atari810</c> sets, or without the OS's, the SDK's byte-identical builds of the OS revision B (or the PAL OS),
-    ///  the package and the 810's revision C.
+    ///  <c>atari810</c> sets, or without each set, the SDK's byte-identical builds of the OS revision B (or the PAL OS)
+    ///  and the package, or of the 810's revision C.
     /// </summary>
     /// <param name="standard">The television standard.</param>
     /// <returns>The ROMs, which nothing writes.</returns>
@@ -59,16 +59,22 @@ public class AtariMachineTests
             ? Path.Join(Path.GetDirectoryName(RomDirectory), "a800pal")
             : RomDirectory;
 
-        return File.Exists(Path.Join(directory, "co12399b.rom"))
-            ? AtariRoms.LoadFromDirectory(directory)
-            : s_sdkRoms.GetOrAdd(standard, static video =>
-            {
-                string sources = AtariSdkModules.SdkDirectory(directory: null);
-                int os = video == AtariVideoStandard.Pal ? AtariSdkModules.OsPal : AtariSdkModules.OsRevisionB;
-                return new AtariRoms(
-                    AtariSdkModules.BuildImage(sources, os),
-                    AtariSdkModules.Assemble810(sources, 'C').Sections[0].Bytes.Span);
-            });
+        if (File.Exists(Path.Join(directory, "co12399b.rom")))
+        {
+            // The 810's firmware is a set of its own: without it, the SDK's build.
+            AtariRoms dumps = AtariRoms.LoadFromDirectory(directory);
+            return dumps.DiskDrive.IsEmpty ? new AtariRoms(dumps.Image, s_sdk810.Value) : dumps;
+        }
+
+        return s_sdkRoms.GetOrAdd(standard, BuildRoms);
+    }
+
+    // The SDK's builds of a standard's OS and floating point package, with the 810's firmware.
+    private static AtariRoms BuildRoms(AtariVideoStandard standard)
+    {
+        string sources = AtariSdkModules.SdkDirectory(directory: null);
+        int os = standard == AtariVideoStandard.Pal ? AtariSdkModules.OsPal : AtariSdkModules.OsRevisionB;
+        return new AtariRoms(AtariSdkModules.BuildImage(sources, os), s_sdk810.Value);
     }
 
     /// <summary>
@@ -92,6 +98,8 @@ public class AtariMachineTests
 
     private static readonly ConcurrentDictionary<AtariVideoStandard, AtariRoms> s_sdkRoms = new();
     private static readonly ConcurrentDictionary<char, byte[]> s_sdkBasic = new();
+    private static readonly Lazy<byte[]> s_sdk810 = new(() => AtariSdkModules
+        .Assemble810(AtariSdkModules.SdkDirectory(directory: null), 'C').Sections[0].Bytes.ToArray());
 
     /// <summary>
     ///  Runs until a line of the screen matches, for up to some emulated seconds.

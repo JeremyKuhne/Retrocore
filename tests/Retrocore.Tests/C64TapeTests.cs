@@ -18,9 +18,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The ROMs are MAME's <c>c64</c> set (<see cref="C64MachineTests.RomRoot"/>); the tapes are its <c>c64_cass</c>
-///   list, under <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need them are inconclusive without
-///   them.
+///   The ROMs are MAME's <c>c64</c> set (<see cref="C64MachineTests.RomRoot"/>), or the SDK's builds without it; the
+///   tapes are its <c>c64_cass</c> list, under <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need
+///   the tapes are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]

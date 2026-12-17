@@ -34,7 +34,7 @@ internal static class Apple2BoardRoms
         ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II+");
 
     /// <summary>
-    ///  Gets a model's ROMs: its dumps, or the SDK's build without them.
+    ///  Gets a model's ROMs: its dumps, or the SDK's build when a chip is missing.
     /// </summary>
     /// <param name="model">The II or the II Plus.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
@@ -42,22 +42,33 @@ internal static class Apple2BoardRoms
     internal static Apple2Roms Roms(Apple2Model model, bool autostart = false)
     {
         (string directory, string monitor) = Dumps(model);
-        return File.Exists(Path.Join(directory, monitor))
-            ? Apple2Roms.LoadFromDirectory(model, directory, autostart)
-            : s_sdkRoms.GetOrAdd((model, autostart), static key => SdkModules.BuildRoms(key.Item1, autostart: key.Item2));
+        if (File.Exists(Path.Join(directory, monitor)))
+        {
+            // A chip it needs may be missing, the II Plus's Autostart Monitor for an autostart II among them.
+            try { return Apple2Roms.LoadFromDirectory(model, directory, autostart); }
+            catch (FileNotFoundException) { }
+        }
+
+        return s_sdkRoms.GetOrAdd((model, autostart), static key => SdkModules.BuildRoms(key.Item1, autostart: key.Item2));
     }
 
     /// <summary>
-    ///  Gets a firmware card's 12K, the other model's BASIC and Monitor: its dumps, or the SDK's build without them.
+    ///  Gets a firmware card's 12K, the other model's BASIC and Monitor: its dumps, or the SDK's build when a chip is
+    ///  missing.
     /// </summary>
     /// <param name="model">The model whose ROMs the card holds.</param>
     /// <returns>The card's ROM.</returns>
     internal static byte[] FirmwareCard(Apple2Model model)
     {
         (string directory, string monitor) = Dumps(model);
-        return File.Exists(Path.Join(directory, monitor))
-            ? Apple2Roms.LoadFirmwareCard(model, directory)
-            : s_sdkCards.GetOrAdd(model, static card => SdkModules.BuildBoardSystem(card, autostart: card == Apple2Model.IIPlus));
+        if (File.Exists(Path.Join(directory, monitor)))
+        {
+            try { return Apple2Roms.LoadFirmwareCard(model, directory); }
+            catch (FileNotFoundException) { }
+        }
+
+        return s_sdkCards.GetOrAdd(model, static card => SdkModules.BuildBoardSystem(card, autostart: card == Apple2Model.IIPlus))
+            .ToArray();
     }
 
     private static (string Directory, string Monitor) Dumps(Apple2Model model) => model switch

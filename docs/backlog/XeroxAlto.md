@@ -412,3 +412,13 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   display vertical task loads each field) and `CursorBits` (R21, which the memory refresh task sets up for each scan
   line) into XPREG and CSR. Other code still uses R21 as a temporary. The rest keeps its address labels until its task
   is documented. The statements stay in address order, one per word, so the source remains plain Mu.
+- **Phase 2c-2b, the display tasks** (2026-12-17): `AltoIIRom0.mu` documents DVT, DHT and DWT from section 4.3, with
+  a label for each word (`Dvt...`, `Dht...`, `Dwt...`) and the registers they use named: NWW (R4, 3.2), CBA (R22),
+  AECL (R23), SLC (R24), HTAB (R26) and DWA (R30). The code has no MTEMP. Two details the manual leaves out: DHT
+  leaves NWRDS in AECL and DWT turns it into the address of the line's last doubleword, and DVT leaves 177700B less
+  the cursor's y (one less in the odd field) in R27 for the memory refresh task. Walking the display code showed
+  that the generator (plans `RetroCore/tools/alto-rom0-source`) applied each branch condition to the NEXT of the
+  instruction that tests it; section 2.4 ORs it into the NEXT of the instruction after. With that fixed (and
+  ACSOURCE's ten values and IR<- of a constant followed exactly, 3.4), 60 words are named for a different task:
+  DDR<-, SETMODE and EVENFIELD in the display tasks, the Ethernet functions, and the disk functions. Unreached words
+  fall from 738 to 487. The bits are unchanged.

@@ -1031,7 +1031,7 @@ internal static partial class AssemblyCompiler
             {
                 int field = form.EncodedFieldIndex(output);
                 long value = Value(expressions[field], symbols, statement.Address, statement.Line, out ExpressionAddressKind kind);
-                offset = EmitField(image, offset, form.Field(field), value, kind, in fields);
+                offset = EmitField(image, offset, field, value, kind, in fields);
             }
 
             return;
@@ -1060,7 +1060,7 @@ internal static partial class AssemblyCompiler
                 ? EmittedLayoutValue(in statement, operand, symbols, out kind)
                 : Value(operand, symbols, statement.Address, statement.Line, out kind);
 
-            EmitField(image, offset, singleField, value, kind, in fields);
+            EmitField(image, offset, 0, value, kind, in fields);
             return;
         }
 
@@ -1079,7 +1079,7 @@ internal static partial class AssemblyCompiler
             parts.MoveNext();
             long value = Value(parts.Current, symbols, statement.Address, statement.Line, out ExpressionAddressKind kind);
             int position = form.ReverseFields ? offset + form.FieldOffset(field) : offset;
-            int next = EmitField(image, position, form.Field(field), value, kind, in fields);
+            int next = EmitField(image, position, field, value, kind, in fields);
             if (!form.ReverseFields) { offset = next; }
         }
     }
@@ -1090,7 +1090,7 @@ internal static partial class AssemblyCompiler
     /// </summary>
     /// <param name="image">The output.</param>
     /// <param name="offset">Where the field starts.</param>
-    /// <param name="field">The field's kind.</param>
+    /// <param name="fieldIndex">The field's index in source order.</param>
     /// <param name="value">The field's value: a target address for a relative field.</param>
     /// <param name="kind">The expression's address provenance.</param>
     /// <param name="fields">The instruction's opcode position, next address, byte order and line.</param>
@@ -1098,16 +1098,17 @@ internal static partial class AssemblyCompiler
     private static int EmitField(
         byte[] image,
         int offset,
-        OperandFieldKind field,
+        int fieldIndex,
         long value,
         ExpressionAddressKind kind,
         in FieldContext fields)
     {
         int line = fields.Line;
+        OperandFieldKind field = fields.Form.Field(fieldIndex);
         if (IsBanked(fields.Codes))
         {
             string? error = BankedOperandError(
-                fields.Codes, fields.Form, field, fields.Address, kind, fields.ForcesAbsolute, fields.ForcesZeroPage, ref value);
+                fields.Codes, fields.Form, fieldIndex, fields.Address, kind, fields.ForcesAbsolute, fields.ForcesZeroPage, ref value);
 
             if (error is not null) { throw new AssemblyError(line, error); }
         }
@@ -1454,7 +1455,7 @@ internal static partial class AssemblyCompiler
         {
             OperandForm narrowForm = codes.Forms[narrow];
             if (!TryValue(expression, symbols, address, statement.Line, out long value, out bool contextual)
-                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm, value), in statement) != form)
+                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm.Size, value), in statement) != form)
             {
                 return false;
             }
@@ -1462,7 +1463,7 @@ internal static partial class AssemblyCompiler
             if (!contextual) { return true; }
             bool known = TryValue(expression, firstPassSymbols, address, statement.Line, out long firstValue);
             needsNarrowPrefix = SelectAddressForm(
-                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm, firstValue), in statement) != form;
+                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm.Size, firstValue), in statement) != form;
 
             return !needsNarrowPrefix;
         }
@@ -1635,15 +1636,15 @@ internal static partial class AssemblyCompiler
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
-            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow], value);
+            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow].Size, value);
             form = SelectAddressForm(codes, mnemonic, form, narrow, small, in statement);
         }
 
         return form;
     }
 
-    private static bool FitsNarrowOperand(OperandForm form, long value) =>
-        value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
+    private static bool FitsNarrowOperand(int byteCount, long value) =>
+        value >= 0 && value <= (1L << (byteCount * InstructionEncoding.BitsPerByte)) - 1;
 
     private static int SelectAddressForm(
         InstructionSet codes,

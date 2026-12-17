@@ -47,8 +47,8 @@ internal static partial class AssemblyCompiler
             long operand = value;
             if (candidate.Size < minimumSize
                 || BankedOperandError(
-                    set, candidate, candidate.Field(0), address, kind, forcesAbsolute: false, forcesZeroPage: false, ref operand) is not null
-                || !FitsNarrowOperand(candidate, operand))
+                    set, candidate, 0, address, kind, forcesAbsolute: false, forcesZeroPage: false, ref operand) is not null
+                || !FitsNarrowOperand(OperandForm.FieldSize(candidate.Field(0)), operand))
             {
                 break;
             }
@@ -103,25 +103,33 @@ internal static partial class AssemblyCompiler
     private static string? BankedOperandError(
         InstructionSet set,
         OperandForm form,
-        OperandFieldKind field,
+        int fieldIndex,
         int address,
         ExpressionAddressKind kind,
         bool forcesAbsolute,
         bool forcesZeroPage,
         ref long value)
     {
+        OperandFieldKind field = form.Field(fieldIndex);
+        // The form's bank metadata describes its leading address or a relative target, not trailing values.
+        if (fieldIndex != 0 && field is not (OperandFieldKind.Relative8 or OperandFieldKind.Relative16))
+        {
+            return null;
+        }
+
         bool qualified = kind != ExpressionAddressKind.Scalar;
-        if (qualified && form.IsRegisterRelative && !forcesZeroPage)
+        if (fieldIndex == 0 && qualified && form.IsRegisterRelative && !forcesZeroPage)
         {
             return "A bank-qualified address cannot be used as an implicit register-relative offset.";
         }
 
-        IsaBankSource bank = form.Role == OperandRole.Pointer ? form.PointerBank : form.AddressBank;
+        IsaBankSource bank = fieldIndex == 0 && form.Role == OperandRole.Pointer ? form.PointerBank : form.AddressBank;
         uint pcMask = PcMask(set);
         uint bankMask = set.AddressMask & ~pcMask;
         switch (bank)
         {
-            case IsaBankSource.Program when field is OperandFieldKind.Word or OperandFieldKind.Relative8 or OperandFieldKind.Relative16:
+            case IsaBankSource.Program
+                when field is OperandFieldKind.Byte or OperandFieldKind.Word or OperandFieldKind.Relative8 or OperandFieldKind.Relative16:
                 if (value < 0 || (ulong)value > set.AddressMask)
                 {
                     return "Program-bank target is outside the CPU address range.";

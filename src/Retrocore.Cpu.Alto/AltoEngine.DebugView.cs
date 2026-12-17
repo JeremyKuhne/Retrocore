@@ -22,8 +22,8 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Every cycle completes within <see cref="Step"/>, so only a host's call from within a step is between
-    ///   instructions.
+    ///   Every cycle completes within <see cref="Step"/>, so the processor is between instructions except while a
+    ///   step calls the host.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.IsInstructionBoundary => !_inStep;
@@ -57,12 +57,13 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The names are <c>AltoMicrocodeIsa.txt</c>'s, numbers in octal: <c>PC</c>, <c>BANK</c> and <c>TASK</c> for
-    ///   the microinstruction about to run; <c>NEXTTASK</c>, the task register, whose task the next fetch is for;
-    ///   <c>T</c>, <c>L</c>, <c>M</c>, <c>MAR</c>, <c>IR</c>, <c>SKIP</c>, <c>CARRY</c> and <c>ALUC0</c> (the ALU's
-    ///   carry that <c>ALUCY</c> tests); <c>R0</c>-<c>R37</c>; <c>S1</c>-<c>S37</c> in the S register bank of
-    ///   <c>TASK</c> (S0 is M); and <c>MPC0</c>-<c>MPC17</c>, each task's micro program counter, the address of its
-    ///   next fetch before any branch is ORed in.
+    ///   <c>AltoMicrocodeIsa.txt</c> lists the twelve registers a debug frame shows: <c>PC</c>, <c>BANK</c> (an
+    ///   <see cref="AltoMicrocodeBank"/>) and <c>TASK</c> for the microinstruction about to run; <c>NEXTTASK</c>, the
+    ///   task register, whose task the next fetch is for; <c>T</c>, <c>L</c>, <c>M</c>, <c>MAR</c>, <c>IR</c>,
+    ///   <c>SKIP</c>, <c>CARRY</c> and <c>ALUC0</c> (the ALU's carry that <c>ALUCY</c> tests). The view also reads,
+    ///   by name with an octal number, <c>R0</c>-<c>R37</c>; <c>S1</c>-<c>S37</c> in the S register bank of
+    ///   <c>TASK</c> (S0 is M); and <c>MPC0</c>-<c>MPC17</c>, each task's micro program counter, the address of the
+    ///   instruction it fetches next.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.TryGetRegister(string name, out uint value)
@@ -95,9 +96,11 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   <c>T</c>, <c>L</c>, <c>M</c>, <c>IR</c>, <c>SKIP</c>, <c>CARRY</c>, <c>ALUC0</c>, the R registers and the S
-    ///   registers can be set. The rest say where the processor is, and setting one throws
-    ///   <see cref="InvalidOperationException"/>.
+    ///   Every register <see cref="ICpuDebugView.TryGetRegister"/> reads can be set. Setting <c>PC</c> or
+    ///   <c>BANK</c> fetches the microinstruction there to run next, for <c>TASK</c>, whose micro program counter
+    ///   becomes its NEXT and whose bank that bank, as a fetch with no branch would leave them; <c>BANK</c> must be
+    ///   one the control store has. Setting <c>TASK</c> changes only the task the microinstruction runs as, and
+    ///   <c>MPCn</c> only the address that task fetches next, in its bank.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.TrySetRegister(string name, uint value)
@@ -105,19 +108,30 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
         string register = name.ToUpperInvariant();
         int? r = NumberedRegister(register, "R", 0);
         int? s = NumberedRegister(register, "S", 1);
-        bool flag = register is "SKIP" or "CARRY" or "ALUC0";
-        bool known = r is not null
-            || s is not null
-            || flag
-            || register is "T" or "L" or "M" or "IR" or "PC" or "BANK" or "TASK" or "NEXTTASK" or "MAR"
-            || NumberedRegister(register, "MPC", 0, AltoTasks.Count - 1) is not null;
+        int? mpc = NumberedRegister(register, "MPC", 0, AltoTasks.Count - 1);
+        uint? highest = register switch
+        {
+            "PC" => BankSize - 1,
+            "BANK" => (uint)AltoMicrocodeBank.Ram2,
+            "TASK" or "NEXTTASK" => AltoTasks.Count - 1,
+            "SKIP" or "CARRY" or "ALUC0" => 1,
+            "T" or "L" or "M" or "MAR" or "IR" => ushort.MaxValue,
+            _ when r is not null || s is not null => ushort.MaxValue,
+            _ when mpc is not null => BankSize - 1,
+            _ => null,
+        };
 
-        if (!known)
+        if (highest is not uint limit)
         {
             return false;
         }
 
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, flag ? 1u : ushort.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, limit);
+        if (register == "BANK" && !HasBank((AltoMicrocodeBank)value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), value, "The control store has no such bank.");
+        }
+
         if (_inStep)
         {
             throw new InvalidOperationException("Registers can only be set between microinstructions.");
@@ -125,6 +139,18 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
 
         switch (register)
         {
+            case "PC":
+                RunFrom(_mirBank, (int)value);
+                break;
+            case "BANK":
+                RunFrom((AltoMicrocodeBank)value, _mirAddress);
+                break;
+            case "TASK":
+                _mirTask = (int)value;
+                break;
+            case "NEXTTASK":
+                _task = (int)value;
+                break;
             case "T":
                 _t = (ushort)value;
                 break;
@@ -133,6 +159,9 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
                 break;
             case "M":
                 _m = (ushort)value;
+                break;
+            case "MAR":
+                _mar = (ushort)value;
                 break;
             case "IR":
                 _ir = (ushort)value;
@@ -155,15 +184,38 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
                 {
                     SetS(_sBank[_mirTask], sIndex, (ushort)value);
                 }
-                else
+                else if (mpc is int task)
                 {
-                    throw new InvalidOperationException($"{register} says where the processor is and can't be set.");
+                    _mpc[task] = (int)value;
                 }
 
                 break;
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///  Whether the control store's configuration has a bank.
+    /// </summary>
+    private bool HasBank(AltoMicrocodeBank bank) => bank switch
+    {
+        AltoMicrocodeBank.Rom0 or AltoMicrocodeBank.Ram0 => true,
+        AltoMicrocodeBank.Rom1 => _configuration == AltoControlStoreConfiguration.TwoKRom,
+        AltoMicrocodeBank.Ram1 or AltoMicrocodeBank.Ram2 => _configuration == AltoControlStoreConfiguration.ThreeKRam,
+        _ => false,
+    };
+
+    /// <summary>
+    ///  Fetches the microinstruction at an address to run next, as a fetch with no branch would.
+    /// </summary>
+    private void RunFrom(AltoMicrocodeBank bank, int address)
+    {
+        _mirBank = bank;
+        _mirAddress = address;
+        _mir = Fetch(bank, address);
+        _mpc[_mirTask] = _mir.Next;
+        _mpcBank[_mirTask] = bank;
     }
 
     /// <summary>

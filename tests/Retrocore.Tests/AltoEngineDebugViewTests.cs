@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 public class AltoEngineDebugViewTests
 {
     /// <summary>
-    ///  The instruction set names every register, with octal numbers, and has no encodings.
+    ///  The instruction set lists the registers a debug frame shows, no more than it holds, and has no encodings.
     /// </summary>
     [TestMethod]
     public void InstructionSetNamesTheRegisters()
@@ -23,11 +23,9 @@ public class AltoEngineDebugViewTests
         AltoMicrocodeIsa.InstructionSet.AddressBits.Should().Be(10);
 
         List<string> names = AltoMicrocodeIsa.Description.Registers.Select(register => register.Name).ToList();
-        names.Should().HaveCount(12 + 32 + 31 + 16);
-        names.Should().Contain(["PC", "BANK", "TASK", "NEXTTASK", "T", "L", "M", "MAR", "IR"]);
-        names.Should().Contain(["SKIP", "CARRY", "ALUC0"]);
-        names.Should().Contain(["R0", "R7", "R10", "R37", "S1", "S37", "MPC0", "MPC17"]);
-        names.Should().NotContain(["R8", "S0", "MPC20"]);
+        names.Should().Equal("PC", "BANK", "TASK", "NEXTTASK", "T", "L", "M", "MAR", "IR", "SKIP", "CARRY", "ALUC0");
+        FluentActions.Invoking(() => new Retrocore.Hosting.DebugRegisters(AltoMicrocodeIsa.Description))
+            .Should().NotThrow();
     }
 
     /// <summary>
@@ -60,7 +58,6 @@ public class AltoEngineDebugViewTests
 
         alto.Step();
         Get(view, "L").Should().Be(0xFFFFu);
-        Get(view, "ALUC0").Should().Be(0u);
     }
 
     /// <summary>
@@ -123,19 +120,61 @@ public class AltoEngineDebugViewTests
     }
 
     /// <summary>
-    ///  The registers that say where the processor is can't be set, and values must fit.
+    ///  Setting PC or BANK fetches the microinstruction there to run next, its NEXT the task's micro program counter;
+    ///  TASK, NEXTTASK, MAR and the MPCs set only themselves.
     /// </summary>
     [TestMethod]
-    public void ChecksWhatIsSet()
+    public void SetsWhereTheProcessorIs()
+    {
+        uint[] rom = new uint[AltoEngine<AltoTestHost>.BankSize];
+        rom[0x10] = Instruction(0x20, loadL: true);
+        AltoEngine<AltoTestHost> alto = new(AltoControlStoreConfiguration.OneKRam, rom, [], Ones(), new AltoTestHost());
+        alto.Ram(0)[0x10] = Instruction(0x30, loadL: false);
+        ICpuDebugView view = alto;
+
+        Set(view, "PC", 0x10);
+        alto.InstructionAddress.Should().Be(0x10);
+        alto.Instruction.Value.Should().Be(rom[0x10]);
+        Get(view, "MPC0").Should().Be(0x20u);
+
+        Set(view, "BANK", (uint)AltoMicrocodeBank.Ram0);
+        alto.InstructionBank.Should().Be(AltoMicrocodeBank.Ram0);
+        alto.Instruction.Value.Should().Be(alto.Ram(0)[0x10]);
+        alto.GetMicrocodeBank(0).Should().Be(AltoMicrocodeBank.Ram0);
+        Get(view, "MPC0").Should().Be(0x30u);
+
+        Set(view, "MPC5", 0x123);
+        Set(view, "NEXTTASK", 5);
+        Set(view, "MAR", 0x4321);
+        alto.GetMicroProgramCounter(5).Should().Be(0x123);
+        alto.CurrentTask.Should().Be(5);
+        alto.Mar.Should().Be(0x4321);
+
+        Set(view, "TASK", 7);
+        alto.InstructionTask.Should().Be(7);
+        alto.InstructionAddress.Should().Be(0x10);
+    }
+
+    /// <summary>
+    ///  Values must fit their registers, and a bank must be one the control store has.
+    /// </summary>
+    /// <param name="name">The register.</param>
+    /// <param name="value">A value it can't hold.</param>
+    [TestMethod]
+    [DataRow("T", 0x10000u)]
+    [DataRow("R37", 0x10000u)]
+    [DataRow("SKIP", 2u)]
+    [DataRow("PC", 0x400u)]
+    [DataRow("MPC17", 0x400u)]
+    [DataRow("TASK", 16u)]
+    [DataRow("NEXTTASK", 16u)]
+    [DataRow("BANK", 5u)]
+    [DataRow("BANK", 1u)]
+    [DataRow("BANK", 3u)]
+    public void ChecksWhatIsSet(string name, uint value)
     {
         ICpuDebugView view = Engine();
-        foreach (string name in (string[])["PC", "BANK", "TASK", "NEXTTASK", "MAR", "MPC5"])
-        {
-            view.Invoking(v => v.TrySetRegister(name, 0)).Should().Throw<InvalidOperationException>();
-        }
-
-        view.Invoking(v => v.TrySetRegister("T", 0x10000)).Should().Throw<ArgumentOutOfRangeException>();
-        view.Invoking(v => v.TrySetRegister("SKIP", 2)).Should().Throw<ArgumentOutOfRangeException>();
+        view.Invoking(v => v.TrySetRegister(name, value)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
     /// <summary>

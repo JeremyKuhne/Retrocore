@@ -6,21 +6,12 @@
 # of fields, not opcodes, so this description has no instruction encodings; AltoMicrocodeDisassembler writes them.
 # Reference: Alto Hardware Manual (Xerox, May 1979), sections 2, 3.4 and 8, and appendix A.
 #
-# Numbers in register names are octal, as the Alto's documents write them: R0-R37, S1-S37 (S0 reads as M), and
-# MPC0-MPC17, each task's micro program counter. PC is the address of the microinstruction about to run, in BANK
-# (0 ROM0, 1 ROM1, 2-4 RAM0-RAM2), for TASK. MD is not a register: memory returns it when it is read.
+# PC is the address of the microinstruction about to run, in BANK (0 ROM0, 1 ROM1, 2-4 RAM0-RAM2), for TASK; NEXTTASK
+# is the task the next fetch is for. These are the registers a debug frame shows, which holds 24. The debug view also
+# reads, by name, R0-R37, S1-S37 (S0 reads as M) and MPC0-MPC17, each task's micro program counter: their numbers are
+# octal, as the Alto's documents write them. MD is not a register: memory returns it when it is read.
 
 [isa]
 endian big
 address-bits 10
 registers PC:10 BANK:3 TASK:4 NEXTTASK:4 T:16 L:16 M:16 MAR:16 IR:16 SKIP:1 CARRY:1 ALUC0:1
-registers R0:16 R1:16 R2:16 R3:16 R4:16 R5:16 R6:16 R7:16
-registers R10:16 R11:16 R12:16 R13:16 R14:16 R15:16 R16:16 R17:16
-registers R20:16 R21:16 R22:16 R23:16 R24:16 R25:16 R26:16 R27:16
-registers R30:16 R31:16 R32:16 R33:16 R34:16 R35:16 R36:16 R37:16
-registers S1:16 S2:16 S3:16 S4:16 S5:16 S6:16 S7:16 S10:16
-registers S11:16 S12:16 S13:16 S14:16 S15:16 S16:16 S17:16 S20:16
-registers S21:16 S22:16 S23:16 S24:16 S25:16 S26:16 S27:16 S30:16
-registers S31:16 S32:16 S33:16 S34:16 S35:16 S36:16 S37:16
-registers MPC0:10 MPC1:10 MPC2:10 MPC3:10 MPC4:10 MPC5:10 MPC6:10 MPC7:10
-registers MPC10:10 MPC11:10 MPC12:10 MPC13:10 MPC14:10 MPC15:10 MPC16:10 MPC17:10

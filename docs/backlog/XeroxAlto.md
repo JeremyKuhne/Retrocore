@@ -343,6 +343,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   every section 3.1 rule), and whether DNS ever clears SKIP (no here).
 - **Phase 1, the disassembler and debug view** (2026-12-17): `AltoMicrocodeDisassembler` writes microinstructions
   in Mu's notation, by the manual's names per task (`L<- MD, TASK, :325`); not yet compared with ROM0, whose PROMs
-  phase 2 decodes. The engine's `ICpuDebugView` reads `PC`, `BANK`, `TASK`, `NEXTTASK`, T, L, M, MAR, IR, SKIP,
-  CARRY, ALUC0, `R0`-`R37`, `S1`-`S37` and each task's `MPC0`-`MPC17` (octal numbers), named by
-  `AltoMicrocodeIsa.txt`, a description with registers and no encodings. Next: the oracle runner and its suite.
+  phase 2 decodes. The engine's `ICpuDebugView` reads and sets `PC`, `BANK`, `TASK`, `NEXTTASK`, T, L, M, MAR, IR,
+  SKIP, CARRY and ALUC0, which `AltoMicrocodeIsa.txt` lists for a debug frame (a description with registers and no
+  encodings; a frame holds 24), and by name `R0`-`R37`, `S1`-`S37` and each task's `MPC0`-`MPC17` (octal numbers),
+  which the machine's debugger will show some other way. Next: the oracle runner and its suite.

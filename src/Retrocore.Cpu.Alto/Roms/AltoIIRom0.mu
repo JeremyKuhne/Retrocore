@@ -259,8 +259,8 @@ $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
 $EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
 $AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: many tasks
-$AC1$R2;                         use it as an idle bus source, and ACSOURCE, ACDEST and DNS turn it into the
-$AC2$R1;                         instruction's AC through RSELECT's low bits (3.4).
+$AC1$R2;                         use it as an idle bus source. ACSOURCE, ACDEST and DNS put the complement of
+$AC2$R1;                         the instruction's AC field in RSELECT's low bits (3.4).
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
 ; starts at EmuStart: it fetches at PC (plus SKIP), goes to the interrupt check when NWW has a channel and interrupts

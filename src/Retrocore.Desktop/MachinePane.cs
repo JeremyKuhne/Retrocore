@@ -475,10 +475,7 @@ internal sealed partial class MachinePane : ScrollViewer
             return false;
         }
 
-        DeviceState? slot = current.DeviceStates().FirstOrDefault(candidate => candidate.Id == device.Id);
-        if (slot?.Kind != DeviceKind.Cartridge || slot.Generation != generation) { return false; }
-        origin.Reset();
-        return true;
+        return origin.ResetCartridge(device.Id, generation);
     }
 
     // An action that may fail, as a file the machine cannot read: the error shows as a notification.

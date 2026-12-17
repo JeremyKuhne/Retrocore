@@ -367,6 +367,65 @@ public sealed class CartridgeHostTests
     }
 
     /// <summary>
+    ///  The wire rejects a reset for an older cartridge mount without clearing the newer mount's reset.
+    /// </summary>
+    [TestMethod]
+    public void DapCartridgeResetRejectsStaleGeneration()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-reset-dap-").FullName;
+        try
+        {
+            string first = Image(folder, "first.rom", [0x12]);
+            string second = Image(folder, "second.rom", [0x34]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["stopOnEntry"] = true, ["sound"] = "off"
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped");
+            JsonObject empty = CartridgeDevice(client.Request("retro/devices", []));
+            int initial = empty.Int("mountGeneration") ?? throw new AssertFailedException("There is no mount generation.");
+            JsonObject inserted = client.Request("retro/device", new()
+            {
+                ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "insert", ["path"] = first, ["generation"] = initial
+            });
+
+            int old = inserted.Int("generation") ?? throw new AssertFailedException("There is no inserted generation.");
+            JsonObject replaced = client.Request("retro/device", new()
+            {
+                ["id"] = CartridgeSlotIds.Cartridge, ["action"] = "insert", ["path"] = second, ["generation"] = old
+            });
+
+            int current = replaced.Int("generation") ?? throw new AssertFailedException("There is no replacement generation.");
+            JsonObject stale = client.Request("retro/reset", new()
+            {
+                ["id"] = CartridgeSlotIds.Cartridge, ["generation"] = old
+            });
+
+            stale.String("outcome").Should().Be("stale");
+            stale.Bool("stale").Should().BeTrue();
+            stale.Int("generation").Should().Be(current);
+            CartridgeDevice(client.Request("retro/devices", [])).Bool("resetRequired").Should().BeTrue();
+
+            JsonObject reset = client.Request("retro/reset", new()
+            {
+                ["id"] = CartridgeSlotIds.Cartridge, ["mountGeneration"] = current
+            });
+
+            reset.String("outcome").Should().Be("reset");
+            CartridgeDevice(client.Request("retro/devices", [])).Bool("resetRequired").Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Off-machine tokens survive a rebuild, and saved CoCo state keeps its path and autostart choice.
     /// </summary>
     [TestMethod]
@@ -700,6 +759,130 @@ public sealed class CartridgeHostTests
             origin.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).ResetRequired.Should().BeTrue();
             another.Should().BeFalse();
             newer.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The Desktop host validates a cartridge reset itself, not through a separate device read.
+    /// </summary>
+    [TestMethod]
+    public void DesktopCartridgeHostResetRejectsStaleGeneration()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-host-reset-").FullName;
+        try
+        {
+            string first = Image(folder, "first.rom", [0x12]);
+            string second = Image(folder, "second.rom", [0x34]);
+            using MachineHost host = new(new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false
+            });
+
+            host.DeviceAction(CartridgeSlotIds.Cartridge, "insert", new() { ["path"] = first });
+            int old = host.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).Generation
+                ?? throw new AssertFailedException("There is no cartridge generation.");
+
+            host.DeviceAction(CartridgeSlotIds.Cartridge, "insert", new() { ["path"] = second });
+            int current = host.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).Generation
+                ?? throw new AssertFailedException("There is no replacement generation.");
+
+            host.ResetCartridge(CartridgeSlotIds.Cartridge, old).Should().BeFalse();
+            host.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).ResetRequired.Should().BeTrue();
+            host.ResetCartridge(CartridgeSlotIds.Cartridge, current).Should().BeTrue();
+            host.DeviceStates().Single(device => device.Id == CartridgeSlotIds.Cartridge).ResetRequired.Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Every saved ROM in an implicit CoCo Multi-Pak is in the launch layout, beside its launch cartridge and hardware.
+    /// </summary>
+    [TestMethod]
+    public void SavedImplicitMultiPakSlotsAreInLaunch()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-implicit-slots-").FullName;
+        try
+        {
+            string first = Image(folder, "first.rom", [0x12]);
+            string second = Image(folder, "second.rom", [0x34]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["diskController"] = true, ["rs232Pak"] = true
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot2] = new JsonObject { ["path"] = second, ["autostart"] = false },
+                    [CartridgeSlotIds.MultiPakSlot3] = new JsonObject { ["path"] = first, ["autostart"] = true }
+                }
+            };
+
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            JsonArray? slots = launch.Object("multiPak")?.Array("slots");
+            slots?.Count.Should().Be(4);
+            (slots?[0] as JsonValue)?.GetValue<string>().Should().Be("rs232Pak");
+            JsonObject? slot2Saved = slots?[1] as JsonObject;
+            slot2Saved.Should().NotBeNull();
+            slot2Saved?.String("path").Should().Be(second);
+            (slots?[2] as JsonObject)?.String("path").Should().Be(first);
+            (slots?[3] as JsonValue)?.GetValue<string>().Should().Be("diskController");
+            using CocoDebugTarget target = CocoDebugTarget.Launch(launch);
+            ICartridgeSlot<CocoCartridge> slot2 = Slot<CocoCartridge>(target, CartridgeSlotIds.MultiPakSlot2);
+            slot2.Cartridge.Should().NotBeNull();
+            slot2.Cartridge?.Autostart.Should().BeFalse();
+            slot2.ResetRequired.Should().BeFalse();
+            Slot<CocoCartridge>(target, CartridgeSlotIds.MultiPakSlot3).Cartridge.Should().NotBeNull();
+
+            JsonObject onlySlot2 = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot2] = new JsonObject { ["path"] = second }
+                }
+            };
+
+            JsonObject sparse = LaunchMedia.WithSaved(configuration, onlySlot2);
+            JsonArray? sparseSlots = sparse.Object("multiPak")?.Array("slots");
+            JsonObject? sparseSlot2 = sparseSlots?[1] as JsonObject;
+            sparseSlot2.Should().NotBeNull();
+            sparseSlot2?.String("path").Should().Be(second);
+
+            JsonObject withPack = (JsonObject)configuration.DeepClone();
+            withPack["cartridge"] = first;
+            JsonObject packLaunch = LaunchMedia.WithSaved(withPack, onlySlot2);
+            JsonArray? packSlots = packLaunch.Object("multiPak")?.Array("slots");
+            JsonValue? launchPack = packSlots?[2] as JsonValue;
+            launchPack.Should().NotBeNull();
+            launchPack?.GetValue<string>().Should().Be(first);
+
+            JsonObject withRs232 = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["cartridge"] = first, ["rs232Pak"] = true
+            };
+
+            JsonObject slot4Saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot4] = new JsonObject { ["path"] = second }
+                }
+            };
+
+            JsonArray? rs232Slots = LaunchMedia.WithSaved(withRs232, slot4Saved).Object("multiPak")?.Array("slots");
+            JsonObject? slot4 = rs232Slots?[3] as JsonObject;
+            slot4.Should().NotBeNull();
+            slot4?.String("path").Should().Be(second);
         }
         finally
         {

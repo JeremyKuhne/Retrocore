@@ -58,7 +58,7 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         assert.match(mounted.tooltip, /ROM-only; not saved back/);
         const current = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
         assert.ok(current);
-        await vscode.commands.executeCommand("retrocore.device.reset", { device: current, session: session.id });
+        assert.equal(await vscode.commands.executeCommand("retrocore.device.reset", { device: current, session: session.id }), true);
         const reset = await row("cartridge", candidate => !candidate.description.includes("reset to start"));
         assert.doesNotMatch(reset.contextValue, /\bresetCartridge\b/);
         await vscode.commands.executeCommand("retrocore.device.eject", { device: current });
@@ -95,7 +95,7 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         assert.equal(staleGeneration, false);
         const secondDevice = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
         assert.ok(secondDevice);
-        await vscode.commands.executeCommand("retrocore.device.reset", { device: secondDevice, session: session.id });
+        assert.equal(await vscode.commands.executeCommand("retrocore.device.reset", { device: secondDevice, session: session.id }), true);
         const currentReset = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
         assert.equal(currentReset?.resetRequired, false);
         await vscode.debug.stopDebugging(session);

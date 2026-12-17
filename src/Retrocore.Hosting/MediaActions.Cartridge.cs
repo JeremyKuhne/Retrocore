@@ -91,6 +91,25 @@ internal static partial class MediaActions
     }
 
     /// <summary>
+    ///  Checks whether a generation still names a cartridge slot, returning the slot now there for a stale answer.
+    ///  The caller holds the machine gate through reset.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="id">The slot's id.</param>
+    /// <param name="generation">The generation the action named.</param>
+    /// <param name="slot">The slot now there, or null when its id is not a cartridge.</param>
+    /// <returns>Whether the generation still names the slot.</returns>
+    internal static bool CartridgeAtGeneration(
+        IReadOnlyList<IDevice> devices,
+        string id,
+        int generation,
+        out ICartridgeSlot? slot)
+    {
+        slot = devices.OfType<ICartridgeSlot>().FirstOrDefault(candidate => candidate.Id == id);
+        return slot is not null && slot.MountGeneration == generation;
+    }
+
+    /// <summary>
     ///  Carries out a ROM-only cartridge action, with a generation guard and no writable-media handling.
     /// </summary>
     /// <param name="device">The device.</param>

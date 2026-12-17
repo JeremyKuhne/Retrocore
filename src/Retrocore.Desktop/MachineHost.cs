@@ -1086,15 +1086,33 @@ internal sealed class MachineHost : DisposableBase
     /// <param name="shift">Whether SHIFT is held, which on the BBC Micro boots its disk or tape.</param>
     internal void Reset(bool shift)
     {
+        using (Gate()) { ResetCore(shift); }
+    }
+
+    /// <summary>
+    ///  Resets the machine for a cartridge mount under the same gate that checks its generation.
+    /// </summary>
+    /// <param name="id">The slot's id.</param>
+    /// <param name="generation">The mount generation the action named.</param>
+    /// <returns>Whether the reset went through.</returns>
+    internal bool ResetCartridge(string id, int generation)
+    {
         using (Gate())
         {
-            // The BBC Micro's SHIFT-BREAK boots its disk or tape.
-            if (shift && _target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
-            else { _target.Reset(); }
-            _typing.Clear();
-            _stopped = null;
-            _paceAgain = true;
+            if (!MediaActions.CartridgeAtGeneration(_target.Devices, id, generation, out _)) { return false; }
+            ResetCore(shift: false);
+            return true;
         }
+    }
+
+    private void ResetCore(bool shift)
+    {
+        // The BBC Micro's SHIFT-BREAK boots its disk or tape.
+        if (shift && _target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
+        else { _target.Reset(); }
+        _typing.Clear();
+        _stopped = null;
+        _paceAgain = true;
     }
 
     /// <summary>

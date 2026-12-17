@@ -1413,11 +1413,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const generation = mountGeneration(node.device);
         if (origin !== session.id || vscode.debug.activeDebugSession?.id !== session.id || generation === undefined) return stale();
         try {
-            const body = await session.customRequest("retro/devices") as Devices;
-            if (tree.session?.id !== session.id || vscode.debug.activeDebugSession?.id !== session.id) return stale();
-            const current = body.devices.find(device => device.id === node.device.id);
-            if (current?.kind !== "cartridge" || mountGeneration(current) !== generation) return stale();
-            await session.customRequest("retro/reset");
+            const body = await session.customRequest("retro/reset", { id: node.device.id, generation }) as { outcome?: string; stale?: boolean };
+            if (body.outcome === "stale" || body.stale === true) return stale();
             return true;
         } catch (error) {
             void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);

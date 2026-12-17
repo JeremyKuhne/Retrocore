@@ -34,9 +34,13 @@ machine acts. It returns `resetRequired` when a completed change still needs res
 change now would need one. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`
 and `sourceHash` describe the ROM without implying save-back.
 
+Reset to Start sends the slot `id` and `generation` (also accepted as `mountGeneration`) to `retro/reset`. The host
+checks and resets under one lock; a newer mount returns `outcome: "stale"` and is left untouched.
+
 CoCo's direct port and each Multi-Pak slot have their own IDs. A disk controller or RS-232 Pak in a slot is
 launch-only: it is never replaced through a ROM action. The CTS-selected Multi-Pak slot needs reset; an unselected
-slot can change without it. ColecoVision's standard, MegaCart and X-in-1 ROMs can change live; a cartridge assembled
+slot can change without it. Saved ROMs in every slot of an implicit Multi-Pak are fitted before boot. ColecoVision's
+standard, MegaCart and X-in-1 ROMs can change live; a cartridge assembled
 from several launch files is launch-only. A debugger-loaded Coleco program is an in-memory `overlay`: the host asks
 for `discard: true` with that mount's generation before replacement, and never calls it a saved image.
 

@@ -88,14 +88,7 @@ internal static class LaunchMedia
             copy["slots"] = fitted;
             for (int index = 0; index < 4; index++)
             {
-                string id = index switch
-                {
-                    0 => CartridgeSlotIds.MultiPakSlot1,
-                    1 => CartridgeSlotIds.MultiPakSlot2,
-                    2 => CartridgeSlotIds.MultiPakSlot3,
-                    _ => CartridgeSlotIds.MultiPakSlot4
-                };
-
+                string id = MultiPakId(index);
                 if (!media.ContainsKey(id)) { continue; }
                 if (index < slots.Count
                     && slots[index] is JsonValue hardware
@@ -119,19 +112,31 @@ internal static class LaunchMedia
         else if (machine == "coco"
             && configuration["multiPak"] is null
             && ImplicitMultiPak(configuration, out bool disk, out bool rs232)
-            && media.ContainsKey(CartridgeSlotIds.MultiPakSlot3)
-            && Cartridge(media[CartridgeSlotIds.MultiPakSlot3], out JsonNode? savedPack))
+            && HasMultiPakMedia(media))
         {
-            moved.Remove("cartridge");
-            moved.Remove("diskController");
-            moved.Remove("rs232Pak");
-            moved["multiPak"] = new JsonObject
+            JsonArray fitted = [rs232 ? "rs232Pak" : null, null, configuration["cartridge"]?.DeepClone(), disk ? "diskController" : null];
+            for (int index = 0; index < 4; index++)
             {
-                ["slots"] = new JsonArray(rs232 ? "rs232Pak" : null, null, savedPack, disk ? "diskController" : null),
-                ["switch"] = configuration.String("cartridge") is not null ? 3 : disk ? 4 : 1
-            };
+                string id = MultiPakId(index);
+                if (index == 0 && rs232 || index == 3 && disk || !media.ContainsKey(id)) { continue; }
+                if (Cartridge(media[id], out JsonNode? value))
+                {
+                    fitted[index] = value;
+                    changed = true;
+                }
+            }
 
-            changed = true;
+            if (changed)
+            {
+                moved.Remove("cartridge");
+                moved.Remove("diskController");
+                moved.Remove("rs232Pak");
+                moved["multiPak"] = new JsonObject
+                {
+                    ["slots"] = fitted,
+                    ["switch"] = configuration.String("cartridge") is not null ? 3 : disk ? 4 : 1
+                };
+            }
         }
         else if (machine == "coco" && configuration["multiPak"] is null
             || machine == "colecovision" && configuration["cartridge"] is not JsonArray { Count: > 1 })
@@ -158,6 +163,20 @@ internal static class LaunchMedia
 
         return changed ? moved : configuration;
     }
+
+    private static string MultiPakId(int index) => index switch
+    {
+        0 => CartridgeSlotIds.MultiPakSlot1,
+        1 => CartridgeSlotIds.MultiPakSlot2,
+        2 => CartridgeSlotIds.MultiPakSlot3,
+        _ => CartridgeSlotIds.MultiPakSlot4
+    };
+
+    private static bool HasMultiPakMedia(JsonObject media) =>
+        media.ContainsKey(CartridgeSlotIds.MultiPakSlot1)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot2)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot3)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot4);
 
     private static bool ImplicitMultiPak(JsonObject configuration, out bool disk, out bool rs232)
     {

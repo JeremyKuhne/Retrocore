@@ -445,7 +445,8 @@ public sealed class LisaDebugTargetTests
     [TestMethod]
     public void AppleRomsStopAtTheBootRomsEntry()
     {
-        _ = LisaRoms.CreateMachineOrSkip();
+        // Apple's dumps, not the SDK's builds: inconclusive without them.
+        _ = LisaRoms.BootRomOrSkip();
         LisaDebugTarget target = LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = LisaVideoProms.Directory });
         target.ProgramCounter.Should().Be(0xFE_00F6);
         target.Boot(1);

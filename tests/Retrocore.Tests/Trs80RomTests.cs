@@ -4,11 +4,13 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Trs80;
+using System.Collections.Concurrent;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The Model I boots Tandy's ROMs: externally supplied dumps that MAME's hashes identify, never committed.
+///  The Model I boots Tandy's ROMs: externally supplied dumps that MAME's hashes identify, never committed, or
+///  without them the SDK's byte-identical builds.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -165,19 +167,37 @@ public class Trs80RomTests
         Screen(machine).Should().Contain("NEWDOS/80 READY").And.Contain("SUPERZAP/CMD");
     }
 
+    // A chip's dump, or without it the SDK's byte-identical build of the chip.
     private static byte[] Dump(string name)
     {
         string directory = Environment.GetEnvironmentVariable("RETROCORE_TRS80_ROMS")
             ?? Path.Join(ExternalTestData.Root, "trs80-roms", "extract");
 
         string path = Path.Join(directory, name);
-        if (!File.Exists(path))
+        return File.Exists(path) ? File.ReadAllBytes(path) : s_sdkChips.GetOrAdd(name, Build);
+    }
+
+    // The SDK's build of a chip: Level II's three 4K chips (1.2's, or 1.3's with _alt), Level I or the characters.
+    private static byte[] Build(string name)
+    {
+        string Source(string file) => Path.Join(Trs80SdkModules.RomDirectory, file);
+        if (name.StartsWith("rom-", StringComparison.Ordinal))
         {
-            Assert.Inconclusive($"Set RETROCORE_TRS80_ROMS to the Model I ROM dumps; {name} is missing.");
+            int revision = name.Contains("_alt", StringComparison.Ordinal) ? 13 : 12;
+            int chip = name[4] - 'a';
+            return Trs80SdkModules.AssembleLevel2(Source("Level2.asm"), revision).Sections[0].Bytes
+                .Slice(chip * 0x1000, 0x1000).ToArray();
         }
 
-        return File.ReadAllBytes(path);
+        return name switch
+        {
+            "level1.rom" => Trs80SdkModules.AssembleLevel1(Source("Level1.asm")).Sections[0].Bytes.ToArray(),
+            "mcm6670p.z29" => Trs80SdkModules.AssembleCharacterGenerator(Source("CharacterGenerator.asm")).Sections[0].Bytes.ToArray(),
+            _ => throw new ArgumentException($"The SDK builds no {name}.", nameof(name))
+        };
     }
+
+    private static readonly ConcurrentDictionary<string, byte[]> s_sdkChips = new();
 
     private static void Run(Trs80Machine machine, double seconds) => machine.Run((ulong)(seconds * Trs80Timing.ClockHertz));
 

@@ -15,9 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The drive's ROMs are MAME's <c>c1541</c> set, unzipped beside the 64's (<see cref="C64MachineTests.RomRoot"/>);
-///   the disks are its <c>c64_flop</c> list, under <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that
-///   need them are inconclusive without them.
+///   The drive's ROMs are MAME's <c>c1541</c> set, unzipped beside the 64's (<see cref="C64MachineTests.RomRoot"/>),
+///   or the SDK's builds without it; the disks are its <c>c64_flop</c> list, under
+///   <c>%USERPROFILE%\Retrocore\c64-media\extract</c>. The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]

@@ -18,9 +18,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The drives' ROMs are MAME's <c>c1541</c> and <c>c1540</c> sets, unzipped beside the VIC-20's; the disks are its
-///   <c>vic1001_flop</c> list, under <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>. The tests that need them are
-///   inconclusive without them.
+///   The drives' ROMs are MAME's <c>c1541</c> and <c>c1540</c> sets, unzipped beside the VIC-20's, or the SDK's builds
+///   without them; the disks are its <c>vic1001_flop</c> list, under
+///   <c>%USERPROFILE%\Retrocore\vic20-media\extract</c>. The tests that need the disks are inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]

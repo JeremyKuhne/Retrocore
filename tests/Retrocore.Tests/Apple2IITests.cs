@@ -13,12 +13,6 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Apple2IITests
 {
-    private static string IIRoms => Environment.GetEnvironmentVariable("RETROCORE_II_ROMS")
-        ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II");
-
-    private static string IIPlusRoms => Environment.GetEnvironmentVariable("RETROCORE_IIPLUS_ROMS")
-        ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II+");
-
     /// <summary>
     ///  With the original Monitor, the II resets into the Monitor's <c>*</c>; CONTROL-B starts Integer BASIC, whose
     ///  prompt is <c>&gt;</c>, and a line typed in lowercase runs in capitals.
@@ -55,7 +49,7 @@ public class Apple2IITests
     public void TheFirmwareCardHoldsTheOtherBasic()
     {
         Apple2Machine machine = II(autostart: false);
-        machine.Bus.InstallFirmwareCard(Apple2Roms.LoadFirmwareCard(Apple2Model.IIPlus, IIPlusRoms));
+        machine.Bus.InstallFirmwareCard(Apple2BoardRoms.FirmwareCard(Apple2Model.IIPlus));
         machine.Bus.ResetSwitches();
         machine.Processor.Reset();
         machine.Run(cycles: 2_000_000);
@@ -94,13 +88,7 @@ public class Apple2IITests
 
     private static Apple2Machine II(bool autostart)
     {
-        if (!File.Exists(Path.Join(IIRoms, "APPLE II - 341-0004 - INTEGER BASIC MONITOR F800 - 2716.bin"))
-            || !Directory.Exists(IIPlusRoms))
-        {
-            Assert.Inconclusive("Set RETROCORE_II_ROMS and RETROCORE_IIPLUS_ROMS to the II's and II Plus's chip dumps.");
-        }
-
-        return new(Apple2Model.II, Apple2Roms.LoadFromDirectory(Apple2Model.II, IIRoms, autostart));
+        return new(Apple2Model.II, Apple2BoardRoms.Roms(Apple2Model.II, autostart));
     }
 
     private static void Type(Apple2Machine machine, string keys)

@@ -9,9 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  <see cref="CbmDosDisk"/>'s disks: their sectors read back through the D64 and GCR layout code, and, where MAME's
-///  <c>c4040</c> set is in <c>RETROCORE_PET_ROMS</c>, through the emulated 4040's own DOS on a PET built from the
-///  SDK's sources. Those tests are inconclusive without the set.
+///  <see cref="CbmDosDisk"/>'s disks: their sectors read back through the D64 and GCR layout code, and through the
+///  emulated 4040's own DOS on a PET built from the SDK's sources, the 4040's ROMs MAME's <c>c4040</c> set in
+///  <c>RETROCORE_PET_ROMS</c> or the SDK's builds.
 /// </summary>
 [TestClass]
 public class CbmDosDiskTests

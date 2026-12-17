@@ -53,7 +53,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void PowerOnStartsTheBootRom()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaRoms.RunUntil(machine, ResetEntry, seconds: 0.2).Should().BeTrue();
         ulong start = machine.Clock - machine.Processor.Clocks;
         (start % LisaBus.MemoryCycleClocks).Should().Be(0);
@@ -71,7 +71,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void ClockRunsFromWhereItIsSet()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaRoms.RunUntil(machine, ResetEntry, seconds: 0.2).Should().BeTrue();
         machine.Bus.Cops.SetClock(year: 10, day: 349, hour: 23, minute: 59, second: 59, tenths: 5);
         machine.Run(3 * LisaMachine.ClocksPerSecond);
@@ -87,7 +87,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void BootRomSelfTestsPass()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
         (machine.Processor.Registers.D7 & 0x0E7F_FFFF).Should().Be(0);
     }
@@ -100,7 +100,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void BootRomHidesTheScreenWhileTestingIt()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         machine.RunTo(LisaMachine.ClocksPerSecond / 2);
         machine.Bus.Video.Contrast.Should().Be(0xFF);
         LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
@@ -116,7 +116,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void BootRomSoundsTheSpeaker()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         IAudioSource audio = machine;
         CollectingAudioSink sink = new();
         audio.Attach(sink);
@@ -143,7 +143,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void DoubleBusFaultRestartsTheBootRom()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaRoms.RunUntil(machine, TestsPassed, seconds: 30).Should().BeTrue("the self tests finish without an error");
         machine.Bus.Mmu.IsSetup.Should().BeFalse();
         machine.Bus.Mmu.Context.Should().Be(0);
@@ -204,7 +204,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void KeysAndMouseReachTheKeyboardVia()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         List<byte> sent = [];
         bool strobe = machine.Bus.KeyboardVia.CA1;
         ulong passed = 0;
@@ -262,7 +262,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void BootsLisaTestFromTheFloppyDrive()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         string image = Path.Join(LisaDiskController.DiskDirectory(), "LisaTest (1984)(Apple)(Disk 1 of 2).image");
         machine.Bus.Floppy.Drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(image)));
 
@@ -287,7 +287,7 @@ public class LisaMachineTests
     [TestCategory("Conformance")]
     public void BootsTheOfficeSystemFromTheFloppyDrive()
     {
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         string image = Path.Join(LisaDiskController.DiskDirectory(), "Lisa Office System (1984)(Apple)(Disk 1 of 5).image");
         machine.Bus.Floppy.Drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(image)));
 
@@ -318,7 +318,7 @@ public class LisaMachineTests
     public void MacWorksStartsTheFinder(string folder, string image)
     {
         string directory = MacWorksDirectory();
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, folder, image))));
 
@@ -358,7 +358,7 @@ public class LisaMachineTests
     public void MacWorksPlusWaitsForASystemDisk(string image)
     {
         string directory = MacWorksDirectory();
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip();
+        LisaMachine machine = LisaRoms.CreateMachine();
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksPlus", image))));
 
@@ -393,7 +393,7 @@ public class LisaMachineTests
     public void MacWorksPlusStartsTheFinderFromAn800KDisk()
     {
         string directory = Path.Join(MacWorksDirectory(), "macworksPlus");
-        LisaMachine machine = LisaRoms.CreateMachineOrSkip(doubleSided: true);
+        LisaMachine machine = LisaRoms.CreateMachine(doubleSided: true);
         LisaSonyDrive drive = machine.Bus.Floppy.Drive;
         drive.Insert(DiskCopyImage.Load(File.ReadAllBytes(Path.Join(directory, "macworksplus_boot_1.1H.dc42"))));
 

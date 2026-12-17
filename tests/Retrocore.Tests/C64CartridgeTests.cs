@@ -16,9 +16,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tests that start cartridges need MAME's <c>c64</c> set and its <c>c64_cart</c> list, with the list's
-///   <c>c64_cart.xml</c> from MAME 0.202 in <c>c64-media/hash</c>, which names each cartridge's board, EXROM and GAME;
-///   they are inconclusive without them.
+///   The tests that start cartridges need MAME's <c>c64_cart</c> list, with the list's <c>c64_cart.xml</c> from MAME
+///   0.202 in <c>c64-media/hash</c>, which names each cartridge's board, EXROM and GAME, and are inconclusive without
+///   them; the 64's ROMs are MAME's <c>c64</c> set or the SDK's builds (<see cref="C64MachineTests.Roms"/>).
 ///  </para>
 /// </remarks>
 [TestClass]

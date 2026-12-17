@@ -81,15 +81,7 @@ public class Apple2GamePortTests
     [TestMethod]
     public void PdlReadsTheController()
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_IIPLUS_ROMS")
-            ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II+");
-
-        if (!File.Exists(Path.Join(directory, "APPLE II+ - 341-0020 - APPLESOFT BASIC AUTOSTART MONITOR F800 - 2716.bin")))
-        {
-            Assert.Inconclusive("Set RETROCORE_IIPLUS_ROMS to the II Plus's chip dumps.");
-        }
-
-        Apple2Machine machine = new(Apple2Model.IIPlus, Apple2Roms.LoadFromDirectory(Apple2Model.IIPlus, directory));
+        Apple2Machine machine = new(Apple2Model.IIPlus, Apple2BoardRoms.Roms(Apple2Model.IIPlus));
         machine.Run(cycles: 2_000_000);
         machine.Bus.GamePort.Apply([new("pad", -16384, 16383, ControllerButtons.None)]);
         foreach (char key in "PRINT PDL(0);\"/\";PDL(1);\"/\";PDL(2)\r") { machine.Bus.QueueKey((byte)key); }

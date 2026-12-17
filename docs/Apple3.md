@@ -217,11 +217,11 @@ SOS's entry points, and beam breakpoints are not available on the Apple III.
 
 - `Apple3BusTests` and `Apple3VideoTests` need no files.
 - `Apple3RomSourceTests` pins the boot ROM source by SHA-256.
-- `Apple3MachineTests`, `Apple3SosTests` and `Apple3EmulationTests` compare against external fixtures: MAME's `apple3`
-  set (`RETROCORE_APPLE3_ROMS`, by default `<cache>\apple3-roms\mame\apple3`) and Apple's SOS disks
-  (`RETROCORE_APPLE3_DISKS`); the emulation test also uses the DOS 3.3 System Master in `<cache>\iie-disks`. Without
-  them those tests report inconclusive, while Apple III sessions build the boot ROM from the SDK (the debug host looks
-  in the same folder; `roms` chooses).
+- `Apple3MachineTests`, `Apple3SosTests` and `Apple3EmulationTests` run on MAME's `apple3` set
+  (`RETROCORE_APPLE3_ROMS`, by default `<cache>\apple3-roms\mame\apple3`) when it is there and otherwise on the SDK's
+  build of the boot ROM and the Disk II's sequencer, as Apple III sessions do (the debug host looks in the same folder;
+  `roms` chooses). Apple's SOS disks (`RETROCORE_APPLE3_DISKS`) and, for the emulation test, the DOS 3.3 System Master
+  in `<cache>\iie-disks` are external fixtures; without them those tests report inconclusive.
 - `Apple3OracleTests` runs MAME (`RETROCORE_MAME`). Every archived MAME set (to 0.279) has an older dump of the
   boot ROM (CRC `55e8eec9`), read from a running machine, so `$FFC0-$FFEF` holds RAM; the chip's contents (CRC
   `1af7ec42`) have the copyright string there, which the SDK's source builds.

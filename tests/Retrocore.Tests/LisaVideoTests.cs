@@ -66,7 +66,7 @@ public class LisaVideoTests
         int states,
         int interruptState)
     {
-        LisaBus bus = new(new byte[LisaBus.BootRomSize], LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
+        LisaBus bus = new(new byte[LisaBus.BootRomSize], set == "lisavideo" ? LisaRoms.Chip(LisaRoms.VideoProm) : LisaVideoProms.Load(set, file), LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState);
         LisaVideo video = bus.Video;
         video.Width.Should().Be(width);
         video.Height.Should().Be(height);

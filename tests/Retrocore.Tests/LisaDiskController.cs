@@ -66,16 +66,9 @@ internal sealed class LisaDiskController
     /// <returns>The controller.</returns>
     public static LisaDiskController Start(DiskCopyImage disk, bool doubleSided)
     {
-        string rom = Path.Join(LisaVideoProms.Directory, doubleSided ? "sun800k/341-8003-b" : "lisa2fdc/341-0290-b");
-        string prom = Path.Join(LisaVideoProms.Directory, "lisa2", "341-0172-a");
-        if (!File.Exists(rom) || !File.Exists(prom))
-        {
-            const string Needed = "MAME's lisa2 and lisa2fdc sets unzipped (and sun800k for 800K)";
-            Assert.Inconclusive($"Set RETROCORE_LISA_ROMS to a folder with {Needed}.");
-        }
-
+        byte[] rom = LisaRoms.Chip(doubleSided ? LisaRoms.SunFloppyRom : LisaRoms.FloppyRom);
         byte[] bootRom = new byte[LisaBus.BootRomSize];
-        LisaBus bus = new(bootRom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, File.ReadAllBytes(rom), File.ReadAllBytes(prom));
+        LisaBus bus = new(bootRom, LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, rom, LisaRoms.Chip(LisaRoms.FloppyStateProm));
         bus.Floppy.Drive.IsDoubleSided = doubleSided;
         bus.Floppy.Drive.Insert(disk);
         LisaDiskController controller = new(bus, disk);

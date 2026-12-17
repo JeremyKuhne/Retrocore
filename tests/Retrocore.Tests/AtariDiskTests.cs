@@ -86,7 +86,7 @@ public class AtariDiskTests
     {
         byte[] image = MasterDisk();
         AtariMachine template = AtariMachineTests.Machine(basic: basic ? 'C' : null);
-        AtariRoms roms = AtariRoms.LoadFromDirectory(AtariMachineTests.RomDirectory);
+        AtariRoms roms = AtariMachineTests.Roms();
         if (kind == AtariDiskDriveKind.Atari810 && roms.DiskDrive.IsEmpty)
         {
             Assert.Inconclusive("The 810's firmware (MAME's atari810 set) isn't beside the OS ROMs.");

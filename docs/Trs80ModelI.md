@@ -287,5 +287,7 @@ with `stopOnEntry`. A Level II file is refused, as Level I cannot load it.
 | `Trs80RomSourceTests` | The ROM sources, by digest and against the dumps. |
 | [`tools/Test-Trs80Dap.mjs`](../tools/Test-Trs80Dap.mjs) | The debugger end to end: boot, a ROM-source breakpoint with the call stack, a cassette round trip, stepping from a program into the ROM source, a NEWDOS/80 boot, the warning for a tape of the other Level, in a launch and from a saved machine, and Level I's BASIC thread: RUN's start, steps, a line breakpoint in a GOSUB, its variables, STOP, a Level I tape round trip, and no BASIC thread for a Level I or Level II dump that is not the SDK's build. |
 
-Tests that need dumps, MAME or a DOS image are inconclusive without them. The DAP script needs none, since its
+`Trs80RomTests` run on the dumps when they are there and otherwise on the SDK's byte-identical builds of the same
+chips. Tests that need MAME, a DOS image or the dumps themselves (the comparisons with them) are inconclusive without
+them. The DAP script needs none, since its
 ROMs come from the SDK sources.

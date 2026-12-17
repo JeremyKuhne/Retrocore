@@ -182,20 +182,12 @@ public class Apple2PlusTests
     }
 
     /// <summary>
-    ///  From its chip dumps, the II Plus powers on to AppleSoft's prompt, and a line typed in lowercase runs.
+    ///  From its chip dumps, or the SDK's build of them, the II Plus powers on to AppleSoft's prompt, and a line typed in lowercase runs.
     /// </summary>
     [TestMethod]
     public void BootsToAppleSoftAndRunsALine()
     {
-        string directory = Environment.GetEnvironmentVariable("RETROCORE_IIPLUS_ROMS")
-            ?? Path.Join(ExternalTestData.Root, "apple2-roms", "APPLE II+");
-
-        if (!File.Exists(Path.Join(directory, "APPLE II+ - 341-0020 - APPLESOFT BASIC AUTOSTART MONITOR F800 - 2716.bin")))
-        {
-            Assert.Inconclusive("Set RETROCORE_IIPLUS_ROMS to the II Plus's chip dumps.");
-        }
-
-        Apple2Machine machine = new(Apple2Model.IIPlus, Apple2Roms.LoadFromDirectory(Apple2Model.IIPlus, directory));
+        Apple2Machine machine = new(Apple2Model.IIPlus, Apple2BoardRoms.Roms(Apple2Model.IIPlus));
         machine.Bus.InstallLanguageCard();
         machine.Run(cycles: 2_000_000);
         Screen(machine).Should().Contain("APPLE ][").And.Contain("]");

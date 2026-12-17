@@ -176,7 +176,7 @@ internal sealed partial class PetDebugTarget
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <summary>
     ///  Runs a bounded slice of a Fast project tape LOAD, retaining the state a failed boot can expose.

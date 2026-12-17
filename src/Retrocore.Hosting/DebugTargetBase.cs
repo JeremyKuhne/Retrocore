@@ -75,7 +75,13 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual bool IsTakingInterrupt => false;
 
     /// <inheritdoc/>
-    public virtual int StackMask => 0xFFFF;
+    /// <remarks>
+    ///  <para>
+    ///   The instruction set's address mask, as a stack pointer as wide as an address wraps within the address space;
+    ///   a target whose stack pointer is narrower, as the 6502's page-one stack, overrides it.
+    ///  </para>
+    /// </remarks>
+    public virtual int StackMask => (int)InstructionSet.AddressMask;
 
     /// <inheritdoc/>
     public virtual int InstructionSteps => 64;
@@ -162,7 +168,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual IReadOnlyList<DebugChip> Chips => [];
 
     /// <inheritdoc/>
-    public virtual int MaximumKey => 127;
+    public abstract int MaximumKey { get; }
 
     /// <inheritdoc/>
     public virtual byte BasicPeek(ushort address) => Peek(address);
@@ -242,8 +248,15 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A register at least as wide as an address points into the address space, masked to the instruction set's
+    ///   address width; a narrower one points nowhere. A target whose registers hold addresses another way overrides
+    ///   it.
+    ///  </para>
+    /// </remarks>
     public virtual int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        register.Bits >= InstructionSet.AddressBits ? (int)(value & InstructionSet.AddressMask) : null;
 
     /// <inheritdoc/>
     public abstract bool StepCycle();

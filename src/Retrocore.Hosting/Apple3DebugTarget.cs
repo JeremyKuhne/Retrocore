@@ -325,7 +325,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -546,6 +546,9 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
     /// <inheritdoc/>
     public override bool Key(int code) => ((IKeyboard)_machine).Type(code);
+
+    /// <inheritdoc/>
+    public override int MaximumKey => ((IKeyboard)_machine).MaximumCode;
 
     /// <inheritdoc/>
     public override bool SupportsGuestInput => true;

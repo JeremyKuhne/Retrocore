@@ -118,9 +118,6 @@ internal sealed partial class LisaDebugTarget
             && _machine.Processor.Sequence is M68000Sequence.Interrupt or M68000Sequence.Trace;
 
     /// <inheritdoc/>
-    public override int StackMask => (int)M68000Frames.AddressMask;
-
-    /// <inheritdoc/>
     public override int InstructionSteps => StepsPerInstruction;
 
     /// <inheritdoc/>
@@ -152,15 +149,6 @@ internal sealed partial class LisaDebugTarget
 
     /// <inheritdoc/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The address registers and the stack pointers point at 24-bit addresses; a data register may hold one too.
-    ///  </para>
-    /// </remarks>
-    public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 32 ? (int)(value & M68000Frames.AddressMask) : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) => M68000CallStack.CallAt(this, address);

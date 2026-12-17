@@ -335,7 +335,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+        register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -438,6 +438,9 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
 
     /// <inheritdoc/>
     public override bool Key(int code) => _host.Key(code);
+
+    /// <inheritdoc/>
+    public override int MaximumKey => _host.MaximumKey;
 
     /// <inheritdoc/>
     public override void Reset() => _host.Reset();

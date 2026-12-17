@@ -163,7 +163,7 @@ internal sealed partial class BbcDebugTarget
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>

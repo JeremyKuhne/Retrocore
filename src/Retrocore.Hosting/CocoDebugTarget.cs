@@ -225,7 +225,7 @@ internal sealed partial class CocoDebugTarget
     ///  </para>
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name != "D" ? (int)(value & 0xFFFF) : null;
+        register.Name != "D" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address) =>

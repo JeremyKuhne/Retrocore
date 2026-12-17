@@ -259,8 +259,8 @@ $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
 $EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
 $AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: many tasks
-$AC1$R2;                         use it as an idle bus source, and ACSOURCE, ACDEST and DNS replace RSELECT's
-$AC2$R1;                         low bits with the instruction's AC (3.4).
+$AC1$R2;                         use it as an idle bus source, and ACSOURCE, ACDEST and DNS turn it into the
+$AC2$R1;                         instruction's AC through RSELECT's low bits (3.4).
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
 ; starts at EmuStart: it fetches at PC (plus SKIP), goes to the interrupt check when NWW has a channel and interrupts
@@ -647,7 +647,7 @@ A522: MD_ PC, :A523;
 A523: SINK_ DISP, TASK, BUS, :A524;
 A524: SAD_ L, :A460;
 EmuCheckInterrupts: L_ NWW, BUS=0, :EmuNextPc;     BUS=0 picks EmuNoInterrupt when NWW is 0.
-EmuInterruptPending: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
+EmuNwwNonzero: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
 EmuNoInterrupt: PC_ L, :EmuFetch;
 EmuSwap: R0_ LLCY8, DNS, :EmuStart;                S: bytes swapped. DNS: CARRY, SKIP, the store (3.4).
 EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: rotate right 1 through CARRY (3.1).
@@ -687,7 +687,7 @@ A572: L_ MD, :EmuInterrupt;
 A573: L_ PC, :EmuInterrupt;
 A574: L_ NWWORT, TASK, :EmuSetNww;
 A575: PC_ L, :A574;
-EmuNextPc: L_ 0+T+1, SH<0, :EmuInterruptPending;   SH<0 (NWW[0]: interrupts off) picks EmuFetch.
+EmuNextPc: L_ 0+T+1, SH<0, :EmuNwwNonzero;   SH<0 (NWW[0]: interrupts off) picks EmuFetch.
 A577: L_ AC0, :A772;
 A600: L_ R7, TASK, :EmuLdaStore;
 A601: T_ PC, SWMODE, BUS, :A1060;
@@ -699,7 +699,7 @@ A606: R7_ L, L_ T, :A1051;
 A607: T_ 777, :A1055;
 A610: PC_ L, :A607;
 A611: SINK_ R0, :A100;
-EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J) or 3-SH (A) (3.4).
+EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J), 3-SH (A) or S codes (3.4).
 EmuIndirectSave: R7_ L, :EmuIndirectAddress;
 EmuIndirectAddress: L_ MD, TASK, IDISP, :EmuEffectiveAddress; IDISP picks the function.
 A615: T_ 77777, :A616;

@@ -500,9 +500,9 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   subroutine's REGISTER CALL from 9.2.1, which names SAD (R5) CYRET: each caller sets SAD and the cycle returns through
   600B+SAD. RAMCYCX (22B) enters with SAD 1, and its return dispatches on PC's low 10 bits into the bank SWMODE picks.
   CONVERT reaches EmuConvert through ACSOURCE's indirect path and IDISP 6 with XREG the table address and SAD NWRDS. AC1
-  gets DBA AND 17B, AC3 the address of XW, R10 HD and then XH, R35 the destination line (AC0 plus HD lines), and R36 the
-  MASKTAB word. Each row word, top first, rotates left by DBA AND 17B plus 1 through the cycle table (SAD 5); the bits
-  under the mask are ORed into the destination word and the rest, when any, into the next. After the last row an IR of
-  14023B makes the A group's right shift put XW over 2 in AC3 and skip when XW's low bit is 1, a width rather than an
-  extension code. R10, R35 and R36 stay unnamed: BITBLT uses them too. The IR_ dispatches land on 577B and 777B, whose
-  low four bits are already set. BITBLT and its cycle returns (SAD 2-4) follow.
+  gets DBA AND 17B, AC3 the address of XW, R10 HD and then XH, R35 the line above the next row's (AC0, which is DWA-
+  NWRDS, then down HD lines), and R36 the MASKTAB word. Each row word, top first, rotates left by DBA AND 17B plus 1
+  through the cycle table (SAD 5); the bits under the mask are ORed into the destination word and the rest, when any,
+  into the next. After the last row an IR of 14023B makes the A group's right shift put XW over 2 in AC3 and skip when
+  XW's low bit is 1, a width rather than an extension code. R10, R35 and R36 stay unnamed: BITBLT uses them too. The IR_
+  dispatches land on 577B and 777B, whose low four bits are already set. BITBLT and its cycle returns (SAD 2-4) follow.

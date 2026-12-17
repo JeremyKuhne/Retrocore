@@ -801,7 +801,7 @@ EmuConvertDbaMask: T_ 17, :EmuConvertDbaBits;      Word 1 is DBA.
 EmuConvertSkipLine: T_ SAD, :EmuConvertNextLine;   Each skipped line adds NWRDS.
 EmuConvertMask: T_ 460, :EmuConvertFetchMask;      MASKTAB (460B).
 EmuConvertHigh: L_ XREGANDNOTT, :EmuConvertMerge;  L: the rest, for the next word.
-EmuConvertStoreNext: MD_ XREG, :EmuConvertRow;
+EmuConvertStoreNext: MD_ XREG, :EmuConvertRow;     The next word; after a mask of 0, the word itself.
 EmuConvertRowCount: R10_ L, :EmuConvertLineWords;
 EmuConvertDone: L_ AC1-1, :EmuConvertRestoreDba;
 EmuConvertDbaBits: L_ MDANDT, :EmuConvertPointer;
@@ -814,7 +814,7 @@ EmuConvertHdMask: T_ 177400, :EmuConvertHd;
 EmuConvertHd: L_ MDANDT, IR_ MD, :EmuConvertStoreHd; IR: DISP gives XH; IR_'s OR can't change 577B (3.4).
 EmuConvertStoreHd: R10_ LLCY8, :EmuConvertDestination; R10: HD, the scan lines to skip.
 EmuConvertNextLine: L_ R35+T, :EmuConvertLine;
-EmuConvertLine: R35_ L, :EmuConvertSkipCount;      R35: the destination line, AC0 first.
+EmuConvertLine: R35_ L, :EmuConvertSkipCount;      R35: the line above the next row's, AC0 first.
 EmuConvertSkipCount: L_ R10-1, TASK, BUS=0, :EmuConvertSkipStore; BUS=0 (R10 0) picks EmuConvertMask.
 EmuConvertSkipStore: R10_ L, :EmuConvertSkipLine;
 EmuConvertFetchMask: MAR_ AC1+T, T_ AC1, :EmuConvertRows; MASKTAB plus DBA AND 17B.

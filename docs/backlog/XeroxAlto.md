@@ -483,4 +483,16 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   interrupt waits and interrupts are on. Both, either way, and parts of MUL and DIV leave through 9.2.1's PC CALL
   return: the main loop, or, when PC is 177000B or above (ALUCY), PC AND 777B in the bank SWMODE picks. WRTRAM leaves
   through it too, which 9.2.1 doesn't list. RCLK, SIO, VERS (30003B), SIT, JMPRAM (NOVEM 0), RDRAM, DREAD, DWRITE,
-  DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. MUL, DIV, CONVERT, BITBLT and boot follow.
+  DEXCH, DIAGNOSE1, DIAGNOSE2, XMLDA and XMSTA are as 3.1 and 8.5 give them. CONVERT and BITBLT follow.
+- **Phase 2c-2h-3, MUL, DIV and boot** (2026-12-17): `AltoIIRom0.mu` documents MUL, DIV and the bootstrap from sections
+  3.1 and 3.3. MUL keeps AC2-1 in XREG so that XREG+T+1 adds AC2, and runs 8 passes of 2 bits with SAD counting up from
+  -7: each bit of AC1 (BUSODD) adds AC2 to AC0 when set, then AC0 and AC1 shift right together, the carry coming in
+  through MAGIC. AC2 0 takes a shortcut that leaves AC0 0 and AC1 the old AC0. DIV leaves without a skip when AC0 is at
+  least AC2 (ALUCY); otherwise SAD holds a bit shifted left each pass, 16 passes in all, and each pass shifts AC0 and
+  AC1 left as one 32-bit value, subtracts AC2 when the 17-bit AC0 is at least AC2, and shifts the quotient bit into AC1.
+  Success skips through the PC CALL return's PC store. MUL and a failed DIV leave through the PC CALL return. A boot
+  starts at EmulatorTask: location 0 gets PC, then a table dispatched on IR builds the boot DCB at 1B (link and status
+  1, so 1B is also JMP 1; command 44000B; header and label to 402B; data to 1B) and sets EICLOC to 400B and EIPLOC to
+  1B. DASTART gets 0, NWW 100000B, and KBDAD[15] (BUSODD) picks the boot: a disk boot stores the keys down as the disk
+  address at 12B and points KBLK at the DCB with PC 1; an Ethernet boot sets EHLOC to 377B, issues STARTF 2 and waits on
+  EPLOC until a good packet (status 377B) whose location 2 is 602B, then starts at PC 3.

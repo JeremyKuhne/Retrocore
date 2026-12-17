@@ -22,8 +22,8 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Every cycle completes within <see cref="Step"/>, so the processor is between instructions except while a
-    ///   step calls the host.
+    ///   Every cycle completes within <see cref="Step"/>, so the processor is between instructions except within a
+    ///   step, where only the host can ask.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.IsInstructionBoundary => !_inStep;
@@ -97,10 +97,11 @@ public sealed partial class AltoEngine<THost> : ICpuDebugView
     /// <remarks>
     ///  <para>
     ///   Every register <see cref="ICpuDebugView.TryGetRegister"/> reads can be set. Setting <c>PC</c> or
-    ///   <c>BANK</c> fetches the microinstruction there to run next, for <c>TASK</c>, whose micro program counter
-    ///   becomes its NEXT and whose bank that bank, as a fetch with no branch would leave them; <c>BANK</c> must be
-    ///   one the control store has. Setting <c>TASK</c> changes only the task the microinstruction runs as, and
-    ///   <c>MPCn</c> only the address that task fetches next, in its bank.
+    ///   <c>BANK</c> fetches the microinstruction there to run next, as <c>TASK</c>; as a fetch with no branch
+    ///   would, it leaves that task to fetch the instruction's NEXT, in that bank. <c>BANK</c> must be one the
+    ///   control store has. Setting <c>TASK</c> changes only the task the microinstruction runs as, and <c>MPCn</c>
+    ///   only the address that task fetches next, in its bank. Setting <c>MAR</c> while a memory reference is under
+    ///   way moves the rest of the reference: its second word and its stores go by MAR.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.TrySetRegister(string name, uint value)

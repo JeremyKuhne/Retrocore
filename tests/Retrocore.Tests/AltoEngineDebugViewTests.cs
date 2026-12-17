@@ -58,6 +58,7 @@ public class AltoEngineDebugViewTests
 
         alto.Step();
         Get(view, "L").Should().Be(0xFFFFu);
+        Get(view, "ALUC0").Should().Be(0u);
     }
 
     /// <summary>
@@ -91,6 +92,13 @@ public class AltoEngineDebugViewTests
         alto.R[31].Should().Be(0x5678);
         alto.GetS(0, 5).Should().Be(0x9ABC);
 
+        Get(view, "T").Should().Be(0x1111u);
+        Get(view, "L").Should().Be(0x2222u);
+        Get(view, "M").Should().Be(0x3333u);
+        Get(view, "IR").Should().Be(0x4444u);
+        Get(view, "SKIP").Should().Be(1u);
+        Get(view, "CARRY").Should().Be(1u);
+        Get(view, "ALUC0").Should().Be(1u);
         Get(view, "R17").Should().Be(0x1234u);
         Get(view, "S5").Should().Be(0x9ABCu);
         Get(view, "MAR").Should().Be(0u);
@@ -153,6 +161,27 @@ public class AltoEngineDebugViewTests
         Set(view, "TASK", 7);
         alto.InstructionTask.Should().Be(7);
         alto.InstructionAddress.Should().Be(0x10);
+    }
+
+    /// <summary>
+    ///  Each configuration's banks can be set.
+    /// </summary>
+    /// <param name="configuration">The control store.</param>
+    /// <param name="bank">One of its banks.</param>
+    [TestMethod]
+    [DataRow(AltoControlStoreConfiguration.OneKRam, AltoMicrocodeBank.Ram0)]
+    [DataRow(AltoControlStoreConfiguration.TwoKRom, AltoMicrocodeBank.Rom1)]
+    [DataRow(AltoControlStoreConfiguration.TwoKRom, AltoMicrocodeBank.Ram0)]
+    [DataRow(AltoControlStoreConfiguration.ThreeKRam, AltoMicrocodeBank.Ram1)]
+    [DataRow(AltoControlStoreConfiguration.ThreeKRam, AltoMicrocodeBank.Ram2)]
+    public void SetsTheConfigurationsBanks(AltoControlStoreConfiguration configuration, AltoMicrocodeBank bank)
+    {
+        uint[] rom = new uint[AltoEngine<AltoTestHost>.BankSize];
+        uint[] rom1 = configuration == AltoControlStoreConfiguration.TwoKRom ? rom : [];
+        AltoEngine<AltoTestHost> alto = new(configuration, rom, rom1, Ones(), new AltoTestHost());
+        Set(alto, "BANK", (uint)bank);
+        alto.InstructionBank.Should().Be(bank);
+        Get(alto, "BANK").Should().Be((uint)bank);
     }
 
     /// <summary>

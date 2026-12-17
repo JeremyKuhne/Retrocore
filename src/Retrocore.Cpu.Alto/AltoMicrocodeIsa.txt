@@ -7,7 +7,7 @@
 # Reference: Alto Hardware Manual (Xerox, May 1979), sections 2, 3.4 and 8, and appendix A.
 #
 # PC is the address of the microinstruction about to run, in BANK (0 ROM0, 1 ROM1, 2-4 RAM0-RAM2), for TASK; NEXTTASK
-# is the task the next fetch is for. These are the registers a debug frame shows, which holds 24. The debug view also
+# is the task the next fetch is for. A debug frame shows these twelve (it holds 24). The debug view also
 # reads, by name, R0-R37, S1-S37 (S0 reads as M) and MPC0-MPC17, each task's micro program counter: their numbers are
 # octal, as the Alto's documents write them. MD is not a register: memory returns it when it is read.
 

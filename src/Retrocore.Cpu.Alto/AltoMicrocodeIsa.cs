@@ -13,8 +13,9 @@ namespace Retrocore.Cpu.Alto;
 ///  <para>
 ///   A microinstruction is a 32-bit word of fields (<see cref="AltoMicroinstruction"/>), not an opcode and its
 ///   operands, so the instruction set has no encodings; <see cref="AltoMicrocodeDisassembler"/> writes microcode.
-///   It is built as a macro-only set for want of encodings, and no <c>.cpu</c> selects it: the assembler's
-///   catalog doesn't list it.
+///   It is built with <see cref="InstructionSet.MacroOnly"/> as the one way to make a set with no mnemonics,
+///   though nothing writes microcode with macros; the assembler's catalog doesn't list it yet, so no <c>.cpu</c>
+///   selects it.
 ///  </para>
 /// </remarks>
 public static partial class AltoMicrocodeIsa

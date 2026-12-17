@@ -112,9 +112,9 @@ What it reuses:
 - **`Retrocore.Media`'s floppy images** (`FloppyDisk`, IMD and DMK) and its block devices, for disks, and its tapes'
   patterns for the Data Pack.
 - **The device model, debugger, extension and Desktop**, unchanged in shape. Each machine adds a debug target and
-  catalog entries. A debug target shows its CPU and at most one coprocessor today (`IDebugTarget.ThreadName` and
-  `Coprocessor`, which the SoftCard's Z80 uses), so the Adam's shows the Z80, and showing its several 6801s beside
-  it is its own item (phase 8).
+  catalog entries. A debug target lists the processors it shows as threads (`IDebugTarget.Processors`, each an
+  `IDebugProcessor`; the SoftCard's Z80 is the only second one so far), so the Adam's shows the Z80, and showing its
+  several 6801s beside it is its own item (phase 8).
 
 At the start, the missing pieces were (the dated entries below record what was built; the ColecoVision and Adam are
 now in both catalogs):

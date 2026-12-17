@@ -67,6 +67,23 @@ public sealed class DebugTargetDefaultsTests
         target.Coprocessor.Should().BeOfType<SoftCardDebugTarget>().Which.MaximumKey.Should().Be(keyboard);
     }
 
+    /// <summary>
+    ///  The machine's CPU is its first processor, and a SoftCard's Z80 joins the list while the card is installed;
+    ///  the SoftCard's view lists the same processors.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardJoinsTheProcessors()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        target.Processors.Should().Equal(target);
+
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.Coprocessor.Should().BeOfType<SoftCardDebugTarget>().Subject;
+        target.Processors.Should().Equal(target, softCard);
+        softCard.Processors.Should().Equal(target, softCard);
+    }
+
     // An Apple IIe with blank ROMs.
     private static Apple2Machine Apple2() =>
         new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));

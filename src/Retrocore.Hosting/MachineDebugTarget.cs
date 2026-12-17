@@ -74,19 +74,19 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugTarget.CycleCount"/>
     public override ulong CycleCount => _stepper.CycleCount;
 
-    /// <inheritdoc cref="IDebugTarget.IsInstructionBoundary"/>
+    /// <inheritdoc cref="IDebugProcessor.IsInstructionBoundary"/>
     public override bool IsInstructionBoundary => _stepper.IsInstructionBoundary;
 
-    /// <inheritdoc cref="IDebugTarget.IsIdle"/>
+    /// <inheritdoc cref="IDebugProcessor.IsIdle"/>
     public override bool IsIdle => _stepper.IsIdle;
 
-    /// <inheritdoc cref="IDebugTarget.IsWaiting"/>
+    /// <inheritdoc cref="IDebugProcessor.IsWaiting"/>
     public override bool IsWaiting => _stepper.IsWaiting;
 
-    /// <inheritdoc cref="IDebugTarget.InInstruction"/>
+    /// <inheritdoc cref="IDebugProcessor.InInstruction"/>
     public override bool InInstruction => _stepper.InInstruction;
 
-    /// <inheritdoc cref="IDebugTarget.CallStack"/>
+    /// <inheritdoc cref="IDebugProcessor.CallStack"/>
     public override IDebugCallStack CallStack => _stepper.CallStack;
 
     /// <inheritdoc cref="IDebugTarget.MaximumKey"/>
@@ -117,7 +117,7 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugTarget.Poke"/>
     public override void Poke(uint address, byte value) => _memory.Poke(address, value);
 
-    /// <inheritdoc cref="IDebugTarget.StepCycle"/>
+    /// <inheritdoc cref="IDebugProcessor.StepCycle"/>
     public override bool StepCycle() => _stepper.Step();
 
     /// <inheritdoc cref="IDebugTarget.RunCycles"/>

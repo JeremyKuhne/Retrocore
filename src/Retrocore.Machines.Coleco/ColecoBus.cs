@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Coleco;
 
@@ -39,6 +40,7 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     private readonly byte[] _os7;
     private readonly byte[] _ram = new byte[RamSize];
+    private readonly ColecoCartridgeSlot _cartridgeSlot = new();
     private int _spinnerSample = ColecoTiming.SpinnerSampleCycles;
 
     /// <summary>
@@ -103,7 +105,30 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// <summary>
     ///  Gets or sets the cartridge in the slot, or null for none.
     /// </summary>
-    public ColecoCartridge? Cartridge { get; set; }
+    public ColecoCartridge? Cartridge
+    {
+        get => _cartridgeSlot.Current;
+        set => _cartridgeSlot.SetDirect(value);
+    }
+
+    /// <summary>
+    ///  Gets the ROM-only cartridge slot.
+    /// </summary>
+    public ICartridgeSlot<ColecoCartridge> CartridgeSlot => _cartridgeSlot;
+
+    /// <summary>
+    ///  Sets the cartridge a launch chose; a split-file image is launch-only.
+    /// </summary>
+    /// <param name="mount">The cartridge and its source.</param>
+    /// <param name="launchOnly">Whether the launch combined several files.</param>
+    public void MountCartridgeAtLaunch(CartridgeMount<ColecoCartridge> mount, bool launchOnly) =>
+        _cartridgeSlot.MountAtLaunch(mount, launchOnly);
+
+    /// <summary>
+    ///  Sets a debugger-loaded cartridge overlay, distinct from an image.
+    /// </summary>
+    /// <param name="cartridge">The program's cartridge.</param>
+    public void MountCartridgeOverlay(ColecoCartridge cartridge) => _cartridgeSlot.MountOverlay(cartridge);
 
     /// <inheritdoc/>
     public byte Read(ushort address) => AreaAt(address) switch
@@ -242,5 +267,6 @@ public sealed class ColecoBus : IBus<ushort, byte>, IPortBus<ushort, byte>
         Video.Reset();
         Cartridge?.Reset();
         SuperGameModule?.Reset();
+        _cartridgeSlot.AcknowledgeReset();
     }
 }

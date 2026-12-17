@@ -29,14 +29,14 @@ import {
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
-    lockState, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, mountGeneration, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
     tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
 /** What retro/device and retro/hardware say back about media, beside the devices, to a client that speaks it. */
 interface MediaAnswer {
     outcome?: "saved" | "changed" | "conflict" | "losses" | "readOnly" | "reverted" | "discarded" | "undone" | "inserted" | "differences"
-        | "restored" | "pinned" | "deleted" | "history" | "cleared";
+        | "restored" | "pinned" | "deleted" | "history" | "cleared" | "ejected" | "cartridgeOverlay";
     undo?: string | null;
     ejected?: string;
     differences?: Differences | null;
@@ -44,6 +44,10 @@ interface MediaAnswer {
     label?: string;
     medium?: string;
     generation?: number;
+    mountGeneration?: number;
+    resetRequired?: boolean;
+    resetOnChange?: boolean;
+    launchOnly?: boolean;
     format?: string;
     losses?: string[];
     notes?: string[];
@@ -111,8 +115,8 @@ const screens: Record<string, string> = {
 };
 
 /** What a device holds, as its questions name it: a tape or a disk (block storage's volumes are disks too). */
-export function mediumOf(device: Device): "tape" | "disk" {
-    return device.kind === "tapeDrive" ? "tape" : "disk";
+export function mediumOf(device: Device): "tape" | "disk" | "cartridge" {
+    return device.kind === "tapeDrive" ? "tape" : device.kind === "cartridge" ? "cartridge" : "disk";
 }
 
 /**
@@ -198,7 +202,13 @@ export function details(device: Device): [string, string][] {
         ["Media", device.media ? `${device.media.label} (${device.media.format})` : "none"],
         ["Activity", device.activity]
     ];
-    if (device.media) {
+    if (device.kind === "cartridge") {
+        if (device.board) rows.push(["Board", device.board]);
+        if (device.source) rows.push(["Source", device.source === "overlay" ? "loaded program (in memory)" : device.source]);
+        rows.push(["Reset", device.resetRequired ? "reset to start" : device.launchOnly ? "launch-only; restart to change it"
+            : device.resetOnChange ? "required after a change" : "not required"]);
+        rows.push(["Save", "ROM-only; not saved back"]);
+    } else if (device.media) {
         rows.push(["Lock", lockState(device.media).toLowerCase()]);
         if (device.operations.includes("save")) rows.push(["Changed", device.media.changed ? "yes, not saved to the image" : "no"]);
         const source = device.media.source;
@@ -954,9 +964,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     };
     // The folder a machine's own media of a kind go in by default: its Disks or Tapes, for a machine file that is not
     // a recent quick start, whose folder is in local data, out of the person's sight.
-    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape"): Promise<string | undefined> => {
+    const ownFolder = async (machineFile: string | undefined, medium: "disk" | "tape" | "cartridge"): Promise<string | undefined> => {
         // A relative one, a launch's with no folder to be of, has no folder of its own to start in.
-        if (machineFile === undefined || !path.isAbsolute(machineFile)) return undefined;
+        if (medium === "cartridge" || machineFile === undefined || !path.isAbsolute(machineFile)) return undefined;
         const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
         return quick ? undefined : mediaFolder(machineFile, medium);
     };
@@ -1141,12 +1151,23 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             const device = body.devices?.find(candidate => candidate.id === id) ?? on.devices().find(candidate => candidate.id === id);
             const name = device?.name ?? id;
             const medium = device === undefined ? "disk" : mediumOf(device);
+            const writable = medium === "cartridge" ? "disk" : medium;
             // The file the save was for: the one chosen in Save As, or the disk's own image.
             const target = typeof current.path === "string" ? current.path : device?.media?.source?.path ?? device?.media?.label;
             const file = target ? path.basename(target) : "its image";
             switch (body.outcome) {
                 case undefined:
                     return true;
+                case "cartridgeOverlay": {
+                    const choice = await ask({
+                        message: `Discard the loaded program in ${name}?`,
+                        detail: "It is an in-memory overlay. The cartridge image is not saved back.",
+                        buttons: ["Discard"]
+                    });
+                    if (choice !== "Discard") return false;
+                    current = { ...current, discard: true, generation: body.generation ?? body.mountGeneration };
+                    continue;
+                }
                 case "saved": {
                     const said = [...body.notes ?? [], ...body.losses ?? []];
                     if (said.length !== 0) void vscode.window.showInformationMessage(`Retrocore: saved the ${medium} in ${name} to ${file}. ${said.join(" ")}`);
@@ -1158,7 +1179,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     const label = body.label ? path.basename(body.label) : "its image";
                     // What changed is the mounted disk's, so an ejected one's question says none.
                     const changes = body.ejected === undefined ? changeWords(await differencesOf(on, id)) : undefined;
-                    const choice = await ask(leaveQuestion(label, name, leaving(current, name, medium), changes, medium));
+                    const choice = await ask(leaveQuestion(label, name, leaving(current, name, medium), changes, writable));
                     // A disk the machine ejected, which a card's removal would take, is named by its ejected id.
                     const ejected = body.ejected === undefined ? {} : { ejected: body.ejected };
                     if (choice === "Discard") {
@@ -1175,7 +1196,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     const own = body.baseline && body.current && current.ejected === undefined && typeof current.path !== "string"
                         && current.action !== "saveVersion"
                         && device?.operations.includes("insert") === true;
-                    const question = conflictQuestion(body.path ? path.basename(body.path) : file, name, body.baseline, body.current, undefined, medium);
+                    const question = conflictQuestion(body.path ? path.basename(body.path) : file, name, body.baseline, body.current, undefined, writable);
                     const choice = await ask(own ? { ...question, buttons: [...question.buttons, "Revert to Image"] } : question);
                     if (choice !== undefined && choice === question.buttons[0]) {
                         current = { ...current, overwrite: { sha256: body.current?.sha256 ?? null }, generation };
@@ -1200,7 +1221,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     return offered !== undefined && choice === `Save as ${offered.toUpperCase()}...` && await saveAsNew(on, id, generation, current, offered);
                 }
                 case "readOnly": {
-                    const choice = await ask(readOnlyQuestion(target ? path.basename(target) : undefined, name, device?.media?.format, body.reason, medium));
+                    const choice = await ask(readOnlyQuestion(target ? path.basename(target) : undefined, name, device?.media?.format, body.reason, writable));
                     // The host makes the file writable as it saves, for this mount and only over the revision the
                     // save may replace, so an answer left open while the disk or file changed alters nothing.
                     if (choice === "Make Writable and Save") {
@@ -1214,7 +1235,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 case "discarded":
                 case "undone":
                 case "inserted":
+                    if (device?.kind === "cartridge") {
+                        if (body.resetRequired) vscode.window.setStatusBarMessage(`$(debug-restart) Reset to start the cartridge in ${name}`, 5000);
+                        return true;
+                    }
                     if (body.undo) offerUndo(on, id, body.undo, discardedMessage(name, labels.get(id) ?? file));
+                    return true;
+                case "ejected":
+                    if (body.resetRequired) vscode.window.setStatusBarMessage(`$(debug-restart) Reset to start the cartridge in ${name}`, 5000);
                     return true;
                 // A restore keeps the disk it replaced in the history, and for Undo.
                 case "restored":
@@ -1234,7 +1262,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }
     };
     // What would take a changed disk or tape out, as its question says it.
-    const leaving = (args: Record<string, unknown>, name: string, medium: "disk" | "tape"): string =>
+    const leaving = (args: Record<string, unknown>, name: string, medium: "disk" | "tape" | "cartridge"): string =>
         args.action === "insert" ? `inserting another ${medium} in ${name}`
             : args.action === "record" ? `recording a new tape in ${name}`
             : args.action === "undo" ? `putting back the ${medium} ${name} had`
@@ -1269,7 +1297,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const file = path.basename(device?.media?.source?.path ?? device?.media?.label ?? "its image");
         const differences = device?.media?.changed ? await differencesOf(on, id) : undefined;
         // Off, nothing puts the changes back, so they are let go only when the person says so.
-        if (!on.undoes && device?.media?.changed && await ask(letGoQuestion(device.name, "revert", file, mediumOf(device))) !== "Revert") return false;
+        const medium = device === undefined ? "disk" : mediumOf(device);
+        if (!on.undoes && device?.media?.changed && await ask(letGoQuestion(device.name, "revert", file, medium === "cartridge" ? "disk" : medium)) !== "Revert") return false;
         try {
             if (!on.still()) return false;
             const body = await on.request("device", { id, action: "revert", generation, supportsRetrocoreMedia: 1 });
@@ -1286,7 +1315,18 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         }
     };
     const act = async (node: Node | undefined, action: string, args: Record<string, unknown> = {}): Promise<void> => {
-        if (node !== undefined && "device" in node) await send("device", { id: node.device.id, action, ...args });
+        if (node === undefined || !("device" in node)) return;
+        const device = node.device;
+        const generation = device.kind === "cartridge" ? mountGeneration(device) : undefined;
+        await send("device", { id: device.id, action, ...(generation === undefined ? {} : { generation }), ...args });
+    };
+    const cartridgeHash = async (file: string): Promise<string | undefined> => {
+        try {
+            return createHash("sha256").update(await readFile(file)).digest("hex");
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+            return undefined;
+        }
     };
     // Record offers the formats the deck saves its tapes as, or, on a deck that writes the recording itself, the ones
     // it takes. An Atari's .xex goes in but is not written.
@@ -1298,19 +1338,42 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // dialog opens instead when no library has an image, or there is no language server to ask.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
+        const on = targetNow();
+        const device = node.device;
+        const generation = mountGeneration(device);
         const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
         const formats = insertFormats(node.device, configuration?.machine);
         const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
         const picked = await pickFromLibraries(`Insert in ${node.device.name}`, libraryPicksFor(formats, machine));
         if (picked === undefined) return;
         if (picked.file !== undefined) {
-            await act(node, "insert", { path: picked.file });
+            if (device.kind === "cartridge" && (on === undefined || !on.still()
+                || on.devices().find(candidate => candidate.id === device.id)?.mountGeneration !== generation))
+            {
+                void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed while the file was chosen, so nothing was inserted.`);
+                return;
+            }
+            if (device.kind === "cartridge" && on !== undefined) {
+                const sha256 = await cartridgeHash(picked.file);
+                if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: picked.file, generation, sha256 });
+            } else await act(node, "insert", { path: picked.file });
             return;
         }
         const file = (await vscode.window.showOpenDialog({
             title: `Insert in ${node.device.name}`, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
         }))?.[0];
-        if (file) await act(node, "insert", { path: file.fsPath });
+        if (file) {
+            if (device.kind === "cartridge" && (on === undefined || !on.still()
+                || on.devices().find(candidate => candidate.id === device.id)?.mountGeneration !== generation))
+            {
+                void vscode.window.showWarningMessage(`Retrocore: ${device.name} changed while the file was chosen, so nothing was inserted.`);
+                return;
+            }
+            if (device.kind === "cartridge" && on !== undefined) {
+                const sha256 = await cartridgeHash(file.fsPath);
+                if (sha256 !== undefined) await sendTo(on, "device", { id: device.id, action: "insert", path: file.fsPath, generation, sha256 });
+            } else await act(node, "insert", { path: file.fsPath });
+        }
     }));
     // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insertFolder", async (node?: Node) => {
@@ -1339,6 +1402,15 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.reset", async (node?: Node) => {
+        const session = tree.session;
+        if (node === undefined || !("device" in node) || session === undefined || node.device.kind !== "cartridge") return;
+        try {
+            await session.customRequest("retro/reset");
+        } catch (error) {
+            void vscode.window.showErrorMessage(`Retrocore: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }));
     // Send File... sends a file into a serial port, as the line's far end would, at the port's rate: a text file with
     // its line endings as CR, or any other as its bytes, as the person picks. Stop Sending forgets what waits.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.sendFile", async (node?: Node) => {

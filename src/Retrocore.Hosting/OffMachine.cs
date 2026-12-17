@@ -446,6 +446,12 @@ internal static class OffMachine
     // another image now, so a question left open while another disk went in is still refused or asked again.
     private static int Token(IDevice device)
     {
+        if (device is ICartridgeSlot cartridge)
+        {
+            string cartridgeKey = $"{device.Id}|{cartridge.Source}|{cartridge.SourceHash}|{device.Media?.Label}|{cartridge.Board}|{device.Media is null}";
+            return Token(cartridgeKey);
+        }
+
         if (device is not IMediumSlot { Medium: { } medium })
         {
             return 0;
@@ -461,6 +467,11 @@ internal static class OffMachine
         // A kept disk is told apart from the image's own, and from another run's kept disk of the same image.
         string snapshot = MediaActions.IsKept(medium) && s_snapshots.TryGetValue(device.Id, out string? kept) ? kept : "";
         string held = $"{device.Id}|{path ?? device.Media?.Label}|{snapshot}";
+        return Token(held);
+    }
+
+    private static int Token(string held)
+    {
         uint hash = 2166136261;
         foreach (char character in held)
         {
@@ -474,13 +485,24 @@ internal static class OffMachine
     private static void ToMounts(JsonObject arguments, IReadOnlyList<IDevice> devices)
     {
         int Mount(string? id, int token) =>
-            devices.FirstOrDefault(device => device.Id == id) is IMediumSlot slot and IDevice device && Token(device) == token
-                ? slot.MountGeneration
+            devices.FirstOrDefault(device => device.Id == id) is { } device && Token(device) == token
+                ? device switch
+                {
+                    IMediumSlot medium => medium.MountGeneration,
+                    ICartridgeSlot cartridge => cartridge.MountGeneration,
+                    _ => -1
+                }
+
                 : -1;
 
         if (arguments.Int("generation") is { } generation)
         {
             arguments["generation"] = Mount(arguments.String("id"), generation);
+        }
+
+        if (arguments.Int("mountGeneration") is { } mountGeneration)
+        {
+            arguments["mountGeneration"] = Mount(arguments.String("id"), mountGeneration);
         }
 
         foreach (JsonObject entry in (arguments.Array("discards") ?? []).OfType<JsonObject>())
@@ -498,6 +520,11 @@ internal static class OffMachine
         foreach (JsonObject written in (body["devices"] as JsonArray ?? []).OfType<JsonObject>())
         {
             IDevice? device = devices.FirstOrDefault(candidate => candidate.Id == written.String("id"));
+            if (device is ICartridgeSlot && written["mountGeneration"] is not null)
+            {
+                written["mountGeneration"] = Token(device);
+            }
+
             if (device is not null && written["media"] is JsonObject { } media && media["generation"] is not null)
             {
                 media["generation"] = Token(device);
@@ -507,6 +534,13 @@ internal static class OffMachine
         if (answer is not null && answer["generation"] is not null)
         {
             answer["generation"] = devices.FirstOrDefault(device => device.Id == answer.String("device")) is { } device
+                ? Token(device)
+                : null;
+        }
+
+        if (answer is not null && answer["mountGeneration"] is not null)
+        {
+            answer["mountGeneration"] = devices.FirstOrDefault(device => device.Id == answer.String("device")) is { } device
                 ? Token(device)
                 : null;
         }

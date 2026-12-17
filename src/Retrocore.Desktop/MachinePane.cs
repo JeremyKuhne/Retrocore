@@ -346,7 +346,12 @@ internal sealed partial class MachinePane : ScrollViewer
         // While the machine is off, a tape cannot record, and the only changed disks and tapes to save are those the
         // recovery journal kept from its last run.
         List<TreeAction> inline = [];
-        if (device.Can(MediaOperations.Insert)) { inline.Add(new("add", "Insert Media...", () => _ = Insert(device))); }
+        if (device.Can(MediaOperations.Insert))
+        {
+            string insert = device.Kind == DeviceKind.Cartridge ? "Insert Cartridge..." : "Insert Media...";
+            inline.Add(new("add", insert, () => _ = Insert(device)));
+        }
+
         if (device.Can(MediaOperations.Folder))
         {
             inline.Add(new("folder", "Insert Folder...", () => _ = InsertFolder(device)));
@@ -374,6 +379,15 @@ internal sealed partial class MachinePane : ScrollViewer
         if (device.Media is not null && device.Can(MediaOperations.Eject))
         {
             inline.Add(new("eject", "Eject", () => Act(device, "eject")));
+        }
+
+        if (running && device.Kind == DeviceKind.Cartridge && device.ResetRequired)
+        {
+            inline.Add(new("debug-restart", "Reset to Start", () => Try(() =>
+            {
+                _session.Host.Reset();
+                Refresh();
+            })));
         }
 
         if (device.Media is { } media && device.Can(MediaOperations.WriteProtect))
@@ -417,6 +431,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 DeviceKind.BlockStorage => "database",
                 DeviceKind.Printer => "output",
                 DeviceKind.SerialPort => "plug",
+                DeviceKind.Cartridge => "package",
                 _ => "save"
             },
             IconColour = device.Activity switch
@@ -593,8 +608,16 @@ internal sealed partial class MachinePane : ScrollViewer
         return local.Date == DateTime.Today ? local.ToString("T", System.Globalization.CultureInfo.CurrentCulture) : local.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
     }
 
-    private void Act(DeviceState device, string action, JsonObject? args = null) =>
-        _ = Send(answer => _session.Device(device.Id, action, answer), args ?? []);
+    private void Act(DeviceState device, string action, JsonObject? args = null)
+    {
+        args ??= [];
+        if (device.Kind == DeviceKind.Cartridge && device.Generation is { } generation)
+        {
+            args["generation"] ??= generation;
+        }
+
+        _ = Send(answer => _session.Device(device.Id, action, answer), args);
+    }
 
     /// <summary>
     ///  Gets the devices with disks whose changes are not saved to their images.
@@ -1109,6 +1132,22 @@ internal sealed partial class MachinePane : ScrollViewer
                     };
 
                     return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null && await SaveAsNew(device, generation, args);
+                case "cartridgeOverlay":
+                    string? overlayChoice = await _window.Ask(
+                        $"Discard the loaded program in {name}?", ["Discard"]);
+
+                    if (overlayChoice != "Discard") { return false; }
+                    args["discard"] = true;
+                    args["generation"] = generation;
+                    continue;
+                case "inserted":
+                case "ejected":
+                    if (state?.Kind == DeviceKind.Cartridge && answer.Bool("resetRequired") == true)
+                    {
+                        _window.Notify($"Retrocore: reset to start the cartridge in {name}. The cartridge image is not saved back.", "info");
+                    }
+
+                    return true;
                 default:
                     return true;
             }
@@ -1126,7 +1165,12 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // What a drive holds, as a question names it: a tape or a disk.
-    private static string Medium(DeviceState device) => device.Kind == DeviceKind.TapeDrive ? "tape" : "disk";
+    private static string Medium(DeviceState device) => device.Kind switch
+    {
+        DeviceKind.TapeDrive => "tape",
+        DeviceKind.Cartridge => "cartridge",
+        _ => "disk"
+    };
 
     // A save's arguments for the mount an answer was about.
     private static JsonObject SaveOf(JsonNode? generation) => new() { ["generation"] = generation?.DeepClone() };
@@ -1294,6 +1338,8 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private async Task Insert(DeviceState device)
     {
+        MachineHost host = _session.Host;
+        int? generation = device.Generation;
         IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = $"Insert in {device.Info.Name}",
@@ -1303,7 +1349,29 @@ internal sealed partial class MachinePane : ScrollViewer
 
         if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
         {
-            Act(device, "insert", new JsonObject { ["path"] = path });
+            if (device.Kind == DeviceKind.Cartridge
+                && (!ReferenceEquals(host, _session.Host)
+                    || host.DeviceStates().FirstOrDefault(candidate => candidate.Id == device.Id)?.Generation != generation))
+            {
+                _window.Notify($"Retrocore: {device.Info.Name} changed while the file was chosen, so nothing was inserted.", "warning");
+                return;
+            }
+
+            JsonObject args = new() { ["path"] = path };
+            if (device.Kind == DeviceKind.Cartridge)
+            {
+                try
+                {
+                    args["sha256"] = MediaActions.CartridgeImage(path).Hash;
+                }
+                catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+                {
+                    _window.Notify($"Retrocore: {exception.Message}", "error");
+                    return;
+                }
+            }
+
+            Act(device, "insert", args);
         }
     }
 

@@ -22,6 +22,7 @@ internal sealed partial class CocoDebugTarget
     private readonly CocoMachine _machine;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Color;
+    private bool _autostart = true;
 
     /// <summary>
     ///  Creates the target for a launched Color Computer.
@@ -435,7 +436,8 @@ internal sealed partial class CocoDebugTarget
                 "cartridge",
                 "Cartridge",
                 CartridgeText(disk),
-                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak alone, or in a Multi-Pak (multiPak, or two or more of those) the one in the slot its switch or $FF7F selects."),
+                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak alone, or in a Multi-Pak (multiPak, or two or more of those) the one in the slot its switch or $FF7F selects.",
+                multiPak is null ? [CartridgeSlotIds.Cartridge] : null),
             new(
                 "disk",
                 "Disk controller",
@@ -489,12 +491,20 @@ internal sealed partial class CocoDebugTarget
                 _ => ("pak", null)
             };
 
+            string cartridge = slot switch
+            {
+                1 => CartridgeSlotIds.MultiPakSlot1,
+                2 => CartridgeSlotIds.MultiPakSlot2,
+                3 => CartridgeSlotIds.MultiPakSlot3,
+                _ => CartridgeSlotIds.MultiPakSlot4
+            };
+
             yield return new(
-                $"multiPakSlot{slot}",
+                cartridge,
                 $"Multi-Pak slot {slot}",
                 value,
                 slot == 1 ? "Slot 1, at the front." : slot == 4 ? "Slot 4, at the back, where the owner's manual suggests the disk controller." : $"Slot {slot}.",
-                devices);
+                [.. devices ?? [], cartridge]);
         }
     }
 

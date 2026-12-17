@@ -206,16 +206,46 @@ internal sealed partial class ColecoDebugTarget
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   None yet: the cartridge goes in at launch.
-    ///  </para>
-    /// </remarks>
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"The ColecoVision has no device {device.Id}.");
+    public void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        if (device is not ICartridgeSlot<ColecoCartridge> slot)
+        {
+            throw new ArgumentException($"The ColecoVision has no device {device.Id}.");
+        }
+
+        MediaActions.CartridgeGeneration(slot, args);
+        switch (action)
+        {
+            case "insert":
+                if (slot.Source == MediaActions.CartridgeOverlay && args.Bool("discard") != true)
+                {
+                    throw new InvalidOperationException("The loaded program is an in-memory overlay; discard it first.");
+                }
+
+                string path = args.String("path") ?? throw new ArgumentException("path is required.");
+                (string full, byte[] bytes, string format, string hash) =
+                    MediaActions.CartridgeImage(path, args.String("sha256") ?? args.String("sourceHash"));
+
+                ColecoCartridge cartridge = new(bytes);
+                slot.Insert(cartridge, full, format, board: null, full, hash);
+                CartridgeName = Path.GetFileName(full);
+                break;
+            case "eject":
+                if (slot.Source == MediaActions.CartridgeOverlay && args.Bool("discard") != true)
+                {
+                    throw new InvalidOperationException("The loaded program is an in-memory overlay; discard it first.");
+                }
+
+                slot.Eject();
+                CartridgeName = null;
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
 
     /// <inheritdoc/>
     public JsonObject DisplayState(bool running) => new JsonObject
@@ -247,9 +277,10 @@ internal sealed partial class ColecoDebugTarget
             "cartridge",
             "Cartridge",
             CartridgeText(),
-            "The launch's cartridge, from $8000 up to 32K; a program loaded there goes over one that doesn't switch "
+            "The cartridge, from $8000 up to 32K; a program loaded there goes over one that doesn't switch "
                 + "banks. Over 32K, its size picks a MegaCart (16K banks, switched from three) or, at 1M or 2M, an X-in-1 "
-                + "(32K games)."),
+                + "(32K games). A split-file launch is launch-only.",
+            [CartridgeSlotIds.Cartridge]),
         new(
             "expansion",
             "Expansion",
@@ -300,7 +331,7 @@ internal sealed partial class ColecoDebugTarget
     // The cartridge's name, with its board and size where it switches banks.
     private string CartridgeText()
     {
-        if (CartridgeName is not { } name) { return "none"; }
+        if (CartridgeName is not { } name) { return _machine.Bus.Cartridge is null ? "none" : "ROM cartridge"; }
         return _machine.Bus.Cartridge switch
         {
             { IsBanked: false } => name,
@@ -325,8 +356,8 @@ internal sealed partial class ColecoDebugTarget
         byte[] image = new byte[size];
         for (int index = 0; index < size; index++) { image[index] = old?.Peek(index) ?? 0xFF; }
         bytes.CopyTo(image.AsSpan(offset));
-        _machine.Bus.Cartridge = new(image);
-        CartridgeName ??= "loaded program";
+        _machine.Bus.MountCartridgeOverlay(new(image));
+        CartridgeName = "loaded program";
     }
 
     private JsonObject VideoState() => new JsonObject

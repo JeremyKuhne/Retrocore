@@ -23,6 +23,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
     private CocoDiskController? _devicesController;
     private CocoRs232Pak? _devicesPak;
+    private IReadOnlyList<IDevice>? _devicesCartridges;
     private IDevice[]? _devices;
 
     /// <summary>
@@ -46,6 +47,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 
         Configuration = configuration;
         Bus = new(configuration, roms) { DiskController = diskController };
+        CartridgeSlots = new(Bus);
         Processor = new(Bus);
         Bus.Pia0.CycleCount = Bus.Pia1.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
@@ -78,8 +80,13 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     public CocoCassetteDrive Cassette { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output and
-    ///  the RS-232 Pak's.
+    ///  Gets the direct cartridge slot or the Multi-Pak's slots, by physical id.
+    /// </summary>
+    internal CocoCartridgeSlots CartridgeSlots { get; }
+
+    /// <summary>
+    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output,
+    ///  the RS-232 Pak's, and the cartridge slots.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
@@ -87,15 +94,21 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         {
             CocoDiskController? controller = Bus.DiskController;
             CocoRs232Pak? pak = Bus.Rs232Pak;
-            if (_devices is null || controller != _devicesController || pak != _devicesPak)
+            IReadOnlyList<IDevice> cartridges = CartridgeSlots.Devices;
+            if (_devices is null
+                || controller != _devicesController
+                || pak != _devicesPak
+                || !ReferenceEquals(cartridges, _devicesCartridges))
             {
                 List<IDevice> devices = [Cassette];
                 if (controller is not null) { devices.AddRange(controller.Drives); }
                 devices.Add(Bus.SerialPort.Device);
                 if (pak is not null) { devices.Add(pak.Device); }
+                devices.AddRange(cartridges);
                 _devices = [.. devices];
                 _devicesController = controller;
                 _devicesPak = pak;
+                _devicesCartridges = cartridges;
             }
 
             return _devices;
@@ -129,6 +142,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     {
         Bus.Reset();
         Processor.Reset();
+        CartridgeSlots.AcknowledgeReset();
     }
 
     /// <summary>

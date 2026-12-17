@@ -210,6 +210,13 @@ gives SCS to slot 4.
 A launch fits the slots and sets the switch with `multiPak` ([Debugging](#debugging)), or puts two or more of
 `cartridge`, `diskController` and `rs232Pak` in a Multi-Pak itself.
 
+The Drives view lists the direct cartridge slot, or all four Multi-Pak slots, even when empty. ROM packs can be
+inserted, replaced or ejected there; a failed candidate leaves the old pack in place. The direct port and the
+CTS-selected Multi-Pak slot say **reset to start** after a change, while an unselected slot can change without reset.
+The disk controller and RS-232 Pak are launch-only: their slots say so and never offer a ROM replacement. The
+cartridge's image is not saved back. A live replacement keeps the outgoing pack's `autostart` choice unless the
+request names another; a launch's `autostart` is the default for an empty slot.
+
 The references, downloaded on 2026-12-05 and not committed:
 
 | Reference | SHA-256 |

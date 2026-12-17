@@ -214,6 +214,10 @@ ColecoVision's OS7 screen in phase 2.
 - Cartridges: plain 8-32 KB images first, then the larger bank-switched boards (MegaCart) and the Super Game Module.
 - OS7's start-up screen and a few games to their title screens, checked against MAME's traces from reset.
 - The machine in the extension, Start Machine and the Desktop, with the controller on the host's keys and gamepad.
+- The cartridge slot is ROM-only in the hosts and Drives views: standard, MegaCart and X-in-1 single-file images
+  insert, replace and eject live, with **reset to start**; split-file launches are launch-only. A debugger-loaded
+  program is identified as an in-memory overlay and must be explicitly discarded before replacement. No image is
+  saved back. See [the ColecoVision guide](../ColecoVision.md).
 
 Built 2026-12-15 (first part): `Retrocore.Machines.Coleco` with `ColecoVisionMachine`, `ColecoBus`, `ColecoController`
 (`ColecoButton`), `ColecoCartridge` (plain images up to 32 KB) and `ColecoAudio`. The M1 wait is MAME's (the ADAM

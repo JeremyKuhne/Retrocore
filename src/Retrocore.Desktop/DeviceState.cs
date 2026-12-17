@@ -47,28 +47,72 @@ internal sealed record DeviceState(
     internal MediumRecovery? Recovery { get; init; }
 
     /// <summary>
+    ///  Gets whether a cartridge is fixed at launch.
+    /// </summary>
+    internal bool LaunchOnly { get; init; }
+
+    /// <summary>
+    ///  Gets whether a cartridge change still needs a machine reset.
+    /// </summary>
+    internal bool ResetRequired { get; init; }
+
+    /// <summary>
+    ///  Gets whether changing the cartridge now would require a reset.
+    /// </summary>
+    internal bool ResetOnChange { get; init; }
+
+    /// <summary>
+    ///  Gets the cartridge's board, when known.
+    /// </summary>
+    internal string? Board { get; init; }
+
+    /// <summary>
+    ///  Gets the cartridge's source, when known.
+    /// </summary>
+    internal string? Source { get; init; }
+
+    /// <summary>
+    ///  Gets the cartridge source's hash, when known.
+    /// </summary>
+    internal string? SourceHash { get; init; }
+
+    /// <summary>
     ///  Reads a device.
     /// </summary>
     /// <param name="device">The device.</param>
     /// <returns>Its state now.</returns>
-    internal static DeviceState Of(IDevice device) => new(
-        device.Id,
-        device.Kind,
-        device.Info,
-        device.Media,
-        device.Activity,
-        device is IDiskDrive drive ? drive.Head : null,
-        device is ITapeDrive tape ? tape.Transport : null,
-        device is IBlockStorage storage ? (storage.BlockCount, storage.LastBlock) : null,
-        device is IMediumSlot slot ? slot.MountGeneration : null,
-        device is IOutputDevice output ? (output.Held.Length, output.Written) : null);
+    internal static DeviceState Of(IDevice device)
+    {
+        ICartridgeSlot? cartridge = device as ICartridgeSlot;
+        return new(
+            device.Id,
+            device.Kind,
+            device.Info,
+            device.Media,
+            device.Activity,
+            device is IDiskDrive drive ? drive.Head : null,
+            device is ITapeDrive tape ? tape.Transport : null,
+            device is IBlockStorage storage ? (storage.BlockCount, storage.LastBlock) : null,
+            device is IMediumSlot slot ? slot.MountGeneration : cartridge?.MountGeneration,
+            device is IOutputDevice output ? (output.Held.Length, output.Written) : null)
+        {
+            LaunchOnly = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly) == true,
+            ResetRequired = cartridge?.ResetRequired == true,
+            ResetOnChange = cartridge?.Capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired) == true,
+            Board = cartridge?.Board,
+            Source = cartridge?.Source,
+            SourceHash = cartridge?.SourceHash
+        };
+    }
 
     /// <summary>
     ///  Gets whether the device can do an operation.
     /// </summary>
     /// <param name="operation">The operation.</param>
     /// <returns>True when it can.</returns>
-    internal bool Can(MediaOperations operation) => (Info.Operations & operation) != 0;
+    internal bool Can(MediaOperations operation) =>
+        !(Kind == DeviceKind.Cartridge && LaunchOnly && operation is MediaOperations.Insert or MediaOperations.Eject)
+            && (Info.Operations & operation) != 0;
 
     /// <summary>
     ///  Gets the one-line summary after the device's name: its media, where it is and what it is doing, as the
@@ -78,6 +122,15 @@ internal sealed record DeviceState(
     {
         get
         {
+            if (Kind == DeviceKind.Cartridge)
+            {
+                List<string> cartridge = [Media is { } mounted ? FileName(mounted) : "empty"];
+                if (LaunchOnly) { cartridge.Add("launch-only"); }
+                if (ResetRequired) { cartridge.Add("reset to start"); }
+                if (Source == "overlay") { cartridge.Add("loaded program"); }
+                return string.Join(" · ", cartridge);
+            }
+
             List<string> parts = [Media is { } media ? FileName(media) : Output is null ? "empty" : "no file"];
             if (Head is { } head)
             {
@@ -132,7 +185,20 @@ internal sealed record DeviceState(
                 ("Activity", Activity.ToString().ToLowerInvariant()),
             ];
 
-            if (Media is { } loaded && Output is null)
+            if (Kind == DeviceKind.Cartridge)
+            {
+                if (Board is { } board) { rows.Add(("Board", board)); }
+                if (Source is { } source)
+                {
+                    rows.Add(("Source", source == "overlay" ? "loaded program (in memory)" : source));
+                }
+
+                rows.Add(("Reset", ResetRequired ? "reset to start" : LaunchOnly ? "launch-only; restart to change it"
+                    : ResetOnChange ? "required after a change" : "not required"));
+
+                rows.Add(("Save", "ROM-only; not saved back"));
+            }
+            else if (Media is { } loaded && Output is null)
             {
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));
                 rows.Add(("Changed", loaded.Changed ? Kept ? "yes, kept from the last run" : "yes, not saved to the image" : "no"));

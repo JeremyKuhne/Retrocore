@@ -596,6 +596,7 @@ internal sealed partial class DebugSession
             // The BBC Micro's shifted BREAK boots its disk or tape.
             if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
             else { Target.Reset(); }
+            NotifyDevices();
 
             // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
             // NMI that a reset is, as the Model I's, waits for the instruction to finish.

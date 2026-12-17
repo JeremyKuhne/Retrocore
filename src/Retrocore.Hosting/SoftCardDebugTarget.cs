@@ -443,6 +443,14 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override int MaximumKey => _host.MaximumKey;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's list, as its host gives it: the host's CPU first, then this Z80.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors => _host.Processors;
+
+    /// <inheritdoc/>
     public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>

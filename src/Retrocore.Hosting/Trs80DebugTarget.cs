@@ -186,7 +186,7 @@ internal sealed partial class Trs80DebugTarget
         register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <summary>
-    ///  Runs a bounded slice of a project tape's load, cycle for cycle as <see cref="IDebugTarget.StepCycle"/> runs
+    ///  Runs a bounded slice of a project tape's load, cycle for cycle as <see cref="IDebugProcessor.StepCycle"/> runs
     ///  it and keeping the call stack a failed boot shows.
     /// </summary>
     /// <param name="cycles">The cycles to run before the next boot check.</param>

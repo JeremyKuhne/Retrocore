@@ -509,7 +509,7 @@ internal sealed partial class DebugSession
         {
             string id = args.String("id") ?? throw new ArgumentException("id is required.");
             string action = args.String("action") ?? throw new ArgumentException("action is required.");
-            bool hadCoprocessor = Target.Coprocessor is not null;
+            bool hadSecond = SecondProcessor is not null;
 
             // A card with a changed disk in a drive stays in until the disk is saved or let go.
             string[]? ids = Target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
@@ -526,17 +526,17 @@ internal sealed partial class DebugSession
             _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
-            bool hasCoprocessor = Target.Coprocessor is not null;
-            if (hasCoprocessor != hadCoprocessor)
+            bool hasSecond = SecondProcessor is not null;
+            if (hasSecond != hadSecond)
             {
-                if (!hasCoprocessor && _stoppedThread == SoftCardThread)
+                if (!hasSecond && _stoppedThread == SoftCardThread)
                 {
                     _stoppedThread = 1;
                 }
 
                 Notify("thread", new JsonObject
                 {
-                    ["reason"] = hasCoprocessor ? "started" : "exited",
+                    ["reason"] = hasSecond ? "started" : "exited",
                     ["threadId"] = SoftCardThread
                 });
             }
@@ -1761,7 +1761,7 @@ internal sealed partial class DebugSession
         int start = args.Int("startFrame") ?? 0;
         int levels = args.Int("levels") ?? 0;
         if (start < 0 || levels < 0) { throw new ArgumentOutOfRangeException(nameof(args)); }
-        int thread = args.Int("threadId") == SoftCardThread && _target?.Coprocessor is not null ? SoftCardThread : 1;
+        int thread = args.Int("threadId") == SoftCardThread && SecondProcessor is not null ? SoftCardThread : 1;
         IDebugTarget view = ThreadTarget(thread);
         DisplayFrame[] display = DisplayOf(thread);
         int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;

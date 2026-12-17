@@ -34,9 +34,12 @@ internal sealed partial class DebugSession
     // The thread a CPU's view runs as.
     private int ThreadOf(IDebugTarget view) => IsMachineCpu(view) ? 1 : SoftCardThread;
 
-    // The view a thread shows: the coprocessor's for its thread while it is installed, else the machine's CPU.
+    // The machine's second processor, such as the SoftCard's Z80, whose thread is SoftCardThread; null without one.
+    private IDebugTarget? SecondProcessor => _target?.Processors is [_, IDebugTarget second, ..] ? second : null;
+
+    // The view a thread shows: the second processor's for its thread while it is installed, else the machine's CPU.
     private IDebugTarget ThreadTarget(int thread) =>
-        thread == SoftCardThread && _target?.Coprocessor is { } coprocessor ? coprocessor : Target;
+        thread == SoftCardThread && SecondProcessor is { } second ? second : Target;
 
     // The bank that names a thread's addresses in memory references: none for the machine's CPU.
     private DebugMemoryBank? ThreadBank(int thread) =>

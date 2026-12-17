@@ -36,6 +36,15 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public abstract string ThreadName { get; }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   This target's CPU, then its <see cref="Coprocessor"/> while it has one.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<IDebugProcessor> Processors =>
+        Coprocessor is { } coprocessor ? [this, coprocessor] : [this];
+
+    /// <inheritdoc/>
     public virtual IDebugTarget? Coprocessor => null;
 
     /// <inheritdoc/>

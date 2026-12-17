@@ -163,6 +163,28 @@ public class DisassemblerTests
     }
 
     /// <summary>
+    ///  Conditional calls can fall through regardless of their callee's return behavior.
+    /// </summary>
+    /// <param name="hasInlineArgument">Whether a taken call returns past one argument byte.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void Z80ConditionalCallKeepsItsNotTakenContinuation(bool hasInlineArgument)
+    {
+        // CALL NZ,$2000; both the not-taken path and the taken path's return land on RET.
+        AnalysisProject project = new([0xC4, 0, 0x20, 0xC9, 0xC9], 0x1000, Retrocore.Cpu.Z80.Z80Isa.InstructionSet);
+        project.Calls[0x2000] = hasInlineArgument ? AnalysisCall.InlineBytes(1) : AnalysisCall.NoReturn;
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.References.Should().Equal(new DisassemblyReference(0x1000, 0x2000, DisassemblyReferenceKind.Call));
+        result.Instructions.Select(instruction => instruction.Address).Should()
+            .Equal(hasInlineArgument ? [0x1000u, 0x1003u, 0x1004u] : [0x1000u, 0x1003u]);
+
+        result.Regions.Should().NotContain(region => region.Kind == AnalysisRegionKind.Data);
+    }
+
+    /// <summary>
     ///  A repeating instruction decodes its operands and does not end discovery of the sequential path.
     /// </summary>
     [TestMethod]

@@ -10,9 +10,9 @@ namespace Retrocore.Assembler;
 ///  An editable single-image analysis project. Reanalysis never overwrites caller annotations.
 /// </summary>
 /// <remarks>
-///  The image is contiguous in address order. For an instruction set whose PC wraps more narrowly than its
-///  address bus, an image that spans program banks fails analysis. Analysis does not infer CPU mode; an
-///  instruction that needs mode information to determine its width is preserved as data.
+///  Image bytes are in sequential CPU order, wrapping within the program bank on a set with a narrower PC
+///  than its address bus. An image represents at most one bank on such a set. Analysis does not infer CPU
+///  mode; an instruction that needs mode information to determine its width is preserved as data.
 /// </remarks>
 public sealed class AnalysisProject
 {
@@ -36,6 +36,9 @@ public sealed class AnalysisProject
     ///  The CPU's instruction set, such as one from <see cref="CpuCatalog"/>, with at most 24 address bits.
     /// </param>
     /// <exception cref="ArgumentException">The set's addresses are wider than 24 bits.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  The image does not fit in the address space or program bank.
+    /// </exception>
     public AnalysisProject(ReadOnlySpan<byte> image, int origin, Retrocore.Isa.InstructionSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
@@ -51,7 +54,8 @@ public sealed class AnalysisProject
         int space = 1 << set.AddressBits;
         ArgumentOutOfRangeException.ThrowIfNegative(origin);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(origin, space);
-        if (image.Length > space - origin)
+        int bankSize = AssemblyAddressRange.BankSize(set);
+        if (image.Length > AssemblyAddressRange.Capacity(origin, space, bankSize))
         {
             throw new ArgumentOutOfRangeException(nameof(image));
         }
@@ -59,8 +63,19 @@ public sealed class AnalysisProject
         Image = image.ToArray();
         Origin = (uint)origin;
         InstructionSet = set;
+        ImageMap = new(origin, image.Length, bankSize);
         EntryPoints.Add(Origin);
     }
+
+    /// <summary>
+    ///  Gets the mapping from file offsets to CPU addresses.
+    /// </summary>
+    internal AnalysisImageMap ImageMap { get; }
+
+    /// <summary>
+    ///  Gets or sets exact instruction pins, which can own bytes across the PC seam.
+    /// </summary>
+    internal List<uint>? PinnedInstructions { get; set; }
 
     /// <summary>
     ///  Gets the owned bytes; callers must not mutate their backing storage.
@@ -103,11 +118,10 @@ public sealed class AnalysisProject
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   When true, the NMI, RESET and IRQ vectors at <c>$FFFA</c>-<c>$FFFF</c> that lie inside the image become
-    ///   data and their targets become entry points. A <c>JMP (abs)</c> whose pointer lies inside the image
-    ///   is followed the same way, including the NMOS page-wrap when the pointer ends a page.
-    ///   Bank-qualified pointers and pointers on sets whose PC wraps more narrowly than the address bus are
-    ///   not dereferenced; fixed entry points need no pointer read.
+    ///   When true, declared CPU vectors and statically located indirect jump pointers become data and their
+    ///   targets become entry points, provided every byte is in the image and none is reserved as code.
+    ///   Banked pointer bytes are fetched in the pointer's bank. An NMOS <c>JMP (abs)</c> instead wraps its
+    ///   fetch within a page. Fixed entry points need no pointer read.
     ///  </para>
     /// </remarks>
     public bool FollowVectors { get; set; } = true;
@@ -136,7 +150,8 @@ public sealed class AnalysisProject
     public IList<uint> EntryPoints { get; } = [];
 
     /// <summary>
-    ///  Gets explicit code/data ranges. Explicit code is decoded linearly within its range.
+    ///  Gets explicit code/data ranges. Each pin describes linear CPU addresses, and explicit code is
+    ///  decoded linearly within its range before tracing inferred code.
     /// </summary>
     public IList<AnalysisRegion> Regions { get; } = [];
 

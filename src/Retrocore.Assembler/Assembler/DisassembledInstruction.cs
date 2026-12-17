@@ -336,6 +336,52 @@ public readonly struct DisassembledInstruction
 
     private static uint ProgramCounterMask(InstructionSet set) => uint.MaxValue >> (32 - set.PcWrapBits);
 
+    /// <summary>
+    ///  Gets the leading memory base or pointer cell, even when the effective address is indexed.
+    /// </summary>
+    /// <returns>The address if known, or null if the field is not an address or needs CPU state.</returns>
+    internal uint? MemoryOperandAddress()
+    {
+        OperandForm form = Form;
+        if (!form.HasAddressOperand || form.IsRegisterRelative) { return null; }
+        bool pointer = form.Role == OperandRole.Pointer;
+        if (!pointer && form.Role != OperandRole.Memory && Flow != DisassemblyFlow.IndirectJump) { return null; }
+
+        IsaBankSource bank = pointer ? form.PointerBank : form.AddressBank;
+        InstructionSet set = InstructionSet;
+        if (form.IsBankQualified
+            && (set.PcWrapBits == set.AddressBits
+                ? form.RelativeField != 0 || bank != IsaBankSource.Program
+                : bank == IsaBankSource.None))
+        {
+            return null;
+        }
+
+        return BankedFieldAddress(0, bank);
+    }
+
+    /// <summary>
+    ///  Applies a declared bank source to a plain address-bearing operand field.
+    /// </summary>
+    /// <param name="index">The operand field.</param>
+    /// <param name="bank">The declared bank source.</param>
+    /// <returns>The static address, if known.</returns>
+    internal uint? BankedFieldAddress(int index, IsaBankSource bank)
+    {
+        InstructionSet set = InstructionSet;
+        uint value = Field(index);
+        OperandFieldKind field = Form.Field(index);
+        return bank switch
+        {
+            IsaBankSource.None => value & set.AddressMask,
+            IsaBankSource.Zero => value & ProgramCounterMask(set),
+            IsaBankSource.Program => InProgramBank(set, value),
+            IsaBankSource.Encoded when field is not (OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
+                && OperandForm.FieldSize(field) * InstructionEncoding.BitsPerByte >= set.AddressBits => value & set.AddressMask,
+            _ => null
+        };
+    }
+
     // An ext field's bits of the opcode word.
     private uint OpcodeBits(InstructionSet set, int index) =>
         (uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set));

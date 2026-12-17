@@ -1303,11 +1303,11 @@ internal static partial class AssemblyCompiler
     /// <param name="form">The operand form.</param>
     /// <returns>Whether native syntax can encode the form.</returns>
     internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form) =>
-        SupportsNativeForm(codes, form, assembling: false);
+        SupportsNativeForm(codes, form, assembling: IsBanked(codes));
 
     private static bool SupportsNativeForm(InstructionSet codes, OperandForm form, bool assembling)
     {
-        // Export keeps the conservative fallback until it can preserve banks and operand widths.
+        // Flat export retains its conservative field support; banked export verifies the emitted bytes.
         if ((form.IsBankQualified && !(assembling && IsBanked(codes))) || (form.ReverseFields && !assembling))
         {
             return false;

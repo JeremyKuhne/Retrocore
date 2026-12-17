@@ -48,6 +48,7 @@ internal sealed class AnalysisEngine
 
     private readonly AnalysisProject _project;
     private readonly InstructionSet _set;
+    private readonly AnalysisImageMap _map;
     private readonly CancellationToken _cancellationToken;
     private readonly int _length;
     private readonly int[] _owners;
@@ -59,6 +60,7 @@ internal sealed class AnalysisEngine
     private DisassemblyReference[] _references;
     private int _referenceCount;
     private readonly List<DisassemblyDiagnostic> _diagnostics = [];
+    private List<(int Start, int Size)>? _instructionPins;
 
     /// <summary>
     ///  Creates independent analysis state.
@@ -69,6 +71,7 @@ internal sealed class AnalysisEngine
     {
         _project = project;
         _set = project.InstructionSet;
+        _map = project.ImageMap;
         _cancellationToken = cancellationToken;
         _length = project.Image.Length;
         _pins = new AnalysisRegionKind[_length];
@@ -91,35 +94,31 @@ internal sealed class AnalysisEngine
         {
             if (Validate())
             {
+                foreach (AnalysisRegion region in _project.Regions)
+                {
+                    // A caller's code range remains code even after an otherwise terminal instruction.
+                    if (region.Kind == AnalysisRegionKind.Code)
+                    {
+                        _map.TryOffset(region.Address, out int start);
+                        Trace(start, start + region.Length, linear: true, pinned: true);
+                    }
+                }
+
+                if (_instructionPins is { } pins)
+                {
+                    foreach ((int start, int size) in pins)
+                    {
+                        Trace(start, start + size, linear: _project.Mode == DisassemblyMode.Linear, pinned: true, oneInstruction: true);
+                    }
+                }
+
                 if (_project.Mode == DisassemblyMode.Linear)
                 {
                     Trace(start: 0, _length, linear: true);
                 }
                 else
                 {
-                    foreach (AnalysisRegion region in _project.Regions)
-                    {
-                        // A caller's code range remains code even after an otherwise terminal instruction.
-                        if (region.Kind == AnalysisRegionKind.Code)
-                        {
-                            int start = (int)(region.Address - _project.Origin);
-                            Trace(start, start + region.Length, linear: true);
-                        }
-                    }
-
-                    // Caller code regions win over vectors, so vectors are pinned only after those traces claim bytes.
-                    // The CPU's vectors, such as the 6502's NMI, RESET and IRQ, and its fixed entry points, such
-                    // as the Z80's restarts.
-                    if (_project.FollowVectors && _project.CpuVectors)
-                    {
-                        if (_set.PcWrapBits == _set.AddressBits)
-                        {
-                            foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
-                        }
-
-                        foreach (uint entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
-                    }
-
+                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
                     foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
                     while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
                 }
@@ -195,22 +194,21 @@ internal sealed class AnalysisEngine
     {
         DisassembledInstruction[] instructions = new DisassembledInstruction[_instructionCount];
         int written = 0;
-        int offset = 0;
-        // A pool rental may be larger than the image; only initialized image offsets are meaningful.
-        while (offset < _length)
-        {
-            if (_owners[offset] != offset)
-            {
-                offset++;
-                continue;
-            }
-
-            DisassembledInstruction instruction = _decoded[offset];
-            instructions[written++] = instruction;
-            offset += instruction.Size;
-        }
-
+        // After a PC wrap the second storage span has the lower CPU addresses.
+        Collect(_map.FirstSpanLength, _length);
+        Collect(0, _map.FirstSpanLength);
         return instructions;
+
+        void Collect(int start, int end)
+        {
+            for (int offset = start; offset < end; offset++)
+            {
+                if (_owners[offset] != offset) { continue; }
+                DisassembledInstruction instruction = _decoded[offset];
+                instructions[written++] = instruction;
+                offset += instruction.Size - 1;
+            }
+        }
     }
 
     /// <summary>
@@ -225,14 +223,6 @@ internal sealed class AnalysisEngine
     /// </remarks>
     private bool Validate()
     {
-        int pcBits = _set.PcWrapBits;
-        uint last = _project.Origin + (uint)(_length - 1);
-        if (pcBits < _set.AddressBits && (last >> pcBits) != (_project.Origin >> pcBits))
-        {
-            Error("RCDIS011", _project.Origin, "The analysis image must fit within one program bank.");
-            return false;
-        }
-
         if (!Enum.IsDefined(_project.Mode))
         {
             Error("RCDIS001", _project.Origin, "The analysis mode is invalid.");
@@ -253,7 +243,7 @@ internal sealed class AnalysisEngine
 
         foreach (KeyValuePair<uint, string> pair in _project.Comments)
         {
-            if (!Contains(pair.Key) || pair.Value is null)
+            if (!_map.TryOffset(pair.Key, out _) || pair.Value is null)
             {
                 Error("RCDIS003", pair.Key, "Comments need an image address and non-null text.");
             }
@@ -270,24 +260,29 @@ internal sealed class AnalysisEngine
                 continue;
             }
 
-            long start = (long)region.Address - _project.Origin;
-            if (start < 0 || region.Length > _pins.Length - start)
+            if (!_map.TryRange(region.Address, region.Length, out int start))
             {
                 Error("RCDIS004", region.Address, "A pinned region must fit inside the image.");
                 continue;
             }
 
-            occupied ??= new(_pins.Length);
-            for (int offset = (int)start; offset < start + region.Length; offset++)
+            Reserve(region.Address, start, region.Length, region.Kind);
+        }
+
+        if (_project.PinnedInstructions is { } pins)
+        {
+            foreach (uint address in pins)
             {
-                if (occupied[offset])
+                _cancellationToken.ThrowIfCancellationRequested();
+                if (!_map.TryOffset(address, out int start)
+                    || !_map.TryDecode(_project.Image.Span, start, _length, circular: true, _set, out DisassembledInstruction instruction, out _))
                 {
-                    Error("RCDIS004", region.Address, "Pinned regions cannot overlap.");
-                    break;
+                    Error("RCDIS004", address, "A complete, decodable pinned instruction must fit inside the image.");
+                    continue;
                 }
 
-                occupied[offset] = true;
-                _pins[offset] = region.Kind;
+                Reserve(address, start, instruction.Size, AnalysisRegionKind.Code);
+                (_instructionPins ??= []).Add((start, instruction.Size));
             }
         }
 
@@ -307,7 +302,7 @@ internal sealed class AnalysisEngine
         {
             foreach (uint entry in _project.EntryPoints)
             {
-                if (!Contains(entry) || _pins[entry - _project.Origin] == AnalysisRegionKind.Data)
+                if (!_map.TryOffset(entry, out int offset) || _pins[offset] == AnalysisRegionKind.Data)
                 {
                     Error("RCDIS005", entry, "An entry point must be inside the image and outside pinned data.");
                 }
@@ -315,27 +310,48 @@ internal sealed class AnalysisEngine
         }
 
         return !_diagnostics.Any(diagnostic => diagnostic.IsError);
+
+        void Reserve(uint address, int start, int count, AnalysisRegionKind kind)
+        {
+            occupied ??= new(_length);
+            for (int index = start; index < start + count; index++)
+            {
+                int offset = _map.StorageOffset(index);
+                if (occupied[offset])
+                {
+                    Error("RCDIS004", address, "Pinned regions cannot overlap.");
+                    return;
+                }
+
+                occupied[offset] = true;
+                _pins[offset] = kind;
+            }
+        }
     }
 
     /// <summary>
     ///  Discovers instructions in a bounded range, optionally stopping when sequential control flow ends.
     /// </summary>
     /// <param name="start">The first image-relative offset.</param>
-    /// <param name="end">The exclusive image-relative limit.</param>
+    /// <param name="end">The exclusive cursor limit, including pinned bytes past the storage seam.</param>
     /// <param name="linear">Whether to continue past terminators for linear mode or an explicit code pin.</param>
+    /// <param name="pinned">Whether this trace owns the caller's code reservation.</param>
+    /// <param name="oneInstruction">Whether to queue the continuation of an exact instruction pin.</param>
     /// <remarks>
     ///  <para>
     ///   Branch and call targets are queued rather than recursively entered. Sequential tracing keeps the
     ///   caller's return path, while jumps, returns and reset-only halts end an inferred block.
     ///  </para>
     /// </remarks>
-    private void Trace(int start, int end, bool linear)
+    private void Trace(int start, int end, bool linear, bool pinned = false, bool oneInstruction = false)
     {
-        int offset = start;
-        while (offset < end)
+        bool circular = _map.IsCompleteBank && (!linear || end > _length);
+        int cursor = start;
+        while (cursor < end)
         {
             _cancellationToken.ThrowIfCancellationRequested();
-            if (_pins[offset] == AnalysisRegionKind.Data || _owners[offset] != UnownedOffset)
+            int offset = _map.StorageOffset(cursor);
+            if (BlocksCode(offset, pinned))
             {
                 // Inferred flow cannot reinterpret owned bytes; a linear scan can skip them and resume later.
                 if (!linear)
@@ -348,15 +364,15 @@ internal sealed class AnalysisEngine
                     return;
                 }
 
-                offset++;
+                cursor++;
                 continue;
             }
 
-            uint address = _project.Origin + (uint)offset;
-            ReadOnlySpan<byte> bytes = _project.Image.Span[offset..end];
-            if (!Disassembler.TryDecode(bytes, address, _set, out DisassembledInstruction instruction))
+            int maximum = !linear && !pinned && circular ? _length : end - cursor;
+            if (!_map.TryDecode(_project.Image.Span, offset, maximum, circular, _set, out DisassembledInstruction instruction, out bool needsMode))
             {
-                _diagnostics.Add(Disassembler.NeedsDecodeMode(bytes, _set)
+                uint address = _map.AddressAtOffset(offset);
+                _diagnostics.Add(needsMode
                     ? new("RCDIS012", address, "An instruction needs CPU mode information and was preserved as data.")
                     : new("RCDIS006", address, "A truncated instruction was preserved as data."));
 
@@ -366,7 +382,7 @@ internal sealed class AnalysisEngine
             bool conflict = false;
             for (int index = offset; index < offset + instruction.Size; index++)
             {
-                if (_pins[index] == AnalysisRegionKind.Data || _owners[index] != UnownedOffset)
+                if (BlocksCode(_map.StorageOffset(index), pinned))
                 {
                     conflict = true;
                     break;
@@ -375,14 +391,16 @@ internal sealed class AnalysisEngine
 
             if (conflict)
             {
-                Conflict(offset, "An instruction overlaps pinned data or an existing instruction.");
+                Conflict(offset, "An instruction overlaps pinned bytes or an existing instruction.");
                 if (!linear) { return; }
-                offset++;
+                cursor++;
                 continue;
             }
 
             // Claim every encoding byte so later targets into operands are visible as conflicts.
-            Array.Fill(_owners, offset, offset, instruction.Size);
+            int tail = Math.Min(instruction.Size, _length - offset);
+            Array.Fill(_owners, offset, offset, tail);
+            if (tail < instruction.Size) { Array.Fill(_owners, offset, 0, instruction.Size - tail); }
             _decoded[offset] = instruction;
             _instructionCount++;
             AddReferences(in instruction);
@@ -399,21 +417,25 @@ internal sealed class AnalysisEngine
                 FollowIndirectJump(in instruction);
             }
 
-            offset += instruction.Size;
+            cursor += instruction.Size;
 
             if (instruction.Flow == DisassemblyFlow.Call
                 && instruction.DirectTarget is { } callee
                 && _project.Calls.TryGetValue(callee, out AnalysisCall? call))
             {
+                // A code pin bounds the call's instruction bytes, not its inline operands.
+                int next = _map.StorageOffset(cursor);
                 if (instruction.Encoding.IsConditional)
                 {
                     // A conditional call, such as the 8080's CNZ or the Z80's CALL NZ, continues at the next
                     // instruction when it is not taken. When it is taken, a subroutine that reads inline bytes returns
                     // past them, so that path is traced as well; the bytes are not pinned as data, since the other
                     // path may run them.
-                    if (call.Kind != AnalysisCallKind.NoReturn && InlineLength(call, offset) is > 0 and var skip)
+                    if (_project.Mode == DisassemblyMode.Flow
+                        && call.Kind != AnalysisCallKind.NoReturn
+                        && InlineLength(call, next) is > 0 and var skip)
                     {
-                        Enqueue((_project.Origin + (uint)(offset + skip)) & _set.AddressMask, entryPoint: false);
+                        Enqueue(_map.AddressAtOffset(next + skip) & _set.AddressMask, entryPoint: false);
                     }
                 }
                 else if (call.Kind == AnalysisCallKind.NoReturn)
@@ -424,14 +446,16 @@ internal sealed class AnalysisEngine
                 }
                 else
                 {
-                    int inline = InlineLength(call, offset);
-                    if (inline < 0 || !PinData(offset, inline))
+                    int inline = InlineLength(call, next);
+                    if (inline < 0 || !PinData(next, inline))
                     {
-                        Conflict(offset, "Inline subroutine arguments run past the image or overlap an instruction.");
-                        return;
+                        Conflict(next, "Inline subroutine arguments run past the image or overlap pinned code or an instruction.");
+                        if (!linear || !pinned) { return; }
                     }
-
-                    offset += inline;
+                    else
+                    {
+                        cursor += inline;
+                    }
                 }
             }
 
@@ -442,12 +466,23 @@ internal sealed class AnalysisEngine
                 && !HasSignatureField(instruction.Form))
             {
                 // Native BRK encodes one byte, but an interrupt return resumes after the signature byte too.
-                offset++;
+                cursor++;
             }
 
             if (!linear && !FallsThrough(instruction.Flow)) { return; }
+            if (oneInstruction)
+            {
+                if (!linear) { Enqueue(_map.AddressAtOffset(cursor), entryPoint: false); }
+                return;
+            }
+
+            if (!linear && circular) { cursor = _map.StorageOffset(cursor); }
         }
     }
+
+    private bool BlocksCode(int offset, bool pinned) => _owners[offset] != UnownedOffset
+        || _pins[offset] == AnalysisRegionKind.Data
+        || (!pinned && _pins[offset] == AnalysisRegionKind.Code);
 
     /// <summary>
     ///  Gets whether a form decodes a signature byte as its own operand, so the instruction's size already covers it.
@@ -469,11 +504,22 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="call">The subroutine hint.</param>
     /// <param name="offset">The image offset immediately after the JSR.</param>
-    /// <returns>The byte count, or -1 when a zero-terminated string has no terminator inside the image.</returns>
+    /// <returns>The byte count, or -1 when not all argument bytes lie inside the image.</returns>
     private int InlineLength(AnalysisCall call, int offset)
     {
-        if (call.Kind == AnalysisCallKind.InlineBytes) { return call.InlineLength; }
+        if (call.Kind == AnalysisCallKind.InlineBytes)
+        {
+            int available = _map.IsCompleteBank ? _length : _length - offset;
+            return call.InlineLength <= available ? call.InlineLength : -1;
+        }
+
         int terminator = offset < _length ? _project.Image.Span[offset..].IndexOf((byte)0) : -1;
+        if (terminator < 0 && _map.IsCompleteBank)
+        {
+            int head = _project.Image.Span[..offset].IndexOf((byte)0);
+            if (head >= 0) { terminator = _length - offset + head; }
+        }
+
         return terminator < 0 ? -1 : terminator + 1;
     }
 
@@ -482,16 +528,18 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="offset">The first image offset.</param>
     /// <param name="length">The byte count.</param>
-    /// <returns>False, pinning nothing, when the range leaves the image or overlaps an instruction.</returns>
+    /// <returns>False, pinning nothing, when any byte overlaps decoded or reserved code.</returns>
     private bool PinData(int offset, int length)
     {
-        if (length > _length - offset) { return false; }
         for (int index = offset; index < offset + length; index++)
         {
-            if (_owners[index] != UnownedOffset) { return false; }
+            int slot = _map.StorageOffset(index);
+            if (_owners[slot] != UnownedOffset || _pins[slot] == AnalysisRegionKind.Code) { return false; }
         }
 
-        Array.Fill(_pins, AnalysisRegionKind.Data, offset, length);
+        int tail = Math.Min(length, _length - offset);
+        Array.Fill(_pins, AnalysisRegionKind.Data, offset, tail);
+        if (tail < length) { Array.Fill(_pins, AnalysisRegionKind.Data, 0, length - tail); }
         return true;
     }
 
@@ -506,6 +554,32 @@ internal sealed class AnalysisEngine
                 && (form.HasAddressOperand || instruction.GetExtensionReference(0) != ExtensionReference.None);
     }
 
+    private int VectorPointerSize => _map.BankSize != 0
+        ? (_set.PcWrapBits + 7) / 8
+        : _set.AddressBits > 16 ? WidePointerSize : sizeof(ushort);
+
+    private uint VectorTargetMask => _map.BankSize != 0 ? (uint)(_map.BankSize - 1) : _set.AddressMask;
+
+    private void FollowCpuVectors()
+    {
+        IsaDescription description = _set.Description;
+        foreach (uint vector in description.Vectors)
+        {
+            FollowPointer(vector, VectorPointerSize, VectorTargetMask);
+        }
+
+        if (description.EmulationVectors.Count != 0 || description.NativeVectors.Count != 0)
+        {
+            HashSet<uint> seen = [.. description.Vectors];
+            foreach (uint vector in description.EmulationVectors.Values.Concat(description.NativeVectors.Values))
+            {
+                if (seen.Add(vector)) { FollowPointer(vector, VectorPointerSize, VectorTargetMask); }
+            }
+        }
+
+        foreach (uint entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
+    }
+
     /// <summary>
     ///  Follows the pointer of an indirect jump, such as <c>JMP (abs)</c> or <c>JMP [abs]</c>, whose bytes lie
     ///  inside the image.
@@ -513,45 +587,70 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
-        if (_set.PcWrapBits < _set.AddressBits || instruction.Form.IsBankQualified)
+        OperandForm form = instruction.Form;
+        uint? pointerAddress = form.HasPostbyte || instruction.GetExtensionReference(0) != ExtensionReference.None
+            ? instruction.Operand & _set.AddressMask
+            : instruction.MemoryOperandAddress();
+
+        if (pointerAddress is not uint pointer) { return; }
+        int size = VectorPointerSize;
+        uint targetMask = VectorTargetMask;
+        uint targetBank = 0;
+        if (_map.BankSize != 0)
         {
-            // The flat pointer reader cannot determine the banked pointer's fetch layout or target.
+            if (form.PointerBank == IsaBankSource.None) { return; }
+            switch (form.AddressBank)
+            {
+                case IsaBankSource.Program:
+                    targetBank = instruction.Address & ~targetMask;
+                    break;
+                case IsaBankSource.Zero:
+                    break;
+                case IsaBankSource.Pointer:
+                    size = (_set.AddressBits + 7) / 8;
+                    targetMask = _set.AddressMask;
+                    break;
+                default:
+                    return;
+            }
+        }
+        else if (form.IsBankQualified)
+        {
+            // A qualified form on a flat set does not establish a banked pointer layout.
             return;
         }
 
-        uint pointer = instruction.Operand & _set.AddressMask;
         if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
         {
             // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.
             uint high = pointer & ~(uint)byte.MaxValue;
             string message = $"{instruction} reads its high byte from ${high:X4} on NMOS processors.";
             _diagnostics.Add(new("RCDIS008", instruction.Address, message));
-            FollowVector(pointer, [pointer, high]);
+            FollowVector(pointer, [pointer, high], targetMask, targetBank);
             return;
         }
 
-        FollowPointer(pointer, pointer);
+        FollowPointer(pointer, size, targetMask, targetBank);
     }
 
     /// <summary>
-    ///  Follows a flat pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
-    ///  long word, masked to its address width, for a wider one, such as a 68000 vector. Its bytes wrap at the top of
-    ///  the address space, as the CPU reads them.
+    ///  Follows a pointer in the CPU's byte order, wrapping fetches in the pointer's bank or in the flat bus.
     /// </summary>
-    /// <param name="source">The address recorded as the reference source.</param>
     /// <param name="pointer">The address of the pointer's first byte.</param>
-    private void FollowPointer(uint source, uint pointer)
+    /// <param name="size">The byte count of the stored target.</param>
+    /// <param name="targetMask">The bits of the target the pointer supplies.</param>
+    /// <param name="targetBank">The bank for a stored bank-local target.</param>
+    private void FollowPointer(uint pointer, int size, uint targetMask, uint targetBank = 0)
     {
-        int size = _set.AddressBits > 16 ? WidePointerSize : sizeof(ushort);
         Span<uint> bytes = stackalloc uint[size];
         for (int index = 0; index < size; index++)
         {
             // Least significant first.
             int place = _set.Endianness == Endianness.Little ? index : size - 1 - index;
-            bytes[index] = (pointer + (uint)place) & _set.AddressMask;
+            bytes[index] = (uint)AssemblyAddressRange.Advance((int)pointer, place, _map.BankSize) & _set.AddressMask;
         }
 
-        FollowVector(source, bytes);
+        FollowVector(pointer, bytes, targetMask, targetBank);
     }
 
     /// <summary>
@@ -559,31 +658,34 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="source">The address recorded as the reference source.</param>
     /// <param name="bytes">The addresses of the target's bytes, least significant first.</param>
+    /// <param name="targetMask">The bits of the target the pointer supplies.</param>
+    /// <param name="targetBank">The bank for a bank-local target.</param>
     /// <remarks>
     ///  <para>
     ///   A pointer byte that is already part of an instruction or a caller's code region makes the pointer
     ///   ambiguous, so it is not followed. A target is masked to the CPU's address width.
     ///  </para>
     /// </remarks>
-    private void FollowVector(uint source, ReadOnlySpan<uint> bytes)
+    private void FollowVector(uint source, ReadOnlySpan<uint> bytes, uint targetMask, uint targetBank)
     {
-        foreach (uint address in bytes)
+        Span<int> offsets = stackalloc int[bytes.Length];
+        for (int index = 0; index < bytes.Length; index++)
         {
-            if (!Contains(address)) { return; }
-            uint offset = address - _project.Origin;
+            if (!_map.TryOffset(bytes[index], out int offset)) { return; }
             if (_owners[offset] != UnownedOffset || _pins[offset] == AnalysisRegionKind.Code) { return; }
+            offsets[index] = offset;
         }
 
         ReadOnlySpan<byte> image = _project.Image.Span;
         uint target = 0;
         for (int index = 0; index < bytes.Length; index++)
         {
-            uint offset = bytes[index] - _project.Origin;
+            int offset = offsets[index];
             _pins[offset] = AnalysisRegionKind.Data;
-            target |= (uint)image[(int)offset] << (index * InstructionEncoding.BitsPerByte);
+            target |= (uint)image[offset] << (index * InstructionEncoding.BitsPerByte);
         }
 
-        target &= _set.AddressMask;
+        target = targetBank | (target & targetMask);
         AddReference(source, target, DisassemblyReferenceKind.Vector);
         Enqueue(target, entryPoint: false);
     }
@@ -645,30 +747,18 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        if (!form.HasAddressOperand || form.IsRegisterRelative) { return; }
-        if (form.IsBankQualified)
-        {
-            IsaBankSource bank = form.Role switch
-            {
-                OperandRole.Pointer => form.PointerBank,
-                OperandRole.Memory => form.AddressBank,
-                _ => IsaBankSource.None
-            };
-
-            // The decoded PC-relative address only identifies a cell when it is accessed in the program bank.
-            if (form.RelativeField != 0 || bank != IsaBankSource.Program) { return; }
-        }
+        if (targetField == 0 || instruction.MemoryOperandAddress() is not uint address) { return; }
 
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
-            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
+            AddReference(instruction.Address, address, DisassemblyReferenceKind.IndirectJump);
         }
         else if (form.Role == OperandRole.Pointer)
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
-            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
+            AddReference(instruction.Address, address, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && targetField != 0)
+        else if (form.Role == OperandRole.Memory)
         {
             // A direct target is already recorded, but a separate leading memory operand still names a cell.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
@@ -678,7 +768,7 @@ internal sealed class AnalysisEngine
                 _ => DisassemblyReferenceKind.Read
             };
 
-            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, kind);
+            AddReference(instruction.Address, address, kind);
         }
     }
 
@@ -727,8 +817,7 @@ internal sealed class AnalysisEngine
     private void Enqueue(uint address, bool entryPoint)
     {
         // External targets remain references, but this image has no bytes with which to trace them.
-        if (!Contains(address)) { return; }
-        int offset = (int)(address - _project.Origin);
+        if (!_map.TryOffset(address, out int offset)) { return; }
         if (_queued[offset]) { return; }
         _queued[offset] = true;
         if (_pins[offset] == AnalysisRegionKind.Data)
@@ -739,13 +828,6 @@ internal sealed class AnalysisEngine
 
         _work.Push(offset);
     }
-
-    /// <summary>
-    ///  Tests an absolute address against the non-wrapping image interval.
-    /// </summary>
-    /// <param name="address">The candidate CPU address.</param>
-    /// <returns>Whether the image owns that address.</returns>
-    private bool Contains(uint address) => address >= _project.Origin && address - _project.Origin < (uint)_length;
 
     /// <summary>
     ///  Determines whether inferred tracing should continue at the next sequential instruction.
@@ -769,12 +851,12 @@ internal sealed class AnalysisEngine
     /// <param name="offset">The affected image-relative offset.</param>
     /// <param name="message">The reason the proposed decoding could not be accepted.</param>
     private void Conflict(int offset, string message) =>
-        _diagnostics.Add(new("RCDIS007", _project.Origin + (uint)offset, message));
+        _diagnostics.Add(new("RCDIS007", _map.AddressAtOffset(offset), message));
 
     /// <summary>
     ///  Coalesces equal adjacent classifications into a gap-free partition of the complete image.
     /// </summary>
-    /// <returns>Address-ordered regions, including unexplored bytes that must survive export.</returns>
+    /// <returns>Image-ordered regions, including unexplored bytes that must survive export.</returns>
     private AnalysisRegion[] Regions()
     {
         List<AnalysisRegion> regions = [];
@@ -783,8 +865,9 @@ internal sealed class AnalysisEngine
         {
             AnalysisRegionKind kind = Kind(start);
             int end = start + 1;
-            while (end < _length && Kind(end) == kind) { end++; }
-            regions.Add(new((int)_project.Origin + start, end - start, kind));
+            int limit = start < _map.FirstSpanLength ? _map.FirstSpanLength : _length;
+            while (end < limit && Kind(end) == kind) { end++; }
+            regions.Add(new((int)_map.AddressAtOffset(start), end - start, kind));
             start = end;
         }
 

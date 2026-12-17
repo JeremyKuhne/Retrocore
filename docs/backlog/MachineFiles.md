@@ -6,9 +6,10 @@ state, so VS Code and Retrocore Desktop open the same machines, and users can se
 **Status:** proposed 2026-11-14 and revised the same day after two reviews; the
 [decisions](#decisions-agreed-2026-11-14) were agreed on 2026-11-14. Reviewed against the code on 2026-12-10 and
 [revised](#revised-2026-12-10), after [saving media back to images](MediaPersistence.md) built its phases 1 to 5
-and Retrocore Desktop became the standalone emulator. No machine file, data folder or library is built yet;
-local data, roaming `settings.json`, and a machine in use recorded in local data are, as the media plan and Retrocore
-Desktop needed them ([what there is](#what-there-is)). The media plan's sixth phase is this plan's
+and Retrocore Desktop became the standalone emulator. [Phases](#phases) 1 to 6 are built (below); phase 7, ROM
+libraries, is not. The [`Unsaved\` mirror](#the-unsaved-mirror) built in phase 4 is to be removed, as decided on
+2026-12-16 ([the media plan](MediaPersistence.md#simplified-2026-12-16)); it is still on main. The media plan's sixth
+phase is this plan's
 [fourth](#phases). The review's [questions were decided](#decided-2026-12-11) on 2026-12-11: phase 1 now follows
 Retrocore Desktop's `Retrocore.Hosting` library, and AppleSharp was to be retired, which was done on
 2026-12-13. [Phases 1 and 2](#phases), the places and the machine file, were built on 2026-12-14: a launch,
@@ -113,6 +114,9 @@ Documents\Retrocore\
   machines are checked in with its code.
 
 ### The `Unsaved\` mirror
+
+To be removed: decided on 2026-12-16 ([the media plan](MediaPersistence.md#simplified-2026-12-16)), unsaved media is to
+live only in the recovery journal in local data. This section describes the mirror as built.
 
 What a machine changed and did not save is kept in its recovery journal in local data ([the media
 plan](MediaPersistence.md#the-recovery-journal)), as built: `Recovery\<id>\`, with `session.json`, numbered snapshots in

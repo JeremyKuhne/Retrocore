@@ -9,7 +9,8 @@ The first project built this way is an assembly-language interpreter for Scott A
 as its game. It builds for the Apple-1, the Apple II, the Apple III, the Commodore PET and the BBC Micro.
 
 **Status:** proposed 2026-11-16 and revised the same day after walking through its open questions. Revised again
-2026-11-25 against main, once the PET and BBC Micro had landed. Nothing here is built. The
+2026-11-25 against main, once the PET and BBC Micro had landed. [Phases](#phases) 1 to 5 are built, and phase 7
+in part; phases 6 and 8 to 10 are not started. The
 [decisions](#decisions-agreed-2026-11-16) were agreed on 2026-11-16, with [corrections](#revised-2026-11-25) on
 2026-11-25.
 

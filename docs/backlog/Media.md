@@ -1,8 +1,13 @@
 # Backlog: the media library and explorers
 
-Status: **not started**. Today [`Retrocore.Media`](../../src/Retrocore.Media) holds only what the machines need to
-run. This design turns it into a library for reading, writing and browsing retro media, with four ways to use
-it.
+Status: **in part.** Step 2 of the [order of work](#order-of-work), media slots that save, is built, as [saving media
+back to images](MediaPersistence.md) planned it. For the explorers, the shared codecs are built (2026-12-16, #716):
+lossless JV3 and DMK sector patchers, a ProDOS volume model that reads and writes files and directories, and the
+media-file contracts every explorer format shares. The command line's `list`, `extract` and `inject` over them, with
+D64, ATR, the LDOS family, DFS and DOS 3.3, are not on main yet; neither are the three-layer interfaces of step 1 or the
+CiderPress2 adapter. The table below is what there was when this plan was written.
+[`Retrocore.Media`](../../src/Retrocore.Media) then held only what the machines need to run. This design turns it into a
+library for reading, writing and browsing retro media, with four ways to use it.
 
 ## What exists
 

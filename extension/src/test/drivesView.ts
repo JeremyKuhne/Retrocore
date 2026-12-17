@@ -7,6 +7,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { Device } from "../drives";
+import { languageRequest } from "../languageClient";
 
 /** A History row as the Drives view draws it. */
 interface HistoryRow { id: string; label: string; description: string; contextValue: string; tooltip: string }
@@ -90,11 +92,29 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         assert.equal(read.mark, "", "the disk is the same as its image");
         assert.match(read.contextValue, /\bunlocked\b/);
         assert.match(read.contextValue, /\bsave\b/);
+        assert.match(read.contextValue, /\breplace\b/, "loaded media has a visible Replace action");
         assert.doesNotMatch(read.contextValue, /\bchanged/);
         assert.match(path.basename(read.icon ?? ""), /^floppy525-unlocked-idle-light-[0-9a-f]{8}\.svg$/);
         assert.ok(fs.existsSync(read.icon ?? ""), "the icon is written out");
         assert.match(read.tooltip, /The same as its image/);
-        assert.match(read.tooltip, /Unlocked: the machine can write it/);
+        assert.match(read.tooltip, /Guest write protection \(Unlocked: the machine can write it\)/);
+        assert.ok((await vscode.commands.getCommands(true)).includes("retrocore.device.replace"), "Replace is registered in the editor");
+        const device = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(candidate => candidate.id === "disk0");
+        assert.ok(device);
+        const data = process.env.RETROCORE_DATA_FOLDER;
+        assert.ok(data, "the editor test keeps its libraries apart");
+        const library = path.join(data, "Software");
+        fs.mkdirSync(library, { recursive: true });
+        const picker = path.join(library, "picker.dsk");
+        fs.copyFileSync(disk, picker);
+        const images = await languageRequest<{ images: { file: string }[] }>("retrocore/libraries/images", { formats: device.formats, machine: "coco" });
+        assert.ok(images.images.some(image => image.file === picker), "Replace has a library pick, so cancel closes the picker rather than a native dialog");
+        const replacing = vscode.commands.executeCommand("retrocore.device.replace", { device });
+        await new Promise(resolve => setTimeout(resolve, 200));
+        await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
+        await replacing;
+        assert.equal(path.basename((await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(candidate => candidate.id === "disk0")?.media?.label ?? ""), "work.dsk",
+            "cancelling Replace leaves the mounted image alone");
 
         // A version whose manifest cannot be read has a row of its own in the disk's History, with Delete alone in
         // its menu, and the delete request takes it away.
@@ -117,16 +137,19 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
         // Marked read-only: a read-only image.
         fs.chmodSync(disk, 0o444);
         const readOnly = await row("disk0", candidate => /read-only image/.test(candidate.description), "the read-only image");
-        assert.match(readOnly.tooltip, /Read-only file/);
+        assert.match(readOnly.tooltip, /Host image \(Read-only file/);
 
         // Locked from the menu: the badge closes.
         await vscode.commands.executeCommand("retrocore.machine.change", "device", { id: "disk0", action: "writeProtect", writeProtected: true });
         const locked = await row("disk0", candidate => /\blocked\b/.test(candidate.contextValue), "the locked disk");
         assert.match(path.basename(locked.icon ?? ""), /^floppy525-locked-/);
+        assert.match(locked.description, /write-protected.*read-only image/, "guest protection and host read-only state are both shown");
+        assert.match(locked.tooltip, /Guest write protection \(Locked: the machine cannot write it\)/);
+        assert.match(locked.tooltip, /Host image \(Read-only file/);
 
         const session = vscode.debug.activeDebugSession;
         if (session !== undefined) await vscode.debug.stopDebugging(session);
-        console.log("Isolated VS Code passed: the Drives view draws a disk's picture and lock badge, and marks its image changed on disk and read-only as the host's watcher sees them, and reverts to it; a damaged version of its disk has a row of its own and is deleted.");
+        console.log("Isolated VS Code passed: Replace is visible and cancellable; guest write protection and host image read-only state are distinct; image changes, revert and damaged history still work.");
     } finally {
         try { fs.chmodSync(disk, 0o644); } catch { /* Gone. */ }
         fs.rmSync(folder, { recursive: true, force: true });

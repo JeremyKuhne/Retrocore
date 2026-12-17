@@ -156,6 +156,9 @@ internal sealed partial class Trs80Model100DebugTarget
     public override (string Name, ushort Start, int Length) MemoryScope => ("System RAM", 0xF5F0, 256);
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The program is the one BASIC has open, a <c>.BA</c> file or BASIC's unsaved program; writing it moves the

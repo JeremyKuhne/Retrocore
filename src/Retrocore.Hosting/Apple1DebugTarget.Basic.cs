@@ -85,6 +85,9 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic => BasicActive ? BasicDialect.Apple1 : null;
 
     /// <inheritdoc/>

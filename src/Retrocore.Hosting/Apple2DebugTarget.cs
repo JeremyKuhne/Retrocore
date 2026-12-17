@@ -1207,6 +1207,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The BASIC in memory now: Integer BASIC when its syntax tables are at $EC00, from the II's ROM, a firmware

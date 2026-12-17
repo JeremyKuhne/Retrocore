@@ -43,6 +43,9 @@ internal sealed partial class BbcDebugTarget
     private (int Line, int Address)? _lastResult;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   BBC BASIC II, when a socket holds the ROM the SDK's source builds.

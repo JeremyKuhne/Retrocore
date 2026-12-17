@@ -277,6 +277,9 @@ internal sealed partial class Trs80Model3DebugTarget
     internal bool SdkRoms { get; init; }
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic => _machine.Configuration switch
     {
         { Variant: Trs80Model3Variant.Model4P } => null,

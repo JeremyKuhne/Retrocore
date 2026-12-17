@@ -49,6 +49,9 @@ internal sealed partial class Apple3DebugTarget
     private int _businessBank;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Business BASIC 1.23, while its interpreter is in memory where SOS loads it: at <c>$5200</c> in the bank

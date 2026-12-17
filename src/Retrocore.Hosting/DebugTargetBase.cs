@@ -46,6 +46,23 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   A target that <see cref="HostsBasic"/> lists its BASIC, read from the BASIC members it overrides here.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<ILanguageRuntime> Runtimes =>
+        HostsBasic ? _basicRuntimes ??= [new TargetBasicRuntime(this)] : [];
+
+    /// <summary>
+    ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
+    ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
+    /// </summary>
+    public virtual bool HostsBasic => false;
+
+    private ILanguageRuntime[]? _basicRuntimes;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   The machine's memory as this CPU reads it, under the name <c>cpu</c> that expressions use for it.
     ///  </para>
     /// </remarks>
@@ -197,81 +214,93 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public abstract int MaximumKey { get; }
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Reads a byte of BASIC's memory, as <see cref="IBasicRuntime.Memory"/> does: what the CPU reads, unless the
+    ///  machine says otherwise.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
     public virtual byte BasicPeek(ushort address) => Peek(address);
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Writes a byte of BASIC's memory, as <see cref="BasicPeek"/> reads it.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
     public virtual void BasicPoke(ushort address, byte value) => Poke(address, value);
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Gets the machine's BASIC, or null while it sees none in memory that the debugger knows, as the Apple III
+    ///  before SOS loads Business BASIC from its disk.
+    /// </summary>
     public virtual BasicDialect? Basic => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.HasSource"/>
     public virtual bool HasBasicSource => BasicRom is not null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.BootSeconds"/>
     public virtual double BasicBootSeconds => 10;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.PressesReturnForPrompt"/>
     public virtual bool PressesReturnForPrompt => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.Rom"/>
     public virtual BasicRom? BasicRom => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.PagedIn"/>
     public virtual bool BasicPagedIn => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.RomInMemory"/>
     public virtual bool BasicRomInMemory => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.InDirectMode"/>
     public virtual bool BasicInDirectMode =>
         Basic is not { } dialect || dialect.InDirectMode(new TargetBasicMemory(this));
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.AwayMessage"/>
     public virtual string? BasicAwayMessage => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.CurrentLine"/>
     public virtual int BasicCurrentLine => Basic is { } dialect
         ? Peek((ushort)dialect.Pointers.CurrentLine) | (Peek((ushort)(dialect.Pointers.CurrentLine + 1)) << 8)
         : 0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.StatementStart"/>
     public virtual (int Line, int Address)? BasicStatementStart(ushort pc) =>
         BasicRom is { } rom && pc == rom.Gone ? (BasicCurrentLine, BasicTextPointer + 1) : null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.Gosubs"/>
     public virtual IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.Calls"/>
     public virtual IReadOnlyList<(int Line, int TextPointer, string Kind)>? BasicCalls => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.TextPointer"/>
     public virtual int BasicTextPointer => 0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.Stack"/>
     public virtual int BasicStack => 0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.LiveStack"/>
     public virtual int BasicLiveStack => 0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.ForSize"/>
     public virtual int BasicForSize => 0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.GosubSize"/>
     public virtual int BasicGosubSize => 5;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.Error"/>
     public virtual (int Code, string Message, bool Handled) BasicError() => (0, "error", false);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.SetStatement"/>
     public virtual void SetBasicStatement(int line, int textPointer) =>
         throw new NotSupportedException("This machine has no BASIC.");
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.InRom"/>
     public virtual bool InRom(uint address) => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IBasicRuntime.EnterPrompt"/>
     public virtual void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <inheritdoc/>
@@ -326,10 +355,21 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public virtual ICharacterSet? CharacterSet => null;
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Reads memory through an Apple III extended address, as an indirect access through zero page with that X-byte
+    ///  would; a machine without extended addressing reads the address as mapped now.
+    /// </summary>
+    /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
+    /// <param name="address">The address.</param>
+    /// <returns>The value.</returns>
     public virtual byte PeekFar(byte xByte, uint address) => Peek(address);
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Writes memory through an Apple III extended address.
+    /// </summary>
+    /// <param name="xByte">The X-byte; without bit 7, the address as mapped now.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The value.</param>
     public virtual void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
 
     /// <inheritdoc/>

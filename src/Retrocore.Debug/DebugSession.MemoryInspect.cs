@@ -511,7 +511,7 @@ internal sealed partial class DebugSession
     // not decode.
     private IEnumerable<(string Label, int Length, bool ExponentFirst, int Digits)> FloatFormats()
     {
-        BasicDialect? basic = Target.Basic;
+        BasicDialect? basic = BasicRuntime?.Dialect;
         if (basic is null
             || ReferenceEquals(basic, BasicDialect.Integer)
             || ReferenceEquals(basic, BasicDialect.Apple1)

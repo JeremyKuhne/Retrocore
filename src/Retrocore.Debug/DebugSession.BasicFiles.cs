@@ -77,7 +77,7 @@ internal sealed partial class DebugSession
     private void LaunchBasic(string path, bool run)
     {
         string full = Path.GetFullPath(path);
-        if (!Target.HasBasicSource) { throw new InvalidOperationException(NoBasicSource); }
+        if (BasicRuntime?.HasSource != true) { throw new InvalidOperationException(NoBasicSource); }
         ReachPrompt();
         BasicDialect dialect = Basic;
         BasicFile file = Load(full);
@@ -97,7 +97,7 @@ internal sealed partial class DebugSession
             throw new ArgumentException($"{name} is {program.Dialect.DisplayName}, and the machine runs {dialect.DisplayName}.");
         }
 
-        program.Write(new TargetBasicMemory(Target));
+        program.Write(Interpreter.Memory);
         _basicLaunched = full;
         _basicLaunchedInSync = true;
         if (run)
@@ -111,14 +111,14 @@ internal sealed partial class DebugSession
     private void ReachPrompt()
     {
         ForgetBoundaries();
-        ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * Target.BasicBootSeconds);
+        ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * Interpreter.BootSeconds);
         ulong press = Target.MachineTicks + (ulong)Target.MachineHertz;
-        BasicRom? rom = Target.BasicRom;
+        BasicRom? rom = Interpreter.Rom;
         ulong look = Target.MachineTicks;
         while (Target.MachineTicks < end)
         {
             // Once a second until the prompt, as the ROM may not be reading the keyboard yet.
-            if (Target.PressesReturnForPrompt && Target.MachineTicks >= press)
+            if (Interpreter.PressesReturnForPrompt && Target.MachineTicks >= press)
             {
                 Target.Key('\r');
                 press += (ulong)Target.MachineHertz;
@@ -128,11 +128,11 @@ internal sealed partial class DebugSession
             // memory.
             if (rom is null && Target.IsInstructionBoundary && Target.MachineTicks >= look)
             {
-                rom = Target.BasicRom;
+                rom = Interpreter.Rom;
                 look += (ulong)(Target.MachineHertz / 10);
             }
 
-            if (rom is not null && Target.IsInstructionBoundary && Target.ProgramCounter == rom.Prompt && Target.BasicPagedIn)
+            if (rom is not null && Target.IsInstructionBoundary && Target.ProgramCounter == rom.Prompt && Interpreter.PagedIn)
             {
                 // The prompt's own code sets up the line BASIC waits on; a little more and BASIC is waiting.
                 ulong settle = Target.MachineTicks + (ulong)(Target.MachineHertz / 10);
@@ -144,13 +144,13 @@ internal sealed partial class DebugSession
         }
 
         throw new InvalidOperationException(
-            $"BASIC did not reach its prompt within {Target.BasicBootSeconds} seconds of the machine's time.");
+            $"BASIC did not reach its prompt within {Interpreter.BootSeconds} seconds of the machine's time.");
     }
 
     // Reads and analyzes a BASIC file, as it is on disk.
     private BasicFile Load(string path)
     {
-        BasicSource source = BasicSource.Analyze(File.ReadAllText(path), _target is null ? null : Target.Basic, path);
+        BasicSource source = BasicSource.Analyze(File.ReadAllText(path), _target is null ? null : BasicRuntime?.Dialect, path);
         BasicFile file = new(path, source);
         _basicFiles[path] = file;
         return file;
@@ -160,7 +160,7 @@ internal sealed partial class DebugSession
     // breakpoints, when it compiles to the bytes in memory.
     private BasicFile? InSyncFile()
     {
-        if (_target is null || Target.Basic is null) { return null; }
+        if (_target is null || BasicRuntime?.Dialect is null) { return null; }
         string version = BasicVersion();
         IEnumerable<BasicFile> files = _basicFiles.Values.OrderBy(file => Same(file.Path, _basicLaunched) ? 0 : 1);
         return files.FirstOrDefault(file => file.Source.Parse.Program is { } program && VersionOf(program) == version);
@@ -169,7 +169,7 @@ internal sealed partial class DebugSession
     // The version the program in memory would have were it this program, at BASIC's program pointer.
     private string VersionOf(BasicProgram program)
     {
-        int start = Basic.ProgramBounds(new TargetBasicMemory(Target)).Start;
+        int start = Basic.ProgramBounds(Interpreter.Memory).Start;
         byte[] image = Basic.MemoryImage(program, start);
         ulong hash = HashBasis;
         hash = (hash ^ (ulong)start) * HashPrime;

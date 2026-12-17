@@ -31,7 +31,7 @@ internal sealed class Trs80Level1Basic
     private const ushort StackTop = Level1Dialect.ProgramStart;
     private const int ForFrameSize = 10;
 
-    private readonly IDebugTarget _target;
+    private readonly DebugTargetBase _target;
     private readonly Func<Z80Registers> _registers;
     private readonly Action<Z80Registers> _setRegisters;
     private readonly Action _resetCalls;
@@ -40,7 +40,7 @@ internal sealed class Trs80Level1Basic
     private readonly ushort _readStored;
 
     private Trs80Level1Basic(
-        IDebugTarget target,
+        DebugTargetBase target,
         Func<Z80Registers> registers,
         Action<Z80Registers> setRegisters,
         Action resetCalls,
@@ -75,7 +75,7 @@ internal sealed class Trs80Level1Basic
     /// <returns>The BASIC, or null when the symbols lack a routine.</returns>
     internal static Trs80Level1Basic? From(
         IReadOnlyDictionary<string, long> symbols,
-        IDebugTarget target,
+        DebugTargetBase target,
         Func<Z80Registers> registers,
         Action<Z80Registers> setRegisters,
         Action resetCalls)

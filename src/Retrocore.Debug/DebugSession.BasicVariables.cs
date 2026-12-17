@@ -34,9 +34,9 @@ internal sealed partial class DebugSession
     private readonly List<(BreakpointState State, string Expression)> _basicWatches = [];
     private readonly Dictionary<BreakpointState, string> _basicWatchValues = [];
 
-    private BasicVariables BasicVariablesNow => new(Basic, new TargetBasicMemory(Target));
+    private BasicVariables BasicVariablesNow => new(Basic, Interpreter.Memory);
 
-    private BasicEvaluator Evaluator => new(Basic, new TargetBasicMemory(Target), DefinedFunction);
+    private BasicEvaluator Evaluator => new(Basic, Interpreter.Memory, DefinedFunction);
 
     // A BASIC frame's scopes: the same for every frame, since BASIC's variables are global.
     private JsonObject BasicScopes()
@@ -197,7 +197,7 @@ internal sealed partial class DebugSession
         IReadOnlyList<BasicVariable> simple = variables.Simple();
         BasicEvaluator evaluator = Evaluator;
         List<JsonNode?> list = [];
-        foreach (BasicLoop loop in variables.Loops(BasicStackTop, Target.BasicForSize, Target.BasicGosubSize))
+        foreach (BasicLoop loop in variables.Loops(BasicStackTop, Interpreter.ForSize, Interpreter.GosubSize))
         {
             BasicVariable? variable = simple.FirstOrDefault(found => found.ValueAddress == loop.VariableAddress);
             string name = variable?.Name ?? $"${loop.VariableAddress:X4}";
@@ -326,7 +326,7 @@ internal sealed partial class DebugSession
     // up to the strings; its pointers reach banked memory, so each span gives its X-byte.
     private List<JsonNode?> BusinessProgramVariables(string line)
     {
-        TargetBasicMemory memory = new(Target);
+        IBasicMemory memory = Interpreter.Memory;
         BasicPointers pointers = Basic.Pointers;
         int Pointer(int address) => BusinessBasicDialect.Pointer(memory, address);
         string Span(int from, int to)
@@ -443,7 +443,7 @@ internal sealed partial class DebugSession
                 bool between = BasicDirect
                     || (ActiveBasic is not null
                         && Target.IsInstructionBoundary
-                        && Target.BasicStatementStart((ushort)Target.ProgramCounter) is not null);
+                        && Interpreter.StatementStart((ushort)Target.ProgramCounter) is not null);
 
                 if (!between) { throw new InvalidOperationException(NewVariableBetween); }
                 variable = variables.Create(name);
@@ -495,7 +495,7 @@ internal sealed partial class DebugSession
 
     private string WatchValue(string expression)
     {
-        if (_target is null || Target.Basic is null) { return ""; }
+        if (_target is null || BasicRuntime?.Dialect is null) { return ""; }
         try
         {
             return Evaluator.Format(Evaluator.Evaluate(expression));
@@ -633,9 +633,9 @@ internal sealed partial class DebugSession
     {
         get
         {
-            if (Target.Basic == BasicDialect.BusinessBasic) { return BusinessAssignable(); }
-            if (Target.Basic is BbcBasicDialect) { return BbcAssignable(); }
-            return Target.Basic == BasicDialect.Mbasic ? MbasicAssignable() : MicrosoftAssignable();
+            if (BasicRuntime?.Dialect == BasicDialect.BusinessBasic) { return BusinessAssignable(); }
+            if (BasicRuntime?.Dialect is BbcBasicDialect) { return BbcAssignable(); }
+            return BasicRuntime?.Dialect == BasicDialect.Mbasic ? MbasicAssignable() : MicrosoftAssignable();
         }
     }
 }

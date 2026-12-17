@@ -119,14 +119,16 @@ code.
    Ethernet. The 1K ROM and 3K RAM configurations, the Diablo 44 and the Trident are options, though the 1K ROM is the
    default until ROM1 has its source (decision 5); the Alto I is a later variant.
 2. **A new processor project for the microcoded engine.** `Retrocore.Cpu.Alto`: the microinstruction format (the
-   fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, and, to come, as data in
-   `AltoMicrocodeIsa.txt` for the disassembler and assembler), the engine (tasks, wakeups, R and S registers, the ALU
-   and shifter, the constant ROM, the control store's banks, the memory reference's timing; the XM's bank registers
-   are the machine's memory, which the engine tells the task and whether a reference is extended) and its debug view
-   (the running task, each task's micro PC, T, L, M, the R and S registers, MAR and MD). The clock is one
-   microinstruction; nothing finer is visible to software. A device is the hardware half of its task: it raises and
-   drops the wakeup, and answers its task's F1, F2 and BS values, through an interface the engine calls
-   (`IAltoEngineHost`), so the machine assembles the engine from its devices rather than the engine knowing them.
+   fields and the F1, F2 and BS values per task, from appendix A; constants for the engine, which
+   `AltoMicrocodeDisassembler` and, to come, the microassembler share; `AltoMicrocodeIsa.txt` names the registers
+   for the debugger, as microinstructions are fields, not opcodes), the engine (tasks, wakeups, R and S registers,
+   the ALU and shifter, the constant ROM, the control store's banks, the memory reference's timing; the XM's bank
+   registers are the machine's memory, which the engine tells the task and whether a reference is extended) and its
+   debug view (the running task, each task's micro PC, T, L, M, the R and S registers and MAR; MD is memory's answer
+   to a read, not a register). The clock is one microinstruction; nothing finer is visible to software. A device is
+   the hardware half of its task: it raises and drops the wakeup, and answers its task's F1, F2 and BS values,
+   through an interface the engine calls (`IAltoEngineHost`), so the machine assembles the engine from its devices
+   rather than the engine knowing them.
 3. **Two levels in the debugger.** The engine is the target's processor, with microcode breakpoints, steps and a
    microcode disassembly. The emulator's instruction set is a second level, as Apple Pascal's p-code and the TI-99's
    GPL are: an ISA description, a disassembler and an assembler for the Alto's Nova instructions (section 3 and
@@ -338,5 +340,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   RAM-related task (all ones here), when a new `MAR<-` may start (cycle 6 here, from the store examples), which word a
   lone `<-MD` after cycle 5 returns (the first here: rule h's latch), whether DNS stores R without `RName<-` (no
   here), how the hardware makes DNS's carry (here CY applied to CARRY, complemented by the ALU's carry, which gives
-  every section 3.1 rule), and whether DNS ever clears SKIP (no here). Next:
-  the microcode disassembler and debug view, then the oracle runner and its suite.
+  every section 3.1 rule), and whether DNS ever clears SKIP (no here).
+- **Phase 1, the disassembler and debug view** (2026-12-17): `AltoMicrocodeDisassembler` writes microinstructions
+  in Mu's notation, by the manual's names per task (`L<- MD, TASK, :325`); not yet compared with ROM0, whose PROMs
+  phase 2 decodes. The engine's `ICpuDebugView` reads and sets `PC`, `BANK`, `TASK`, `NEXTTASK`, T, L, M, MAR, IR,
+  SKIP, CARRY and ALUC0, which `AltoMicrocodeIsa.txt` lists for a debug frame (a description with registers and no
+  encodings; a frame holds 24), and by name `R0`-`R37`, `S1`-`S37` and each task's `MPC0`-`MPC17` (octal numbers),
+  which the machine's debugger will show some other way. Next: the oracle runner and its suite.

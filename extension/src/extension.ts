@@ -47,7 +47,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     registerInactiveRanges(context, targets);
     registerLaunchBreakpoints(context);
     const basic = registerBasic(context);
-    const saved = registerSavedMachines(context);
+    const saved = registerSavedMachines(context, () => off.waitForChanges());
     const off = new OffMachine(context.workspaceState, saved);
     registerDevices(context, basic, saved, off, registerMachineFiles(context, off, saved));
     registerSerialTerminals(context);

@@ -20,6 +20,11 @@ namespace Retrocore.Isa;
 public abstract class ExtensionWordCodec
 {
     /// <summary>
+    ///  Gets the codec's required address width, or null if it takes the instruction family's width.
+    /// </summary>
+    public virtual int? RequiredAddressBits => null;
+
+    /// <summary>
     ///  Gets the number the codec knows a class by.
     /// </summary>
     /// <param name="name">The class name, as a bit-pattern line gives it.</param>

@@ -5,16 +5,14 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  Gives out mount generations for <see cref="IMediumSlot"/>: each one once in the process, by any drive, so a drive
-///  built again, as a card put back in, never repeats one an answer still names.
+///  Gives out mount generations for <see cref="IMediumSlot"/>: each one once in the process, by any drive or
+///  cartridge slot, so a device built again never repeats one an answer still names.
 /// </summary>
 public static class MountGenerations
 {
-    private static int s_last;
-
     /// <summary>
     ///  Gets a mount generation no mount in the process has had.
     /// </summary>
     /// <returns>The generation.</returns>
-    public static int Next() => Interlocked.Increment(ref s_last);
+    public static int Next() => Machines.Devices.DeviceMountGenerations.Next();
 }

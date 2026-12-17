@@ -48,7 +48,8 @@ test("a launch configuration becomes the setup Start Machine would make", () => 
         { machineId: "atari800", kind: "cartridge", path: "C:\\star.rom", options: {} });
     assert.deepEqual(setupFromConfiguration({ machine: "atari800", disks: ["C:\\dos.atr"], basicCartridge: "none" }),
         { machineId: "atari800", kind: "disk", path: "C:\\dos.atr", options: { basicCartridge: "none" } });
-    assert.equal(setupFromConfiguration({ machine: "coco", cartridge: "C:\\pack.ccc" })?.kind, "machine", "a ROM pack is not a cartridge launch");
+    assert.deepEqual(setupFromConfiguration({ machine: "coco", cartridge: "C:\\pack.ccc" }),
+        { machineId: "coco2", kind: "cartridge", path: "C:\\pack.ccc", options: {} }, "a ROM pack is a cartridge launch");
 });
 
 test("paths inside the workspace are kept as ${workspaceFolder} and come back as they were", () => {

@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "../machineMedia";
+import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "../machineMedia";
 
 const machine = path.resolve(path.sep, "Machines", "Work", "Work.machine.retrocore");
 
@@ -25,6 +25,27 @@ test("a launch's machine file is a full path, against its folder when it is rela
 test("a machine file's disks and tapes go in its Disks and Tapes folders", () => {
     assert.equal(mediaFolder(machine, "disk"), path.resolve(path.sep, "Machines", "Work", "Disks"));
     assert.equal(mediaFolder(machine, "tape"), path.resolve(path.sep, "Machines", "Work", "Tapes"));
+});
+
+test("a blank medium defaults to the workspace, its existing Disks or Tapes folder, or quick-start data", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "retrocore-profile-"));
+    try {
+        const workspace = path.join(root, "Workspace");
+        const data = path.join(root, "Data");
+        await mkdir(workspace);
+        assert.equal(await fallbackMediaFolder(workspace, data, false), workspace);
+
+        const workspaceDisks = path.join(workspace, "Disks");
+        await mkdir(workspaceDisks);
+        assert.equal(await fallbackMediaFolder(workspace, data, false), workspaceDisks);
+        assert.equal(await fallbackMediaFolder(workspace, data, false, "tape"), workspace, "a tape's folder is Tapes");
+        assert.equal(await fallbackMediaFolder(workspace, data, true), path.join(data, "Disks"));
+        assert.equal(await fallbackMediaFolder(workspace, data, true, "tape"), path.join(data, "Tapes"));
+        assert.equal(await fallbackMediaFolder(undefined, data, true), path.join(data, "Disks"));
+        assert.equal(await fallbackMediaFolder(undefined, undefined, false), undefined);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
 });
 
 test("Save As offers the medium's own name, in the folder given or beside its image", () => {

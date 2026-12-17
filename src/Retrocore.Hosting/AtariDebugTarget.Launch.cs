@@ -428,7 +428,7 @@ internal sealed partial class AtariDebugTarget
     }
 
     // A blank tape whose image is the path, written at once so that saving the recording replaces it, with RECORD and
-    // PLAY down.
+    // PLAY down; a blank image's new flag writes only where no file is.
     private static void RecordTape(Atari410 cassette, string path, JsonObject args)
     {
         string full = TapeMedia.Destination(path);

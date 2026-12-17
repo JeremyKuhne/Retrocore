@@ -72,6 +72,7 @@ public sealed class WozDisk : IImageLock
 
     /// <summary>
     ///  Loads validated 5.25-inch WOZ bitstream media; no file I/O or ROM lookup is performed.
+    ///  A single nonzero WOZ 2.1 FLUX field is inconsistent metadata; actual flux is unsupported.
     /// </summary>
     /// <param name="image">The complete WOZ file.</param>
     /// <param name="writable">Whether the caller explicitly permits writes.</param>
@@ -125,9 +126,20 @@ public sealed class WozDisk : IImageLock
             throw new InvalidDataException("Only single-sided 5.25-inch WOZ images are supported.");
         }
 
-        if (chunks.ContainsKey(0x58554C46) || (info[0] >= 3
-            && (BinaryPrimitives.ReadUInt16LittleEndian(info.AsSpan(46)) != 0
-                || BinaryPrimitives.ReadUInt16LittleEndian(info.AsSpan(48)) != 0)))
+        bool hasFlux = chunks.ContainsKey(0x58554C46);
+        if (info[0] >= 3)
+        {
+            ushort fluxBlock = BinaryPrimitives.ReadUInt16LittleEndian(info.AsSpan(46));
+            ushort largestFluxTrack = BinaryPrimitives.ReadUInt16LittleEndian(info.AsSpan(48));
+            if ((fluxBlock == 0) != (largestFluxTrack == 0))
+            {
+                throw new InvalidDataException("WOZ 2.1 FLUX metadata is inconsistent: both Flux Block and Largest Flux Track must be set.");
+            }
+
+            hasFlux |= fluxBlock != 0 && largestFluxTrack != 0;
+        }
+
+        if (hasFlux)
         {
             throw new NotSupportedException("WOZ 2.1 FLUX tracks are not bitstream tracks and are not supported.");
         }

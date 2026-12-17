@@ -27,7 +27,9 @@ internal static class TapeMedia
     /// <param name="path">The recording's file, as the request names it.</param>
     /// <param name="tape">The blank tape.</param>
     /// <param name="codec">The codec that writes it.</param>
-    /// <param name="args">The request, whose overwrite names exactly the revision it may replace.</param>
+    /// <param name="args">
+    ///  The request, whose overwrite names exactly the revision it may replace; <c>new</c> requires an absent file.
+    /// </param>
     /// <returns>The file's full path.</returns>
     /// <exception cref="ArgumentException">There is no path, its folder does not exist, or it is a folder.</exception>
     /// <exception cref="IOException">The file could not be written.</exception>
@@ -35,15 +37,30 @@ internal static class TapeMedia
     {
         string full = Destination(path);
         byte[] blank = codec.Encode(tape.Snapshot()).Bytes;
-        ImageWrite written = ImageWriter.Write(full, blank, expected: null, Authorized(args), args?.Bool("makeWritable") == true, exactOverwrite: true);
-        if (written.Outcome != "written")
+        if (args?.Bool("new") == true)
         {
-            throw new TapeDestinationException(full, written);
+            Write(full, blank, isNew: true);
+        }
+        else
+        {
+            ImageWrite written = ImageWriter.Write(full, blank, expected: null, Authorized(args), args?.Bool("makeWritable") == true, exactOverwrite: true);
+            if (written.Outcome != "written") { throw new TapeDestinationException(full, written); }
         }
 
         MediaActions.Register(tape, full, codec, blank);
         return full;
     }
+
+    /// <summary>
+    ///  Writes a recording blank, optionally only where no file is.
+    /// </summary>
+    /// <param name="path">The recording's file.</param>
+    /// <param name="tape">The blank tape.</param>
+    /// <param name="codec">The codec that writes it.</param>
+    /// <param name="isNew">Whether the file must be new.</param>
+    /// <returns>The file's full path.</returns>
+    internal static string Record(string? path, IMedium tape, IImageCodec codec, bool isNew) =>
+        Record(path, tape, codec, isNew ? new JsonObject { ["new"] = true } : null);
 
     /// <summary>
     ///  Gets the full path of a recording destination and checks that it names a file in an existing folder.
@@ -64,6 +81,27 @@ internal static class TapeMedia
         }
 
         return full;
+    }
+
+    /// <summary>
+    ///  Writes a blank tape's image only where no file is.
+    /// </summary>
+    /// <param name="full">The file's full path.</param>
+    /// <param name="blank">The image.</param>
+    /// <param name="isNew">Whether to say the blank image was not written when a file is there.</param>
+    /// <exception cref="IOException">The file could not be written, or is there and must be new.</exception>
+    internal static void Write(string full, byte[] blank, bool isNew)
+    {
+        ImageWrite written = ImageWriter.Write(full, blank, expected: null, exactOverwrite: true);
+        if (written.Outcome == "conflict" && isNew)
+        {
+            throw new IOException($"{Path.GetFileName(full)} already exists; the blank image was not written.");
+        }
+
+        if (written.Outcome != "written")
+        {
+            throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
+        }
     }
 
     /// <summary>

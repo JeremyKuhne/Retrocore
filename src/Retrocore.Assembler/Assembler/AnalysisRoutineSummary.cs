@@ -46,6 +46,11 @@ internal sealed record AnalysisRoutineSummary
     public bool ChangesCallerStack { get; init; }
 
     /// <summary>
+    ///  Gets whether an unexamined effect or continuation can reach beyond the immediate caller's frame.
+    /// </summary>
+    internal bool UnboundedStackEffect { get; init; }
+
+    /// <summary>
     ///  Gets the registers, by bit, that may hold an address in the stack at a return, as after <c>ADD HL,SP</c>, so
     ///  a caller's write through one may land in its own stack.
     /// </summary>

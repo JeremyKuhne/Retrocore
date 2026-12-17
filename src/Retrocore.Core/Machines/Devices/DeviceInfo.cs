@@ -42,6 +42,12 @@ public sealed record DeviceInfo
     public IReadOnlyList<string> RecordFormats { get; init; } = [];
 
     /// <summary>
+    ///  Gets the kinds of blank medium the drive can make for a new image, whether by inserting a medium from an
+    ///  <c>IBlankMediumSource</c> or by starting the machine's RECORD action.
+    /// </summary>
+    public IReadOnlyList<BlankMedium> Blanks { get; init; } = [];
+
+    /// <summary>
     ///  Gets what the host can do to the device's media.
     /// </summary>
     public MediaOperations Operations { get; init; }

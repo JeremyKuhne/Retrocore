@@ -61,6 +61,7 @@ public sealed class Atari410 : ITapeDrive, IMediumSlot
             // A binary load file (.xex) goes in on a tape that boots it.
             Formats = ["cas", "xex"],
             SaveFormats = ["cas"],
+            Blanks = [BlankMedium.RecordingTape("cas")],
             Operations = Operations
         };
     }

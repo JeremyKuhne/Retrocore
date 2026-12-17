@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { catalogMachine, launchConfiguration, machineById, machines, settingValue, withSetting, type MachineChoice } from "../machines";
 
-interface OptionSchema { type?: string; enum?: unknown[]; default?: unknown; anyOf?: OptionSchema[] }
+interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; description?: string; anyOf?: OptionSchema[] }
 
 // The launch options package.json declares, which VS Code checks launch.json against.
 const options: Record<string, OptionSchema> = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"))
@@ -64,7 +64,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });
-    assert.deepEqual(machineById("tandy102")?.diskFormats, [], "the Model 100 has no disk drive of its own");
+    assert.deepEqual(machineById("tandy102")?.diskFormats, ["pdd1", "pdd2"], "the Tandy 102 takes the Portable Disk Drive's images");
+    assert.equal(machineById("tandy102")?.diskOption, "tpdd");
+    assert.deepEqual(machineById("trs80-model100")?.diskFormats, ["pdd1", "pdd2"]);
+    assert.equal(machineById("trs80-model100")?.diskOption, "tpdd");
     assert.deepEqual(machineById("trs80-model100")?.basicDialects, ["model100"], "a BASIC launch steps through the ROM's SDK source");
     assert.deepEqual(machineById("tandy102")?.basicDialects, ["model100"]);
     assert.deepEqual(machineById("altair")?.diskFormats, ["dsk"], "the 88-DCDD's SIMH images");
@@ -75,6 +78,31 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(new Set(machines.map(machine => machine.id)).size, machines.length);
     assert.equal(machineById("apple2-iiplus")?.configuration.model, "iiplus");
     assert.equal(machineById("nothing"), undefined);
+});
+
+test("the opening supported-machine list includes the catalog's Adam", () => {
+    const readme = readFileSync(path.resolve(__dirname, "../../README.md"), "utf8");
+    const opening = readme.split(/\r?\n\r?\n/, 2).join("\n\n");
+    assert.ok(opening.includes("ColecoVision"));
+    assert.ok(opening.includes("Coleco Adam"));
+    assert.ok(machineById("adam"));
+    assert.match(readme, /Lisa and NTSC ColecoVision can also launch without dumps/);
+    assert.match(readme, /PAL ColecoVision and the Adam need dumps/);
+    assert.match(readme, /shows OS7, EOS and SmartWriter sources/);
+});
+
+test("the PET disk model descriptions distinguish read formats from Save As", () => {
+    const descriptions = options.diskModel.enumDescriptions ?? [];
+    assert.match(descriptions[0] ?? "", /D64, D67 and G64 images; D64 sectors for Save As/);
+    assert.match(descriptions[1] ?? "", /D64, D67 and G64 images; D67 sectors for Save As/);
+});
+
+test("the ROM descriptions distinguish Lisa and NTSC Coleco SDK builds from dump-only variants", () => {
+    const descriptions = options.machine.enumDescriptions ?? [];
+    assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
+    assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /NTSC, the SDK's build of OS7/);
+    assert.match(options.roms.description ?? "", /PAL ColecoVision and the Adam need dumps/);
+    assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 
 test("a machine's launch configuration boots it with the packaged debug host", () => {
@@ -91,6 +119,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const machine of machines) {
         if (machine.configuration.machine === "apple2") {
             assert.deepEqual(machine.diskFormats, ["dsk", "do", "po", "woz", "d13"]);
+            assert.equal(machine.diskOption, "diskImage");
             assert.equal(machine.dos, true);
         }
     }
@@ -120,6 +149,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(coco?.configuration.model, id);
         assert.deepEqual(coco?.diskFormats, ["dsk"]);
         assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
+        assert.deepEqual(coco?.cartridgeFormats, ["ccc", "rom"], "every CoCo takes a ROM pack");
     }
     for (const id of ["pet2001-basic2", "pet2001"]) {
         const pet = machineById(id);
@@ -137,7 +167,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const id of ["pet4032", "pet4032-business"]) {
         const pet = machineById(id);
         assert.deepEqual(pet?.configuration, { machine: "pet", model: id });
-        assert.deepEqual(pet?.diskFormats, ["d64", "g64"], "a disk goes in the 4040 the 4032 comes with");
+        assert.deepEqual(pet?.diskFormats, ["d64", "d67", "g64"], "the 4032's 4040 reads D67, though it saves D64");
         assert.deepEqual(pet?.tapeFormats, ["tap", "wav", "prg", "t64"]);
         assert.deepEqual(pet?.basicDialects, ["cbmbasic"]);
         assert.deepEqual(pet?.choices.map(choice => choice.option), ["ramKilobytes", "sound"], "the 4032's board has no snow");
@@ -150,7 +180,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(vic20?.tapeOption, undefined, "its one Datasette is cassette");
     assert.deepEqual(vic20?.programFormats, ["prg", "bin"]);
     assert.deepEqual(vic20?.basicDialects, ["cbmbasic"]);
-    assert.deepEqual(vic20?.cartridgeFormats, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"]);
+    assert.deepEqual(vic20?.cartridgeFormats, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.option), ["video", "ramExpansion", "sound"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");
     const c64 = machineById("c64");
@@ -176,7 +206,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.deepEqual(atari?.choices.map(choice => choice.option), ["basicCartridge", "video", "diskDrive", "sound"]);
     }
     const lisa = machineById("lisa");
-    assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"]], "as the launch defaults it");
+    assert.deepEqual(lisa?.choices.map(choice => [choice.option, choice.default]), [["sound", "speaker"], ["profileSize", "none"]], "as the launch defaults them");
     const coleco = machineById("colecovision");
     assert.deepEqual(coleco?.cartridgeFormats, ["col", "rom", "bin"]);
     assert.deepEqual(coleco?.diskFormats, [], "the ColecoVision's games are cartridges");

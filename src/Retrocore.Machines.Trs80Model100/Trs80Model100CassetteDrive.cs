@@ -34,6 +34,8 @@ public sealed class Trs80Model100CassetteDrive : ITapeDrive, IMediumSlot
             Formats = ["wav", "ba", "do", "co"],
             SaveFormats = ["wav", "ba", "do", "co"],
             RecordFormats = ["wav"],
+            // A blank tape holds no file, so it is a recording: a .wav.
+            Blanks = [BlankMedium.RecordingTape("wav")],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }

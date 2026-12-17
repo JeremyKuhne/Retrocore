@@ -43,8 +43,10 @@ Jeremy's standing rule (2026-12-16): implement from documentation first, not by 
 4. **Oracles are compared by behavior.** ContrAlto 2 and MAME run as programs that produce traces, screens and test
    cases. When Retrocore and an oracle differ, the documents decide, and the plan records what each says.
 
-The first draft of this plan, written the same day, read MAME's GPL-2.0+ `alto2.cpp` for its clock and screen
-values. Those values are now taken from the hardware manual instead, and nothing from that file is used.
+The plan takes its values from the documents: the clock is in the *Hardware Manual*'s sections 2 and 3.1, and the
+display's size, rates and words per scan line are in its sections 1 and 4. The first draft took the clock and screen
+values from MAME's GPL-2.0+ `alto2.cpp`; those were discarded, the values in the tables below were taken from the
+manual, and a reviewer who had not seen that file checked each one against it.
 
 ## The hardware
 
@@ -78,7 +80,7 @@ the plans repository. None may be committed.
 
 | ROM | Size | What it is |
 | --- | --- | --- |
-| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address, stored at an inverted address with some bits inverted, an encoding phase 0 pins from the schematics so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
+| ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. Which bits each chip holds, in which order and polarity, is read from the control board's schematics in phase 0, so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783`, presumably the 3K RAM's, is for phase 0 to identify; the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
@@ -104,7 +106,7 @@ code.
 | Xerox's microcode sources (`AltoIICode3.mu`, `AltoCode24.mu`, `AltoConsts23.mu`, on Bitsavers and in the Computer History Museum's Alto archive) | Xerox's; the Museum's archive is offered for non-commercial use. Not an open license | Names only, kept in the plans repository for checking the SDK source's historical names, as Apple's and Coleco's listings are; never imported or quoted. |
 | ContrAlto 2 (`github.com/jdersch/Contralto2`, C#) | BSD-3-Clause (Living Computers: Museum+Labs and Josh Dersch), in each file's header or, for the 8 of 83 C# files without one, the repository's LICENSE | An oracle run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its `.mu`, ROM and disk image files are Xerox's, not BSD. |
 | MAME `src/devices/cpu/alto2/*` and `src/devices/machine/diablo_hd.*` | BSD-3-Clause, every file (Juergen Buchmueller) | As ContrAlto 2's code: read after the design to check, credited for what it teaches beyond the documents. |
-| MAME `src/mame/xerox/alto2.cpp` (the `alto2` driver) | **GPL-2.0+** | Never read. MAME as a whole runs as an oracle program. |
+| MAME `src/mame/xerox/alto2.cpp` (the `alto2` driver) | **GPL-2.0+** | Not read again (see [How it is designed](#how-it-is-designed)). MAME as a whole runs as an oracle program. |
 | ContrAlto 1 (`github.com/livingcomputermuseum/ContrAlto`) | AGPL-3.0 | Never read; ContrAlto 2 replaces it. |
 | LCM+L's IFS (`github.com/livingcomputermuseum/IFS`), Pup file, boot and gateway services | AGPL-3.0 | Never read. Run as a separate server for the Ethernet's tests. |
 | Ken Shirriff's articles on restoring an Alto (2016-2017) | Articles | Facts, read after the documents. |

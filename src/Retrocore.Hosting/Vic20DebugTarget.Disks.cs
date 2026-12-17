@@ -286,6 +286,12 @@ internal sealed partial class Vic20DebugTarget
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(bytes);
+        if (!drive.Info.Formats.Contains(codec.Format, StringComparer.OrdinalIgnoreCase))
+        {
+            string formats = string.Join(" or ", drive.Info.Formats.Select(format => "." + format));
+            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{codec.Format.ToLowerInvariant()}.");
+        }
+
         drive.Eject();
         drive.Insert(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);

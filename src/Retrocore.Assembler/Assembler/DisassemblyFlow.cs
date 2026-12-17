@@ -52,5 +52,10 @@ public enum DisassemblyFlow : byte
     /// <summary>
     ///  Stops until reset.
     /// </summary>
-    Stop
+    Stop,
+
+    /// <summary>
+    ///  Can repeat at its own address before continuing.
+    /// </summary>
+    Repeat
 }

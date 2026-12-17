@@ -230,6 +230,14 @@ internal static partial class MediaActions
         }
 
         if (device is OutputDevice output) { return Output(output, action, args); }
+        if (args.Int("mountGeneration") is { } mountGeneration
+            && device is IMediumSlot mounted
+            && mounted.MountGeneration != mountGeneration)
+        {
+            throw new InvalidOperationException(
+                $"The drive in {device.Info.Name} changed since you chose a new image, so nothing was done.");
+        }
+
         if (args.Int("generation") is { } generation && device is IMediumSlot slot && slot.MountGeneration != generation)
         {
             throw new InvalidOperationException(
@@ -276,6 +284,8 @@ internal static partial class MediaActions
 
         switch (action)
         {
+            case "createBlank":
+                return CreateBlank(device, args, machine);
             case "save" when device.Info.Operations.HasFlag(MediaOperations.Save) && device is IMediumSlot:
                 return Unspoken(device, Save(device, args), args);
             case "revert":
@@ -299,6 +309,106 @@ internal static partial class MediaActions
             default:
                 return null;
         }
+    }
+
+    // Writes a new image of a blank medium the drive makes (DeviceInfo.Blanks) and follows its creation strategy.
+    // Inserted images are checked to hold the blank whole before a changed disk is answered; that disk is kept for Undo
+    // only after the machine's insert succeeds, and a file already at the path is never written over. A recording blank
+    // uses the machine's RECORD action to create the file and start recording.
+    private static JsonObject CreateBlank(IDevice device, JsonObject args, Action<string, JsonObject>? machine)
+    {
+        string name = device.Info.Name;
+        string kind = args.String("blank") ?? throw new ArgumentException("blank is required.");
+        if (device.Info.Blanks.FirstOrDefault(candidate => candidate.Id == kind) is not { } blank)
+        {
+            throw new ArgumentException($"{name} makes no {kind} blank.");
+        }
+
+        bool records = blank.Creation == BlankCreation.Record;
+        if (!records && device is not IBlankMediumSource)
+        {
+            throw new ArgumentException($"{name} cannot make a blank {blank.Label}.");
+        }
+
+        if (machine is null) { throw new InvalidOperationException("This host cannot create a blank image."); }
+        if (args.Int("mountGeneration") is null) { throw new ArgumentException("mountGeneration is required."); }
+        string path = Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required."));
+        string file = Path.GetFileName(path);
+        string extension = Path.GetExtension(path).TrimStart('.');
+        IReadOnlyList<string> formats = blank.Formats.Count > 0 ? blank.Formats : device.Info.SaveFormats;
+        if (!formats.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException(
+                $"{file} is not an image a blank {blank.Label} is made as; make it as {string.Join(", ", formats.Select(format => "." + format))}.");
+        }
+
+        if (MediaLibraries.WritesIntoReadOnly(path))
+        {
+            throw new ArgumentException($"{path} is in a read-only library, into which nothing is written; make it somewhere else.");
+        }
+
+        if (records)
+        {
+            if (args.Int("size") is not null)
+            {
+                throw new ArgumentException("A blank tape has one size.");
+            }
+
+            if (File.Exists(path))
+            {
+                throw new IOException($"{file} already exists; the blank image was not written.");
+            }
+
+            if (Detach([device], args, "creating a blank image") is { } holding) { return holding; }
+
+            JsonObject record = new() { ["path"] = path, ["new"] = true };
+            if (Discard(device, "record", record, machine) is { } replaced) { return replaced; }
+            machine("record", record);
+            return Answer(device, "inserted", (device as IMediumSlot)?.Medium is { } recording ? Source(recording) : null);
+        }
+
+        if (File.Exists(path))
+        {
+            throw new IOException($"{file} already exists; the blank image was not written.");
+        }
+
+        if (Detach([device], args, "creating a blank image") is { } held)
+        {
+            return held;
+        }
+
+        IMedium medium = ((IBlankMediumSource)device).CreateBlank(kind, args.Int("size"));
+        IImageCodec codec = CodecFor(device, medium, extension)
+            ?? throw new ArgumentException($"{file} is not an image {name} saves.");
+
+        EncodedImage encoded = codec.Encode(medium.Snapshot());
+        if (!encoded.IsLossless)
+        {
+            throw new ArgumentException($"{codec.Format} cannot hold a blank {blank.Label} whole: {string.Join(" ", encoded.Losses)}");
+        }
+
+        ImageWrite written = ImageWriter.Write(path, encoded.Bytes, expected: null);
+        switch (written.Outcome)
+        {
+            case "conflict":
+                throw new IOException($"{file} already exists; the blank image was not written.");
+            case not "written":
+                throw new UnauthorizedAccessException($"{file} could not be written: {written.Reason}.");
+        }
+
+        JsonObject insert = new() { ["path"] = path };
+        try
+        {
+            if (Discard(device, "insert", insert, machine) is { } discarded) { return discarded; }
+            machine("insert", insert);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            // A different writer can already own the path, even with byte-identical contents.
+            throw new IOException($"The blank image at {path} was created but not attached: {exception.Message}", exception);
+        }
+
+        return Answer(device, "inserted", (device as IMediumSlot)?.Medium is { } inserted ? Source(inserted) : null);
     }
 
     /// <summary>
@@ -568,9 +678,9 @@ internal static partial class MediaActions
     // What a drive holds, as a message names it: a tape or a disk.
     private static string Medium(IDevice device) => device.Kind == DeviceKind.TapeDrive ? "tape" : "disk";
 
-    // Whether a drive's RECORD to a file takes the tape in it out: a tape drive whose RECORD with a file names a new
-    // tape, which is every one but the PET's and VIC-20's Datasettes.
-    private static bool RecordsANewTape(IDevice device) => device.Kind == DeviceKind.TapeDrive && device is not CommodoreDatasette;
+    // Whether a drive's RECORD to a file takes the tape in it out, as its blank-media creation strategy declares.
+    private static bool RecordsANewTape(IDevice device) =>
+        device.Info.Blanks.Any(blank => blank.Creation == BlankCreation.Record);
 
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro or Adam image, a

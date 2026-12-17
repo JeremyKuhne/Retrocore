@@ -118,29 +118,29 @@ internal sealed partial class Trs80Model100DebugTarget
         _machine.Bus.CassetteDrive.Play(tape, full, codec.Format);
     }
 
-    // retro/media: inserts, records and ejects the cassette's tapes.
+    // retro/media: the cassette's tapes (the default), and the Portable Disk Drive's disks or folder.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        if ((args.String("device") ?? "cassette") != "cassette")
+        IDevice device = (args.String("device") ?? "cassette") switch
         {
-            throw new ArgumentException("The Model 100's only media is the cassette's tape.");
-        }
+            "cassette" => _machine.Bus.CassetteDrive,
+            "tpdd" or "disk" => _machine.Bus.Serial.DiskDrive,
+            _ => throw new ArgumentException("device must be cassette or tpdd (disk).")
+        };
 
-        // A changed recording is held back, as from retro/device, so an older client cannot lose it. One let go of is
-        // ejected or replaced through the host, which keeps it for Undo.
-        Trs80Model100CassetteDrive drive = _machine.Bus.CassetteDrive;
-        JsonObject? answer = MediaActions.Device(drive, action, args, (what, with) => DeviceAction(drive, what, with));
+        // The host keeps a changed recording or disk for Undo only after the machine has acted.
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with));
         if (answer is null)
         {
-            DeviceAction(drive, action, args);
+            DeviceAction(device, action, args);
         }
         else if (answer.Count != 0 && answer.String("outcome") != "discarded")
         {
             return answer;
         }
 
-        return MediaState();
+        return MediaActions.WithAnswer(MediaState(), answer);
     }
 
     private JsonObject MediaState()

@@ -266,7 +266,7 @@ internal sealed partial class BbcDebugTarget
     }
 
     // A blank tape whose image is the path, written at once so that saving the recording replaces it, with RECORD and
-    // PLAY down.
+    // PLAY down; a blank image's new flag writes only where no file is.
     private void RecordTape(string path, JsonObject args)
     {
         AcornTape tape = new();

@@ -67,7 +67,8 @@ internal sealed partial class MachineFile
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
 
     // The keys this version reads; any other is kept as it was read.
-    private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", "options", "run", "cards", "settings", "media"];
+    private static readonly string[] s_stateParts = ["cards", "settings", "media", RecoveryJournal.BlankReplacementsKey];
+    private static readonly string[] s_keys = ["format", "id", "name", "description", "machine", "options", "run", .. s_stateParts];
 
     // The file as it was last read or written, for the keys this version does not know.
     private JsonObject _read;
@@ -244,18 +245,13 @@ internal sealed partial class MachineFile
             Run = Object(read, "run") is { } run ? MachineRun.Read(run, strict: format <= CurrentFormat) : null,
         };
 
-        JsonObject? cards = Object(read, "cards");
-        JsonObject? settings = Object(read, "settings");
-        JsonObject? media = Object(read, "media");
-        if (cards is not null || settings is not null || media is not null)
+        JsonObject state = [];
+        foreach (string part in s_stateParts)
         {
-            JsonObject state = [];
-            if (cards is not null) { state["cards"] = cards.DeepClone(); }
-            if (settings is not null) { state["settings"] = settings.DeepClone(); }
-            if (media is not null) { state["media"] = media.DeepClone(); }
-            file.State = state;
+            if (Object(read, part) is { } value) { state[part] = value.DeepClone(); }
         }
 
+        if (state.Count != 0) { file.State = state; }
         if (file.Options is not null) { file.Options = (JsonObject)file.Options.DeepClone(); }
         return file;
     }
@@ -278,7 +274,7 @@ internal sealed partial class MachineFile
         root["machine"] = Machine;
         if (Options is { Count: > 0 }) { root["options"] = Options.DeepClone(); }
         if (Run is not null) { root["run"] = RunToJson(Run); }
-        foreach (string part in (string[])["cards", "settings", "media"])
+        foreach (string part in s_stateParts)
         {
             if (State?[part] is { } value) { root[part] = value.DeepClone(); }
         }

@@ -17,7 +17,7 @@ public sealed class IsaDescription
     public Endianness Endianness { get; init; }
 
     /// <summary>
-    ///  Gets the width of an address, in bits, from 8 to 32.
+    ///  Gets the default address width, in bits, from 8 to 32. A set can override it.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The width is outside 8 to 32.</exception>
     public int AddressBits
@@ -38,6 +38,31 @@ public sealed class IsaDescription
     ///  Gets the number of hex digits that show any address, such as 4 for a 16-bit bus or 6 for a 24-bit bus.
     /// </summary>
     public int AddressDigits => (AddressBits + 3) / 4;
+
+    /// <summary>
+    ///  Gets the explicit PC-wrap width, or null to use the instruction set's address width.
+    /// </summary>
+    internal int? PcWrapBits { get; init; }
+
+    /// <summary>
+    ///  Gets the named views of architectural registers.
+    /// </summary>
+    internal IReadOnlyList<IsaRegisterAlias> RegisterAliases { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the standalone register holding the emulation bit, if any.
+    /// </summary>
+    internal string? EmulationRegister { get; init; }
+
+    /// <summary>
+    ///  Gets native-mode vector locations, keyed by their source.
+    /// </summary>
+    internal IReadOnlyDictionary<string, uint> NativeVectors { get; init; } = new Dictionary<string, uint>();
+
+    /// <summary>
+    ///  Gets emulation-mode vector locations, keyed by their source.
+    /// </summary>
+    internal IReadOnlyDictionary<string, uint> EmulationVectors { get; init; } = new Dictionary<string, uint>();
 
     /// <summary>
     ///  Gets the registers.
@@ -61,7 +86,7 @@ public sealed class IsaDescription
     ///  <see cref="InstructionEffects"/>'s registers with: one bit for a register, its parts' bits for a register
     ///  with parts, such as HL's H and L.
     /// </summary>
-    /// <param name="name">The register's name, as the registers or parts line writes it.</param>
+    /// <param name="name">The register, part or alias with a representable effect mask.</param>
     /// <returns>The bits, or 0 when the name is no register, or the description has no effects lines.</returns>
     public uint RegisterMask(string name) => EffectMasks is { } masks && masks.TryGetValue(name, out uint mask) ? mask : 0;
 

@@ -48,6 +48,19 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
 });
 
+test("the PET's Add Card offers D67 for the 4040 and 2040, but serial drives do not", () => {
+    const pet = cardsFor("ieee8", "pet");
+    assert.deepEqual(pet.map(card => card.args.action), ["add4040", "add2040"]);
+    assert.equal(pet[0].detail, "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks");
+    assert.match(pet[1].detail, /\.d67, \.d64 or \.g64/);
+    const vic20 = cardsFor("serial8", "vic20");
+    const c64 = cardsFor("serial8", "c64");
+    assert.equal(vic20.length, 2);
+    assert.equal(c64.length, 1);
+    assert.ok(vic20.every(card => !card.detail.includes(".d67")));
+    assert.ok(c64.every(card => !card.detail.includes(".d67")));
+});
+
 test("a saved machine comes back only while the launch's hardware options are the ones it was saved under", () => {
     const launch = { name: "IIe", machine: "apple2", diskImage: "a.dsk", stopOnEntry: true };
     const saved = { fingerprint: fingerprint(launch), configuration: { cards: { "4": "mockingboard" } } };
@@ -83,6 +96,11 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(fingerprint(every), JSON.stringify([...original.slice(0, -1), null]), "each original option in its place");
     assert.equal(fingerprint({ machine: "pet" }), JSON.stringify(["pet", ...Array(44).fill(null)]));
     assert.notEqual(fingerprint({ machine: "pet", roms: "sdk" }), fingerprint({ machine: "pet" }));
+    const lisa = { machine: "lisa", profileSize: "5MB", profile: "A.dc42", floppyDrive: "400K" };
+    const savedLisa = { fingerprint: fingerprint(lisa), configuration: { media: { profile: { path: "A.dc42" } } } };
+    assert.deepEqual(restorable(savedLisa, lisa), savedLisa.configuration);
+    assert.equal(restorable(savedLisa, { ...lisa, profile: "B.dc42" }), undefined, "a different ProFile image starts afresh");
+    assert.equal(restorable(savedLisa, { ...lisa, floppyDrive: "800K" }), undefined, "a different Lisa floppy starts afresh");
 
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };
@@ -123,6 +141,21 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(plain, { ...atari, rightCartridge: "right.rom" }), undefined,
         "a right cartridge starts it afresh");
     assert.equal(restorable(plain, { ...atari, basicCartridge: "none" }), undefined, "so does taking BASIC out");
+});
+
+test("the Model 100 and Tandy 102 restore saved media only for the same TPDD selection", () => {
+    for (const model of ["100", "102"]) {
+        const bare = { machine: "trs80-model100", model };
+        const launch = { ...bare, tpdd: "work.pdd1" };
+        const saved = { fingerprint: fingerprint(launch), configuration: { media: { tpdd: { path: "work.pdd1" } } } };
+        assert.deepEqual(restorable(saved, { ...launch, stopOnEntry: true }), saved.configuration);
+        assert.equal(restorable(saved, { ...launch, tpdd: "other.pdd2" }), undefined, "a different image starts afresh");
+        assert.equal(restorable(saved, bare), undefined, "removing the image starts afresh");
+        const empty = { fingerprint: fingerprint(bare), configuration: { media: {} } };
+        assert.equal(restorable(empty, launch), undefined, "a new image does not restore old saved media");
+        assert.equal(fingerprint(bare), JSON.stringify(["trs80-model100", model, ...Array(43).fill(null)]),
+            "a launch without TPDD keeps the fingerprint it had before TPDD was listed");
+    }
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

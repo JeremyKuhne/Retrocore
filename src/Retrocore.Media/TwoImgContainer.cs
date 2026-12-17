@@ -14,7 +14,8 @@ namespace Retrocore.Media;
 ///  <para>
 ///   A 2MG file is a 64-byte (or longer) header, then its data, then its comment and creator data, wherever the
 ///   header says they are. Only ProDOS-ordered blocks are read here, as a 3.5-inch disk and a hard disk hold them;
-///   bit 31 of the flags is the disk's lock.
+///   bit 31 of the flags is the disk's lock. See
+///   <see href="https://ciderpress2.com/formatdoc/TwoIMG-notes.html">CiderPress II's 2IMG format notes</see>.
 ///  </para>
 /// </remarks>
 public sealed class TwoImgContainer

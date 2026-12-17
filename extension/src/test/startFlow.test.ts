@@ -39,17 +39,25 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.deepEqual(kinds("trs80-model3-level1"), ["machine", "source", "program", "basic", "tape"]);
     assert.match(runChoices(machine("trs80-model1-level1")).find(choice => choice.kind === "basic")?.detail ?? "", /Level I BASIC/);
     assert.deepEqual(kinds("apple1"), ["machine", "source", "program", "basic", "tape"], "the Apple-1 loads BASIC, and has no disks");
-    assert.deepEqual(kinds("coco2"), ["machine", "source", "program", "basic", "disk", "tape"]);
-    assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
+    assert.deepEqual(kinds("coco1"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
+    assert.deepEqual(kinds("coco2"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
+    assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
+    assert.equal(runChoices(machine("coco2")).find(choice => choice.kind === "cartridge")?.detail,
+        "Plugs it into the cartridge port at launch; a ROM pack can start itself");
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
-    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "tape"], "the Model 100 runs its BASIC files and plays WAV tapes and its .BA, .DO and .CO files as tapes; its disk drive comes later");
+    assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
+    assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");
+    assert.deepEqual(runChoices(machine("trs80-model100")).find(choice => choice.kind === "disk")?.extensions, ["pdd1", "pdd2"]);
+    assert.equal(runChoices(machine("tandy102")).find(choice => choice.kind === "disk")?.detail, "Puts it in the Portable Disk Drive on the RS-232 port");
     assert.deepEqual(kinds("pet2001-basic2"), ["machine", "source", "program", "basic", "tape"], "the PET has tapes and no disks");
     assert.deepEqual(kinds("pet2001"), ["machine", "source", "program", "basic", "tape"]);
     assert.deepEqual(kinds("pet4032"), ["machine", "source", "program", "basic", "disk", "tape"], "the 4032 comes with a 4040");
     const pet4032 = runChoices(machine("pet4032"));
     assert.match(pet4032.find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 4 \(PET\)/);
     assert.match(pet4032.find(choice => choice.kind === "disk")?.detail ?? "", /4040/);
+    assert.deepEqual(pet4032.find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
+    assert.deepEqual(runChoices(machine("pet4032-business")).find(choice => choice.kind === "disk")?.extensions, ["d64", "d67", "g64"]);
     const pet = runChoices(machine("pet2001-basic2"));
     assert.deepEqual(pet.find(choice => choice.kind === "program")?.extensions, ["prg", "bin"], "a .prg, or a plain binary");
     assert.deepEqual(pet.find(choice => choice.kind === "tape")?.extensions, ["tap", "wav", "prg", "t64"]);
@@ -60,25 +68,30 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const vic20 = runChoices(machine("vic20"));
     assert.match(vic20.find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(VIC-20\)/);
     assert.match(vic20.find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
+    assert.ok(vic20.find(choice => choice.kind === "cartridge")?.extensions.includes("b0"), "the $B000 chip is offered");
     assert.match(vic20.find(choice => choice.kind === "disk")?.detail ?? "", /1541/);
+    assert.deepEqual(vic20.find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"], "the serial 1541 does not take D67");
     assert.match(vic20.find(choice => choice.kind === "tape")?.detail ?? "", /Datasette/);
     assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
+    assert.match(runChoices(machine("c64")).find(choice => choice.kind === "cartridge")?.detail ?? "", /RAM or freezer state are launch-only/);
     const cartridge = setupConfiguration({ machineId: "c64", kind: "cartridge", path: "game.crt", options: {} });
     assert.equal(cartridge.cartridge, "game.crt");
     assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
     assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
     assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
+    assert.deepEqual(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.extensions, ["d64", "g64"]);
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
     assert.deepEqual(kinds("lisa"), ["machine", "source", "program", "disk"], "the Lisa boots floppies and has no BASIC");
     assert.deepEqual(kinds("colecovision"), ["machine", "source", "program", "cartridge"], "the ColecoVision's games are cartridges");
     assert.match(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /cartridge slot/);
+    assert.doesNotMatch(runChoices(machine("colecovision")).find(choice => choice.kind === "cartridge")?.detail ?? "", /BASIC/);
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
-    assert.equal(game.basicCartridge, undefined, "the ColecoVision has no BASIC to take out");
+    assert.equal(Object.hasOwn(game, "basicCartridge"), false, "the ColecoVision has no BASIC to take out");
     assert.deepEqual(kinds("adam"), ["machine", "source", "program", "cartridge", "disk", "tape"],
         "the Adam runs SmartWriter, cartridges, disks and Data Packs");
     assert.deepEqual(setupConfiguration({ machineId: "adam", kind: "disk", path: "cpm.dsk", options: {} }).disks, ["cpm.dsk"]);
@@ -107,17 +120,25 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "apple2-iiplus", kind: "disk", path: "dos.dsk", options: {} }, { diskImage: "dos.dsk" }],
         [{ machineId: "trs80-model1-level2", kind: "disk", path: "newdos.jv3", options: {} }, { disks: ["newdos.jv3"] }],
         [{ machineId: "trs80-model1-level2", kind: "tape", path: "game.cas", options: {} }, { cassette: "game.cas" }],
+        [{ machineId: "trs80-model100", kind: "disk", path: "work.pdd1", options: {} }, { tpdd: "work.pdd1", disks: undefined }],
+        [{ machineId: "tandy102", kind: "disk", path: "work.pdd2", options: {} }, { tpdd: "work.pdd2", disks: undefined }],
         [{ machineId: "apple1", kind: "tape", path: "basic.wav", options: {} }, { machine: "apple1", cassette: "basic.wav" }],
         [{ machineId: "apple1", kind: "basic", path: "a.apple1.bas", options: {} }, { machine: "apple1", basic: "a.apple1.bas" }],
         [{ machineId: "coco3", kind: "disk", path: "games.dsk", options: {} }, { machine: "coco", model: "coco3", disks: ["games.dsk"] }],
+        [{ machineId: "coco1", kind: "cartridge", path: "game.ccc", options: {} }, { cartridge: "game.ccc", basicCartridge: undefined }],
+        [{ machineId: "coco2", kind: "cartridge", path: "game.rom", options: {} }, { cartridge: "game.rom", basicCartridge: undefined }],
+        [{ machineId: "coco3", kind: "cartridge", path: "game.ccc", options: {} }, { cartridge: "game.ccc", basicCartridge: undefined }],
         [{ machineId: "pet2001-basic2", kind: "tape", path: "game.tap", options: {} }, { machine: "pet", model: "pet2001-basic2", cassette1: "game.tap", cassette: undefined }],
         [{ machineId: "pet2001", kind: "program", path: "hello.prg", options: { ramKilobytes: 32, snow: false } },
             { machine: "pet", model: "pet2001", program: "hello.prg", ramKilobytes: 32, snow: false }],
         [{ machineId: "pet2001", kind: "basic", path: "a.petbasic.bas", options: { sound: "off" } }, { basic: "a.petbasic.bas", sound: "off" }],
         [{ machineId: "pet4032", kind: "disk", path: "demo.d64", options: { ramKilobytes: 16 } }, { machine: "pet", model: "pet4032", disks: ["demo.d64"], ramKilobytes: 16 }],
+        [{ machineId: "pet4032", kind: "disk", path: "demo.d67", options: {} }, { machine: "pet", model: "pet4032", disks: ["demo.d67"] }],
+        [{ machineId: "pet4032-business", kind: "disk", path: "demo.d67", options: {} }, { machine: "pet", model: "pet4032-business", disks: ["demo.d67"] }],
         [{ machineId: "vic20", kind: "tape", path: "game.tap", options: { video: "pal" } }, { machine: "vic20", cassette: "game.tap", video: "pal" }],
         [{ machineId: "vic20", kind: "cartridge", path: "game.a0", options: { ramExpansion: "8k" } },
             { machine: "vic20", cartridge: "game.a0", basicCartridge: undefined, ramExpansion: "8k" }],
+        [{ machineId: "vic20", kind: "cartridge", path: "game.b0", options: {} }, { cartridge: "game.b0", basicCartridge: undefined }],
         [{ machineId: "vic20", kind: "disk", path: "demo.d64", options: {} }, { machine: "vic20", disks: ["demo.d64"] }],
         [{ machineId: "kaypro2", kind: "disk", path: "cpm.img", options: {} }, { machine: "kaypro2", disks: ["cpm.img"] }],
         [{ machineId: "kaypro2", kind: "basic", path: "a.mbasic.bas", basicDisk: "cpm.img", options: {} }, { machine: "kaypro2", basic: "a.mbasic.bas", disks: ["cpm.img"] }],
@@ -140,6 +161,28 @@ test("each kind of setup becomes the launch options that run it, which package.j
             if (key === "type" || key === "request" || key === "name") continue;
             assert.ok(options[key] && allows(options[key], value), `${setup.kind}: ${key} = ${JSON.stringify(value)}`);
         }
+    }
+});
+
+test("cartridge setups round trip without adding a BASIC cartridge to CoCo or Coleco", () => {
+    for (const [id, path] of [["coco1", "game.ccc"], ["coco2", "game.rom"], ["coco3", "game.ccc"], ["vic20", "game.b0"], ["colecovision", "game.col"]]) {
+        const setup: Setup = { machineId: id, kind: "cartridge", path, options: {} };
+        const configuration = setupConfiguration(setup);
+        assert.equal(configuration.cartridge, path);
+        assert.equal(Object.hasOwn(configuration, "basicCartridge"), false);
+        assert.deepEqual(setupFromConfiguration(configuration), setup);
+    }
+});
+
+test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {
+    for (const [id, extension] of [["trs80-model100", "pdd1"], ["tandy102", "pdd2"]]) {
+        const setup: Setup = { machineId: id, kind: "disk", path: `work.${extension}`, options: {} };
+        const configuration = setupConfiguration(setup);
+        assert.equal(configuration.tpdd, setup.path);
+        assert.equal(configuration.disks, undefined);
+        assert.deepEqual(setupFromConfiguration(configuration), setup);
+        const tape = { ...configuration, cassette: "other.wav" };
+        assert.deepEqual(setupFromConfiguration(tape), setup, "the disk remains the start choice");
     }
 });
 

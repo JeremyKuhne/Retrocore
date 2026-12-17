@@ -10,18 +10,18 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cardsFor, group, type HardwareRow, type HardwareSetting } from "./hardware";
 import type { BasicPrograms, BasicSummary } from "./basic";
 import { catalogMachine, defaultValue, isLevel1, settingValue, withSetting, type MachineChoice } from "./machines";
 import { listMachines, samePath, sessionConfiguration, type MachineFiles } from "./machineFiles";
-import type { OffMachine, OffTarget } from "./offMachine";
+import { folder as firstWorkspaceFolder, folderOf, type OffMachine, type OffTarget } from "./offMachine";
 import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
 import { libraryPicks, openFilePick, type LibraryImage, type LibraryPick } from "./libraryImages";
-import { inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
+import { fallbackMediaFolder, inMediaFolder, machineFileOf, mediaFolder, mirrorAfterStop, saveTarget } from "./machineMedia";
 import {
     historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
     versionDescription, versionLabel, versionTooltip, damagedContext, damagedDescription, damagedTooltip, historyRows,
@@ -86,9 +86,10 @@ interface Devices {
  * hardware and the switches on it, a controller its drives are listed under, a device, one line of a device's details,
  * or the BASIC program in memory.
  */
+type DriveOwner = vscode.DebugSession | OffTarget;
 type Node = { machine: HardwareRow | undefined } | { switcher: true } | { settings: MachineChoice[] } | { setting: MachineChoice }
     | { hardware: HardwareRow; devices: Device[] } | { switch: HardwareSetting; row: HardwareRow }
-    | { controller: HardwareRow; devices: Device[] } | { device: Device } | { detail: string; value: string; parent: string }
+    | { controller: HardwareRow; devices: Device[]; owner?: DriveOwner } | { device: Device; owner?: DriveOwner } | { detail: string; value: string; parent: string }
     | { kept: KeptDisk; device: Device }
     | { history: Device } | { version: MediaVersion; device: Device; previous: boolean } | { damaged: DamagedVersion; drive: Device }
     | { basic: BasicSummary } | { memory: MemoryBank[] } | { bank: MemoryBank };
@@ -248,6 +249,7 @@ class MachineState {
     session: vscode.DebugSession | undefined;
     /** With no session, the off machine's launch configuration, while it has a description to show. */
     off: Record<string, unknown> | undefined;
+    offOwner: OffTarget | undefined;
     /** The ids of the sessions stopped in the debugger. */
     readonly paused = new Set<string>();
 
@@ -515,7 +517,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         if (!("device" in node)) return undefined;
         const id = node.device.id;
         const row = group(this.state.hardware, this.state.devices).rows.find(({ devices }) => devices.some(device => device.id === id));
-        return row === undefined ? undefined : { controller: row.row, devices: row.devices };
+        return row === undefined ? undefined : { controller: row.row, devices: row.devices, owner: this.state.session ?? this.state.offOwner };
     }
 
     /** Lists the histories again, as a version was added, restored, pinned or deleted. */
@@ -525,14 +527,15 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
 
     getChildren(node?: Node): Node[] | Promise<Node[]> {
         if (node === undefined) {
-            if (this.state.session === undefined && this.state.off === undefined) return [];
+            const owner = this.state.session ?? this.state.offOwner;
+            if (owner === undefined) return [];
             const grouped = group(this.state.hardware, this.state.devices);
             return [
-                ...grouped.rows.filter(({ devices }) => devices.length > 0).map(({ row, devices }) => ({ controller: row, devices })),
-                ...grouped.loose.map(device => ({ device }))
+                ...grouped.rows.filter(({ devices }) => devices.length > 0).map(({ row, devices }) => ({ controller: row, devices, owner })),
+                ...grouped.loose.map(device => ({ device, owner }))
             ];
         }
-        if ("controller" in node) return node.devices.map(device => ({ device }));
+        if ("controller" in node) return node.devices.map(device => ({ device, owner: node.owner }));
         // The disks the machine ejected come first under their drive, then its details.
         if ("history" in node) return this.versions(node.history);
         if ("device" in node && !("version" in node)) {
@@ -775,6 +778,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             if (tree.session?.id !== session.id) tree.banks = [];
             tree.session = session;
             tree.off = undefined;
+            tree.offOwner = undefined;
             void vscode.commands.executeCommand("setContext", "retrocore.machineOff", false);
             machineView.message = undefined;
             try {
@@ -809,6 +813,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     const showOff = (): void => {
         if (tree.session !== undefined) return;
         tree.off = off.body === undefined ? undefined : off.shownConfiguration;
+        tree.offOwner = tree.off === undefined ? undefined : off.target;
         void vscode.commands.executeCommand("setContext", "retrocore.machineOff", tree.off !== undefined);
         machineView.message = off.error === undefined ? undefined : `${off.name ?? "The machine"} could not be set up: ${off.error}`;
         show((off.body as Devices | undefined) ?? { devices: [] });
@@ -961,6 +966,36 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const quick = await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true);
         return quick ? undefined : mediaFolder(machineFile, medium);
     };
+    const workspaceFor = (): string | undefined => {
+        const session = vscode.debug.activeDebugSession;
+        if (session?.type === "retrocore") {
+            const configured = (session.configuration as Record<string, unknown>).workspaceFolder;
+            return typeof configured === "string" ? configured : session.workspaceFolder?.uri.fsPath ?? firstWorkspaceFolder()?.uri.fsPath;
+        }
+        const source = off.target?.source;
+        if (source !== undefined && "folder" in source) return folderOf(source.folder)?.uri.fsPath;
+        return firstWorkspaceFolder()?.uri.fsPath;
+    };
+    const blankFolder = async (target: Target, medium: "disk" | "tape"): Promise<string | undefined> => {
+        const machineFile = target.machineFile;
+        if (machineFile !== undefined && path.isAbsolute(machineFile)) {
+            const machines = await listMachines().catch(error => {
+                void vscode.window.showWarningMessage(
+                    `Retrocore: couldn't find the default image folder: ${error instanceof Error ? error.message : String(error)}.`
+                );
+                return undefined;
+            });
+            if (machines === undefined) return await fallbackMediaFolder(workspaceFor(), undefined, false, medium);
+            if (!machines.recent.some(entry => samePath(entry.path, machineFile))) return mediaFolder(machineFile, medium);
+            return await fallbackMediaFolder(
+                workspaceFor(),
+                machines.dataFolders.find(data => data.default)?.path,
+                true,
+                medium
+            );
+        }
+        return await fallbackMediaFolder(workspaceFor(), undefined, false, medium);
+    };
 
     // What a person chose for a machine's kept disks, from its stop notice or its crash notice. Save All saves each
     // through the off machine, asking only as Save does; Review shows them in the Drives view; Discard asks once, as
@@ -1088,11 +1123,14 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
     // or, for a stopped machine's kept disks saved from its notice, while it is still the one shown. Its views follow
     // its own changes, so an answer's devices need no showing.
-    const offTarget = (alongside = false, machine?: string): Target => {
+    const offTarget = (alongside = false, machine?: string, exact = false): Target => {
         const shown = machine ?? off.recoveryId ?? off.name;
+        const selected = off.target;
+        const still = (): boolean => (alongside || vscode.debug.activeDebugSession?.type !== "retrocore")
+            && (off.recoveryId ?? off.name) === shown && (!exact || off.target === selected);
         return {
-            request: async (request, args) => await off.request(request, args, shown) as unknown as Devices & MediaAnswer,
-            still: () => (alongside || vscode.debug.activeDebugSession?.type !== "retrocore") && (off.recoveryId ?? off.name) === shown,
+            request: async (request, args) => await off.request(request, args, shown, exact ? still : undefined) as unknown as Devices & MediaAnswer,
+            still,
             show: () => undefined,
             devices: () => off.devices,
             undoes: false,
@@ -1102,10 +1140,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         };
     };
     // The machine the views show: the active session's, or the off one.
-    const targetNow = (): Target | undefined => {
+    const targetNow = (exactOff = false): Target | undefined => {
         const session = vscode.debug.activeDebugSession;
         if (session?.type === "retrocore") return onSession(session);
-        return tree.off !== undefined ? offTarget() : undefined;
+        return tree.off !== undefined ? offTarget(false, undefined, exactOff) : undefined;
     };
     // A change to one machine, with its answers; an error is shown. Says whether it went through.
     const sendTo = async (on: Target, request: "hardware" | "device", args: Record<string, unknown>): Promise<boolean> => {
@@ -1237,6 +1275,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // What would take a changed disk or tape out, as its question says it.
     const leaving = (args: Record<string, unknown>, name: string, medium: "disk" | "tape"): string =>
         args.action === "insert" ? `inserting another ${medium} in ${name}`
+            : args.action === "createBlank" ? `creating a blank image for ${name}`
             : args.action === "record" ? `recording a new tape in ${name}`
             : args.action === "undo" ? `putting back the ${medium} ${name} had`
             : args.action === "insertAgain" ? `putting the ejected disk back in ${name}`
@@ -1312,6 +1351,109 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             title: `Insert in ${node.device.name}`, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
         }))?.[0];
         if (file) await act(node, "insert", { path: file.fsPath });
+    }));
+    // A blank medium of a kind the drive makes (its blanks), written to a new image and inserted.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.newBlank", async (node?: Node) => {
+        if (node === undefined || !("device" in node) || !node.device.blanks?.length) return;
+        const on = targetNow(true);
+        if (on === undefined || node.device.mountGeneration === undefined) return;
+        let mount = node.device;
+        const name = mount.name;
+        const still = (): boolean => {
+            const current = on.devices().find(device => device.id === mount.id);
+            if (on.still()
+                && current !== undefined
+                && current.mountGeneration === mount.mountGeneration
+                && current.media?.generation === mount.media?.generation
+                && current.media?.medium === mount.media?.medium)
+            {
+                return true;
+            }
+
+            void vscode.window.showWarningMessage(`Retrocore: the ${name} drive or machine changed, so no blank image was created.`);
+            return false;
+        };
+
+        const session = vscode.debug.activeDebugSession;
+        const owner = session?.type === "retrocore" ? session : off.target;
+        if (owner === undefined || !("owner" in node) || node.owner !== owner) {
+            void vscode.window.showWarningMessage(`Retrocore: the ${name} row changed. Choose New Blank Image again.`);
+            return;
+        }
+        if (!still()) return;
+
+        const blanks = node.device.blanks.filter(blank => on.undoes || blank.creation !== "record");
+        if (blanks.length === 0) return;
+        const kind = blanks.length === 1 ? blanks[0] : (await vscode.window.showQuickPick(
+            blanks.map(blank => ({
+                label: blank.label,
+                description: blank.fileSystem ?? undefined,
+                detail: blank.description || undefined,
+                blank
+            })),
+            { title: `New Blank ${name} Image`, placeHolder: "Choose the blank medium" }))?.blank;
+        if (kind === undefined || !still()) return;
+
+        let size: number | undefined;
+        if (kind.size !== null) {
+            const range = kind.size;
+            const entered = await vscode.window.showInputBox({
+                title: `${name} Size`,
+                prompt: `Whole ${range.unit}, from ${range.minimum} to ${range.maximum}`,
+                value: String(range.default),
+                validateInput: value => /^[0-9]+$/.test(value) && Number(value) >= range.minimum && Number(value) <= range.maximum
+                    ? undefined
+                    : `Enter a whole number from ${range.minimum} to ${range.maximum}.`
+            });
+            if (entered === undefined || !still()) return;
+            size = Number(entered);
+        }
+
+        const suggested = size === undefined || kind.size === null ? kind.id : `${size}${kind.size.unit}`;
+        const folder = await blankFolder(on, mediumOf(mount));
+        if (!still()) return;
+        const file = await inMediaFolder(folder,
+            async () => await vscode.window.showSaveDialog({
+                title: `Create a Blank ${name} Image`,
+                defaultUri: folder === undefined ? undefined : vscode.Uri.file(path.join(folder, `${name} ${suggested}.${kind.formats[0]}`)),
+                filters: { [`${name} images`]: kind.formats }
+            }),
+            answer => answer?.fsPath);
+        if (file === undefined || !still()) return;
+        try {
+            await stat(file.fsPath);
+            void vscode.window.showErrorMessage(`Retrocore: ${path.basename(file.fsPath)} already exists; choose a new file name.`);
+            return;
+        } catch (error) {
+            if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+        }
+        if (!still()) return;
+
+        // Off, a save removes the recovery snapshot or changes the image path. Continue only with the token
+        // returned by that very save, not with whatever disk a later read of the drive happens to find.
+        const target: Target = on.undoes ? on : {
+            ...on,
+            request: async (request, args) => {
+                const body = await on.request(request, args.action === "createBlank"
+                    ? { ...args, generation: mount.media?.generation, mountGeneration: mount.mountGeneration }
+                    : args);
+                if (args.action === "save" && body.outcome === "saved") {
+                    const saved = body.devices.find(device => device.id === mount.id);
+                    if (saved?.mountGeneration === undefined) throw new Error(`The saved ${name}'s mount is missing; no blank image was created.`);
+                    mount = saved;
+                }
+                return body;
+            }
+        };
+        await sendTo(target, "device", {
+            id: mount.id,
+            action: "createBlank",
+            path: file.fsPath,
+            blank: kind.id,
+            size,
+            generation: mount.media?.generation,
+            mountGeneration: mount.mountGeneration
+        });
     }));
     // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insertFolder", async (node?: Node) => {

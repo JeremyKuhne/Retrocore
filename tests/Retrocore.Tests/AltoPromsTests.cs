@@ -37,7 +37,7 @@ public class AltoPromsTests
         chips[1][0x3FF].Should().Be(0xF);
         chips[3][0x3FE].Should().Be(0xF, "F1's high bit is stored as it is, so a 1 there is a 1");
         chips[4][0x3FE].Should().Be(0xF, "and F2's");
-        chips[5][0x3FE].Should().Be(0xF, "and LOADL's (bit 21, U60's Q1)");
+        chips[5][0x3FE].Should().Be(0xF, "and LOADL (bit 21, U60's Q1)");
         chips[3][0x3FD].Should().Be(0x7, "a 0 in F1's high bit is a 0; its other bits are complemented");
         chips[7][0x000].Should().Be(0xE, "address 1777B is at 0, and NEXT's low bit is U62's Q3");
         chips.SelectMany(chip => chip).Should().OnlyContain(value => value <= 0xF);

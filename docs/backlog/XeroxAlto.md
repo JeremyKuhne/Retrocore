@@ -361,14 +361,14 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   there); BS 4's own source in the emulator adds nothing, so the bus is its constant, as here. Not yet covered: memory
   timing past one cycle, task switching with wakeups, and the other tasks.
 - **Phase 2a, the PROM layouts** (2026-12-17): `AltoProms` reads and writes ROM0's and the constant ROM's PROM images.
-  ROM0's chip order is the 2K control board's PROM table (drawing 218147, sheet 3, `2KCONTR.SIL-10`: 0/S in U55 to 28/S
-  in U62), and its sheets `2KCONTR.SIL-12` and `-13` drive the chips' address pins with the complemented microaddress,
-  SAD00' on A9. The stored polarity, the control RAM form complemented (F1's and F2's high bits and LOADL as they are),
-  is what makes the dumped NEXT fields point near their own addresses, and it agrees word for word with the decoded
-  listing kept with the 1997 dump; the sheets' output names alone don't settle it, since their primes don't follow one
-  rule across the fields. The constant PROMs' sheet is not among the 2K boards' drawings, so their layout (each bit
-  complemented, each nibble's bits reversed, and the address lines in the order A0 RSELECT[4], A1-A2 BS[0-1], A3-A6
-  RSELECT[3-0], A7 BS[2]) is read from the dumps, and agrees with the constants listed with the 1997 dump and with those
-  ContrAlto 2 runs with. The dumped ROM0 disassembles and runs in the engine from the boot. Found on the way: the same
-  sheet 3 puts CTR in U51 (`CTR.MB`), C03 in U3 and 2KSW (`SWMODE2KSW`) in U38, which phase 2c sets against section
-  8.4's "position 51" and the dump's file names.
+  ROM0's chip order is the 2K control board's PROM table (drawing 218147, sheet 3, `2KCONTR.SIL-10`, in
+  `218094A_CTL2K.pdf`: 0/S in U55 to 28/S in U62), and its sheets `2KCONTR.SIL-12` and `-13` drive the chips' address
+  pins with the complemented microaddress, SAD00' on A9. The stored polarity, the control RAM form complemented (F1's
+  and F2's high bits and LOADL as they are), is what makes the dumped NEXT fields point near their own addresses, and it
+  agrees word for word with the decoded listing kept with the 1997 dump; the sheets' output names alone don't settle it,
+  since their primes don't follow one rule across the fields. The constant PROMs' sheet is not among the 2K boards'
+  drawings, so their layout (each bit complemented, each nibble's bits reversed, and the address lines in the order A0
+  RSELECT[4], A1-A2 BS[0-1], A3-A6 RSELECT[3-0], A7 BS[2]) is read from the dumps, and agrees with the constants listed
+  with the 1997 dump and with those ContrAlto 2 runs with. The dumped ROM0 disassembles and runs in the engine from the
+  boot. Found on the way: the same sheet 3 puts CTR in U51 (`CTR.MB`), C03 in U3 and 2KSW (`SWMODE2KSW`) in U38, which
+  phase 2c sets against section 8.4's "position 51" and the dump's file names.

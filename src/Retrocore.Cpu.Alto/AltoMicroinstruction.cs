@@ -14,7 +14,7 @@ namespace Retrocore.Cpu.Alto;
 ///   Manual</i>, May 1979, section 2.1 and appendix A).
 ///  </para>
 ///  <para>
-///   This is the logical form. The control RAM holds F1's, F2's and LOADL's high-order bits complemented, an artifact
+///   This is the logical form. The control RAM holds F1's and F2's high-order bits and LOADL complemented, an artifact
 ///   of the hardware's decoding, so <c>WRTRAM</c> writes and <c>RDRAM</c> reads that form (section 8.3, appendix A);
 ///   <see cref="ToControlRamForm"/> and <see cref="FromControlRamForm"/> convert.
 ///  </para>
@@ -23,7 +23,8 @@ namespace Retrocore.Cpu.Alto;
 public readonly struct AltoMicroinstruction(uint value) : IEquatable<AltoMicroinstruction>
 {
     /// <summary>
-    ///  The bits the control RAM holds complemented: F1's (bit 12), F2's (bit 16) and LOADL's (bit 21) high-order bits.
+    ///  The bits the control RAM holds complemented: F1's and F2's high-order bits (bits 12 and 16) and LOADL
+    ///  (bit 21).
     /// </summary>
     public const uint ControlRamComplementedBits = (1u << (31 - 12)) | (1u << (31 - 16)) | (1u << (31 - 21));
 
@@ -114,14 +115,14 @@ public readonly struct AltoMicroinstruction(uint value) : IEquatable<AltoMicroin
     }
 
     /// <summary>
-    ///  Converts a word as the control RAM holds it, with F1's, F2's and LOADL's high-order bits complemented.
+    ///  Converts a word as the control RAM holds it, with F1's and F2's high-order bits and LOADL complemented.
     /// </summary>
     /// <param name="ramWord">The control RAM's word, the high-order half in the top 16 bits.</param>
     /// <returns>The microinstruction.</returns>
     public static AltoMicroinstruction FromControlRamForm(uint ramWord) => new(ramWord ^ ControlRamComplementedBits);
 
     /// <summary>
-    ///  Gets the word as the control RAM holds it, with F1's, F2's and LOADL's high-order bits complemented.
+    ///  Gets the word as the control RAM holds it, with F1's and F2's high-order bits and LOADL complemented.
     /// </summary>
     /// <returns>The control RAM's word, the high-order half in the top 16 bits.</returns>
     public uint ToControlRamForm() => Value ^ ControlRamComplementedBits;

@@ -241,7 +241,8 @@ $377&DISP$M7:377;
 ;
 ; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt bits
 ; into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); the cursor's
-; three (4.4); PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names); and the Ethernet's two (7.3).
+; three (4.4); PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names); the Ethernet's two (7.3); and the
+; emulator's accumulators (3.1).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
 $SAD$R5;                         The emulator's temporary (5.5: for indirection).
 $PC$R6;                          The emulator's program counter (5.5).
@@ -257,8 +258,13 @@ $KNMAR$R33;                      The disk's word pointer (5.5); the sector task 
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
 $EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
+$AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: every task
+$AC1$R2;                         uses it as an idle bus source, and ACSOURCE, ACDEST and DNS replace its
+$AC2$R1;                         low bits with the instruction's AC (3.4).
 ;
-; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
+; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
+; starts at EmuStart: it fetches at PC (plus SKIP), takes an interrupt first when NWW has a channel and interrupts
+; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words.
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
 DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
@@ -314,7 +320,7 @@ ParityTask: T_ 10, :ParDisableErrors;              The count: 10B picks ParSaveS
 ; itself, and a finishing delay. INIT ends the waiting at the start of a sector's transfer.
 DiskWordTask: L_ R31+T, RWC, :KwdSetAddress;       From R31+T, past the block, down to R31.
 DvtReadInterruptMask: T_ MD, :DvtMergeInterrupts;  The mask.
-A20: MAR_ T_ PC+SKIP, :A525;
+EmuStart: MAR_ T_ PC+SKIP, :EmuCheckInterrupts;    Fetches at PC, or PC+1 when SKIP is set (3.4).
 A21: T_ R7, SWMODE, BUS, :A1060;
 A22: R7_ L, L_ 0+1, :A740;
 DvtMergeInterrupts: L_ NWWORT, :DvtFetchCursorLocation; ORed into NWW, it interrupts once a field.
@@ -346,8 +352,8 @@ DhtStoreSlc: SLC_ L, :DhtNextLine;
 DhtSkipLink: SINK_ MD, :DhtSetMode;                The link, not needed.
 DhtSetMode: L_ MDANDT, T_ MD, SETMODE, :DhtStoreHtab; SETMODE takes bits 0-1, branching on low resolution.
 DhtStoreHtab: HTAB_ LLCY8, :DhtHighResolution;     HTAB, cycled to the low bits.
-A60: L_ DISP+T, TASK, IDISP, :A626;
-A61: MAR_ L_ DISP+T, :A613;
+EmuDirect: L_ DISP+T, TASK, IDISP, :EmuEffectiveAddress; I = 0: the effective address; IDISP picks the function.
+EmuIndirect: MAR_ L_ DISP+T, :EmuIndirectSave;     I = 1: fetch the address (one level, 3.1).
 A62: L_ DISP, SINK_ 17&DISP, BUS=0, :A734;
 A63: R7_ LLCY8, :A635;
 A64: MAR_ DISP+T, :A627;
@@ -366,25 +372,25 @@ A100: T_ 100000, :A574;
 A101: L_ 100000, :A615;
 A102: MAR_ L_ 500, :A615;
 A103: MAR_ 430, :A1035;
-A104: L_ R3, STARTF, :A1037;
-A105: MAR_ L_ R3+1, :A1043;
-A106: L_ R3, :A1047;
-A107: T_ R3, :A622;
-A110: T_ R2, SWMODE, BUS, :A1060;
-A111: T_ R2, RDRAM, :A1061;
-A112: T_ R2, :A1062;
+A104: L_ AC0, STARTF, :A1037;
+A105: MAR_ L_ AC0+1, :A1043;
+A106: L_ AC0, :A1047;
+A107: T_ AC0, :A622;
+A110: T_ AC1, SWMODE, BUS, :A1060;
+A111: T_ AC1, RDRAM, :A1061;
+A112: T_ AC1, :A1062;
 A113: T_ 100000, :A620;
 A114: T_ 30000, :A1042;
 A115: MAR_ R0, :A1064;
 A116: MAR_ R0, :A1071;
 A117: MAR_ R0, :A1074;
-A120: L_ R1-1, BUS=0, :A703;
-A121: T_ R1, :A657;
+A120: L_ AC2-1, BUS=0, :A703;
+A121: T_ AC2, :A657;
 A122: MAR_ 177026, :A1077;
 A123: MAR_ R0, :A1101;
 A124: L_ 0, :A1135;
-A125: XMAR_ R2, :A647;
-A126: XMAR_ R2, :A643;
+A125: XMAR_ AC1, :EmuLdaWait;
+A126: XMAR_ AC1, :EmuStaWord;
 DhtFetchBitMap: MAR_ CBA+1, EVENFIELD, :DhtNewHighResolution; Fetch SA and SLC; EVENFIELD picks below.
 DhtOddFieldAecl: AECL_ L, :DhtFirstDwa;
 DhtEvenFieldAecl: AECL_ L, T_ 0, :DhtFirstDwa;
@@ -597,10 +603,10 @@ ParSaveCba: L_ CBA, :ParAddressSave;
 ParSavePc: L_ PC, :ParAddressSave;
 ParSaveSad: L_ SAD, :ParAddressSave;
 A451: R37_ L, :A472;
-A452: SAD_ L, TASK, :A646;
-A453: MD_ SAD, :A655;
+EmuStoreTask: SAD_ L, TASK, :EmuStore;
+EmuCountSkip: MD_ SAD, :EmuSkip;
 A454: MAR_ 610, :A502;
-A455: PC_ L, :A20;
+EmuSetPc: PC_ L, :EmuStart;
 A456: MAR_ 2, :A512;
 A457: MAR_ 600, :A507;
 A460: L_ 1, :A516;
@@ -620,7 +626,7 @@ A475: NWW_ L, T_ 0-1, :A476;
 A476: L_ MDXORT, BUSODD, :A477;
 A477: MAR_ 12, :A470;
 A500: MD_ SAD, :A501;
-A501: MAR_ 521, :A452;
+A501: MAR_ 521, :EmuStoreTask;
 A502: SINK_ R0, TASK, :A503;
 A503: MD_ 377, :A504;
 A504: MAR_ 600, :A505;
@@ -640,50 +646,50 @@ A521: PC_ L, L_ 0+T+1, :A522;
 A522: MD_ PC, :A523;
 A523: SINK_ DISP, TASK, BUS, :A524;
 A524: SAD_ L, :A460;
-A525: L_ NWW, BUS=0, :A576;
-A526: PC_ L, L_ T, :A534;
-A527: PC_ L, :A535;
-A530: R0_ LLCY8, DNS, :A20;
-A531: R0_ LRSH1, DNS, :A20;
-A532: R0_ LLSH1, DNS, :A20;
-A533: R0_ L, DNS, :A20;
-A534: MAR_ 452, :A567;
-A535: L_ T_ IR_ MD, :A612;
-A536: MAR_ 500, :A1117;
-A537: MAR_ 452, :A1114;
-A540: T_ 0, :A60;
-A541: T_ PC-1, :A60;
-A542: T_ R1, :A60;
-A543: T_ R0, :A60;
-A544: T_ 0, :A60;
-A545: T_ PC-1, :A60;
-A546: T_ R1, :A60;
-A547: T_ R0, :A60;
-A550: L_ 0-T-1, TASK, :A530;
-A551: L_ 0-T, TASK, :A530;
-A552: L_ 0+T, TASK, :A530;
-A553: L_ 0+T+1, TASK, :A530;
-A554: L_ ACDEST-T-1, TASK, :A530;
-A555: L_ ACDEST-T, TASK, :A530;
-A556: L_ ACDEST+T, TASK, :A530;
-A557: L_ ACDESTANDT, TASK, :A530;
-A560: L_ SAD, TASK, :A455;
-A561: T_ SAD, :A624;
-A562: MAR_ SAD, :A645;
-A563: MAR_ SAD, :A644;
-A564: MAR_ SAD, :A647;
-A565: MAR_ SAD, :A643;
+EmuCheckInterrupts: L_ NWW, BUS=0, :EmuNextPc;     BUS=0 picks EmuNoInterrupt when NWW is 0.
+EmuInterruptPending: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
+EmuNoInterrupt: PC_ L, :EmuFetch;
+EmuSwap: R0_ LLCY8, DNS, :EmuStart;                S: bytes swapped. DNS: CARRY, SKIP, the store (3.4).
+EmuRightShift: R0_ LRSH1, DNS, :EmuStart;          R: right 1.
+EmuLeftShift: R0_ LLSH1, DNS, :EmuStart;           L: left 1.
+EmuNoShift: R0_ L, DNS, :EmuStart;                 No shift.
+EmuInterrupt: MAR_ 452, :EmuInterruptEntry;        WW (452B), then ACTIVE (453B) (3.2).
+EmuFetch: L_ T_ IR_ MD, :EmuDispatch;              IR_ dispatches on IR[0] and IR[5-7] (3.4).
+EmuSavePc: MAR_ 500, :EmuFirstChannel;             PCLOC (500B).
+EmuNoActive: MAR_ 452, :EmuNewNww;                 WW (452B) gets the channels still waiting.
+EmuPageZero: T_ 0, :EmuDirect;                     X = 0: page 0 (3.1).
+EmuPcRelative: T_ PC-1, :EmuDirect;                X = 1: PC is already one past the instruction.
+EmuBaseAc2: T_ AC2, :EmuDirect;                    X = 2.
+EmuBaseAc3: T_ R0, :EmuDirect;                     X = 3: R0 is AC3.
+EmuIndirectPageZero: T_ 0, :EmuDirect;             The same four with I = 1.
+EmuIndirectPcRelative: T_ PC-1, :EmuDirect;
+EmuIndirectBaseAc2: T_ AC2, :EmuDirect;
+EmuIndirectBaseAc3: T_ R0, :EmuDirect;
+EmuCom: L_ 0-T-1, TASK, :EmuSwap;                  IR[0] = 1: the A group's ALU function (3.1).
+EmuNeg: L_ 0-T, TASK, :EmuSwap;
+EmuMov: L_ 0+T, TASK, :EmuSwap;
+EmuInc: L_ 0+T+1, TASK, :EmuSwap;
+EmuAdc: L_ ACDEST-T-1, TASK, :EmuSwap;             ACDEST: the destination AC.
+EmuSub: L_ ACDEST-T, TASK, :EmuSwap;
+EmuAdd: L_ ACDEST+T, TASK, :EmuSwap;
+EmuAnd: L_ ACDESTANDT, TASK, :EmuSwap;
+EmuJmp: L_ SAD, TASK, :EmuSetPc;
+EmuJsr: T_ SAD, :EmuJsrReturn;
+EmuIsz: MAR_ SAD, :EmuIszStep;
+EmuDsz: MAR_ SAD, :EmuDszStep;
+EmuLda: MAR_ SAD, :EmuLdaWait;
+EmuSta: MAR_ SAD, :EmuStaWord;
 A566: MAR_ R7+1, :A751;
-A567: PC_ L, IR_ 0, :A1107;
-A570: MAR_ 500+T+1, :A1126;
-A571: L_ 0+T+1, TASK, :A1121;
-A572: L_ MD, :A534;
-A573: L_ PC, :A534;
-A574: L_ NWWORT, TASK, :A1116;
+EmuInterruptEntry: PC_ L, IR_ 0, :EmuInterruptNww; PC backs up to the instruction not run; IR_ 0.
+EmuVector: MAR_ 500+T+1, :EmuChannelBit;           INTVEC (501B on), channel 15 first (3.2).
+EmuNextChannel: L_ 0+T+1, TASK, :EmuChannelIndex;
+A572: L_ MD, :EmuInterrupt;
+A573: L_ PC, :EmuInterrupt;
+A574: L_ NWWORT, TASK, :EmuSetNww;
 A575: PC_ L, :A574;
-A576: L_ 0+T+1, SH<0, :A526;
-A577: L_ R3, :A772;
-A600: L_ R7, TASK, :A651;
+EmuNextPc: L_ 0+T+1, SH<0, :EmuInterruptPending;   SH<0 (NWW[0]: interrupts off) picks EmuFetch.
+A577: L_ AC0, :A772;
+A600: L_ R7, TASK, :EmuLdaStore;
 A601: T_ PC, SWMODE, BUS, :A1060;
 A602: T_ R36, :A1537;
 A603: T_ R7, :A1273;
@@ -693,89 +699,89 @@ A606: R7_ L, L_ T, :A1051;
 A607: T_ 777, :A1055;
 A610: PC_ L, :A607;
 A611: SINK_ R0, :A100;
-A612: T_ ACSOURCE, :A540;
-A613: R7_ L, :A614;
-A614: L_ MD, TASK, IDISP, :A626;
+EmuDispatch: T_ ACSOURCE, :EmuPageZero;            T: the source AC; ACSOURCE dispatches again (3.4).
+EmuIndirectSave: R7_ L, :EmuIndirectAddress;
+EmuIndirectAddress: L_ MD, TASK, IDISP, :EmuEffectiveAddress; IDISP picks the function.
 A615: T_ 77777, :A616;
 A616: L_ NWWANDT, SH<0, :A617;
 A617: NWW_ L, :A572;
 A620: L_ NWWANDT, :A621;
 A621: L_ PC+1, SH=0, :A100;
 A622: L_ R37ORT, TASK, :A623;
-A623: R37_ L, :A20;
-A624: L_ PC, :A625;
-A625: R0_ L, L_ T, TASK, :A455;
-A626: SAD_ L, :A560;
+A623: R37_ L, :EmuStart;
+EmuJsrReturn: L_ PC, :EmuJsrLink;
+EmuJsrLink: R0_ L, L_ T, TASK, :EmuSetPc;          AC3 (R0) gets the return address.
+EmuEffectiveAddress: SAD_ L, :EmuJmp;              SAD: the effective address.
 A627: IR_ 4000, :A630;
-A630: T_ MD, :A61;
+A630: T_ MD, :EmuIndirect;
 A631: T_ IR_ 37, :A632;
 A632: MD_ PC, :A633;
 A633: T_ R7.T, :A634;
-A634: T_ 470+T+1, :A61;
+A634: T_ 470+T+1, :EmuIndirect;
 A635: T_ 27, :A640;
 A636: SINK_ R0, :A100;
 A637: SINK_ R0, :A37;
 A640: L_ DISP-T, :A641;
 A641: SINK_ R0, ALUCY, :A642;
 A642: SINK_ DISP, SINK_ 37&DISP, TASK, BUS, :A636;
-A643: L_ ACDEST, :A452;
-A644: T_ 177777, :A652;
-A645: T_ 1, :A652;
-A646: MD_ SAD, :A20;
-A647: SINK_ R0, :A650;
-A650: L_ MD, TASK, :A651;
-A651: R0_ L, ACDEST, :A20;
-A652: L_ MD+T, :A653;
-A653: MAR_ SAD, SH=0, :A654;
-A654: SAD_ L, :A452;
-A655: L_ PC+1, TASK, :A656;
-A656: PC_ L, :A20;
-A657: L_ R3-T, :A672;
-A660: L_ R3, :A674;
+EmuStaWord: L_ ACDEST, :EmuStoreTask;
+EmuDszStep: T_ 177777, :EmuCountWord;
+EmuIszStep: T_ 1, :EmuCountWord;
+EmuStore: MD_ SAD, :EmuStart;
+EmuLdaWait: SINK_ R0, :EmuLdaWord;
+EmuLdaWord: L_ MD, TASK, :EmuLdaStore;
+EmuLdaStore: R0_ L, ACDEST, :EmuStart;             ACDEST: the destination AC (3.4).
+EmuCountWord: L_ MD+T, :EmuCountAddress;
+EmuCountAddress: MAR_ SAD, SH=0, :EmuCountResult;  SH=0 picks EmuCountSkip when the result is 0.
+EmuCountResult: SAD_ L, :EmuStoreTask;
+EmuSkip: L_ PC+1, TASK, :EmuSkipPc;
+EmuSkipPc: PC_ L, :EmuStart;
+A657: L_ AC0-T, :A672;
+A660: L_ AC0, :A674;
 A661: SINK_ R0, :A607;
-A662: L_ R3, :A674;
+A662: L_ AC0, :A674;
 A663: L_ PC+1, TASK, :A610;
-A664: R2_ LLSH1, L_ T, :A676;
-A665: R2_ LLSH1, L_ 0+T+1, :A676;
-A666: T_ R2, :A671;
+A664: AC1_ LLSH1, L_ T, :A676;
+A665: AC1_ LLSH1, L_ 0+T+1, :A676;
+A666: T_ AC1, :A671;
 A667: SINK_ R0, ALUCY, :A700;
 A670: L_ SAD, TASK, BUS=0, :A702;
-A671: R3_ L, L_ 0+T+1, :A701;
+A671: AC0_ L, L_ 0+T+1, :A701;
 A672: SAD_ L, L_ 0+1, TASK, ALUCY, :A673;
 A673: SAD_ LLSH1, :A660;
-A674: T_ R2, SH<0, :A675;
-A675: R3_ LMLSH1, L_ 0+T, T_ 0, :A664;
-A676: T_ R1, SH=0, :A677;
-A677: L_ R3-T, :A666;
-A700: T_ R2, :A670;
-A701: R2_ L, :A670;
+A674: T_ AC1, SH<0, :A675;
+A675: AC0_ LMLSH1, L_ 0+T, T_ 0, :A664;
+A676: T_ AC2, SH=0, :A677;
+A677: L_ AC0-T, :A666;
+A700: T_ AC1, :A670;
+A701: AC1_ L, :A670;
 A702: SAD_ LLSH1, :A662;
 A703: R7_ L, L_ 0, :A704;
 A704: L_ 177770+1, TASK, :A720;
-A705: T_ R3, :A730;
-A706: L_ R2, BUSODD, :A721;
+A705: T_ AC0, :A730;
+A706: L_ AC1, BUSODD, :A721;
 A707: SINK_ R0, :A607;
-A710: R2_ LMRSH1, L_ T, T_ 0, :A712;
+A710: AC1_ LMRSH1, L_ T, T_ 0, :A712;
 A711: L_ T_ R7+T+1, :A722;
-A712: R3_ LMRSH1, :A723;
+A712: AC0_ LMRSH1, :A723;
 A713: T_ 1, :A712;
-A714: R2_ LMRSH1, L_ T, T_ 0, :A716;
+A714: AC1_ LMRSH1, L_ T, T_ 0, :A716;
 A715: L_ T_ R7+T+1, :A725;
-A716: R3_ LMRSH1, :A726;
+A716: AC0_ LMRSH1, :A726;
 A717: T_ 1, :A716;
 A720: SAD_ L, :A706;
-A721: T_ R3, :A710;
-A722: L_ R2, ALUCY, :A710;
-A723: L_ R2, BUSODD, :A724;
-A724: T_ R3, :A714;
-A725: L_ R2, ALUCY, :A714;
+A721: T_ AC0, :A710;
+A722: L_ AC1, ALUCY, :A710;
+A723: L_ AC1, BUSODD, :A724;
+A724: T_ AC0, :A714;
+A725: L_ AC1, ALUCY, :A714;
 A726: L_ SAD+1, TASK, BUS=0, :A727;
 A727: SAD_ L, :A706;
-A730: R3_ L, L_ T, TASK, :A731;
-A731: R2_ L, :A707;
+A730: AC0_ L, L_ T, TASK, :A731;
+A731: AC1_ L, :A707;
 A732: R7_ L, L_ 0, :A740;
-A733: T_ R2, :A736;
-A734: T_ R3, :A732;
+A733: T_ AC1, :A736;
+A734: T_ AC0, :A732;
 A735: L_ T_ R7, TASK, :A177;
 A736: L_ 17ANDT, :A734;
 A737: L_ T_ R7, TASK, :A176;
@@ -794,10 +800,10 @@ A753: T_ 460, :A775;
 A754: L_ R7ANDNOTT, :A1020;
 A755: MD_ R7, :A777;
 A756: R10_ L, :A1011;
-A757: L_ R2-1, :A1032;
+A757: L_ AC1-1, :A1032;
 A760: L_ MDANDT, :A761;
 A761: MAR_ T_ R0, :A762;
-A762: R2_ L, :A763;
+A762: AC1_ L, :A763;
 A763: L_ MD+T, TASK, :A764;
 A764: R0_ L, :A765;
 A765: MAR_ R0+1, :A766;
@@ -808,14 +814,14 @@ A771: L_ R35+T, :A772;
 A772: R35_ L, :A773;
 A773: L_ R10-1, TASK, BUS=0, :A774;
 A774: R10_ L, :A752;
-A775: MAR_ R2+T, T_ R2, :A1000;
+A775: MAR_ AC1+T, T_ AC1, :A1000;
 A776: MAR_ R35+1, :A1026;
 A777: L_ T_ R10-1, BUS=0, :A1010;
 A1000: L_ DISP, :A1001;
 A1001: R10_ L, :A1002;
 A1002: L_ MD, :A1003;
 A1003: R36_ L, L_ 0+T+1, TASK, :A1004;
-A1004: R2_ L, :A1005;
+A1004: AC1_ L, :A1005;
 A1005: L_ 5, :A1006;
 A1006: IR_ SAD, TASK, :A1007;
 A1007: SAD_ L, :A777;
@@ -823,7 +829,7 @@ A1010: MAR_ R0-T-1, :A756;
 A1011: T_ DISP, :A1012;
 A1012: L_ R35+T, :A1013;
 A1013: T_ MD, :A1014;
-A1014: SINK_ R2, BUS, :A1015;
+A1014: SINK_ AC1, BUS, :A1015;
 A1015: R35_ L, L_ T, TASK, :A160;
 A1016: T_ R36, BUS=0, :A1017;
 A1017: T_ R7.T, :A754;
@@ -837,82 +843,82 @@ A1026: T_ R7, :A1027;
 A1027: L_ MDORT, :A1030;
 A1030: MAR_ R35+1, :A1031;
 A1031: R7_ L, TASK, :A755;
-A1032: R2_ L, :A1033;
+A1032: AC1_ L, :A1033;
 A1033: IR_ 14023, :A1034;
-A1034: L_ MD, TASK, :A531;
+A1034: L_ MD, TASK, :EmuRightShift;
 A1035: L_ R37, :A1036;
-A1036: R2_ L, :A650;
+A1036: AC1_ L, :EmuLdaWord;
 A1037: T_ 77777, :A1040;
 A1040: L_ RSNFANDT, :A1041;
-A1041: R3_ L, TASK, :A1057;
+A1041: AC0_ L, TASK, :A1057;
 A1042: L_ 3+T, :A1041;
-A1043: R3_ L, :A1046;
+A1043: AC0_ L, :A1046;
 A1044: SINK_ DISP, SINK_ 7&DISP, BUS, :A610;
 A1045: SINK_ DISP, SINK_ 7&DISP, BUS, :A611;
 A1046: L_ MD, :A1047;
 A1047: T_ R0+1, BUS=0, :A1050;
-A1050: MAR_ R2+T, :A606;
+A1050: MAR_ AC1+T, :A606;
 A1051: R0_ L, TASK, :A1052;
 A1052: MD_ R7, :A1053;
 A1053: L_ NWW, BUS=0, :A1054;
 A1054: L_ PC-1, SH<0, :A1044;
 A1055: L_ PC+T+1, :A1056;
 A1056: L_ PCANDT, TASK, ALUCY, :A1057;
-A1057: R7_ L, :A20;
+A1057: R7_ L, :EmuStart;
 A1060: SINK_ R0, :EmulatorTask;
-A1061: L_ 177777, TASK, :A651;
-A1062: L_ R3, WRTRAM, :A1063;
+A1061: L_ 177777, TASK, :EmuLdaStore;
+A1062: L_ AC0, WRTRAM, :A1063;
 A1063: L_ R0, :A607;
 A1064: SINK_ R0, :A1065;
 A1065: L_ MD, :A1066;
 A1066: T_ MD, :A1067;
-A1067: R3_ L, L_ T, TASK, :A1070;
-A1070: R2_ L, :A20;
+A1067: AC0_ L, L_ T, TASK, :A1070;
+A1070: AC1_ L, :EmuStart;
 A1071: SINK_ R0, :A1072;
-A1072: MD_ R3, TASK, :A1073;
-A1073: MD_ R2, :A20;
+A1072: MD_ AC0, TASK, :A1073;
+A1073: MD_ AC1, :EmuStart;
 A1074: SINK_ R0, :A1075;
-A1075: MD_ R3, :A1076;
-A1076: MD_ R2, :A1065;
+A1075: MD_ AC0, :A1076;
+A1076: MD_ AC1, :A1065;
 A1077: SINK_ R0, :A1100;
-A1100: MD_ R1, :A116;
-A1101: T_ R3, :A1102;
-A1102: L_ R2XORT, :A1103;
-A1103: MD_ R3, :A1104;
+A1100: MD_ AC2, :A116;
+A1101: T_ AC0, :A1102;
+A1102: L_ AC1XORT, :A1103;
+A1103: MD_ AC0, :A1104;
 A1104: MAR_ R0, :A1105;
-A1105: R3_ L, TASK, :A1106;
-A1106: MD_ R3, :A20;
-A1107: T_ NWW, :A1110;
-A1110: T_ MDORT, :A1111;
-A1111: L_ MDANDT, :A1112;
-A1112: SAD_ L, L_ T, SH=0, :A1113;
-A1113: NWW_ L, L_ 0+1, :A536;
-A1114: L_ SAD, :A1115;
-A1115: MD_ NWW, TASK, :A1116;
-A1116: NWW_ L, :A20;
-A1117: R7_ L, L_ 0, :A1120;
-A1120: MD_ PC, TASK, :A1121;
-A1121: PC_ L, :A1122;
-A1122: T_ SAD, :A1123;
-A1123: L_ R7ANDT, T_ R7, :A1124;
-A1124: L_ T, T_ PC, SH=0, :A1125;
-A1125: R7_ LLSH1, :A570;
-A1126: R7_ L, :A1127;
-A1127: T_ R7, :A1130;
-A1130: L_ NWWXORT, :A1131;
-A1131: T_ MD, :A1132;
-A1132: NWW_ L, L_ T, :A1133;
-A1133: PC_ L, L_ T_ 0+1, TASK, :A1134;
-A1134: SAD_ LMRSH1, :A537;
+A1105: AC0_ L, TASK, :A1106;
+A1106: MD_ AC0, :EmuStart;
+EmuInterruptNww: T_ NWW, :EmuWaiting;
+EmuWaiting: T_ MDORT, :EmuActiveWaiting;           WW OR NWW.
+EmuActiveWaiting: L_ MDANDT, :EmuSaveActive;       ACTIVE AND the waiting channels.
+EmuSaveActive: SAD_ L, L_ T, SH=0, :EmuMergeWaiting; SH=0 picks EmuNoActive when none is active.
+EmuMergeWaiting: NWW_ L, L_ 0+1, :EmuSavePc;
+EmuNewNww: L_ SAD, :EmuStoreWw;
+EmuStoreWw: MD_ NWW, TASK, :EmuSetNww;
+EmuSetNww: NWW_ L, :EmuStart;
+EmuFirstChannel: R7_ L, L_ 0, :EmuStorePc;         R7: the channel's bit, from channel 15 (bit 15) down.
+EmuStorePc: MD_ PC, TASK, :EmuChannelIndex;
+EmuChannelIndex: PC_ L, :EmuActiveBits;            PC counts the channels passed.
+EmuActiveBits: T_ SAD, :EmuTestChannel;
+EmuTestChannel: L_ R7ANDT, T_ R7, :EmuChannelResult;
+EmuChannelResult: L_ T, T_ PC, SH=0, :EmuShiftChannel; SH=0 picks EmuNextChannel when it doesn't wait.
+EmuShiftChannel: R7_ LLSH1, :EmuVector;
+EmuChannelBit: R7_ L, :EmuClearChannel;
+EmuClearChannel: T_ R7, :EmuClearWaiting;
+EmuClearWaiting: L_ NWWXORT, :EmuVectorWord;
+EmuVectorWord: T_ MD, :EmuStoreWaiting;
+EmuStoreWaiting: NWW_ L, L_ T, :EmuJumpVector;
+EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
+EmuDisable: SAD_ LMRSH1, :EmuNoActive;             MAGIC shifts T's 1 in: 100000B, interrupts off.
 A1135: SINK_ S0, BUSODD, :A1142;
 A1136: L_ T_ 4, :A1140;
-A1137: R2_ L, :A607;
-A1140: MAR_ R1+T, :A1156;
+A1137: AC1_ L, :A607;
+A1140: MAR_ AC2+T, :A1156;
 A1141: SINK_ R0, TASK, :A637;
 A1142: L_ T_ 6, :A1140;
 A1143: R7_ L, L_ T, TASK, :A1144;
 A1144: S1_ M, :A1145;
-A1145: T_ R2, :A1146;
+A1145: T_ AC1, :A1146;
 A1146: L_ S1-T, :A1147;
 A1147: S1_ M, TASK, SH<0, :A1150;
 A1150: SINK_ R0, :A1136;
@@ -925,8 +931,8 @@ A1156: SINK_ S0, BUS, :A1160;
 A1157: T_ R36, :A1161;
 A1160: L_ MD, :A1160;
 A1161: L_ S3-T-1, :A1165;
-A1162: R3_ L, L_ 0+1, TASK, :A1170;
-A1163: R3_ L, L_ 0-1, TASK, :A1170;
+A1162: AC0_ L, L_ 0+1, TASK, :A1170;
+A1163: AC0_ L, L_ 0-1, TASK, :A1170;
 A1164: T_ MD, :A1151;
 A1165: T_ S0+1, SH<0, :A1167;
 A1166: T_ MD, :A1143;
@@ -974,7 +980,7 @@ A1237: R0_ L, L_ 0-1, :A1240;
 A1240: S10_ M, :A1241;
 A1241: T_ S4, :A1244;
 A1242: L_ 177777, :A1247;
-A1243: T_ R2, :A1247;
+A1243: T_ AC1, :A1247;
 A1244: L_ R10-T, :A1245;
 A1245: T_ S1-1, SH<0, :A1246;
 A1246: L_ 0, :A1242;
@@ -985,10 +991,10 @@ A1252: L_ R10+T, :A1253;
 A1253: R10_ L, L_ 0+1, TASK, :A1254;
 A1254: S5_ M, :A1255;
 A1255: L_ S4, :A1256;
-A1256: R2_ L, :A1257;
+A1256: AC1_ L, :A1257;
 A1257: T_ 10, :A1260;
 A1260: L_ S3, :A1261;
-A1261: MAR_ R1+T, :A1262;
+A1261: MAR_ AC2+T, :A1262;
 A1262: R7_ L, :A1263;
 A1263: L_ 3, :A1264;
 A1264: SAD_ L, :A1265;
@@ -1001,14 +1007,14 @@ A1272: L_ T_ R7.T, TASK, :A174;
 A1273: L_ R35+T, :A1274;
 A1274: R35_ L, :A1275;
 A1275: L_ S4, :A1302;
-A1276: L_ R2, TASK, SH=0, :A1305;
-A1277: T_ R2, :A1306;
+A1276: L_ AC1, TASK, SH=0, :A1305;
+A1277: T_ AC1, :A1306;
 A1300: L_ R7, BUSODD, :A1304;
 A1301: L_ T_ S7-1, :A1314;
-A1302: SINK_ R2, TASK, BUS=0, :A1303;
+A1302: SINK_ AC1, TASK, BUS=0, :A1303;
 A1303: R7_ L, :A1300;
 A1304: R7_ LRSH1, :A1276;
-A1305: R2_ LLSH1, :A1300;
+A1305: AC1_ LLSH1, :A1300;
 A1306: L_ R35+T, :A1307;
 A1307: R35_ L, L_ T, TASK, :A1305;
 A1310: T_ S4, :A1312;
@@ -1020,17 +1026,17 @@ A1315: SINK_ S6, BUSODD, :A1310;
 A1316: S4_ M, :A1317;
 A1317: L_ S5-1, :A1322;
 A1320: S2_ M, :A1324;
-A1321: L_ R3, TASK, BUS=0, :A1340;
+A1321: L_ AC0, TASK, BUS=0, :A1340;
 A1322: S5_ M, SH<0, :A1323;
 A1323: L_ S4, :A1320;
 A1324: L_ R10, TASK, :A1325;
-A1325: R2_ L, :A1326;
+A1325: AC1_ L, :A1326;
 A1326: L_ R35, :A1327;
 A1327: T_ R36, :A1330;
 A1330: R36_ L, L_ T, :A1331;
 A1331: T_ 2, :A1261;
 A1332: T_ S3, :A1341;
-A1333: T_ R3, BUS=0, :A1347;
+A1333: T_ AC0, BUS=0, :A1347;
 A1334: T_ S0, :A1345;
 A1335: T_ S7, SH<0, :A1344;
 A1336: SINK_ S7, TASK, BUSODD, :A1340;
@@ -1038,7 +1044,7 @@ A1337: R36_ L, TASK, :A1346;
 A1340: IR_ 0, :A1332;
 A1341: L_ S7-1, :A1342;
 A1342: T_ 17.T, SH=0, :A1343;
-A1343: L_ R3-T-1, :A1334;
+A1343: L_ AC0-T-1, :A1334;
 A1344: L_ R36+T, :A1336;
 A1345: L_ 0-T-1, :A1335;
 A1346: IR_ 100, :A1333;
@@ -1048,7 +1054,7 @@ A1351: T_ 177777, :A1352;
 A1352: L_ MDXORT, :A1355;
 A1353: L_ MD, :A1355;
 A1354: SINK_ R0, SH=0, :A1351;
-A1355: MAR_ R1, :A1356;
+A1355: MAR_ AC2, :A1356;
 A1356: S3_ M, :A1357;
 A1357: T_ MD, :A1360;
 A1360: L_ DISP+T, TASK, :A1361;
@@ -1072,7 +1078,7 @@ A1401: SINK_ DISP, SINK_ 100&DISP, TASK, BUS=0, :A1420;
 A1402: S1_ M, SH<0, :A1403;
 A1403: L_ NWW, BUS=0, :A1372;
 A1404: MAR_ 7+T, :A1406;
-A1405: T_ R1, :A1404;
+A1405: T_ AC2, :A1404;
 A1406: T_ S1, :A1407;
 A1407: L_ PC-1, :A1410;
 A1410: PC_ L, :A1411;
@@ -1080,7 +1086,7 @@ A1411: L_ MD-T-1, TASK, :A1137;
 A1412: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1421;
 A1413: L_ 3, :A1433;
 A1414: T_ 14+T+1, :A1415;
-A1415: MAR_ R1+T, :A1416;
+A1415: MAR_ AC2+T, :A1416;
 A1416: SINK_ R0, :A1417;
 A1417: L_ MD, :A1401;
 A1420: S5_ M, :A1412;
@@ -1091,7 +1097,7 @@ A1424: SINK_ R0, :A1425;
 A1425: L_ MD, TASK, :A1426;
 A1426: R10_ L, :A1413;
 A1427: S6_ M, SH<0, :A1434;
-A1430: R2_ L, :A1443;
+A1430: AC1_ L, :A1443;
 A1431: SINK_ R0, :A1435;
 A1432: L_ DISP, SINK_ 14&DISP, TASK, BUS, :A1430;
 A1433: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1430;
@@ -1127,12 +1133,12 @@ A1470: T_ S0, :A1471;
 A1471: L_ MDANDT, :A1472;
 A1472: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1500;
 A1473: T_ R7, :A1444;
-A1474: SINK_ R2, BUS, :A1462;
+A1474: SINK_ AC1, BUS, :A1462;
 A1475: T_ R7, :A1464;
 A1476: T_ R7, :A1465;
 A1477: T_ R7, :A1466;
 A1500: R7_ L, :A1460;
-A1501: SINK_ R2, TASK, BUSODD, :A1506;
+A1501: SINK_ AC1, TASK, BUSODD, :A1506;
 A1502: T_ S11, :A1507;
 A1503: T_ R0, :A1507;
 A1504: XMAR_ T_ R35, :A1462;
@@ -1147,7 +1153,7 @@ A1514: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1516;
 A1515: MD_ R7, :A1520;
 A1516: R7_ L, :A1504;
 A1517: L_ MD, :A1501;
-A1520: SINK_ R2, TASK, BUS, :A1521;
+A1520: SINK_ AC1, TASK, BUS, :A1521;
 A1521: R35_ L, :A1434;
 A1522: SAD_ LLSH1, L_ T, :A160;
 A1523: T_ R36, :A1537;
@@ -1166,7 +1172,7 @@ A1537: L_ S7+T, :A1544;
 A1540: T_ SAD, :A1541;
 A1541: L_ T_ R7ORT, :A1542;
 A1542: R7_ L, L_ 0+1, SH=0, :A1543;
-A1543: SINK_ R3, BUS, :A1522;
+A1543: SINK_ AC0, BUS, :A1522;
 A1544: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1545;
 A1545: R36_ L, :A1463;
 KsecCommand: T_ 2, :KsecFetchCommand;

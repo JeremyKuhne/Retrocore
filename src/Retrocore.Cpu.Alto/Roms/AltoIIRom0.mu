@@ -241,10 +241,11 @@ $377&DISP$M7:377;
 ;
 ; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt
 ; bits into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); and
-; the cursor's two (4.4).
+; the cursor's three (4.4).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
-$CursorXComplement$R20;          CURSORX (426B) XOR 177777, loaded by the display vertical task each field.
+$CursorXComplement$R20;          CURSORX (426B) XOR 177777 from the display vertical task; 0 below the cursor.
 $CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
+$CursorRow$R27;                  The scan line's row of the cursor bitmap, negative above it (4.4).
 $CBA$R22;                        The current DCB's address plus 1 (4.3).
 $AECL$R23;                       The address of the scan line's last doubleword (DHT leaves NWRDS for DWT).
 $SLC$R24;                        Scan lines left in the current DCB in this field (4.3).
@@ -254,7 +255,7 @@ $DWA$R30;                        The address of the bit map doubleword being fet
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
 EmulatorTask: R5_ L, MAR_ L_ IR_ 0, :A522;
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
-DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for R27.
+DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
 DvtEvenFieldCursorCount: L_ 177700-T, TASK, :DvtStoreCursorCount;
 ;
 ; Task 4, KSEC, the disk sector task (6).
@@ -265,8 +266,10 @@ DvtClearSlc: SLC_ L, :DvtReadInterruptMask;        SLC 0: DHT starts by followin
 ; Task 7, the Ethernet task (7).
 EthernetTask: L_ 0, ERBFCT, :A152;
 ;
-; Task 10B, MRT, memory refresh (2.3), which also sets up the cursor for each scan line (4.4).
-MemoryRefreshTask: MAR_ R37, :A351;
+; Task 10B, MRT, memory refresh (2.3), woken every 38.08 microseconds (appendix D). Each time it makes four refresh
+; cycles and, between them, moves the mouse coordinates one step (5.2), ticks the clock in R37 and RTC, runs the
+; interval timer (3.1, RCLK and SIT), and sets up the cursor for the next scan line (4.4).
+MemoryRefreshTask: MAR_ R37, :MrtMouseDispatch;    A refresh cycle: RSELECT is 37B (2.3).
 ;
 ; Task 11B, DWT, the display word task (4). Each scan line it gives the display's buffer HTAB blank words, then the
 ; line's doublewords from DWA through AECL, and blocks after the last (4.3).
@@ -318,7 +321,7 @@ DvtStoreNww: NWW_ L, T_ 0-1, :DvtComplementCursorX;
 DvtComplementCursorX: L_ MDXORT, :DvtReadCursorY;  x XOR 177777, for the cursor task.
 DvtReadCursorY: T_ MD, EVENFIELD, :DvtStoreCursorX; y; EVENFIELD picks the even field's count below.
 DvtStoreCursorX: CursorXComplement_ L, :DvtOddFieldCursorCount;
-DvtStoreCursorCount: R27_ L, :DisplayVerticalTask; The memory refresh task adds 2 a line (4.4).
+DvtStoreCursorCount: CursorRow_ L, :DisplayVerticalTask; The memory refresh task adds 2 a line (4.4).
 DhtCheckSlc: L_ SLC-1, BUS=0, :DhtStoreSlc;        BUS=0 picks DhtFollowLink when no lines are left.
 DhtStoreSlc: SLC_ L, :DhtNextLine;
 DhtSkipLink: SINK_ MD, :DhtSetMode;                The link, not needed.
@@ -491,78 +494,78 @@ A323: SINK_ R0, TASK, :A324;
 A324: SINK_ R0, :A325;
 A325: SINK_ R0, EBFCT, :A326;
 A326: SINK_ R0, :A202;
-A327: R21_ L, :MemoryRefreshTask;
-A330: R37_ L, :A373;
-A331: R37_ L, :A332;
-A332: T_ 2, :A363;
-A333: MAR_ 422, :A404;
-A334: L_ T_ R27, :A417;
-A335: R21_ L, TASK, :A327;
-A336: MAR_ 430+T+1, :A356;
-A337: R27_ L, L_ 0, TASK, :A327;
-A340: L_ R37ANDNOTT, T_ R37, :A361;
-A341: T_ 0, :A425;
-A342: L_ T_ 0, :A425;
-A343: L_ T_ 177777, :A425;
-A344: T_ 177777, :A425;
-A345: L_ 177777XORT, T_ 177777, :A425;
-A346: L_ 1+T, T_ 1, :A425;
-A347: T_ 1, :A425;
-A350: L_ 1ANDT, T_ 1, :A425;
-A351: SINK_ MOUSE, SINK_ 17&MOUSE, BUS, :A360;
-A352: SINK_ MD, TASK, BUS=0, :A377;
-A353: L_ MD, :A400;
-A354: T_ 200, :A367;
-A355: MAR_ 430, :A412;
-A356: T_ R20, :A421;
-A357: T_ 0, :A421;
-A360: L_ T_ 177776, :A340;
-A361: T_ 3+T+1, SH=0, :A362;
-A362: L_ 7777ANDT, :A330;
-A363: MAR_ R37XORT, T_ R37, :A364;
-A364: L_ 7774ANDT, :A365;
-A365: SINK_ R0, TASK, SH=0, :A366;
-A366: SINK_ R0, :A354;
-A367: MAR_ R37XORT, :A370;
-A370: L_ R20, BLOCK, :A371;
-A371: T_ 2ORT, SH=0, :A372;
-A372: MAR_ R37XORT, :A334;
-A373: MAR_ 177701, :A374;
-A374: L_ 2ANDT, :A375;
-A375: L_ T_ 7774.T, SH=0, :A376;
-A376: R21_ L, :A352;
-A377: R11_ L, :A332;
-A400: MAR_ 526-1, :A401;
-A401: R25_ L, :A402;
-A402: L_ MD-T, :A403;
-A403: L_ R25, TASK, SH=0, :A377;
-A404: L_ R21, :A405;
-A405: R37_ L, :A406;
-A406: T_ NWW, :A407;
-A407: MD_ R11, :A410;
-A410: L_ MDORT, TASK, :A411;
-A411: NWW_ L, :A332;
-A412: SINK_ R0, :A413;
-A413: L_ MD+1, :A414;
-A414: MAR_ 430, :A415;
-A415: R25_ L, TASK, :A416;
-A416: MD_ R25, :A354;
-A417: L_ 20-T-1, SH<0, :A420;
-A420: L_ 2+T, SH<0, :A336;
-A421: R27_ L, L_ T, :A422;
-A422: R20_ L, :A423;
-A423: L_ MD, TASK, :A424;
-A424: R21_ L, :MemoryRefreshTask;
-A425: MAR_ 424, :A426;
-A426: R25_ L, :A427;
-A427: L_ MD+T, :A430;
-A430: T_ MD, :A431;
-A431: T_ R25+T+1, :A432;
-A432: R25_ L, L_ T, :A433;
-A433: MAR_ 424, :A434;
-A434: R11_ L, :A435;
-A435: MD_ R25, TASK, :A436;
-A436: MD_ R11, :A360;
+MrtClearCursorBits: CursorBits_ L, :MemoryRefreshTask;
+MrtTimerOn: R37_ L, :MrtFetchEia;                  Interval timer mode 1 or 3 (3.1, SIT).
+MrtTimerOff: R37_ L, :MrtSecondRefresh;            Mode 0 or 2: off.
+MrtSecondRefresh: T_ 2, :MrtRefresh2;
+MrtTimerInterrupt: MAR_ 422, :MrtStopTimer;        Fetch ITQUAN and ITBITS (422B, 423B).
+MrtCursorRow: L_ T_ CursorRow, :MrtCheckBelow;     Negative above the cursor.
+MrtCursorOff: CursorBits_ L, TASK, :MrtClearCursorBits; No cursor bits.
+MrtFetchCursorWord: MAR_ 430+T+1, :MrtInCursor;    Fetch CURMAP (431B) + CursorRow.
+MrtAboveCursor: CursorRow_ L, L_ 0, TASK, :MrtClearCursorBits;
+MrtNoMotion: L_ R37ANDNOTT, T_ R37, :MrtTickClock; L is R37[15], the timer mode's low bit (3.1, SIT).
+MrtMouse1: T_ 0, :MrtFetchMouse;                   MOUSEY-1. T is the X change, L+1 the Y change.
+MrtMouse2: L_ T_ 0, :MrtFetchMouse;                MOUSEY+1.
+MrtMouse3: L_ T_ 177777, :MrtFetchMouse;           MOUSEX-1.
+MrtMouse4: T_ 177777, :MrtFetchMouse;              MOUSEX-1, MOUSEY-1.
+MrtMouse5: L_ 177777XORT, T_ 177777, :MrtFetchMouse; MOUSEX-1, MOUSEY+2 (L is 1).
+MrtMouse6: L_ 1+T, T_ 1, :MrtFetchMouse;           MOUSEX+1.
+MrtMouse7: T_ 1, :MrtFetchMouse;                   MOUSEX+1, MOUSEY-1.
+MrtMouse8: L_ 1ANDT, T_ 1, :MrtFetchMouse;         MOUSEX+1, MOUSEY+1.
+MrtMouseDispatch: SINK_ MOUSE, SINK_ 17&MOUSE, BUS, :MrtMouse; Dispatch on MOUSE (BUS[12-15], 2.1) through MrtMouse.
+MrtMode3: SINK_ MD, TASK, BUS=0, :MrtSaveItquan;   Mode 3: BUS=0 picks the interrupt if spacing.
+MrtMode1: L_ MD, :MrtFetchIttime;                  Mode 1: the EIA state.
+MrtThirdRefresh: T_ 200, :MrtRefresh3;
+MrtTickRtc: MAR_ 430, :MrtWaitRtc;                 Wrapped: RTC (430B) holds the clock's high 16 bits.
+MrtInCursor: T_ CursorXComplement, :MrtStoreRow;
+MrtBelowCursor: T_ 0, :MrtStoreRow;                x complement 0 skips the rest of the field (4.4).
+MrtMouse: L_ T_ 177776, :MrtNoMotion;              0: no motion; 1-8 change MOUSEX/MOUSEY (5.2).
+MrtTickClock: T_ 3+T+1, SH=0, :MrtMaskClock;       The clock in R37[4-13] ticks (3.1, RCLK).
+MrtMaskClock: L_ 7777ANDT, :MrtTimerOn;            A carry out of R37[4] is dropped.
+MrtRefresh2: MAR_ R37XORT, T_ R37, :MrtCheckClock; A second refresh cycle.
+MrtCheckClock: L_ 7774ANDT, :MrtClockWrapped;      Zero when the clock bits wrapped.
+MrtClockWrapped: SINK_ R0, TASK, SH=0, :MrtAfterClock;
+MrtAfterClock: SINK_ R0, :MrtThirdRefresh;
+MrtRefresh3: MAR_ R37XORT, :MrtCheckCursorX;       A third refresh cycle.
+MrtCheckCursorX: L_ CursorXComplement, BLOCK, :MrtFourthRefresh; MRT blocks until its next wakeup.
+MrtFourthRefresh: T_ 2ORT, SH=0, :MrtRefresh4;     SH=0: x is -1, the cursor is off (4.4).
+MrtRefresh4: MAR_ R37XORT, :MrtCursorRow;          A fourth refresh cycle.
+MrtFetchEia: MAR_ 177701, :MrtTimerMode;           Fetch EIALOC.
+MrtTimerMode: L_ 2ANDT, :MrtTimerClock;            R37[14] tells mode 3 from mode 1.
+MrtTimerClock: L_ T_ 7774.T, SH=0, :MrtSaveR37;    TIMEMASK 7774B: the clock bits.
+MrtSaveR37: R21_ L, :MrtMode3;                     R37 with its mode cleared, for MrtStopTimer.
+MrtSaveItquan: R11_ L, :MrtSecondRefresh;          ITQUAN's value: EIA state (1) or R37 (3).
+MrtFetchIttime: MAR_ 526-1, :MrtSaveEia;           Fetch ITTIME (525B).
+MrtSaveEia: R25_ L, :MrtCompareIttime;
+MrtCompareIttime: L_ MD-T, :MrtEiaState;           Zero when the clock reaches ITTIME.
+MrtEiaState: L_ R25, TASK, SH=0, :MrtSaveItquan;
+MrtStopTimer: L_ R21, :MrtStoreR37;
+MrtStoreR37: R37_ L, :MrtReadNww;                  Mode 0: the timer is off.
+MrtReadNww: T_ NWW, :MrtStoreItquan;
+MrtStoreItquan: MD_ R11, :MrtMergeItbits;
+MrtMergeItbits: L_ MDORT, TASK, :MrtStoreNww;      ITBITS ORed into NWW.
+MrtStoreNww: NWW_ L, :MrtSecondRefresh;
+MrtWaitRtc: SINK_ R0, :MrtIncrementRtc;
+MrtIncrementRtc: L_ MD+1, :MrtStoreRtcAddress;
+MrtStoreRtcAddress: MAR_ 430, :MrtHoldRtc;
+MrtHoldRtc: R25_ L, TASK, :MrtStoreRtc;
+MrtStoreRtc: MD_ R25, :MrtThirdRefresh;
+MrtCheckBelow: L_ 20-T-1, SH<0, :MrtNextRow;       Negative below the cursor's 16 rows.
+MrtNextRow: L_ 2+T, SH<0, :MrtFetchCursorWord;     CursorRow+2 for the next line of the field.
+MrtStoreRow: CursorRow_ L, L_ T, :MrtStoreCursorX;
+MrtStoreCursorX: CursorXComplement_ L, :MrtReadCursorWord;
+MrtReadCursorWord: L_ MD, TASK, :MrtStoreCursorBits;
+MrtStoreCursorBits: CursorBits_ L, :MemoryRefreshTask; For the cursor task.
+MrtFetchMouse: MAR_ 424, :MrtSaveYChange;          Fetch MOUSEX and MOUSEY (424B, 425B).
+MrtSaveYChange: R25_ L, :MrtNewMouseX;
+MrtNewMouseX: L_ MD+T, :MrtReadMouseY;
+MrtReadMouseY: T_ MD, :MrtNewMouseY;
+MrtNewMouseY: T_ R25+T+1, :MrtHoldMouseX;
+MrtHoldMouseX: R25_ L, L_ T, :MrtStoreMouse;
+MrtStoreMouse: MAR_ 424, :MrtHoldMouseY;
+MrtHoldMouseY: R11_ L, :MrtStoreMouseX;
+MrtStoreMouseX: MD_ R25, TASK, :MrtStoreMouseY;
+MrtStoreMouseY: MD_ R11, :MrtMouse;                Back through MrtMouse, now to MrtNoMotion.
 ; The cursor task's second word: the shift register takes the bits, and the task goes back to its start.
 LoadCursorBits: CSR_ CursorBits, :CursorTask;
 A440: NWW_ L, :ParityTask;

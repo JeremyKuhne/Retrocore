@@ -1,0 +1,92 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Reflection;
+
+namespace Retrocore.Cpu.Alto;
+
+/// <summary>
+///  The SDK's microcode sources, in Mu's language (<c>Roms/</c>): ROM0 and the constant ROM, built with
+///  <see cref="AltoMicroassembler"/>, so the machine needs no dumped PROMs.
+/// </summary>
+/// <remarks>
+///  <para>
+///   <c>AltoIIRom0.mu</c> holds ROM0's microcode and the constant ROM's contents, and includes
+///   <c>AltoII.Definitions.mu</c>, Retrocore's symbols for the manual's names. A location no statement or constant
+///   takes is left unprogrammed, as the dumped PROMs leave it: every output 0, which is
+///   <see cref="AltoProms.MicrocodeComplementedBits"/> as a microinstruction and 177777B as a constant.
+///  </para>
+/// </remarks>
+public static class AltoSdkMicrocode
+{
+    /// <summary>
+    ///  The name of ROM0's source.
+    /// </summary>
+    public const string Rom0Source = "AltoIIRom0.mu";
+
+    private const string ResourcePrefix = "Retrocore.Cpu.Alto.Roms.";
+
+    /// <summary>
+    ///  Reads one of the SDK's microcode sources by name.
+    /// </summary>
+    /// <param name="name">The source's file name, such as <see cref="Rom0Source"/>.</param>
+    /// <returns>The source's text, or <see langword="null"/> if there is no such source.</returns>
+    public static string? ReadSource(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourcePrefix + name);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using StreamReader reader = new(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    ///  Assembles ROM0's source.
+    /// </summary>
+    /// <returns>The assembly, with its diagnostics.</returns>
+    public static AltoMicroassembly AssembleRom0() => AltoMicroassembler.Assemble(Rom0Source, ReadSource);
+
+    /// <summary>
+    ///  Gets the 1K microinstructions an assembly puts in a ROM, its unused locations unprogrammed.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>The microinstructions in logical form.</returns>
+    public static uint[] RomImage(AltoMicroassembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+
+        uint[] image = new uint[AltoProms.MicrocodeWords];
+        for (int address = 0; address < image.Length; address++)
+        {
+            image[address] = assembly.Sources[address] is null
+                ? AltoProms.MicrocodeComplementedBits
+                : assembly.Microcode[address];
+        }
+
+        return image;
+    }
+
+    /// <summary>
+    ///  Gets the constant ROM an assembly declares, its unused locations unprogrammed.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>The 256 constants.</returns>
+    public static ushort[] ConstantImage(AltoMicroassembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+
+        ushort[] image = new ushort[AltoProms.ConstantWords];
+        for (int address = 0; address < image.Length; address++)
+        {
+            image[address] = assembly.ConstantsUsed[address] ? assembly.Constants[address] : (ushort)0xFFFF;
+        }
+
+        return image;
+    }
+}

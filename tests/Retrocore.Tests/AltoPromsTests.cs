@@ -141,7 +141,11 @@ public class AltoPromsTests
         alto.InstructionBank.Should().Be(AltoMicrocodeBank.Rom0);
     }
 
-    private static string RomDirectory()
+    /// <summary>
+    ///  Finds the Alto II XM dump's folder from <c>RETROCORE_ALTO_ROMS</c>, or marks the test inconclusive.
+    /// </summary>
+    /// <returns>The folder that holds the dump's files.</returns>
+    internal static string RomDirectory()
     {
         string? configured = Environment.GetEnvironmentVariable("RETROCORE_ALTO_ROMS");
         if (configured is { Length: > 0 })

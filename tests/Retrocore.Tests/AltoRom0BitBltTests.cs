@@ -14,8 +14,7 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   What the ROM does that the manual leaves open, found by running it: a block goes bottom to top when DTY is at
 ///   least STY (the manual names only DTY &gt; STY), and each line takes gray word (lines left - 1) AND 3, counting
-///   down, which the manual's phasing rule for the gray words assumes. Source type 2 is the memo's brush: the gray
-///   where the source is 1, the destination where it is 0.
+///   down. Source type 2 is the memo's brush: the gray where the source is 1, the destination where it is 0.
 ///  </para>
 /// </remarks>
 [TestClass]

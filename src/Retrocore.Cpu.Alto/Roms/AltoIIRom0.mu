@@ -914,8 +914,8 @@ EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
 EmuDisable: SAD_ LMRSH1, :EmuUpdateWw;             MAGIC shifts T's 1 in: 100000B, interrupts off.
 EmuBitBltRamCheck: SINK_ S0, BUSODD, :EmuBitBltFetchSize; BUSODD (M undriven, reading 1s: no RAM) picks EmuBitBltNoRam.
 EmuBitBltFetchDest: L_ T_ 4, :EmuBitBltFetch;      Words 4 and 5: DLX and DTY.
-EmuBitBltDone: AC1_ L, :EmuPcCheck;                AC1 gets L (0 when done); PC CALL's return (9.2.1).
-EmuBitBltFetch: MAR_ AC2+T, :EmuBitBltFetchDispatch; T and M: the pair's first word; AC2 is even, so MD then gives T+1.
+EmuBitBltDone: AC1_ L, :EmuPcCheck;                AC1 gets L (0 when finished); PC CALL's return (9.2.1).
+EmuBitBltFetch: MAR_ AC2+T, :EmuBitBltFetchDispatch; T and M: the pair's first word number; MD then gives T+1.
 EmuBitBltNoRam: SINK_ R0, TASK, :EmuNoparTrap;     No RAM: BITBLT traps like an unused opcode (3.1).
 EmuBitBltFetchSize: L_ T_ 6, :EmuBitBltFetch;      Words 6 and 7: DW and DH.
 EmuBitBltSaveWidth: XREG_ L, L_ T, TASK, :EmuBitBltHeight; XREG: DW.
@@ -929,7 +929,7 @@ EmuBitBltSaveDty: R10_ L, :EmuBitBltFetchSource;   R10: DTY.
 EmuBitBltFetchSource: L_ T_ 12, :EmuBitBltFetch;   Words 10 and 11 (12B, 13B): SLX and STY.
 EmuBitBltSaveSlx: S3_ M, L_ T, TASK, :EmuBitBltSaveSty; S3: SLX.
 EmuBitBltSaveSty: S4_ M, :EmuBitBltCompareX;       S4: STY.
-EmuBitBltFetchDispatch: SINK_ S0, BUS, :EmuBitBltPairFirst; BUS: M, the word, picks the pair's handler.
+EmuBitBltFetchDispatch: SINK_ S0, BUS, :EmuBitBltPairFirst; BUS: M, the word number, picks the pair's handler.
 EmuBitBltCompareX: T_ R36, :EmuBitBltSourceLeft;
 EmuBitBltPairFirst: L_ MD, :EmuBitBltPairFirst;
 EmuBitBltSourceLeft: L_ S3-T-1, :EmuBitBltSkewDifference;
@@ -1023,7 +1023,7 @@ EmuBitBltStepBmr: T_ S4, :EmuBitBltStepDown;
 EmuBitBltNegateWords: L_ 177776-T, :EmuBitBltVerticalStep; Left to right: less the line's words.
 EmuBitBltStepDown: L_ S0+T, TASK, :EmuBitBltSaveStep; Plus BMR.
 EmuBitBltStepUp: L_ S0-T, TASK, :EmuBitBltSaveStep; Less BMR.
-EmuBitBltStepWords: L_ S10-T, T_ S10, SH=0, :EmuBitBltVerticalStep; SH=0 (S7 1) picks EmuBitBltNegateWords; L: words.
+EmuBitBltStepWords: L_ S10-T, T_ S10, SH=0, :EmuBitBltVerticalStep; SH=0 (S7 1) picks EmuBitBltNegateWords.
 EmuBitBltVerticalStep: SINK_ S6, BUSODD, :EmuBitBltStepBmr; BUSODD (S6 -1: bottom to top) picks EmuBitBltStepUp.
 EmuBitBltSaveStep: S4_ M, :EmuBitBltNextPass;      S4: the step, the source's, then the destination's.
 EmuBitBltNextPass: L_ S5-1, :EmuBitBltCountPass;

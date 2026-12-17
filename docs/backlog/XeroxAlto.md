@@ -430,3 +430,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   both by one step each (value 5 adds 2 to MOUSEY as written); past the cursor's 16 rows MRT zeroes `CursorXComplement`,
   which is the manual's flag that stops cursor work for the field. R11 (MRT's own temporary) and R25 (shared by several
   tasks) stay unnamed.
+- **Phase 2c-2d, the parity task** (2026-12-17): `AltoIIRom0.mu` documents PART (`Par...` labels) from section 5.5:
+  it stores all ones in MECR (177026B), then a count in R21 dispatches through BUS to save SAD, PC, CBA, DWA, KNMAR
+  and DCBR in 621B down to 614B, and NWW[15] interrupts the emulator. Those registers take 5.5's names: SAD (R5),
+  PC (R6), KNMAR (R33) and DCBR (R34).

@@ -338,7 +338,7 @@ internal static class Apple3SdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(text ?? File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text ?? File.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

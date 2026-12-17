@@ -76,6 +76,31 @@ public sealed class MemoryListingTests
     }
 
     /// <summary>
+    ///  The memory patch request cannot switch to a banked CPU in its submitted source.
+    /// </summary>
+    [TestMethod]
+    public void MemoryAssemblerRejectsBankedSource()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iiplus",
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["bootSeconds"] = 0
+        });
+
+        JsonObject request = new() { ["memoryReference"] = "0x0000", ["address"] = 0x0200, ["line"] = "NOP" };
+        client.Request("retro/memory/assemble", (JsonObject)request.DeepClone()).Array("bytes").Should().ContainSingle()
+            .Which?.GetValue<int>().Should().Be(0xEA);
+
+        request["line"] = ".cpu W65C816\n    jml $128000";
+        client.Fails("retro/memory/assemble", request).Should().Contain("W65C816").And.Contain("machine");
+    }
+
+    /// <summary>
     ///  A 6809 direct-page operand is an offset in DP's page: with DP at $12, <c>LDA $34</c> accesses $1234, which
     ///  its label names in place of the $34 the text shows; with the page unknown it names nothing.
     /// </summary>

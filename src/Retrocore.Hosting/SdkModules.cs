@@ -534,7 +534,7 @@ internal static class SdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(File.ReadAllText(full), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -657,7 +657,7 @@ internal static class SdkModules
                 PredefinedSymbols = predefined
             };
 
-            return new Assembler.Assembler().Assemble(source, options);
+            return SourceBuild.AssembleForMachine(source, options);
         }
 
         AssemblyResult result = launchAssembly is null ? Assemble(resolver) : launchAssembly.Assemble(source, Assemble);
@@ -690,7 +690,7 @@ internal static class SdkModules
             SourceResolver = new FileAssemblySourceResolver()
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(string.Join('\n', lines), full), options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(string.Join('\n', lines), full), options);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

@@ -110,14 +110,53 @@ public sealed class W65C816ToolingTests
     /// <summary>
     ///  An explicit linear origin gap keeps its load addresses even at a bank boundary.
     /// </summary>
+    /// <param name="origin">The start address passed to the command.</param>
+    /// <param name="padding">The expected number of zero bytes before the instruction.</param>
     /// <returns>The test task.</returns>
     [TestMethod]
-    public async Task RawOutputCanCrossBanksWithAnExplicitLinearOrigin()
+    [DataRow("$12FFFF", 1)]
+    [DataRow("$120000", 0x10000)]
+    public async Task RawOutputCanCrossBanksWithAnExplicitLinearOrigin(string origin, int padding)
     {
         File.WriteAllText(Path.Join(_folder, "cross.asm"), ".org $130000\n    nop\n");
-        var assemble = await Run("--assemble", "cross.asm", "cross.bin", "--cpu", "W65C816", "--origin", "$12FFFF");
+        var assemble = await Run("--assemble", "cross.asm", "cross.bin", "--cpu", "W65C816", "--origin", origin);
         assemble.Code.Should().Be(0, assemble.Error);
-        File.ReadAllBytes(Path.Join(_folder, "cross.bin")).Should().Equal(0x00, 0xEA);
+        byte[] bytes = File.ReadAllBytes(Path.Join(_folder, "cross.bin"));
+        bytes.Length.Should().Be(padding + 1);
+        bytes.AsSpan(0, padding).IndexOfAnyExcept((byte)0).Should().Be(-1);
+        bytes[^1].Should().Be(0xEA);
+    }
+
+    /// <summary>
+    ///  Raw bytes must load at the stated origin, even when their logical address is separate.
+    /// </summary>
+    /// <param name="load">The physical origin of the one nonempty section.</param>
+    /// <param name="accepted">Whether that origin matches the command's load origin.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("$128000", true)]
+    [DataRow("$138000", false)]
+    public async Task RelocatedSectionRequiresItsPhysicalLoadOrigin(string load, bool accepted)
+    {
+        File.WriteAllText(Path.Join(_folder, "load.asm"), $"""
+            .section Program, {load}, 4
+            .logicalorg $348000
+                jml $348000
+            """);
+
+        var assemble = await Run("--assemble", "load.asm", "load.bin", "--cpu", "W65C816", "--origin", "$128000");
+        if (accepted)
+        {
+            assemble.Code.Should().Be(0, assemble.Error);
+            File.ReadAllBytes(Path.Join(_folder, "load.bin")).Should().Equal(0x5C, 0, 0x80, 0x34);
+            File.ReadAllText(Path.Join(_folder, "load.dbg")).Should().Contain("0x348000");
+        }
+        else
+        {
+            assemble.Code.Should().Be(1);
+            assemble.Error.Should().Contain("$138000").And.Contain("$128000");
+            NoOutput("load");
+        }
     }
 
     /// <summary>

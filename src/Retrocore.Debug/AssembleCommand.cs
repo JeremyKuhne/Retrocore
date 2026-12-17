@@ -60,15 +60,16 @@ internal static class AssembleCommand
         string debugFile = options.GetValueOrDefault("--dbg") ?? Path.ChangeExtension(output, ".dbg");
         try
         {
+            int origin = options.TryGetValue("--origin", out string? address) ? Address(address) : 0x6000;
             AssemblyResult result = SourceBuild.Assemble(
                 args[0],
                 SourceBuild.Dialect(options.GetValueOrDefault("--dialect")),
                 options.GetValueOrDefault("--cpu") ?? "Mos6502",
-                options.TryGetValue("--origin", out string? origin) ? Address(origin) : 0x6000,
+                origin,
                 options.GetValueOrDefault("--config"),
                 symbols);
 
-            File.WriteAllBytes(output, SourceBuild.OutputBytes(result).ToArray());
+            File.WriteAllBytes(output, SourceBuild.OutputBytes(result, origin).ToArray());
             File.WriteAllText(debugFile, SourceBuild.DebugInfo(result));
             return 0;
         }

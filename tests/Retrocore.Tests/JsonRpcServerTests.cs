@@ -146,26 +146,17 @@ public sealed class JsonRpcServerTests
 
             string path = Path.Join(AppContext.BaseDirectory, $"W65C816Stdio-{Guid.NewGuid():N}.asm");
             string uri = DocumentUri.FromFileSystemPath(path).Text;
-            Send(Notification("textDocument/didOpen", new JsonObject
-            {
-                ["textDocument"] = new JsonObject
-                {
-                    ["uri"] = uri,
-                    ["languageId"] = LanguageHost.LanguageId,
-                    ["version"] = 1,
-                    ["text"] = ".cpu W65C816\n.section Program, $128000, 8, 0, 1\n.if 0\n.cpu Mos6502\n.endif\n    lda l:$123456\n    jml $128000"
-                }
-            }));
+            Open(uri, ".cpu W65C816\n.section Program, $128000, 8, 0, 1\n.if 0\n.cpu Mos6502\n.endif\n    lda l:$123456\n    jml $128000");
 
             JsonObject? published = (await Read(message => message.String("method") == "textDocument/publishDiagnostics")).Object("params");
             published.String("uri").Should().Be(uri);
             published.Array("diagnostics").Should().BeEmpty();
 
-            Send(Request(2, "textDocument/completion", Position(6, 4)));
+            Send(Request(2, "textDocument/completion", Position(uri, 6, 4)));
             JsonArray completions = (await Reply(2)).Array("result") ?? [];
             completions.Select(item => item.String("label")).Should().Contain(["jml", "sep", ".cpu"]).And.NotContain("lax");
 
-            Send(Request(3, "textDocument/hover", Position(5, 5)));
+            Send(Request(3, "textDocument/hover", Position(uri, 5, 5)));
             string? hover = (await Reply(3)).Object("result").Object("contents").String("value");
             hover.Should().Be("`$128000`: `AF 56 34 12` (4 bytes)");
 
@@ -178,16 +169,36 @@ public sealed class JsonRpcServerTests
             Send(Request(4, "retrocore/instructionModes", modes));
             (await Reply(4)).Object("result").String("markdown").Should().BeNull();
 
-            Send(Request(5, "shutdown", parameters: null));
-            _ = await Reply(5);
+            string emptyUri = DocumentUri.FromFileSystemPath(Path.ChangeExtension(path, ".empty.asm")).Text;
+            Open(emptyUri, ".if 0\n.cpu W65C816\n.endif\n    ");
+            _ = await Read(message => message.String("method") == "textDocument/publishDiagnostics"
+                && message.Object("params").String("uri") == emptyUri);
+
+            Send(Request(5, "textDocument/completion", Position(emptyUri, 3, 4)));
+            JsonArray inactive = (await Reply(5)).Array("result") ?? [];
+            inactive.Select(item => item.String("label")).Should().Contain("lda").And.NotContain(["jml", "sep"]);
+
+            Send(Request(6, "shutdown", parameters: null));
+            _ = await Reply(6);
             Send(Notification("exit", parameters: null));
             await host.WaitForExitAsync().WaitAsync(timeout);
             host.ExitCode.Should().Be(0);
             (await errors).Should().BeEmpty();
 
-            JsonObject Position(int line, int character) => new()
+            void Open(string sourceUri, string text) => Send(Notification("textDocument/didOpen", new JsonObject
             {
-                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["textDocument"] = new JsonObject
+                {
+                    ["uri"] = sourceUri,
+                    ["languageId"] = LanguageHost.LanguageId,
+                    ["version"] = 1,
+                    ["text"] = text
+                }
+            }));
+
+            static JsonObject Position(string sourceUri, int line, int character) => new()
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = sourceUri },
                 ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
             };
         }

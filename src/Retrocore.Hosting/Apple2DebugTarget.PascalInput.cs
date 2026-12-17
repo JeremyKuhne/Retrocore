@@ -63,7 +63,7 @@ internal sealed partial class Apple2DebugTarget
             string path = Path.Join(SdkModules.SdkDirectory, "Pascal", "Interpreter", "1.1", "SYSTEM.APPLE.asm");
             string config = Path.ChangeExtension(path, ".cfg");
             if (!File.Exists(path) || !File.Exists(config)) { return null; }
-            return new(target, SourceBuild.Assemble(path, AssemblyDialect.Native, "Mos6502", 0xD000, config));
+            return new(target, SourceBuild.Assemble(path, AssemblyDialect.Native, "Mos6502", 0xD000, config, supportedCpus: [target.Cpu]));
         }
 
         /// <summary>

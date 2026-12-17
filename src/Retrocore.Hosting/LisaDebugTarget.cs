@@ -240,7 +240,7 @@ internal sealed partial class LisaDebugTarget
     internal static AssemblyResult AssembleChip(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
-        return new Assembler.Assembler().Assemble(
+        return SourceBuild.AssembleForMachine(
             new AssemblySource(File.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, origin, size)
             {

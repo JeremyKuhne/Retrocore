@@ -127,7 +127,7 @@ internal static class ColecoSdkModules
         };
 
         AssemblySource source = new(File.ReadAllText(full), full);
-        AssemblyResult result = new Assembler.Assembler().Assemble(source, options);
+        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
         return result.Success
             ? result
             : throw new InvalidDataException(

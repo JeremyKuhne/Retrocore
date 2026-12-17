@@ -530,13 +530,15 @@ dotnet .\artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll --
 
 The export includes `.cpu W65C816` and `.org`; pass the same options to rebuild a linear image. With
 `--cpu W65C816`, the default section ends at its last emitted byte rather than padding to its capacity.
-Raw output accepts one native section with contiguous load addresses, without a linker or Merlin output file.
+Raw output accepts one native section with contiguous load addresses starting at `--origin`, without a
+linker or Merlin output file. `.logicalorg` can change its run address, not where the raw bytes load.
 An explicit `.org` can fill a linear gap into the next bank; that differs from a sequential PC wrap back to the
 start of the same bank. Disassembly takes file-order bytes from at most one program bank, not a linear span of
 multiple banks. It can verify a wrapped export internally, but `--assemble` cannot write it as a raw loadable binary.
 
-No Retrocore machine runs W65C816 code. Project targets, debug launches and the debugger's linear disassembly
-and memory-inspection windows do not support it.
+No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
+reject W65C816 source. Debug launches and the debugger's linear disassembly and memory-inspection windows
+do not support banked 65C816 execution.
 
 ## Z80 operands
 

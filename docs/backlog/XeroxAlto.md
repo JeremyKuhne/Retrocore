@@ -444,9 +444,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 - **Phase 2c-2f, the disk word task** (2026-12-17): `AltoIIRom0.mu` documents KWD (`Kwd...` labels) from sections 6.0
   and 6.1. Each sector starts with the header (2 words, pointer DCB+3), then RECNO's dispatch takes the label (10B
   words, DCB+4) and the data (400B words, DCB+5), with INCRECNO as each starts. RWC picks the mode for each record. A
-  start delay counts up to 0 in R32 (177774B reading or checking, 177775B writing; 177757B and 177744B for the header),
+  start delay counts up to 0 in R32 (177774B reading or checking, 177775B writing; for the header 177757B and 177744B),
   and INIT ends any wait at KwdNewSector. Words go from R31 plus the count less one down to R31, high to low, with the
   checksum seeded at 521B in R32. Writing sends the sync word 1 first and the checksum last; reading compares the disk's
   checksum with its own; check mode takes one word more, the checksum, and a memory word of 0 takes the disk's word
   instead of being compared. A check mismatch turns transfers off and loads KSTAT<- 6 (check error); a checksum mismatch
-  loads KSTAT<- 0 and the command goes on. The Ethernet task follows.
+  loads KSTAT<- 0 and the command goes on. Section 6.1 says a checksum error is noted in the status (S[13]), yet by its
+  own KSTAT<- rule 0 cannot set S[13] while the normal end (KSTAT<- 4) does, the same bit 13 puzzle as the sector
+  task's, so these values stay uninterpreted beyond bits 14-15. The Ethernet task follows.

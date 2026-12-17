@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The disks are in <c>RETROCORE_APPLE3_DISKS</c> or <c>%USERPROFILE%\Retrocore\apple3-disks</c>; the tests are
-///   inconclusive without them or the ROM. Each waits for text on the screen rather than for a time.
+///   inconclusive without them (the ROM is the dump or the SDK's build). Each waits for text on the screen rather than for a time.
 ///  </para>
 /// </remarks>
 [TestClass]

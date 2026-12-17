@@ -8,8 +8,8 @@
 ; is 1234B). Documenting it from the manual, with names for what each routine does, goes task by task. The names of
 ; functions and registers are AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS
 ; 3 and 4) is named for the task whose start (the address of its number, 2.4) reaches the code through NEXT and the
-; branch conditions, and for the emulator where none does (code reached through BUS dispatches or from other
-; banks).
+; branch conditions (each ORed into the NEXT of the instruction after the one that tests it, 2.4), and for the
+; emulator where none does (code reached through BUS dispatches or from other banks).
 ;
 #AltoII.Definitions.mu;
 ;
@@ -239,16 +239,28 @@ $377&DISP$M7:377;
 !1776,1,BLANK1776;
 !1777,1,BLANK1777;
 ;
+; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt
+; bits into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); and
+; the cursor's two (4.4).
+$NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
+$CursorXComplement$R20;          CURSORX (426B) XOR 177777, loaded by the display vertical task each field.
+$CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
+$CBA$R22;                        The current DCB's address plus 1 (4.3).
+$AECL$R23;                       The address of the scan line's last doubleword (DHT leaves NWRDS for DWT).
+$SLC$R24;                        Scan lines left in the current DCB in this field (4.3).
+$HTAB$R26;                       Tab words left on the scan line (4.3).
+$DWA$R30;                        The address of the bit map doubleword being fetched (4.3).
+;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
 EmulatorTask: R5_ L, MAR_ L_ IR_ 0, :A522;
-A1: R22_ L, L_ 0, :A5;
-A2: L_ 177700-T-1, TASK, :A52;
-A3: L_ 177700-T, TASK, :A52;
+DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
+DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for R27.
+DvtEvenFieldCursorCount: L_ 177700-T, TASK, :DvtStoreCursorCount;
 ;
 ; Task 4, KSEC, the disk sector task (6).
 DiskSectorTask: MAR_ 523, :A1574;
-A5: R21_ L, :A6;
-A6: R24_ L, :A17;
+DvtClearCursorBits: CursorBits_ L, :DvtClearSlc; No cursor bits for the field's first lines.
+DvtClearSlc: SLC_ L, :DvtReadInterruptMask;        SLC 0: DHT starts by following that link.
 ;
 ; Task 7, the Ethernet task (7).
 EthernetTask: L_ 0, ERBFCT, :A152;
@@ -256,60 +268,62 @@ EthernetTask: L_ 0, ERBFCT, :A152;
 ; Task 10B, MRT, memory refresh (2.3), which also sets up the cursor for each scan line (4.4).
 MemoryRefreshTask: MAR_ R37, :A351;
 ;
-; Task 11B, DWT, the display word task (4).
-DisplayWordTask: T_ R30, :A136;
+; Task 11B, DWT, the display word task (4). Each scan line it gives the display's buffer HTAB blank words, then the
+; line's doublewords from DWA through AECL, and blocks after the last (4.3).
+DisplayWordTask: T_ DWA, :DwtLastDoublewordAddress; Woken each scan line until it blocks (4.2).
 ;
 ; Task 12B, CURT, the cursor task (4.4). During horizontal retrace it copies the cursor's x coordinate, which the
 ; display vertical task leaves in R complemented at the start of each field, and this scan line's 16 bits of the
 ; cursor bitmap, which the memory refresh task leaves in R, into the cursor hardware.
-$CursorXComplement$R20;          CURSORX (426B) XOR 177777, loaded by the display vertical task each field.
-$CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
 CursorTask: XPREG_ CursorXComplement, TASK, :LoadCursorBits;
 ;
-; Task 13B, DHT, the display horizontal task (4).
-DisplayHorizontalTask: MAR_ R22-1, :A53;
+; Task 13B, DHT, the display horizontal task (4). Before each scan line it sets up DWT's registers from the current
+; DCB, following the link to the next DCB when SLC runs out, and blocks for the rest of the field at the end of the
+; list (4.3).
+DisplayHorizontalTask: MAR_ CBA-1, :DhtCheckSlc;   Fetch the DCB's link and DCB+1 through CBA.
 ;
-; Task 14B, DVT, the display vertical task (4).
-DisplayVerticalTask: MAR_ L_ 420+1, :A1;
+; Task 14B, DVT, the display vertical task (4). At the start of each field it points CBA at DASTART+1, clears SLC,
+; ORs the mask at DASTART+1 into NWW and fetches the cursor's position (4.3, 4.4).
+DisplayVerticalTask: MAR_ L_ 420+1, :DvtSetCba;    Fetch DASTART+1, the mask of interrupts for each field (4.1).
 ;
 ; Task 15B, PART, the parity task (5.5).
 ParityTask: T_ 10, :A1765;
 ;
 ; Task 16B, KWD, the disk word task (6).
 DiskWordTask: L_ R31+T, RWC, :A1742;
-A17: T_ MD, :A23;
+DvtReadInterruptMask: T_ MD, :DvtMergeInterrupts;  The mask.
 A20: MAR_ T_ R6+SKIP, :A525;
 A21: T_ R7, SWMODE, BUS, :A1060;
 A22: R7_ L, L_ 0+1, :A740;
-A23: L_ R4ORT, :A36;
-A24: T_ 37400, :A75;
-A25: SINK_ R0, BLOCK, :A134;
-A26: R26_ LLCY8, :A30;
-A27: R26_ LLCY8, :A31;
-A30: L_ T_ 377.T, :A130;
-A31: L_ 377ANDT, :A131;
-A32: T_ 37400, :A55;
-A33: L_ T_ MD+1, BUS=0, :A74;
-A34: L_ T_ 377.T, :A70;
-A35: L_ T_ 377.T, :A71;
-A36: MAR_ 426, :A46;
+DvtMergeInterrupts: L_ NWWORT, :DvtFetchCursorLocation; ORed into NWW, it interrupts once a field.
+DhtNewDcb: T_ 37400, :DhtNewDcbMode;
+DhtEndOfList: SINK_ R0, BLOCK, :DhtStoreFirstDwa;  Link 0: block until the next field.
+DhtNewHighResolution: HTAB_ LLCY8, :DhtOddFieldNwrds;
+DhtNewLowResolution: HTAB_ LLCY8, :DhtEvenFieldNwrds; Low resolution starts at SA in both fields.
+DhtOddFieldNwrds: L_ T_ 377.T, :DhtOddFieldAecl;   The odd field starts at SA+NWRDS (4.1).
+DhtEvenFieldNwrds: L_ 377ANDT, :DhtEvenFieldAecl;  NWRDS; T keeps DCB+1.
+DhtNextLine: T_ 37400, :DhtSkipLink;               Another line of this DCB; 37400B masks HTAB.
+DhtFollowLink: L_ T_ MD+1, BUS=0, :DhtStoreCba;    L and T are the link+1; BUS=0 tests the link.
+DhtHighResolution: L_ T_ 377.T, :DhtHighResolutionAecl; NWRDS.
+DhtLowResolution: L_ T_ 377.T, :DhtLowResolutionAecl; NWRDS.
+DvtFetchCursorLocation: MAR_ 426, :DvtStoreNww;    Fetch the cursor's x and y from 426B and 427B (4.4).
 A37: MAR_ 527, :A631;
-A40: L_ R26-1, TASK, BUS=0, :A142;
-A41: SINK_ R0, BLOCK, :A141;
-A42: DDR_ 0, :A40;
-A43: MAR_ T_ R30, :A143;
-A44: DDR_ MD, BLOCK, :A147;
-A45: SINK_ MD, TASK, BUSODD, :A146;
-A46: R4_ L, T_ 0-1, :A47;
-A47: L_ MDXORT, :A50;
-A50: T_ MD, EVENFIELD, :A51;
-A51: R20_ L, :A2;
-A52: R27_ L, :DisplayVerticalTask;
-A53: L_ R24-1, BUS=0, :A54;
-A54: R24_ L, :A32;
-A55: SINK_ MD, :A56;
-A56: L_ MDANDT, T_ MD, SETMODE, :A57;
-A57: R26_ LLCY8, :A34;
+DwtCheckHtab: L_ HTAB-1, TASK, BUS=0, :DwtStoreHtab; BUS=0 picks DwtFetchDoubleword when HTAB is 0.
+DwtNoWords: SINK_ R0, BLOCK, :DwtNoWordsTask;      NWRDS 0: nothing to show on this line.
+DwtOutputTab: DDR_ 0, :DwtCheckHtab;               A blank word for each tab word.
+DwtFetchDoubleword: MAR_ T_ DWA, :DwtCompareAecl;
+DwtLastDoubleword: DDR_ MD, BLOCK, :DwtLastSecondWord; DWA was AECL: the line's last two words, then block.
+DwtDoubleword: DDR_ MD, TASK, :DwtSecondWord;
+DvtStoreNww: NWW_ L, T_ 0-1, :DvtComplementCursorX;
+DvtComplementCursorX: L_ MDXORT, :DvtReadCursorY;  x XOR 177777, for the cursor task.
+DvtReadCursorY: T_ MD, EVENFIELD, :DvtStoreCursorX; y; EVENFIELD picks the even field's count below.
+DvtStoreCursorX: CursorXComplement_ L, :DvtOddFieldCursorCount;
+DvtStoreCursorCount: R27_ L, :DisplayVerticalTask; The memory refresh task adds 2 a line (4.4).
+DhtCheckSlc: L_ SLC-1, BUS=0, :DhtStoreSlc;        BUS=0 picks DhtFollowLink when no lines are left.
+DhtStoreSlc: SLC_ L, :DhtNextLine;
+DhtSkipLink: SINK_ MD, :DhtSetMode;                The link, not needed.
+DhtSetMode: L_ MDANDT, T_ MD, SETMODE, :DhtStoreHtab; SETMODE takes bits 0-1, branching on low resolution.
+DhtStoreHtab: HTAB_ LLCY8, :DhtHighResolution;     HTAB, cycled to the low bits.
 A60: L_ DISP+T, TASK, IDISP, :A626;
 A61: MAR_ L_ DISP+T, :A613;
 A62: L_ DISP, SINK_ 17&DISP, BUS=0, :A734;
@@ -318,12 +332,12 @@ A64: MAR_ DISP+T, :A627;
 A65: SINK_ R0, :A76;
 A66: SINK_ R0, :A76;
 A67: SINK_ R0, :A76;
-A70: R23_ L, :A72;
-A71: R23_ L, T_ 0, :A72;
-A72: L_ R30+T, TASK, :A73;
-A73: R30_ L, :DisplayHorizontalTask;
-A74: R22_ L, MAR_ T, :A24;
-A75: L_ MDANDT, T_ MD, MAGIC, :A127;
+DhtHighResolutionAecl: AECL_ L, :DhtSkipOtherField; AECL holds NWRDS until DWT finishes it.
+DhtLowResolutionAecl: AECL_ L, T_ 0, :DhtSkipOtherField; Low resolution shows each line in both fields.
+DhtSkipOtherField: L_ DWA+T, TASK, :DhtStoreDwa;   In high resolution, DWA skips the other field's line.
+DhtStoreDwa: DWA_ L, :DisplayHorizontalTask;       DHT sleeps until DWT blocks.
+DhtStoreCba: CBA_ L, MAR_ T, :DhtNewDcb;           CBA is the new DCB+1; fetch that word.
+DhtNewDcbMode: L_ MDANDT, T_ MD, SETMODE, :DhtFetchBitMap; As DhtSetMode, for the new DCB.
 A76: SINK_ R0, SWMODE, :A77;
 A77: R7_ LLCY8, :A37;
 A100: T_ 100000, :A574;
@@ -349,31 +363,31 @@ A123: MAR_ R0, :A1101;
 A124: L_ 0, :A1135;
 A125: XMAR_ R2, :A647;
 A126: XMAR_ R2, :A643;
-A127: MAR_ R22+1, BUSODD, :A26;
-A130: R23_ L, :A132;
-A131: R23_ L, T_ 0, :A132;
-A132: L_ MD+T, :A133;
-A133: T_ MD-1, :A134;
-A134: R30_ L, L_ T, TASK, :A135;
-A135: R24_ L, :DisplayHorizontalTask;
-A136: T_ 177775+T+1, :A137;
-A137: L_ R23+T, TASK, BUS=0, :A140;
-A140: R23_ L, :A40;
-A141: SINK_ R0, TASK, :A150;
-A142: R26_ L, :A42;
-A143: L_ R23-T-1, :A144;
-A144: L_ 2+T, ALUCY, :A145;
-A145: R30_ L, :A44;
-A146: SINK_ MD, BUSODD, :A43;
-A147: DDR_ MD, TASK, :A150;
-A150: SINK_ R0, :DisplayWordTask;
+DhtFetchBitMap: MAR_ CBA+1, EVENFIELD, :DhtNewHighResolution; Fetch SA and SLC; EVENFIELD picks below.
+DhtOddFieldAecl: AECL_ L, :DhtFirstDwa;
+DhtEvenFieldAecl: AECL_ L, T_ 0, :DhtFirstDwa;
+DhtFirstDwa: L_ MD+T, :DhtReadSlc;                 SA, plus NWRDS in the odd field.
+DhtReadSlc: T_ MD-1, :DhtStoreFirstDwa;            SLC, less the line being set up.
+DhtStoreFirstDwa: DWA_ L, L_ T, TASK, :DhtStoreFirstSlc;
+DhtStoreFirstSlc: SLC_ L, :DisplayHorizontalTask;
+DwtLastDoublewordAddress: T_ 177775+T+1, :DwtComputeAecl; DWA-2.
+DwtComputeAecl: L_ AECL+T, TASK, BUS=0, :DwtStoreAecl; NWRDS+DWA-2: the last doubleword. BUS=0: no words.
+DwtStoreAecl: AECL_ L, :DwtCheckHtab;
+DwtNoWordsTask: SINK_ R0, TASK, :DwtNextLine;
+DwtStoreHtab: HTAB_ L, :DwtOutputTab;
+DwtCompareAecl: L_ AECL-T-1, :DwtAdvanceDwa;       Carries if DWA is below AECL.
+DwtAdvanceDwa: L_ 2+T, ALUCY, :DwtStoreDwa;        ALUCY: the carry of the last L load (2.1).
+DwtStoreDwa: DWA_ L, :DwtLastDoubleword;
+DwtSecondWord: DDR_ MD, :DwtFetchDoubleword;
+DwtLastSecondWord: DDR_ MD, TASK, :DwtNextLine;
+DwtNextLine: SINK_ R0, :DisplayWordTask;
 A151: SINK_ R0, :A200;
 A152: R13_ L, :A203;
 A153: MAR_ 610, :A266;
-A154: SINK_ ACSOURCE, :A250;
+A154: SINK_ R0, EISFCT, :A250;
 A155: SINK_ R0, :A250;
 A156: R12_ L, TASK, :A322;
-A157: SINK_ ACDEST, :A323;
+A157: SINK_ R0, EEFCT, :A323;
 A160: R7_ L, :A746;
 A161: R7_ LMLSH1, :A746;
 A162: R7_ LMLSH1, :A743;
@@ -399,8 +413,8 @@ A205: L_ 2777, :A237;
 A206: L_ 777, :A237;
 A207: MAR_ 603, :A274;
 A210: L_ 2777, :A237;
-A211: SINK_ R0, F1=14, :A207;
-A212: SINK_ R0, F1=14, :A207;
+A211: SINK_ R0, EPFCT, :A207;
+A212: SINK_ R0, EPFCT, :A207;
 A213: SINK_ R0, :A254;
 A214: L_ 2777, :A237;
 A215: L_ 2777, :A237;
@@ -409,12 +423,12 @@ A217: L_ 2777, :A237;
 A220: R13_ L, TASK, :A222;
 A221: R25_ LLCY8, :A246;
 A222: MD_ R12, :A224;
-A223: R12_ L, ESRB_ 0, :A250;
+A223: R12_ L, EWFCT, :A250;
 A224: MAR_ 600, :A230;
-A225: SINK_ R0, TASK, DNS, :A151;
-A226: ESRB_ R0, :A250;
+A225: SINK_ R0, TASK, ERBFCT, :A151;
+A226: SINK_ R0, EWFCT, :A250;
 A227: SINK_ R0, :A153;
-A230: T_ R4, :A240;
+A230: T_ NWW, :A240;
 A231: L_ R12-1, TASK, BUS=0, :A223;
 A232: MAR_ L_ R13+1, EBFCT, :A321;
 A233: L_ 1377, :A237;
@@ -423,36 +437,36 @@ A235: L_ 2777, :A237;
 A236: T_ R12-1, BUS=0, :A273;
 A237: MAR_ 602, :A220;
 A240: MD_ R13, EPFCT, :A260;
-A241: S0_ M, MD_ UNDEFINED, TASK, :A234;
+A241: MD_ EIDFCT, TASK, :A234;
 A242: L_ R25+1, :A301;
 A243: L_ 1777, :A237;
-A244: R13_ L, L_ T, IDISP, :A241;
+A244: R13_ L, L_ T, ECBFCT, :A241;
 A245: L_ 377, :A233;
-A246: L_ T_ RMR_ 177400, :A270;
+A246: L_ T_ 177400, EILFCT, :A270;
 A247: SINK_ R0, TASK, :A257;
-A250: L_ IR_ 177400, :A316;
+A250: L_ 177400, EBFCT, :A316;
 A251: MAR_ 606, :A317;
-A252: R12_ L, L_ T, TASK, IDISP, :A265;
+A252: R12_ L, L_ T, TASK, ECBFCT, :A265;
 A253: L_ 2377, :A237;
-A254: SINK_ R13, F1=14, BUS=0, :A272;
+A254: SINK_ R13, EPFCT, BUS=0, :A272;
 A255: MAR_ 604, :A262;
 A256: SINK_ R0, :A254;
 A257: SINK_ R0, :A255;
 A260: L_ MDORT, TASK, :A261;
-A261: R4_ L, :EthernetTask;
+A261: NWW_ L, :EthernetTask;
 A262: SINK_ R0, :A263;
 A263: L_ MD, BUS=0, :A264;
 A264: T_ MD-1, :A252;
 A265: R13_ L, :A232;
-A266: T_ IR_ 377, :A267;
+A266: T_ 377, EBFCT, :A267;
 A267: L_ MDANDT, BUS=0, :A221;
 A270: L_ R25-T, SH=0, :A271;
 A271: SINK_ R0, TASK, SH=0, :A256;
-A272: SINK_ ACSOURCE, TASK, :A226;
-A273: MAR_ L_ R13+1, IR_ R13, :A244;
+A272: SINK_ R0, TASK, EISFCT, :A226;
+A273: MAR_ L_ R13+1, EBFCT, :A244;
 A274: L_ R37, :A275;
 A275: R13_ LRSH1, :A276;
-A276: L_ MD, MAGIC, :A277;
+A276: L_ MD, EOSFCT, :A277;
 A277: R12_ L, SH<0, :A300;
 A300: R25_ LLSH1, :A242;
 A301: MAR_ 603, :A302;
@@ -467,10 +481,10 @@ A311: MAR_ 604, :A312;
 A312: T_ R12, :A313;
 A313: L_ R13ANDT, :A314;
 A314: SINK_ MD, BUS=0, :A315;
-A315: R12_ L, F1=14, SH=0, :A154;
-A316: R13_ L, IDISP, :A231;
-A317: SINK_ R0, F1=14, :A320;
-A320: SINK_ R0, MAGIC, :A262;
+A315: R12_ L, EPFCT, SH=0, :A154;
+A316: R13_ L, ECBFCT, :A231;
+A317: SINK_ R0, EPFCT, :A320;
+A320: SINK_ R0, EOSFCT, :A262;
 A321: T_ R12-1, BUS=0, :A201;
 A322: EODFCT_ MD, :A232;
 A323: SINK_ R0, TASK, :A324;
@@ -524,10 +538,10 @@ A402: L_ MD-T, :A403;
 A403: L_ R25, TASK, SH=0, :A377;
 A404: L_ R21, :A405;
 A405: R37_ L, :A406;
-A406: T_ R4, :A407;
+A406: T_ NWW, :A407;
 A407: MD_ R11, :A410;
 A410: L_ MDORT, TASK, :A411;
-A411: R4_ L, :A332;
+A411: NWW_ L, :A332;
 A412: SINK_ R0, :A413;
 A413: L_ MD+1, :A414;
 A414: MAR_ 430, :A415;
@@ -551,13 +565,13 @@ A435: MD_ R25, TASK, :A436;
 A436: MD_ R11, :A360;
 ; The cursor task's second word: the shift register takes the bits, and the task goes back to its start.
 LoadCursorBits: CSR_ CursorBits, :CursorTask;
-A440: R4_ L, :ParityTask;
+A440: NWW_ L, :ParityTask;
 A441: L_ 0, :A451;
-A442: L_ R4ORT, TASK, :A440;
+A442: L_ NWWORT, TASK, :A440;
 A443: L_ R34, :A1767;
 A444: L_ R33, :A1767;
-A445: L_ R30, :A1767;
-A446: L_ R22, :A1767;
+A445: L_ DWA, :A1767;
+A446: L_ CBA, :A1767;
 A447: L_ R6, :A1767;
 A450: L_ R5, :A1767;
 A451: R37_ L, :A472;
@@ -580,7 +594,7 @@ A471: R5_ L, L_ 0+1, :A500;
 A472: MD_ 0, :A473;
 A473: MAR_ 177034, :A474;
 A474: L_ 100000, :A475;
-A475: R4_ L, T_ 0-1, :A476;
+A475: NWW_ L, T_ 0-1, :A476;
 A476: L_ MDXORT, BUSODD, :A477;
 A477: MAR_ 12, :A470;
 A500: MD_ R5, :A501;
@@ -604,7 +618,7 @@ A521: R6_ L, L_ 0+T+1, :A522;
 A522: MD_ R6, :A523;
 A523: SINK_ DISP, TASK, BUS, :A524;
 A524: R5_ L, :A460;
-A525: L_ R4, BUS=0, :A576;
+A525: L_ NWW, BUS=0, :A576;
 A526: R6_ L, L_ T, :A534;
 A527: R6_ L, :A535;
 A530: R0_ LLCY8, DNS, :A20;
@@ -643,7 +657,7 @@ A570: MAR_ 500+T+1, :A1126;
 A571: L_ 0+T+1, TASK, :A1121;
 A572: L_ MD, :A534;
 A573: L_ R6, :A534;
-A574: L_ R4ORT, TASK, :A1116;
+A574: L_ NWWORT, TASK, :A1116;
 A575: R6_ L, :A574;
 A576: L_ 0+T+1, SH<0, :A526;
 A577: L_ R3, :A772;
@@ -661,9 +675,9 @@ A612: T_ ACSOURCE, :A540;
 A613: R7_ L, :A614;
 A614: L_ MD, TASK, IDISP, :A626;
 A615: T_ 77777, :A616;
-A616: L_ R4ANDT, SH<0, :A617;
-A617: R4_ L, :A572;
-A620: L_ R4ANDT, :A621;
+A616: L_ NWWANDT, SH<0, :A617;
+A617: NWW_ L, :A572;
+A620: L_ NWWANDT, :A621;
 A621: L_ R6+1, SH=0, :A100;
 A622: L_ R37ORT, TASK, :A623;
 A623: R37_ L, :A20;
@@ -818,7 +832,7 @@ A1047: T_ R0+1, BUS=0, :A1050;
 A1050: MAR_ R2+T, :A606;
 A1051: R0_ L, TASK, :A1052;
 A1052: MD_ R7, :A1053;
-A1053: L_ R4, BUS=0, :A1054;
+A1053: L_ NWW, BUS=0, :A1054;
 A1054: L_ R6-1, SH<0, :A1044;
 A1055: L_ R6+T+1, :A1056;
 A1056: L_ R6ANDT, TASK, ALUCY, :A1057;
@@ -846,14 +860,14 @@ A1103: MD_ R3, :A1104;
 A1104: MAR_ R0, :A1105;
 A1105: R3_ L, TASK, :A1106;
 A1106: MD_ R3, :A20;
-A1107: T_ R4, :A1110;
+A1107: T_ NWW, :A1110;
 A1110: T_ MDORT, :A1111;
 A1111: L_ MDANDT, :A1112;
 A1112: R5_ L, L_ T, SH=0, :A1113;
-A1113: R4_ L, L_ 0+1, :A536;
+A1113: NWW_ L, L_ 0+1, :A536;
 A1114: L_ R5, :A1115;
-A1115: MD_ R4, TASK, :A1116;
-A1116: R4_ L, :A20;
+A1115: MD_ NWW, TASK, :A1116;
+A1116: NWW_ L, :A20;
 A1117: R7_ L, L_ 0, :A1120;
 A1120: MD_ R6, TASK, :A1121;
 A1121: R6_ L, :A1122;
@@ -863,9 +877,9 @@ A1124: L_ T, T_ R6, SH=0, :A1125;
 A1125: R7_ LLSH1, :A570;
 A1126: R7_ L, :A1127;
 A1127: T_ R7, :A1130;
-A1130: L_ R4XORT, :A1131;
+A1130: L_ NWWXORT, :A1131;
 A1131: T_ MD, :A1132;
-A1132: R4_ L, L_ T, :A1133;
+A1132: NWW_ L, L_ T, :A1133;
 A1133: R6_ L, L_ T_ 0+1, TASK, :A1134;
 A1134: R5_ LMRSH1, :A537;
 A1135: SINK_ S0, BUSODD, :A1142;
@@ -1034,7 +1048,7 @@ A1377: S5_ M, :A1400;
 A1400: T_ S5-1, :A1414;
 A1401: SINK_ DISP, SINK_ 100&DISP, TASK, BUS=0, :A1420;
 A1402: S1_ M, SH<0, :A1403;
-A1403: L_ R4, BUS=0, :A1372;
+A1403: L_ NWW, BUS=0, :A1372;
 A1404: MAR_ 7+T, :A1406;
 A1405: T_ R1, :A1404;
 A1406: T_ S1, :A1407;
@@ -1134,23 +1148,23 @@ A1543: SINK_ R3, BUS, :A1522;
 A1544: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1545;
 A1545: R36_ L, :A1463;
 A1546: T_ 2, :A1615;
-A1547: L_ 177777, F1=14, :A1642;
+A1547: L_ 177777, CLRSTAT, :A1642;
 A1550: T_ 10, :A1621;
 A1551: L_ 177777, :A1642;
 A1552: KSTAT_ 7, :A1661;
 A1553: R33_ L, :A1626;
 A1554: R32_ L, :A1633;
-A1555: SINK_ 7, RDRAM, :A1562;
+A1555: KSTAT_ 7, :A1562;
 A1556: MD_ R33, :A1636;
-A1557: SINK_ R0, IDISP, :A1562;
-A1560: SINK_ R0, F1=14, :A1664;
-A1561: T_ R33, IDISP, :A1640;
+A1557: SINK_ R0, NFER, :A1562;
+A1560: SINK_ R0, CLRSTAT, :A1664;
+A1561: T_ R33, NFER, :A1640;
 A1562: SINK_ R0, BLOCK, :A1570;
-A1563: R32_ L, ACDEST, :A1641;
-A1564: SINK_ 4, RDRAM, :A1562;
+A1563: R32_ L, XFRDAT, :A1641;
+A1564: KSTAT_ 4, :A1562;
 A1565: L_ 170000ANDT, :A1642;
-A1566: SINK_ 177774, RDRAM, :A1576;
-A1567: ESRB_ 44000, :A1643;
+A1566: KSTAT_ 177774, :A1576;
+A1567: KCOMM_ 44000, :A1643;
 A1570: SINK_ R0, TASK, :A1663;
 A1571: SINK_ R0, TASK, :A1566;
 A1572: L_ 2XORT, TASK, :A1552;
@@ -1163,10 +1177,10 @@ A1600: L_ MD, :A1601;
 A1601: R34_ L, TASK, :A1602;
 A1602: KCOMM_ 66000, :A1603;
 A1603: MAR_ 524, :A1604;
-A1604: T_ R4, :A1605;
+A1604: T_ NWW, :A1605;
 A1605: L_ MDORT, :A1606;
 A1606: MAR_ 521+1, :A1607;
-A1607: R4_ L, TASK, :A1610;
+A1607: NWW_ L, TASK, :A1610;
 A1610: MD_ KSTAT, :A1611;
 A1611: MAR_ 521, :A1612;
 A1612: KSTAT_ 5, :A1613;
@@ -1183,15 +1197,15 @@ A1624: L_ 177400ANDT, SH=0, :A1625;
 A1625: T_ MD, SH=0, :A1572;
 A1626: MAR_ 523, :A1627;
 A1627: T_ 40000, :A1630;
-A1630: L_ R33+T, T_ R33, STARTF, :A1631;
-A1631: SINK_ R31, RSNF, ALUCY, :A1632;
+A1630: L_ R33+T, KDATA_ T_ R33, :A1631;
+A1631: KADR_ R31, ALUCY, :A1632;
 A1632: L_ MDXORT, TASK, :A1554;
 A1633: MAR_ 523, :A1634;
-A1634: T_ IR_ 7772, :A1635;
+A1634: T_ 7772, SWRNRDY, :A1635;
 A1635: L_ R32ANDT, :A1556;
 A1636: SINK_ R0, TASK, SH=0, :A1637;
 A1637: SINK_ R0, :A1560;
-A1640: L_ S0XORT, :A1562;
+A1640: L_ KSTATXORT, :A1562;
 A1641: T_ R32, :A1564;
 A1642: SINK_ R0, BLOCK, SH=0, :A1571;
 A1643: T_ 277, :A1650;
@@ -1199,19 +1213,19 @@ A1644: T_ 7, :A1654;
 A1645: T_ 6, :A1654;
 A1646: SINK_ R0, :DiskSectorTask;
 A1647: MAR_ R34, :A1577;
-A1650: L_ S0ANDT, :A1651;
+A1650: L_ KSTATANDT, :A1651;
 A1651: MAR_ R34+1, :A1652;
 A1652: R31_ L, TASK, SH=0, :A1653;
-A1653: MD_ S0, :A1644;
+A1653: MD_ KSTAT, :A1644;
 A1654: MAR_ R34+T, :A1655;
-A1655: T_ R4, :A1656;
+A1655: T_ NWW, :A1656;
 A1656: L_ MDORT, :A1657;
 A1657: SINK_ R31, TASK, BUS=0, :A1660;
-A1660: R4_ L, :A1646;
+A1660: NWW_ L, :A1646;
 A1661: SINK_ R0, BLOCK, :A1662;
 A1662: SINK_ R0, TASK, :A1646;
 A1663: SINK_ R0, :A1643;
-A1664: L_ 177777, WRTRAM, :A1563;
+A1664: L_ 177777, STROBE, :A1563;
 A1665: R33_ L, :A1702;
 A1666: R32_ L, :A1745;
 A1667: R32_ L, :A1757;
@@ -1219,35 +1233,35 @@ A1670: L_ R32XORT, SH=0, :A1672;
 A1671: L_ R32-T, :A1731;
 A1672: SINK_ R0, TASK, :A1674;
 A1673: MAR_ R33, :A1703;
-A1674: ESRB_ 44000, :A1764;
+A1674: KCOMM_ 44000, :A1764;
 A1675: R32_ L, :A1745;
-A1676: L_ R32+1, BLOCK, BUSODD, :A1721;
-A1677: SINK_ R0, BLOCK, DNS, :A1763;
+A1676: L_ R32+1, BLOCK, INIT, :A1721;
+A1677: SINK_ R0, BLOCK, RECNO, :A1763;
 A1700: T_ R33, :DiskWordTask;
-A1701: L_ R32+1, BLOCK, BUSODD, :A1741;
-A1702: T_ R33, BLOCK, MAGIC, :A1710;
+A1701: L_ R32+1, BLOCK, INIT, :A1741;
+A1702: T_ R33, BLOCK, RWC, :A1710;
 A1703: R32_ L, L_ 0+T, :A1755;
 A1704: KCOMM_ 10000, :A1744;
-A1705: SINK_ 0, STARTF, :A1700;
+A1705: KDATA_ 0, :A1700;
 A1706: L_ R31-1, :A1743;
-A1707: SINK_ 1, STARTF, :A1744;
+A1707: KDATA_ 1, :A1744;
 A1710: MAR_ R34+T+1, :A1722;
-A1711: SINK_ 0, STARTF, :A1676;
+A1711: KDATA_ 0, :A1676;
 A1712: T_ 177774, :A1734;
 A1713: T_ 177775, :A1734;
-A1714: L_ RMR_ 10, :A1715;
+A1714: L_ 10, INCRECNO, :A1715;
 A1715: T_ 4, :A1730;
-A1716: L_ RMR_ 400, :A1725;
-A1717: SINK_ 4, RDRAM, :A1676;
-A1720: SINK_ 0, RDRAM, :A1721;
+A1716: L_ 400, INCRECNO, :A1725;
+A1717: KSTAT_ 4, :A1676;
+A1720: KSTAT_ 0, :A1721;
 A1721: R32_ L, TASK, SH=0, :A1711;
 A1722: T_ 177757, BLOCK, :A1734;
 A1723: T_ 177744, BLOCK, :A1734;
 A1724: T_ R32, BLOCK, SH=0, :A1751;
 A1725: T_ 5, :A1730;
-A1726: S0_ M, T_ UNDEFINED, BLOCK, SH=0, :A1754;
+A1726: T_ KDATA, BLOCK, SH=0, :A1754;
 A1727: T_ R32, BLOCK, :A1752;
-A1730: MAR_ R34+T, MAGIC, :A1732;
+A1730: MAR_ R34+T, RWC, :A1732;
 A1731: L_ 177775, SH=0, :A1761;
 A1732: R33_ L, :A1712;
 A1733: L_ 177773, TASK, :A1762;
@@ -1255,7 +1269,7 @@ A1734: L_ MD, :A1736;
 A1735: L_ 2, TASK, :A1665;
 A1736: R31_ L, L_ T, :A1740;
 A1737: SINK_ R0, BLOCK, :A1735;
-A1740: ESRB_ 4000, :A1741;
+A1740: KCOMM_ 4000, :A1741;
 A1741: R32_ L, TASK, SH<0, :A1705;
 A1742: R33_ L, BLOCK, :A1704;
 A1743: R31_ L, :A1704;
@@ -1270,12 +1284,12 @@ A1753: SINK_ R0, TASK, :A1666;
 A1754: L_ MDXORT, BUS=0, :A1670;
 A1755: R25_ L, TASK, :A1756;
 A1756: MD_ R25, :A1745;
-A1757: T_ R32, STARTF, MAGIC, :A1760;
-A1760: S0_ M, L_ UNDEFINED-T, BLOCK, :A1731;
-A1761: ESRB_ 44000, :A1720;
+A1757: T_ KDATA_ R32, RWC, :A1760;
+A1760: L_ KDATA-T, BLOCK, :A1731;
+A1761: KCOMM_ 44000, :A1720;
 A1762: R32_ L, :A1676;
 A1763: SINK_ R0, :A1714;
-A1764: L_ 6, RDRAM, :A1711;
+A1764: L_ KSTAT_ 6, :A1711;
 A1765: L_ 177777, :A1766;
 A1766: MAR_ 177026, :A1770;
 A1767: MAR_ 612+T, :A1770;

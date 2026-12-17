@@ -9,6 +9,7 @@ namespace Retrocore.Media;
 /// <summary>
 ///  The ProDOS filesystem over 512-byte blocks, including subdirectories and seedling, sapling and tree files.
 ///  The volume shares its directory and index layout with <see cref="SosVolume"/>; it is not an SOS file writer.
+///  The root uses its existing directory chain and is never extended.
 /// </summary>
 public sealed class ProDosVolume
 {
@@ -131,9 +132,9 @@ public sealed class ProDosVolume
         {
             MediaFileRules.Exists(Info(existing, parent), overwrite);
         }
-        else if (directory == Root && Word(Block(directory), 0x25) >= 51)
+        else if (directory == Root && Word(Block(directory), 0x25) >= RootCapacity())
         {
-            throw new IOException("The ProDOS volume directory is full (51 files).");
+            throw new IOException($"The ProDOS volume directory is full ({RootCapacity()} files).");
         }
         else if (Word(Block(directory), 0x25) == 65535)
         {
@@ -159,6 +160,12 @@ public sealed class ProDosVolume
         work.Directory(parent);
         List<int> old = existing is null ? [] : work.Owned(existing);
         work.Claim(existing);
+        int directoryBlock = old.FirstOrDefault(work._directories.Contains, -1);
+        if (directoryBlock >= 0)
+        {
+            throw new InvalidDataException($"ProDOS block {directoryBlock} is shared by '{name}' and a directory.");
+        }
+
         int shared = old.FirstOrDefault(work._claimed.Contains, -1);
         if (shared >= 0)
         {
@@ -272,29 +279,16 @@ public sealed class ProDosVolume
             throw new InvalidDataException("The ProDOS directory has an unsupported entry size.");
         }
 
-        if (key == Root && Word(header, 0x25) > 51)
+        List<int> chain = DirectoryChain(key);
+        if (key == Root && Word(header, 0x25) > Capacity(chain.Count))
         {
-            throw new InvalidDataException("The ProDOS volume directory has more than its fixed 51 slots.");
+            throw new InvalidDataException($"The ProDOS volume directory has more than its {Capacity(chain.Count)} slots.");
         }
 
-        HashSet<int> seen = [];
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
-        int previous = 0;
-        for (int block = key; block != 0;)
+        foreach (int block in chain)
         {
-            if (!seen.Add(block)) { throw new InvalidDataException($"The ProDOS directory loops at block {block}."); }
-            if (key == Root && seen.Count > 4)
-            {
-                throw new InvalidDataException("The ProDOS volume directory has more than its fixed 51 slots.");
-            }
-
-            _directories.Add(block);
             byte[] data = Block(block);
-            if (Word(data, 0) != previous)
-            {
-                throw new InvalidDataException($"The ProDOS directory's back link at block {block} is invalid.");
-            }
-
             for (int index = block == key ? 1 : 0; index < PerBlock; index++)
             {
                 int offset = 4 + (index * EntrySize);
@@ -316,10 +310,29 @@ public sealed class ProDosVolume
                     Word(data, offset + 0x13), data[offset + 0x15] | (data[offset + 0x16] << 8) | (data[offset + 0x17] << 16),
                     Word(data, offset + 0x1F), data[offset + 0x1E], block, offset);
             }
+        }
+    }
 
+    private List<int> DirectoryChain(int key)
+    {
+        List<int> chain = [];
+        HashSet<int> seen = [];
+        int previous = 0;
+        for (int block = key; block != 0;)
+        {
+            if (!seen.Add(block)) { throw new InvalidDataException($"The ProDOS directory loops at block {block}."); }
+            byte[] data = Block(block);
+            if (Word(data, 0) != previous)
+            {
+                throw new InvalidDataException($"The ProDOS directory's back link at block {block} is invalid.");
+            }
+
+            chain.Add(block);
             previous = block;
             block = Word(data, 2);
         }
+
+        return chain;
     }
 
     private ProDosEntry Slot(int directory, int parent)
@@ -329,7 +342,6 @@ public sealed class ProDosVolume
         while (true)
         {
             if (!seen.Add(block)) { throw new InvalidDataException("The ProDOS directory loops."); }
-            _directories.Add(block);
             byte[] data = Block(block);
             for (int index = block == directory ? 1 : 0; index < PerBlock; index++)
             {
@@ -339,9 +351,9 @@ public sealed class ProDosVolume
 
             int next = Word(data, 2);
             if (next != 0) { block = next; continue; }
-            if (directory == Root && seen.Count >= 4)
+            if (directory == Root)
             {
-                throw new IOException("The ProDOS volume directory is full (51 files).");
+                throw new IOException($"The ProDOS volume directory is full ({Capacity(seen.Count)} files).");
             }
 
             next = Allocate();
@@ -365,10 +377,19 @@ public sealed class ProDosVolume
 
     private void Claim(ProDosEntry? except)
     {
+        _directories.Clear();
         HashSet<int> directories = [];
         void Visit(int key)
         {
             if (!directories.Add(key)) { return; }
+            foreach (int block in DirectoryChain(key))
+            {
+                if (!_directories.Add(block))
+                {
+                    throw new InvalidDataException($"ProDOS directory block {block} is shared.");
+                }
+            }
+
             foreach (ProDosEntry entry in Entries(key))
             {
                 if (entry.Storage == 13)
@@ -378,7 +399,6 @@ public sealed class ProDosVolume
                         throw new InvalidDataException($"'{entry.Name}' names an invalid or shared ProDOS directory block.");
                     }
 
-                    _directories.Add(entry.Key);
                     Visit(entry.Key);
                 }
             }
@@ -442,7 +462,12 @@ public sealed class ProDosVolume
         void Add(int block)
         {
             if (block == 0) { return; }
-            if (block < 3 || block == Bitmap || block >= Blocks || IsBitmap(block) || _directories.Contains(block) || !seen.Add(block))
+            if (_directories.Contains(block))
+            {
+                throw new InvalidDataException($"'{entry.Name}' names directory block {block}.");
+            }
+
+            if (block < 3 || block == Bitmap || block >= Blocks || IsBitmap(block) || !seen.Add(block))
             {
                 throw new InvalidDataException($"'{entry.Name}' repeats or names a reserved block {block}.");
             }
@@ -564,6 +589,10 @@ public sealed class ProDosVolume
     }
 
     private bool IsBitmap(int block) => block >= Bitmap && block < Bitmap + ((Blocks + (BlockSize * 8) - 1) / (BlockSize * 8));
+
+    private int RootCapacity() => Capacity(DirectoryChain(Root).Count);
+
+    private static int Capacity(int blocks) => (blocks * PerBlock) - 1;
 
     private byte[] Block(int block)
     {

@@ -15,33 +15,40 @@ internal static class FloppyPatchFixtures
     internal const int Jv3TableSize = (2901 * 3) + 1;
 
     /// <summary>
-    ///  Builds a JV3 table with free-entry holes, mixed sector sizes and a trailer larger than a table.
+    ///  Builds a JV3 table with sized free-entry holes, mixed sector sizes and a trailer larger than a table.
     /// </summary>
     /// <returns>The image, its two data offsets and the trailer offset.</returns>
     internal static (byte[] Image, int First, int Second, int Trailer) Jv3Sparse()
     {
-        byte[] image = new byte[Jv3TableSize + 128 + 256 + Jv3TableSize];
+        int first = Jv3TableSize + 256;
+        int second = first + 128 + 128;
+        int trailer = second + 256;
+        byte[] image = new byte[trailer + Jv3TableSize];
         image.AsSpan(0, Jv3TableSize).Fill(0xFF);
         image[Jv3TableSize - 1] = 0xFF;
-        image[1] = 0xA5;
-        image[2] = 0x5A;
         image[3] = 0;
         image[4] = 1;
         image[5] = 0x81;
+        image[8] = 0xFE;
         image[9] = 0;
         image[10] = 2;
         image[11] = 0x80;
-        for (int index = 0; index < 128; index++) { image[Jv3TableSize + index] = (byte)index; }
-        for (int index = 0; index < 256; index++) { image[Jv3TableSize + 128 + index] = (byte)(index * 3); }
-        image.AsSpan(Jv3TableSize + 128 + 256).Fill(0xAA);
-        return (image, Jv3TableSize, Jv3TableSize + 128, Jv3TableSize + 128 + 256);
+        image[13] = 0xA5;
+        image[14] = 0x5A;
+        image.AsSpan(Jv3TableSize, 256).Fill(0xCC);
+        for (int index = 0; index < 128; index++) { image[first + index] = (byte)index; }
+        image.AsSpan(first + 128, 128).Fill(0xDD);
+        for (int index = 0; index < 256; index++) { image[second + index] = (byte)(index * 3); }
+        image.AsSpan(trailer).Fill(0xAA);
+        return (image, first, second, trailer);
     }
 
     /// <summary>
-    ///  Builds a full JV3 table followed by a second table and a short trailer.
+    ///  Builds a JV3 table with all slots accounted for, followed by a second table and a short trailer.
     /// </summary>
+    /// <param name="hole">Whether one first-table slot is free but still has its data block.</param>
     /// <returns>The image and the second table's data offset.</returns>
-    internal static (byte[] Image, int SecondData) Jv3Continuation()
+    internal static (byte[] Image, int SecondData) Jv3Continuation(bool hole = false)
     {
         int second = Jv3TableSize + (2901 * 128);
         byte[] image = new byte[second + Jv3TableSize + 128 + 3];
@@ -55,6 +62,13 @@ internal static class FloppyPatchFixtures
             image.AsSpan(Jv3TableSize + (index * 128), 128).Fill((byte)index);
         }
 
+        if (hole)
+        {
+            image.AsSpan(1000 * 3, 3).Fill(0xFF);
+            image[(1000 * 3) + 2] = 0xFE;
+            image.AsSpan(Jv3TableSize + (1000 * 128), 128).Fill(0xCC);
+        }
+
         image.AsSpan(second, Jv3TableSize).Fill(0xFF);
         image[second + Jv3TableSize - 1] = 0xFF;
         image[second] = 100;
@@ -63,6 +77,25 @@ internal static class FloppyPatchFixtures
         image.AsSpan(second + Jv3TableSize, 128).Fill(0x42);
         image.AsSpan(image.Length - 3).Fill(0xA5);
         return (image, second + Jv3TableSize);
+    }
+
+    /// <summary>
+    ///  Builds a JV3 table with a free entry of a given size before a live sector.
+    /// </summary>
+    /// <param name="flags">The free entry's flags.</param>
+    /// <param name="size">The free entry's data size.</param>
+    /// <returns>The image and the live sector's data offset.</returns>
+    internal static (byte[] Image, int Data) Jv3FreeSize(byte flags, int size)
+    {
+        byte[] image = new byte[Jv3TableSize + size + 128];
+        image.AsSpan(0, Jv3TableSize).Fill(0xFF);
+        image[2] = flags;
+        image[3] = 0;
+        image[4] = 1;
+        image[5] = 0x81;
+        image.AsSpan(Jv3TableSize, size).Fill(0xCC);
+        image.AsSpan(Jv3TableSize + size, 128).Fill(0x42);
+        return (image, Jv3TableSize + size);
     }
 
     /// <summary>

@@ -22,6 +22,10 @@ namespace Retrocore.Media.Trs80;
 ///   <c>$FB</c> and <c>$F8</c>, or more sectors than two tables list, as other emulators read no more. The writer
 ///   packs the tables, so a changed disk saves to the same sectors, not the same bytes.
 ///  </para>
+///  <para>
+///   Free entries own data too, sized by their own flags; the second table follows all slots of the first, while
+///   trailing free data may be absent.
+///  </para>
 /// </remarks>
 public static class Jv3Format
 {
@@ -45,6 +49,7 @@ public static class Jv3Format
 
     // The size in the flags: the IBM size code with its low bit inverted.
     private static readonly int[] s_sizes = [256, 128, 1024, 512];
+    private static readonly int[] s_freeSizes = [512, 1024, 128, 256];
 
     /// <summary>
     ///  Gets whether an image looks like JV3: its first table lists at least one sector, and the sectors it lists fit
@@ -213,7 +218,7 @@ public static class Jv3Format
         return result;
     }
 
-    // Only a full table can continue. Free entries carry no data; their other two bytes are opaque metadata.
+    // Every slot owns data, including free slots before a live one; trailing free data may be absent.
     private static List<(int Table, int Entry, int Data, int Size, byte Flags, byte Track, byte Sector)> Walk(ReadOnlySpan<byte> image)
     {
         if (image.Length < TableSize) { throw new InvalidDataException("A JV3 image starts with a sector table."); }
@@ -223,14 +228,30 @@ public static class Jv3Format
         {
             int start = offset;
             offset += TableSize;
-            int used = 0;
+            int last = -1;
+            for (int entry = 0; entry < EntriesPerTable; entry++)
+            {
+                if (image[start + (entry * 3)] != Free) { last = entry; }
+            }
+
             for (int entry = 0; entry < EntriesPerTable; entry++)
             {
                 int at = start + (entry * 3);
                 byte track = image[at];
-                if (track == Free) { continue; }
-                used++;
                 byte flags = image[at + 2];
+                if (track == Free)
+                {
+                    int freeSize = (flags & 0xFC) == 0xFC ? s_freeSizes[flags & SizeMask] : 256;
+                    offset += freeSize;
+                    if (offset > image.Length)
+                    {
+                        if (entry < last) { throw new InvalidDataException("A JV3 sector's data is truncated."); }
+                        break;
+                    }
+
+                    continue;
+                }
+
                 int size = s_sizes[flags & SizeMask];
                 if (offset + size > image.Length)
                 {
@@ -240,8 +261,6 @@ public static class Jv3Format
                 entries.Add((start, entry, offset, size, flags, track, image[at + 1]));
                 offset += size;
             }
-
-            if (used != EntriesPerTable) { break; }
         }
 
         return entries;

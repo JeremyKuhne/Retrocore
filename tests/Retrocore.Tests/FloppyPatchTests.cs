@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 public sealed class FloppyPatchTests
 {
     /// <summary>
-    ///  Free JV3 entries do not consume data, and a nonfull table ends before a trailer that looks like a table.
+    ///  Sized free JV3 entries own data before live entries; a trailer after the last live entry stays opaque.
     /// </summary>
     [TestMethod]
     public void Jv3HolesAndTrailerArePreserved()
@@ -22,26 +22,35 @@ public sealed class FloppyPatchTests
         (byte[] image, int first, int second, int trailer) = FloppyPatchFixtures.Jv3Sparse();
         FloppyDisk disk = Jv3Format.Read(image);
         disk.Track(0, 0).Select(sector => sector.Sector).Should().Equal(1, 2);
+        disk.Track(0, 0)[0].Data[0].Should().Be(0);
+        disk.Track(0, 0)[1].Data[0].Should().Be(0);
         FloppySector target = disk.Track(0, 0)[1];
         byte[] data = target.Data.ToArray();
         data[0] = 0xA5;
         disk.Write(target, data, target.DataAddressMark);
         byte[] patched = Jv3Format.Patch(disk, image);
-        patched[1..3].Should().Equal(0xA5, 0x5A);
+        patched[..3].Should().Equal(0xFF, 0xFF, 0xFF);
+        patched[13..15].Should().Equal(0xA5, 0x5A);
+        patched.AsSpan(FloppyPatchFixtures.Jv3TableSize, 256).ToArray().Should().OnlyContain(value => value == 0xCC);
+        patched.AsSpan(first + 128, 128).ToArray().Should().OnlyContain(value => value == 0xDD);
         patched[first].Should().Be(0);
         patched[second].Should().Be(0xA5);
         patched[trailer..].Should().Equal(image[trailer..]);
     }
 
     /// <summary>
-    ///  A second JV3 table is read only after a full first table, and its data offset is correct.
+    ///  A second JV3 table follows all first-table slots, including a free slot's data.
     /// </summary>
+    /// <param name="hole">Whether the first table has a free slot.</param>
+    /// <param name="count">The number of live sectors across both tables.</param>
     [TestMethod]
-    public void Jv3ContinuationRequiresAFullTable()
+    [DataRow(false, 2902)]
+    [DataRow(true, 2901)]
+    public void Jv3ContinuationFollowsAllFirstTableSlots(bool hole, int count)
     {
-        (byte[] image, int data) = FloppyPatchFixtures.Jv3Continuation();
+        (byte[] image, int data) = FloppyPatchFixtures.Jv3Continuation(hole);
         FloppyDisk disk = Jv3Format.Read(image);
-        disk.Tracks().Sum(track => track.Sectors.Count).Should().Be(2902);
+        disk.Tracks().Sum(track => track.Sectors.Count).Should().Be(count);
         FloppySector target = disk.Track(100, 0).Single();
         byte[] changed = target.Data.ToArray();
         changed[0] = 0xA5;
@@ -49,6 +58,29 @@ public sealed class FloppyPatchTests
         byte[] patched = Jv3Format.Patch(disk, image);
         patched[data].Should().Be(0xA5);
         patched[^3..].Should().Equal(0xA5, 0xA5, 0xA5);
+        if (hole) { patched[FloppyPatchFixtures.Jv3TableSize + (1000 * 128)].Should().Be(0xCC); }
+    }
+
+    /// <summary>
+    ///  Free JV3 flags use their own size encoding before a live sector.
+    /// </summary>
+    /// <param name="flags">The free entry's flags.</param>
+    /// <param name="size">Its data size.</param>
+    [TestMethod]
+    [DataRow((byte)0xFC, 512)]
+    [DataRow((byte)0xFD, 1024)]
+    [DataRow((byte)0xFE, 128)]
+    [DataRow((byte)0xFF, 256)]
+    public void Jv3FreeEntrySizesOffsetTheNextSector(byte flags, int size)
+    {
+        (byte[] image, int data) = FloppyPatchFixtures.Jv3FreeSize(flags, size);
+        FloppyDisk disk = Jv3Format.Read(image);
+        FloppySector target = disk.Track(0, 0).Single();
+        target.Data[0].Should().Be(0x42);
+        byte[] changed = target.Data.ToArray();
+        changed[0] = 0xA5;
+        disk.Write(target, changed, target.DataAddressMark);
+        Jv3Format.Patch(disk, image)[data].Should().Be(0xA5);
     }
 
     /// <summary>

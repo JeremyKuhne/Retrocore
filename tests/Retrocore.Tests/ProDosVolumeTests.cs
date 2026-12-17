@@ -231,4 +231,138 @@ public sealed class ProDosVolumeTests
         volume.List("/WORK").Select(file => file.Name).Should().Contain(["DIR", "OLD", "WORK"]);
         volume.List("WORK").Should().ContainSingle().Which.Name.Should().Be("CHILD");
     }
+
+    /// <summary>
+    ///  Destination traversal does not make an outer directory look shared when creating or replacing two levels deep.
+    /// </summary>
+    [TestMethod]
+    public void NestedInjectionDoesNotClaimTraversedDirectories()
+    {
+        byte[] image = Nested();
+        ProDosVolume volume = ProDosVolume.Read(image);
+        byte[] created = volume.Inject("OUTER/INNER/NEW", [1]);
+        ProDosVolume next = ProDosVolume.Read(created);
+        next.Read("OUTER/INNER/NEW").Should().Equal(1);
+        next.Read("OUTER/CHILD").Should().Equal("CHILD"u8.ToArray());
+        byte[] replaced = next.Inject("OUTER/INNER/OLD", [2], overwrite: true);
+        ProDosVolume.Read(replaced).Read("OUTER/INNER/OLD").Should().Equal(2);
+        ProDosVolume.Read(replaced).Read("OUTER/INNER/NEW").Should().Equal(1);
+    }
+
+    /// <summary>
+    ///  A one-block root is full at 12 slots and never grows another block.
+    /// </summary>
+    [TestMethod]
+    public void OneBlockRootNeverGrows()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 2), 2, 0);
+        FillRoot(image, 2, 12);
+        byte[] original = (byte[])image.Clone();
+        ProDosVolume volume = ProDosVolume.Read(image);
+        volume.List().Should().HaveCount(12);
+        FluentActions.Invoking(() => volume.Inject("NEW", [1]))
+            .Should().Throw<IOException>().WithMessage("*12*");
+
+        image.Should().Equal(original);
+        MediaExplorerFixtures.Block(image, 2)[2..4].ToArray().Should().Equal(0, 0);
+    }
+
+    /// <summary>
+    ///  A fifth existing root block is listed and supplies capacity beyond 51 slots.
+    /// </summary>
+    [TestMethod]
+    public void ExistingFifthRootBlockIsUsed()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        FillRoot(image, 5, 51);
+        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 5), 2, 10);
+        Span<byte> fifth = MediaExplorerFixtures.Block(image, 10);
+        MediaExplorerFixtures.Word(fifth, 0, 5);
+        MediaExplorerFixtures.Entry(fifth.Slice(4, 0x27), "FIFTH", 1, 0, 0, 0, 6, 0, 0xE3);
+        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 2), 0x25, 52);
+        MediaExplorerFixtures.Mark(image, 10, free: false);
+        ProDosVolume volume = ProDosVolume.Read(image);
+        volume.List().Should().HaveCount(52);
+        volume.List().Select(file => file.Name).Should().Contain("FIFTH");
+        byte[] changed = volume.Inject("NEW", [1]);
+        ProDosVolume.Read(changed).Read("NEW").Should().Equal(1);
+        MediaExplorerFixtures.Block(changed, 10)[4 + 0x27].Should().Be(0x13);
+    }
+
+    /// <summary>
+    ///  A target's seedling or index cannot alias a directory block before overwrite.
+    /// </summary>
+    /// <param name="indexed">Whether the alias is a sapling data pointer.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void OverwriteRejectsDirectoryBlockAliases(bool indexed)
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        Span<byte> entry = MediaExplorerFixtures.Block(image, 2).Slice(4 + (2 * 0x27), 0x27);
+        if (indexed)
+        {
+            MediaExplorerFixtures.Entry(entry, "OLD", 2, 10, 2, 513, 6, 0, 0xE3);
+            MediaExplorerFixtures.Point(MediaExplorerFixtures.Block(image, 10), 0, 7);
+            MediaExplorerFixtures.Mark(image, 10, free: false);
+        }
+        else
+        {
+            MediaExplorerFixtures.Word(entry, 0x11, 7);
+        }
+
+        byte[] original = (byte[])image.Clone();
+        FluentActions.Invoking(() => ProDosVolume.Read(image).Inject("OLD", [1], overwrite: true))
+            .Should().Throw<InvalidDataException>().WithMessage("*directory*");
+
+        image.Should().Equal(original);
+        ProDosVolume.Read(image).List("DIR").Should().ContainSingle().Which.Name.Should().Be("CHILD");
+    }
+
+    private static byte[] Nested()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        Span<byte> root = MediaExplorerFixtures.Block(image, 2);
+        Span<byte> outerEntry = root.Slice(4 + 0x27, 0x27);
+        MediaExplorerFixtures.Entry(outerEntry, "OUTER", 13, 7, 1, 512, 15, 0, 0xE3);
+        Span<byte> outer = MediaExplorerFixtures.Block(image, 7);
+        outer[4] = 0xE5;
+        "OUTER"u8.CopyTo(outer[5..]);
+        MediaExplorerFixtures.Word(outer, 0x25, 2);
+        Span<byte> innerEntry = outer.Slice(4 + (2 * 0x27), 0x27);
+        MediaExplorerFixtures.Entry(innerEntry, "INNER", 13, 10, 1, 512, 15, 0, 0xE3);
+        MediaExplorerFixtures.Word(innerEntry, 0x25, 7);
+        Span<byte> inner = MediaExplorerFixtures.Block(image, 10);
+        inner[4] = 0xE5;
+        "INNER"u8.CopyTo(inner[5..]);
+        inner[0x23] = 0x27;
+        inner[0x24] = 0x0D;
+        MediaExplorerFixtures.Word(inner, 0x25, 1);
+        MediaExplorerFixtures.Word(inner, 0x27, 7);
+        MediaExplorerFixtures.Word(inner, 0x29, 2);
+        Span<byte> old = inner.Slice(4 + 0x27, 0x27);
+        MediaExplorerFixtures.Entry(old, "OLD", 1, 11, 1, 3, 6, 0, 0xE3);
+        MediaExplorerFixtures.Word(old, 0x25, 10);
+        "OLD"u8.CopyTo(MediaExplorerFixtures.Block(image, 11));
+        MediaExplorerFixtures.Mark(image, 10, free: false);
+        MediaExplorerFixtures.Mark(image, 11, free: false);
+        return image;
+    }
+
+    private static void FillRoot(byte[] image, int last, int count)
+    {
+        int index = 0;
+        for (int block = 2; block <= last; block++)
+        {
+            Span<byte> directory = MediaExplorerFixtures.Block(image, block);
+            for (int slot = block == 2 ? 1 : 0; slot < 13 && index < count; slot++, index++)
+            {
+                MediaExplorerFixtures.Entry(directory.Slice(4 + (slot * 0x27), 0x27),
+                    $"F{index}", 1, 0, 0, 0, 6, 0, 0xE3);
+            }
+        }
+
+        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 2), 0x25, count);
+    }
 }

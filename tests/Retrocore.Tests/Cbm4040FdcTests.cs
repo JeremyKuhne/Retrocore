@@ -8,8 +8,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 4040's read/write logic on its own, with the GCR PROM from MAME's <c>c4040</c> set or the SDK's build: it reads and writes
-///  tracks, and reads noise where a track has no flux for a while.
+///  The 4040's read/write logic on its own, with the GCR PROM from MAME's <c>c4040</c> set or the SDK's build: it reads
+///  and writes tracks, and reads noise where a track has no flux for a while.
 /// </summary>
 [TestClass]
 public class Cbm4040FdcTests

@@ -87,7 +87,8 @@ internal static class LisaRoms
     }
 
     /// <summary>
-    ///  Gets the Rev H boot ROM: MAME's <c>lisa2</c> chips, interleaved, or the SDK's byte-identical build without them.
+    ///  Gets the Rev H boot ROM: MAME's <c>lisa2</c> chips, interleaved, or the SDK's byte-identical build without
+    ///  them.
     /// </summary>
     /// <returns>The ROM's 16K, as the 68000 reads it.</returns>
     public static byte[] BootRom()

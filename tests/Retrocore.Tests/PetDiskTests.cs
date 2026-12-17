@@ -12,9 +12,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 4040 dual drive on the PET's IEEE-488 bus, running its own DOS and controller ROMs. Its ROMs are
-///  MAME's <c>c4040</c> and PET sets, or the SDK's builds without them; it needs the <c>pet_flop</c> software list's <c>2040demo</c> in
-///  <c>%USERPROFILE%\Retrocore\pet-media</c>.
+///  The 4040 dual drive on the PET's IEEE-488 bus, running its own DOS and controller ROMs. Its ROMs are MAME's
+///  <c>c4040</c> and PET sets, or the SDK's builds without them; it needs the <c>pet_flop</c> software list's
+///  <c>2040demo</c> in <c>%USERPROFILE%\Retrocore\pet-media</c>.
 /// </summary>
 [TestClass]
 public class PetDiskTests

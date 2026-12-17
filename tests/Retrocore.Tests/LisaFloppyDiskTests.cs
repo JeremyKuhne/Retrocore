@@ -8,7 +8,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Lisa 2's floppy disk controller reading real Lisa disks: its 6504 program (341-0290-B) and disk state machine
-///  PROM (341-0172-A) from MAME's sets or the SDK's builds, the disks DiskCopy 4.2 images from the TOSEC Apple Lisa set.
+///  PROM (341-0172-A) from MAME's sets or the SDK's builds, the disks DiskCopy 4.2 images from the TOSEC Apple Lisa
+///  set.
 /// </summary>
 /// <remarks>
 ///  <para>

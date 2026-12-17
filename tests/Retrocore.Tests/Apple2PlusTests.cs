@@ -182,7 +182,8 @@ public class Apple2PlusTests
     }
 
     /// <summary>
-    ///  From its chip dumps, or the SDK's build of them, the II Plus powers on to AppleSoft's prompt, and a line typed in lowercase runs.
+    ///  From its chip dumps, or the SDK's build of them, the II Plus powers on to AppleSoft's prompt, and a line typed
+    ///  in lowercase runs.
     /// </summary>
     [TestMethod]
     public void BootsToAppleSoftAndRunsALine()

@@ -15,9 +15,9 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   All but the first run on MAME's <c>lisa2</c>, <c>lisa2fdc</c> and <c>lisavideo</c> sets, or the SDK's builds without
-///   them (see <see cref="LisaRoms"/>); the boot needs the TOSEC images (see <see cref="LisaDiskController"/>), and is
-///   inconclusive without them.
+///   All but the first run on MAME's <c>lisa2</c>, <c>lisa2fdc</c> and <c>lisavideo</c> sets, or the SDK's builds
+///   without them (see <see cref="LisaRoms"/>); the boot needs the TOSEC images (see <see cref="LisaDiskController"/>),
+///   and is inconclusive without them.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -305,9 +305,9 @@ public class LisaMachineTests
     }
 
     /// <summary>
-    ///  MacWorks boots from the floppy drive and ejects its disk; with the MacWorks XL system disk put in the drive, the
-    ///  Macintosh system starts the Finder. The Macintosh's <c>CurApName</c> (<c>$910</c>, Inside Macintosh volume II,
-    ///  chapter 2, The Segment Loader) names the application that is running.
+    ///  MacWorks boots from the floppy drive and ejects its disk; with the MacWorks XL system disk put in the drive,
+    ///  the Macintosh system starts the Finder. The Macintosh's <c>CurApName</c> (<c>$910</c>, Inside Macintosh volume
+    ///  II, chapter 2, The Segment Loader) names the application that is running.
     /// </summary>
     /// <param name="folder">The image's folder in <see cref="MacWorksDirectory"/>.</param>
     /// <param name="image">The MacWorks disk's file name.</param>

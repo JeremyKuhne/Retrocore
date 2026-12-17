@@ -410,5 +410,5 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   task's first word for the task (`CursorTask`, `MemoryRefreshTask`, appendix D's tasks with their sections) and
   documents the cursor task from 4.4: its two words copy `CursorXComplement` (R20, CURSORX XOR 177777, which the
   display vertical task loads each field) and `CursorBits` (R21, which the memory refresh task sets up for each scan
-  line) into XPREG and CSR. Other code still uses R21 as a temporary. The rest keeps its address labels until its task is
-  documented. The statements stay in address order, one per word, so the source remains plain Mu.
+  line) into XPREG and CSR. Other code still uses R21 as a temporary. The rest keeps its address labels until its task
+  is documented. The statements stay in address order, one per word, so the source remains plain Mu.

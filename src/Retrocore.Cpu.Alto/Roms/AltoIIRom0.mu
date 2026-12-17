@@ -5,10 +5,11 @@
 ; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so ROM0 and the constant ROM can
 ; be built without the dumps. Each statement is one microinstruction, in address order, so Mu's placement, the
 ; lowest free location, puts it back where it was; a statement not yet documented is labeled by its address (A1234
-; is 1234B). Documenting it from the manual, with names for what each routine does, goes task by task. The names of functions and registers are
-; AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the
-; task whose start (the address of its number, 2.4) reaches the code through NEXT and the branch conditions, and
-; for the emulator where none does (code reached through BUS dispatches or from other banks).
+; is 1234B). Documenting it from the manual, with names for what each routine does, goes task by task. The names of
+; functions and registers are AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS
+; 3 and 4) is named for the task whose start (the address of its number, 2.4) reaches the code through NEXT and the
+; branch conditions, and for the emulator where none does (code reached through BUS dispatches or from other
+; banks).
 ;
 #AltoII.Definitions.mu;
 ;

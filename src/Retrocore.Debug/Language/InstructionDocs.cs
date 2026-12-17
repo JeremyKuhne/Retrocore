@@ -167,14 +167,14 @@ internal static partial class InstructionDocs
         if (ReferenceEquals(set.Description, Z80Isa.Description)) { docs = s_z80; }
         else if (ReferenceEquals(set.Description, M6809Isa.Description)) { docs = s_m6809; }
         else if (ReferenceEquals(set.Description, I8080Isa.Description)) { docs = s_i8080; }
-        else if (ReferenceEquals(set.Description, M6502Isa.Description))
+        else if (ReferenceEquals(set.Description, s_w65c816.Description))
         {
-            docs = s_docs;
-            if (mnemonic.Length == 4 && char.IsAsciiDigit(mnemonic[3])) { key = mnemonic[..3]; }
+            return null;
         }
         else
         {
-            return null;
+            docs = s_docs;
+            if (mnemonic.Length == 4 && char.IsAsciiDigit(mnemonic[3])) { key = mnemonic[..3]; }
         }
 
         return docs.TryGetValue(key, out string? summary) ? (summary, MnemonicFlags(mnemonic, set)) : null;

@@ -30,8 +30,8 @@ internal interface IDebugTarget : IDebugProcessor
 
     /// <summary>
     ///  Gets the memory the debugger can name by address: the machine's CPU's <see cref="IDebugProcessor.Memory"/>
-    ///  first, then the storage in <see cref="Banks"/>, with a bank that is another processor's view, such as the
-    ///  SoftCard Z80's, as that processor's space.
+    ///  first, then each <see cref="DebugMemoryBank"/>, the storage memory references name directly whatever the
+    ///  memory map, such as the IIe's auxiliary RAM or the SoftCard Z80's memory, which is that processor's own.
     /// </summary>
     IReadOnlyList<IAddressSpace> AddressSpaces { get; }
 
@@ -159,12 +159,6 @@ internal interface IDebugTarget : IDebugProcessor
         MemoryKind.Io => "io",
         _ => "none"
     };
-
-    /// <summary>
-    ///  Gets the storage memory references can name directly, whatever the memory map, such as the IIe's
-    ///  auxiliary RAM; none on a machine whose addresses each have one home.
-    /// </summary>
-    IReadOnlyList<DebugMemoryBank> Banks { get; }
 
     /// <summary>
     ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;

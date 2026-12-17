@@ -54,39 +54,12 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     private IAddressSpace? _memory;
 
     /// <inheritdoc/>
-    public virtual IReadOnlyList<IAddressSpace> AddressSpaces
-    {
-        get
-        {
-            IReadOnlyList<DebugMemoryBank> banks = Banks;
-            if (ReferenceEquals(banks, _spacesFor) && _spaces is not null) { return _spaces; }
-            IReadOnlyList<IDebugProcessor> processors = Processors;
-            IAddressSpace[] spaces = new IAddressSpace[banks.Count + 1];
-            spaces[0] = Memory;
-            for (int index = 0; index < banks.Count; index++)
-            {
-                DebugMemoryBank bank = banks[index];
-                IAddressSpace? processor = null;
-                if (bank.InstructionSet is not null)
-                {
-                    processor = processors
-                        .Select(other => other.Memory)
-                        .FirstOrDefault(memory => memory.Name == bank.Name);
-                }
-
-                spaces[index + 1] = processor ?? new BankAddressSpace(bank);
-            }
-
-            _spacesFor = banks;
-            _spaces = spaces;
-            return spaces;
-        }
-    }
-
-    // The banks the spaces were last made for, and the spaces: a target whose banks change, as cards go in and out,
-    // gives a new list, which makes new spaces.
-    private IReadOnlyList<DebugMemoryBank>? _spacesFor;
-    private IAddressSpace[]? _spaces;
+    /// <remarks>
+    ///  <para>
+    ///   This CPU's memory, then <see cref="Banks"/>.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<IAddressSpace> AddressSpaces => [Memory, .. Banks];
 
     /// <inheritdoc/>
     public virtual IDebugTarget Machine => this;
@@ -211,7 +184,11 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual string KindOf(Enum area) =>
         IDebugTarget.KindName(MemoryInspection.KindOf(area), MemoryInspection.IsVideo(area));
 
-    /// <inheritdoc/>
+    /// <summary>
+    ///  Gets the storage memory references can name directly, whatever the memory map, such as the IIe's
+    ///  auxiliary RAM; none on a machine whose addresses each have one home. <see cref="AddressSpaces"/> lists them
+    ///  after the CPU's memory.
+    /// </summary>
     public virtual IReadOnlyList<DebugMemoryBank> Banks => [];
 
     /// <inheritdoc/>

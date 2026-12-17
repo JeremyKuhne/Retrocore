@@ -109,8 +109,8 @@ public sealed class DebugTargetDefaultsTests
     }
 
     /// <summary>
-    ///  The CPU's memory is the first address space, the IIe's banks follow it, and the SoftCard's Z80 view is the
-    ///  Z80's own space rather than a copy.
+    ///  The CPU's memory is the first address space, the IIe's banks follow it, and the SoftCard Z80's bank is the
+    ///  space the Z80 runs in.
     /// </summary>
     [TestMethod]
     public void AddressSpacesStartWithTheCpusMemory()
@@ -124,7 +124,7 @@ public sealed class DebugTargetDefaultsTests
         target.AddressSpaces[0].Should().BeSameAs(cpu);
         string[] names = [.. target.Banks.Select(bank => bank.Name).Prepend("cpu")];
         target.AddressSpaces.Select(space => space.Name).Should().Equal(names);
-        target.AddressSpaces[1].Should().BeSameAs(target.AddressSpaces[1], "a bank's space is made once");
+        target.AddressSpaces[1].Should().BeSameAs(target.Banks[0], "a bank is its own space");
 
         cpu.Write(0x0300, 0xA5).Should().BeTrue();
         cpu.Read(0x0300).Should().Be(0xA5);
@@ -137,8 +137,15 @@ public sealed class DebugTargetDefaultsTests
         machine.Bus.InstallSoftCard(slot: 4);
         SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         target.AddressSpaces[^1].Should().BeSameAs(softCard.Memory);
-        softCard.AddressSpaces.Should().BeSameAs(target.AddressSpaces);
-        softCard.Memory.Name.Should().Be(softCard.Bank.Name);
+        softCard.Memory.Should().BeSameAs(softCard.Bank, "the Z80's bank is the space it runs in");
+        IDebugTarget machineView = target;
+        machineView.Banks.Should().BeSameAs(target.Banks, "the extension hands back the target's own list");
+        ((IDebugTarget)softCard).Banks.Should().BeSameAs(target.Banks);
+        softCard.AddressSpaces.Should().HaveSameCount(target.AddressSpaces);
+        for (int index = 0; index < target.AddressSpaces.Count; index++)
+        {
+            softCard.AddressSpaces[index].Should().BeSameAs(target.AddressSpaces[index]);
+        }
     }
 
     /// <summary>
@@ -152,7 +159,7 @@ public sealed class DebugTargetDefaultsTests
         using Apple3DebugTarget target = new(machine);
         foreach (IAddressSpace space in target.AddressSpaces.Skip(1))
         {
-            DebugMemoryBank bank = target.Banks.Single(bank => bank.Name == space.Name);
+            DebugMemoryBank bank = space.Should().BeOfType<DebugMemoryBank>().Subject;
             // Every range's edges, and each page.
             IEnumerable<uint> edges = bank.Ranges.SelectMany(Edges);
             IEnumerable<uint> pages = Enumerable.Range(0, 0x100).Select(page => (uint)page << 8);
@@ -164,9 +171,42 @@ public sealed class DebugTargetDefaultsTests
         }
     }
 
+    /// <summary>
+    ///  A bank refuses a write outside its ranges, a value wider than a byte, and any write to a read-only bank.
+    /// </summary>
+    [TestMethod]
+    public void BankWritesKeepToWhatItCanChange()
+    {
+        byte[] storage = new byte[0x100];
+        byte? Peek(ushort address) => storage[address - 0x200];
+        bool Poke(ushort address, byte value)
+        {
+            storage[address - 0x200] = value;
+            return true;
+        }
+
+        DebugMemoryBank ram = new("ram", "RAM", [DayOfWeek.Monday], [(0x0200, 0x100)], Peek, Poke);
+        ram.Write(0x0210, 0x42).Should().BeTrue();
+        storage[0x10].Should().Be(0x42);
+        ram.Read(0x0210).Should().Be(0x42);
+        ram.Write(0x01FF, 0x42).Should().BeFalse("below the bank");
+        ram.Write(0x0300, 0x42).Should().BeFalse("past the bank");
+        ram.Write(0x0210, 0x142).Should().BeFalse("wider than a byte");
+        ram.Read(0x01FF).Should().BeNull();
+
+        DebugMemoryBank rom = ram with { Name = "rom", Poke = null };
+        rom.Write(0x0210, 0x24).Should().BeFalse("the bank is read-only");
+        storage[0x10].Should().Be(0x42);
+    }
+
     // The addresses on each side of a range's start and end.
     private static uint[] Edges((ushort Start, int Length) range) =>
-        [(uint)range.Start - 1, range.Start, (uint)(range.Start + range.Length - 1), (uint)(range.Start + range.Length)];
+    [
+        (uint)range.Start - 1,
+        range.Start,
+        (uint)(range.Start + range.Length - 1),
+        (uint)(range.Start + range.Length)
+    ];
 
     // An Apple IIe with blank ROMs.
     private static Apple2Machine Apple2() =>

@@ -1274,6 +1274,7 @@ internal sealed partial class AnalysisContracts
             Returns = Analyzed(address) is not { Returns: false, Incomplete: null, Breaks: false },
             Documented = true,
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
+            UnboundedStackEffect = Analyzed(address)?.UnboundedStackEffect == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,
             WritesThroughPointers = Analyzed(address) is not { Incomplete: null, WritesThroughPointers: false },
             MayChangeCode = Analyzed(address)?.MayChangeCode ?? AnalysisRoutineEngine.IsM6800Family(_set)

@@ -301,6 +301,49 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  A documented leaf still carries an unbounded stack effect through a frameless wrapper.
+    /// </summary>
+    /// <param name="repeats">Whether the leaf's store has an unexamined continuation.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void DocumentedCalleesRetainUnboundedStackEffects(bool repeats)
+    {
+        IsaDescription description = AccessRoutineIsa(repeats, writes: repeats, Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        const string Path = "DocumentedStackEffect.asm";
+        const string Source = """
+            .cpu Cpu
+            .org $1000
+            ;; Saves and restores the caller's accumulator.
+            ;; Keeps: A
+            Outer:
+                SAVE
+                CALL Wrapper
+                RESTORE
+                RET
+            Wrapper:
+                CALL Leaf
+                RET
+            ;; Accesses a cell on the stack.
+            ;; Keeps: B
+            Leaf:
+                ACCESS 4,S
+                RET
+            """;
+
+        AssemblyResult result = new Retrocore.Assembler.Assembler(description.InstructionSets)
+            .Assemble(new AssemblySource(Source, Path), new AssemblyOptions("Cpu", 0x1000, 0x20));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet docs = DocumentationSet.Create([DocumentationParser.Parse(Source, Path)], result);
+        AnalysisContracts contracts = new(result, docs, description.InstructionSets["Cpu"]);
+        contracts.Check();
+        AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No outer summary.");
+        summary.ChangesCallerStack.Should().Be(repeats);
+        summary.Returns.Should().Be(!repeats);
+    }
+
+    /// <summary>
     ///  A decoded stack-pointer postincrement with missing effects cannot certify a caller's saved frame.
     /// </summary>
     /// <param name="repeats">Whether the access can repeat.</param>
@@ -340,7 +383,7 @@ public class AnalysisSoundnessTests
             $$"""
             [isa]
             endian big
-            registers A:8 S:16 CC:8
+            registers A:8 B:8 S:16 CC:8
             flags CC Z=2
             stack S
             {{repeat}}
@@ -356,8 +399,8 @@ public class AnalysisSoundnessTests
             effects READ reads A
             [forms]
             Implied ""
-            Address "{}" fields=word memory
             Indexed "{}" fields=indexed memory indexed
+            Address "{}" fields=word memory
             Immediate "#{}" fields=m
             [Cpu]
             10 SAVE Implied

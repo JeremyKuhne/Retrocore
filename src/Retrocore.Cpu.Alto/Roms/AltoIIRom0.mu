@@ -270,7 +270,7 @@ MemoryRefreshTask: MAR_ R37, :A351;
 ;
 ; Task 11B, DWT, the display word task (4). Each scan line it gives the display's buffer HTAB blank words, then the
 ; line's doublewords from DWA through AECL, and blocks after the last (4.3).
-DisplayWordTask: T_ DWA, :DwtLastDoublewordAddress; Woken each scan line until it blocks (4.2).
+DisplayWordTask: T_ DWA, :DwtLastDoublewordAddress; Woken each scan line (4.2).
 ;
 ; Task 12B, CURT, the cursor task (4.4). During horizontal retrace it copies the cursor's x coordinate, which the
 ; display vertical task leaves in R complemented at the start of each field, and this scan line's 16 bits of the
@@ -301,7 +301,7 @@ DhtEndOfList: SINK_ R0, BLOCK, :DhtStoreFirstDwa;  Link 0: block until the next 
 DhtNewHighResolution: HTAB_ LLCY8, :DhtOddFieldNwrds;
 DhtNewLowResolution: HTAB_ LLCY8, :DhtEvenFieldNwrds; Low resolution starts at SA in both fields.
 DhtOddFieldNwrds: L_ T_ 377.T, :DhtOddFieldAecl;   The odd field starts at SA+NWRDS (4.1).
-DhtEvenFieldNwrds: L_ 377ANDT, :DhtEvenFieldAecl;  NWRDS; T keeps DCB+1.
+DhtEvenFieldNwrds: L_ 377ANDT, :DhtEvenFieldAecl;  NWRDS; T keeps the word at DCB+1.
 DhtNextLine: T_ 37400, :DhtSkipLink;               Another line of this DCB; 37400B masks HTAB.
 DhtFollowLink: L_ T_ MD+1, BUS=0, :DhtStoreCba;    L and T are the link+1; BUS=0 tests the link.
 DhtHighResolution: L_ T_ 377.T, :DhtHighResolutionAecl; NWRDS.
@@ -332,7 +332,7 @@ A64: MAR_ DISP+T, :A627;
 A65: SINK_ R0, :A76;
 A66: SINK_ R0, :A76;
 A67: SINK_ R0, :A76;
-DhtHighResolutionAecl: AECL_ L, :DhtSkipOtherField; AECL holds NWRDS until DWT finishes it.
+DhtHighResolutionAecl: AECL_ L, :DhtSkipOtherField; AECL holds NWRDS until DWT's first words.
 DhtLowResolutionAecl: AECL_ L, T_ 0, :DhtSkipOtherField; Low resolution shows each line in both fields.
 DhtSkipOtherField: L_ DWA+T, TASK, :DhtStoreDwa;   In high resolution, DWA skips the other field's line.
 DhtStoreDwa: DWA_ L, :DisplayHorizontalTask;       DHT sleeps until DWT blocks.
@@ -366,7 +366,7 @@ A126: XMAR_ R2, :A643;
 DhtFetchBitMap: MAR_ CBA+1, EVENFIELD, :DhtNewHighResolution; Fetch SA and SLC; EVENFIELD picks below.
 DhtOddFieldAecl: AECL_ L, :DhtFirstDwa;
 DhtEvenFieldAecl: AECL_ L, T_ 0, :DhtFirstDwa;
-DhtFirstDwa: L_ MD+T, :DhtReadSlc;                 SA, plus NWRDS in the odd field.
+DhtFirstDwa: L_ MD+T, :DhtReadSlc;                 SA, plus NWRDS in a high-resolution odd field.
 DhtReadSlc: T_ MD-1, :DhtStoreFirstDwa;            SLC, less the line being set up.
 DhtStoreFirstDwa: DWA_ L, L_ T, TASK, :DhtStoreFirstSlc;
 DhtStoreFirstSlc: SLC_ L, :DisplayHorizontalTask;
@@ -376,7 +376,7 @@ DwtStoreAecl: AECL_ L, :DwtCheckHtab;
 DwtNoWordsTask: SINK_ R0, TASK, :DwtNextLine;
 DwtStoreHtab: HTAB_ L, :DwtOutputTab;
 DwtCompareAecl: L_ AECL-T-1, :DwtAdvanceDwa;       Carries if DWA is below AECL.
-DwtAdvanceDwa: L_ 2+T, ALUCY, :DwtStoreDwa;        ALUCY: the carry of the last L load (2.1).
+DwtAdvanceDwa: L_ 2+T, ALUCY, :DwtStoreDwa;        ALUCY tests DwtCompareAecl's carry (2.1).
 DwtStoreDwa: DWA_ L, :DwtLastDoubleword;
 DwtSecondWord: DDR_ MD, :DwtFetchDoubleword;
 DwtLastSecondWord: DDR_ MD, TASK, :DwtNextLine;

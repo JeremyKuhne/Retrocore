@@ -389,8 +389,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   is free or already holds its value, and a mask constant the same among its bus source's locations; a source that
   is an F1 or F2 function alone sets BS 2. Xerox's sources stay out of the repository.
 - **Phase 2c-1, ROM0's source, first form** (2026-12-17): `Retrocore.Cpu.Alto/Roms` holds `AltoII.Definitions.mu`,
-  Retrocore's own Mu symbols for the manual's names (appendix A's functions per task, the bus sources, ALU suffixes
-  such as `ANDNOTT` and `+T+1`, the shifts, R0-R37 and S0-S37), and `AltoIIRom0.mu`, ROM0 and the constant ROM as
+  Retrocore's own Mu symbols, by the manual's names where it gives one (appendix A's functions per task, the bus
+  sources, the shifts, R0-R37 and S0-S37) and Retrocore's otherwise (ALU suffixes such as `ANDNOTT`), and `AltoIIRom0.mu`, ROM0 and the constant ROM as
   Mu statements, one per microinstruction in address order and labeled by address (`A1234`), written from the dump by
   a generator in the plans repo (`RetroCore/tools/alto-rom0-source`). `AltoSdkMicrocode` assembles them from embedded
   resources; `AltoRom0SourceTests` check the twelve PROM images against committed SHA-256s, and against the dumped

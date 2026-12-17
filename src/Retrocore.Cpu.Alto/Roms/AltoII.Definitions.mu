@@ -1,7 +1,8 @@
 ; Retrocore's symbols for Mu, Xerox's Alto microassembler, in its literal form, $name$Lw1,w2,w3: the type and
 ; value as a destination or function, the type and value as a source, and the attributes (Mu: Alto
-; Microassembler, appendix I). The names are the Alto Hardware Manual's (May 1979), with blanks left out as Mu
-; ignores them (L LSH 1 is LLSH1).
+; Microassembler, appendix I). The names are the Alto Hardware Manual's (May 1979) where it gives one, with
+; blanks left out as Mu ignores them (L LSH 1 is LLSH1), and Retrocore's where it doesn't (NONE, UNDEFINED, BS3,
+; ANDNOTT, F1=17).
 ;
 ; The processor's registers and memory (sections 2.1-2.3).
 $L$L040000,036000,140200;        L<- takes the ALU's output; <-L feeds the shifter.
@@ -11,10 +12,10 @@ $XMAR$L072000,000000,140000;     F1 1 with F2 6: a reference in the alternate ba
 $MD$L026006,014005,120100;       MD<- is F2 6, storing the bus; <-MD is BS 5.
 $SINK$L044000,000000,120000;     Takes the bus for no destination, so a source can be named.
 ;
-; Bus sources (BS, section 2.2).
-$NONE$L000000,014002,000100;     BS 2: no source, leaving the bus all ones (2.2).
-$MOUSE$L000000,014006,000100;    BS 6: the mouse's bits in BUS[12-15], the rest ones (2.2).
-$DISP$L000000,014007,000100;     BS 7: IR[8-15], possibly sign-extended (2.2, 3.5).
+; Bus sources (BS, section 2.1).
+$NONE$L000000,014002,000100;     BS 2: no source, leaving the bus all ones (2.1).
+$MOUSE$L000000,014006,000100;    BS 6: the mouse's bits in BUS[12-15], the rest ones (2.1).
+$DISP$L000000,014007,000100;     BS 7: IR[8-15], possibly sign-extended (2.1, 3.4).
 $BS3$L000000,014003,000100;      BS 3 in a task that gives it no meaning.
 $BS4$L000000,014004,000100;      BS 4 in a task that gives it no meaning.
 ;
@@ -42,7 +43,7 @@ $LLCY8$L000000,022006,000200;    F1 6: L cycled left eight.
 $LMLSH1$L000000,062004,000200;   F1 4 with the emulator's MAGIC (F2 11B): the shift brings in T[0] (3.4).
 $LMRSH1$L000000,062005,000200;   F1 5 with MAGIC: the shift brings in T[15].
 ;
-; F1 and F2 functions common to all tasks (2.1, 2.4).
+; F1 and F2 functions 0-7, the same in every task but BLOCK, which only the convention gives (2.1).
 $TASK$L016002,000000,000000;     F1 2: switch tasks if a higher-priority wakeup is pending (2.4).
 $BLOCK$L016003,000000,000000;    F1 3: disable the task until its hardware wakes it again, by convention only.
 $BUS=0$L024001,000000,000000;    F2 1: NEXT |= 1 if the bus is 0.
@@ -53,8 +54,8 @@ $ALUCY$L024005,000000,000000;    F2 5: NEXT |= the ALU's carry from the last ins
 ;
 ; The control RAM's F1 functions for RAM-related tasks (section 8).
 $SWMODE$L016010,000000,000000;   F1 10B: switch the task's bank after the next instruction (8.4).
-$WRTRAM$L016011,000000,000000;   F1 11B: write the control RAM (8.3).
-$RDRAM$L016012,000000,000000;    F1 12B: read the control RAM (8.3).
+$WRTRAM$L016011,000000,000000;   F1 11B: write the control RAM (8.2).
+$RDRAM$L016012,000000,000000;    F1 12B: read the control RAM (8.2).
 $RMR$L020013,000000,120000;      F1 13B: load the reset mode register from the bus (8.4).
 $SRB$L020013,000000,120000;      F1 13B, other RAM-related tasks, 3K RAM: their S register bank from BUS[12-14] (8.7).
 ;
@@ -64,7 +65,7 @@ $RSNF$L016016,070016,000100;     F1 16B: the Ethernet host address onto BUS[8-15
 $STARTF$L016017,000000,000000;   F1 17B: an I/O command from the bus, as SIO gives it (3.4).
 $BUSODD$L024010,000000,000000;   F2 10B: NEXT[9] |= BUS[15] (3.4).
 $MAGIC$L024011,000000,000000;    F2 11B: L LSH 1 brings in T[0], L RSH 1 brings in T[15] (3.4).
-$DNS$L024012,000000,000000;      F2 12B: the Nova shift into R 3-IR[3-4], unless IR[12]; sets CARRY and SKIP (3.4).
+$DNS$L024012,000000,000000;      F2 12B: the Nova shift into R 3-IR[3-4] unless IR[12]; CARRY, SKIP per 3.1 (3.4).
 $ACDEST$L024013,032013,000100;   F2 13B: RSELECT's low bits from IR[3-4] XOR 3, the destination AC (3.4).
 $IR$L026014,000000,120000;       F2 14B: IR<- the bus, which clears SKIP (3.4).
 $IDISP$L024015,000000,000000;    F2 15B: a 16-way dispatch on IR (3.4).

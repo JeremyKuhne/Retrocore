@@ -12,9 +12,9 @@
 ;
 #AltoII.Definitions.mu;
 ;
-; The constant ROM (2.2), in address order, so each constant takes its own location: an ordinary constant is named
-; by its value, and one read only through BS 4-7, ANDed with that source, is a mask (MD, MOUSE, DISP or the task's
-; BS 4 source after the &). Those from 240B to 337B are used only by ROM1.
+; The constant ROM (2.2), in address order, so each constant takes the location the dump gives it: an ordinary
+; constant is named by its value, and one read through BS 4-7, ANDed with that source, is also a mask (MD, MOUSE,
+; DISP or the task's BS 4 source after the &). The constants from 240B to 337B are used only by ROM1.
 $0$0;
 $1$1;
 $2$2;

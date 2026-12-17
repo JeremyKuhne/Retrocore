@@ -108,12 +108,12 @@ public sealed class AltoMicrocodeDisassembler
 
         // The bus: every source gated onto it, ANDed (sections 2.1, 2.2).
         List<string> busParts = [];
-        if (constant || bs > AltoBusSource.TaskSpecific4)
+        if (constant || bs >= AltoBusSource.TaskSpecific4)
         {
             int address = (rSelect << 3) | bs;
             if (_constants.Length == 0)
             {
-                // BS 5-7 select the constant ROM too; their words are normally all ones (2.2).
+                // BS 4-7 select the constant ROM too; with no ROM given, their words are taken as all ones.
                 if (constant)
                 {
                     busParts.Add($"CONST[{Octal(address)}]");
@@ -240,12 +240,8 @@ public sealed class AltoMicrocodeDisassembler
 
                         break;
                     case AltoFunction2.DoNovaShift:
-                        novaShiftShown = !constant && bs == AltoBusSource.LoadR;
-                        if (!novaShiftShown)
-                        {
-                            functions.Add("DNS");
-                        }
-
+                        // DNS stores R itself, whatever BS is (3.4).
+                        novaShiftShown = true;
                         break;
                     case AltoFunction2.AcDestination:
                         if (constant || bs is not (AltoBusSource.ReadR or AltoBusSource.LoadR))
@@ -320,7 +316,8 @@ public sealed class AltoMicrocodeDisassembler
             busShown = true;
         }
 
-        // The R register loads from the shifter, on L, unless the bus is a constant (2.1, 3.4).
+        // The R register loads from the shifter, on L, unless the bus is a constant; DNS stores it unless IR[12] is
+        // set, which is run-time state, so DNS<- is always shown (2.1, 3.4).
         string shifter = f1 switch
         {
             AltoFunction1.LeftShift1 => magicShown ? "L MLSH 1" : "L LSH 1",
@@ -329,7 +326,7 @@ public sealed class AltoMicrocodeDisassembler
             _ => "L",
         };
 
-        if (!constant && bs == AltoBusSource.LoadR)
+        if (novaShiftShown || (!constant && bs == AltoBusSource.LoadR))
         {
             clauses.Add($"{(novaShiftShown ? AcName("DNS", rSelect) : rName)}<- {shifter}");
         }

@@ -67,7 +67,7 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 4, 0, 0, 0, 14, false, false, "7", "SINK<- ACSOURCE(R4-R7), :7")]
     [DataRow(0, 4, 0, 1, 4, 10, false, false, "7", "DNS(R4-R7)<- L LSH 1, :7")]
     [DataRow(0, 0, 0, 1, 6, 10, false, false, "7", "DNS<- L LCY 8, :7")]
-    [DataRow(0, 0, 0, 2, 0, 10, false, false, "7", "DNS, :7")]
+    [DataRow(0, 0, 0, 2, 0, 10, false, false, "7", "DNS<- L, :7")]
     [DataRow(0, 1, 0, 1, 4, 9, false, false, "7", "R1<- L MLSH 1, :7")]
     [DataRow(0, 1, 0, 1, 5, 9, false, false, "7", "R1<- L MRSH 1, :7")]
     [DataRow(0, 1, 0, 1, 0, 9, false, false, "7", "R1<- L, MAGIC, :7")]
@@ -133,7 +133,7 @@ public class AltoMicrocodeDisassemblerTests
 
     /// <summary>
     ///  A constant (F1 or F2 = 7) is the constant ROM's word at RSELECT and BS (2.2): by address without the ROM, by
-    ///  value with it. BS 5-7 gate the ROM too, normally all ones; a word that isn't joins the bus.
+    ///  value with it. BS 4-7 gate the ROM too, normally all ones; a word that isn't joins the bus.
     /// </summary>
     [TestMethod]
     public void WritesConstantsByAddressOrValue()
@@ -166,7 +166,7 @@ public class AltoMicrocodeDisassemblerTests
         withRom.Disassemble(sink, 0).Should().Be("SINK<- 1, :0");
         withRom.Disassemble(Mi(4, 1, 1, 7, 0), 0).Should().Be("SINK<- 0, :0");
 
-        // BS 5-7's word joins the bus whenever it isn't all ones, even when the bus reaches no destination.
+        // BS 4-7's word joins the bus whenever it isn't all ones, even when the bus reaches no destination.
         withRom.Disassemble(Mi(4, 0, 5, 0, 0), 0).Should().Be("SINK<- 0 & MD, :0");
     }
 

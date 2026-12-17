@@ -284,12 +284,12 @@ and WDC's *Programming the 65816*. Fixture agreement is software-model evidence,
 The internal core samples inputs on caller-supplied PHI2 clocks. IRQ is recognized at instruction boundaries
 or between block-move bytes; the core latches sampled NMI edges even during RDY holds. An uninterrupted block
 move refetches all three program bytes per byte transferred without reporting an instruction boundary.
-WAI holds the sequencer and drives RDY low. When a request wakes a waiting CPU, RDY stays low for two
-more clocks before the final internal clock (Table 5-7 note 9). A masked IRQ wakes without taking a vector;
-an unmasked IRQ accepted by WAI stays pending through wake-up. STP requires reset to resume. Hold RESB low
-for at least two clocks; the reset sequence on release reads the stack in place of writing it and then
-reads the reset vector. This contract does not cover sub-clock interrupt sampling, ABORT or machine-specific
-effects of unqualified cycles.
+WAI holds the sequencer and drives RDY low. It holds for two wake clocks starting with the sample that sees
+the interrupt request, then completes the final internal clock (Table 5-7 note 9). A masked IRQ wakes without
+taking a vector; an unmasked IRQ accepted by WAI stays pending through wake-up. STP requires reset to resume.
+Hold RESB low for at least two clocks; the reset sequence on release reads the stack in place of writing it
+and then reads the reset vector. This contract does not cover sub-clock interrupt sampling, ABORT or
+machine-specific effects of unqualified cycles.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.

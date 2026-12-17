@@ -27,7 +27,7 @@ internal sealed partial class W65C816Processor<TBus>
         Idle,
 
         /// <summary>
-        ///  Leaves the bus idle and either enters WAI or schedules the last idle clock if an interrupt is active.
+        ///  Leaves the bus idle and enters WAI; an active request starts the wake delay on this clock.
         /// </summary>
         Wait,
 

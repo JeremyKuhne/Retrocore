@@ -90,11 +90,7 @@ internal sealed partial class W65C816Processor<TBus>
             if (_wakeClocks < 2)
             {
                 if (_wakeClocks != 0) { _wakeClocks++; }
-                else if (InterruptRequested)
-                {
-                    _wakeIrqPending = IrqEligible;
-                    _wakeClocks = 1;
-                }
+                else if (InterruptRequested) { BeginWakeDelay(); }
 
                 return true;
             }
@@ -106,6 +102,12 @@ internal sealed partial class W65C816Processor<TBus>
         }
 
         return Status != ProcessorExecutionStatus.Running;
+    }
+
+    private void BeginWakeDelay()
+    {
+        _wakeIrqPending = IrqEligible;
+        _wakeClocks = 1;
     }
 
     private void StartHardwareInterrupt()

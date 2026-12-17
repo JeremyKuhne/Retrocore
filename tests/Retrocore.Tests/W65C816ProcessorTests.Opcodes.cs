@@ -22,7 +22,7 @@ public sealed partial class W65C816ProcessorTests
     public void EveryOpcodeRetiresInEachMode(bool emulation, int status)
     {
         // WDC Table 5-7, with D=0, X=Y=0, zero operands, and C/Z/V/N clear.
-        // Both move opcodes copy one byte; IRQ is asserted on WAI's second clock to keep it from waiting.
+        // Both move opcodes copy one byte; IRQ is asserted on WAI's second clock to begin the wake delay.
         ReadOnlySpan<string> emulationClocks =
         [
             "7674535632246465",
@@ -37,7 +37,7 @@ public sealed partial class W65C816ProcessorTests
             "3657444625224555",
             "2624333622244445",
             "2557444624224445",
-            "2634335622234465",
+            "2634335622244465",
             "3557646624336475",
             "2634335622234465",
             "2557546624428475"
@@ -61,13 +61,14 @@ public sealed partial class W65C816ProcessorTests
             cpu.StepCycle();
             if (opcode == 0xCB) { cpu.IrqAsserted = true; }
             int clocks = 1;
-            while (!cpu.IsInstructionBoundary && clocks < 10)
+            while ((!cpu.IsInstructionBoundary || cpu.PullsReadyLow) && clocks < 10)
             {
                 cpu.StepCycle();
                 clocks++;
             }
 
             cpu.IsInstructionBoundary.Should().BeTrue($"opcode ${opcode:X2} must retire (E={emulation}, P=${status:X2})");
+            cpu.PullsReadyLow.Should().BeFalse($"opcode ${opcode:X2} must not stay held with the wake request asserted");
             if (status == 0x34)
             {
                 int expected = emulationClocks[opcode >> 4][opcode & 0xF] - '0';

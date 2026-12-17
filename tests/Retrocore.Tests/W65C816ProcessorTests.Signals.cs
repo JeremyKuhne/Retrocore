@@ -272,15 +272,15 @@ public sealed partial class W65C816ProcessorTests
         cpu.StepCycle();
         cpu.IrqAsserted = alreadyAsserted;
         cpu.StepCycle();
-        cpu.PullsReadyLow.Should().Be(!alreadyAsserted);
+        cpu.PullsReadyLow.Should().BeTrue();
         if (!alreadyAsserted)
         {
             cpu.IrqAsserted = true;
             CheckWaitClock(cpu);
-            cpu.IrqAsserted = false;
-            CheckWaitClock(cpu);
         }
 
+        cpu.IrqAsserted = false;
+        CheckWaitClock(cpu);
         Clock(cpu, 1);
         cpu.IrqAsserted = false;
         cpu.NmiAsserted = nmiOnEntry;
@@ -362,7 +362,8 @@ public sealed partial class W65C816ProcessorTests
     {
         TestBus bus = new(
         [
-            (0, (byte)opcode), (1, 0xEA), (0x01FF, 0x11), (0x01FE, 0x22), (0x01FD, 0x33), (0xFFFC, 0x34), (0xFFFD, 0x12)
+            (0, (byte)opcode), (1, 0xEA), (0x01FF, 0x11), (0x01FE, 0x22), (0x01FD, 0x33),
+            (0xFFFC, 0x34), (0xFFFD, 0x12), (0x1234, 0xCB)
         ]);
 
         W65C816Processor<TestBus> cpu = new(bus);
@@ -377,6 +378,11 @@ public sealed partial class W65C816ProcessorTests
             cpu.Status.Should().Be(ProcessorExecutionStatus.Stopped);
             bus.Transfers.Should().Be(1);
         }
+        else
+        {
+            cpu.NmiAsserted = true;
+            CheckWaitClock(cpu);
+        }
 
         cpu.ResetAsserted = true;
         cpu.StepCycle();
@@ -386,6 +392,11 @@ public sealed partial class W65C816ProcessorTests
         cpu.Status.Should().Be(ProcessorExecutionStatus.Running);
         cpu.PullsReadyLow.Should().BeFalse();
         cpu.Registers.ProgramCounter.Should().Be(0x1234);
+        cpu.IrqAsserted = false;
+        Clock(cpu, 2);
+        CheckWaitClock(cpu);
+        CheckWaitClock(cpu);
+        CheckWaitClock(cpu);
     }
 
     /// <summary>

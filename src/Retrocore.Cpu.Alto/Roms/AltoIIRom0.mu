@@ -264,8 +264,8 @@ DvtEvenFieldCursorCount: L_ 177700-T, TASK, :DvtStoreCursorCount;
 ;
 ; Task 4, KSEC, the disk sector task (6). At a sector that ends a command it stores the status in DCB+1, interrupts
 ; through DCB+6 or DCB+7 and, without errors, takes the link. Every sector it interrupts through KBLK+3, stores the
-; status in KBLK+1 and KBLK, then checks the command's seal, sector and drive, seeks if the cylinder differs, and lets
-; the word task run when the sector comes round (6.1). An error abandons the chain: KBLK 0, KBLK+2 -1.
+; status in KBLK+1 and DCBR in KBLK, then checks the command's seal, sector and drive, seeks if the cylinder differs,
+; and lets the word task run when the sector comes round (6.1). An error abandons the chain: KBLK 0, KBLK+2 -1.
 DiskSectorTask: MAR_ 523, :KsecClearLatches;          Reset, and after an error: KBLK+2.
 DvtClearCursorBits: CursorBits_ L, :DvtClearSlc; No cursor bits for the field's first lines.
 DvtClearSlc: SLC_ L, :DvtReadInterruptMask;        SLC 0: DHT starts by following that link.

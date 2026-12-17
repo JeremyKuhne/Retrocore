@@ -137,6 +137,53 @@ public class OpcodeTableGeneratorTests
     }
 
     /// <summary>
+    ///  The description generator can reject incompatible codec geometry without a runtime codec instance.
+    /// </summary>
+    /// <param name="bits">The selected set's address width.</param>
+    /// <param name="pcBits">The PC wrap width.</param>
+    /// <param name="entry">The selected opcode and form.</param>
+    /// <param name="message">The rejection diagnostic, or null when the generator should succeed.</param>
+    [TestMethod]
+    [DataRow(16, 8, "A6 LOAD Indexed", "PC wrap narrower than address-bits")]
+    [DataRow(24, 16, "0110_0000_dddddddd BRA Ext $1=d:branch", "PC wrap narrower than address-bits")]
+    [DataRow(24, 24, "A6 LOAD Indexed", "more than 16 address bits")]
+    [DataRow(16, 16, "A6 LOAD Indexed", null)]
+    [DataRow(24, 24, "A6 LOAD Implied", null)]
+    public void DescriptionGeneratorChecksSelectedCodecGeometry(int bits, int pcBits, string entry, string? message)
+    {
+        AdditionalText input = new InMemoryAdditionalText($$"""
+            [isa]
+            endian big
+            address-bits {{bits}}
+            pc-wrap-bits {{pcBits}}
+            [forms]
+            Indexed "{}" fields=indexed
+            Ext "{}" fields=ext
+            Implied ""
+            [Cpu]
+            {{entry}}
+            """, path: "TestIsa.txt");
+
+        GeneratorDriverRunResult result = CSharpGeneratorDriver.Create(
+            generators: [new IsaDescriptionGenerator().AsSourceGenerator()],
+            additionalTexts: [input],
+            optionsProvider: new IsaGeneratorOptionsProvider()).RunGenerators(Compilation()).GetRunResult();
+
+        if (message is not null)
+        {
+            result.GeneratedTrees.Should().BeEmpty();
+            Diagnostic error = result.Diagnostics.Should().ContainSingle().Which;
+            error.Id.Should().Be("RCGEN010");
+            error.GetMessage().Should().Contain(message);
+        }
+        else
+        {
+            result.Diagnostics.Should().BeEmpty();
+            result.GeneratedTrees.Should().ContainSingle();
+        }
+    }
+
+    /// <summary>
     ///  Verifies input discovery handles missing, duplicate, unrelated, and unreadable additional files.
     /// </summary>
     /// <param name="scenario">The input discovery scenario.</param>

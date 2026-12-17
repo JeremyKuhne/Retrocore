@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json;
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags);
 using Outcome = (
@@ -187,6 +188,511 @@ public class InstructionEffectsTests
         pop.RegistersWritten.Should().Be(a | description.RegisterMask("F") | sp);
         pop.FlagsWritten.Should().Be(0x41, "writing AF writes F, every flag");
     }
+
+    /// <summary>
+    ///  An alias names only the effect parts its bit range covers, including a union of whole parts.
+    /// </summary>
+    [TestMethod]
+    public void RegisterAliasesHaveExactEffectMasks()
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            literal-forms
+            registers A:24 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            register-alias Mid A 8 8
+            register-alias Hi A 16 8
+            register-alias AL A 0 8
+            register-alias LowWord A 0 16
+            register-alias Full A 0 24
+            parts A=Lo,Mid,Hi
+            effects LOAD writes AL
+            effects COPY reads LowWord may-write AL
+            effects CLEAR writes Full
+            effects INDEX reads $1
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            EB COPY Implied
+            EC CLEAR Implied
+            ED INDEX LowWord
+            """);
+
+        InstructionSet set = description.InstructionSets["Cpu"];
+        uint low = description.RegisterMask("Lo");
+        uint middle = description.RegisterMask("Mid");
+        uint high = description.RegisterMask("Hi");
+        low.Should().Be(0x04);
+        Effects(set, 0xEA).RegistersWritten.Should().Be(low);
+        Effects(set, 0xEB).RegistersRead.Should().Be(low | middle);
+        Effects(set, 0xEB).RegistersMayWrite.Should().Be(low);
+        Effects(set, 0xEC).RegistersWritten.Should().Be(low | middle | high);
+        Effects(set, 0xED).RegistersRead.Should().Be(low | middle);
+    }
+
+    /// <summary>
+    ///  An explicitly laid out partition cannot omit bits of the register it represents.
+    /// </summary>
+    /// <param name="register">The full-width name used by the effects.</param>
+    /// <param name="layout">The part declarations.</param>
+    /// <param name="complete">Whether every bit of the backing register is covered.</param>
+    [TestMethod]
+    [DataRow("Full", "parts W=Lo,Mid", false)]
+    [DataRow("W", "parts W=Lo,Mid", false)]
+    [DataRow("Full", "parts W=Lo,Mid,Hi", true)]
+    [DataRow("Full", "parts W=Lo,Mid,Legacy", true)]
+    [DataRow("W", "register-alias Upper W 16 4\nparts W=Lo,Mid,Upper,Legacy", false)]
+    [DataRow("Full", "parts W=Lo,Legacy", false)]
+    public void ExplicitEffectPartsMustCoverTheirRegister(string register, string layout, bool complete)
+    {
+        string text = $$"""
+            [isa]
+            registers W:24 P:8
+            flags P Z=1
+            register-alias Lo W 0 8
+            register-alias Mid W 8 8
+            register-alias Hi W 16 8
+            register-alias Full W 0 24
+            {{layout}}
+            effects LOAD reads {{register}}
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (!complete)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("*effect-register parts*cover*'W'*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            IsaDescription description = set.Description;
+            uint parts = description.RegisterMask("Lo") | description.RegisterMask("Mid");
+            parts |= description.RegisterMask("Hi") | description.RegisterMask("Legacy");
+            Effects(set, 0xEA).RegistersRead.Should().Be(parts);
+        }
+    }
+
+    /// <summary>
+    ///  Effect parts must be leaf registers regardless of declaration order.
+    /// </summary>
+    /// <param name="parts">The register partitions to admit.</param>
+    /// <param name="valid">Whether the part H is a leaf.</param>
+    [TestMethod]
+    [DataRow("parts W=Lo,H", true)]
+    [DataRow("parts W=Lo,H\nparts H=H0,H1", false)]
+    [DataRow("parts H=H0,H1\nparts W=Lo,H", false)]
+    public void EffectPartsCannotBeSplitInEitherDeclarationOrder(string parts, bool valid)
+    {
+        string text = $$"""
+            [isa]
+            registers W:32 H:16 P:8
+            flags P Z=1
+            register-alias Lo W 0 16
+            register-alias Full W 0 32
+            {{parts}}
+            effects LOAD reads Full
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (!valid)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("*Part 'H' of 'W' must be a single register.*");
+        }
+        else
+        {
+            InstructionSet set = IsaParser.Parse(text).InstructionSets["Cpu"];
+            IsaDescription description = set.Description;
+            Effects(set, 0xEA).RegistersRead.Should().Be(description.RegisterMask("Lo") | description.RegisterMask("H"));
+        }
+    }
+
+    /// <summary>
+    ///  A named part can represent a register alias only when it belongs to the alias's backing register.
+    /// </summary>
+    /// <param name="parts">The effect part bindings.</param>
+    /// <param name="destination">The written register or part.</param>
+    /// <param name="valid">Whether every use of Lo backs the declared register A.</param>
+    [TestMethod]
+    [DataRow("A=Lo,Hi", "Lo", true)]
+    [DataRow("W=Lo,Hi", "Lo", false)]
+    [DataRow("W=Lo,Hi", "W", false)]
+    [DataRow("A=Lo,Upper W=Lo,Hi", "W", false)]
+    public void AliasNamedPartsMustBelongToTheirBackingRegister(string parts, string destination, bool valid)
+    {
+        string text = $$"""
+            [isa]
+            registers A:16 W:16 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            parts {{parts}}
+            effects LOAD writes {{destination}}
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (!valid)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 4:*part 'Lo' must belong only to its backing register 'A'*");
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        uint low = description.RegisterMask("Lo");
+        low.Should().NotBe(0);
+        Effects(description.InstructionSets["Cpu"], 0xEA).RegistersWritten.Should().Be(low);
+        (description.RegisterMask("A") & low).Should().Be(low);
+        (description.RegisterMask("W") & low).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Aliases can overlap as views, but cannot be independent effect parts of the same register.
+    /// </summary>
+    /// <param name="parts">The effect part declaration, if any.</param>
+    /// <param name="high">The second part's explicit layout, if declared.</param>
+    /// <param name="overlap">Whether the two independent effect parts overlap.</param>
+    [TestMethod]
+    [DataRow("parts A=Lo,Hi", "register-alias Hi A 4 8", true)]
+    [DataRow("parts A=Lo,Hi", "register-alias Hi A 8 8", false)]
+    [DataRow("", "register-alias Hi A 4 8", false)]
+    [DataRow("parts A=Lo,Hi", "", false)]
+    public void ExplicitEffectPartsMustNotOverlap(string parts, string high, bool overlap)
+    {
+        string text = $$"""
+            [isa]
+            registers A:16 P:8
+            flags P Z=1
+            {{parts}}
+            register-alias Lo A 0 8
+            {{high}}
+            effects LOAD writes A
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD Implied
+            """;
+
+        if (overlap)
+        {
+            Action parse = () => IsaParser.Parse(text);
+            parse.Should().Throw<FormatException>().WithMessage("Line 6:*parts 'Lo' and 'Hi' overlap in 'A'*");
+            return;
+        }
+
+        IsaDescription description = IsaParser.Parse(text);
+        uint written = Effects(description.InstructionSets["Cpu"], 0xEA).RegistersWritten;
+        written.Should().Be(description.RegisterMask("A")).And.NotBe(0);
+        if (parts.Length != 0)
+        {
+            uint low = description.RegisterMask("Lo");
+            uint upper = description.RegisterMask("Hi");
+            low.Should().NotBe(0);
+            upper.Should().NotBe(0);
+            (low & upper).Should().Be(0);
+            written.Should().Be(low | upper);
+        }
+    }
+
+    /// <summary>
+    ///  Effects cannot claim a partial slice of an atomic register or of either of its named parts.
+    /// </summary>
+    /// <param name="parts">Whether the backing register is split into bytes.</param>
+    /// <param name="slot">Whether the effects name the alias through an operand slot.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void UnrepresentableRegisterAliasesAreRejectedInEffects(bool parts, bool slot)
+    {
+        string declaration = parts ? "parts A=Lo,Hi" : "";
+        string destination = slot ? "$1" : "Middle";
+        string form = slot ? "Middle" : "Implied";
+        string text = $"""
+            [isa]
+            literal-forms
+            registers A:16 P:8
+            flags P Z=1
+            register-alias Lo A 0 8
+            register-alias Hi A 8 8
+            register-alias Middle A 4 8
+            {declaration}
+            effects LOAD writes {destination}
+            [forms]
+            Implied ""
+            [Cpu]
+            EA LOAD {form}
+            """;
+
+        Action parse = () => IsaParser.Parse(text);
+        parse.Should().Throw<FormatException>().WithMessage("*alias 'Middle' does not cover whole effect-register parts*");
+    }
+
+    /// <summary>
+    ///  Stack effects independently resolve M, X and the emulation frame width.
+    /// </summary>
+    [TestMethod]
+    public void StackEffectsResolveModeDependentCounts()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            registers S:16 P:8
+            flags P Z=1
+            stack S
+            effects STORE reads S writes S push m
+            effects LOAD reads S writes S pull x
+            effects FRAME reads S writes S push e
+            effects :Implied reads S writes S push 1
+            [forms]
+            Implied ""
+            [Cpu]
+            10 STORE Implied
+            11 LOAD Implied
+            12 FRAME Implied
+            """).InstructionSets["Cpu"];
+
+        InstructionEffects store = Effects(set, 0x10);
+        InstructionEffects load = Effects(set, 0x11);
+        InstructionEffects frame = Effects(set, 0x12);
+        IsaDecodeState native = new(E: false, M: false, X: true);
+        IsaDecodeState emulated = new(E: true, M: null, X: null);
+        store.BytesPushed(native).Should().Be(3);
+        load.BytesPulled(native).Should().Be(1);
+        frame.BytesPushed(native).Should().Be(5);
+        store.BytesPushed(emulated).Should().Be(2);
+        load.BytesPulled(emulated).Should().Be(1);
+        frame.BytesPushed(emulated).Should().Be(4);
+        frame.BytesPushed(new(E: null, M: true, X: true)).Should().BeNull();
+        load.BytesPulled(state: default).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Missing effects do not prove an instruction leaves the stack unchanged.
+    /// </summary>
+    [TestMethod]
+    public void MissingEffectsDoNotImplyKnownStackCounts()
+    {
+        InstructionSet set = Retrocore.Cpu.M68000.M68000Isa.InstructionSet;
+        Disassembler.TryDecode([0x4E, 0xB8, 0x00, 0x20], 0x1000, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Effects.IsKnown.Should().BeFalse();
+        instruction.Effects.BytesPushed(state: default).Should().BeNull();
+        instruction.Effects.BytesPulled(state: default).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Knowing the mode does not make an out-of-range complete count representable.
+    /// </summary>
+    /// <param name="fixedBytes">The fixed contribution.</param>
+    /// <param name="narrow">Whether M chooses the one-byte contribution.</param>
+    /// <param name="count">The complete count, or null when it exceeds the supported range.</param>
+    [TestMethod]
+    [DataRow(254, true, 255)]
+    [DataRow(253, false, 255)]
+    [DataRow(254, false, null)]
+    [DataRow(255, false, null)]
+    public void ModeDependentStackCountsRespectTheRepresentationLimit(int fixedBytes, bool narrow, int? count)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers S:16 P:8
+            flags P Z=1
+            stack S
+            effects SAVE reads S writes S push m
+            effects :Implied reads S writes S push {{fixedBytes}}
+            [forms]
+            Implied ""
+            [Cpu]
+            10 SAVE Implied
+            """).InstructionSets["Cpu"];
+
+        Effects(set, 0x10).BytesPushed(new(E: false, M: narrow, X: null)).Should().Be(count);
+    }
+
+    /// <summary>
+    ///  A count that an undecoded postbyte gives is unknown, while the decoded postbyte and the other direction's
+    ///  fixed count stay known.
+    /// </summary>
+    /// <param name="opcode">PSHS or PULS.</param>
+    /// <param name="mask">The postbyte's register mask.</param>
+    /// <param name="count">The resolved byte count.</param>
+    [TestMethod]
+    [DataRow((byte)0x34, (byte)0x80, 2)]
+    [DataRow((byte)0x35, (byte)0x80, 2)]
+    [DataRow((byte)0x34, (byte)0x00, 0)]
+    [DataRow((byte)0x35, (byte)0x00, 0)]
+    public void PostbyteStackCountsAreUnknownUntilDecoded(byte opcode, byte mask, int count)
+    {
+        InstructionSet set = Retrocore.Cpu.M6809.M6809Isa.InstructionSet;
+        set.TryDecode([opcode, mask], out int encoding, out _).Should().BeTrue();
+        InstructionEffects undecoded = set.Effects(encoding);
+        InstructionEffects decoded = set.Effects(encoding, mask);
+        bool push = opcode == 0x34;
+        (push ? undecoded.BytesPushed(state: default) : undecoded.BytesPulled(state: default)).Should().BeNull();
+        (push ? undecoded.BytesPulled(state: default) : undecoded.BytesPushed(state: default)).Should().Be(0);
+        (push ? decoded.BytesPushed(state: default) : decoded.BytesPulled(state: default)).Should().Be(count);
+        (push ? decoded.BytesPulled(state: default) : decoded.BytesPushed(state: default)).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A resolved stack count includes its whole register-list contribution, or remains unknown.
+    /// </summary>
+    /// <param name="instructionEffect">The instruction-level count.</param>
+    /// <param name="formEffect">The added count from the form's effects.</param>
+    /// <param name="field">The selected postbyte field.</param>
+    /// <param name="count">The expected resolved count, if representable.</param>
+    /// <param name="error">The rejection diagnostic for an invalid declaration.</param>
+    [TestMethod]
+    [DataRow("push $1", "push $1", "sysmask", null, "*two nonfixed stack counts*")]
+    [DataRow("push 1", "push $2", "sysmask", null, "*stack count*'$1'*")]
+    [DataRow("push 1", "push $1", "pair", null, "*register-list operand*")]
+    [DataRow("push 255", "push 1", "sysmask", null, "*combined stack count exceeds 255*")]
+    [DataRow("push 1", "push Aux $1", "sysmask", null, "*different stack registers*")]
+    [DataRow("push 1", "push $1", "sysmask", 2, null)]
+    [DataRow("push 1", "push Same $1", "sysmask", 2, null)]
+    [DataRow("push 255", "push $1", "sysmask", null, null)]
+    public void PostbyteStackCountsCannotCertifyPartialResults(
+        string instructionEffect,
+        string formEffect,
+        string field,
+        int? count,
+        string? error)
+    {
+        string text = $$"""
+            [isa]
+            registers A:8 S:16 U:16 CC:8
+            flags CC Z=2
+            stack S
+            register-alias Aux U 0 16
+            register-alias Same S 0 16
+            effects SAVE reads A S writes S {{instructionEffect}}
+            effects :Save reads A S U writes S U {{formEffect}}
+            [forms]
+            Save "{}" fields={{field}}
+            [Cpu]
+            34 SAVE Save
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        if (error is not null)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage(error);
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            Disassembler.TryDecode([0x34, 0x02], 0x1000, set, out DisassembledInstruction save).Should().BeTrue();
+            save.Effects.BytesPushed(state: default).Should().Be(count);
+        }
+    }
+
+    /// <summary>
+    ///  A decoded copy requires matching widths, including explicitly sized register parts.
+    /// </summary>
+    /// <param name="alias">The explicit width declaration for X, if any.</param>
+    /// <param name="yBits">The width of the destination register.</param>
+    /// <param name="copies">Whether the transfer is a copy between equal-width registers.</param>
+    [TestMethod]
+    [DataRow("register-alias X W 0 16", 16, (byte)1)]
+    [DataRow("register-alias X W 0 16", 8, (byte)0)]
+    [DataRow("", 8, (byte)1)]
+    public void PostbyteCopiesUseExplicitEffectPartWidths(string alias, int yBits, byte copies)
+    {
+        string high = alias.Length == 0 ? "" : "register-alias High W 16 16";
+        IsaDescription description = IsaParser.Parse($$"""
+            [isa]
+            registers W:32 Y:{{yBits}} CC:8
+            flags CC Z=2
+            {{alias}}
+            {{high}}
+            parts W=X,High
+            effects TFR reads $1 writes $2 copies $2=$1
+            [forms]
+            Pair "{}" fields=pair exclusive
+            [Cpu]
+            1F TFR Pair
+            """, _ => Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+
+        InstructionSet set = description.InstructionSets["Cpu"];
+        Disassembler.TryDecode([0x1F, 0x12], 0, set, out DisassembledInstruction transfer).Should().BeTrue();
+        InstructionEffects effects = transfer.Effects;
+        uint x = description.RegisterMask("X");
+        uint y = description.RegisterMask("Y");
+        effects.RegistersRead.Should().Be(x);
+        effects.RegistersWritten.Should().Be(y);
+        effects.CopyCount.Should().Be(copies);
+        if (copies != 0)
+        {
+            effects.GetCopy(0, out int destination, out int source);
+            (1u << destination, 1u << source).Should().Be((y, x));
+        }
+    }
+
+    /// <summary>
+    ///  An alias of exactly one effect register works in copies and as a named stack, as it does in reads.
+    /// </summary>
+    [TestMethod]
+    public void SingleRegisterAliasesWorkInCopiesAndNamedStacks()
+    {
+        IsaDescription description = IsaParser.Parse(AliasCopies("copies X=Acc", "push Stack 1"));
+        InstructionSet set = description.InstructionSets["Cpu"];
+        InstructionEffects move = Effects(set, 0x10);
+        move.CopyCount.Should().Be(1);
+        move.GetCopy(0, out int destination, out int source);
+        (1u << destination, 1u << source).Should().Be((description.RegisterMask("X"), description.RegisterMask("A")));
+        InstructionEffects push = Effects(set, 0x11);
+        (1u << push.StackRegister).Should().Be(description.RegisterMask("S"));
+        push.BytesPushed(state: default).Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A copy or named stack still needs exactly one representable effect register.
+    /// </summary>
+    /// <param name="copy">The copies clause.</param>
+    /// <param name="stack">The push clause.</param>
+    /// <param name="message">The expected diagnostic.</param>
+    [TestMethod]
+    [DataRow("copies X=Missing", "push Stack 1", "*copies Register=Register*")]
+    [DataRow("copies X=Word", "push Stack 1", "*copies Register=Register*")]
+    [DataRow("copies X=Middle", "push Stack 1", "*alias 'Middle' does not cover whole effect-register parts*")]
+    [DataRow("copies X=Acc", "push Word 1", "*'Word' is not a stack register*")]
+    public void CopiesAndNamedStacksRejectAliasesOfOtherThanOneRegister(string copy, string stack, string message)
+    {
+        Action parse = () => IsaParser.Parse(AliasCopies(copy, stack));
+        parse.Should().Throw<FormatException>().WithMessage(message);
+    }
+
+    private static string AliasCopies(string copy, string stack) => $"""
+        [isa]
+        literal-forms
+        registers A:16 X:16 S:16 W:16 P:8
+        flags P Z=1
+        register-alias Acc A 0 16
+        register-alias Stack S 0 16
+        register-alias Lo W 0 8
+        register-alias Hi W 8 8
+        register-alias Word W 0 16
+        register-alias Middle W 4 8
+        parts W=Lo,Hi
+        effects MOVE reads A writes X {copy}
+        effects PUSH reads S writes S {stack}
+        [forms]
+        Implied ""
+        [Cpu]
+        10 MOVE Implied
+        11 PUSH Implied
+        """;
 
     /// <summary>
     ///  An <c>effects in Set</c> line wins over the description's in that set and the sets built on it.

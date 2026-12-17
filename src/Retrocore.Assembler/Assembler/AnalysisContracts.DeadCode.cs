@@ -143,6 +143,6 @@ internal sealed partial class AnalysisContracts
     private static bool ConditionalReturn(DisassembledInstruction instruction) =>
         instruction.Flow == DisassemblyFlow.Next
             && instruction.Effects.MayPull != 0
-            && instruction.Effects.Pulled == 0
+            && instruction.Effects.BytesPulled(state: default) == 0
             && instruction.Effects.MayPush == 0;
 }

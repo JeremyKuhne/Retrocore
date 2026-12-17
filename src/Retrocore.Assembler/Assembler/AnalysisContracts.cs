@@ -677,8 +677,7 @@ internal sealed partial class AnalysisContracts
                 Enter(target);
             }
 
-            if (instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
-                || MayResumeAfterBreak(instruction))
+            if (instruction.Flow.CanFallThrough() || MayResumeAfterBreak(instruction))
             {
                 ushort next = (ushort)(pc + instruction.Size);
                 if (!_instructionSet.Contains(pc))
@@ -795,7 +794,7 @@ internal sealed partial class AnalysisContracts
             }
 
             if (pc == site) { return index is { } value ? (ushort)(value + (ushort)instruction.Operand) : null; }
-            if (instruction.Flow is not (DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.Wait))
+            if (!instruction.Flow.CanContinueStraight())
             {
                 return null;
             }
@@ -1044,7 +1043,7 @@ internal sealed partial class AnalysisContracts
                 if (_instructionSet.Contains(at)
                     && _engine.TryDecode(at, out DisassembledInstruction instruction)
                     && instruction.Size == back
-                    && instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.Wait)
+                    && instruction.Flow.CanContinueStraight())
                 {
                     previous = at;
                 }
@@ -1105,8 +1104,7 @@ internal sealed partial class AnalysisContracts
             if (_instructionSet.Contains(at)
                 && _engine.TryDecode(at, out DisassembledInstruction instruction)
                 && instruction.Size == back
-                && (instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
-                    || MayResumeAfterBreak(instruction)))
+                && (instruction.Flow.CanFallThrough() || MayResumeAfterBreak(instruction)))
             {
                 return at;
             }
@@ -1276,6 +1274,7 @@ internal sealed partial class AnalysisContracts
             Returns = Analyzed(address) is not { Returns: false, Incomplete: null, Breaks: false },
             Documented = true,
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
+            UnboundedStackEffect = Analyzed(address)?.UnboundedStackEffect == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,
             WritesThroughPointers = Analyzed(address) is not { Incomplete: null, WritesThroughPointers: false },
             MayChangeCode = Analyzed(address)?.MayChangeCode ?? AnalysisRoutineEngine.IsM6800Family(_set)

@@ -13,7 +13,7 @@ internal static partial class AssemblyCompiler
     private const int OpcodeWordSize = 2;
 
     /// <summary>
-    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
     /// </summary>
     /// <param name="codes">A set with opcode patterns.</param>
     /// <param name="matcher">The set's operand syntax.</param>
@@ -28,14 +28,14 @@ internal static partial class AssemblyCompiler
     }
 
     /// <summary>
-    ///  Finds the first of a mnemonic's forms whose syntax the operand has and whose ext fields its codec parses.
+    ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
     /// </summary>
     /// <param name="codes">A set with opcode patterns.</param>
     /// <param name="matcher">The set's operand syntax.</param>
     /// <param name="mnemonic">The mnemonic.</param>
     /// <param name="operand">The compact operand.</param>
     /// <param name="form">Receives the form.</param>
-    /// <param name="error">Receives the codec's diagnostic for the first form whose syntax matched, if any.</param>
+    /// <param name="error">Receives the first diagnostic for a matching form, if any.</param>
     /// <returns>Whether a form matched.</returns>
     private static bool TryMatchPattern(
         InstructionSet codes,
@@ -56,7 +56,14 @@ internal static partial class AssemblyCompiler
             for (int field = 0; field < candidate.FieldCount && parsed; field++)
             {
                 if (candidate.Field(field) != OperandFieldKind.Extended) { continue; }
-                parsed = Codec(codes).TryParse(
+                if (codes.Extensions is not { } codec)
+                {
+                    error ??= $"Instruction set '{codes.Name}' has no extension-word codec.";
+                    parsed = false;
+                    break;
+                }
+
+                parsed = codec.TryParse(
                     codes.ExtendedFieldClass(encoding, field),
                     holes[field],
                     out _,
@@ -71,6 +78,14 @@ internal static partial class AssemblyCompiler
         form = OperandFormMatcher.NoForm;
         return false;
     }
+
+    /// <summary>
+    ///  Gets whether a proposed operand symbol keeps its spelling during pattern normalization.
+    /// </summary>
+    /// <param name="symbol">The symbol to substitute for a numeric address.</param>
+    /// <returns>Whether native pattern syntax preserves the symbol.</returns>
+    internal static bool PreservesPatternSymbol(ReadOnlyMemory<char> symbol) =>
+        StackPointerAsA7(symbol).Span.SequenceEqual(symbol.Span);
 
     // Rewrites each SP that stands alone, outside quotes, as A7.
     private static ReadOnlyMemory<char> StackPointerAsA7(ReadOnlyMemory<char> operand)
@@ -144,16 +159,29 @@ internal static partial class AssemblyCompiler
                 error ?? $"{codes.MnemonicName(statement.Mnemonic)} has no form that takes '{statement.EncodingOperand}'.");
         }
 
+        OperandForm form = codes.Forms[statement.Form];
+        RequireNativeForm(codes, form, statement.Line);
         if (statement.LiteralValue is { } known)
         {
             length = (int)known;
             return encoding;
         }
 
-        OperandForm form = codes.Forms[statement.Form];
+        length = PatternLength(codes, matcher, encoding, form, statement.EncodingOperand);
+        statement.LiteralValue = length;
+        return encoding;
+    }
+
+    private static int PatternLength(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int encoding,
+        OperandForm form,
+        ReadOnlyMemory<char> operand)
+    {
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
-        PatternHoles(matcher, statement.EncodingOperand, form, holes);
-        length = codes.Size(encoding);
+        PatternHoles(matcher, operand, form, holes);
+        int length = codes.Size(encoding);
         for (int field = 0; field < form.FieldCount; field++)
         {
             if (form.Field(field) != OperandFieldKind.Extended) { continue; }
@@ -162,8 +190,38 @@ internal static partial class AssemblyCompiler
             length += codec.GetSize(parsed);
         }
 
-        statement.LiteralValue = length;
-        return encoding;
+        return length;
+    }
+
+    private static bool MatchesPatternBytes(
+        ref LayoutStatement statement,
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int encoding,
+        AssemblySymbols symbols,
+        int address,
+        ReadOnlySpan<byte> original)
+    {
+        OperandForm form = codes.Forms[statement.Form];
+        if (PatternLength(codes, matcher, encoding, form, statement.EncodingOperand) != original.Length)
+        {
+            return false;
+        }
+
+        statement.Encoding = encoding;
+        statement.Address = address;
+        statement.Size = original.Length;
+        Span<byte> emitted = stackalloc byte[original.Length];
+        try
+        {
+            EmitPattern(in statement, codes, matcher, symbols, emitted);
+        }
+        catch (AssemblyError)
+        {
+            return false;
+        }
+
+        return emitted.SequenceEqual(original);
     }
 
     /// <summary>

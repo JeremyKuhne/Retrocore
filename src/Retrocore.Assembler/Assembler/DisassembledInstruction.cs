@@ -152,29 +152,11 @@ public readonly struct DisassembledInstruction
     }
 
     /// <summary>
-    ///  Gets a relative branch or PC-relative target, wrapping at the instruction set's address width
-    ///  (an MC6809 postbyte target wraps at 16 bits).
+    ///  Gets the PC-relative address before applying a form's bank qualification. It can name an indirect
+    ///  pointer rather than a control-flow target. Relative fields wrap at the set's PC width; codecs supply
+    ///  their own arithmetic. Use <see cref="DirectTarget"/> for a known control-flow address.
     /// </summary>
-    public uint? RelativeTarget
-    {
-        get
-        {
-            OperandForm form = Form;
-            int relative = form.RelativeField;
-            if (relative >= 0)
-            {
-                return Field(relative);
-            }
-
-            if (InstructionSet.HasOpcodePatterns)
-            {
-                int target = ExtendedField(form, ExtensionReference.Target);
-                return target >= 0 ? Field(target) : null;
-            }
-
-            return PostbyteReference == PostbyteReference.Target ? Field(0) : null;
-        }
-    }
+    public uint? RelativeTarget => GetRelativeTarget();
 
     /// <summary>
     ///  Gets what the instruction's postbyte field refers to, or <see cref="PostbyteReference.None"/> when its
@@ -187,18 +169,17 @@ public readonly struct DisassembledInstruction
             OperandForm form = Form;
             if (!form.HasPostbyte) { return PostbyteReference.None; }
             Span<byte> buffer = stackalloc byte[MaximumPostbyteField];
-            return Postbytes.GetReference(form.Field(0), PostbyteBytes(buffer));
+            PostbyteReference reference = Postbytes.GetReference(form.Field(0), PostbyteBytes(buffer));
+            return form.Role == OperandRole.Pointer && reference != PostbyteReference.None
+                ? PostbyteReference.Pointer : reference;
         }
     }
 
     /// <summary>
     ///  Gets a direct branch, jump or call target, including one the opcode implies, such as the 8085's
-    ///  <c>RSTV</c> to <c>$40</c>; indirect pointers are never resolved.
+    ///  <c>RSTV</c> to <c>$40</c>; the target is normalized to the CPU address bus. Indirect pointers are never resolved.
     /// </summary>
-    public uint? DirectTarget =>
-        Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
-            ? RelativeTarget ?? AbsoluteTarget() ?? Encoding.FixedTarget
-            : null;
+    public uint? DirectTarget => GetDirectTarget(out _);
 
     /// <summary>
     ///  Gets whether this is an undocumented encoding, such as an NMOS 6502's illegal opcodes and alternate
@@ -233,9 +214,9 @@ public readonly struct DisassembledInstruction
     /// </summary>
     /// <param name="index">The field index in <see cref="Form"/>.</param>
     /// <returns>
-    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a target
-    ///  wraps at the set's address width (an MC6809 postbyte target at 16 bits). An ext field's is its codec's
-    ///  value, with an address wrapped.
+    ///  The value; a <see cref="OperandFieldKind.Displacement8"/> field's is sign-extended to 16 bits, and a relative
+    ///  target wraps at the set's PC width. An ext field's is its codec's value, with an address wrapped at the
+    ///  set's address width.
     /// </returns>
     public uint Field(int index)
     {
@@ -244,20 +225,15 @@ public readonly struct DisassembledInstruction
         OperandForm form = set.GetForm(encoding.Form);
         if (set.HasOpcodePatterns) { return PatternField(set, index, form.Field(index)); }
         int offset = encoding.OpcodeBytesBeforeOperands + form.FieldOffset(index);
-        uint next = Address + (uint)Size;
         return form.Field(index) switch
         {
-            OperandFieldKind.Byte => GetByte(offset),
-            OperandFieldKind.Relative8 => unchecked((uint)(next + (sbyte)GetByte(offset))) & set.AddressMask,
-            OperandFieldKind.Relative16 => unchecked(next + (uint)(short)Word(set, offset)) & set.AddressMask,
-            OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
             OperandFieldKind.BitNumber => (uint)((LastOpcodeByte(encoding, form) >> 3) & 7),
             OperandFieldKind.Restart or OperandFieldKind.RestartNumber => (uint)(LastOpcodeByte(encoding, form) & 0x38),
             OperandFieldKind.IndexedPostbyte
                 or OperandFieldKind.RegisterPair
                 or OperandFieldKind.SystemStackMask
                 or OperandFieldKind.UserStackMask => PostbyteField(form.Field(index)),
-            _ => Word(set, offset)
+            var kind => ReadFieldBytes(set, kind, offset)
         };
     }
 
@@ -305,9 +281,9 @@ public readonly struct DisassembledInstruction
     }
 
     // The first ext field that refers to an address of a kind, or -1.
-    private int ExtendedField(OperandForm form, ExtensionReference reference)
+    private int ExtendedField(OperandForm form, ExtensionReference reference, int firstField)
     {
-        for (int index = 0; index < form.FieldCount; index++)
+        for (int index = firstField; index < form.FieldCount; index++)
         {
             if (GetExtensionReference(index) == reference) { return index; }
         }
@@ -335,8 +311,30 @@ public readonly struct DisassembledInstruction
 
         Span<byte> copy = stackalloc byte[MaximumSize];
         set.TryGetFieldBytes(_encoding, index, CopyBytes(copy), out int offset, out _);
-        return kind == OperandFieldKind.Byte ? GetByte(offset) : Word(set, offset);
+        return ReadFieldBytes(set, kind, offset);
     }
+
+    private uint ReadFieldBytes(InstructionSet set, OperandFieldKind kind, int offset) => kind switch
+    {
+        OperandFieldKind.Byte or OperandFieldKind.Signature => GetByte(offset),
+        OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX => Size - offset == 1 ? GetByte(offset) : Word(set, offset),
+        OperandFieldKind.Long => Long(set, offset),
+        OperandFieldKind.Relative8 => RelativeAddress(set, (sbyte)GetByte(offset)),
+        OperandFieldKind.Relative16 => RelativeAddress(set, (short)Word(set, offset)),
+        OperandFieldKind.Displacement8 => unchecked((ushort)(sbyte)GetByte(offset)),
+        _ => Word(set, offset)
+    };
+
+    private uint RelativeAddress(InstructionSet set, int displacement) =>
+        InProgramBank(set, unchecked(Address + (uint)Size + (uint)displacement));
+
+    private uint InProgramBank(InstructionSet set, uint offset)
+    {
+        uint mask = ProgramCounterMask(set);
+        return (Address & ~mask) | (offset & mask);
+    }
+
+    private static uint ProgramCounterMask(InstructionSet set) => uint.MaxValue >> (32 - set.PcWrapBits);
 
     // An ext field's bits of the opcode word.
     private uint OpcodeBits(InstructionSet set, int index) =>
@@ -382,26 +380,109 @@ public readonly struct DisassembledInstruction
     private byte LastOpcodeByte(IsaEncoding encoding, OperandForm form) =>
         GetByte(encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size));
 
-    // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
-    private uint? AbsoluteTarget()
+    private uint? GetRelativeTarget()
     {
+        int field = RelativeTargetField(Form, firstField: 0);
+        return field >= 0 ? Field(field) : null;
+    }
+
+    private int RelativeTargetField(OperandForm form, int firstField)
+    {
+        if (form.RelativeField >= firstField) { return form.RelativeField; }
+        if (form.RelativeField >= 0)
+        {
+            for (int field = firstField; field < form.FieldCount; field++)
+            {
+                if (form.Field(field) is OperandFieldKind.Relative8 or OperandFieldKind.Relative16) { return field; }
+            }
+        }
+
+        if (InstructionSet.HasOpcodePatterns)
+        {
+            return ExtendedField(form, ExtensionReference.Target, firstField);
+        }
+
+        return firstField == 0 && PostbyteReference == PostbyteReference.Target ? 0 : -1;
+    }
+
+    /// <summary>
+    ///  Gets the direct control target and which field, if any, supplied it.
+    /// </summary>
+    /// <param name="targetField">Receives the field index, or -1 for an implied or unknown target.</param>
+    /// <returns>The normalized target, or null.</returns>
+    internal uint? GetDirectTarget(out int targetField)
+    {
+        targetField = -1;
         if (Flow is not (DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch))
         {
             return null;
         }
 
         OperandForm form = Form;
+        if (form.FieldCount == 0)
+        {
+            return form.CanImplyFixedTarget ? Encoding.FixedTarget & InstructionSet.AddressMask : null;
+        }
+
+        int firstField = form.Role == OperandRole.Pointer ? 1 : 0;
+        int relative = RelativeTargetField(form, firstField);
+        if (relative < 0)
+        {
+            return AbsoluteTarget(form, firstField, out targetField) & InstructionSet.AddressMask;
+        }
+
+        uint address = Field(relative);
+        uint? target = form.AddressBank switch
+        {
+            IsaBankSource.None or IsaBankSource.Program => address,
+            IsaBankSource.Zero => address & ProgramCounterMask(InstructionSet),
+            _ => null
+        };
+
+        if (target is not null) { targetField = relative; }
+        return target & InstructionSet.AddressMask;
+    }
+
+    // An absolute jump, call or branch to an encoded address, or a restart's fixed one.
+    private uint? AbsoluteTarget(OperandForm form, int firstField, out int targetField)
+    {
+        targetField = -1;
         if (InstructionSet.HasOpcodePatterns)
         {
             // A jump or call to an absolute address, such as the 68000's JMP [$FC0000].
-            int absolute = ExtendedField(form, ExtensionReference.Address);
-            return absolute >= 0 ? Field(absolute) : null;
+            int absolute = ExtendedField(form, ExtensionReference.Address, firstField);
+            if (absolute >= 0)
+            {
+                targetField = absolute;
+                return Field(absolute);
+            }
         }
 
         if (form.FieldCount != 1) { return null; }
         OperandFieldKind field = form.Field(0);
-        bool address = form is { Role: OperandRole.Memory, IsIndexed: false } && field == OperandFieldKind.Word;
-        return address || field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber ? Operand : null;
+        if (field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)
+        {
+            targetField = 0;
+            return Operand;
+        }
+
+        if (!form.HasAddressOperand || form.IsIndexed || form.IsRegisterRelative || form.Role == OperandRole.Pointer)
+        {
+            return null;
+        }
+
+        uint? target = form.AddressBank switch
+        {
+            IsaBankSource.Program => InProgramBank(InstructionSet, Operand),
+            IsaBankSource.Zero => Operand & ProgramCounterMask(InstructionSet),
+            IsaBankSource.Encoded when OperandForm.FieldSize(field) * InstructionEncoding.BitsPerByte >= InstructionSet.AddressBits =>
+                Operand,
+            IsaBankSource.None when field == OperandFieldKind.Word && form.Role == OperandRole.Memory => Operand,
+            _ => null
+        };
+
+        if (target is not null) { targetField = 0; }
+        return target;
     }
 
     /// <summary>
@@ -425,4 +506,8 @@ public readonly struct DisassembledInstruction
     private ushort Word(InstructionSet set, int offset) => set.Endianness == Endianness.Little
         ? (ushort)(GetByte(offset) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte))
         : (ushort)((GetByte(offset) << InstructionEncoding.BitsPerByte) | GetByte(offset + 1));
+
+    private uint Long(InstructionSet set, int offset) => set.Endianness == Endianness.Little
+        ? (uint)(GetByte(offset) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte) | (GetByte(offset + 2) << 16))
+        : (uint)((GetByte(offset) << 16) | (GetByte(offset + 1) << InstructionEncoding.BitsPerByte) | GetByte(offset + 2));
 }

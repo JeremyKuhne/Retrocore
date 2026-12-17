@@ -123,6 +123,25 @@ public sealed class M68000AnalysisTests
     }
 
     /// <summary>
+    ///  A substituted symbol must not change the codec's addressing mode within the same form.
+    /// </summary>
+    /// <param name="symbol">The name at the absolute jump target.</param>
+    /// <param name="fallback">Whether the native syntax would change the bytes.</param>
+    [TestMethod]
+    [DataRow("A0", true)]
+    [DataRow("A7", true)]
+    [DataRow("Routine", false)]
+    public void ExportDoesNotTurnAnAbsoluteJumpIntoARegisterJump(string symbol, bool fallback)
+    {
+        byte[] image = [0x4E, 0xF9, 0x00, 0x12, 0x34, 0x56];
+        AnalysisProject project = new(image, RomOrigin, M68000Isa.InstructionSet);
+        project.Symbols.Add(0x123456, symbol);
+        string source = Disassembler.Analyze(project).ExportSource();
+        Assemble(source, RomOrigin, image.Length).Should().Equal(image);
+        source.Should().Contain(fallback ? ".byte $4E, $F9, $00, $12, $34, $56" : $"JMP [{symbol}]");
+    }
+
+    /// <summary>
     ///  A symbol or subroutine hint at an address the CPU does not have is refused.
     /// </summary>
     [TestMethod]

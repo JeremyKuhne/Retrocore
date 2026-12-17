@@ -58,8 +58,28 @@ public sealed partial class InstructionSet
             Postbytes = postbytes,
             Extensions = extensions,
             EntryPoints = entryPoints,
+            AddressBitsOverride = AddressBitsOf(rules, scopes),
             HasEffects = rules.Effects.Count != 0
         };
+
+        rules.ValidateAddresses(set.AddressBits, name, scopes);
+
+        bool codecGeometryValidated = postbytes is not null || extensions is not null;
+        if (codecGeometryValidated)
+        {
+            set.ValidateCodecGeometry(rules);
+            RequireCodecWidth(postbytes?.RequiredAddressBits);
+            RequireCodecWidth(extensions?.RequiredAddressBits);
+
+            void RequireCodecWidth(int? required)
+            {
+                if (required is { } bits && bits != set.AddressBits)
+                {
+                    throw new FormatException(
+                        $"Instruction set '{name}': address-bits {set.AddressBits} does not match the codec's required width {bits}.");
+                }
+            }
+        }
 
         if (set.HasEffects && set._effects is { } list) { list.Capacity = entries.Count; }
         if (rules.EffectRegisters is { FlagsRegister: >= 0 } map)
@@ -86,6 +106,37 @@ public sealed partial class InstructionSet
             OperandForm form = description.Form(entry.Form)
                 ?? throw new FormatException($"Instruction set '{name}': unknown form '{entry.Form}' for {entry.Instruction}.");
 
+            if (form.FieldCount > 1 && form.Fields.Any(OperandForm.IsPostbyte))
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': form '{form.Name}' must use a postbyte as its only operand field.");
+            }
+
+            if (form.HasPostbyte && (entry.SplitAt != 0 || entry.Pattern is not null))
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': postbyte form '{form.Name}' needs a contiguous byte opcode.");
+            }
+
+            if (form.HasPostbyte && set.AddressBits > 16)
+            {
+                throw new FormatException($"Instruction set '{name}': postbyte forms cannot use more than 16 address bits.");
+            }
+
+            bool usesCodec = form.HasPostbyte || form.Fields.Contains(OperandFieldKind.Extended);
+            if (usesCodec && !codecGeometryValidated)
+            {
+                // Generators validate selected layouts without having a runtime codec instance.
+                set.ValidateCodecGeometry(rules);
+                codecGeometryValidated = true;
+            }
+
+            if (form.IsBankQualified && usesCodec)
+            {
+                throw new FormatException(
+                    $"Instruction set '{name}': bank-qualified form '{form.Name}' cannot use a postbyte or extension-word codec.");
+            }
+
             string mnemonic = entry.Pattern is null && rules.BitSuffix.Contains(entry.Instruction)
                 ? entry.Instruction + ((entry.Opcode >> 4) & 7).ToString(CultureInfo.InvariantCulture)
                 : entry.Instruction;
@@ -97,9 +148,18 @@ public sealed partial class InstructionSet
                 : rules.Flows.TryGetValue(entry.Instruction, out InstructionFlow generalFlow) ? generalFlow : InstructionFlow.Next;
 
             MemoryAccess access = rules.Access.TryGetValue(entry.Instruction, out MemoryAccess general) ? general : MemoryAccess.Read;
-            uint? target = rules.Targets.TryGetValue(specificKey, out uint specificTarget)
-                ? specificTarget
-                : rules.Targets.TryGetValue(entry.Instruction, out uint generalTarget) ? generalTarget : null;
+            uint? target = null;
+            if (rules.Targets.TryGetValue(specificKey, out var selected) || rules.Targets.TryGetValue(entry.Instruction, out selected))
+            {
+                if (!form.CanImplyFixedTarget || flow == InstructionFlow.IndirectJump)
+                {
+                    throw new FormatException(
+                        $"Line {selected.Line}: A fixed target requires an operand-free encoding with an implied destination, but instruction set '{name}' selects {entry.Instruction} {form.Name}.");
+                }
+
+                IsaRules.ValidateAddress(selected, set.AddressBits, name);
+                target = selected.Address;
+            }
 
             InstructionEffects effects = default;
             if (set.HasEffects)
@@ -108,12 +168,25 @@ public sealed partial class InstructionSet
                 effects = EffectsOf(rules, scopes, entry.Instruction, specificKey, formKey, form.Name, out PostbyteRule rule)
                     ?? throw new FormatException($"Instruction set '{name}': no effects line gives {entry.Instruction} {form.Name}.");
 
+                if ((rule.PushSlot != 0 || rule.PullSlot != 0)
+                    && (!form.HasPostbyte || form.Field(0) is not (OperandFieldKind.SystemStackMask or OperandFieldKind.UserStackMask)))
+                {
+                    throw new FormatException($"Instruction set '{name}': {entry.Instruction} {form.Name} needs a register-list operand for its stack count.");
+                }
+
                 // A postbyte field's registers come from the codec per decoded postbyte, an indexed one's always.
                 bool named = rule.Slots != 0 || (form.HasPostbyte && form.Field(0) == OperandFieldKind.IndexedPostbyte);
-                if (postbytes is not null && form.HasPostbyte && named && set.PostbyteTable(form.Field(0), postbytes))
+                if (form.HasPostbyte && named)
                 {
                     effects = effects with { DependsOnPostbyte = true };
                     (set._postbyteRules ??= [])[set._encodings.Count] = rule with { Kind = form.Field(0) };
+                    if (postbytes is not null)
+                    {
+                        EffectRegisterMap registers = rules.EffectRegisters
+                            ?? throw new InvalidOperationException("Postbyte effects require an effect register map.");
+
+                        set.BuildPostbyteTable(form.Field(0), postbytes, registers);
+                    }
                 }
             }
 
@@ -130,6 +203,8 @@ public sealed partial class InstructionSet
                 effects);
         }
 
+        // A zero cached size denotes an encoding whose length depends on mode.
+        if (set._sizes.Contains(0)) { set.ValidateModeOpcodePrefixes(); }
         if (set._patterns is { } wordPatterns) { set.BuildWordDecode(wordPatterns); }
         foreach (KeyValuePair<string, string> alias in rules.Aliases)
         {
@@ -146,6 +221,56 @@ public sealed partial class InstructionSet
 
         set.Freeze();
         return set;
+    }
+
+    private void ValidateCodecGeometry(IsaRules rules)
+    {
+        if (AddressBits != Description.AddressBits)
+        {
+            throw new FormatException(
+                $"Instruction set '{Name}': address-bits {AddressBits} cannot override the family width {Description.AddressBits} when using a postbyte or extension-word codec.");
+        }
+
+        if (PcWrapBits < AddressBits)
+        {
+            throw new FormatException(
+                $"Line {rules.PcWrap?.Line}: A PC wrap narrower than address-bits {AddressBits} cannot use a postbyte or extension-word codec, in instruction set '{Name}'.");
+        }
+    }
+
+    private void ValidateModeOpcodePrefixes()
+    {
+        for (int index = 0; index < _encodings.Count; index++)
+        {
+            IsaEncoding mode = _encodings[index];
+            OperandForm form = Forms[mode.Form];
+            if (form.StateWidth == IsaStateWidth.Fixed) { continue; }
+
+            for (int candidate = 0; candidate < _encodings.Count; candidate++)
+            {
+                if (candidate == index) { continue; }
+                IsaEncoding other = _encodings[candidate];
+                // Split lookup shares the table for its leading opcode bytes, before it skips the operand.
+                int length = Math.Min(mode.OpcodeLength, other.OpcodeBytesBeforeOperands);
+                uint prefix = uint.MaxValue >> (32 - length * 8);
+                uint fixedBits = prefix & mode.OpcodeMask & other.OpcodeMask;
+                if (((mode.Opcode ^ other.Opcode) & fixedBits) == 0)
+                {
+                    throw new FormatException(
+                        $"Instruction set '{Name}': mode-sized opcode for {_mnemonics[mode.Mnemonic]} {form.Name} overlaps {_mnemonics[other.Mnemonic]} {Forms[other.Form].Name}.");
+                }
+            }
+        }
+    }
+
+    private static int? AddressBitsOf(IsaRules rules, IReadOnlyList<string> scopes)
+    {
+        foreach (string scope in scopes)
+        {
+            if (rules.SetAddressBits.TryGetValue(scope, out int bits)) { return bits; }
+        }
+
+        return null;
     }
 
     // The nearest scope's Instruction:Form or Instruction line, which a form's own line in its nearest scope
@@ -201,6 +326,14 @@ public sealed partial class InstructionSet
 
         uint read = 0, written = 0, may = 0;
         Span<int> registers = [-1, -1, -1, -1, -1, -1, -1, -1];
+        int accessSlots = line.ReadSlots | line.WriteSlots | line.MayWriteSlots;
+        int namedSlots = accessSlots;
+        foreach ((int destination, int source) in line.SlotCopies)
+        {
+            if (destination < 0) { namedSlots |= 1 << (-destination - 1); }
+            if (source < 0) { namedSlots |= 1 << (-source - 1); }
+        }
+
         int slot = 0;
         for (int start = 0; start <= form.Length && slot < 8; slot++)
         {
@@ -208,21 +341,22 @@ public sealed partial class InstructionSet
             if (end < 0) { end = form.Length; }
             string operand = form[start..end];
             start = end + 1;
-            uint single = map.Mask(operand);
-            if (single != 0 && (single & (single - 1)) == 0) { registers[slot] = BitIndex(single); }
             byte bit = (byte)(1 << slot);
-            if ((bit & (line.ReadSlots | line.WriteSlots | line.MayWriteSlots)) == 0) { continue; }
+            if ((bit & namedSlots) == 0) { continue; }
+
+            uint mask = map.EffectMask(operand, line.Line);
+            if (mask != 0 && (mask & (mask - 1)) == 0) { registers[slot] = BitIndex(mask); }
+            if ((bit & accessSlots) == 0) { continue; }
 
             // A bracketed operand is memory, whose address register is read wherever the line names it.
             if (operand.Length > 2 && operand[0] == '[' && operand[^1] == ']')
             {
                 string inside = operand[1..^1];
                 int offset = inside.IndexOfAny(['+', '-']);
-                read |= map.Mask(offset < 0 ? inside : inside[..offset]);
+                read |= map.EffectMask(offset < 0 ? inside : inside[..offset], line.Line);
                 continue;
             }
 
-            uint mask = map.Mask(operand);
             if ((line.ReadSlots & bit) != 0) { read |= mask; }
             if ((line.WriteSlots & bit) != 0) { written |= mask; }
             else if ((line.MayWriteSlots & bit) != 0) { may |= mask; }
@@ -261,6 +395,13 @@ public sealed partial class InstructionSet
 
     private static InstructionEffects Combine(InstructionEffects effects, InstructionEffects other)
     {
+        byte stack = effects.StackRegisterPlusOne;
+        byte otherStack = other.StackRegisterPlusOne;
+        if (stack != 0 && otherStack != 0 && stack != otherStack)
+        {
+            throw new FormatException("An instruction's effects cannot combine counts for different stack registers.");
+        }
+
         uint written = effects.RegistersWritten | other.RegistersWritten;
         byte flagsWritten = (byte)(effects.FlagsWritten | other.FlagsWritten);
         InstructionEffects combined = effects with
@@ -277,15 +418,33 @@ public sealed partial class InstructionSet
             FlagsHidden = (byte)(effects.FlagsHidden | other.FlagsHidden),
             RegistersHidden = effects.RegistersHidden | other.RegistersHidden,
             OperandBits = effects.OperandBits | other.OperandBits,
-            Pushed = (byte)(effects.Pushed + other.Pushed),
-            Pulled = (byte)(effects.Pulled + other.Pulled),
-            MayPush = (byte)(effects.MayPush + other.MayPush),
-            MayPull = (byte)(effects.MayPull + other.MayPull),
-            StackRegisterPlusOne = effects.StackRegisterPlusOne != 0 ? effects.StackRegisterPlusOne : other.StackRegisterPlusOne,
+            Pushed = AddStackCounts(effects.Pushed, other.Pushed),
+            Pulled = AddStackCounts(effects.Pulled, other.Pulled),
+            PushWidth = CombineWidth(effects.PushWidth, other.PushWidth),
+            PullWidth = CombineWidth(effects.PullWidth, other.PullWidth),
+            MayPush = AddStackCounts(effects.MayPush, other.MayPush),
+            MayPull = AddStackCounts(effects.MayPull, other.MayPull),
+            StackRegisterPlusOne = stack != 0 ? stack : otherStack,
             ConditionFlags = effects.ConditionFlags != 0 ? effects.ConditionFlags : other.ConditionFlags,
             ConditionTable = effects.ConditionFlags != 0 ? effects.ConditionTable : other.ConditionTable
         };
 
         return combined.WithCopies(other);
     }
+
+    private static byte AddStackCounts(byte first, byte second)
+    {
+        int count = first + second;
+        return count <= byte.MaxValue
+            ? (byte)count
+            : throw new FormatException("An instruction's combined stack count exceeds 255 bytes.");
+    }
+
+    // One nonfixed count can be combined with fixed contributions.
+    private static IsaStateWidth CombineWidth(IsaStateWidth first, IsaStateWidth second) => (first, second) switch
+    {
+        (IsaStateWidth.Fixed, _) => second,
+        (_, IsaStateWidth.Fixed) => first,
+        _ => throw new FormatException("An instruction's effects cannot combine two nonfixed stack counts in one direction.")
+    };
 }

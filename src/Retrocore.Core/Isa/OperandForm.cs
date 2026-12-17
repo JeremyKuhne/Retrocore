@@ -20,6 +20,7 @@ public sealed class OperandForm
 {
     private readonly OperandFieldKind[] _fields;
     private readonly int[] _offsets;
+    private readonly int _size;
 
     /// <summary>
     ///  Creates a form.
@@ -40,7 +41,27 @@ public sealed class OperandForm
         for (int index = 0; index < _fields.Length; index++)
         {
             _offsets[index] = size;
-            size += FieldSize(_fields[index]);
+            IsaStateWidth width = _fields[index] switch
+            {
+                OperandFieldKind.ImmediateM => IsaStateWidth.Accumulator,
+                OperandFieldKind.ImmediateX => IsaStateWidth.Index,
+                _ => IsaStateWidth.Fixed
+            };
+
+            if (width != IsaStateWidth.Fixed)
+            {
+                if (_fields.Length != 1)
+                {
+                    throw new ArgumentException("A state-dependent field must be the only operand field.", nameof(fields));
+                }
+
+                StateWidth = width;
+            }
+            else
+            {
+                size += FieldSize(_fields[index]);
+            }
+
             if (RelativeField < 0 && _fields[index] is OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
             {
                 RelativeField = index;
@@ -49,7 +70,7 @@ public sealed class OperandForm
             if (OpcodeField < 0 && IsOpcodeField(_fields[index])) { OpcodeField = index; }
         }
 
-        Size = size;
+        _size = size;
 
         // Where the canonical (first) pattern's holes are, so formatting never searches for them.
         List<int> holes = [];
@@ -97,6 +118,25 @@ public sealed class OperandForm
     public int FieldCount => _fields.Length;
 
     /// <summary>
+    ///  Gets whether the opcode alone can identify the destination.
+    /// </summary>
+    internal bool CanImplyFixedTarget => FieldCount == 0
+        && Role == OperandRole.None
+        && !IsBankQualified
+        && !IsIndexed
+        && !IsRegisterRelative;
+
+    /// <summary>
+    ///  Gets whether the first plain field can carry an address rather than a displacement or other value.
+    /// </summary>
+    internal bool HasAddressOperand => _fields.Length != 0
+        && _fields[0] is OperandFieldKind.Byte
+            or OperandFieldKind.Word
+            or OperandFieldKind.Long
+            or OperandFieldKind.Relative8
+            or OperandFieldKind.Relative16;
+
+    /// <summary>
     ///  Gets the index of the first relative field, or -1 when there is none.
     /// </summary>
     public int RelativeField { get; } = -1;
@@ -113,12 +153,56 @@ public sealed class OperandForm
     /// </summary>
     /// <param name="index">The field index.</param>
     /// <returns>The byte offset.</returns>
-    public int FieldOffset(int index) => _offsets[index];
+    public int FieldOffset(int index) => _offsets[ReverseFields ? 1 - index : index];
+
+    /// <summary>
+    ///  Gets the source-order index of a field at a given position in encoded order.
+    /// </summary>
+    /// <param name="position">The zero-based position in encoded order.</param>
+    /// <returns>The index into <see cref="Fields"/>.</returns>
+    internal int EncodedFieldIndex(int position) => ExtensionOrder.Count != 0
+        ? ExtensionOrder[position]
+        : ReverseFields ? FieldCount - 1 - position : position;
+
+    /// <summary>
+    ///  Gets whether two byte fields appear in reverse order on the wire.
+    /// </summary>
+    internal bool ReverseFields { get; init; }
+
+    /// <summary>
+    ///  Gets the bank of the address ultimately referenced.
+    /// </summary>
+    public IsaBankSource AddressBank { get; internal init; }
+
+    /// <summary>
+    ///  Gets whether the form qualifies the bank of an operand address or of a pointer fetch.
+    /// </summary>
+    public bool IsBankQualified => AddressBank != IsaBankSource.None || PointerBank != IsaBankSource.None;
+
+    /// <summary>
+    ///  Gets the bank used to read an indirect pointer, if specified.
+    /// </summary>
+    internal IsaBankSource PointerBank { get; init; }
 
     /// <summary>
     ///  Gets the operand size in bytes, after the opcode.
     /// </summary>
-    public int Size { get; }
+    /// <exception cref="InvalidOperationException">The size depends on CPU mode.</exception>
+    public int Size => StateWidth == IsaStateWidth.Fixed
+        ? _size
+        : throw new InvalidOperationException("The operand size depends on CPU mode.");
+
+    /// <summary>
+    ///  Gets the mode dependency of the operand size.
+    /// </summary>
+    internal IsaStateWidth StateWidth { get; }
+
+    /// <summary>
+    ///  Gets the operand size for the supplied mode, if known.
+    /// </summary>
+    /// <param name="state">The known CPU mode bits.</param>
+    /// <returns>The size in bytes, or null if the required state is unknown.</returns>
+    internal int? SizeFor(IsaDecodeState state) => StateWidth == IsaStateWidth.Fixed ? _size : state.ByteCount(StateWidth);
 
     /// <summary>
     ///  Gets whether a mnemonic that has this form takes it for any operand, as relative branches do.
@@ -209,6 +293,9 @@ public sealed class OperandForm
     public static int FieldSize(OperandFieldKind field) => field switch
     {
         OperandFieldKind.Word or OperandFieldKind.Relative16 => 2,
+        OperandFieldKind.Long => 3,
+        OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX =>
+            throw new InvalidOperationException("The field size depends on CPU mode."),
         OperandFieldKind.BitNumber or OperandFieldKind.Restart or OperandFieldKind.RestartNumber => 0,
         OperandFieldKind.OpcodeBits
             or OperandFieldKind.SignedOpcodeBits

@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Isa;
 using Retrocore.Machines;
 
 namespace Retrocore.Tests;
@@ -15,6 +17,436 @@ namespace Retrocore.Tests;
 [TestClass]
 public class AnalysisSoundnessTests
 {
+    /// <summary>
+    ///  Stateless analysis cannot match a partial variable-width frame as if it were the complete frame.
+    /// </summary>
+    /// <param name="effect">An optional mode-dependent addition to a fixed push or pull.</param>
+    /// <param name="incompleteAt">Where analysis must stop, or null for a fixed frame.</param>
+    [TestMethod]
+    [DataRow("", null)]
+    [DataRow("effects :Save reads A S writes S push m", 0x1000)]
+    [DataRow("effects :Restore reads S writes A S pull x", 0x1001)]
+    public void UnknownStackWidthsDoNotProveAReturn(string effect, int? incompleteAt)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 S:16 P:8
+            flags P Z=1
+            stack S
+            flow return RET
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects RET reads S writes S pull 2
+            {{effect}}
+            [forms]
+            Save ""
+            Restore ""
+            Implied ""
+            [Cpu]
+            10 SAVE Save
+            11 RESTORE Restore
+            12 RET Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x11, 0x12]);
+        if (incompleteAt is { } address)
+        {
+            summary.Incomplete.Should().Contain("CPU mode");
+            summary.IncompleteAt.Should().Be((ushort)address);
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+            summary.ChangesCallerStack.Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  An explicitly sized effect part can overwrite a byte saved at the next address.
+    /// </summary>
+    /// <param name="bits">The register's declared width.</param>
+    /// <param name="offset">The low byte of the store below the saved byte at $0100.</param>
+    /// <param name="alias">Whether the width is declared as an alias rather than a register.</param>
+    /// <param name="kept">Whether the byte was outside the store.</param>
+    [TestMethod]
+    [DataRow(16, (byte)0xFF, true, false)]
+    [DataRow(24, (byte)0xFE, true, false)]
+    [DataRow(16, (byte)0xFF, false, false)]
+    [DataRow(16, (byte)0xFE, true, true)]
+    public void StoresUseExplicitEffectRegisterWidths(int bits, byte offset, bool alias, bool kept)
+    {
+        string storage = alias ? "W:32" : $"Stored:{bits}";
+        string part = alias ? $"register-alias Stored W 0 {bits}\nregister-alias High W {bits} {32 - bits}\nparts W=Stored,High" : "";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 {{storage}} P:8
+            flags P Z=1
+            {{part}}
+            access write SAVE STORE
+            access read LOAD
+            flow return RET
+            effects SAVE reads A
+            effects STORE reads Stored
+            effects LOAD writes A
+            effects RET none
+            [forms]
+            Address "{}" fields=word memory
+            Implied ""
+            [Cpu]
+            10 SAVE Address
+            11 STORE Address
+            12 LOAD Address
+            20 RET Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x00, 0x01, 0x11, offset, 0x00, 0x12, 0x00, 0x01, 0x20]);
+        summary.Returns.Should().BeTrue();
+        summary.Incomplete.Should().BeNull();
+        ((summary.KeptRegisters & set.Description.RegisterMask("A")) != 0).Should().Be(kept);
+    }
+
+    /// <summary>
+    ///  A bank-dependent store cannot verify a register saved at a fixed address.
+    /// </summary>
+    /// <param name="addressing">The store's address layout.</param>
+    [TestMethod]
+    [DataRow("direct")]
+    [DataRow("displacement")]
+    [DataRow("banked")]
+    [DataRow("wrapped")]
+    [DataRow("wide")]
+    public void RoutineStoresDoNotTreatUnsupportedAddressesAsFixed(string addressing)
+    {
+        string geometry = addressing switch
+        {
+            "wrapped" => "pc-wrap-bits 8",
+            "wide" => "address-bits 24",
+            _ => ""
+        };
+
+        string operand = addressing switch
+        {
+            "banked" => "byte memory bank=dbr",
+            "displacement" => "disp8 memory",
+            _ => "word memory"
+        };
+
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            {{geometry}}
+            registers A:8 B:8 P:8
+            flags P Z=1
+            access write SAVE STORE
+            access read LOAD
+            flow return RET
+            effects SAVE reads A
+            effects STORE reads B
+            effects LOAD writes A
+            effects RET none
+            [forms]
+            Address "{}" fields=word memory
+            Store "{}" fields={{operand}}
+            Implied ""
+            [Cpu]
+            10 SAVE Address
+            11 STORE Store
+            12 LOAD Address
+            20 RET Implied
+            """).InstructionSets["Cpu"];
+
+        byte[] image = addressing is "banked" or "displacement"
+            ? [0x10, 0x80, 0x30, 0x11, 0x80, 0x12, 0x80, 0x30, 0x20]
+            : [0x10, 0x80, 0x30, 0x11, 0x80, 0x30, 0x12, 0x80, 0x30, 0x20];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, image);
+        (summary.KeptRegisters & set.Description.RegisterMask("A")).Should().Be(0);
+        if (addressing is "direct" or "displacement")
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().Contain("flat 16-bit");
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    ///  The patch scan must not invent a fixed 16-bit write from unsupported addressing.
+    /// </summary>
+    /// <param name="geometry">The address or PC geometry, if overridden.</param>
+    /// <param name="fields">The store operand's field and bank qualifier.</param>
+    /// <param name="hex">The complete encoded store.</param>
+    /// <param name="address">The first byte known to be written, or zero when unknown.</param>
+    /// <param name="count">The statically reported footprint.</param>
+    [TestMethod]
+    [DataRow("", "word", "108030", 0x3080, 2)]
+    [DataRow("", "word bank=dbr", "108030", 0, 0)]
+    [DataRow("pc-wrap-bits 8", "word", "108030", 0, 0)]
+    [DataRow("address-bits 24", "long", "10563412", 0, 0)]
+    public void PatchScanDoesNotInventFixedWrites(string geometry, string fields, string hex, int address, int count)
+    {
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            {{geometry}}
+            access write STORE
+            [forms]
+            Address "{}" fields={{fields}} memory
+            [Cpu]
+            10 STORE Address
+            """).InstructionSets["Cpu"];
+
+        Disassembler.TryDecode(Convert.FromHexString(hex), 0x1000, set, out DisassembledInstruction store).Should().BeTrue();
+        AnalysisRoutineEngine engine = new(set, new byte[0x10000], new bool[0x10000], _ => null, _ => null);
+        engine.StoredBytes(store).Should().Be((address, count, false));
+    }
+
+    /// <summary>
+    ///  One pull does not balance an instruction that may push repeatedly.
+    /// </summary>
+    /// <param name="repeats">Whether the push can execute more than once.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ARepeatDoesNotProveAStackBalancedReturn(bool repeats)
+    {
+        string repeat = repeats ? "flow repeat SAVE" : "";
+        InstructionSet set = IsaParser.Parse($$"""
+            [isa]
+            registers A:8 S:16 P:8
+            flags P Z=1
+            stack S
+            {{repeat}}
+            flow return RET
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects RET reads S writes S pull 2
+            [forms]
+            Implied ""
+            [Cpu]
+            10 SAVE Implied
+            11 RESTORE Implied
+            12 RET Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisRoutineSummary summary = AnalyzeEffects(set, [0x10, 0x11, 0x12]);
+        if (repeats)
+        {
+            summary.Incomplete.Should().Contain("repeat");
+            summary.IncompleteAt.Should().Be(0x1000);
+            summary.Returns.Should().BeFalse();
+            summary.ChangesCallerStack.Should().BeTrue();
+        }
+        else
+        {
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+            summary.ChangesCallerStack.Should().BeFalse();
+        }
+    }
+
+    /// <summary>
+    ///  A caller cannot trust its saved frame across a repeated store through its stack.
+    /// </summary>
+    /// <param name="repeats">Whether the callee can execute the access repeatedly.</param>
+    /// <param name="writes">Whether the callee can write through the stack pointer.</param>
+    /// <param name="wrapper">Whether a frameless routine calls the callee.</param>
+    [TestMethod]
+    [DataRow(false, true, false)]
+    [DataRow(true, true, false)]
+    [DataRow(true, false, false)]
+    [DataRow(true, true, true)]
+    [DataRow(true, false, true)]
+    [DataRow(false, false, true)]
+    public void RepeatedStoresDoNotPreserveTheCallersStack(bool repeats, bool writes, bool wrapper)
+    {
+        IsaDescription description = AccessRoutineIsa(repeats, writes, Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        InstructionSet set = description.InstructionSets["Cpu"];
+        byte postbyte = wrapper ? (byte)0x64 : (byte)0x62;
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(set, wrapper, postbyte);
+
+        bool incompleteStack = writes || repeats;
+        summary.ChangesCallerStack.Should().Be(incompleteStack);
+        summary.Returns.Should().Be(!incompleteStack);
+    }
+
+    /// <summary>
+    ///  An unexamined continuation can write the caller's stack even after a read-only instruction.
+    /// </summary>
+    /// <param name="prefixKind">The instruction before the store.</param>
+    /// <param name="wrapper">Whether a frameless wrapper calls the routine.</param>
+    [TestMethod]
+    [DataRow("repeat", false)]
+    [DataRow("repeat", true)]
+    [DataRow("mode", true)]
+    [DataRow("plain", false)]
+    public void AnUnexaminedContinuationDoesNotPreserveTheCallersStack(string prefixKind, bool wrapper)
+    {
+        IsaDescription description = AccessRoutineIsa(
+            repeats: false,
+            writes: true,
+            Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance,
+            repeatPrefix: prefixKind == "repeat");
+
+        ReadOnlySpan<byte> prefix = prefixKind == "mode" ? [0x15, 0x00, 0x00] : [0x16, 0x84];
+        byte postbyte = wrapper ? (byte)0x64 : (byte)0x62;
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(description.InstructionSets["Cpu"], wrapper, postbyte, prefix);
+        summary.ChangesCallerStack.Should().BeTrue();
+        summary.Returns.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A documented leaf still carries an unbounded stack effect through a frameless wrapper.
+    /// </summary>
+    /// <param name="repeats">Whether the leaf's store has an unexamined continuation.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void DocumentedCalleesRetainUnboundedStackEffects(bool repeats)
+    {
+        IsaDescription description = AccessRoutineIsa(repeats, writes: repeats, Retrocore.Cpu.M6809.M6809PostbyteCodec.Instance);
+        const string Path = "DocumentedStackEffect.asm";
+        const string Source = """
+            .cpu Cpu
+            .org $1000
+            ;; Saves and restores the caller's accumulator.
+            ;; Keeps: A
+            Outer:
+                SAVE
+                CALL Wrapper
+                RESTORE
+                RET
+            Wrapper:
+                CALL Leaf
+                RET
+            ;; Accesses a cell on the stack.
+            ;; Keeps: B
+            Leaf:
+                ACCESS 4,S
+                RET
+            """;
+
+        AssemblyResult result = new Retrocore.Assembler.Assembler(description.InstructionSets)
+            .Assemble(new AssemblySource(Source, Path), new AssemblyOptions("Cpu", 0x1000, 0x20));
+
+        result.Diagnostics.Should().BeEmpty();
+        DocumentationSet docs = DocumentationSet.Create([DocumentationParser.Parse(Source, Path)], result);
+        AnalysisContracts contracts = new(result, docs, description.InstructionSets["Cpu"]);
+        contracts.Check();
+        AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No outer summary.");
+        summary.ChangesCallerStack.Should().Be(repeats);
+        summary.Returns.Should().Be(!repeats);
+    }
+
+    /// <summary>
+    ///  A decoded stack-pointer postincrement with missing effects cannot certify a caller's saved frame.
+    /// </summary>
+    /// <param name="repeats">Whether the access can repeat.</param>
+    /// <param name="otherEffects">Whether the codec can describe other postbytes.</param>
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void MissingPostbyteEffectsDoNotPreserveTheCallersStack(bool repeats, bool otherEffects)
+    {
+        IsaDescription description = AccessRoutineIsa(repeats, writes: false, new SparseM6809EffectsCodec(otherEffects));
+        InstructionSet set = description.InstructionSets["Cpu"];
+        AnalysisRoutineSummary summary = AnalyzeAccessCaller(set, wrapper: true, postbyte: 0xE0);
+        summary.ChangesCallerStack.Should().BeTrue();
+        summary.Returns.Should().BeFalse();
+
+        byte[] image = [0x14, 0xE0];
+        Disassembler.TryDecode(image, 0x1000, set, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Effects.IsKnown.Should().BeFalse();
+        InstructionDocs.FlagsOf(in instruction).Should().Be("unknown");
+        Disassembler.TryDecode([0x14, 0x84], 0x1000, set, out DisassembledInstruction other).Should().BeTrue();
+        other.Effects.IsKnown.Should().Be(otherEffects);
+
+        DisassemblyResult result = Disassembler.Analyze(new(image, 0x1000, set));
+        AssemblyResult assembled = new Retrocore.Assembler.Assembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    private static IsaDescription AccessRoutineIsa(bool repeats, bool writes, PostbyteCodec codec, bool repeatPrefix = false)
+    {
+        string repeat = repeats ? "flow repeat ACCESS" : repeatPrefix ? "flow repeat READ" : "";
+        string access = writes ? "write" : "read";
+        return IsaParser.Parse(
+            $$"""
+            [isa]
+            endian big
+            registers A:8 B:8 S:16 CC:8
+            flags CC Z=2
+            stack S
+            {{repeat}}
+            flow call CALL
+            flow return RET
+            access {{access}} ACCESS
+            effects SAVE reads A S writes S push 1
+            effects RESTORE reads S writes A S pull 1
+            effects CALL reads S writes S push 2
+            effects RET reads S writes S pull 2
+            effects ACCESS reads A
+            effects MODE writes A
+            effects READ reads A
+            [forms]
+            Implied ""
+            Indexed "{}" fields=indexed memory indexed
+            Address "{}" fields=word memory
+            Immediate "#{}" fields=m
+            [Cpu]
+            10 SAVE Implied
+            11 CALL Address
+            12 RESTORE Implied
+            13 RET Implied
+            14 ACCESS Indexed
+            15 MODE Immediate
+            16 READ Indexed
+            """,
+            _ => codec);
+    }
+
+    private static AnalysisRoutineSummary AnalyzeAccessCaller(
+        InstructionSet set,
+        bool wrapper,
+        byte postbyte,
+        ReadOnlySpan<byte> prefix = default)
+    {
+        byte[] image = wrapper
+            ? [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, 0x11, 0x10, 0x0A, 0x13, .. prefix, 0x14, postbyte, 0x13]
+            : [0x10, 0x11, 0x10, 0x06, 0x12, 0x13, .. prefix, 0x14, postbyte, 0x13];
+
+        return AnalyzeEffects(set, image, calleeAddress: 0x1006, nestedCalleeAddress: wrapper ? (ushort)0x100A : null);
+    }
+
+    private static AnalysisRoutineSummary AnalyzeEffects(
+        InstructionSet set,
+        ReadOnlySpan<byte> image,
+        ushort? calleeAddress = null,
+        ushort? nestedCalleeAddress = null)
+    {
+        const ushort Origin = 0x1000;
+        byte[] memory = new byte[0x10000];
+        bool[] defined = new bool[memory.Length];
+        image.CopyTo(memory.AsSpan(Origin));
+        Array.Fill(defined, value: true, Origin, image.Length);
+        AnalysisRoutineEngine? engine = null;
+        AnalysisRoutineSummary? Callee(ushort address) => address == calleeAddress || address == nestedCalleeAddress
+            ? (engine ?? throw new InvalidOperationException("The routine engine is not initialized.")).Analyze(address)
+            : null;
+
+        engine = new AnalysisRoutineEngine(set, memory, defined, Callee, _ => null);
+        return engine.Analyze(Origin);
+    }
+
     /// <summary>
     ///  A store through a pointer may change any byte of memory, as the Z80's <c>LD [HL],B</c> does.
     /// </summary>

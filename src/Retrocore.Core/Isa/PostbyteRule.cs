@@ -26,12 +26,12 @@ internal readonly record struct PostbyteRule
     internal byte MayWriteSlots { get; init; }
 
     /// <summary>
-    ///  Gets the slot, 1 to 8, whose register list gives the bytes pushed, or 0.
+    ///  Gets 1 when the register list gives the bytes pushed, or 0.
     /// </summary>
     internal byte PushSlot { get; init; }
 
     /// <summary>
-    ///  Gets the slot whose register list gives the bytes pulled, or 0.
+    ///  Gets 1 when the register list gives the bytes pulled, or 0.
     /// </summary>
     internal byte PullSlot { get; init; }
 

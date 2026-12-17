@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6809;
+using Retrocore.Debug.Language;
 using Retrocore.Isa;
 using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags);
 using Outcome = (
@@ -92,6 +93,118 @@ public class M6809EffectsTests
 
         // LDA <$12 reads DP.
         Effects(set, [0x96, 0x12]).RegistersRead.Should().Be(description.RegisterMask("DP"));
+    }
+
+    /// <summary>
+    ///  Postbyte expansion cannot claim known effects while dropping an explicit register alias.
+    /// </summary>
+    /// <param name="parts">Whether the alias has a whole effect-register bit.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PostbyteEffectsCannotDropAnExplicitAlias(bool parts)
+    {
+        string part = parts ? "parts W=A,High" : "";
+        string text = $$"""
+            [isa]
+            endian big
+            registers W:16 B:8 CC:8
+            flags CC Z=2
+            register-alias A W 0 8
+            {{part}}
+            effects TFR reads $1 writes $2 copies $2=$1
+            [forms]
+            Pair "{}" fields=pair exclusive
+            [Cpu]
+            1F TFR Pair
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => M6809PostbyteCodec.Instance);
+        if (!parts)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage("*postbyte*alias 'A'*whole effect-register parts*");
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            InstructionEffects move = Effects(set, [0x1F, 0x89]);
+            move.RegistersRead.Should().Be(set.Description.RegisterMask("A")).And.NotBe(0);
+            move.RegistersWritten.Should().Be(set.Description.RegisterMask("B"));
+            move.CopyCount.Should().Be(1);
+        }
+    }
+
+    /// <summary>
+    ///  Both named effects and codec-expanded effects need the flags register to be a leaf.
+    /// </summary>
+    /// <param name="split">Whether the flags register itself is partitioned.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void StatusRegisterEffectsRequireALeaf(bool split)
+    {
+        string layout = split ? "parts CC=Low,High" : "parts Pack=A,CC";
+        string flags = split ? "Low" : "CC";
+        string text = $$"""
+            [isa]
+            registers Pack:16 A:8 S:16 CC:8
+            flags CC Z=2 N=3
+            stack S
+            register-alias Low CC 0 4
+            register-alias High CC 4 4
+            {{layout}}
+            effects LOAD writes {{flags}}
+            effects PULS reads S writes S $1 pull $1
+            [forms]
+            Implied ""
+            List "{}" fields=sysmask
+            [Cpu]
+            EA LOAD Implied
+            35 PULS List
+            """;
+
+        IsaDescription Parse() => IsaParser.Parse(text, _ => M6809PostbyteCodec.Instance);
+        if (split)
+        {
+            Action parse = () => Parse();
+            parse.Should().Throw<FormatException>().WithMessage("*flags register 'CC' cannot be split*");
+        }
+        else
+        {
+            InstructionSet set = Parse().InstructionSets["Cpu"];
+            Effects(set, [0xEA]).FlagsWritten.Should().Be(0x0C);
+            Effects(set, [0x35, 0x01]).FlagsWritten.Should().Be(0x0C);
+        }
+    }
+
+    /// <summary>
+    ///  Only legal postbytes contribute possible flag outcomes to instruction documentation.
+    /// </summary>
+    /// <param name="omitValid">Whether a valid postbyte lacks its effect metadata.</param>
+    /// <param name="flags">The expected flag summary.</param>
+    [TestMethod]
+    [DataRow(false, "Z")]
+    [DataRow(true, "Z or unknown, by operands")]
+    public void FlagSummaryDistinguishesInvalidAndUnknownPostbytes(bool omitValid, string flags)
+    {
+        InstructionSet set = IsaParser.Parse(
+            """
+            [isa]
+            registers A:8 X:16 S:16 CC:8
+            flags CC Z=2 N=3
+            flag Z zero "Zero."
+            flag N negative "Negative."
+            effects LDA writes A zero
+            [forms]
+            Indexed "{}" fields=indexed memory indexed
+            [Cpu]
+            A6 LDA Indexed
+            """,
+            _ => new SparseM6809EffectsCodec(otherEffects: true, omitted: omitValid ? (byte)0xE0 : null)).InstructionSets["Cpu"];
+
+        var brief = InstructionDocs.Brief("LDA", set) ?? throw new AssertFailedException("Expected instruction documentation.");
+        brief.Flags.Should().Be(flags);
     }
 
     /// <summary>

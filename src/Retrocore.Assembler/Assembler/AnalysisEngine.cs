@@ -112,7 +112,11 @@ internal sealed class AnalysisEngine
                     // as the Z80's restarts.
                     if (_project.FollowVectors && _project.CpuVectors)
                     {
-                        foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
+                        if (_set.PcWrapBits == _set.AddressBits)
+                        {
+                            foreach (uint vector in _set.Description.Vectors) { FollowPointer(vector, vector); }
+                        }
+
                         foreach (uint entry in _set.EntryPoints) { Enqueue(entry, entryPoint: false); }
                     }
 
@@ -221,6 +225,14 @@ internal sealed class AnalysisEngine
     /// </remarks>
     private bool Validate()
     {
+        int pcBits = _set.PcWrapBits;
+        uint last = _project.Origin + (uint)(_length - 1);
+        if (pcBits < _set.AddressBits && (last >> pcBits) != (_project.Origin >> pcBits))
+        {
+            Error("RCDIS011", _project.Origin, "The analysis image must fit within one program bank.");
+            return false;
+        }
+
         if (!Enum.IsDefined(_project.Mode))
         {
             Error("RCDIS001", _project.Origin, "The analysis mode is invalid.");
@@ -341,15 +353,13 @@ internal sealed class AnalysisEngine
             }
 
             uint address = _project.Origin + (uint)offset;
-            if (!Disassembler.TryDecode(
-                _project.Image.Span[
-                    offset..end],
-                address,
-                _set,
-                out DisassembledInstruction instruction))
+            ReadOnlySpan<byte> bytes = _project.Image.Span[offset..end];
+            if (!Disassembler.TryDecode(bytes, address, _set, out DisassembledInstruction instruction))
             {
-                // This trace preserves the tail instead of guessing that an operand byte starts another instruction.
-                _diagnostics.Add(new("RCDIS006", address, "A truncated instruction was preserved as data."));
+                _diagnostics.Add(Disassembler.NeedsDecodeMode(bytes, _set)
+                    ? new("RCDIS012", address, "An instruction needs CPU mode information and was preserved as data.")
+                    : new("RCDIS006", address, "A truncated instruction was preserved as data."));
+
                 return;
             }
 
@@ -428,7 +438,8 @@ internal sealed class AnalysisEngine
             if (!linear
                 && instruction.Flow == DisassemblyFlow.Break
                 && !_project.StopOnBreak
-                && instruction.Mnemonic == "BRK")
+                && instruction.Mnemonic == "BRK"
+                && !HasSignatureField(instruction.Form))
             {
                 // Native BRK encodes one byte, but an interrupt return resumes after the signature byte too.
                 offset++;
@@ -436,6 +447,21 @@ internal sealed class AnalysisEngine
 
             if (!linear && !FallsThrough(instruction.Flow)) { return; }
         }
+    }
+
+    /// <summary>
+    ///  Gets whether a form decodes a signature byte as its own operand, so the instruction's size already covers it.
+    /// </summary>
+    /// <param name="form">The instruction's form.</param>
+    /// <returns>Whether any field is a signature.</returns>
+    private static bool HasSignatureField(OperandForm form)
+    {
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            if (form.Field(index) == OperandFieldKind.Signature) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -472,13 +498,12 @@ internal sealed class AnalysisEngine
     private static bool HasStaticPointerTarget(in DisassembledInstruction instruction)
     {
         OperandForm form = instruction.Form;
-        if (form is { Role: OperandRole.Pointer, IsIndexed: false })
-        {
-            return true;
-        }
 
         // A postbyte can also name a fixed pointer, such as the MC6809's JMP [$FFFE] or JMP [Table,PCR].
-        return instruction.PostbyteReference == PostbyteReference.Pointer;
+        return form.HasPostbyte
+            ? instruction.PostbyteReference == PostbyteReference.Pointer
+            : form is { Role: OperandRole.Pointer, FieldCount: > 0, IsIndexed: false, IsRegisterRelative: false }
+                && (form.HasAddressOperand || instruction.GetExtensionReference(0) != ExtensionReference.None);
     }
 
     /// <summary>
@@ -488,7 +513,13 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
-        uint pointer = instruction.Operand;
+        if (_set.PcWrapBits < _set.AddressBits || instruction.Form.IsBankQualified)
+        {
+            // The flat pointer reader cannot determine the banked pointer's fetch layout or target.
+            return;
+        }
+
+        uint pointer = instruction.Operand & _set.AddressMask;
         if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
         {
             // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.
@@ -503,7 +534,7 @@ internal sealed class AnalysisEngine
     }
 
     /// <summary>
-    ///  Follows a pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
+    ///  Follows a flat pointer stored whole at an address, in the CPU's byte order: two bytes for a 16-bit CPU, and a
     ///  long word, masked to its address width, for a wider one, such as a 68000 vector. Its bytes wrap at the top of
     ///  the address space, as the CPU reads them.
     /// </summary>
@@ -563,7 +594,8 @@ internal sealed class AnalysisEngine
     /// <param name="instruction">The newly accepted instruction.</param>
     private void AddReferences(in DisassembledInstruction instruction)
     {
-        if (instruction.DirectTarget is { } target)
+        uint? directTarget = instruction.GetDirectTarget(out int targetField);
+        if (directTarget is { } target)
         {
             DisassemblyReferenceKind kind = instruction.Flow switch
             {
@@ -578,8 +610,7 @@ internal sealed class AnalysisEngine
         OperandForm form = instruction.Form;
         if (_set.HasOpcodePatterns)
         {
-            AddExtensionReferences(in instruction, form);
-            return;
+            AddExtensionReferences(in instruction, form, targetField);
         }
 
         if (form.HasPostbyte)
@@ -599,7 +630,7 @@ internal sealed class AnalysisEngine
             {
                 AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
             }
-            else if (instruction.DirectTarget is null)
+            else if (directTarget is null)
             {
                 DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
                 {
@@ -614,23 +645,32 @@ internal sealed class AnalysisEngine
             return;
         }
 
-        if (form.IsRegisterRelative) { return; }
+        if (!form.HasAddressOperand || form.IsRegisterRelative) { return; }
+        if (form.IsBankQualified)
+        {
+            IsaBankSource bank = form.Role switch
+            {
+                OperandRole.Pointer => form.PointerBank,
+                OperandRole.Memory => form.AddressBank,
+                _ => IsaBankSource.None
+            };
+
+            // The decoded PC-relative address only identifies a cell when it is accessed in the program bank.
+            if (form.RelativeField != 0 || bank != IsaBankSource.Program) { return; }
+        }
+
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
-            // A jump through a register, such as the Z80's JP [HL], encodes no address.
-            if (form.FieldCount != 0)
-            {
-                AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
-            }
+            AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.IndirectJump);
         }
         else if (form.Role == OperandRole.Pointer)
         {
             // Indirect stores read their pointer; their eventual write address requires register/RAM state.
             AddReference(instruction.Address, instruction.Operand & _set.AddressMask, DisassemblyReferenceKind.Read);
         }
-        else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
+        else if (form.Role == OperandRole.Memory && targetField != 0)
         {
-            // A direct jump, call or absolute branch's address is its target, recorded above.
+            // A direct target is already recorded, but a separate leading memory operand still names a cell.
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
             {
                 MemoryAccess.Write => DisassemblyReferenceKind.Write,
@@ -649,14 +689,25 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="instruction">The newly accepted instruction.</param>
     /// <param name="form">The instruction's operand form.</param>
-    private void AddExtensionReferences(in DisassembledInstruction instruction, OperandForm form)
+    /// <param name="targetField">The field already recorded as the control target, or -1.</param>
+    private void AddExtensionReferences(in DisassembledInstruction instruction, OperandForm form, int targetField)
     {
-        uint? target = instruction.DirectTarget;
         for (int index = 0; index < form.FieldCount; index++)
         {
-            if (instruction.GetExtensionReference(index) == ExtensionReference.None) { continue; }
+            if (index == targetField || instruction.GetExtensionReference(index) == ExtensionReference.None)
+            {
+                continue;
+            }
+
             uint address = instruction.Field(index) & _set.AddressMask;
-            if (address == target) { continue; }
+            if (index == 0 && form.Role == OperandRole.Pointer)
+            {
+                AddReference(instruction.Address, address, instruction.Flow == DisassemblyFlow.IndirectJump
+                    ? DisassemblyReferenceKind.IndirectJump : DisassemblyReferenceKind.Read);
+
+                continue;
+            }
+
             DisassemblyReferenceKind kind = instruction.InstructionSet.EncodingAccess(instruction.EncodingId) switch
             {
                 MemoryAccess.Write => DisassemblyReferenceKind.Write,
@@ -701,9 +752,8 @@ internal sealed class AnalysisEngine
     /// </summary>
     /// <param name="flow">The instruction's static flow category.</param>
     /// <returns>Whether a fallthrough path is retained under the project's BRK policy.</returns>
-    private bool FallsThrough(DisassemblyFlow flow) => flow is
-        DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
-            || (flow == DisassemblyFlow.Break && !_project.StopOnBreak);
+    private bool FallsThrough(DisassemblyFlow flow) =>
+        flow == DisassemblyFlow.Break ? !_project.StopOnBreak : flow.CanFallThrough();
 
     /// <summary>
     ///  Records an invalid project input that prevents successful analysis/export.
@@ -763,7 +813,7 @@ internal sealed class AnalysisEngine
         // Each target gets one generated base name, and a numbered suffix never matches another base name,
         // so generated names can collide only with caller names.
         HashSet<string> names = new(_project.Symbols.Values, StringComparer.Ordinal);
-        string digits = $"X{_set.Description.AddressDigits}";
+        string digits = $"X{_set.AddressDigits}";
         foreach (DisassemblyReference reference in references)
         {
             if (symbols.ContainsKey(reference.Target)) { continue; }
@@ -773,7 +823,7 @@ internal sealed class AnalysisEngine
                 or DisassemblyReferenceKind.Vector ? 'L' : reference.Kind == DisassemblyReferenceKind.IndirectJump ? 'V' : 'D';
 
             string name = string.Create(
-                GeneratedNamePrefixLength + _set.Description.AddressDigits,
+                GeneratedNamePrefixLength + _set.AddressDigits,
                 (prefix, reference.Target, digits),
                 static (span, state) =>
                 {

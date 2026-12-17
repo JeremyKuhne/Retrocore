@@ -184,9 +184,8 @@ internal static partial class InstructionDocs
     {
         // The effects lines say, with what a postbyte names, as the 6809's TFR A,CC.
         InstructionEffects effects = instruction.Effects;
-        return effects.IsKnown
-            ? FlagText(Changed(effects), instruction.InstructionSet.Description)
-            : Brief(instruction.Mnemonic, instruction.InstructionSet)?.Flags;
+        if (effects.IsKnown) { return FlagText(Changed(effects), instruction.InstructionSet.Description); }
+        return effects.DependsOnPostbyte ? "unknown" : Brief(instruction.Mnemonic, instruction.InstructionSet)?.Flags;
     }
 
     // The flags a mnemonic's encodings change, from the effects lines: the set's, or where the set lacks the
@@ -203,7 +202,7 @@ internal static partial class InstructionDocs
             id = set.GetMnemonic(mnemonic);
         }
 
-        SortedSet<(int Count, byte Flags)> distinct = [];
+        SortedSet<(int Count, byte? Flags)> distinct = [];
         for (int encoding = 0; id != InstructionSet.UnknownMnemonic && encoding < set.Encodings.Count; encoding++)
         {
             if (set.GetEncoding(encoding).Mnemonic == id) { distinct.UnionWith(Choices(set, encoding)); }
@@ -219,17 +218,38 @@ internal static partial class InstructionDocs
         string.Join(" or ", Choices(set, encoding).Select(choice => FlagText(choice.Flags, set.Description)));
 
     // Each distinct set of documented flags an encoding can change, by its postbyte where it has one, fewest first.
-    private static SortedSet<(int Count, byte Flags)> Choices(InstructionSet set, int encoding)
+    private static SortedSet<(int Count, byte? Flags)> Choices(InstructionSet set, int encoding)
     {
         byte documented = DocumentedFlags(set.Description);
         ref readonly InstructionEffects effects = ref set.Effects(encoding);
-        SortedSet<(int Count, byte Flags)> distinct = [];
+        PostbyteCodec? codec = effects.DependsOnPostbyte ? set.Postbytes : null;
+        OperandForm form = set.Forms[set.GetEncoding(encoding).Form];
+        Span<byte> operand = stackalloc byte[DisassembledInstruction.MaximumPostbyteField];
+        operand.Clear();
+        SortedSet<(int Count, byte? Flags)> distinct = [];
         for (int postbyte = 0; postbyte < (effects.DependsOnPostbyte ? 256 : 1); postbyte++)
         {
-            byte changed = (byte)(Changed(set.Effects(encoding, (byte)postbyte)) & documented);
+            if (codec is not null)
+            {
+                operand[0] = (byte)postbyte;
+                if (!codec.TryGetSize(form.Field(0), operand, out int size) || size <= 0 || size > operand.Length)
+                {
+                    continue;
+                }
+            }
+
+            InstructionEffects decoded = set.Effects(encoding, (byte)postbyte);
+            if (effects.DependsOnPostbyte && !decoded.IsKnown)
+            {
+                distinct.Add((int.MaxValue, null));
+                continue;
+            }
+
+            byte changed = (byte)(Changed(decoded) & documented);
             distinct.Add((System.Numerics.BitOperations.PopCount(changed), changed));
         }
 
+        if (effects.DependsOnPostbyte && distinct.Count == 0) { distinct.Add((int.MaxValue, null)); }
         return distinct;
     }
 
@@ -250,8 +270,9 @@ internal static partial class InstructionDocs
 
     // Documented flag letters in the flags line's order, P/V as PV, or "none" or "all"; B is no 6502 flag, only a
     // bit of the byte BRK and PHP push.
-    private static string FlagText(byte flags, IsaDescription description)
+    private static string FlagText(byte? choice, IsaDescription description)
     {
+        if (choice is not { } flags) { return "unknown"; }
         byte documented = DocumentedFlags(description);
         flags &= documented;
         List<string> letters = [];

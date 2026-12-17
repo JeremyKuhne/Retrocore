@@ -91,6 +91,9 @@ public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
     public static M68000ExtensionCodec Instance { get; } = new();
 
     /// <inheritdoc/>
+    public override int? RequiredAddressBits => 24;
+
+    /// <inheritdoc/>
     public override bool TryGetClass(string name, out byte fieldClass)
     {
         ArgumentNullException.ThrowIfNull(name);

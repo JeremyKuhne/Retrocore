@@ -43,7 +43,7 @@ export interface SavedMachines {
 }
 
 /** Saves each session's machine as it changes, and gives it back to the next launch of the same configuration. */
-export function registerSavedMachines(context: vscode.ExtensionContext): SavedMachines {
+export function registerSavedMachines(context: vscode.ExtensionContext, beforeLaunch: () => Promise<void>): SavedMachines {
     const state = context.workspaceState;
     const key = (name: string): string => prefix + name;
     const reset = new vscode.EventEmitter<void>();
@@ -65,8 +65,8 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
             // The same cards and media under other settings are saved again, under those settings' fingerprint.
             const text = JSON.stringify({ fingerprint: fingerprint(configuration), machine });
             if (last.get(name) === text) return;
-            last.set(name, text);
             await state.update(key(name), { fingerprint: fingerprint(configuration), configuration: machine } satisfies SavedMachine);
+            last.set(name, text);
         },
         onDidReset: reset.event,
         // Configurations of one name in the folders of a multi-root workspace are each their own.
@@ -102,7 +102,8 @@ export function registerSavedMachines(context: vscode.ExtensionContext): SavedMa
     };
 
     context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider("retrocore", {
-        resolveDebugConfigurationWithSubstitutedVariables(folder, configuration) {
+        async resolveDebugConfigurationWithSubstitutedVariables(folder, configuration) {
+            await beforeLaunch();
             // A project launch's target decides its machine, which is filled in first: its session's views read it,
             // and the saved machine and recovery journal are the target's. The off machine resolves it the same way.
             configuration = withProjectMachine(configuration) as vscode.DebugConfiguration;

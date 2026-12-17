@@ -250,6 +250,20 @@ const lisaSound: MachineChoice = {
     default: "speaker"
 };
 
+// A blank ProFile of a size, each the most some Lisa software uses, which Save As keeps.
+const lisaProFile: MachineChoice = {
+    option: "profileSize",
+    label: "Hard disk",
+    values: [
+        { label: "None", value: "none" },
+        { label: "5 MB ProFile", detail: "Blank, 9,728 blocks; the most Lisa OS 1.0 uses", value: "5MB" },
+        { label: "10 MB ProFile", detail: "Blank, 19,456 blocks, as the Lisa 2/10's; the most the Office System uses", value: "10MB" },
+        { label: "16 MB", detail: "Blank; the most MacWorks XL uses", value: "16MB" },
+        { label: "32 MB", detail: "Blank; the most MacWorks Plus 1.0.18 uses", value: "32MB" }
+    ],
+    default: "none"
+};
+
 const petSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1096,7 +1110,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [lisaSound]
+        choices: [lisaSound, lisaProFile]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
     // or for NTSC with no folder named and none in the cache the SDK's build; PAL needs its dump. A cartridge starts in

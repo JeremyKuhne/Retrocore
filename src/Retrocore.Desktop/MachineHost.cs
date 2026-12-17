@@ -136,6 +136,16 @@ internal sealed class MachineHost : DisposableBase
 
         try
         {
+            if (RecoveryJournal.BlankReplacements(saved) is { } replacements)
+            {
+                if (_journal is not { } journal)
+                {
+                    throw new IOException("The recovery journal is unavailable to retire media replaced by a blank image.");
+                }
+
+                journal.RetireBlankReplacements(replacements, saved);
+            }
+
             // The journal's kept disks take the drives of their gone images; any other start file that is gone, such as
             // a cartridge moved since the machine was started with it, is left out, so the machine is still built.
             launch = _journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems);
@@ -414,6 +424,7 @@ internal sealed class MachineHost : DisposableBase
     internal void Start()
     {
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
+        if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
         if (_journal is { } journal)
         {
             try
@@ -924,6 +935,7 @@ internal sealed class MachineHost : DisposableBase
     /// <param name="id">The device's id.</param>
     /// <param name="action">The action, such as <c>insert</c>.</param>
     /// <param name="args">Its arguments, such as the image's <c>path</c>.</param>
+    /// <param name="keepBlank">Persists an off-machine blank attachment before the previous disk is let go.</param>
     /// <returns>
     ///  Media's answer, as the debug adapter gives it, such as <c>changed</c> for a changed disk that would leave its
     ///  drive; null when the machine simply acted.
@@ -931,27 +943,75 @@ internal sealed class MachineHost : DisposableBase
     /// <exception cref="ArgumentException">
     ///  There is no such device, or the action or its arguments are wrong.
     /// </exception>
-    internal JsonObject? DeviceAction(string id, string action, JsonObject args)
+    internal JsonObject? DeviceAction(string id, string action, JsonObject args, Action<JsonObject>? keepBlank = null)
     {
         using (Gate())
         {
             IDevice device = _target.Devices.FirstOrDefault(device => device.Id == id)
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
+            if (!Running
+                && action == "createBlank"
+                && device.Info.Blanks.Any(blank => blank.Id == args.String("blank") && blank.Creation == BlankCreation.Record))
+            {
+                throw new InvalidOperationException($"A blank {device.Info.Name} tape can only be created while the machine runs.");
+            }
+
             // The host saves disks and holds back a changed disk that would leave its drive, as the debug adapter does.
             JsonObject? answer;
+            bool commit = action != "createBlank";
             try
             {
-                answer = MediaActions.Device(device, action, args, (what, with) => _target.DeviceAction(device, what, with));
+                answer = MediaActions.Device(device, action, args, Act);
                 if (answer is null) { _target.DeviceAction(device, action, args); }
+                commit |= answer?.String("outcome") != "changed";
                 _checkpoints?.History.Look(_target.Devices);
             }
             finally
             {
-                CommitOff();
+                if (commit) { CommitOff(); }
             }
 
             return answer;
+
+            void Act(string what, JsonObject with)
+            {
+                if (keepBlank is null)
+                {
+                    _target.DeviceAction(device, what, with);
+                    return;
+                }
+
+                IMediumSlot? slot = device as IMediumSlot;
+                IMedium? previous = slot?.Medium;
+                bool dirty = previous?.IsDirty == true;
+                MediaState? state = device.Media;
+                _target.DeviceAction(device, what, with);
+                try
+                {
+                    JsonObject captured = MachineConfiguration.Capture(_target);
+                    if (dirty && previous is not null && MediaActions.Source(previous) is { } source)
+                    {
+                        _journal?.NoteBlankReplacement(captured, id, source.Id);
+                    }
+
+                    keepBlank(captured);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    if (previous is not null && state is { } media)
+                    {
+                        slot?.Mount(previous, media.Label, media.Format);
+                        if (dirty && !previous.IsDirty) { previous.MarkChanged(); }
+                    }
+                    else
+                    {
+                        slot?.Unmount();
+                    }
+
+                    throw;
+                }
+            }
         }
     }
 

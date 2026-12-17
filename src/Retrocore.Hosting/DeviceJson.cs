@@ -14,10 +14,14 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Each device is an object with its <c>id</c>, <c>kind</c> (<c>floppyDrive</c>, <c>tapeDrive</c>,
 ///   <c>blockStorage</c>, <c>printer</c> or <c>serialPort</c>), <c>name</c>, <c>description</c>, <c>controller</c>,
-///   <c>formats</c>, <c>operations</c>
+///   <c>formats</c>, <c>saveFormats</c>, <c>recordFormats</c>, <c>blanks</c> (the blank media <c>createBlank</c> makes,
+///   each <c>id</c>, <c>label</c>, <c>description</c>, <c>formats</c>, <c>fileSystem</c>, <c>creation</c>
+///   (<c>insert</c> or <c>record</c>) and, for one of a chosen size,
+///   <c>size</c>'s <c>unit</c>, <c>minimum</c>, <c>maximum</c> and <c>default</c>; null for none), <c>operations</c>
 ///   (<c>insert</c>, <c>eject</c>, <c>record</c>, <c>writeProtect</c>, <c>save</c>, <c>keys</c>, <c>send</c>), <c>tracks</c> and <c>sides</c>; its
 ///   <c>media</c> (<c>label</c>, <c>format</c>, <c>writeProtected</c>, <c>changed</c>, and where the device can tell,
-///   <c>contents</c> and <c>warning</c>) or null; its
+///   <c>contents</c> and <c>warning</c>) or null; a medium slot's <c>mountGeneration</c>, which changes when media
+///   goes in or out; its
 ///   <c>activity</c> (<c>idle</c>, <c>seeking</c>, <c>reading</c>, <c>writing</c>); and its kind's state:
 ///   <c>head</c> (<c>motor</c>, <c>selected</c>, <c>track</c>, <c>side</c>, <c>sector</c>), <c>transport</c>
 ///   (<c>motor</c>, <c>mode</c>, <c>position</c>, <c>length</c>), <c>blocks</c> (<c>count</c>,
@@ -40,6 +44,31 @@ internal static class DeviceJson
         return new JsonObject { ["devices"] = list };
     }
 
+    // The blank media a drive makes, each with the formats it is written as.
+    private static JsonArray Blanks(DeviceInfo info) =>
+    [
+        .. info.Blanks.Select(blank => (JsonNode)new JsonObject
+        {
+            ["id"] = blank.Id,
+            ["label"] = blank.Label,
+            ["description"] = blank.Description,
+            ["formats"] = (blank.Formats.Count > 0 ? blank.Formats : info.SaveFormats).ToJsonArray(),
+            ["fileSystem"] = blank.FileSystem,
+            ["creation"] = Camel(blank.Creation.ToString()),
+            ["size"] = Size(blank.Size)
+        })
+    ];
+
+    private static JsonObject? Size(BlankSize? size) => size is null
+        ? null
+        : new JsonObject
+        {
+            ["unit"] = size.Unit,
+            ["minimum"] = size.Minimum,
+            ["maximum"] = size.Maximum,
+            ["default"] = size.Default
+        };
+
     /// <summary>
     ///  Writes one device.
     /// </summary>
@@ -58,12 +87,15 @@ internal static class DeviceJson
             ["formats"] = info.Formats.ToJsonArray(),
             ["saveFormats"] = info.SaveFormats.ToJsonArray(),
             ["recordFormats"] = info.RecordFormats.Count > 0 ? info.RecordFormats.ToJsonArray() : null,
+            ["blanks"] = info.Blanks.Count > 0 ? Blanks(info) : null,
             ["operations"] = Operations(info.Operations),
             ["tracks"] = info.Tracks,
             ["sides"] = info.Sides,
             ["media"] = device.Media is { } media ? Media(device, media) : null,
             ["activity"] = Camel(device.Activity.ToString())
         };
+
+        if (device is Retrocore.Media.IMediumSlot slot) { result["mountGeneration"] = slot.MountGeneration; }
 
         // The disk Undo puts back, and the changed disks the machine ejected, which the host keeps out of the drive.
         if (MediaActions.Undoable(device) is { } undo) { result["undo"] = undo.ToJson(); }

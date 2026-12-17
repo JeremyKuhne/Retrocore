@@ -101,7 +101,7 @@ internal static class ImageWriter
                     }
                     else
                     {
-                        File.Move(temporary, target, overwrite: true);
+                        File.Move(temporary, target, overwrite: current is not null);
                     }
                 });
             }

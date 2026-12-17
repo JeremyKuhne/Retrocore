@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
+using System.Globalization;
 
 namespace Retrocore.Machines.Chips.ProFile;
 
@@ -51,8 +52,88 @@ namespace Retrocore.Machines.Chips.ProFile;
 ///   at once.
 ///  </para>
 /// </remarks>
-public sealed class ProFileDrive : IBlockStorage, IMediumSlot
+public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSource
 {
+    /// <summary>
+    ///  The largest blank ProFile size, in megabytes, that can be created with the current in-memory image codecs.
+    /// </summary>
+    public const int MostBlankMegabytes = 64;
+
+    // LisaEm's DiskCopy images first, as the more widely read; then the hardware emulators' raw images. Declared before
+    // the blanks, as static fields start in order.
+    private static readonly string[] s_lisaFormats = ["dc42", "image"];
+
+    /// <summary>
+    ///  Gets the Lisa's blank ProFiles: Apple's 5 MB and 10 MB drives, 16 MB and 32 MB ones as the hardware ProFile
+    ///  emulators make, and any other whole number of megabytes up to <see cref="MostBlankMegabytes"/> for an
+    ///  in-memory blank, their blocks
+    ///  and tags all zeros, as a drive fresh from the factory's format, for the Lisa's software to initialize.
+    /// </summary>
+    public static IReadOnlyList<BlankMedium> LisaBlanks { get; } =
+    [
+        new()
+        {
+            Id = "5MB",
+            Label = "5 MB",
+            Description = "9,728 blocks, as Apple's ProFile",
+            Formats = s_lisaFormats
+        },
+        new()
+        {
+            Id = "10MB",
+            Label = "10 MB",
+            Description = "19,456 blocks, as the Lisa 2/10's",
+            Formats = s_lisaFormats
+        },
+        new()
+        {
+            Id = "16MB",
+            Label = "16 MB",
+            Description = "32,768 blocks",
+            Formats = s_lisaFormats
+        },
+        new()
+        {
+            Id = "32MB",
+            Label = "32 MB",
+            Description = "65,536 blocks",
+            Formats = s_lisaFormats
+        },
+        new()
+        {
+            Id = "MB",
+            Label = "Other size...",
+            Description = $"Whole megabytes, from 1 to {MostBlankMegabytes}",
+            Formats = s_lisaFormats,
+            Size = new()
+            {
+                Unit = "MB",
+                Minimum = 1,
+                Maximum = MostBlankMegabytes,
+                Default = 64
+            }
+        },
+    ];
+
+    /// <summary>
+    ///  Gets the blocks of a ProFile of a whole number of megabytes: Apple's 9,728 and 19,456 for 5 MB and 10 MB, and
+    ///  2,048 a megabyte for any other.
+    /// </summary>
+    /// <param name="megabytes">The megabytes, from 1 to <see cref="MostBlankMegabytes"/>.</param>
+    /// <returns>The blocks, whole groups of 16 so that a DiskCopy image holds them.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The megabytes are out of that range.</exception>
+    public static int BlocksOf(int megabytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(megabytes, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(megabytes, MostBlankMegabytes);
+        return megabytes switch
+        {
+            5 => (int)FiveMegabyteBlocks,
+            10 => 2 * (int)FiveMegabyteBlocks,
+            _ => megabytes * 2048
+        };
+    }
+
     /// <summary>
     ///  The response to a handshake while idle: ready for a command.
     /// </summary>
@@ -153,6 +234,10 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     ///  The clock's ticks a second, for the drive's seek, rotation and transfer times, or 0 for a drive that answers
     ///  at once.
     /// </param>
+    /// <param name="blanks">
+    ///  The blank ProFiles the drive makes, such as <see cref="LisaBlanks"/>, each id a whole number of megabytes and
+    ///  <c>MB</c> (or <c>MB</c> alone for a chosen size), or null for none.
+    /// </param>
     public ProFileDrive(
         string id,
         string name,
@@ -162,7 +247,8 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         bool tagsFirst = false,
         IReadOnlyList<string>? formats = null,
         IReadOnlyList<string>? saveFormats = null,
-        long ticksPerSecond = 0)
+        long ticksPerSecond = 0,
+        IReadOnlyList<BlankMedium>? blanks = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentOutOfRangeException.ThrowIfNegative(ticksPerSecond);
@@ -175,10 +261,11 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         Info = new()
         {
             Name = name,
-            Description = "ProFile 5 MB hard disk",
+            Description = Describe(0),
             Controller = controller,
             Formats = formats ?? ["po", "hdv", "2mg"],
             SaveFormats = saves,
+            Blanks = blanks ?? [],
             Operations = MediaOperations.Insert
                 | MediaOperations.Eject
                 | MediaOperations.WriteProtect
@@ -193,7 +280,27 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     public DeviceKind Kind => DeviceKind.BlockStorage;
 
     /// <inheritdoc/>
-    public DeviceInfo Info { get; }
+    /// <remarks>
+    ///  <para>
+    ///   The description follows the image's size: Apple's 5 MB and 10 MB ProFiles, or a larger drive that answers as
+    ///   one, as the hardware ProFile emulators make.
+    ///  </para>
+    /// </remarks>
+    public DeviceInfo Info { get; private set; }
+
+    /// <summary>
+    ///  Gets what a ProFile holding an image of a size is: Apple's 5 MB drive up to its 9,728 blocks, the 10 MB drive up
+    ///  to its 19,456, and otherwise a larger drive that answers as a ProFile, by its megabytes.
+    /// </summary>
+    /// <param name="blocks">The image's blocks, or 0 for none.</param>
+    /// <returns>The description.</returns>
+    public static string Describe(long blocks) => blocks switch
+    {
+        0 => "ProFile hard disk",
+        <= FiveMegabyteBlocks => "ProFile 5 MB hard disk",
+        <= 2 * FiveMegabyteBlocks => "ProFile 10 MB hard disk",
+        _ => $"{(blocks / 2048.0).ToString("0.#", CultureInfo.InvariantCulture)} MB hard disk answering as a ProFile"
+    };
 
     /// <inheritdoc/>
     public MediaState? Media => _image is null
@@ -269,6 +376,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
         }
 
         _image = image;
+        Info = Info with { Description = Describe(image.BlockCount) };
         MountGeneration = MountGenerations.Next();
         _label = label ?? "";
         _format = format ?? "";
@@ -284,10 +392,44 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot
     {
         if (_image is not null) { MountGeneration = MountGenerations.Next(); }
         _image = null;
+        Info = Info with { Description = Describe(0) };
         _label = _format = "";
         _changed = false;
         _lastBlock = null;
         Reset();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A blank ProFile is tagged blocks, 20 tag bytes to each, as the Lisa reads and writes them, all zeros.
+    ///  </para>
+    /// </remarks>
+    public IMedium CreateBlank(string kind, int? size)
+    {
+        BlankMedium blank = Info.Blanks.FirstOrDefault(candidate => candidate.Id == kind)
+            ?? throw new ArgumentException($"{Info.Name} makes no {kind} blank.", nameof(kind));
+
+        int megabytes;
+        if (blank.Size is { } range)
+        {
+            megabytes = size is { } chosen && range.Holds(chosen)
+                ? chosen
+                : throw new ArgumentException(
+                    $"A blank {Info.Name} is from {range.Minimum} to {range.Maximum} {range.Unit}, not {size?.ToString(CultureInfo.InvariantCulture) ?? "none"}.",
+                    nameof(size));
+        }
+        else
+        {
+            if (size is not null)
+            {
+                throw new ArgumentException($"A {blank.Label} {Info.Name} has one size.", nameof(size));
+            }
+
+            megabytes = int.Parse(kind.AsSpan(0, kind.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture);
+        }
+
+        return new TaggedBlockDevice((uint)BlocksOf(megabytes), ProFileImage.TagSize);
     }
 
     /// <inheritdoc/>

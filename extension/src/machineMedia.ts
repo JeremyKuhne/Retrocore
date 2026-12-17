@@ -6,7 +6,7 @@
 // folder, which the language server copies the machine's unsaved media into after a clean stop.
 
 import * as path from "node:path";
-import { mkdir, readdir, rmdir } from "node:fs/promises";
+import { mkdir, readdir, rmdir, stat } from "node:fs/promises";
 
 /**
  * A launch's machine file as a full path: as given when it is one, else against the launch's folder, its
@@ -23,6 +23,30 @@ export function machineFileOf(configuration: Record<string, unknown>, folder?: s
 /** The folder beside a machine file that holds what it makes of a medium: Disks or Tapes. */
 export function mediaFolder(machineFile: string, medium: "disk" | "tape"): string {
     return path.join(path.dirname(machineFile), medium === "tape" ? "Tapes" : "Disks");
+}
+
+/**
+ * A blank medium's fallback folder: a quick start's data folder, else an existing workspace Disks (or Tapes) folder or
+ * the workspace.
+ */
+export async function fallbackMediaFolder(
+    workspace: string | undefined,
+    defaultDataFolder: string | undefined,
+    quickStart: boolean,
+    medium: "disk" | "tape" = "disk"
+): Promise<string | undefined> {
+    const leaf = medium === "tape" ? "Tapes" : "Disks";
+    if (quickStart && defaultDataFolder !== undefined) return path.join(defaultDataFolder, leaf);
+    if (workspace !== undefined) {
+        const media = path.join(workspace, leaf);
+        try {
+            if ((await stat(media)).isDirectory()) return media;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+        return workspace;
+    }
+    return defaultDataFolder === undefined ? undefined : path.join(defaultDataFolder, leaf);
 }
 
 /**

@@ -28,6 +28,11 @@ internal sealed class TreeNode
     internal string? Description { get; init; }
 
     /// <summary>
+    ///  Gets a non-visible identity that requires the row's actions to be rebound when it changes.
+    /// </summary>
+    internal string? RefreshKey { get; init; }
+
+    /// <summary>
     ///  Gets the Codicon the row shows, or null for none.
     /// </summary>
     internal string? Icon { get; init; }

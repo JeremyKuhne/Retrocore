@@ -96,6 +96,11 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(fingerprint(every), JSON.stringify([...original.slice(0, -1), null]), "each original option in its place");
     assert.equal(fingerprint({ machine: "pet" }), JSON.stringify(["pet", ...Array(44).fill(null)]));
     assert.notEqual(fingerprint({ machine: "pet", roms: "sdk" }), fingerprint({ machine: "pet" }));
+    const lisa = { machine: "lisa", profileSize: "5MB", profile: "A.dc42", floppyDrive: "400K" };
+    const savedLisa = { fingerprint: fingerprint(lisa), configuration: { media: { profile: { path: "A.dc42" } } } };
+    assert.deepEqual(restorable(savedLisa, lisa), savedLisa.configuration);
+    assert.equal(restorable(savedLisa, { ...lisa, profile: "B.dc42" }), undefined, "a different ProFile image starts afresh");
+    assert.equal(restorable(savedLisa, { ...lisa, floppyDrive: "800K" }), undefined, "a different Lisa floppy starts afresh");
 
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };

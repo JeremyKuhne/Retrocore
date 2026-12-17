@@ -801,6 +801,11 @@
           "group": "inline@1"
         },
         {
+          "command": "retrocore.device.newBlank",
+          "when": "view == retrocore.drives && viewItem =~ /\\bnewBlank\\b/",
+          "group": "inline@2"
+        },
+        {
           "command": "retrocore.device.play",
           "when": "view == retrocore.drives && viewItem =~ /\\bplay\\b/",
           "group": "inline@2"
@@ -879,6 +884,11 @@
           "command": "retrocore.device.insert",
           "when": "view == retrocore.drives && viewItem =~ /\\binsert\\b/",
           "group": "2_media@1"
+        },
+        {
+          "command": "retrocore.device.newBlank",
+          "when": "view == retrocore.drives && viewItem =~ /\\bnewBlank\\b/",
+          "group": "2_media@0"
         },
         {
           "command": "retrocore.device.insertFolder",
@@ -1106,6 +1116,10 @@
         },
         {
           "command": "retrocore.device.insert",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.newBlank",
           "when": "false"
         },
         {
@@ -1535,6 +1549,11 @@
         "command": "retrocore.device.insert",
         "title": "Insert Media...",
         "icon": "$(add)"
+      },
+      {
+        "command": "retrocore.device.newBlank",
+        "title": "New Blank Image...",
+        "icon": "$(new-file)"
       },
       {
         "command": "retrocore.device.insertFolder",
@@ -2335,6 +2354,32 @@
               "profile": {
                 "type": "string",
                 "description": "Lisa: the ProFile's disk on the parallel port, raw 532-byte blocks (tags first) or a DiskCopy 4.2 image with 20-byte tags."
+              },
+              "profileSize": {
+                "type": "string",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "5MB",
+                      "10MB",
+                      "16MB",
+                      "32MB"
+                    ],
+                    "enumDescriptions": [
+                      "No blank ProFile: only the profile option's image, if any.",
+                      "Apple's 5 MB ProFile, 9,728 blocks: the most Lisa OS 1.0 and Apple III SOS use.",
+                      "Apple's 10 MB ProFile, 19,456 blocks, as in the Lisa 2/10: the most the Office System 2.0 to 3.1 uses.",
+                      "16 MB, 32,768 blocks: the most MacWorks XL uses.",
+                      "32 MB, 65,536 blocks: the most MacWorks Plus 1.0.18 uses."
+                    ]
+                  },
+                  {
+                    "pattern": "^(?:[1-9]|[1-5][0-9]|6[0-4])MB$"
+                  }
+                ],
+                "default": "none",
+                "description": "Lisa: a blank ProFile of this size (none, 5MB, 10MB, or another whole number of megabytes up to 64MB). Without profile it is in memory, to save with Save As; with a profile file that isn't there yet, it is written there first (.image raw, .dc42 DiskCopy). An existing profile image keeps its own size."
               },
               "floppyDrive": {
                 "enum": [

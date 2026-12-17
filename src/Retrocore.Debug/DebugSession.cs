@@ -1216,7 +1216,7 @@ internal sealed partial class DebugSession
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
-            DebugMachines.Lisa => LaunchLisa(args),
+            DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
@@ -1261,6 +1261,13 @@ internal sealed partial class DebugSession
         _devices = null;
         _builtFrom = null;
         _launchDisks.Clear();
+        if (Target is LisaDebugTarget lisa)
+        {
+            OpenJournal(args);
+            lisa.CreateMissingProfileImage();
+            if (args.Double("bootSeconds") is > 0 and var seconds) { lisa.Boot(seconds); }
+        }
+
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1384,7 +1391,7 @@ internal sealed partial class DebugSession
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
-        OpenJournal(args);
+        if (Target is not LisaDebugTarget) { OpenJournal(args); }
 
         // A project target whose environment boots its image boots it now, over them, to its program's entry.
         if (built is not null && booted)
@@ -1557,14 +1564,6 @@ internal sealed partial class DebugSession
     {
         Trs80Model2DebugTarget target = Trs80Model2DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? 0);
-        return target;
-    }
-
-    // The Lisa stops where its 68000 takes the reset exception, unless bootSeconds runs it on.
-    private static LisaDebugTarget LaunchLisa(JsonObject args)
-    {
-        LisaDebugTarget target = LisaDebugTarget.Launch(args);
-        if (args.Double("bootSeconds") is > 0 and var seconds) { target.Boot(seconds); }
         return target;
     }
 

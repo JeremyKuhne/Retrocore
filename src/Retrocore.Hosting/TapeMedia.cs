@@ -26,10 +26,13 @@ internal static class TapeMedia
     /// <param name="path">The recording's file, as the request names it.</param>
     /// <param name="tape">The blank tape.</param>
     /// <param name="codec">The codec that writes it.</param>
+    /// <param name="isNew">
+    ///  Whether the file must be new, as a blank image's is: one there is a conflict rather than replaced.
+    /// </param>
     /// <returns>The file's full path.</returns>
     /// <exception cref="ArgumentException">There is no path, its folder does not exist, or it is a folder.</exception>
-    /// <exception cref="IOException">The file could not be written.</exception>
-    internal static string Record(string? path, IMedium tape, IImageCodec codec)
+    /// <exception cref="IOException">The file could not be written, or is there and must be new.</exception>
+    internal static string Record(string? path, IMedium tape, IImageCodec codec, bool isNew = false)
     {
         string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required, for saving the recording."));
         if (Directory.Exists(full) || Path.GetFileName(full).Length == 0)
@@ -43,14 +46,30 @@ internal static class TapeMedia
         }
 
         byte[] blank = codec.Encode(tape.Snapshot()).Bytes;
-        ImageWrite written = ImageWriter.Write(full, blank, FileRevision.Read(full));
+        Write(full, blank, isNew);
+        MediaActions.Register(tape, full, codec, blank);
+        return full;
+    }
+
+    /// <summary>
+    ///  Writes a blank tape's image, over what is there or, for a blank image, only as a new file.
+    /// </summary>
+    /// <param name="full">The file's full path.</param>
+    /// <param name="blank">The image.</param>
+    /// <param name="isNew">Whether the file must be new.</param>
+    /// <exception cref="IOException">The file could not be written, or is there and must be new.</exception>
+    internal static void Write(string full, byte[] blank, bool isNew)
+    {
+        ImageWrite written = ImageWriter.Write(full, blank, isNew ? null : FileRevision.Read(full));
+        if (written.Outcome == "conflict" && isNew)
+        {
+            throw new IOException($"{Path.GetFileName(full)} already exists; the blank image was not written.");
+        }
+
         if (written.Outcome != "written")
         {
             throw new IOException($"{full} could not be written: {written.Reason ?? written.Outcome}.");
         }
-
-        MediaActions.Register(tape, full, codec, blank);
-        return full;
     }
 
     /// <summary>

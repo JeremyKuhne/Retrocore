@@ -343,9 +343,17 @@ internal sealed partial class MachinePane : ScrollViewer
         string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
         string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
 
-        // While the machine is off, a tape cannot record, and the only changed disks and tapes to save are those the
-        // recovery journal kept from its last run.
+        // A tape blank made by starting RECORD is only possible while the machine runs; inserted blanks can be made
+        // while it is off too. The only changed media to save while off are those the recovery journal kept.
         List<TreeAction> inline = [];
+        bool blanks = device.Info.Blanks.Count > 0
+            && (running || device.Info.Blanks.Any(blank => blank.Creation != BlankCreation.Record));
+
+        if (blanks)
+        {
+            inline.Add(new("new-file", "New Blank Image...", () => _ = NewBlank(device)));
+        }
+
         if (device.Can(MediaOperations.Insert)) { inline.Add(new("add", "Insert Media...", () => _ = Insert(device))); }
         if (device.Can(MediaOperations.Folder))
         {
@@ -395,6 +403,11 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         List<IReadOnlyList<TreeAction>> menu = [];
+        if (blanks)
+        {
+            menu.Add([new("new-file", "New Blank Image...", () => _ = NewBlank(device))]);
+        }
+
         if ((running || device.Media?.Changed == true) && device.Media is not null && device.Can(MediaOperations.Save))
         {
             string saveAs = device.Kind == DeviceKind.TapeDrive ? "Save Tape As..." : "Save Disk As...";
@@ -410,6 +423,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Id = device.Id,
             Label = device.Info.Name,
+            RefreshKey = device.Generation?.ToString(CultureInfo.InvariantCulture),
             Description = device.Summary,
             Icon = device.Kind switch
             {
@@ -1015,11 +1029,12 @@ internal sealed partial class MachinePane : ScrollViewer
     // or saved as a new image, and a read-only image is saved as a new one. Says whether the action went through.
     // Each answer goes back for the disk it was about (its mount's generation, or the mount in discards), so a disk
     // that went in while a question was open is never saved or let go by it.
-    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args)
+    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null)
     {
         args["supportsRetrocoreMedia"] = 1;
         while (true)
         {
+            if (still is not null && !still()) { return false; }
             JsonObject? answer = null;
             bool failed = false;
             Try(() =>
@@ -1061,7 +1076,10 @@ internal sealed partial class MachinePane : ScrollViewer
                     {
                         JsonObject save = SaveOf(generation);
                         if (ejected is not null) { save["ejected"] = ejected; }
-                        if (!await Send(saveArgs => _session.Device(device, "save", saveArgs), save)) { return false; }
+                        if (!await Send(saveArgs => _session.Device(device, "save", saveArgs), save, still))
+                        {
+                            return false;
+                        }
                     }
 
                     continue;
@@ -1082,7 +1100,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return replace == "Save As..." && await SaveAsNew(device, generation, args);
+                    return replace == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "losses":
                     string losses = string.Join(" ", (answer["losses"]?.AsArray() ?? []).Select(loss => loss?.GetValue<string>()));
                     string? accept = await _window.Ask(
@@ -1096,7 +1114,7 @@ internal sealed partial class MachinePane : ScrollViewer
                         continue;
                     }
 
-                    return accept == "Save As..." && await SaveAsNew(device, generation, args);
+                    return accept == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "readOnly":
                     string why = answer["reason"]?.GetValue<string>() switch
                     {
@@ -1108,7 +1126,9 @@ internal sealed partial class MachinePane : ScrollViewer
                         _ => $"The image of the {medium} in {name} cannot be written.",
                     };
 
-                    return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null && await SaveAsNew(device, generation, args);
+                    return await _window.Ask($"{why} Save the {medium} as a new image?", ["Save As..."]) is not null
+                        && await SaveAsNew(device, generation, args, still);
+
                 default:
                     return true;
             }
@@ -1134,9 +1154,10 @@ internal sealed partial class MachinePane : ScrollViewer
     // Save As for a device by its id, as the answers offer it.
     // It carries the mount the answer was about, so a disk that went in since is not the one saved, or the disk the
     // machine ejected that the save was for.
-    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args) =>
-        _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
-            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>());
+    private async Task<bool> SaveAsNew(string id, JsonNode? generation, JsonObject args, Func<bool>? still) =>
+        (still is null || still())
+            && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
+            && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still);
 
     private async Task SwitchMachine()
     {
@@ -1307,6 +1328,94 @@ internal sealed partial class MachinePane : ScrollViewer
         }
     }
 
+    // A blank medium of a kind the drive makes, written to a new image and inserted. Once picked, everything after an
+    // await checks the machine is still the one the kind was picked for.
+    private async Task NewBlank(DeviceState device)
+    {
+        MachineHost host = _session.Host;
+        bool running = _session.Running;
+        string name = device.Info.Name;
+        bool Still()
+        {
+            if (ReferenceEquals(host, _session.Host) && _session.Running == running) { return true; }
+            _window.Notify($"Retrocore: the machine started, stopped or changed, so the new {name} image was canceled.", "info");
+            return false;
+        }
+
+        QuickPickItem<BlankMedium>[] kinds =
+        [
+            .. device.Info.Blanks.Where(blank => running || blank.Creation != BlankCreation.Record).Select(blank => new QuickPickItem<BlankMedium>
+            {
+                Label = blank.Label,
+                Description = blank.FileSystem,
+                Detail = blank.Description.Length > 0 ? blank.Description : null,
+                Value = blank
+            })
+        ];
+
+        BlankMedium? kind = kinds.Length == 1
+            ? kinds[0].Value
+            : (await _window.Pick(kinds, $"New Blank {name} Image", "Choose the blank medium"))?.Value;
+
+        if (kind is null || !Still()) { return; }
+        int? size = null;
+        if (kind.Size is { } range)
+        {
+            string? entered = await _window.Input(
+                $"{name} Size",
+                $"Whole {range.Unit}, from {range.Minimum} to {range.Maximum}",
+                range.Default.ToString(CultureInfo.InvariantCulture),
+                value => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int units) && range.Holds(units)
+                    ? null
+                    : $"Enter a whole number from {range.Minimum} to {range.Maximum}.");
+
+            if (entered is null || !Still()) { return; }
+            size = int.Parse(entered, NumberStyles.None, CultureInfo.InvariantCulture);
+        }
+
+        IReadOnlyList<string> formats = kind.Formats.Count > 0 ? kind.Formats : device.Info.SaveFormats;
+        string suggested = size is { } units && kind.Size is { } chosen ? $"{units}{chosen.Unit}" : kind.Id;
+        IStorageFile? file = await InMediaFolder(
+            BlankFolder(device),
+            async start =>
+            {
+                return await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = $"Create a Blank {name} Image",
+                    SuggestedFileName = $"{name} {suggested}.{formats[0]}",
+                    SuggestedStartLocation = start,
+                    FileTypeChoices = Filters($"{name} images", formats),
+                });
+            });
+
+        if (file is null) { return; }
+        if (file.TryGetLocalPath() is not { } path)
+        {
+            _window.Notify($"Retrocore: choose a local path for the new {name} image.");
+            return;
+        }
+
+        JsonObject args = new()
+        {
+            ["path"] = path,
+            ["blank"] = kind.Id,
+            ["size"] = size,
+            ["generation"] = device.Generation,
+            ["mountGeneration"] = device.Generation,
+        };
+
+        JsonObject? answer = null;
+        bool created = await Send(request => answer = _session.Device(device.Id, "createBlank", request), args, Still);
+        if (created && answer?["undo"]?.GetValue<string>() is { } undo)
+        {
+            _window.Notify($"Created a blank {name} image. The replaced medium can be restored.", "info",
+                [("Undo", () =>
+                {
+                    if (Still()) { Act(device, "undo", new JsonObject { ["medium"] = undo }); }
+                })]);
+        }
+    }
+
     // A drive that serves a folder on the host as its disk, such as the Model 100's Portable Disk Drive.
     private async Task InsertFolder(DeviceState device)
     {
@@ -1372,6 +1481,24 @@ internal sealed partial class MachinePane : ScrollViewer
             ? Path.Join(Path.GetDirectoryName(machineFile), device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks")
             : null;
 
+    private string? BlankFolder(DeviceState device)
+    {
+        if (OwnFolder(device) is { } own) { return own; }
+
+        if (_session.ListMachines()["dataFolders"] is not JsonArray folders) { return null; }
+        foreach (JsonNode? node in folders)
+        {
+            if (node is JsonObject folder
+                && folder["default"]?.GetValue<bool>() == true
+                && folder["path"]?.GetValue<string>() is { } path)
+            {
+                return Path.Join(path, device.Kind == DeviceKind.TapeDrive ? "Tapes" : "Disks");
+            }
+        }
+
+        return null;
+    }
+
     // Asks for a file with a folder to start in: a machine's media folder is made first, as a picker does not open in one
     // that is not there, and removed after when it is still empty and the file chosen is not in it. One that cannot be
     // made gives way to the folder otherwise given, made or not.
@@ -1428,7 +1555,7 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Saves a disk to an image the person picks; says whether it was saved.
-    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null)
+    private async Task<bool> SaveAs(DeviceState device, int? generation = null, string? ejected = null, Func<bool>? still = null)
     {
         // A disk the machine ejected is named by its id among the drive's ejected disks, and by its own label.
         string? label = ejected is null ? device.Media?.Label : _session.Host.EjectedLabel(device.Id, ejected);
@@ -1460,7 +1587,7 @@ internal sealed partial class MachinePane : ScrollViewer
         FileRevision? chosen = null;
         Try(() => chosen = FileRevision.Read(path));
         if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
-        return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args);
+        return await Send(saveArgs => _session.Device(device.Id, "save", saveArgs), args, still);
     }
 
     private static List<FilePickerFileType> Filters(string name, IReadOnlyList<string> formats) =>

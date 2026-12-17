@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
 
@@ -106,6 +107,66 @@ public sealed class DebugTargetDefaultsTests
         softCard.ActiveProcessor.Should().BeSameAs(softCard);
         target.IsHeld.Should().BeTrue();
     }
+
+    /// <summary>
+    ///  The CPU's memory is the first address space, the IIe's banks follow it, and the SoftCard's Z80 view is the
+    ///  Z80's own space rather than a copy.
+    /// </summary>
+    [TestMethod]
+    public void AddressSpacesStartWithTheCpusMemory()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        IAddressSpace cpu = target.Memory;
+        cpu.Name.Should().Be("cpu");
+        cpu.UnitBits.Should().Be(8);
+        cpu.AddressBits.Should().Be(16);
+        target.AddressSpaces[0].Should().BeSameAs(cpu);
+        string[] names = [.. target.Banks.Select(bank => bank.Name).Prepend("cpu")];
+        target.AddressSpaces.Select(space => space.Name).Should().Equal(names);
+        target.AddressSpaces[1].Should().BeSameAs(target.AddressSpaces[1], "a bank's space is made once");
+
+        cpu.Write(0x0300, 0xA5).Should().BeTrue();
+        cpu.Read(0x0300).Should().Be(0xA5);
+        target.Peek(0x0300).Should().Be(0xA5);
+        cpu.Read(0x1_0300).Should().BeNull("the address is past 16 bits");
+        cpu.Write(0x1_0300, 0x5A).Should().BeFalse();
+        cpu.Write(0x0300, 0x1A5).Should().BeFalse("the value is wider than a byte");
+        cpu.Read(0x0300).Should().Be(0xA5);
+
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        target.AddressSpaces[^1].Should().BeSameAs(softCard.Memory);
+        softCard.AddressSpaces.Should().BeSameAs(target.AddressSpaces);
+        softCard.Memory.Name.Should().Be(softCard.Bank.Name);
+    }
+
+    /// <summary>
+    ///  A bank's space has bytes only within the bank's ranges, so the Apple III's banks, whose readers index their
+    ///  storage from where the bank starts, read nothing below it.
+    /// </summary>
+    [TestMethod]
+    public void BankSpaceReadsOnlyItsRanges()
+    {
+        Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
+        using Apple3DebugTarget target = new(machine);
+        foreach (IAddressSpace space in target.AddressSpaces.Skip(1))
+        {
+            DebugMemoryBank bank = target.Banks.Single(bank => bank.Name == space.Name);
+            // Every range's edges, and each page.
+            IEnumerable<uint> edges = bank.Ranges.SelectMany(Edges);
+            IEnumerable<uint> pages = Enumerable.Range(0, 0x100).Select(page => (uint)page << 8);
+            foreach (uint address in edges.Concat(pages).Where(address => address <= ushort.MaxValue))
+            {
+                bool held = bank.AreaOf((ushort)address) is not null;
+                (space.Read(address) is not null).Should().Be(held, $"{space.Name} at {address:X4}");
+            }
+        }
+    }
+
+    // The addresses on each side of a range's start and end.
+    private static uint[] Edges((ushort Start, int Length) range) =>
+        [(uint)range.Start - 1, range.Start, (uint)(range.Start + range.Length - 1), (uint)(range.Start + range.Length)];
 
     // An Apple IIe with blank ROMs.
     private static Apple2Machine Apple2() =>

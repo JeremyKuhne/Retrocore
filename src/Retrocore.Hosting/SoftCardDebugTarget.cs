@@ -454,6 +454,19 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override IDebugProcessor ActiveProcessor => _host.ActiveProcessor;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The memory the Z80 sees through the card's address translation, under its bank's name, such as <c>z80</c>.
+    ///  </para>
+    /// </remarks>
+    public override IAddressSpace Memory => _memory ??= new ProcessorAddressSpace(this, Bank.Name, Bank.Label);
+
+    private IAddressSpace? _memory;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<IAddressSpace> AddressSpaces => _host.AddressSpaces;
+
+    /// <inheritdoc/>
     public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>

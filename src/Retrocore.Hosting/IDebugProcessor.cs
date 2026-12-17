@@ -28,6 +28,11 @@ internal interface IDebugProcessor : IDebugMemory
     string Cpu { get; }
 
     /// <summary>
+    ///  Gets the address space the processor runs in: the machine's memory as it sees it under the memory map now.
+    /// </summary>
+    IAddressSpace Memory { get; }
+
+    /// <summary>
     ///  Gets the block of memory the variables view lists beside the registers, such as the 6502's zero page.
     /// </summary>
     (string Name, ushort Start, int Length) MemoryScope { get; }

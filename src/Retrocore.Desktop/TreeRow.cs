@@ -102,6 +102,14 @@ internal sealed class TreeRow : Border
 
         StackPanel text = new() { Orientation = Orientation.Horizontal, ClipToBounds = true };
         text.Children.Add(_label);
+        if (node.Unsaved)
+        {
+            _unsaved = Codicon.Create("circle-filled", Palette.Icon, 10);
+            _unsaved.Margin = new Thickness(6, 0, 0, 0);
+            _unsaved.VerticalAlignment = VerticalAlignment.Center;
+            text.Children.Add(_unsaved);
+        }
+
         if (!string.IsNullOrEmpty(node.Description))
         {
             // As VS Code draws a description: a little smaller, at 70% of the label's colour, after a gap.
@@ -116,14 +124,6 @@ internal sealed class TreeRow : Border
             };
 
             text.Children.Add(_description);
-        }
-
-        if (node.Unsaved)
-        {
-            _unsaved = Codicon.Create("circle-filled", Palette.Icon, 10);
-            _unsaved.Margin = new Thickness(6, 0, 0, 0);
-            _unsaved.VerticalAlignment = VerticalAlignment.Center;
-            text.Children.Add(_unsaved);
         }
 
         content.Children.Add(text);

@@ -18,8 +18,8 @@ namespace Retrocore.Desktop;
 ///  The machine's side pane, as the extension's Retrocore views are: the Machine section with the machine, its
 ///  settings and its hardware slot by slot; the Drives section with each controller's drives and their media; and
 ///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
-///  Card to Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), the view of its
-///  own the window shows beside it.
+///  Card to Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), which the
+///  window shows beside the machine's view.
 /// </summary>
 internal sealed partial class MachinePane : ScrollViewer
 {

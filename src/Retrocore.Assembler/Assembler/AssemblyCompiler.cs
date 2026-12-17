@@ -293,12 +293,26 @@ internal static partial class AssemblyCompiler
         if (IsBanked(codes)) { symbols.BankPcWidth = codes.PcWrapBits; }
         foreach (InstructionSet set in cpuSettings ?? [])
         {
-            if (set.AddressBits > widest.AddressBits) { widest = set; }
+            if (set.AddressBits > widest.AddressBits
+                || (set.AddressBits == widest.AddressBits && set.PcWrapBits > widest.PcWrapBits))
+            {
+                widest = set;
+            }
+
             if (IsBanked(set)) { symbols.BankPcWidth = Math.Max(symbols.BankPcWidth ?? 0, set.PcWrapBits); }
         }
 
         int addressSpace = InstructionEncoding.AddressSpace(widest);
-        if (options.Origin > addressSpace - options.ImageSize)
+        int imageBankSize = AssemblyAddressRange.BankSize(widest);
+        int maximumBankSize = symbols.BankPcWidth is int bits ? 1 << bits : 0;
+        if (imageBankSize != 0 && options.ImageSize > imageBankSize)
+        {
+            throw new AssemblyError(line: 0, $"The image must fit inside one {widest.Name} program bank.");
+        }
+
+        if (options.Origin >= addressSpace
+            || options.ImageSize > addressSpace
+            || (maximumBankSize == 0 && options.Origin > addressSpace - options.ImageSize))
         {
             throw new AssemblyError(
                 line: 0,
@@ -347,24 +361,19 @@ internal static partial class AssemblyCompiler
             cpuSettings);
 
         DeclareLinkerSymbols(project, symbols, declared, errors);
-        Dictionary<int, int>? labelSizes = null;
-        if (project.LabelSizes is { } sized)
-        {
-            labelSizes = [with(sized.Count)];
-            foreach (KeyValuePair<string, int> pair in sized)
-            {
-                labelSizes[pair.Value] = DeclareSectionSymbol(pair.Key, pair.Value, symbols, declared, errors);
-            }
-        }
+        Dictionary<int, int>? labelSizes = DeclareLayoutSymbols(project.LabelSizes, symbols, declared, errors);
+        Dictionary<int, int>? scopeOffsets = DeclareLayoutSymbols(project.ScopeOffsets, symbols, declared, errors);
 
         foreach (LayoutSection section in sections) { noOutputRegions |= section.NoOutput; }
         bool stable = false;
         bool needsBoundsCheck = false;
         List<(int Line, string Message)>? clamped = null;
+        List<AssemblyError> placementErrors = [];
         for (int pass = 0; pass < MaximumLayoutPasses; pass++)
         {
+            placementErrors.Clear();
             bool changed = EvaluateLinkerValues(project, symbols, addressSpace, firstPass: pass == 0);
-            changed |= PlaceSections(sections, addressSpace);
+            changed |= PlaceSections(sections, addressSpace, maximumBankSize, placementErrors);
             bool allowShrink = pass < ShrinkingLayoutPasses;
             symbols.ResetBindings();
 
@@ -375,13 +384,16 @@ internal static partial class AssemblyCompiler
                 Address = sections[current].RunOrigin,
                 AddressSpace = addressSpace,
                 Capacity = sections[current].Capacity,
+                BoundsMayMove = sections[current].Definition is { Origin: null },
+                MaximumBankSize = maximumBankSize,
                 ShrinkBudget = sections[current].ShrinkBudget,
                 NoOutput = sections[current].NoOutput,
-                RunOrigin = sections[current].RunOrigin,
+                RunAddress = sections[current].RunOrigin,
                 SectionProvisional = sections[current].Provisional,
                 Provisional = sections[current].Provisional,
                 SegmentRelative = sections[current].Definition?.Memory is not null,
                 LabelSizes = labelSizes,
+                ScopeOffsets = scopeOffsets,
                 DummyLine = -1
             };
 
@@ -438,13 +450,19 @@ internal static partial class AssemblyCompiler
                 }
             }
 
-            SaveSection(sections, current, context.Address, context.Offset);
+            SaveSection(sections, current, in context);
             needsBoundsCheck = context.RelaxedBounds;
             clamped = context.Clamped;
-            changed |= UpdateSectionSymbols(sections, symbols);
-            changed |= UpdateMemorySymbols(project, sections, symbols);
             if (context.DummyLine >= 0) { errors.Add(new(context.DummyLine, "Unterminated .dum region.")); }
             if (errors.Count != 0) { return null; }
+
+            if (maximumBankSize != 0)
+            {
+                changed |= MapSectionLoads(sections, statements.AsSpan(0, statementCount), codes, cpuSettings, imageBankSize);
+            }
+
+            changed |= UpdateSectionSymbols(sections, symbols);
+            changed |= UpdateMemorySymbols(project, sections, symbols);
 
             // Both symbol values and instruction widths must stabilize; either can move later labels.
             if (!changed)
@@ -461,12 +479,15 @@ internal static partial class AssemblyCompiler
 
         // A .res or .org still behind the counter in the stable layout really is.
         foreach ((int line, string message) in clamped ?? []) { errors.Add(new(line, message)); }
-        CheckSections(sections, errors);
-        if (needsBoundsCheck)
+        errors.AddRange(placementErrors);
+        if (errors.Count != 0) { return null; }
+        if (needsBoundsCheck || maximumBankSize != 0)
         {
-            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, errors);
+            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, addressSpace, errors);
         }
 
+        if (errors.Count != 0) { return null; }
+        CheckSections(sections, addressSpace, errors);
         if (errors.Count != 0) { return null; }
 
         // Zero-initialized fixed images supply .org gaps and any unused tail padding.
@@ -531,7 +552,10 @@ internal static partial class AssemblyCompiler
                 sections[index].Origin,
                 sections[index].RunOrigin,
                 sections[index].Size,
-                images[index]);
+                images[index])
+            {
+                NonlinearLoadRanges = sections[index].LoadRanges is { Count: > 1 } ranges ? ranges.AsReadOnly() : null
+            };
         }
 
         return new(output, exported, symbols.Snapshot(), declared, statements, statementCount, project)
@@ -578,19 +602,39 @@ internal static partial class AssemblyCompiler
     };
 
     /// <summary>
-    ///  Reports sections whose names repeat or whose address ranges overlap.
+    ///  Validates the stabilized physical ranges, independently of logical relocation.
     /// </summary>
     /// <param name="sections">The stabilized sections in declaration order.</param>
+    /// <param name="addressSpace">The number of physical bus addresses.</param>
     /// <param name="errors">Receives an error at each later conflicting section.</param>
-    private static void CheckSections(List<LayoutSection> sections, List<AssemblyError> errors)
+    private static void CheckSections(List<LayoutSection> sections, int addressSpace, List<AssemblyError> errors)
     {
-        for (int later = 1; later < sections.Count; later++)
+        for (int later = 0; later < sections.Count; later++)
         {
             LayoutSection current = sections[later];
+            if (current.Size == 0) { continue; }
+            if (current.Definition?.Memory is not null && current.LoadRanges is { Count: > 1 })
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' cannot wrap in a linear linker MEMORY region."));
+                continue;
+            }
+
+            if (current.Ranges.Any(range => !range.Fits(addressSpace)))
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' exceeds the CPU address space."));
+                continue;
+            }
+
+            if (current.LoadRanges is { Count: > 1 } ranges && OverlapsItself(ranges))
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' overlaps itself after a program-bank wrap."));
+                continue;
+            }
+
             for (int earlier = 0; earlier < later; earlier++)
             {
                 LayoutSection previous = sections[earlier];
-                if (current.Size == 0 || previous.Size == 0) { continue; }
+                if (previous.Size == 0) { continue; }
                 if (string.Equals(previous.Name, current.Name, StringComparison.Ordinal))
                 {
                     errors.Add(new(current.Line, $"Duplicate section '{current.Name}'."));
@@ -604,12 +648,25 @@ internal static partial class AssemblyCompiler
                     continue;
                 }
 
-                if (current.Origin < previous.Origin + previous.Size && previous.Origin < current.Origin + current.Size)
+                if (current.Ranges.Any(range => previous.Ranges.Any(range.Overlaps)))
                 {
                     errors.Add(new(current.Line, $"Section '{current.Name}' overlaps section '{previous.Name}'."));
                     break;
                 }
             }
+        }
+
+        static bool OverlapsItself(List<AssemblyAddressRange> ranges)
+        {
+            for (int index = 1; index < ranges.Count; index++)
+            {
+                for (int earlier = 0; earlier < index; earlier++)
+                {
+                    if (ranges[index].Overlaps(ranges[earlier])) { return true; }
+                }
+            }
+
+            return false;
         }
     }
 
@@ -637,6 +694,7 @@ internal static partial class AssemblyCompiler
     {
         int address = context.Address;
         int offset = context.Offset;
+        int bankSize = AssemblyAddressRange.BankSize(codes, statement.Kind);
         bool changed = false;
         if (statement.Kind is LayoutOperation.LogicalOrigin or LayoutOperation.DummyStart or LayoutOperation.DummyEnd)
         {
@@ -648,6 +706,8 @@ internal static partial class AssemblyCompiler
                 }
 
                 address = context.DummyAddress;
+                context.Logical = context.DummyLogical;
+                context.Provisional = context.SectionProvisional && !context.Logical;
                 context.DummyLine = -1;
                 statement.IsDummy = false;
             }
@@ -660,7 +720,7 @@ internal static partial class AssemblyCompiler
 
                 // An empty .logicalorg ends a logical region: the counter returns to the section's own address.
                 int target = statement.Kind == LayoutOperation.LogicalOrigin && statement.EncodingOperand.IsEmpty
-                    ? context.RunOrigin + offset
+                    ? context.RunAddress
                     : Address(LayoutValue(ref statement, statement.EncodingOperand, symbols, address), context.AddressSpace, statement.Line);
 
                 if (statement.Kind == LayoutOperation.LogicalOrigin)
@@ -673,7 +733,9 @@ internal static partial class AssemblyCompiler
                 if (statement.Kind == LayoutOperation.DummyStart)
                 {
                     context.DummyAddress = address;
+                    context.DummyLogical = context.Logical;
                     context.DummyLine = statement.Line;
+                    context.DummyOffset = 0;
                     statement.IsDummy = true;
                 }
 
@@ -708,7 +770,14 @@ internal static partial class AssemblyCompiler
 
         // A label in a provisionally placed section stays unknown, like a forward reference, so instruction
         // widths chosen this pass do not depend on an address the linker has not determined.
-        if (statement.Label is { } name && !context.Provisional) { changed = symbols.SetLocation(name, address); }
+        if (!context.Provisional)
+        {
+            if (statement.Label is { } name) { changed = symbols.SetLocation(name, address); }
+            if (context.ScopeOffsets?.TryGetValue(statement.Line, out int anchor) == true)
+            {
+                changed |= symbols.SetValue(anchor, context.DummyLine < 0 ? offset : context.DummyOffset);
+            }
+        }
 
         // Data and assertions evaluate only at emission, which other errors skip. Checking them in the first
         // pass reports a .set variable read before its assignment alongside those errors.
@@ -728,7 +797,7 @@ internal static partial class AssemblyCompiler
                 if (target < address)
                 {
                     // Before instructions shrink to their final widths the counter can be ahead of where it ends up.
-                    if (address - target > context.ShrinkBudget)
+                    if (address - target > context.ShrinkBudget && !context.BoundsMayMove)
                     {
                         throw new AssemblyError(statement.Line, ".org cannot overlap or move backwards.");
                     }
@@ -768,17 +837,22 @@ internal static partial class AssemblyCompiler
                 ReadOnlyMemory<char> reserveCount = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 long count = LayoutValue(ref statement, reserveCount, symbols, address);
                 long remaining = context.DummyLine >= 0
-                    ? context.AddressSpace - (long)address : context.Capacity - (long)offset;
+                    ? AssemblyAddressRange.Capacity(address, context.AddressSpace, bankSize)
+                    : context.Capacity - (long)offset;
 
-                if (count < -(long)context.ShrinkBudget || count > remaining + context.ShrinkBudget)
+                const string ReserveBounds = ".res exceeds the current section.";
+                bool reserveMoves = context.DummyLine < 0 && context.BoundsMayMove;
+                bool provisionalWrap = count > remaining && CanShrinkPastWrap(count, remaining, in context);
+                bool exceedsCapacity = !provisionalWrap && count > remaining + context.ShrinkBudget;
+                if ((count < -(long)context.ShrinkBudget && !reserveMoves)
+                    || (exceedsCapacity && !(reserveMoves && count <= context.AddressSpace - offset)))
                 {
-                    throw new AssemblyError(statement.Line, ".res exceeds the current section.");
+                    throw new AssemblyError(statement.Line, ReserveBounds);
                 }
 
-                // A count that is negative only until instructions shrink, as for padding to an address.
-                if (count < 0)
+                if (count < 0 || provisionalWrap)
                 {
-                    (context.Clamped ??= []).Add((statement.Line, ".res exceeds the current section."));
+                    (context.Clamped ??= []).Add((statement.Line, ReserveBounds));
                     count = 0;
                 }
 
@@ -798,6 +872,23 @@ internal static partial class AssemblyCompiler
                 length = context.SegmentRelative && !context.Logical
                     ? AlignAddress(offset, (int)alignment) - offset
                     : AlignAddress(address, (int)alignment) - address;
+
+                if ((!context.SegmentRelative || context.Logical) && bankSize != 0 && alignment > bankSize && length != 0)
+                {
+                    int toEnd = AssemblyAddressRange.BytesToBankEnd(address, bankSize);
+                    int bankOrigin = AssemblyAddressRange.Advance(address, toEnd, bankSize);
+                    if ((bankOrigin & (alignment - 1)) == 0)
+                    {
+                        length = toEnd;
+                    }
+                    else
+                    {
+                        (context.Clamped ??= []).Add(
+                            (statement.Line, ".align cannot reach that alignment within the current program bank."));
+
+                        length = 0;
+                    }
+                }
 
                 break;
             case LayoutOperation.Checksum:
@@ -829,7 +920,10 @@ internal static partial class AssemblyCompiler
         }
 
         // A 16-bit CPU's instructions stay within its own 64 KiB even when another CPU in the source reaches further.
-        int available = (encoding is not null ? InstructionEncoding.AddressSpace(codes) : context.AddressSpace) - address;
+        int addressSpace = statement.Kind == LayoutOperation.Instruction
+            ? InstructionEncoding.AddressSpace(codes) : context.AddressSpace;
+
+        int available = AssemblyAddressRange.Capacity(address, addressSpace, bankSize);
         if (context.DummyLine < 0) { available = Math.Min(available, context.Capacity - offset); }
         if (length < 0)
         {
@@ -838,9 +932,17 @@ internal static partial class AssemblyCompiler
 
         if (length > available)
         {
-            if (length > available + (long)context.ShrinkBudget)
+            const string BoundsError = "Statement exceeds the current section.";
+            if (statement.Kind is LayoutOperation.Origin or LayoutOperation.Reserve
+                && CanShrinkPastWrap(length, available, in context))
             {
-                throw new AssemblyError(statement.Line, "Statement exceeds the current section.");
+                (context.Clamped ??= []).Add((statement.Line, BoundsError));
+                length = 0;
+            }
+            else if (length > available + (long)context.ShrinkBudget
+                && !(context.DummyLine < 0 && context.BoundsMayMove && length <= context.AddressSpace - offset))
+            {
+                throw new AssemblyError(statement.Line, BoundsError);
             }
 
             context.RelaxedBounds = true;
@@ -860,9 +962,31 @@ internal static partial class AssemblyCompiler
         }
 
         statement.Encoding = encoding;
-        context.Address = address + length;
-        if (context.DummyLine < 0) { context.Offset = offset + length; }
+        context.Address = AssemblyAddressRange.Advance(address, length, bankSize);
+        if (context.DummyLine < 0)
+        {
+            context.RunAddress = context.Logical
+                ? AssemblyAddressRange.Advance(context.RunAddress, length, bankSize)
+                : context.Address;
+
+            context.Offset = offset + length;
+        }
+        else
+        {
+            context.DummyOffset += length;
+        }
+
         return changed;
+    }
+
+    // An instruction shrinking by a byte at the seam can remove nearly a whole bank of apparent padding.
+    private static bool CanShrinkPastWrap(long count, long available, in LayoutContext context)
+    {
+        long withoutWrap = count - context.MaximumBankSize;
+        return context.MaximumBankSize != 0
+            && context.ShrinkBudget > 0
+            && withoutWrap >= -(long)context.ShrinkBudget
+            && withoutWrap <= available + context.ShrinkBudget;
     }
 
     /// <summary>
@@ -921,6 +1045,7 @@ internal static partial class AssemblyCompiler
             case LayoutOperation.FarAddress:
                 // Apple II text sets bit 7 on every character, including numeric control codes.
                 byte high = statement.Kind == LayoutOperation.HighAscii ? HighAsciiBit : (byte)0;
+                int bankSize = AssemblyAddressRange.BankSize(codes);
                 foreach (ReadOnlyMemory<char> expression in new AssemblyOperands(statement.EncodingOperand, statement.Line))
                 {
                     if (AssemblySyntax.IsStringLiteral(expression.Span))
@@ -936,7 +1061,8 @@ internal static partial class AssemblyCompiler
                     }
 
                     // The location counter advances for each data element, not only once per directive.
-                    long value = Value(expression, symbols, statement.Address + offset - start, statement.Line);
+                    int elementAddress = AssemblyAddressRange.Advance(statement.Address, offset - start, bankSize);
+                    long value = Value(expression, symbols, elementAddress, statement.Line);
                     if (statement.Kind is LayoutOperation.Byte or LayoutOperation.HighAscii)
                     {
                         image[offset++] = (byte)(Byte(value, statement.Line) | high);
@@ -2049,8 +2175,14 @@ internal static partial class AssemblyCompiler
     /// <param name="symbols">Values known so far in this layout pass.</param>
     /// <param name="address">The location counter before the section starts.</param>
     /// <param name="addressSpace">The number of bytes the assembly's widest CPU addresses.</param>
+    /// <param name="maximumBankSize">The largest program bank available to the source, or zero for linear CPUs.</param>
     /// <returns>The validated section.</returns>
-    private static LayoutSection SectionOperands(in LayoutStatement statement, AssemblySymbols symbols, int address, int addressSpace)
+    private static LayoutSection SectionOperands(
+        in LayoutStatement statement,
+        AssemblySymbols symbols,
+        int address,
+        int addressSpace,
+        int maximumBankSize)
     {
         int line = statement.Line;
         AssemblyOperands operands = new(statement.EncodingOperand, line);
@@ -2066,7 +2198,7 @@ internal static partial class AssemblyCompiler
 
         long start = Value(origin, symbols, address, line);
         long length = Value(size, symbols, address, line);
-        return start < 0 || start >= addressSpace || length <= 0 || length > addressSpace - start
+        return start < 0 || start >= addressSpace || length <= 0 || length > Math.Max(maximumBankSize, addressSpace - start)
             ? throw new AssemblyError(line, $".section must fit within the {AddressSpaceText(addressSpace)} address space.")
             : new(name.ToString(), (int)start, (int)length, line)
             {

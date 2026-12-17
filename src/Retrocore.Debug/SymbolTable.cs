@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Maps ca65/ld65 debug spans and VICE labels to IIe addresses.
+///  Maps cc65 debug spans and VICE labels to CPU addresses.
 /// </summary>
 internal sealed partial class SymbolTable
 {
@@ -66,7 +66,7 @@ internal sealed partial class SymbolTable
     {
         Clear();
         Dictionary<int, string> files = [];
-        Dictionary<int, int> segments = [];
+        Dictionary<int, uint> segments = [];
         Dictionary<int, (int Segment, int Start, int Size)> spans = [];
         Dictionary<int, (string Name, int Parent)> scopes = [];
         List<(int File, int Line, bool Macro, string Spans)> sourceLines = [];
@@ -84,7 +84,7 @@ internal sealed partial class SymbolTable
                     files[Integer(fields, "id")] = fields["name"];
                     break;
                 case "seg":
-                    segments[Integer(fields, "id")] = Integer(fields, "start");
+                    segments[Integer(fields, "id")] = checked((uint)Number(fields["start"]));
                     break;
                 case "span":
                     spans[Integer(fields, "id")] = (Integer(fields, "seg"), Integer(fields, "start"), Integer(fields, "size"));
@@ -133,16 +133,17 @@ internal sealed partial class SymbolTable
             foreach (string id in ids.Split('+'))
             {
                 (int segment, int offset, int size) = spans[int.Parse(id, CultureInfo.InvariantCulture)];
+                uint start = checked((uint)(segments[segment] + (long)offset));
                 for (int i = 0; i < size; i++)
                 {
-                    ushort address = checked((ushort)(segments[segment] + offset + i));
+                    uint address = checked(start + (uint)i);
                     addresses.Add(address);
 
                     // A macro body line never replaces the invocation line an address already has.
                     if (!macro || !_locations.ContainsKey(address)) { _locations[address] = location; }
                     if (!_spans.TryGetValue(address, out (uint Start, int Size) known) || size < known.Size)
                     {
-                        _spans[address] = (checked((ushort)(segments[segment] + offset)), size);
+                        _spans[address] = (start, size);
                     }
                 }
             }

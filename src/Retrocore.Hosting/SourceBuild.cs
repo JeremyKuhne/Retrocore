@@ -132,10 +132,10 @@ internal static class SourceBuild
         result.Sections.Where(section => section.Bytes.Length != 0);
 
     /// <summary>
-    ///  Gets each section's emitted bytes and load address, without the unused rest of a native image.
+    ///  Gets each emitted load range, without the unused rest of a native image.
     /// </summary>
     /// <param name="result">The assembly output.</param>
-    /// <returns>The address and bytes of each section that emitted code or data, in output order.</returns>
+    /// <returns>The address and bytes of each contiguous part of the output, in file order.</returns>
     internal static IEnumerable<(int Address, ReadOnlyMemory<byte> Bytes)> Emitted(AssemblyResult result)
     {
         int[] used = new int[result.Sections.Count];
@@ -146,9 +146,14 @@ internal static class SourceBuild
 
         for (int index = 0; index < used.Length; index++)
         {
-            if (used[index] != 0)
+            int length = used[index];
+            if (length == 0) { continue; }
+
+            AssemblySection section = result.Sections[index];
+            foreach (AssemblyAddressRange range in section.LoadRanges)
             {
-                yield return (result.Sections[index].Origin, result.Sections[index].Bytes[..used[index]]);
+                if (range.Offset >= length) { break; }
+                yield return (range.Address, section.Bytes.Slice(range.Offset, Math.Min(range.Length, length - range.Offset)));
             }
         }
     }
@@ -158,9 +163,14 @@ internal static class SourceBuild
     /// </summary>
     /// <param name="result">The assembly output.</param>
     /// <returns>The linker or Merlin output file, or the only section that holds bytes.</returns>
-    /// <exception cref="InvalidDataException">The output has several files or sections.</exception>
+    /// <exception cref="InvalidDataException">The output is nonlinear or has several files or sections.</exception>
     internal static ReadOnlyMemory<byte> OutputBytes(AssemblyResult result)
     {
+        if (result.Sections.Any(section => section.HasNonlinearLoad))
+        {
+            throw new InvalidDataException("Raw output cannot describe nonlinear load addresses.");
+        }
+
         if (result.Files.Count == 1) { return result.Files.Values.Single(); }
         AssemblySection[] sections = [.. Loadable(result)];
         return sections.Length == 1

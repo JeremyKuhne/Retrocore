@@ -398,7 +398,21 @@ and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are
 | `.section Name, origin, size[, fill[, trim]]` | Starts a separate output section, with its own address space and capacity. A nonzero `trim` drops its unused tail. `.section Name` returns to a defined section, and `.section .text` to the default one. |
 
 The default section starts at the host's origin and has its image size; its unused space is zero. A section
-defines `__Name_SIZE__` (the bytes it uses), `__Name_LOAD__` and `__Name_RUN__`. Addresses are 16-bit.
+defines `__Name_SIZE__` (the bytes it uses), `__Name_LOAD__` and `__Name_RUN__`. The CPUs in the source
+determine the address space; each instruction must still fit its own CPU's addresses.
+
+For an instruction set with a program bank smaller than its address space, sequential placement of instructions,
+data, reserves and alignment padding stays in that bank. An instruction must fit before the end of its **run**
+bank. `.org` advances linearly by the gap to its target. `.logicalorg` changes only where the source runs;
+ending it resumes the section's own run cursor. The physical load cursor can wrap at a different byte than
+the run cursor. The byte order in the section does not change, and debug spans describe run addresses.
+
+Automatic section placement follows the preceding physical load cursor, even when it lands exactly at the
+start of the same bank after a wrap. Overlap is an error; use explicit placement to start in another bank.
+In mixed-CPU sources, a linear CPU can allow more image capacity without changing banked placement. Actual
+ranges and address-based padding are checked after layout settles. Linker `MEMORY` regions remain linear:
+a segment whose load ranges wrap is rejected, and linker `run=` is not supported. The public assembler and
+raw-file output reject nonlinear loads until callers can opt into a load map; this does not register a new CPU.
 
 A label on an `.org` or `.align` line names the address before the padding; put it on the next line to name the
 address after.
@@ -965,10 +979,11 @@ assembly, `.repeat` counts and `.incbin` ranges are decided first, so they repor
 an equate, as not yet known; `.ifconst`, `.ifnconst` and `.const` report it too rather than call it unknown.
 ca65 refuses `.sizeof` of anything defined later; Retrocore accepts it in both dialects.
 
-A `.proc` or `.scope` has a size only when its code is one run of addresses. `.sizeof` refuses one that changes
-section or holds a `.logicalorg`, and a continued scope. It also refuses one whose start or end falls inside a
+A `.proc` or `.scope` has a size only when its code is contiguous in its section or storage map. `.sizeof` refuses
+one that changes section or holds a `.logicalorg`, and a continued scope. It also refuses one whose start or end falls inside a
 `.dum` storage map that the other end is outside. An `.org` only moves forward, filling the gap, so like `.align`
-it keeps one run, and the size counts the fill. A storage map wholly inside a procedure adds nothing to its size,
+it keeps one run, and the size counts the fill. A bank wrap does not change the byte count.
+A storage map wholly inside a procedure adds nothing to its size,
 and a scope wholly inside a storage map has the size of the storage it lays out.
 
 ```asm

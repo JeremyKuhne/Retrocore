@@ -30,6 +30,16 @@ internal struct LayoutContext
     internal int Capacity { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the section's automatic address or capacity can move as earlier sections relax.
+    /// </summary>
+    internal bool BoundsMayMove { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the largest program bank available to the source, or zero for a linear image.
+    /// </summary>
+    internal int MaximumBankSize { get; set; }
+
+    /// <summary>
     ///  Gets or sets the maximum transient width allowance.
     /// </summary>
     internal int ShrinkBudget { get; set; }
@@ -38,6 +48,16 @@ internal struct LayoutContext
     ///  Gets or sets the address restored by .dend.
     /// </summary>
     internal int DummyAddress { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the number of storage bytes laid out since the opening .dum.
+    /// </summary>
+    internal long DummyOffset { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the relocation flag restored by .dend.
+    /// </summary>
+    internal bool DummyLogical { get; set; }
 
     /// <summary>
     ///  Gets or sets the open .dum index, or -1.
@@ -55,9 +75,9 @@ internal struct LayoutContext
     internal bool NoOutput { get; set; }
 
     /// <summary>
-    ///  Gets or sets the current section's run address, where an empty .logicalorg returns the location counter.
+    ///  Gets or sets the underlying run cursor, advanced even during a .logicalorg region.
     /// </summary>
-    internal int RunOrigin { get; set; }
+    internal int RunAddress { get; set; }
 
     /// <summary>
     ///  Gets or sets whether the current section has a provisional address, so its labels stay unknown this pass.
@@ -84,6 +104,11 @@ internal struct LayoutContext
     ///  Gets or sets the .sizeof symbols that receive the size of the statement at a given line, when any exist.
     /// </summary>
     internal Dictionary<int, int>? LabelSizes { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the symbol IDs that receive the section or dummy offset at scope boundaries.
+    /// </summary>
+    internal Dictionary<int, int>? ScopeOffsets { get; set; }
 
     /// <summary>
     ///  Gets or sets the .res and .org statements this pass placed at their current address because their target

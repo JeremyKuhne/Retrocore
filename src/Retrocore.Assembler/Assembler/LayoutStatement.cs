@@ -94,6 +94,11 @@ internal partial struct LayoutStatement
     }
 
     /// <summary>
+    ///  Gets or sets whether l: requires a long address form.
+    /// </summary>
+    internal bool ForcesLong { get; set; }
+
+    /// <summary>
     ///  Gets or sets the resolved encoding's ID in the statement's instruction set, or null for a
     ///  non-instruction statement.
     /// </summary>
@@ -131,6 +136,11 @@ internal partial struct LayoutStatement
             _values = value.HasValue ? _values | LayoutValues.LiteralValue : _values & ~LayoutValues.LiteralValue;
         }
     }
+
+    /// <summary>
+    ///  Gets or sets the address kind of a cached literal expression.
+    /// </summary>
+    internal ExpressionAddressKind LiteralKind { get; set; }
 
     /// <summary>
     ///  Gets or sets once-compacted encoding syntax, without any width prefix, retaining the original operand

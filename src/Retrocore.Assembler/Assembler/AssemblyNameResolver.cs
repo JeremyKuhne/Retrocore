@@ -599,29 +599,36 @@ internal sealed partial class AssemblyNameResolver
     /// <returns>The statement's own operand when no name changes, otherwise the rewritten operand.</returns>
     private AssemblyOperand Rewrite(AssemblyStatement node, Site site, int index, InstructionSet? codes)
     {
-        ReadOnlySpan<char> text = node.Operand.Memory.Span;
+        ReadOnlyMemory<char> operand = node.Operand.Memory;
         bool instruction = node.Kind == AssemblyStatementKind.Instruction;
+        Span<Range> expressions = stackalloc Range[OperandFormMatcher.MaximumHoles];
+        int count = -1;
+        int prefixLength = 0;
         bool bitBranch = false;
         OperandFormMatcher? matcher = null;
         if (instruction && codes is not null)
         {
             ReadOnlySpan<char> mnemonic = node.OperationMemory.Span;
-            if (!codes.HasOpcodePatterns && mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase))
-            {
-                mnemonic = mnemonic[..^2];
-            }
+            bool forcesAbsolute = !codes.HasOpcodePatterns && mnemonic.EndsWith(".W", StringComparison.OrdinalIgnoreCase);
+            if (forcesAbsolute) { mnemonic = mnemonic[..^2]; }
 
             int id = codes.GetMnemonic(mnemonic);
-            matcher = OperandFormMatcher.Get(codes.Description);
-            ReadOnlySpan<char> trimmed = text.Trim();
-            if (IsSymbolFreeOperand(codes, matcher, id, trimmed)) { return node.Operand; }
-            bitBranch = matcher.HasFieldList(codes, id);
+            operand = AssemblySyntax.Compact(operand);
+            count = AssemblyCompiler.OperandExpressionRanges(codes, id, operand, forcesAbsolute, expressions, out prefixLength);
+            if (count == 0) { return node.Operand; }
+            if (count < 0)
+            {
+                matcher = OperandFormMatcher.Get(codes.Description);
+                if (IsSymbolFreeOperand(codes, matcher, id, operand.Span[prefixLength..])) { return node.Operand; }
+                bitBranch = matcher.HasFieldList(codes, id);
+            }
         }
 
         // Unchanged text is copied into the result only once a name actually changes.
+        ReadOnlySpan<char> text = operand.Span;
         List<string>? result = null;
         int copied = 0;
-        AssemblyNameReferences references = new(node.Operand.Memory);
+        AssemblyNameReferences references = new(operand);
         while (references.MoveNext())
         {
             ReadOnlySpan<char> token = references.Current.Span;
@@ -690,10 +697,14 @@ internal sealed partial class AssemblyNameResolver
             if (token[0] == '.') { continue; }
             int start = references.Start;
             if (node.Kind == AssemblyStatementKind.Section && text[..start].IndexOf(',') < 0) { continue; }
-            // A register in its place in some operand pattern, such as X in addr,X or IX in [IX+d], is no symbol.
-            if (instruction && IsOperandSyntaxWord(codes, matcher, bitBranch, text, start, token.Length))
+            if (instruction)
             {
-                continue;
+                bool syntax = start < prefixLength
+                    || (count >= 0
+                        ? !InExpression(expressions[..count], start, token.Length)
+                        : IsOperandSyntaxWord(codes, matcher, bitBranch, text, start, token.Length));
+
+                if (syntax) { continue; }
             }
 
             string name = references.Current.ToString();
@@ -746,13 +757,31 @@ internal sealed partial class AssemblyNameResolver
     /// <param name="text">The instruction's operand.</param>
     /// <param name="start">The token's offset in the operand.</param>
     /// <param name="length">The token's length.</param>
+    /// <param name="forcesAbsolute">Whether the mnemonic has a forced-absolute suffix.</param>
     /// <returns>Whether the token cannot name a symbol.</returns>
     internal static bool IsInstructionOperandSyntax(
-        InstructionSet codes, int mnemonic, ReadOnlySpan<char> text, int start, int length)
+        InstructionSet codes, int mnemonic, ReadOnlyMemory<char> text, int start, int length, bool forcesAbsolute)
     {
+        ReadOnlyMemory<char> compact = AssemblySyntax.Compact(text);
+        int at = compact.Length == text.Length ? start : AssemblySyntax.Compact(text[..start]).Length;
+        Span<Range> expressions = stackalloc Range[OperandFormMatcher.MaximumHoles];
+        int count = AssemblyCompiler.OperandExpressionRanges(codes, mnemonic, compact, forcesAbsolute, expressions, out int prefix);
+        if (at < prefix) { return true; }
+        if (count >= 0) { return !InExpression(expressions[..count], at, length); }
+
         OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
-        return IsSymbolFreeOperand(codes, matcher, mnemonic, text.Trim())
-            || IsOperandSyntaxWord(codes, matcher, matcher.HasFieldList(codes, mnemonic), text, start, length);
+        return IsSymbolFreeOperand(codes, matcher, mnemonic, compact.Span[prefix..])
+            || IsOperandSyntaxWord(codes, matcher, matcher.HasFieldList(codes, mnemonic), compact.Span, at, length);
+    }
+
+    private static bool InExpression(ReadOnlySpan<Range> expressions, int start, int length)
+    {
+        foreach (Range range in expressions)
+        {
+            if (start >= range.Start.Value && start + length <= range.End.Value) { return true; }
+        }
+
+        return false;
     }
 
     private static bool IsSymbolFreeOperand(InstructionSet codes, OperandFormMatcher matcher, int mnemonic, ReadOnlySpan<char> text)

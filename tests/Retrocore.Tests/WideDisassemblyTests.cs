@@ -897,7 +897,7 @@ public class WideDisassemblyTests
     [DataRow("\"{}\" fields=signature", "9A", "LOAD $9A")]
     [DataRow("\"{},{}\" fields=byte,byte reverse-fields", "1234", "LOAD $34,$12")]
     [DataRow("\"#{}\" fields=m", "56", null)]
-    public void ExportPreservesUnsupportedOperandBytes(string form, string operandHex, string? decoded)
+    public void ExportRemainsConservativeForFixedWidthBankedAssemblyForms(string form, string operandHex, string? decoded)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
@@ -928,8 +928,16 @@ public class WideDisassemblyTests
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
 
         string native = source.Replace($".byte {data}", decoded ?? "LOAD #$56", StringComparison.Ordinal);
-        AssemblyResult rejected = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
-        rejected.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("cannot be assembled");
+        AssemblyResult nativeAssembly = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
+        if (decoded is null)
+        {
+            nativeAssembly.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("M/X CPU mode");
+        }
+        else
+        {
+            nativeAssembly.Diagnostics.Should().BeEmpty();
+            nativeAssembly.Sections[0].Bytes.ToArray().Should().Equal(image);
+        }
     }
 
     /// <summary>

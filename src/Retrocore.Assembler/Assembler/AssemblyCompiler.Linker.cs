@@ -56,14 +56,16 @@ internal static partial class AssemblyCompiler
         bool firstPass)
     {
         bool changed = false;
+        symbols.LocationKind = symbols.BankPcWidth.HasValue ? ExpressionAddressKind.Qualified : default;
         if (project.LinkerSymbols is { } linked)
         {
             foreach (AssemblyLinkerSymbol symbol in linked)
             {
                 if (symbol.Id == AssemblySymbols.Undeclared) { continue; }
-                if (LinkerValue(symbol.Expression, symbols, firstPass, $"linker symbol '{symbol.Name}'") is { } value)
+                long? value = LinkerValue(symbol.Expression, symbols, firstPass, $"linker symbol '{symbol.Name}'", out ExpressionAddressKind kind);
+                if (value is { } known)
                 {
-                    changed |= symbols.SetValue(symbol.Id, value);
+                    changed |= symbols.SetValue(symbol.Id, known, kind);
                 }
             }
         }
@@ -72,9 +74,9 @@ internal static partial class AssemblyCompiler
         foreach (AssemblyMemoryRegion memory in regions)
         {
             // As in ld65, __NAME_START__ is defined before the size, so the size expression may read it.
-            long? start = LinkerValue(memory.StartExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' start");
-            if (memory.Define && start is { } known) { changed |= symbols.SetValue(memory.StartSymbol, known); }
-            long? size = LinkerValue(memory.SizeExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' size");
+            long? start = LinkerValue(memory.StartExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' start", out _);
+            if (memory.Define && start is { } known) { changed |= symbols.SetBusAddress(memory.StartSymbol, known); }
+            long? size = LinkerValue(memory.SizeExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' size", out _);
             if (start is not { } first || size is not { } length)
             {
                 // Only the first pass reaches here: allow the whole address space until the region is known.
@@ -137,7 +139,7 @@ internal static partial class AssemblyCompiler
 
             if (memory.Define)
             {
-                changed |= symbols.SetValue(memory.LastSymbol, memory.Start + level);
+                changed |= symbols.SetBusAddress(memory.LastSymbol, memory.Start + level);
                 changed |= symbols.SetValue(memory.FileOffsetSymbol, offset);
             }
         }
@@ -145,11 +147,20 @@ internal static partial class AssemblyCompiler
         return changed;
     }
 
-    private static long? LinkerValue(string expression, AssemblySymbols symbols, bool firstPass, string purpose)
+    private static long? LinkerValue(
+        string expression,
+        AssemblySymbols symbols,
+        bool firstPass,
+        string purpose,
+        out ExpressionAddressKind kind)
     {
+        kind = default;
         try
         {
-            if (TryValue(expression.AsMemory(), symbols, address: 0, line: -1, out long value)) { return value; }
+            if (TryValue(expression.AsMemory(), symbols, address: 0, line: -1, out long value, out _, out kind))
+            {
+                return value;
+            }
         }
         catch (AssemblyError error) when (firstPass)
         {

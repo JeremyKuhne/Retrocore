@@ -277,6 +277,9 @@ internal sealed partial class Trs80DebugTarget
     internal bool SdkRoms { get; init; }
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic =>
         _machine.Configuration.Rom == Trs80Rom.Level2 ? BasicDialect.Level2 : BasicDialect.Level1;
 

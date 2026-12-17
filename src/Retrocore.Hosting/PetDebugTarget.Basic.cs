@@ -25,6 +25,9 @@ internal sealed partial class PetDebugTarget
     private IReadOnlyDictionary<string, long>? _basicSymbols;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Commodore BASIC 1 on the 2001, BASIC 2 on the 2001 with the upgrade ROMs, BASIC 4 on the 4032.

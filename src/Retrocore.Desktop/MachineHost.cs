@@ -1122,10 +1122,14 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (_target.Basic is not { } dialect) { return null; }
+            if (_target.Runtimes.OfType<IBasicRuntime>().FirstOrDefault() is not { Dialect: { } dialect } basic)
+            {
+                return null;
+            }
+
             try
             {
-                string text = BasicProgram.Read(dialect, new TargetBasicMemory(_target)).ToText();
+                string text = BasicProgram.Read(dialect, basic.Memory).ToText();
                 return (dialect.DisplayName, text.Split('\n').Count(line => line.Trim().Length != 0));
             }
             catch (InvalidDataException)

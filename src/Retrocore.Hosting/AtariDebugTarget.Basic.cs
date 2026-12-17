@@ -38,6 +38,9 @@ internal sealed partial class AtariDebugTarget
     private BasicRom? _basicRom;
 
     /// <inheritdoc/>
+    public override bool HostsBasic => true;
+
+    /// <inheritdoc/>
     public override BasicDialect? Basic => _basicRom is null ? null : BasicDialect.AtariBasic;
 
     /// <inheritdoc/>

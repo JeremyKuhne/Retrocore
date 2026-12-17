@@ -7,6 +7,7 @@ using Retrocore.Cpu.M68000;
 using Retrocore.Debug;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Lisa;
 using Retrocore.Media;
@@ -72,6 +73,8 @@ public sealed class LisaDebugTargetTests
             target.Frame.StackPointer.Should().Be(0x8000);
             target.Frame.ProgramCounter.Should().Be(Entry);
             target.StackMask.Should().Be(0xFF_FFFF);
+            target.PointsTo(new IsaRegister("A0", 32), 0x12FE_0000).Should().Be(0xFE_0000, "the base masks to 24 bits");
+            target.PointsTo(new IsaRegister("SR", 16), 0x2700).Should().BeNull("a 16-bit register holds no address");
             target.InstructionSet.AddressMask.Should().Be(0xFF_FFFF);
             target.Peek(Entry).Should().Be(0x4E, "JMP's opcode, from the ROM");
             target.CallStack.Depth().Should().Be(0);

@@ -159,7 +159,7 @@ internal sealed partial class Trs80Model2DebugTarget
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+        register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)

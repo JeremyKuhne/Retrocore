@@ -116,13 +116,6 @@ internal abstract class Osi400DebugTarget<TStepper>
     public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
     /// <inheritdoc/>
-    public override int StackMask => 0xFFFF;
-
-    /// <inheritdoc/>
-    public override int? PointsTo(Isa.IsaRegister register, long value) =>
-        register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
 

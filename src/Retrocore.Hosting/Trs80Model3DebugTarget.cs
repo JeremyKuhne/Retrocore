@@ -166,7 +166,7 @@ internal sealed partial class Trs80Model3DebugTarget
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
+        register.Name is not ("AF" or "AF'") ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc cref="Trs80DebugTarget.RunTapeBootCycles(int)"/>
     internal void RunTapeBootCycles(int cycles) => Stepper.RunTapeBoot(cycles);

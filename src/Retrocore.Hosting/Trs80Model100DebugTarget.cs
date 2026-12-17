@@ -187,7 +187,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
     /// <inheritdoc/>
     public override int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
+        register.Name != "PSW" ? base.PointsTo(register, value) : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)

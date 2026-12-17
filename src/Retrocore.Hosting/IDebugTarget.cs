@@ -98,7 +98,7 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets the bits of <see cref="DebugFrame.StackPointer"/> the stack wraps within: $FFFF for a 16-bit stack
-    ///  pointer.
+    ///  pointer, $FF for the 6502's page-one stack.
     /// </summary>
     int StackMask { get; }
 

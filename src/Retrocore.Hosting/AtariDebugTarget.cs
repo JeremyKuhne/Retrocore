@@ -232,7 +232,7 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
-        : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+        : base.PointsTo(register, value);
 
     /// <inheritdoc/>
     public override void RunCycles(int cycles) => Run(cycles, ulong.MaxValue);

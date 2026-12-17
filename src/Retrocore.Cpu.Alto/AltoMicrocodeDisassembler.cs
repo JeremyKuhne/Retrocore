@@ -24,9 +24,9 @@ namespace Retrocore.Cpu.Alto;
 ///   Destinations that take the bus rather than the ALU's output (<c>MD&lt;-</c>, <c>IR&lt;-</c> and the devices'
 ///   registers, and <c>T&lt;-</c> after the functions that load it from the bus) join the ALU's chain when the ALU
 ///   passes the bus through and form a chain of their own otherwise. A bus that reaches no destination is written
-///   <c>SINK&lt;- bus</c>, as Mu writes it, when it matters: a source with an effect, a function that reads it, or a
-///   constant, which would otherwise not show. The devices' functions that drive the bus (<c>RSNF</c>,
-///   <c>EILFCT</c>, <c>EPFCT</c>) are written as its sources.
+///   <c>SINK&lt;- bus</c>, as Mu writes it, when a function reads it or it has a source other than an R register
+///   (memory, a constant, a device), so that every source shows. The devices' functions that drive the bus
+///   (<c>RSNF</c>, <c>EILFCT</c>, <c>EPFCT</c>) are written as its sources.
 ///  </para>
 ///  <para>
 ///   Which functions an F1 or F2 of 10B-17B, or a BS of 3 or 4, names depends on the task, and for F1 on whether the
@@ -106,7 +106,6 @@ public sealed class AltoMicrocodeDisassembler
 
         // The bus: every source gated onto it, ANDed (sections 2.1, 2.2).
         List<string> busParts = [];
-        bool busHasEffect = false;
         if (constant || bs > AltoBusSource.TaskSpecific4)
         {
             int address = (rSelect << 3) | bs;
@@ -136,21 +135,16 @@ public sealed class AltoMicrocodeDisassembler
                     break;
                 case AltoBusSource.TaskSpecific3:
                     busParts.Add(controlRam ? rSelect == 0 ? "M" : $"S{Octal(rSelect)}" : TaskBusName(task, bs));
-
-                    // The disk's KSTAT is only read; another task's BS 3 is unknown.
-                    busHasEffect = !controlRam && task is not (AltoTasks.DiskSector or AltoTasks.DiskWord);
                     break;
                 case AltoBusSource.TaskSpecific4:
                     if (!controlRam)
                     {
                         busParts.Add(TaskBusName(task, bs));
-                        busHasEffect = true;
                     }
 
                     break;
                 case AltoBusSource.ReadMemoryData:
                     busParts.Add("MD");
-                    busHasEffect = true;
                     break;
                 case AltoBusSource.ReadMouse:
                     busParts.Add("MOUSE");
@@ -198,7 +192,7 @@ public sealed class AltoMicrocodeDisassembler
 
         if (f1 >= 8)
         {
-            Function1Name(task, controlRam, f1, busParts, busDestinations, functions, ref readsBus, ref busHasEffect);
+            Function1Name(task, controlRam, f1, busParts, busDestinations, functions, ref readsBus);
         }
 
         // F2.
@@ -348,7 +342,10 @@ public sealed class AltoMicrocodeDisassembler
             clauses.Add($"S{Octal(rSelect)}<- M");
         }
 
-        if (!busShown && (busHasEffect || ((readsBus || constant) && busParts.Count > 0)))
+        // A bus no destination takes is written when something reads it or it has a source other than an R
+        // register, so that no source is lost.
+        bool busNamed = busParts.Exists(part => part != rName && part != "0");
+        if (!busShown && busParts.Count > 0 && (readsBus || busNamed))
         {
             clauses.Add($"SINK<- {bus}");
         }
@@ -365,8 +362,7 @@ public sealed class AltoMicrocodeDisassembler
         List<string> busParts,
         List<string> busDestinations,
         List<string> functions,
-        ref bool readsBus,
-        ref bool busHasEffect)
+        ref bool readsBus)
     {
         bool emulator = task == AltoTasks.Emulator;
 
@@ -451,7 +447,6 @@ public sealed class AltoMicrocodeDisassembler
                 case 12:
                     // The interface's status onto the bus, and a reset.
                     busParts.Add("EPFCT");
-                    busHasEffect = true;
                     return;
                 case 13:
                     functions.Add("EWFCT");

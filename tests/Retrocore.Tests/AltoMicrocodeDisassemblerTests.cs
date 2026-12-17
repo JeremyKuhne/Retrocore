@@ -49,7 +49,7 @@ public class AltoMicrocodeDisassemblerTests
     // A shift without an R load feeds only the SH tests.
     [DataRow(0, 0, 1, 0, 4, 2, false, false, "5", "L LSH 1, SH<0, :5")]
     [DataRow(0, 0, 1, 0, 0, 3, false, false, "5", "SH=0, :5")]
-    // A bus that reaches no destination is SINK<- when it has an effect or is tested.
+    // A bus that reaches no destination is SINK<- when it is tested or has a source other than an R register.
     [DataRow(0, 0, 1, 5, 0, 1, false, false, "6", "SINK<- MD, BUS=0, :6")]
     [DataRow(0, 0, 1, 7, 2, 4, false, false, "6", "SINK<- DISP, TASK, BUS, :6")]
     [DataRow(0, 0, 1, 0, 0, 5, false, true, "6", "L<- T, ALUCY, :6")]
@@ -86,9 +86,11 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 0, 0, 2, 14, 0, false, true, "12", "L<- RSNF, :12")]
     [DataRow(0, 0, 3, 2, 14, 0, false, true, "12", "L<- RSNF AND T, :12")]
     [DataRow(0, 0, 1, 0, 15, 0, false, false, "12", "SINK<- R0, STARTF, :12")]
+    [DataRow(0, 0, 1, 2, 14, 0, false, false, "12", "SINK<- RSNF, :12")]
+    [DataRow(0, 3, 1, 0, 0, 0, false, false, "12", ":12")]
     // The disk tasks (6).
     [DataRow(4, 0, 0, 3, 0, 0, false, true, "13", "L<- KSTAT, :13")]
-    [DataRow(4, 0, 1, 3, 0, 0, false, true, "13", "L<- T, :13")]
+    [DataRow(4, 0, 1, 3, 0, 0, false, true, "13", "L<- T, SINK<- KSTAT, :13")]
     [DataRow(14, 2, 0, 0, 15, 0, false, false, "13", "KDATA<- R2, :13")]
     [DataRow(14, 0, 1, 4, 0, 0, false, true, "13", "L<- T, SINK<- KDATA, :13")]
     [DataRow(4, 0, 0, 2, 11, 10, false, false, "13", "INCRECNO, RECNO, :13")]
@@ -97,6 +99,7 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(7, 0, 0, 4, 0, 0, false, true, "14", "L<- EIDFCT, :14")]
     [DataRow(7, 0, 1, 2, 13, 14, false, false, "14", "EWFCT, EISFCT, :14")]
     [DataRow(7, 0, 0, 2, 11, 0, false, true, "14", "L<- EILFCT, :14")]
+    [DataRow(7, 0, 1, 2, 11, 0, false, false, "14", "SINK<- EILFCT, :14")]
     [DataRow(7, 5, 0, 1, 12, 3, false, false, "14", "R5<- L, SINK<- 0 & EPFCT, SH=0, :14")]
     [DataRow(7, 0, 0, 5, 0, 8, false, false, "14", "EODFCT<- MD, :14")]
     [DataRow(7, 0, 1, 0, 0, 12, false, false, "14", "EBFCT, :14")]

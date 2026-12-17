@@ -158,6 +158,7 @@ public sealed class LisaDebugTargetTests
             written.Info.Description.Should().Be("32 MB hard disk answering as a ProFile");
             ProFileImage.IsDiskCopy(File.ReadAllBytes(path)).Should().BeTrue("a .dc42 is written as DiskCopy");
             Drive("5MB", path).BlockCount.Should().Be(65536, "the image there keeps its size");
+            Drive("65MB", path).BlockCount.Should().Be(65536, "the creation limit does not apply to an existing image");
 
             Action wrongSize = () => Drive("2.5MB", file: null);
             wrongSize.Should().Throw<ArgumentException>().WithMessage("profileSize is none, 5MB, 10MB*not 2.5MB.");

@@ -103,8 +103,8 @@ internal sealed partial class LisaDebugTarget
         }
 
         ProFileDrive proFile = machine.Bus.ProFile.Drive;
-        int? blank = ProFileBlocks(args.String("profileSize"));
         string? profile = args.FullPath("profile");
+        int? blank = profile is null || !File.Exists(profile) ? ProFileBlocks(args.String("profileSize")) : null;
         string? profileToCreate = null;
         if (profile is not null && blank is { } size && !File.Exists(profile))
         {

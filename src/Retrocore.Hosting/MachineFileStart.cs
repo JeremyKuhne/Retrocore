@@ -283,6 +283,7 @@ internal sealed record MachineFileStart(
         }
 
         bool changed = false;
+        JsonObject? expected = _expectedState is null ? null : (JsonObject)_expectedState.DeepClone();
         foreach (string drive in moved)
         {
             // Only an entry that still names the image's library, with the hash it was found by, takes its new path.
@@ -293,11 +294,17 @@ internal sealed record MachineFileStart(
                 && !JsonNode.DeepEquals(own["path"], found["path"]))
             {
                 own["path"] = found["path"]?.DeepClone();
+                if (expected?["media"]?[drive] is JsonObject expectedEntry)
+                {
+                    expectedEntry["path"] = own["path"]?.DeepClone();
+                }
+
                 changed = true;
             }
         }
 
         if (changed) { now.Save(Path); }
+        _expectedState = expected;
     }
 
     /// <summary>

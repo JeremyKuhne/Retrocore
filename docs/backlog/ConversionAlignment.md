@@ -2,10 +2,10 @@
 
 Status: in progress. The owner accepted decisions D1 to D8 as recommended on 2026-11-23, except D5, decided the other
 way; the plan was revised after four independent reviews. Checked against main on 2026-12-17: phases A and B have landed
-(the BASIC modules are on main, every file but Microsoft's kept original `m6502.asm` and `MsBasic.Switches.asm` under
-the strict style, with the dependents updated: [Basic.md](../conversions/Basic.md)'s B7), as have C1 and D-1, D-3 and
-D-4. Left: C2 and D-2 (the shared-ancestor rules are in ConvertingSources.md, not yet AssemblyStyle.md). The branch
-names and "now" in the status lines below are as they stood before the merge.
+(the BASIC modules are on main, every file under the strict style but the kept originals (`m6502.asm`, the `.mac`
+overlays) and `MsBasic.Switches.asm`, with the dependents updated: [Basic.md](../conversions/Basic.md)'s B7), as have C1
+and D-1, D-3 and D-4. Left: C2 and D-2 (the shared-ancestor rules are in ConvertingSources.md, not yet
+AssemblyStyle.md). The branch names and "now" in the status lines below are as they stood before the merge.
 
 A plan for bringing two bodies of source work to one approach, so that every converted source reads, builds and
 checks the same way:
@@ -194,7 +194,7 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
   alias files become `Also:`. The names [Basic.md](../conversions/Basic.md) still lists as open (SIZE and OLDOV,
   GRBTOP and GRBPNT, COUNT, INTEGR and CURTOL, LOWTR, LINWID and NCMWID) are decided here, as each module that uses
   them is converted.
-  - *Status:* X8 step 2, the workspace, converted.
+  - *Status:* converted, X8 steps 2 to 7 ([Basic.md](../conversions/Basic.md)).
 - [x] **B7. Update the dependents:**
   - DOS: `docs/conversions/Dos.md` (which lands with A2's DOS PR) says "BASIC names wait for the BASICs' conversion";
     decision P2 is the BASIC vector.

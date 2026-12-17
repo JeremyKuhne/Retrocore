@@ -2,8 +2,8 @@
 
 Status: **in part.** Step 2 of the [order of work](#order-of-work), media slots that save, is built, as [saving media
 back to images](MediaPersistence.md) planned it. For the explorers, the shared codecs are built (2026-12-16, #716):
-lossless JV3 and DMK sector patchers, a ProDOS volume model that reads and writes files and directories, and the
-media-file contracts every explorer format shares. The shared explorer's commands over them (its `list`, `extract` and
+lossless JV3 and DMK sector patchers, a ProDOS volume model that reads files and directories and writes files, and the
+media-file contracts every explorer format shares. The command line's explorer commands over them (`list`, `extract` and
 `inject` for D64, ATR, the LDOS family, DFS and DOS 3.3, this plan's `ls`, `get` and `put`) are not on main yet; neither
 are the three-layer interfaces of step 1 or the CiderPress2 adapter. The table below is what there was when this plan
 was written. [`Retrocore.Media`](../../src/Retrocore.Media) then held only what the machines need to run. This design

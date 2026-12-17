@@ -3,11 +3,11 @@
 Status: **proposed 2026-12-16, revised the same day** for Jeremy's rule that every machine is designed from its
 documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of the order below, in
 `Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2 oracle)
-is built. So is phase 2 but its last item: the microassembler, ROM0's documented source with the constant ROM, and the
-control board's and ALU PROMs built from the manual. The last item, the emulator's instruction set, is next. The
-proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review. Jeremy has put the
-Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan
-follows those two and needs nothing from either.
+is built. So is phase 2 except its last item: built are the microassembler, ROM0's source (with the constant ROM)
+documented task by task, and the control board's and ALU PROMs built from the manual. The last item, the emulator's
+instruction set, is next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends
+in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A
+([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a
 bitmapped portrait display, a mouse, a removable 2.5 MB disk pack and the Ethernet, with Bravo, Smalltalk, Mesa and

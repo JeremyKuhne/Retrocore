@@ -37,8 +37,8 @@ so a folder holding some of a machine's sets and not others serves the ones it h
   `RETROCORE_TRS80M100_ROMS` and the cache's `trs80m100-roms` (it took `roms` only as `dumps` until its ROM's source
   built it, 2026-12-13); the BBC Micro
   and the Atari 400 and 800; the Lisa, whose every chip the SDK builds (2026-12-16); and the ColecoVision,
-  whose NTSC OS7 the SDK builds (PAL takes its dump). The Adam takes the rule's dumps only: the SDK does not build its
-  set yet.
+  whose NTSC OS7 the SDK builds (PAL takes its dump). The Adam uses the rule for its dumps only, and refuses `roms`
+  `sdk`: the SDK does not build its set yet.
 
 Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each
 machine keeps its own variable and folder.
@@ -82,10 +82,11 @@ changed while it ran, instead of going empty.
 the debug host and runs whenever the extension is active, answers two new requests:
 
 - `retrocore/machine/describe`: a launch configuration and its saved machine (the `machineState` the debug host
-  restores) in; the hardware rows and devices out, in `retro/devices`'s shape. It builds the machine as a launch
-  does, restores the saved machine and does not run it, so the rows are exactly a running session's. No ROM
-  dumps are needed: without them every machine's ROMs are assembled from the SDK's sources. If building the
-  machine for each change proves slow, the fallback is a description of the hardware that does not build it.
+  restores) in; the hardware rows and devices out, in `retro/devices`'s shape. It builds the machine as a launch does,
+  restores the saved machine and does not run it, so the rows are exactly a running session's. No ROM dumps are needed:
+  without them every machine's ROMs are assembled from the SDK's sources (the Adam and the PAL ColecoVision, added
+  since, still need theirs). If building the machine for each change proves slow, the fallback is a description of the
+  hardware that does not build it.
 - `retrocore/machine/change`: the same in, plus a `retro/hardware` or `retro/device` action; the new saved
   machine and rows out.
 

@@ -291,6 +291,21 @@ public class AssemblyScopeTests
     }
 
     /// <summary>
+    ///  A separated addition operator is not part of an unnamed label reference.
+    /// </summary>
+    /// <param name="operand">The branch's source operand.</param>
+    /// <param name="displacement">The expected branch displacement.</param>
+    [TestMethod]
+    [DataRow(":+ + -1", 0)]
+    [DataRow(":++", 3)]
+    public void UnnamedLabelArithmeticKeepsItsSeparators(string operand, int displacement)
+    {
+        AssemblyResult result = Assemble($"bne {operand}\nnop\n:nop\nnop\n:nop", size: 6);
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.ToArray().Should().Equal(0xD0, (byte)displacement, 0xEA, 0xEA, 0xEA, 0xEA);
+    }
+
+    /// <summary>
     ///  Large anonymous-label streams preserve every self-branch and hide generated definitions.
     /// </summary>
     [TestMethod]

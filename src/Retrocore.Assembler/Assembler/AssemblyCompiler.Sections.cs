@@ -110,12 +110,30 @@ internal static partial class AssemblyCompiler
         return sections;
     }
 
-    private static int ShrinkBytes(in LayoutStatement statement, InstructionSet codes) =>
-        statement.Kind != LayoutOperation.Instruction || statement.SourceOrder
-            ? 0
-            : statement.Form != OperandFormMatcher.NoForm && codes.Forms[statement.Form].HasVariableSize
-                ? 2
-                : statement.HasNarrowForm && !statement.ForcesAbsolute && !statement.ForcesZeroPage ? 1 : 0;
+    private static int ShrinkBytes(in LayoutStatement statement, InstructionSet codes)
+    {
+        if (statement.Kind != LayoutOperation.Instruction || statement.SourceOrder || statement.Form == OperandFormMatcher.NoForm)
+        {
+            return 0;
+        }
+
+        OperandForm form = codes.Forms[statement.Form];
+        if (form.HasVariableSize) { return 2; }
+        if (!statement.HasNarrowForm || statement.ForcesAbsolute || statement.ForcesZeroPage || statement.ForcesLong)
+        {
+            return 0;
+        }
+
+        if (!IsBanked(codes)) { return 1; }
+
+        int smallest = form.Id;
+        while (OperandFormMatcher.AvailableNarrowForm(codes, statement.Mnemonic, smallest) is int next and >= 0)
+        {
+            smallest = next;
+        }
+
+        return form.Size - codes.Forms[smallest].Size;
+    }
 
     private static void CheckStatementBounds(
         LayoutStatement[] statements,
@@ -267,8 +285,8 @@ internal static partial class AssemblyCompiler
         {
             if (section.SizeSymbol == AssemblySymbols.Undeclared) { continue; }
             changed |= symbols.SetValue(section.SizeSymbol, section.UsedSize);
-            changed |= symbols.SetValue(section.LoadSymbol, section.Origin);
-            changed |= symbols.SetValue(section.RunSymbol, section.RunOrigin);
+            changed |= symbols.SetBusAddress(section.LoadSymbol, section.Origin);
+            changed |= symbols.SetBusAddress(section.RunSymbol, section.RunOrigin);
         }
 
         return changed;

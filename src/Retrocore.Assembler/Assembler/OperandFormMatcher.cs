@@ -173,8 +173,14 @@ internal sealed partial class OperandFormMatcher
     /// <param name="mnemonic">The dense mnemonic ID.</param>
     /// <param name="text">The compact operand, without width prefixes.</param>
     /// <param name="narrow">The narrow alternative of the returned wide form, or <see cref="NoForm"/>.</param>
+    /// <param name="forceAddress">Whether a banked width selector precludes a literal register spelling.</param>
     /// <returns>The form, or <see cref="NoForm"/> when the operand fits none.</returns>
-    internal ushort Classify(InstructionSet set, int mnemonic, ReadOnlySpan<char> text, out ushort narrow)
+    internal ushort Classify(
+        InstructionSet set,
+        int mnemonic,
+        ReadOnlySpan<char> text,
+        out ushort narrow,
+        bool forceAddress = false)
     {
         narrow = NoForm;
         if (text.Length == 0)
@@ -187,7 +193,7 @@ internal sealed partial class OperandFormMatcher
             return _empty.Length == 0 ? NoForm : _empty[^1];
         }
 
-        if (LiteralForm(set, mnemonic, text) is { } literal) { return literal; }
+        if (!forceAddress && LiteralForm(set, mnemonic, text) is { } literal) { return literal; }
         foreach (Entry entry in Candidates(_entriesByFirst, _entries, text))
         {
             if (EndsWrong(entry, text)) { continue; }
@@ -206,6 +212,11 @@ internal sealed partial class OperandFormMatcher
             }
 
             if (!entry.Pattern.Matches(text)) { continue; }
+            if (set.PcWrapBits < set.AddressBits)
+            {
+                return BankedForm(set, mnemonic, entry, out narrow);
+            }
+
             if (entry.Wide >= 0)
             {
                 narrow = (ushort)entry.Narrow;
@@ -221,6 +232,42 @@ internal sealed partial class OperandFormMatcher
         }
 
         return NoForm;
+    }
+
+    private static ushort BankedForm(InstructionSet set, int mnemonic, Entry entry, out ushort narrow)
+    {
+        narrow = NoForm;
+        foreach (ushort id in entry.Group)
+        {
+            if (!set.Has(mnemonic, id)) { continue; }
+            ushort widest = id;
+            int wider = set.Forms[id].NarrowOf;
+            while (wider >= 0 && entry.Group.Contains((ushort)wider))
+            {
+                if (set.Has(mnemonic, wider)) { widest = (ushort)wider; }
+                wider = set.Forms[wider].NarrowOf;
+            }
+
+            int next = AvailableNarrowForm(set, mnemonic, widest);
+            if (next >= 0 && entry.Group.Contains((ushort)next)) { narrow = (ushort)next; }
+            return widest;
+        }
+
+        return entry.Group[0];
+    }
+
+    /// <summary>
+    ///  Gets the next narrower form the mnemonic actually encodes, or -1 if there is none.
+    /// </summary>
+    /// <param name="set">The selected instruction set.</param>
+    /// <param name="mnemonic">The instruction's mnemonic ID.</param>
+    /// <param name="form">The current form.</param>
+    /// <returns>The narrower form's ID, or -1.</returns>
+    internal static int AvailableNarrowForm(InstructionSet set, int mnemonic, int form)
+    {
+        int narrow = set.Forms[form].Narrow;
+        while (narrow >= 0 && !set.Has(mnemonic, narrow)) { narrow = set.Forms[narrow].Narrow; }
+        return narrow;
     }
 
     /// <summary>
@@ -328,25 +375,41 @@ internal sealed partial class OperandFormMatcher
     internal int Expressions(ReadOnlyMemory<char> operand, int form, Span<ReadOnlyMemory<char>> expressions)
     {
         Span<Range> holes = stackalloc Range[MaximumHoles];
-        foreach (Pattern pattern in _patterns[form])
-        {
-            if (!pattern.Match(operand.Span, holes)) { continue; }
-            for (int index = 0; index < pattern.Holes; index++)
-            {
-                ReadOnlyMemory<char> expression = operand[holes[index]];
-                if (pattern.Displacement[index])
-                {
-                    // [IX] is [IX+0]; a leading plus is dropped, since the native evaluator has no unary plus.
-                    expression = expression.IsEmpty ? s_zero : expression.Span[0] == '+' ? expression[1..] : expression;
-                }
+        if (MatchPattern(operand.Span, form, holes) is not { } pattern) { return 0; }
 
-                expressions[index] = expression;
+        for (int index = 0; index < pattern.Holes; index++)
+        {
+            ReadOnlyMemory<char> expression = operand[holes[index]];
+            if (pattern.Displacement[index])
+            {
+                // [IX] is [IX+0]; a leading plus marks the displacement syntax.
+                expression = expression.IsEmpty ? s_zero : expression.Span[0] == '+' ? expression[1..] : expression;
             }
 
-            return pattern.Holes;
+            expressions[index] = expression;
         }
 
-        return 0;
+        return pattern.Holes;
+    }
+
+    /// <summary>
+    ///  Gets the expression holes of the selected form.
+    /// </summary>
+    /// <param name="operand">The compact operand with any width prefix removed.</param>
+    /// <param name="form">The selected form.</param>
+    /// <param name="holes">Receives each expression's range.</param>
+    /// <returns>The number of holes, or -1 if none of the form's patterns matched.</returns>
+    internal int ExpressionRanges(ReadOnlySpan<char> operand, int form, Span<Range> holes) =>
+        MatchPattern(operand, form, holes)?.Holes ?? -1;
+
+    private Pattern? MatchPattern(ReadOnlySpan<char> operand, int form, Span<Range> holes)
+    {
+        foreach (Pattern pattern in _patterns[form])
+        {
+            if (pattern.Match(operand, holes)) { return pattern; }
+        }
+
+        return null;
     }
 
     private static ulong LengthBit(int length) => length < 64 ? 1UL << length : 0;

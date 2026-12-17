@@ -11,12 +11,11 @@ internal partial struct LayoutStatement
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   One shared byte replaces the flag that each <see cref="Nullable{T}"/> field would otherwise pad to its
-    ///   value's alignment.
+    ///   One shared field holds the layout flags instead of padding each optional value to its own alignment.
     ///  </para>
     /// </remarks>
     [Flags]
-    private enum LayoutValues : byte
+    private enum LayoutValues : ushort
     {
         /// <summary>
         ///  No optional value is present.
@@ -61,6 +60,16 @@ internal partial struct LayoutStatement
         /// <summary>
         ///  The statement belongs to a dummy region rather than BSS.
         /// </summary>
-        IsDummy = 128
+        IsDummy = 128,
+
+        /// <summary>
+        ///  An l: prefix requires the long address form.
+        /// </summary>
+        ForcesLong = 256,
+
+        /// <summary>
+        ///  A cached literal layout value is a qualified linear address.
+        /// </summary>
+        QualifiedLiteral = 512
     }
 }

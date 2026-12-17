@@ -205,6 +205,14 @@ internal static class AssemblySyntax
         text.Length >= 2 && text[0] is 'z' or 'Z' && text[1] == ':' && (text.Length == 2 || text[2] != ':') ? 2 : 0;
 
     /// <summary>
+    ///  Measures an l: prefix requiring a long address, without consuming a qualified name.
+    /// </summary>
+    /// <param name="text">The compact operand.</param>
+    /// <returns>The prefix length, or zero when absent.</returns>
+    internal static int LongPrefixLength(ReadOnlySpan<char> text) =>
+        text.Length >= 2 && text[0] is 'l' or 'L' && text[1] == ':' && (text.Length == 2 || text[2] != ':') ? 2 : 0;
+
+    /// <summary>
     ///  Determines whether the opening parenthesis closes at the final character, as indirect operands require.
     /// </summary>
     /// <param name="text">The compact operand or its leading portion.</param>

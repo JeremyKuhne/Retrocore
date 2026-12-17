@@ -104,6 +104,39 @@ Test coverage spans:
 [`tests/Retrocore.Aot.Tests`](../tests/Retrocore.Aot.Tests) verifies CPU, assembler, disassembler, and machine
 execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf) holds BenchmarkDotNet benchmarks.
 
+### Internal W65C816 encoding contract
+
+The fixed-width native encoder is exercised with an injected instruction set in
+[`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs). The default CPU catalog, CLI, and
+language server do not expose this CPU. This is an encoding contract, not support for wrapped output layout.
+
+The operand forms declare their bank sources according to the
+[W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf)
+(§3, Table 5-4, and §6.3.2.4). The tests distinguish the following rules:
+
+| Encoded operand | Unqualified value | Bank-qualified value |
+| --- | --- | --- |
+| PBR word or relative target | A 16-bit offset in the instruction's program bank. Relative displacements count from the end of the instruction within that bank. | Must name the same program bank; `a:` does not override the bank check. |
+| Zero-bank indirect word | A 16-bit pointer in bank zero. | Must name bank zero. |
+| DBR word | A 16-bit offset in the runtime data bank. | Use a long form where available, or choose `a:` (also `!` or `.w`) to encode the low word. The caller must establish DBR. There is no long Y-indexed form. |
+| Direct-page or stack-relative byte | An unsigned encoded offset, not a static address. | Rejected implicitly. `z:` allows a byte-sized value on direct-page forms, including indirect ones, not on stack-relative forms. |
+| Encoded long | A zero-extended value or a complete 24-bit operand. | The complete 24-bit operand. `l:` selects this width only if the mnemonic and syntax support it. |
+
+`$` and `0x` hexadecimal literals with up to four digits are scalars; five or more digits qualify a bus
+address, even with leading zeroes. A value larger than a 16-bit offset must also satisfy the operand's bank
+rule, regardless of spelling. A label or `*` keeps its defining CPU's address arithmetic through an equate,
+a variable version, or a linker alias. Adding a scalar to a location (in either order), or subtracting one,
+preserves a bank-local location's bank; a linear location or a qualified literal instead advances linearly.
+Subtracting two addresses, extracting a byte, and other arithmetic apart from unary `+` produce scalars.
+Linker and section placement coordinates, including ld65's `%S` start address, are linear; lengths and file
+offsets are scalars.
+
+`JSR` stays a near call with the two-byte `RTS` frame in either layout policy. `JSL` always uses the
+three-byte `RTL` frame, even for a same-bank callee. A near call or jump cannot silently become `JSL` or
+`JML`. The encoder diagnoses immediates that depend on the unknown M or X flag instead of guessing their
+width. `MVN` and `MVP` take source and destination bank expressions in source order but encode the
+destination byte first.
+
 ## Frameworks, Native AOT and PGO
 
 Runtime libraries target `.NET 10` and `.NET 11`; applications, tools, and tests target `.NET 11` only. All projects

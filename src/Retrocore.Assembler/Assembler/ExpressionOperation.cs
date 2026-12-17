@@ -14,10 +14,12 @@ internal readonly struct ExpressionOperation
     /// </summary>
     /// <param name="kind">The step's behavior.</param>
     /// <param name="value">The literal for <see cref="ExpressionOperationKind.Constant"/>, or the symbol ID.</param>
-    internal ExpressionOperation(ExpressionOperationKind kind, long value = 0)
+    /// <param name="addressKind">The address kind of a literal.</param>
+    internal ExpressionOperation(ExpressionOperationKind kind, long value = 0, ExpressionAddressKind addressKind = default)
     {
         Kind = kind;
         Value = value;
+        AddressKind = addressKind;
     }
 
     /// <summary>
@@ -29,4 +31,9 @@ internal readonly struct ExpressionOperation
     ///  Gets the literal value or symbol ID.
     /// </summary>
     internal long Value { get; }
+
+    /// <summary>
+    ///  Gets the address kind of a literal.
+    /// </summary>
+    internal ExpressionAddressKind AddressKind { get; }
 }

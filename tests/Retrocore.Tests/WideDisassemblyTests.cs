@@ -897,7 +897,7 @@ public class WideDisassemblyTests
     [DataRow("\"{}\" fields=signature", "9A", "LOAD $9A")]
     [DataRow("\"{},{}\" fields=byte,byte reverse-fields", "1234", "LOAD $34,$12")]
     [DataRow("\"#{}\" fields=m", "56", null)]
-    public void ExportPreservesUnsupportedOperandBytes(string form, string operandHex, string? decoded)
+    public void ExportRemainsConservativeForFixedWidthBankedAssemblyForms(string form, string operandHex, string? decoded)
     {
         IsaDescription description = IsaParser.Parse($$"""
             [isa]
@@ -928,8 +928,86 @@ public class WideDisassemblyTests
         assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
 
         string native = source.Replace($".byte {data}", decoded ?? "LOAD #$56", StringComparison.Ordinal);
-        AssemblyResult rejected = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
-        rejected.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("cannot be assembled");
+        AssemblyResult nativeAssembly = new NativeAssembler(description.InstructionSets).Assemble(new AssemblySource(native), result.Options);
+        if (decoded is null)
+        {
+            nativeAssembly.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("M/X CPU mode");
+        }
+        else
+        {
+            nativeAssembly.Diagnostics.Should().BeEmpty();
+            nativeAssembly.Sections[0].Bytes.ToArray().Should().Equal(image);
+        }
+    }
+
+    /// <summary>
+    ///  A byte-sized PBR target must name the current bank and fit before narrowing; a following byte is data.
+    /// </summary>
+    /// <param name="operand">The native operand text.</param>
+    /// <param name="expected">The expected encoding or diagnostic.</param>
+    /// <param name="rejects">Whether the operand must be rejected.</param>
+    [TestMethod]
+    [DataRow("$04", "1004", false)]
+    [DataRow("$120004", "1004", false)]
+    [DataRow("$000004", "outside the current PBR bank", true)]
+    [DataRow("$120104", "outside the byte range", true)]
+    [DataRow("$120004,$000055", "115504", false)]
+    public void BankedByteTargetKeepsTheProgramBank(string operand, string expected, bool rejects)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            flow jump JMP
+            [forms]
+            WithValue "{},{}" fields=byte,byte bank=pbr reverse-fields
+            Near "{}" fields=byte bank=pbr
+            [Cpu]
+            10 JMP Near
+            11 JMP WithValue
+            """);
+
+        AssemblyResult result = new NativeAssembler(description.InstructionSets).Assemble(
+            new AssemblySource($"JMP {operand}"), new("Cpu", 0x120000, rejects ? 3 : expected.Length / 2));
+
+        if (rejects)
+        {
+            result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain(expected);
+        }
+        else
+        {
+            result.Diagnostics.Should().BeEmpty();
+            result.Sections[0].Bytes.ToArray().Should().Equal(Convert.FromHexString(expected));
+        }
+    }
+
+    /// <summary>
+    ///  Narrowing a banked address depends on the address field, not the following value byte.
+    /// </summary>
+    /// <param name="operand">The source address and value.</param>
+    /// <param name="hex">The expected encoding.</param>
+    [TestMethod]
+    [DataRow("$34,$55", "203455")]
+    [DataRow("$1234,$55", "10341255")]
+    public void BankedWidthSelectionFitsOnlyTheAddressField(string operand, string hex)
+    {
+        IsaDescription description = IsaParser.Parse("""
+            [isa]
+            address-bits 24
+            pc-wrap-bits 16
+            [forms]
+            Wide "{},{}" fields=word,byte bank=dbr
+            Narrow "{},{}" fields=byte,byte bank=dbr narrow-of=Wide
+            [Cpu]
+            10 OP Wide
+            20 OP Narrow
+            """);
+
+        AssemblyResult result = new NativeAssembler(description.InstructionSets).Assemble(
+            new AssemblySource($"OP {operand}"), new("Cpu", 0x120000, hex.Length / 2));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.ToArray().Should().Equal(Convert.FromHexString(hex));
     }
 
     /// <summary>

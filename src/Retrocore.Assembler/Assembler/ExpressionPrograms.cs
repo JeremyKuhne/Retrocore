@@ -77,13 +77,25 @@ internal sealed class ExpressionPrograms
     /// <param name="address">The value of the location counter.</param>
     /// <param name="line">The input-model statement index for diagnostics.</param>
     /// <param name="value">The result, meaningful only when every referenced symbol resolved.</param>
+    /// <param name="addressKind">The result's address provenance.</param>
     /// <returns>Whether every symbol is currently known.</returns>
     /// <exception cref="AssemblyError">A division by zero or invalid shift count.</exception>
     /// <exception cref="OverflowException">Checked arithmetic overflowed.</exception>
-    internal bool TryEvaluate(int start, int length, AssemblySymbols symbols, int address, int line, out long value)
+    internal bool TryEvaluate(
+        int start,
+        int length,
+        AssemblySymbols symbols,
+        int address,
+        int line,
+        out long value,
+        out ExpressionAddressKind addressKind)
     {
         // A program never holds more values than it has steps.
         Span<long> stack = length <= StackBufferSize ? stackalloc long[StackBufferSize] : new long[length];
+        bool banked = symbols.BankPcWidth.HasValue;
+        Span<ExpressionAddressKind> kinds = !banked ? []
+            : length <= StackBufferSize ? stackalloc ExpressionAddressKind[StackBufferSize] : new ExpressionAddressKind[length];
+
         int top = 0;
         bool known = true;
         foreach (ExpressionOperation operation in _operations.AsSpan(start, length))
@@ -91,43 +103,101 @@ internal sealed class ExpressionPrograms
             switch (operation.Kind)
             {
                 case ExpressionOperationKind.Constant:
+                    if (banked) { kinds[top] = operation.AddressKind; }
                     stack[top++] = operation.Value;
                     break;
                 case ExpressionOperationKind.Address:
+                    if (banked) { kinds[top] = symbols.LocationKind; }
                     stack[top++] = address;
                     break;
                 case ExpressionOperationKind.Symbol:
                     // Zero is a placeholder for an unresolved symbol, as in the interpreter.
-                    known &= symbols.TryGetValue((int)operation.Value, out long symbol);
+                    int id = (int)operation.Value;
+                    known &= symbols.TryGetValue(id, out long symbol);
+                    if (banked) { kinds[top] = symbols.AddressKind(id); }
                     stack[top++] = symbol;
                     break;
                 case ExpressionOperationKind.Negate:
-                    stack[top - 1] = checked(-stack[top - 1]);
-                    break;
                 case ExpressionOperationKind.Complement:
-                    stack[top - 1] = ~stack[top - 1];
-                    break;
                 case ExpressionOperationKind.LowByte:
-                    stack[top - 1] &= byte.MaxValue;
-                    break;
                 case ExpressionOperationKind.HighByte:
-                    stack[top - 1] = (stack[top - 1] >> InstructionEncoding.BitsPerByte) & byte.MaxValue;
-                    break;
                 case ExpressionOperationKind.BankByte:
-                    stack[top - 1] = (stack[top - 1] >> (2 * InstructionEncoding.BitsPerByte)) & byte.MaxValue;
-                    break;
                 case ExpressionOperationKind.LogicalNot:
-                    stack[top - 1] = stack[top - 1] == 0 ? 1 : 0;
+                    if (banked) { kinds[top - 1] = default; }
+                    stack[top - 1] = Unary(operation.Kind, stack[top - 1]);
                     break;
                 default:
                     long right = stack[--top];
-                    stack[top - 1] = known ? Binary(operation.Kind, stack[top - 1], right, line) : 0;
+                    if (!known)
+                    {
+                        stack[top - 1] = 0;
+                        break;
+                    }
+
+                    stack[top - 1] = banked
+                        ? BankedBinary(operation.Kind, stack[top - 1], right, line, ref kinds[top - 1], kinds[top])
+                        : Binary(operation.Kind, stack[top - 1], right, line);
+
                     break;
             }
         }
 
         value = stack[0];
+        addressKind = banked && known ? kinds[0] : default;
         return known;
+    }
+
+    /// <summary>
+    ///  Applies a scalar-producing unary operator.
+    /// </summary>
+    /// <param name="kind">The operator.</param>
+    /// <param name="value">The operand.</param>
+    /// <returns>The result.</returns>
+    internal static long Unary(ExpressionOperationKind kind, long value) => kind switch
+    {
+        ExpressionOperationKind.Negate => checked(-value),
+        ExpressionOperationKind.Complement => ~value,
+        ExpressionOperationKind.LowByte => value & byte.MaxValue,
+        ExpressionOperationKind.HighByte => (value >> InstructionEncoding.BitsPerByte) & byte.MaxValue,
+        ExpressionOperationKind.BankByte => (value >> (2 * InstructionEncoding.BitsPerByte)) & byte.MaxValue,
+        ExpressionOperationKind.LogicalNot => value == 0 ? 1 : 0,
+        _ => throw new InvalidOperationException("The recorded step is not a unary operator.")
+    };
+
+    /// <summary>
+    ///  Applies an operator; only address +/- scalar (or scalar + address) retains the address's arithmetic.
+    /// </summary>
+    /// <param name="kind">The operator.</param>
+    /// <param name="left">The left value.</param>
+    /// <param name="right">The right value.</param>
+    /// <param name="line">The input-model statement index for diagnostics.</param>
+    /// <param name="leftKind">The left operand's address kind, replaced with the result's kind.</param>
+    /// <param name="rightKind">The right operand's address kind.</param>
+    /// <returns>The result, wrapped only for offsets from placed bank-local addresses.</returns>
+    internal static long BankedBinary(
+        ExpressionOperationKind kind,
+        long left,
+        long right,
+        int line,
+        ref ExpressionAddressKind leftKind,
+        ExpressionAddressKind rightKind)
+    {
+        long value = Binary(kind, left, right, line);
+        long basis = left;
+        if (kind == ExpressionOperationKind.Add && leftKind == ExpressionAddressKind.Scalar)
+        {
+            basis = right;
+            leftKind = rightKind;
+        }
+        else if (kind is not (ExpressionOperationKind.Add or ExpressionOperationKind.Subtract)
+            || rightKind != ExpressionAddressKind.Scalar)
+        {
+            leftKind = default;
+        }
+
+        if (leftKind.BankSize <= 0) { return value; }
+        long mask = leftKind.BankSize - 1L;
+        return (basis & ~mask) | (value & mask);
     }
 
     /// <summary>
@@ -138,7 +208,7 @@ internal sealed class ExpressionPrograms
     /// <param name="right">The right operand.</param>
     /// <param name="line">The input-model statement index for diagnostics.</param>
     /// <returns>The result.</returns>
-    private static long Binary(ExpressionOperationKind kind, long left, long right, int line) => kind switch
+    internal static long Binary(ExpressionOperationKind kind, long left, long right, int line) => kind switch
     {
         ExpressionOperationKind.Add => checked(left + right),
         ExpressionOperationKind.Subtract => checked(left - right),

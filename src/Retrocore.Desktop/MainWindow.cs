@@ -576,7 +576,7 @@ internal sealed class MainWindow : Window
         };
     }
 
-    // The media history's settings, which the hosts share in the roaming settings.json, as VS Code's are: whether disks
+    // The media history's settings, which the hosts share in the roaming settings.json, which owns them: whether disks
     // and tapes keep a history, and how large it may grow. A trial run's window does not show them.
     private StackPanel MediaSettings()
     {
@@ -601,7 +601,7 @@ internal sealed class MainWindow : Window
             {
                 JsonObject shared = new() { ["history"] = change.DeepClone() };
                 SharedSettings.Set(RetrocorePlaces.Current.Settings, new JsonObject { ["media"] = shared });
-                MediaHistory.Configure(change);
+                MediaHistory.Configure();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
             {

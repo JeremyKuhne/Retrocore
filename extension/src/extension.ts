@@ -12,7 +12,6 @@ import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
 import { listMachines, registerMachineFiles, samePath } from "./machineFiles";
 import { inMediaFolder, machineFileOf, mediaFolder } from "./machineMedia";
-import { registerSharedSettings } from "./sharedSettings";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -53,7 +52,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);
-    registerSharedSettings(context);
     registerBreakpoints(context);
     registerMemory(context);
     registerBasicLanguage(context);
@@ -287,9 +285,6 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 if (isMediaSpeed(mode)) defaults[kind] = mode;
             }
             if (Object.keys(defaults).length !== 0) configuration.mediaSpeedDefaults = defaults;
-            // The media history's settings, which the session takes as it starts; a change later is sent to it.
-            const history = vscode.workspace.getConfiguration("retrocore.media.history");
-            configuration.mediaHistory = { enabled: history.get<boolean>("enabled", true), size: history.get<number>("size", 1024) };
             return configuration;
         }
     }));

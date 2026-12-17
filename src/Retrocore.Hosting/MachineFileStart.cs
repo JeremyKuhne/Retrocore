@@ -41,7 +41,7 @@ internal sealed record MachineFileStart(
     private static readonly string[] s_programs = ["source", "program", "basic", "basicSource", "executable"];
 
     // The launch's options that do not shape the machine's cards and media: the debugger's, the extension's own (its
-    // media speeds and history settings, and what started it), VS Code's, how fast and how the machine runs, and what it runs. Any other the
+    // media speeds, and what started it), VS Code's, how fast and how the machine runs, and what it runs. Any other the
     // launch gives another value for than its file's launch does is an override, whether or not the file gives it: a
     // launch's sound, say, can add a card the file would then keep.
     private static readonly HashSet<string> s_debugger =
@@ -50,7 +50,7 @@ internal sealed record MachineFileStart(
         "checkUses", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
         "basic", "basicSource", "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress",
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
-        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults", "mediaHistory",
+        "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults",
         "speed", "ioMode", "textOnly", "bootSeconds", "screen", "tapeSpeed", "diskSpeed", "fastCassette", "fastDisk",
         "command"
     ];

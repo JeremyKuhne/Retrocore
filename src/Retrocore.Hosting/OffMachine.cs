@@ -141,12 +141,12 @@ internal static class OffMachine
 
     /// <summary>
     ///  Answers <c>retro/mediaHistory</c> for a machine while it is off: a drive's disk's versions or a comparison, by
-    ///  the drive's <c>id</c> in <c>arguments</c>; the history's <c>settings</c>; and <c>clearAll</c>. The off machine
-    ///  reads the history and never adds to it.
+    ///  the drive's <c>id</c> in <c>arguments</c>; and <c>clearAll</c>. The history's settings are read from
+    ///  <c>settings.json</c>. The off machine reads the history and never adds to it.
     /// </summary>
     /// <param name="parameters">
     ///  The launch configuration and the saved machine, as <see cref="Describe"/> takes them, and <c>arguments</c>;
-    ///  without a configuration, only the settings, clearAll and the history's size.
+    ///  without a configuration, only clearAll, and the answer gives the whole history's size.
     /// </param>
     /// <returns>The answer.</returns>
     /// <exception cref="ArgumentException">The configuration or the drive is not one.</exception>

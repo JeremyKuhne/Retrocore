@@ -490,8 +490,8 @@ internal sealed partial class DebugSession
             return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
 
-        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
-        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; and clearAll, which empties every
+        // medium's history. Each request reads the history's settings from settings.json again.
         transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
@@ -706,7 +706,7 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
-        MediaHistory.Configure(args.Object("mediaHistory"));
+        MediaHistory.Configure();
         if (args.String("recoveryId") is not { } id) { return; }
 
         // A built disk's history is its drive's in this machine, whether or not the session gets the journal.

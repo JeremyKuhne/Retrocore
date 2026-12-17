@@ -7,7 +7,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Points local data, where saves keep their backups and locks, at one folder for the whole test run, so tests in
 ///  parallel never move it under each other; and the default data folder, whose library a machine file's media can be
-///  in, inside it, so no test finds the user's.
+///  in, inside it, so no test finds the user's; and the roaming settings, so no test reads the user's media history
+///  settings.
 /// </summary>
 [TestClass]
 public static class TestLocalData
@@ -28,6 +29,7 @@ public static class TestLocalData
         Directory.CreateDirectory(Root);
         Environment.SetEnvironmentVariable("RETROCORE_LOCAL_DATA", Root);
         Environment.SetEnvironmentVariable("RETROCORE_DATA_FOLDER", Path.Join(Root, "Data"));
+        Environment.SetEnvironmentVariable("RETROCORE_SETTINGS", Path.Join(Root, "settings.json"));
     }
 
     /// <summary>

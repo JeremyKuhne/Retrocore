@@ -451,4 +451,13 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   instead of being compared. A check mismatch turns transfers off and loads KSTAT<- 6 (check error); a checksum mismatch
   loads KSTAT<- 0 and the command goes on. Section 6.1 says a checksum error is noted in the status (S[13]), yet by its
   own KSTAT<- rule 0 cannot set S[13] while the normal end (KSTAT<- 4) does, the same bit 13 puzzle as the sector
-  task's, so these values stay uninterpreted beyond bits 14-15. The Ethernet task follows.
+  task's, so these values stay uninterpreted beyond bits 14-15.
+- **Phase 2c-2g, the Ethernet task** (2026-12-17): `AltoIIRom0.mu` documents task 7 (`Eth...` labels) from section 7,
+  and names R12 and R13 ECNTR and EPNTR (7.3). ERBFCT dispatches the SIO command: neither bit posts status 6, both reset
+  (5). Output ANDs R37's bits with ELLOC for a countdown, shifts a one into ELLOC (status 3 when its top bit was already
+  set), counts down with EWFCT while the receiver listens when EICLOC is not 0 (EPNTR 177400B meanwhile flags the
+  waiting transmission), then loads ECNTR and EPNTR from EOCLOC and EOPLOC (status 4 for a count of 0) and fills the
+  FIFO, retrying from ELLOC on a collision and posting 1 when done. Input starts the receiver, accepts a destination
+  equal to EHLOC's host, 0, or any when EHLOC is 0, loads from EICLOC and EIPLOC, and stores words until the packet ends
+  (0) or the buffer fills (2). Posting stores ECNTR in EELOC, the status word (microcode byte, then 377B ANDed with the
+  interface's byte by EPFCT) in EPLOC, and ORs EBLOC, the reference's second word, into NWW. The emulator task follows.

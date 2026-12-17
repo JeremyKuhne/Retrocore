@@ -238,40 +238,43 @@ $377&DISP$M7:377;
 !1776,1,BLANK1776;
 !1777,1,BLANK1777;
 ;
-; Task 0, the emulator, starts here.
-A0: R5_ L, MAR_ L_ IR_ 0, :A522;
+; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
+EmulatorTask: R5_ L, MAR_ L_ IR_ 0, :A522;
 A1: R22_ L, L_ 0, :A5;
 A2: L_ 177700-T-1, TASK, :A52;
 A3: L_ 177700-T, TASK, :A52;
 ;
-; Task 4, KSEC, the disk sector task, starts here.
-A4: MAR_ 523, :A1574;
+; Task 4, KSEC, the disk sector task (6).
+DiskSectorTask: MAR_ 523, :A1574;
 A5: R21_ L, :A6;
 A6: R24_ L, :A17;
 ;
-; Task 7, the Ethernet task, starts here.
-A7: L_ 0, ERBFCT, :A152;
+; Task 7, the Ethernet task (7).
+EthernetTask: L_ 0, ERBFCT, :A152;
 ;
-; Task 10, MRT, memory refresh, starts here.
-A10: MAR_ R37, :A351;
+; Task 10B, MRT, memory refresh (2.3), which also sets up the cursor for each scan line (4.4).
+MemoryRefreshTask: MAR_ R37, :A351;
 ;
-; Task 11, DWT, the display word task, starts here.
-A11: T_ R30, :A136;
+; Task 11B, DWT, the display word task (4).
+DisplayWordTask: T_ R30, :A136;
 ;
-; Task 12, CURT, the cursor task, starts here.
-A12: XPREG_ R20, TASK, :A437;
+; Task 12B, CURT, the cursor task (4.4). During horizontal retrace it copies the cursor's x coordinate and this
+; scan line's 16 bits of its bitmap from R, where the memory refresh task left them, into the cursor hardware.
+$CursorX$R20;                    The cursor's x coordinate for the scan line; -1 hides the cursor (4.4).
+$CursorBits$R21;                 The cursor bitmap's word for the scan line (4.4).
+CursorTask: XPREG_ CursorX, TASK, :LoadCursorBits;
 ;
-; Task 13, DHT, the display horizontal task, starts here.
-A13: MAR_ R22-1, :A53;
+; Task 13B, DHT, the display horizontal task (4).
+DisplayHorizontalTask: MAR_ R22-1, :A53;
 ;
-; Task 14, DVT, the display vertical task, starts here.
-A14: MAR_ L_ 420+1, :A1;
+; Task 14B, DVT, the display vertical task (4).
+DisplayVerticalTask: MAR_ L_ 420+1, :A1;
 ;
-; Task 15, PART, the parity task, starts here.
-A15: T_ 10, :A1765;
+; Task 15B, PART, the parity task (5.5).
+ParityTask: T_ 10, :A1765;
 ;
-; Task 16, KWD, the disk word task, starts here.
-A16: L_ R31+T, RWC, :A1742;
+; Task 16B, KWD, the disk word task (6).
+DiskWordTask: L_ R31+T, RWC, :A1742;
 A17: T_ MD, :A23;
 A20: MAR_ T_ R6+SKIP, :A525;
 A21: T_ R7, SWMODE, BUS, :A1060;
@@ -299,7 +302,7 @@ A46: R4_ L, T_ 0-1, :A47;
 A47: L_ MDXORT, :A50;
 A50: T_ MD, EVENFIELD, :A51;
 A51: R20_ L, :A2;
-A52: R27_ L, :A14;
+A52: R27_ L, :DisplayVerticalTask;
 A53: L_ R24-1, BUS=0, :A54;
 A54: R24_ L, :A32;
 A55: SINK_ MD, :A56;
@@ -316,7 +319,7 @@ A67: SINK_ R0, :A76;
 A70: R23_ L, :A72;
 A71: R23_ L, T_ 0, :A72;
 A72: L_ R30+T, TASK, :A73;
-A73: R30_ L, :A13;
+A73: R30_ L, :DisplayHorizontalTask;
 A74: R22_ L, MAR_ T, :A24;
 A75: L_ MDANDT, T_ MD, MAGIC, :A127;
 A76: SINK_ R0, SWMODE, :A77;
@@ -350,7 +353,7 @@ A131: R23_ L, T_ 0, :A132;
 A132: L_ MD+T, :A133;
 A133: T_ MD-1, :A134;
 A134: R30_ L, L_ T, TASK, :A135;
-A135: R24_ L, :A13;
+A135: R24_ L, :DisplayHorizontalTask;
 A136: T_ 177775+T+1, :A137;
 A137: L_ R23+T, TASK, BUS=0, :A140;
 A140: R23_ L, :A40;
@@ -361,7 +364,7 @@ A144: L_ 2+T, ALUCY, :A145;
 A145: R30_ L, :A44;
 A146: SINK_ MD, BUSODD, :A43;
 A147: DDR_ MD, TASK, :A150;
-A150: SINK_ R0, :A11;
+A150: SINK_ R0, :DisplayWordTask;
 A151: SINK_ R0, :A200;
 A152: R13_ L, :A203;
 A153: MAR_ 610, :A266;
@@ -434,7 +437,7 @@ A255: MAR_ 604, :A262;
 A256: SINK_ R0, :A254;
 A257: SINK_ R0, :A255;
 A260: L_ MDORT, TASK, :A261;
-A261: R4_ L, :A7;
+A261: R4_ L, :EthernetTask;
 A262: SINK_ R0, :A263;
 A263: L_ MD, BUS=0, :A264;
 A264: T_ MD-1, :A252;
@@ -472,7 +475,7 @@ A323: SINK_ R0, TASK, :A324;
 A324: SINK_ R0, :A325;
 A325: SINK_ R0, EBFCT, :A326;
 A326: SINK_ R0, :A202;
-A327: R21_ L, :A10;
+A327: R21_ L, :MemoryRefreshTask;
 A330: R37_ L, :A373;
 A331: R37_ L, :A332;
 A332: T_ 2, :A363;
@@ -533,7 +536,7 @@ A420: L_ 2+T, SH<0, :A336;
 A421: R27_ L, L_ T, :A422;
 A422: R20_ L, :A423;
 A423: L_ MD, TASK, :A424;
-A424: R21_ L, :A10;
+A424: R21_ L, :MemoryRefreshTask;
 A425: MAR_ 424, :A426;
 A426: R25_ L, :A427;
 A427: L_ MD+T, :A430;
@@ -544,8 +547,9 @@ A433: MAR_ 424, :A434;
 A434: R11_ L, :A435;
 A435: MD_ R25, TASK, :A436;
 A436: MD_ R11, :A360;
-A437: CSR_ R21, :A12;
-A440: R4_ L, :A15;
+; The cursor task's second word: the shift register takes the bits, and the task goes back to its start.
+LoadCursorBits: CSR_ CursorBits, :CursorTask;
+A440: R4_ L, :ParityTask;
 A441: L_ 0, :A451;
 A442: L_ R4ORT, TASK, :A440;
 A443: L_ R34, :A1767;
@@ -817,7 +821,7 @@ A1054: L_ R6-1, SH<0, :A1044;
 A1055: L_ R6+T+1, :A1056;
 A1056: L_ R6ANDT, TASK, ALUCY, :A1057;
 A1057: R7_ L, :A20;
-A1060: SINK_ R0, :A0;
+A1060: SINK_ R0, :EmulatorTask;
 A1061: L_ 177777, TASK, :A651;
 A1062: L_ R3, WRTRAM, :A1063;
 A1063: L_ R0, :A607;
@@ -1191,7 +1195,7 @@ A1642: SINK_ R0, BLOCK, SH=0, :A1571;
 A1643: T_ 277, :A1650;
 A1644: T_ 7, :A1654;
 A1645: T_ 6, :A1654;
-A1646: SINK_ R0, :A4;
+A1646: SINK_ R0, :DiskSectorTask;
 A1647: MAR_ R34, :A1577;
 A1650: L_ S0ANDT, :A1651;
 A1651: MAR_ R34+1, :A1652;
@@ -1217,7 +1221,7 @@ A1674: ESRB_ 44000, :A1764;
 A1675: R32_ L, :A1745;
 A1676: L_ R32+1, BLOCK, BUSODD, :A1721;
 A1677: SINK_ R0, BLOCK, DNS, :A1763;
-A1700: T_ R33, :A16;
+A1700: T_ R33, :DiskWordTask;
 A1701: L_ R32+1, BLOCK, BUSODD, :A1741;
 A1702: T_ R33, BLOCK, MAGIC, :A1710;
 A1703: R32_ L, L_ 0+T, :A1755;

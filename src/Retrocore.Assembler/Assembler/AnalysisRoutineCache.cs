@@ -100,6 +100,7 @@ internal sealed class AnalysisRoutineCache
                 && first.UnknownRegisters == second.UnknownRegisters
                 && first.UnknownFlags == second.UnknownFlags
                 && first.ChangesCallerStack == second.ChangesCallerStack
+                && first.UnboundedStackEffect == second.UnboundedStackEffect
                 && first.StackAddresses == second.StackAddresses
                 && first.WritesThroughPointers == second.WritesThroughPointers
                 && first.MayChangeCode == second.MayChangeCode

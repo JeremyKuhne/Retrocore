@@ -40,5 +40,6 @@ slot can change without it. ColecoVision's standard, MegaCart and X-in-1 ROMs ca
 from several launch files is launch-only. A debugger-loaded Coleco program is an in-memory `overlay`: the host asks
 for `discard: true` with that mount's generation before replacement, and never calls it a saved image.
 
-The approved ROM-only policy keeps unsupported or volatile boards launch-only: C64 Action Replay and EasyFlash and
-VIC-20 cartridges that add RAM. C64, VIC-20 and Atari wiring is separate; no cartridge image is written back here.
+The approved ROM-only policy keeps unsupported or volatile boards launch-only: C64 Action Replay and EasyFlash,
+VIC-20 cartridges that add RAM, and split-file live replacement. C64, VIC-20 and Atari wiring is separate; no
+cartridge image is written back here.

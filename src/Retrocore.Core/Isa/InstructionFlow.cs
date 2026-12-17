@@ -52,5 +52,10 @@ public enum InstructionFlow : byte
     /// <summary>
     ///  Execution stops until reset.
     /// </summary>
-    Stop
+    Stop,
+
+    /// <summary>
+    ///  The instruction can repeat at its own address before continuing.
+    /// </summary>
+    Repeat
 }

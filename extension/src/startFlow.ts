@@ -75,15 +75,28 @@ export function runChoices(machine: Machine): RunChoice[] {
     }
 
     if (machine.cartridgeFormats !== undefined && machine.cartridgeFormats.length !== 0) {
-        // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's;
-        // the ColecoVision's slot is the only place its games come from, as the Adam's is for its cartridge games.
-        const detail = machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
-            ? "Plugs it into the expansion port; one that starts itself runs at power-on"
-            : machine.configuration.machine === "colecovision"
-                ? "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once"
-                : machine.configuration.machine === "adam"
-                    ? "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does"
-                : "Plugs it into the left slot in place of BASIC";
+        // Only Atari's left slot shares BASIC; the other machines have a separate cartridge port or expansion slot.
+        let detail = "Plugs it into the cartridge slot";
+        switch (machine.configuration.machine) {
+            case "vic20":
+                detail = "Plugs it into the expansion port; one that starts itself runs at power-on";
+                break;
+            case "c64":
+                detail = "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only";
+                break;
+            case "coco":
+                detail = "Plugs it into the cartridge port at launch; a ROM pack can start itself";
+                break;
+            case "colecovision":
+                detail = "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once";
+                break;
+            case "adam":
+                detail = "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does";
+                break;
+            case "atari800":
+                detail = "Plugs it into the left slot in place of BASIC";
+                break;
+        }
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
     }
 
@@ -92,7 +105,8 @@ export function runChoices(machine: Machine): RunChoice[] {
         const detail = machine.configuration.machine === "pet" ? "Puts it in drive 0 of the 4040 at device 8"
             : machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
                 ? "Puts it in a 1541 on the serial bus as device 8"
-            : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does" : "Boots it from the first drive";
+            : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
+            : machine.diskOption === "tpdd" ? "Puts it in the Portable Disk Drive on the RS-232 port" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }
 
@@ -211,10 +225,12 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             Object.assign(configuration, { basic: path, stopOnEntry: true });
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
             break;
-        case "disk":
-            Object.assign(configuration, machine.configuration.machine === "apple2" ? { diskImage: path } : { disks: [path] });
+        case "disk": {
+            const diskOption = machine.diskOption ?? "disks";
+            configuration[diskOption] = diskOption === "disks" ? [path] : path;
             if (machine.configuration.machine === "bbc") configuration.boot = true;
             break;
+        }
         case "tape":
             configuration[machine.tapeOption ?? "cassette"] = path;
             break;
@@ -222,12 +238,10 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
             Object.assign(configuration, { executable: path });
             break;
         case "cartridge":
-            // An Atari's cartridge takes the left slot, so BASIC comes out whatever revision the options chose; the
-            // VIC-20's goes in the expansion port beside BASIC, and the ColecoVision and Adam have no BASIC in ROM.
-            Object.assign(configuration, machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
-                || machine.configuration.machine === "colecovision" || machine.configuration.machine === "adam"
-                ? { cartridge: path }
-                : { cartridge: path, basicCartridge: "none" });
+            // Only Atari's left slot shares BASIC, so only it needs BASIC taken out.
+            Object.assign(configuration, machine.configuration.machine === "atari800"
+                ? { cartridge: path, basicCartridge: "none" }
+                : { cartridge: path });
             break;
         case "dosSource":
             Object.assign(configuration, { source: path, dos: setup.dos ?? "3.3", stopOnEntry: false });
@@ -254,7 +268,7 @@ export function crowdsCartridge(configuration: Record<string, unknown>, option: 
 }
 
 /**
- * Why a setup cannot take a change, if it cannot: a cartridge keeps BASIC out of its slot, one that starts from a
+ * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, one that starts from a
  * disk keeps its drives, Level I, which has no disks, cannot run a disk, and a BASIC file that names its dialect keeps
  * the ROM whose BASIC that is.
  */
@@ -300,14 +314,14 @@ export function withOption(machine: Machine, setup: Setup, option: string, value
     const configuration = withSetting(setupConfiguration(setup), choice, value);
     const next = catalogMachine(configuration) ?? machine;
     const options = chosenOptions(next, configuration);
-    // A cartridge's launch takes BASIC out itself, so the setup does not keep that as a choice.
+    // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice.
     if (setup.kind === "cartridge") delete options.basicCartridge;
     return { ...setup, machineId: next.id, options };
 }
 
 /** The value a setup gives one of the machine's choices: its own, or what the debug host would make it. */
 export function optionValue(machine: Machine, setup: Setup, option: string): string | number | boolean | undefined {
-    // A cartridge's launch takes BASIC out, whatever the options say.
+    // Atari's cartridge launch takes BASIC out, whatever the options say.
     if (setup.kind === "cartridge" && option === "basicCartridge") return "none";
     const choice = machine.choices.find(candidate => candidate.option === option);
     return choice === undefined ? undefined : settingValue(choice, setupConfiguration(setup));
@@ -377,7 +391,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     if (basic !== undefined) return { machineId: machine.id, kind: "basic", path: basic, options };
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };
-    // A cartridge's launch takes BASIC out itself, so the setup does not keep that as a choice.
+    // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice.
     const cartridge = text("cartridge");
     if (cartridge !== undefined && machine.cartridgeFormats !== undefined) {
         delete options.basicCartridge;
@@ -385,7 +399,8 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     }
 
     // A disk or tape it starts with is what it runs, so the launch installs what takes it.
-    const disk = text("diskImage") ?? disks[0];
+    const diskOption = machine.diskOption ?? "disks";
+    const disk = diskOption === "disks" ? disks[0] : text(diskOption) ?? (diskOption === "diskImage" ? disks[0] : undefined);
     if (disk !== undefined && machine.diskFormats.length !== 0) return { machineId: machine.id, kind: "disk", path: disk, options };
     const tape = text(machine.tapeOption ?? "cassette");
     if (tape !== undefined && machine.tapeFormats.length !== 0) return { machineId: machine.id, kind: "tape", path: tape, options };

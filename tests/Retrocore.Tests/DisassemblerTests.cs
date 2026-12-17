@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Isa;
 using Retrocore.Machines.Apple2;
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -159,6 +160,76 @@ public class DisassemblerTests
         result.Instructions.Count.Should().Be(2);
         result.Regions.Should().ContainSingle(region => region.Kind == AnalysisRegionKind.Code);
         AssertRoundTrip(result);
+    }
+
+    /// <summary>
+    ///  A repeating instruction decodes its operands and does not end discovery of the sequential path.
+    /// </summary>
+    [TestMethod]
+    public void RepeatInstructionsFallThroughInFlowAnalysis()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            flow repeat COPY
+            [forms]
+            Implied ""
+            Banks "{},{}" fields=byte,byte reverse-fields
+            [Cpu]
+            10 COPY Banks
+            20 NOP Implied
+            """).InstructionSets["Cpu"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x10, 0x12, 0x34, 0x20], 0x1000, set));
+
+        result.Instructions.Select(instruction => (instruction.Address, instruction.ToString()))
+            .Should().Equal((0x1000u, "COPY $34,$12"), (0x1003u, "NOP"));
+
+        set.Flow(result.Instructions[0].EncodingId).Should().Be(InstructionFlow.Repeat);
+        result.Instructions[0].Flow.Should().Be(DisassemblyFlow.Repeat);
+        result.Instructions[0].DirectTarget.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A generated label has as many digits as the set's own address width, not the family default's.
+    /// </summary>
+    [TestMethod]
+    public void GeneratedLabelsUseTheSetAddressWidth()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            address-bits 16
+            address-bits in Wide 24
+            flow jump FAR
+            [forms]
+            Long "{}" fields=long bank=encoded
+            [Wide]
+            5C FAR Long
+            """).InstructionSets["Wide"];
+
+        DisassemblyResult result = Disassembler.Analyze(new([0x5C, 0x53, 0x34, 0x12], 0x1000, set));
+        result.Symbols[0x123453].Should().Be("L_123453");
+    }
+
+    /// <summary>
+    ///  A BRK whose signature byte is its own operand resumes after it, without skipping a further byte.
+    /// </summary>
+    [TestMethod]
+    public void BreakWithASignatureFieldResumesAfterTheSignature()
+    {
+        InstructionSet set = IsaParser.Parse("""
+            [isa]
+            flow break BRK
+            [forms]
+            Implied ""
+            Signature "{}" fields=signature
+            [Cpu]
+            00 BRK Signature
+            20 NOP Implied
+            """).InstructionSets["Cpu"];
+
+        AnalysisProject project = new([0x00, 0xAB, 0x20, 0x20], 0x1000, set) { StopOnBreak = false };
+        Disassembler.Analyze(project).Instructions.Select(instruction => instruction.Address)
+            .Should().Equal(0x1000, 0x1002, 0x1003);
     }
 
     /// <summary>

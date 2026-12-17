@@ -9,6 +9,11 @@ namespace Retrocore.Assembler;
 /// <summary>
 ///  An editable single-image analysis project. Reanalysis never overwrites caller annotations.
 /// </summary>
+/// <remarks>
+///  The image is contiguous in address order. For an instruction set whose PC wraps more narrowly than its
+///  address bus, an image that spans program banks fails analysis. Analysis does not infer CPU mode; an
+///  instruction that needs mode information to determine its width is preserved as data.
+/// </remarks>
 public sealed class AnalysisProject
 {
     /// <summary>
@@ -101,6 +106,8 @@ public sealed class AnalysisProject
     ///   When true, the NMI, RESET and IRQ vectors at <c>$FFFA</c>-<c>$FFFF</c> that lie inside the image become
     ///   data and their targets become entry points. A <c>JMP (abs)</c> whose pointer lies inside the image
     ///   is followed the same way, including the NMOS page-wrap when the pointer ends a page.
+    ///   Bank-qualified pointers and pointers on sets whose PC wraps more narrowly than the address bus are
+    ///   not dereferenced; fixed entry points need no pointer read.
     ///  </para>
     /// </remarks>
     public bool FollowVectors { get; set; } = true;

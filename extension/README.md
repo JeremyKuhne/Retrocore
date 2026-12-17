@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800 and the Ohio Scientific Model 400 in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the Ohio Scientific Model 400, the Kaypro II, the Apple Lisa 2, the ColecoVision and the Coleco Adam in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -86,8 +86,9 @@ builds the debug host that runs the language server, and opens the repository in
 a separate VS Code window running the in-repo extension, on
 `sample\trs80\hello.asm` or the files given with `-File`. That window has its own
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
-Highlighting and IntelliSense need no ROMs, and neither does a launch: without dumps
-the IIe, the Model I, every Color Computer and the PET run ROMs assembled from the SDK's sources. `-RomDirectory` (or
+Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
+without dumps, from the SDK's ROM sources; the Lisa and NTSC ColecoVision can also launch without dumps from theirs.
+PAL ColecoVision and the Adam need dumps. `-RomDirectory` (or
 `RETROCORE_IIE_ROMS`) lets the IIe launch configurations use your IIe dumps instead, and
 `tools\Start-IIeDevelopment.ps1 <rom directory>` opens the IIe sample with them.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
@@ -114,10 +115,10 @@ character ROM, the Atari 400 and 800 their OS, floating point package, Atari BAS
 810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
 ([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
-from its source when no folder of MAME's `coleco` dump is named and the cache has none (the PAL model needs
-`colecop`'s, in `romDirectory` or `RETROCORE_COLECO_ROMS`); the Coleco Adam runs only on dumps (the debugger shows
-OS7's source), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack drive,
-`adam_fdc` for its disk drives and `adam_prn` for its printer.
+from its source when no folder of MAME's `coleco` dump is named and the cache has none; PAL needs `colecop`'s
+dump in `romDirectory`, `RETROCORE_COLECO_ROMS` or the cache. The Coleco Adam runs only on dumps (the debugger
+shows OS7, EOS and SmartWriter sources), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack
+drive, `adam_fdc` for its disk drives and `adam_prn` for its printer.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
@@ -137,18 +138,23 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20 and the 64, in a 1541 as device 8; on the Adam, its first disk drive, which EOS boots);
+     the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
+     Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
+     which EOS boots);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
-     the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette), and a Data Pack
-     (`.ddp`) on the Adam, in its first Data Pack drive, which EOS boots in place of SmartWriter
-     when there is no cartridge;
+     the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
+     Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
+     Data Pack drive, which EOS boots in place of SmartWriter when there is no cartridge;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in the left slot in place of BASIC; on
-     the VIC-20, a cartridge in the expansion port;
+     the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
+     cartridge port; on the ColecoVision and Adam, a cartridge in its slot;
    - on the Apple II family, a source file on a fresh DOS 3.3 disk, which boots and
      runs it.
 
-   The open editor's file is offered first when the machine can run it.
+   The open editor's file is offered first when the machine can run it. Cartridges are launch inputs here;
+   ROM-only hot-swap without save-back is separate work. Unsupported hardware and volatile cartridge state remain
+   launch-only.
 3. **Start, Options… or Save as Launch Configuration.**
    - **Start** boots it with the machine's defaults, as a machine of its own: a quick start, which keeps the cards
      and disks you change, as [Machine and Drives](#machine-and-drives) describes. The **Machines** view lists the
@@ -1186,6 +1192,8 @@ source when the cache has no dump that loads. A named folder must hold the dump.
   as `.bas` and text as `.txt`;
 - `cassette`: a `.wav` tape, or a `.ba`, `.do` or `.co` file, which goes on tape as the ROM saves it; it plays when the
   ROM runs the motor (`CLOAD`, `OPEN "CAS:"` or `CLOADM`), and Record in Retro Devices makes a `.wav` one;
+- `tpdd`: a `.pdd1` (TPDD) or `.pdd2` (TPDD-2) disk image, or a host folder served as a TPDD disk; **Start Machine**
+  offers the image formats and **Insert Folder** in Drives mounts a folder. Guest writes to a folder take effect at once;
 - `fastCassette`: run as fast as possible while the motor moves a tape, true by default;
 - `sound`: `speaker` (the buzzer) or `off`.
 
@@ -1277,7 +1285,8 @@ interrupts on the 6809's S stack. The machine is configured by:
   monitor, with `$FF98`'s burst phase bit clear)
   and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
   whose timer counts one less);
-- `cartridge` and `autostart`, a ROM pack;
+- `cartridge` and `autostart`, a `.ccc` or `.rom` ROM pack; Start Machine offers both on every CoCo model. It is
+  fitted at launch, with no save-back; live hot-swap is not implemented here;
 - `multiPak`, the Multi-Pak Interface: `{ "slots": [...], "switch": 1-4 }`, each slot `null`, `"diskController"`,
   `"rs232Pak"` or a ROM pack (its path, or `{ "path": ..., "autostart": false }`), in place of `cartridge`,
   `diskController` and `rs232Pak`; without it, two or more of those go in a Multi-Pak themselves (the RS-232 Pak in
@@ -1437,8 +1446,9 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   them) or `off`;
 - `screen`: `color` (the default), `white`, `green` or `amber`;
 - `cartridge`: a cartridge in the expansion port, a file or a list of its chips: MAME's
-  chip files, named for where they go (such as `game.a0` and `game.20`), a `.prg` at
-  its address, or a VICE `.crt`. One that signs itself at `$A000` starts at power-on;
+  chip files, named for where they go (such as `game.a0`, `game.b0` and `game.20`), a `.prg` at
+  its address, or a VICE `.crt`. Start Machine offers `.b0` for `$B000`. One that signs itself at `$A000` starts
+  at power-on; cartridge RAM is volatile and is not saved back;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down.
   A `.prg` or the programs in a `.t64` go in as the tape SAVE writes. `fastCassette`
   (on by default) runs flat out while the cassette motor runs;
@@ -1505,7 +1515,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `cartridge`: a `.crt` (any type the 64 has: normal, the bank-switching ones, the
   Action Replay, the Final Cartridges and EasyFlash) or a raw 8K or 16K ROM, with
-  `cartridgeUltimax` for a raw 4K or 8K Ultimax one;
+  `cartridgeUltimax` for a raw 4K or 8K Ultimax one. Unsupported CRT hardware is refused; cartridges with volatile
+  RAM or freezer state remain launch-only and are not saved back; EasyFlash's flash is read as ROM;
 - `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
@@ -1974,8 +1985,10 @@ launch the same configuration, by its `name`. launch.json stays as written: it s
 up the first launch, and changing one of its hardware or media options (such as
 `diskImage`, `dos`, `model`, `mockingboard`, `softCard` or `softCard3`) starts that configuration afresh.
 **Retrocore: Reset Saved Machine** (also on the Machine view's **...** menu) does the same by
-hand. A disk a `dos` launch builds, and a tape being recorded, are not remembered;
-the launch makes them again. Each drive shows its media, its
+hand. A disk a `dos` launch builds is not in the saved machine state; the next launch builds it fresh, and a changed
+previous build can be kept in History as `rebuilt` and announced as `retro/rebuilt`. A tape recorded to a file is
+remembered as that path (written blank at the start), goes back in to play, and its unsaved changes can be journalled;
+a Datasette's source-less blank recording cannot. Each drive shows its media, its
 track, side and sector or its tape position, whether it is write-protected or
 changed, and whether it is seeking, reading or writing. Expanding a device lists
 its state and what it is (its controller, formats and geometry). Its inline

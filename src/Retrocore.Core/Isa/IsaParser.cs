@@ -30,6 +30,35 @@ namespace Retrocore.Isa;
 ///   <c>ext</c> field's letters for the set's <see cref="ExtensionWordCodec"/>. A word two patterns match
 ///   decodes as the one that fixes more bits.
 ///  </para>
+///  <para>
+///   <c>address-bits in Set n</c> overrides the family width for a set and its derivatives;
+///   <c>pc-wrap-bits n</c> limits PC-relative operations to the low bits of that address. A set that uses a
+///   postbyte or extension-word codec keeps the family width, must match any required codec width, and cannot
+///   wrap the PC at a narrower width. The structural limits also apply when parsing without a codec instance.
+///   Fields <c>m</c> and <c>x</c> require mode state for sizing; they must be the form's only field and
+///   cannot be used with split or bit-pattern opcodes, overlap other opcodes, or share a split opcode's prefix.
+///   Fields <c>long</c> and <c>signature</c> decode
+///   as three and one bytes respectively. <c>reverse-fields</c> reverses the wire order of two byte fields.
+///   <c>narrow-of=</c> relates two fixed-width forms.
+///   In stack effects, <c>m</c> and <c>x</c> select register widths and <c>e</c> selects the interrupt-frame length.
+///   A form's <c>pointer-bank=</c> describes the pointer fetch separately from the final <c>bank=</c>; it and
+///   <c>bank=pointer</c> need the form's <c>pointer</c> role.
+///   A plain relative control-flow operand uses the program bank by default, or bank zero if so declared.
+///   A byte, word or long operand can supply a direct target's offset within a declared program or zero bank.
+///   An encoded direct target's field must carry the full address width to establish its bank.
+///   If its declared bank cannot be determined from the operand and the PC, it has no direct target.
+///   A postbyte must be the only operand field, follow a contiguous byte opcode, and use at most 16 address bits.
+///   Encodings that select postbyte or extension-word fields cannot qualify their bank.
+///   Restart fields and multi-field forms with a relative operand cannot qualify their bank.
+///   A leading PC-relative target cannot also depend on an index or base register.
+///   Bank qualifiers and address roles cannot conflict, and signature and mode-dependent fields do not name addresses.
+///   <c>flow repeat</c> marks an instruction that can repeat before falling through. A fixed <c>target</c> requires
+///   an operand-free, opcode-implied destination, not an indexed, indirect, or bank-qualified form. It must fit
+///   each set selecting it, after any mnemonic-and-form override.
+///   Effect <c>parts</c> and the flags register cannot be split. An explicit alias used as a part must belong only
+///   to its backing register and must not overlap another explicit part. When a partition has an explicit part,
+///   the explicit and legacy part widths together must account for the whole register.
+///  </para>
 /// </remarks>
 public static partial class IsaParser
 {
@@ -139,20 +168,21 @@ public static partial class IsaParser
             }
         }
 
-        // address-bits can follow the lines that give addresses, so they are checked once all are read.
-        uint mask = uint.MaxValue >> (32 - addressBits);
-        foreach ((uint address, int line) in rules.AddressLines)
+        if (rules.EffectRegisters is { InUse: false } effectRegisters)
         {
-            if (address > mask)
-            {
-                throw Error(line, $"The address {address:X} is wider than address-bits {addressBits}.");
-            }
+            effectRegisters.AddAliases(registers, rules.RegisterAliases);
         }
 
+        // Global addresses are checked per set, after applying each set's address-bits override.
         IsaDescription description = new()
         {
             Endianness = endianness,
             AddressBits = addressBits,
+            PcWrapBits = rules.PcWrap?.Bits,
+            RegisterAliases = rules.RegisterAliases,
+            EmulationRegister = rules.EmulationRegister,
+            NativeVectors = rules.NativeVectors,
+            EmulationVectors = rules.EmulationVectors,
             Registers = registers,
             Flags = flags,
             EffectRegisters = rules.EffectRegisters?.Names ?? [],
@@ -174,6 +204,14 @@ public static partial class IsaParser
             if (!sets.ContainsKey(name) && !subsets.Exists(subset => string.Equals(subset.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 throw Error(0, $"Entry points name an unknown instruction set '{name}'.");
+            }
+        }
+
+        foreach (string name in rules.SetAddressBits.Keys)
+        {
+            if (!sets.ContainsKey(name) && !subsets.Exists(subset => string.Equals(subset.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw Error(0, $"Address width names an unknown instruction set '{name}'.");
             }
         }
 
@@ -213,6 +251,7 @@ public static partial class IsaParser
                 ScopesOf(name, baseName));
         }
 
+        if (result.Count == 0) { rules.ValidateAddresses(addressBits, set: null, scopes: []); }
         description.InstructionSets = result;
         CheckEffects(rules, result);
         return description;
@@ -236,9 +275,9 @@ public static partial class IsaParser
             List<uint> points = [.. rules.EntryPoints];
             for (string? current = name; current is not null; )
             {
-                if (rules.SetEntryPoints.TryGetValue(current, out List<uint>? own))
+                if (rules.SetEntryPoints.TryGetValue(current, out var own))
                 {
-                    foreach (uint point in own)
+                    foreach ((uint point, _) in own)
                     {
                         if (!points.Contains(point)) { points.Add(point); }
                     }
@@ -285,12 +324,52 @@ public static partial class IsaParser
                 endianness = tokens[1] == "big" ? Endianness.Big : Endianness.Little;
                 break;
             case "address-bits":
-                addressBits = tokens.Count == 2
-                    && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
-                    && bits is >= 8 and <= 32
-                        ? bits
-                        : throw Error(number, "Expected 'address-bits n', with n from 8 to 32.");
+                if (tokens.Count == 4 && tokens[1] == "in")
+                {
+                    if (!rules.SetAddressBits.TryAdd(tokens[2], AddressWidth(tokens[3], number)))
+                    {
+                        throw Error(number, $"Address width already specified for '{tokens[2]}'.");
+                    }
+                }
+                else
+                {
+                    addressBits = tokens.Count == 2
+                        && int.TryParse(tokens[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
+                        && bits is >= 8 and <= 32
+                            ? bits
+                            : throw Error(number, "Expected 'address-bits n', with n from 8 to 32.");
+                }
 
+                break;
+            case "pc-wrap-bits":
+                if (tokens.Count != 2 || rules.PcWrap.HasValue)
+                {
+                    throw Error(number, "Expected one 'pc-wrap-bits n' line.");
+                }
+
+                rules.PcWrap = (AddressWidth(tokens[1], number), number);
+                break;
+            case "register-alias":
+                RegisterAlias(tokens, number, registers, rules);
+                break;
+            case "emulation-register":
+                if (tokens.Count != 2
+                    || rules.EmulationRegister is not null
+                    || !registers.Exists(register => register.Name == tokens[1] && register.Bits == 1))
+                {
+                    throw Error(number, "Expected 'emulation-register Register' naming a declared 1-bit register.");
+                }
+
+                rules.EmulationRegister = tokens[1];
+                break;
+            case "emulation-flag":
+                int emulationFlag = tokens.Count == 3 ? flags.FindIndex(value => value.Name == tokens[1]) : -1;
+                if (emulationFlag < 0 || flags[emulationFlag].EmulationRole is not null)
+                {
+                    throw Error(number, "Expected 'emulation-flag Flag role' for a declared flag.");
+                }
+
+                flags[emulationFlag] = flags[emulationFlag] with { EmulationRole = tokens[2] };
                 break;
             case "registers":
                 for (int index = 1; index < tokens.Count; index++)
@@ -373,6 +452,7 @@ public static partial class IsaParser
                     "break" => InstructionFlow.Break,
                     "wait" => InstructionFlow.Wait,
                     "stop" => InstructionFlow.Stop,
+                    "repeat" => InstructionFlow.Repeat,
                     _ => throw Error(number, $"Unknown flow class '{tokens[1]}'.")
                 };
 
@@ -408,18 +488,26 @@ public static partial class IsaParser
             case "vectors":
                 Addresses(tokens, number, rules.Vectors, rules.AddressLines);
                 break;
+            case "native-vectors":
+            case "emulation-vectors":
+                ModeVectors(tokens, number, rules);
+                break;
             case "entry-points":
                 // entry-points a b ...: every set's; entry-points in Name a b ...: one set's, and those built on it.
                 if (tokens.Count > 1 && tokens[1] == "in")
                 {
                     if (tokens.Count < 4) { throw Error(number, "Expected 'entry-points in Name address ...'."); }
-                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out List<uint>? own))
+                    if (!rules.SetEntryPoints.TryGetValue(tokens[2], out var own))
                     {
                         own = [];
                         rules.SetEntryPoints[tokens[2]] = own;
                     }
 
-                    Addresses(tokens.GetRange(2, tokens.Count - 2), number, own, rules.AddressLines);
+                    for (int index = 3; index < tokens.Count; index++)
+                    {
+                        own.Add((Address(tokens[index], number), number));
+                    }
+
                     break;
                 }
 
@@ -438,8 +526,7 @@ public static partial class IsaParser
                     throw Error(number, "Expected 'target Mnemonic hex-address'.");
                 }
 
-                rules.Targets[tokens[1]] = target;
-                rules.AddressLines.Add((target, number));
+                rules.Targets[tokens[1]] = (target, number);
                 break;
             case "indirect-page-wrap":
                 for (int index = 1; index < tokens.Count; index++) { rules.IndirectPageWrap.Add(tokens[index]); }
@@ -470,14 +557,68 @@ public static partial class IsaParser
     {
         for (int index = 1; index < tokens.Count; index++)
         {
-            uint address = uint.TryParse(tokens[index], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint parsed)
-                ? parsed
-                : throw Error(number, $"Expected a hex address, not '{tokens[index]}'.");
-
+            uint address = Address(tokens[index], number);
             addresses.Add(address);
             lines.Add((address, number));
         }
     }
+
+    private static uint Address(string token, int number) =>
+        uint.TryParse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint address)
+            ? address
+            : throw Error(number, $"Expected a hex address, not '{token}'.");
+
+    private static int AddressWidth(string token, int number) =>
+        int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out int bits) && bits is >= 8 and <= 32
+            ? bits
+            : throw Error(number, $"Expected a width from 8 to 32 bits, not '{token}'.");
+
+    private static void RegisterAlias(List<string> tokens, int number, List<IsaRegister> registers, IsaRules rules)
+    {
+        IsaRegister? register = tokens.Count == 5 ? registers.Find(value => value.Name == tokens[2]) : null;
+        if (register is null
+            || rules.EffectRegisters is { InUse: true }
+            || !int.TryParse(tokens[3], NumberStyles.None, CultureInfo.InvariantCulture, out int offset)
+            || !int.TryParse(tokens[4], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
+            || bits < 1
+            || offset > register.Bits - bits
+            || rules.RegisterAliases.Exists(alias => string.Equals(alias.Name, tokens[1], StringComparison.OrdinalIgnoreCase))
+            || registers.Exists(value => string.Equals(value.Name, tokens[1], StringComparison.OrdinalIgnoreCase)))
+        {
+            throw Error(number, "Expected 'register-alias Alias Register offset bits' for a unique view inside a declared register, before any effects line.");
+        }
+
+        rules.RegisterAliases.Add(new(tokens[1], register.Name, offset, bits, number));
+    }
+
+    private static void ModeVectors(List<string> tokens, int number, IsaRules rules)
+    {
+        if (tokens.Count < 2) { throw Error(number, "Expected at least one 'Name=hex-address' vector."); }
+        Dictionary<string, uint> vectors = tokens[0] == "native-vectors" ? rules.NativeVectors : rules.EmulationVectors;
+        for (int index = 1; index < tokens.Count; index++)
+        {
+            string[] parts = tokens[index].Split('=');
+            if (parts.Length != 2
+                || parts[0].Length == 0
+                || !uint.TryParse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint address)
+                || !vectors.TryAdd(parts[0], address))
+            {
+                throw Error(number, $"Expected a unique 'Name=hex-address' vector, not '{tokens[index]}'.");
+            }
+
+            rules.AddressLines.Add((address, number));
+        }
+    }
+
+    private static IsaBankSource BankSource(string token, int number) => token switch
+    {
+        "zero" => IsaBankSource.Zero,
+        "dbr" => IsaBankSource.Data,
+        "pbr" => IsaBankSource.Program,
+        "encoded" => IsaBankSource.Encoded,
+        "pointer" => IsaBankSource.Pointer,
+        _ => throw Error(number, $"Unknown bank source '{token}'.")
+    };
 
     private static OperandForm Form(List<string> tokens, int number, ushort id, List<OperandForm> forms)
     {
@@ -487,6 +628,8 @@ public static partial class IsaParser
         bool narrow = false;
         bool indexed = false;
         bool registerRelative = false;
+        bool reverseFields = false;
+        IsaBankSource addressBank = IsaBankSource.None, pointerBank = IsaBankSource.None;
         OperandRole role = OperandRole.None;
         int narrowOf = -1;
         string? message = null;
@@ -516,7 +659,37 @@ public static partial class IsaParser
             }
             else if (token is "memory" or "pointer")
             {
-                role = token == "memory" ? OperandRole.Memory : OperandRole.Pointer;
+                OperandRole declared = token == "memory" ? OperandRole.Memory : OperandRole.Pointer;
+                if (role != OperandRole.None && role != declared)
+                {
+                    throw Error(number, "Conflicting 'memory' and 'pointer' roles.");
+                }
+
+                role = declared;
+            }
+            else if (token == "reverse-fields")
+            {
+                reverseFields = true;
+            }
+            else if (token.StartsWith("bank=", StringComparison.Ordinal))
+            {
+                IsaBankSource bank = BankSource(token[5..], number);
+                if (addressBank != IsaBankSource.None && bank != addressBank)
+                {
+                    throw Error(number, "Conflicting 'bank=' qualifiers.");
+                }
+
+                addressBank = bank;
+            }
+            else if (token.StartsWith("pointer-bank=", StringComparison.Ordinal))
+            {
+                IsaBankSource bank = BankSource(token[13..], number);
+                if (pointerBank != IsaBankSource.None && bank != pointerBank)
+                {
+                    throw Error(number, "Conflicting 'pointer-bank=' qualifiers.");
+                }
+
+                pointerBank = bank;
             }
             else if (token.StartsWith("fields=", StringComparison.Ordinal))
             {
@@ -526,6 +699,10 @@ public static partial class IsaParser
                     {
                         "byte" => OperandFieldKind.Byte,
                         "word" => OperandFieldKind.Word,
+                        "long" => OperandFieldKind.Long,
+                        "m" => OperandFieldKind.ImmediateM,
+                        "x" => OperandFieldKind.ImmediateX,
+                        "signature" => OperandFieldKind.Signature,
                         "rel8" => OperandFieldKind.Relative8,
                         "rel16" => OperandFieldKind.Relative16,
                         "disp8" => OperandFieldKind.Displacement8,
@@ -570,9 +747,24 @@ public static partial class IsaParser
         }
 
         if (patterns.Count == 0) { throw Error(number, $"Form '{tokens[0]}' needs a quoted pattern."); }
-        if (registerRelative && (!indexed || fields.Count != 1))
+        if (fields.Count > 1 && fields.Exists(field => field is OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX))
         {
-            throw Error(number, "A register-relative form needs one indexed field.");
+            throw Error(number, "A state-dependent field must be the only operand field.");
+        }
+
+        if (reverseFields && (fields.Count != 2 || fields.Exists(field => field != OperandFieldKind.Byte)))
+        {
+            throw Error(number, "'reverse-fields' requires two byte fields.");
+        }
+
+        if (registerRelative && fields.Count != 1)
+        {
+            throw Error(number, "A register-relative form needs one offset field.");
+        }
+
+        if (role != OperandRole.Pointer && (pointerBank != IsaBankSource.None || addressBank == IsaBankSource.Pointer))
+        {
+            throw Error(number, "'pointer-bank=' and 'bank=pointer' need the 'pointer' role.");
         }
 
         foreach (string pattern in patterns)
@@ -619,11 +811,42 @@ public static partial class IsaParser
             Role = role,
             IsIndexed = indexed,
             IsRegisterRelative = registerRelative,
+            ReverseFields = reverseFields,
+            AddressBank = addressBank,
+            PointerBank = pointerBank,
             FieldMessage = message,
             ExtensionOrder = order
         };
 
-        if (narrowOf >= 0) { forms[narrowOf].Narrow = id; }
+        if (result.IsBankQualified
+            && (fields.Exists(static field => field is OperandFieldKind.Restart or OperandFieldKind.RestartNumber)
+                || (fields.Count > 1 && result.RelativeField >= 0)))
+        {
+            throw Error(number, "A bank qualifier cannot be used with a restart field or a relative field in a multi-field form.");
+        }
+
+        if (result.RelativeField == 0 && (indexed || registerRelative))
+        {
+            throw Error(number, "A leading relative field cannot depend on an index or base register.");
+        }
+
+        if ((role != OperandRole.None || result.IsBankQualified || indexed || registerRelative)
+            && fields.Exists(static field => field is OperandFieldKind.Signature or OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX))
+        {
+            throw Error(number, "A signature or mode-dependent immediate field does not describe an address.");
+        }
+
+        if (narrowOf >= 0)
+        {
+            OperandForm wide = forms[narrowOf];
+            if (result.StateWidth != IsaStateWidth.Fixed || wide.StateWidth != IsaStateWidth.Fixed)
+            {
+                throw Error(number, "'narrow-of' needs two fixed-width forms.");
+            }
+
+            wide.Narrow = id;
+        }
+
         return result;
     }
 

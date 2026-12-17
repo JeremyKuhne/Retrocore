@@ -23,11 +23,11 @@ public static partial class Disassembler
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
     /// <param name="address">
-    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    ///  The instruction address, masked to the set's address width; relative targets wrap at the set's PC width.
     /// </param>
     /// <param name="variant">The CPU encoding set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
-    /// <returns>Whether enough bytes were supplied for a complete instruction.</returns>
+    /// <returns>Whether a complete instruction can be decoded without mode state.</returns>
     public static bool TryDecode(
         ReadOnlySpan<byte> bytes,
         uint address,
@@ -40,7 +40,7 @@ public static partial class Disassembler
     /// </summary>
     /// <param name="bytes">Bytes starting at the instruction.</param>
     /// <param name="address">
-    ///  The instruction address, masked to the set's address width; relative targets wrap at that width.
+    ///  The instruction address, masked to the set's address width; relative targets wrap at the set's PC width.
     /// </param>
     /// <param name="set">The instruction set.</param>
     /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
@@ -52,10 +52,30 @@ public static partial class Disassembler
         ReadOnlySpan<byte> bytes,
         uint address,
         InstructionSet set,
+        out DisassembledInstruction instruction) =>
+            TryDecode(bytes, address, set, state: default, out instruction);
+
+    /// <summary>
+    ///  Decodes one complete instruction using the known CPU mode bits.
+    /// </summary>
+    /// <param name="bytes">Bytes starting at the instruction.</param>
+    /// <param name="address">The instruction address, masked to the set's address width.</param>
+    /// <param name="set">The instruction set.</param>
+    /// <param name="state">The known CPU mode bits at this instruction boundary.</param>
+    /// <param name="instruction">The decoded value, or default when more bytes are required.</param>
+    /// <returns>Whether the bytes and state supplied suffice to decode a complete instruction.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///  The instruction is longer than <see cref="DisassembledInstruction.MaximumSize"/> bytes.
+    /// </exception>
+    public static bool TryDecode(
+        ReadOnlySpan<byte> bytes,
+        uint address,
+        InstructionSet set,
+        IsaDecodeState state,
         out DisassembledInstruction instruction)
     {
         instruction = default;
-        if (!set.TryDecode(bytes, out int encoding, out int size) || bytes.Length < size) { return false; }
+        if (!set.TryDecode(bytes, state, out int encoding, out int size) || bytes.Length < size) { return false; }
         if (size > DisassembledInstruction.MaximumSize) { ThrowTooLong(set, size); }
 
         // The value copies the original bytes, so it never borrows the caller's span.
@@ -88,7 +108,9 @@ public static partial class Disassembler
     ///  Decodes consecutive instructions of any CPU until the input or destination ends.
     /// </summary>
     /// <param name="bytes">The input bytes.</param>
-    /// <param name="address">The address of the first byte.</param>
+    /// <param name="address">
+    ///  The first address, masked to the set's address width; subsequent addresses wrap at the PC width.
+    /// </param>
     /// <param name="set">The CPU's instruction set.</param>
     /// <param name="destination">Receives the instructions.</param>
     /// <param name="bytesRead">The bytes consumed.</param>
@@ -106,13 +128,46 @@ public static partial class Disassembler
         InstructionSet set,
         Span<DisassembledInstruction> destination,
         out int bytesRead,
+        out int instructionsWritten) =>
+            Decode(bytes, address, set, state: default, destination, out bytesRead, out instructionsWritten);
+
+    /// <summary>
+    ///  Decodes consecutive instructions using the supplied CPU mode bits for each instruction in this slice.
+    /// </summary>
+    /// <param name="bytes">The input bytes.</param>
+    /// <param name="address">
+    ///  The first address, masked to the set's address width; subsequent addresses wrap at the PC width.
+    /// </param>
+    /// <param name="set">The CPU's instruction set.</param>
+    /// <param name="state">
+    ///  The known CPU mode bits at each instruction boundary. Split the input when those bits change and call
+    ///  again with the updated state.
+    /// </param>
+    /// <param name="destination">Receives the instructions.</param>
+    /// <param name="bytesRead">The bytes consumed.</param>
+    /// <param name="instructionsWritten">The instructions written.</param>
+    /// <returns>
+    ///  <see cref="OperationStatus.Done"/>, <see cref="OperationStatus.DestinationTooSmall"/>, or
+    ///  <see cref="OperationStatus.NeedMoreData"/> at an undecodable or truncated instruction.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    ///  An instruction is longer than <see cref="DisassembledInstruction.MaximumSize"/> bytes.
+    /// </exception>
+    public static OperationStatus Decode(
+        ReadOnlySpan<byte> bytes,
+        uint address,
+        InstructionSet set,
+        IsaDecodeState state,
+        Span<DisassembledInstruction> destination,
+        out int bytesRead,
         out int instructionsWritten)
     {
         ArgumentNullException.ThrowIfNull(set);
 
         // The handle and first-byte map are fixed for the whole stream, so they are read once.
         ushort handle = set.Handle;
-        uint mask = set.AddressMask;
+        uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
+        uint bank = address & set.AddressMask & ~pcMask;
         ReadOnlySpan<uint> map = set.FirstByteMap;
         bytesRead = 0;
         instructionsWritten = 0;
@@ -128,7 +183,7 @@ public static partial class Disassembler
                 encoding = (int)(entry & ushort.MaxValue);
                 size = (int)(entry >> 16);
             }
-            else if (!set.TryDecode(rest, out encoding, out size))
+            else if (!set.TryDecode(rest, state, out encoding, out size))
             {
                 return OperationStatus.NeedMoreData;
             }
@@ -136,7 +191,7 @@ public static partial class Disassembler
             if (rest.Length < size) { return OperationStatus.NeedMoreData; }
             if (size > DisassembledInstruction.MaximumSize) { ThrowTooLong(set, size); }
             destination[instructionsWritten++] = new(
-                unchecked(address + (uint)bytesRead) & mask,
+                bank | (unchecked(address + (uint)bytesRead) & pcMask),
                 handle,
                 (ushort)encoding,
                 rest,
@@ -147,6 +202,17 @@ public static partial class Disassembler
 
         return OperationStatus.Done;
     }
+
+    /// <summary>
+    ///  Distinguishes missing mode bits from an instruction incomplete even in the shortest mode.
+    /// </summary>
+    /// <param name="bytes">The bytes at the undecoded instruction.</param>
+    /// <param name="set">The CPU's instruction set.</param>
+    /// <returns>Whether mode state is needed to decode these bytes.</returns>
+    internal static bool NeedsDecodeMode(ReadOnlySpan<byte> bytes, InstructionSet set) =>
+        set.TryDecode(bytes, new(E: true, M: null, X: null), out int encoding, out int minimumSize)
+            && bytes.Length >= minimumSize
+            && set.Forms[set.Encodings[encoding].Form].StateWidth != IsaStateWidth.Fixed;
 
     /// <summary>
     ///  Formats a complete instruction without modifying a short destination.
@@ -254,8 +320,19 @@ public static partial class Disassembler
                 if (number < 0) { buffer[length++] = '-'; }
                 AppendHex(buffer, ref length, (uint)Math.Abs(number), 2);
                 break;
-            case OperandFieldKind.Byte or OperandFieldKind.Restart:
+            case OperandFieldKind.Byte or OperandFieldKind.Signature or OperandFieldKind.Restart:
                 AppendHex(buffer, ref length, value, 2);
+                break;
+            case OperandFieldKind.ImmediateM or OperandFieldKind.ImmediateX:
+                AppendHex(
+                    buffer,
+                    ref length,
+                    value,
+                    instruction.Size - instruction.Encoding.OpcodeBytesBeforeOperands == 1 ? 2 : 4);
+
+                break;
+            case OperandFieldKind.Long:
+                AppendHex(buffer, ref length, value, 6);
                 break;
             case OperandFieldKind.Displacement8:
                 int signed = (short)value;
@@ -271,7 +348,7 @@ public static partial class Disassembler
                 break;
             case OperandFieldKind.Relative8 or OperandFieldKind.Relative16:
                 // A target is an address, as wide as the set's.
-                AppendHex(buffer, ref length, value, instruction.InstructionSet.Description.AddressDigits);
+                AppendHex(buffer, ref length, value, instruction.InstructionSet.AddressDigits);
                 break;
             default:
                 AppendHex(buffer, ref length, value, 4);

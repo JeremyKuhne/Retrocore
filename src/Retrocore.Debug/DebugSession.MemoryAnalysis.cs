@@ -257,7 +257,7 @@ internal sealed partial class DebugSession
             claimed = start + instruction.Size;
             regions.Add(new AnalysisRegion(start, instruction.Size, AnalysisRegionKind.Code));
             DisassemblyFlow flow = instruction.Flow;
-            bool goesOn = flow is DisassemblyFlow.Next or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Call or DisassemblyFlow.Wait;
+            bool goesOn = flow.CanFallThrough();
             if (goesOn && claimed < origin + ViewSize) { after.Add(claimed); }
         }
 

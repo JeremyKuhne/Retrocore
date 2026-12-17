@@ -77,7 +77,7 @@ public sealed class ColecoVisionMachine
     public Z80Processor<ColecoBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the cartridge slot.
+    ///  Gets the ROM-only cartridge slot; split-file mounts stay launch-only.
     /// </summary>
     public IReadOnlyList<IDevice> Devices { get; }
 

@@ -27,15 +27,15 @@ namespace Retrocore.Isa;
 public readonly record struct InstructionEffects
 {
     /// <summary>
-    ///  Gets whether the description says what the encoding does; when false, every other property is empty and
-    ///  means nothing.
+    ///  Gets whether the effects are known. When false, only <see cref="DependsOnPostbyte"/> may identify the
+    ///  missing information.
     /// </summary>
     public bool IsKnown { get; init; }
 
     /// <summary>
     ///  Gets whether a postbyte names some of the registers, as the MC6809's <c>PSHS</c>, <c>TFR</c> and indexed
     ///  modes do, and these effects, from <see cref="InstructionSet.Effects(int)"/> without it, leave them out;
-    ///  <see cref="InstructionSet.Effects(int, byte)"/> adds them.
+    ///  <see cref="InstructionSet.Effects(int, byte)"/> adds them when the codec supplies them.
     /// </summary>
     public bool DependsOnPostbyte { get; init; }
 
@@ -107,14 +107,58 @@ public readonly record struct InstructionEffects
     internal uint OperandBits { get; init; }
 
     /// <summary>
-    ///  Gets the number of bytes pushed onto the stack.
+    ///  Gets the fixed contribution to the number of bytes pushed onto the stack. Use
+    ///  <see cref="BytesPushed"/> for the complete count.
     /// </summary>
     public byte Pushed { get; init; }
 
     /// <summary>
-    ///  Gets the number of bytes pulled from the stack.
+    ///  Gets the fixed contribution to the number of bytes pulled from the stack. Use
+    ///  <see cref="BytesPulled"/> for the complete count.
     /// </summary>
     public byte Pulled { get; init; }
+
+    /// <summary>
+    ///  Gets the state dependency of the count added to <see cref="Pushed"/>.
+    /// </summary>
+    internal IsaStateWidth PushWidth { get; init; }
+
+    /// <summary>
+    ///  Gets the state dependency of the count added to <see cref="Pulled"/>.
+    /// </summary>
+    internal IsaStateWidth PullWidth { get; init; }
+
+    /// <summary>
+    ///  Gets the number of bytes pushed, if the required state is known.
+    /// </summary>
+    /// <param name="state">The state when the stack frame is pushed.</param>
+    /// <returns>
+    ///  The unconditional count, or null if the effects or width are unknown, an undecoded postbyte gives the
+    ///  count (see <see cref="InstructionSet.Effects(int, byte)"/>), or the total exceeds 255 bytes.
+    /// </returns>
+    public int? BytesPushed(IsaDecodeState state) => IsKnown ? Count(Pushed, PushWidth, state) : null;
+
+    /// <summary>
+    ///  Gets the number of bytes the instruction pulls, if the required state is known.
+    /// </summary>
+    /// <param name="state">The state when the instruction runs, not the state that created a saved frame.</param>
+    /// <returns>
+    ///  The unconditional count, or null if the effects or width are unknown, an undecoded postbyte gives the
+    ///  count (see <see cref="InstructionSet.Effects(int, byte)"/>), or the total exceeds 255 bytes.
+    /// </returns>
+    public int? BytesPulled(IsaDecodeState state) => IsKnown ? Count(Pulled, PullWidth, state) : null;
+
+    private static int? Count(byte count, IsaStateWidth width, IsaDecodeState state)
+    {
+        int? total = width switch
+        {
+            IsaStateWidth.Fixed => count,
+            IsaStateWidth.Postbyte => null,
+            _ => count + state.ByteCount(width)
+        };
+
+        return total is <= byte.MaxValue ? total : null;
+    }
 
     /// <summary>
     ///  Gets the number of bytes pushed on the paths that push, as a conditional call's return address; 0 when

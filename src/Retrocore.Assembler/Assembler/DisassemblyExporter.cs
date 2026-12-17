@@ -28,17 +28,26 @@ internal static class DisassemblyExporter
         InstructionSet codes = result.InstructionSet;
         OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
         using ValueStringBuilder source = new(result.Image.Length * EstimatedCharactersPerByte, CultureInfo.InvariantCulture);
+        using ValueStringBuilder native = new(Disassembler.InstructionTextBufferSize, CultureInfo.InvariantCulture);
+        char[] operandBuffer = new char[Disassembler.InstructionTextBufferSize];
         Dictionary<uint, string> symbols = result.SymbolMap;
+        AssemblySymbols nativeSymbols = new(symbols.Count);
+        AssemblySymbols firstPassSymbols = new(symbols.Count);
         Dictionary<uint, string> comments = result.CommentMap;
         ReadOnlySpan<DisassembledInstruction> instructions = result.InstructionSpan;
         source.Append($".cpu {codes.Name}\n");
         long endAddress = result.Origin + (long)result.Image.Length;
-        string digits = $"X{codes.Description.AddressDigits}";
+        string digits = $"X{codes.AddressDigits}";
+        string absolutePrefix = codes.Description.AngleWidths ? ">" : "a:";
+        string narrowPrefix = codes.Description.AngleWidths ? "<" : "z:";
+        int prefixSpace = Math.Max(absolutePrefix.Length, narrowPrefix.Length);
 
         // Outside-image symbols need equates; labels are emitted only when their actual image bytes are visited.
         foreach (KeyValuePair<uint, string> pair in symbols.OrderBy(pair => pair.Key))
         {
+            nativeSymbols.SetValue(pair.Value, pair.Key);
             if (pair.Key >= result.Origin && pair.Key < endAddress) { continue; }
+            firstPassSymbols.SetValue(pair.Value, pair.Key);
             source.Append($"{pair.Value} = ${pair.Key.ToString(digits, CultureInfo.InvariantCulture)}\n");
         }
 
@@ -62,11 +71,13 @@ internal static class DisassemblyExporter
 
             if (symbols.TryGetValue(address, out string? symbol))
             {
+                firstPassSymbols.SetValue(symbol, address);
                 source.Append($"{symbol}:\n");
             }
 
             source.Append("    ");
             bool decoded = next < instructions.Length && instructions[next].Address == address;
+            bool emittedNative = false;
             if (decoded && CanRepresent(in instructions[next], codes, symbols, comments))
             {
                 DisassembledInstruction instruction = instructions[next];
@@ -76,23 +87,15 @@ internal static class DisassemblyExporter
                 }
 
                 ReadOnlySpan<char> text = formatted[..length];
-                bool widthPending = NeedsAbsolutePrefix(in instruction, codes);
+                native.Clear();
+                bool substituted = false;
                 int position = 0;
                 while (position < text.Length)
                 {
-                    if (widthPending && text[position] == ' ')
-                    {
-                        // The assembler would shorten a low-valued operand; > or a: keeps the wide encoding.
-                        source.Append(codes.Description.AngleWidths ? " >" : " a:");
-                        widthPending = false;
-                        position++;
-                        continue;
-                    }
-
                     // A numeric immediate or register offset is not evidence of an address reference.
                     if (text[position] != '$' || IsValue(in instruction, codes))
                     {
-                        source.Append(text[position++]);
+                        native.Append(text[position++]);
                         continue;
                     }
 
@@ -111,32 +114,67 @@ internal static class DisassemblyExporter
                     if (codes.HasOpcodePatterns && !IsPatternReference(in instruction, text, position, target))
                     {
                         // An opcode-pattern instruction's immediates and displacements stay numbers.
-                        source.Append(text[position..end]);
+                        native.Append(text[position..end]);
                     }
-                    else if (symbols.TryGetValue(target, out string? name))
+                    else if (symbols.TryGetValue(target, out string? name)
+                        && (!codes.HasOpcodePatterns || AssemblyCompiler.PreservesPatternSymbol(name.AsMemory())))
                     {
+                        substituted = true;
                         if (matcher.IsLiteral(codes, instruction.Encoding.Mnemonic, name) || matcher.IsPatternName(name))
                         {
                             // Bare A selects accumulator addressing, and a bare HL the register; A+0 and HL+0 keep the
                             // symbol.
-                            source.Append($"{name}+0");
+                            native.Append($"{name}+0");
                         }
                         else
                         {
-                            source.Append(name);
+                            native.Append(name);
                         }
                     }
                     else
                     {
-                        source.Append(text[position..end]);
+                        native.Append(text[position..end]);
                     }
 
                     position = end;
                 }
 
-                offset += instruction.Size;
+                ReadOnlySpan<char> nativeLine = native.AsSpan();
+                int separator = nativeLine.IndexOf(' ');
+                int operandStart = separator < 0 ? nativeLine.Length : separator + 1;
+                ReadOnlySpan<char> operand = nativeLine[operandStart..];
+                int capacity = prefixSpace + operand.Length;
+                if (capacity > operandBuffer.Length) { Array.Resize(ref operandBuffer, capacity); }
+                operand.CopyTo(operandBuffer.AsSpan(prefixSpace));
+                ReadOnlyMemory<char> candidate = operandBuffer.AsMemory(prefixSpace, operand.Length);
+                ReadOnlySpan<byte> patternBytes = codes.HasOpcodePatterns && substituted
+                    ? result.Image.Span.Slice(offset, instruction.Size) : [];
+
+                bool matches = AssemblyCompiler.MatchesExportedOperand(
+                    codes, matcher, instruction.EncodingId, candidate, nativeSymbols, firstPassSymbols, (int)address,
+                    patternBytes, out bool needsNarrowPrefix);
+
+                if (!matches && !operand.IsEmpty && !codes.HasOpcodePatterns && (needsNarrowPrefix || instruction.Form.Narrow >= 0))
+                {
+                    // Pin the decoded width if an unresolved forward label or relaxation would change it.
+                    string prefix = needsNarrowPrefix ? narrowPrefix : absolutePrefix;
+                    int prefixStart = prefixSpace - prefix.Length;
+                    prefix.AsSpan().CopyTo(operandBuffer.AsSpan(prefixStart));
+                    candidate = operandBuffer.AsMemory(prefixStart, operand.Length + prefix.Length);
+                    matches = AssemblyCompiler.MatchesExportedOperand(
+                        codes, matcher, instruction.EncodingId, candidate, nativeSymbols, firstPassSymbols, (int)address, [], out _);
+                }
+
+                if (matches)
+                {
+                    source.Append(nativeLine[..operandStart]);
+                    source.Append(candidate.Span);
+                    offset += instruction.Size;
+                    emittedNative = true;
+                }
             }
-            else
+
+            if (!emittedNative)
             {
                 source.Append(".byte ");
                 int count = 1;
@@ -188,7 +226,9 @@ internal static class DisassemblyExporter
     {
         // Mnemonic/form aliases can assemble to a different opcode, such as an alternate NMOS NOP.
         IsaEncoding decoded = instruction.Encoding;
-        if (!codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding) || encoding != instruction.EncodingId)
+        if (!AssemblyCompiler.SupportsNativeForm(codes, instruction.Form)
+            || !codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding)
+            || encoding != instruction.EncodingId)
         {
             return false;
         }
@@ -228,20 +268,6 @@ internal static class DisassemblyExporter
         }
 
         return true;
-    }
-
-    /// <summary>
-    ///  Checks whether an absolute instruction needs an explicit width because the assembler would shorten it.
-    /// </summary>
-    /// <param name="instruction">The decoded instruction.</param>
-    /// <param name="codes">The native assembler's canonical encoder.</param>
-    /// <returns>Whether hex digit width alone would not keep the absolute encoding.</returns>
-    private static bool NeedsAbsolutePrefix(in DisassembledInstruction instruction, InstructionSet codes)
-    {
-        OperandForm form = instruction.Form;
-        return form.Narrow >= 0
-            && instruction.Operand <= (1u << (codes.Forms[form.Narrow].Size * InstructionEncoding.BitsPerByte)) - 1
-            && codes.Has(instruction.Encoding.Mnemonic, form.Narrow);
     }
 
     /// <summary>
@@ -291,6 +317,6 @@ internal static class DisassemblyExporter
 
         return form.HasPostbyte
             ? instruction.PostbyteReference == PostbyteReference.None
-            : form.IsRegisterRelative || (form.Role == OperandRole.None && form.RelativeField < 0);
+            : form.IsRegisterRelative || (form.RelativeField < 0 && (form.Role == OperandRole.None || !form.HasAddressOperand));
     }
 }

@@ -76,7 +76,7 @@ public sealed class AdamDebugTargetTests
             }
 
             Action sdk = () => AdamDebugTarget.Launch(new() { ["romDirectory"] = folder, ["roms"] = "sdk" });
-            sdk.Should().Throw<ArgumentException>().WithMessage("The SDK has no source of the Adam's ROMs*");
+            sdk.Should().Throw<ArgumentException>().WithMessage("The SDK does not build the Adam's ROM set*");
             File.Delete(Path.Join(folder, "adam_kb", "keyboard.u2"));
             Action missing = () => Launch(folder);
             missing.Should().Throw<ArgumentException>()

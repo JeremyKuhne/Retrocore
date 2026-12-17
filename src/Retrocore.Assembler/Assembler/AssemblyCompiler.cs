@@ -815,7 +815,9 @@ internal static partial class AssemblyCompiler
 
                 int selected = SelectEncoding(codes, matcher, ref statement, symbols, project, address, allowShrink);
                 encoding = selected;
-                length = codes.Postbytes is { } postbytes && codes.Forms[codes.Encodings[selected].Form].HasPostbyte
+                OperandForm selectedForm = codes.Forms[codes.Encodings[selected].Form];
+                RequireNativeForm(codes, selectedForm, statement.Line);
+                length = codes.Postbytes is { } postbytes && selectedForm.HasPostbyte
                     ? LayoutPostbyteLength(postbytes, codes, selected, ref statement, symbols, address, allowShrink)
                     : codes.Size(selected);
 
@@ -1115,13 +1117,63 @@ internal static partial class AssemblyCompiler
                     : throw new AssemblyError(line, "Restart number must be 0-7.");
 
                 return offset;
-            default:
+            case OperandFieldKind.Word or OperandFieldKind.Relative16:
                 int word = field == OperandFieldKind.Word ? Word(value, line) : Relative16(value, fields.Next, line);
                 byte low = (byte)word;
                 byte high = (byte)(word >> InstructionEncoding.BitsPerByte);
                 image[offset] = fields.Endianness == Endianness.Little ? low : high;
                 image[offset + 1] = fields.Endianness == Endianness.Little ? high : low;
                 return offset + 2;
+            default:
+                throw new AssemblyError(line, $"The {field} operand field cannot be assembled.");
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the native emitter can write a form's field layout and address geometry.
+    /// </summary>
+    /// <param name="codes">The selected instruction set.</param>
+    /// <param name="form">The operand form.</param>
+    /// <returns>Whether native syntax can encode the form.</returns>
+    internal static bool SupportsNativeForm(InstructionSet codes, OperandForm form)
+    {
+        if (form.IsBankQualified || form.ReverseFields) { return false; }
+
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            OperandFieldKind field = form.Field(index);
+            if (codes.HasOpcodePatterns)
+            {
+                if (!OperandForm.IsPatternField(field) && field != OperandFieldKind.Word) { return false; }
+            }
+            else if (field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16)
+            {
+                // The native relative emitter uses a 16-bit target and computes the displacement modulo 64 KiB.
+                if (codes.AddressBits != 16 || codes.PcWrapBits != 16) { return false; }
+            }
+            else if (OperandForm.IsPostbyte(field))
+            {
+                if (!form.HasPostbyte || codes.Postbytes is null) { return false; }
+            }
+            else if (field is not (OperandFieldKind.Byte
+                or OperandFieldKind.Word
+                or OperandFieldKind.Displacement8
+                or OperandFieldKind.BitNumber
+                or OperandFieldKind.Restart
+                or OperandFieldKind.RestartNumber))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void RequireNativeForm(InstructionSet codes, OperandForm form, int line)
+    {
+        if (!SupportsNativeForm(codes, form))
+        {
+            throw new AssemblyError(line, $"Form '{form.Name}' cannot be assembled in instruction set '{codes.Name}'; use .byte to preserve its bytes.");
         }
     }
 
@@ -1185,6 +1237,77 @@ internal static partial class AssemblyCompiler
 
         statement.Form = matcher.Classify(codes, statement.Mnemonic, statement.EncodingOperand.Span, out ushort narrow);
         statement.HasNarrowForm = narrow != OperandFormMatcher.NoForm;
+    }
+
+    /// <summary>
+    ///  Checks the exported syntax and width choice, and the bytes when a symbol may change a codec operand.
+    /// </summary>
+    /// <param name="codes">The selected instruction set.</param>
+    /// <param name="matcher">The set's operand matcher.</param>
+    /// <param name="encoding">The decoded encoding's ID.</param>
+    /// <param name="operand">The exported operand text.</param>
+    /// <param name="symbols">The final addresses of the exported labels and equates.</param>
+    /// <param name="firstPassSymbols">The symbols known when the first layout pass reaches this instruction.</param>
+    /// <param name="address">The instruction's original address.</param>
+    /// <param name="patternBytes">The original bytes for a pattern with a substituted symbol, or empty.</param>
+    /// <param name="needsNarrowPrefix">Whether only the first pass selected another width.</param>
+    /// <returns>Whether the native syntax preserves the instruction.</returns>
+    internal static bool MatchesExportedOperand(
+        InstructionSet codes,
+        OperandFormMatcher matcher,
+        int encoding,
+        ReadOnlyMemory<char> operand,
+        AssemblySymbols symbols,
+        AssemblySymbols firstPassSymbols,
+        int address,
+        ReadOnlySpan<byte> patternBytes,
+        out bool needsNarrowPrefix)
+    {
+        needsNarrowPrefix = false;
+        IsaEncoding decoded = codes.Encodings[encoding];
+        int mnemonic = decoded.Mnemonic;
+        int form = decoded.Form;
+        if (!codes.HasOpcodePatterns && codes.Exclusion(mnemonic) is not null) { return false; }
+
+        LayoutStatement statement = new(0, label: null, LayoutOperation.Instruction, operand) { Mnemonic = mnemonic };
+        ClassifyOperand(codes, matcher, ref statement);
+        if (statement.Form == OperandFormMatcher.NoForm
+            || (statement.ForcesAbsolute && (statement.ForcesZeroPage || !statement.HasNarrowForm)))
+        {
+            return false;
+        }
+
+        if (!statement.HasNarrowForm)
+        {
+            return statement.Form == form
+                && (!statement.ForcesZeroPage || codes.Forms[form].IsNarrow)
+                && (patternBytes.IsEmpty || MatchesPatternBytes(ref statement, codes, matcher, encoding, symbols, address, patternBytes));
+        }
+
+        int wide = statement.Form;
+        int narrow = codes.Forms[wide].Narrow;
+        ReadOnlyMemory<char> expression = matcher.Expression(statement.EncodingOperand, wide);
+        try
+        {
+            OperandForm narrowForm = codes.Forms[narrow];
+            if (!TryValue(expression, symbols, address, statement.Line, out long value, out bool contextual)
+                || SelectAddressForm(codes, mnemonic, wide, narrow, FitsNarrowOperand(narrowForm, value), in statement) != form)
+            {
+                return false;
+            }
+
+            if (!contextual) { return true; }
+            bool known = TryValue(expression, firstPassSymbols, address, statement.Line, out long firstValue);
+            needsNarrowPrefix = SelectAddressForm(
+                codes, mnemonic, wide, narrow, known && FitsNarrowOperand(narrowForm, firstValue), in statement) != form;
+
+            return !needsNarrowPrefix;
+        }
+        catch (AssemblyError)
+        {
+            // A layout error makes this spelling ineligible; the exporter keeps the original bytes instead.
+            return false;
+        }
     }
 
     /// <summary>
@@ -1320,12 +1443,8 @@ internal static partial class AssemblyCompiler
             }
 
             bool keepWide = !allowShrink && statement.Encoding is { } previous && codes.Encodings[previous].Form == form;
-            long limit = (1L << (codes.Forms[narrow].Size * InstructionEncoding.BitsPerByte)) - 1;
-            bool small = known && value >= 0 && value <= limit && !keepWide;
-
-            // A forced width never falls back to the narrow form, even when the CPU lacks the wide one.
-            bool shrink = !statement.ForcesAbsolute && (small || !codes.Has(mnemonic, form));
-            form = statement.ForcesZeroPage || (shrink && codes.Has(mnemonic, narrow)) ? narrow : form;
+            bool small = known && !keepWide && FitsNarrowOperand(codes.Forms[narrow], value);
+            form = SelectAddressForm(codes, mnemonic, form, narrow, small, in statement);
         }
 
         if (!codes.TryGet(mnemonic, form, out int encoding))
@@ -1341,6 +1460,22 @@ internal static partial class AssemblyCompiler
                 line,
                 string.Format(CultureInfo.InvariantCulture, reason, project.Statements[line].Operation))
             : encoding;
+    }
+
+    private static bool FitsNarrowOperand(OperandForm form, long value) =>
+        value >= 0 && value <= (1L << (form.Size * InstructionEncoding.BitsPerByte)) - 1;
+
+    private static int SelectAddressForm(
+        InstructionSet codes,
+        int mnemonic,
+        int wide,
+        int narrow,
+        bool small,
+        in LayoutStatement statement)
+    {
+        // A forced width never falls back to the narrow form, even when the CPU lacks the wide one.
+        bool shrink = !statement.ForcesAbsolute && (small || !codes.Has(mnemonic, wide));
+        return statement.ForcesZeroPage || (shrink && codes.Has(mnemonic, narrow)) ? narrow : wide;
     }
 
     /// <summary>

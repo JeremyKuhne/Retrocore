@@ -49,9 +49,10 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Adam | Disk drive | `disk0` | Present with MAME's `adam_fdc` set: the first disk drive (DS1, ADAMnet device 4), its own 6801 and WD2793 on ADAMnet. Takes 160K or 320K `.dsk` images (40 tracks of eight 512-byte sectors a side), IMD or DMK; reads side 0 only, so a 320K image's second side is kept but not read. Supports insert, eject, write protect, and saving a changed disk to its image or as another `.dsk`, IMD or DMK. EOS boots it at power-on. |
 | Adam | Disk drive | `disk1` | Present with MAME's `adam_fdc` set, as in MAME's Adam: the second disk drive (DS2, ADAMnet device 5), the same as the first with its own 6801 and WD2793. Takes the same images and supports the same actions; EOS boots a disk in it when the first drive is empty. |
 | Adam | Printer | `printer` | Present with MAME's `adam_prn` set: the daisy wheel printer, ADAMnet device 2, its own 6801 running its firmware against a model of the wheel, carriage, platen and hammer. What it types goes to the file **Record** names as text, each character as it is typed: before it, a carriage return and line feed for each line the paper has moved on, a carriage return when it is at or left of the last character's column, and spaces to its column. With no file it is held, as on the other printers. |
-| PET, VIC-20 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. |
+| PET, VIC-20, C64 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20 and C64) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. A `.prg` is a tape input, not a save format. |
 | Model I, III, 4, II, CoCo, Altair, BBC Micro, Kaypro II | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypro II) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; `.dsk`/`.jvc`/`.dmk` on CoCo; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypro II, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
-| PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Takes `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
+| PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Both take `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
+| VIC-20, C64 | Serial-bus drives (1540, 1541) | `disk8`-`disk11` | The VIC-20 takes 1540s or 1541s; the C64 takes 1541s only. They take and save `.d64` and `.g64`, not DOS 1's `.d67`. A disk goes in a drive at one of the device numbers 8-11. |
 | Atari | Disk drives (810 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images. |
 | Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from `dos`, `diskController: "diskII"`, or, with no `diskController`, `diskBootRom` or a floppy `diskImage`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ; only a 13-sector card reads a `.d13`, and a changed one cannot be saved back to it: a `.woz` keeps its sectors, and a sector image none of them. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked, unless its file is read-only or cached); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
@@ -60,10 +61,18 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple II | Retrocore Block Controller | `blockController` | Retrocore's own ProDOS block device card, which a launch installs in slot 7 with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"`, or `diskBootRom` with no `diskController`, asks for the Disk II), or empty with `diskController: "blockController"` and no `diskImage` or `dos`. Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
 | Model I (with the Expansion Interface), III, 4, II, Kaypro II, Model 100/Tandy 102 | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
-| Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk is saved, journalled and undone as a disk is; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
+| Model 100/Tandy 102 | Portable Disk Drive | `tpdd` | A TPDD with a `.pdd1` disk or a TPDD-2 with a `.pdd2`, on the RS-232 connector while it holds one, or a folder on the host served as a TPDD's disk with **Insert Folder**. A disk saves in its own model's format, is journalled and can be undone; a folder takes the machine's writes as they come. See [Trs80Model100.md](Trs80Model100.md#the-disk-drive). |
 | Model 100/Tandy 102 | RS-232 port | `serial` | What the IM6402 UART sends on the RS-232 connector at the rate and format the ROM set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends**, at that rate, through RST 6.5; see [Trs80Model100.md](Trs80Model100.md#the-serial-port-and-printer). |
+| Lisa | Floppy and ProFile | `floppy`, `profile` | The Sony drive takes DiskCopy 4.2 `.image` or `.dc42` disks; the ProFile takes raw `.image` blocks or DiskCopy `.dc42` images. Both save to their images ([Lisa.md](Lisa.md)). |
 | Lisa | Serial ports | `serialA`, `serialB` | What the Z8530's channels send, at the rate and format their registers set, to a file as the printer's are (`.txt` or `.bin`); each takes what the host **sends**, at the rate its transmitter is set to, while its receiver is on; see [Lisa.md](Lisa.md). |
 | CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`, or in a `multiPak` slot) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
+
+Cartridges are launch-time ROM inputs, not listed media devices: CoCo ROM packs use the cartridge port, the
+VIC-20 and C64 their expansion ports, Atari its cartridge slots, and the ColecoVision and Adam their cartridge slots.
+This catalog step does not implement live hot-swap. ROM-only hot-swap without save-back is separate work;
+where a format names unsupported cartridge hardware it is refused, and cartridges with volatile RAM or other runtime
+state remain launch-only. That state is not written back, journalled or offered Undo; flash is not saved back either. CoCo
+disk-controller and RS-232 paks are hardware, not ROM-only cartridges.
 
 ## Media speed
 
@@ -205,7 +214,9 @@ The body's `configuration` is what a later launch can restore: each slot's card 
 slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
-left out; a tape being recorded is its file, written blank as the recording starts, and goes back in to play. Rows with switches add `settings`, each row's by its id, such as
+left out; the next launch builds it again, while a changed previous build can be kept in [history](#the-media-history).
+A tape recording to a file is remembered as its path, written blank as recording starts, and goes back in to play;
+the journal can keep its unsaved changes separately. Rows with switches add `settings`, each row's by its id, such as
 `{ "slot4": { "translation": true, "refresh": false } }`, restored after the cards.
 
 ```json
@@ -241,6 +252,10 @@ exists is reported in the Debug Console and skipped.
 { "id": "rs232", "action": "watch", "watching": true }
 ```
 
+The older `retro/media` request still accepts the machine's legacy device names: `disk` and `drive` on the Kaypro,
+`disk` and `profile` on the Lisa, and `cassette` (the default) or `tpdd` (`disk` also works) on the Model 100 and
+Tandy 102. It uses the same save, revert and discard/Undo outcomes; a discard also returns the legacy media state.
+
 An action the device does not support is an error.
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
@@ -270,14 +285,16 @@ those sent since the last, as the frames run and when the machine stops. Up to 6
 bytes are left out of the events, not the file. `watching` false stops them. Any serial port can be watched, whether
 or not it has an input.
 
-A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
-Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
+A recording to a file is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the
+Color Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
 the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the
 Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
 file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
 since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
-answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery journal
-keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same, and says so
+answers `changed` first. After that initial blank, nothing but a save writes the recording's contents, not an eject
+and not the session's end; the recovery journal keeps its unsaved changes (below). A Datasette's RECORD without a
+path writes onto the mounted tape in place; an empty Datasette can receive a blank tape, but with no backing image
+that tape is not journalled. A WAV save moves each change of level to its sample, which the machines read the same, and says so
 in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
 a snapshot while it records takes the bytes those bits make so far, without stopping it.
 
@@ -323,7 +340,10 @@ TRS-80 `.dsk` saves as JV1, and on the Color Computer as JVC. A disk saved as an
 image. A drive's `saveFormats` lists what it saves as. A recorder's `recordFormats`, when it records to fewer formats
 than it saves (the Model 100's records only to WAV), lists what Record offers; without it, Record offers what the
 drive saves as, or, for one that saves nothing, what it takes. The Lisa's floppy and ProFile save to DiskCopy 4.2
-images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Other drives don't save yet.
+images, and the ProFile to raw blocks too ([Lisa.md](Lisa.md)). Commodore's PET, VIC-20 and C64 floppy drives save
+G64 and their DOS's sector format (D67 for a PET 2040, D64 for a PET 4040 or a serial 1540/1541); the BBC Micro
+saves SSD/DSD, the Atari ATR/XFD, the Altair DSK, and Kaypro IMG/IMD/DMK. The Model 100's TPDD saves a disk as its
+own PDD1 or PDD2 format. A drive that does not advertise `save` has no host save action.
 
 A save is safe ([the media persistence plan](backlog/MediaPersistence.md#saving)): it writes a temporary file beside
 the image and replaces the image with it, follows a link to its target, retries a file another program holds for a
@@ -381,8 +401,9 @@ its image (and stale or a conflict as the image is now), so a stop or relaunch l
 go leaves the journal; one that cannot go back, as when its drive is gone, stays in it, and the Debug Console says so.
 A second session that launches under a `recoveryId` a running one has keeps no journal. The extension gives each
 launch configuration a `recoveryId` of its own, and `retro/devices` says `recovery: true` for a session that keeps
-one. A disk a launch built, such as a `dos` launch's, is not kept: the next launch builds it again. A disk put back
-from the journal says `kept: true` in its `media` while it is still changed.
+one. A disk a launch built, such as a `dos` launch's, is not in the journal: the next launch builds it again, and
+the last run's changed build can be kept in [history](#the-media-history) as `rebuilt` and announced as `retro/rebuilt`.
+A disk put back from the journal says `kept: true` in its `media` while it is still changed.
 
 A launch's `machineFile` names a [machine file](backlog/MachineFiles.md#the-machine-file) (`.machine.retrocore`),
 relative to `workspaceFolder` when it is not a full path. The file gives the machine, its options, what it runs, its

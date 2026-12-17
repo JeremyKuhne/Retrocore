@@ -45,6 +45,10 @@ public class Vic20CartridgeTests
         cartridge.Read(0x7010).Should().Be(0x22);
         cartridge.Read(0x6010).Should().Be(0x22, "the 4K chip at $7000 is seen at $6000 too");
         cartridge.Fills(0x2000).Should().BeFalse();
+
+        Vic20Cartridge high = Vic20Cartridge.Load(("game.b0", Chip(0x1000, 0x33)));
+        high.Read(0xB010).Should().Be(0x33, "the picker and loader agree on the $B000 chip");
+        high.Read(0xA010).Should().Be(0x33, "a 4K chip at $B000 is mirrored at $A000");
     }
 
     /// <summary>

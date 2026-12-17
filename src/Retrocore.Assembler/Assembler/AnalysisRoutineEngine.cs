@@ -5,12 +5,13 @@
 using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 using Retrocore.Machines;
+using System.Numerics;
 
 namespace Retrocore.Assembler;
 
 /// <summary>
-///  Follows one routine's code to find which of its caller's registers and flags it keeps, from the
-///  instruction-set description's effects lines and the summaries of the routines it calls.
+///  Follows one routine's code in a flat 16-bit address space to find which of its caller's registers and flags it
+///  keeps, from instruction effects and the summaries of the routines it calls.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,7 +24,7 @@ namespace Retrocore.Assembler;
 ///  </para>
 ///  <para>
 ///   A path the analysis cannot follow, such as an indirect jump, a return through pushed data, a change of the
-///   stack pointer or bytes the source does not assemble, ends there, and the summary says it is incomplete.
+///   stack pointer, or a repeat with unknown iteration count, ends there, and the summary says it is incomplete.
 ///  </para>
 /// </remarks>
 internal sealed class AnalysisRoutineEngine
@@ -132,9 +133,7 @@ internal sealed class AnalysisRoutineEngine
         _widths = new int[SlotCount];
         for (int bit = 0; bit < set.Description.EffectRegisters.Count; bit++)
         {
-            string name = set.Description.EffectRegisters[bit];
-            IsaRegister? register = set.Description.Registers.FirstOrDefault(candidate => candidate.Name == name);
-            _widths[bit] = (int)((1L << (register?.Bits ?? 8)) - 1);
+            _widths[bit] = (int)((1L << set.EffectRegisterWidth(bit)) - 1);
         }
 
         for (int bit = 0; bit < 8; bit++) { _widths[FlagSlot + bit] = 1; }
@@ -232,6 +231,7 @@ internal sealed class AnalysisRoutineEngine
         string? incomplete = null;
         ushort incompleteAt = 0;
         bool changesCallerStack = false;
+        bool unboundedStackEffect = false;
         bool breaks = false;
         int steps = 0;
         HashSet<ushort>? indexedWriteTargets = null;
@@ -249,9 +249,18 @@ internal sealed class AnalysisRoutineEngine
             }
 
             AnalysisRoutineState state = states[pc].Copy();
-            if (!TryDecode(pc, out DisassembledInstruction instruction))
+            if (!TryDecode(pc, out DisassembledInstruction instruction, out bool needsMode))
             {
-                Stop(_foreignCode?[pc] == true ? "it enters code for another CPU" : "it runs into bytes the source does not assemble", pc);
+                if (needsMode)
+                {
+                    Stop("an instruction's size depends on unavailable CPU mode", pc, unboundedStack: true);
+                }
+                else
+                {
+                    Stop(_foreignCode?[pc] == true
+                        ? "it enters code for another CPU" : "it runs into bytes the source does not assemble", pc);
+                }
+
                 continue;
             }
 
@@ -269,6 +278,7 @@ internal sealed class AnalysisRoutineEngine
         bool mayChangeCode = IsM6800Family(_set) && incomplete is not null && HasWritableDefinedBytes();
         return Summarize(exit, incomplete, incompleteAt, changesCallerStack) with
         {
+            UnboundedStackEffect = unboundedStackEffect,
             Breaks = breaks,
             Conditions = outcomes,
             Visited = new HashSet<ushort>(states.Keys),
@@ -278,10 +288,31 @@ internal sealed class AnalysisRoutineEngine
 
         void Step(AnalysisRoutineState state, DisassembledInstruction instruction, ushort pc)
         {
+            DisassemblyFlow flow = instruction.Flow;
             InstructionEffects effects = instruction.Effects;
             if (!effects.IsKnown)
             {
-                Stop("its instruction effects are unavailable", pc);
+                Stop("its instruction effects are unavailable", pc, unboundedStack: effects.DependsOnPostbyte || flow == DisassemblyFlow.Repeat);
+                return;
+            }
+
+            if (effects.BytesPushed(state: default) is null || effects.BytesPulled(state: default) is null)
+            {
+                breaks |= flow == DisassemblyFlow.Break;
+                Stop("its stack count depends on unavailable CPU mode or operand information", pc, unboundedStack: true);
+                return;
+            }
+
+            if (!HasFlatAddressModel || instruction.Form.IsBankQualified)
+            {
+                Stop("it uses addressing outside the flat 16-bit routine model", pc, unboundedStack: true);
+                return;
+            }
+
+            if (flow == DisassemblyFlow.Repeat)
+            {
+                // Even a read-only repeat leaves an unexamined continuation that may write the stack.
+                Stop("it repeats with no known iteration count", pc, unboundedStack: true);
                 return;
             }
 
@@ -299,7 +330,6 @@ internal sealed class AnalysisRoutineEngine
             }
 
             ushort next = (ushort)(pc + instruction.Size);
-            DisassemblyFlow flow = instruction.Flow;
             switch (flow)
             {
                 case DisassemblyFlow.Call:
@@ -405,13 +435,15 @@ internal sealed class AnalysisRoutineEngine
             ushort? target = (ushort?)instruction.DirectTarget;
             if (target is { } observed) { CallObserver?.Invoke(pc, observed, state); }
             AnalysisRoutineSummary? callee = target is { } address ? _callee(address) : null;
-            // A callee that changes the stack under its return address changes this routine's frame: with data
-            // pushed there, as SAVE_X_Y pushes A, X and Y before calling such a helper, the change reaches the
-            // stack this routine's own caller sees.
+            // An unbounded effect can reach beyond even a frameless wrapper.
             if (callee is { ChangesCallerStack: true })
             {
-                bool pushed = state.StackLost || HasFrames(state);
-                Stop($"it calls ${target:X4}, which changes the stack under its return address", pc, pushed);
+                Stop(
+                    $"it calls ${target:X4}, which changes the stack under its return address",
+                    pc,
+                    stack: state.StackLost || HasFrames(state),
+                    unboundedStack: callee.UnboundedStackEffect);
+
                 return;
             }
 
@@ -457,9 +489,10 @@ internal sealed class AnalysisRoutineEngine
         }
 
         // Anything about the stack the analysis cannot follow is a stack the callers cannot trust.
-        void Stop(string reason, ushort at, bool stack = false)
+        void Stop(string reason, ushort at, bool stack = false, bool unboundedStack = false)
         {
-            changesCallerStack |= stack;
+            unboundedStackEffect |= unboundedStack;
+            changesCallerStack |= stack || unboundedStack;
             if (incomplete is null)
             {
                 incomplete = reason;
@@ -481,7 +514,12 @@ internal sealed class AnalysisRoutineEngine
             {
                 if (tail.ChangesCallerStack)
                 {
-                    Stop($"it goes on into ${target:X4}, which changes the stack under its return address", from, stack: true);
+                    Stop(
+                        $"it goes on into ${target:X4}, which changes the stack under its return address",
+                        from,
+                        stack: true,
+                        unboundedStack: tail.UnboundedStackEffect);
+
                     return;
                 }
 
@@ -601,14 +639,22 @@ internal sealed class AnalysisRoutineEngine
     ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after, as STA Patch+1
     ///  may patch an operand's two bytes, or every byte an index can reach from a base, as STA Patch,Y, within the
     ///  zero page for a zero-page form. Empty where the operand does not say, as for a pointer, a base register,
-    ///  as the Z80's [IX+d], or the 6809's direct page, which DP decides.
+    ///  as the Z80's [IX+d], or the 6809's direct page, which DP decides. Also empty outside the flat 16-bit
+    ///  address model or for a bank-qualified operand.
     /// </summary>
     /// <param name="instruction">The instruction.</param>
     /// <returns>The first address, how many bytes, and whether they wrap within the zero page.</returns>
     internal (int First, int Count, bool ZeroPage) StoredBytes(DisassembledInstruction instruction)
     {
         int span = _spans[instruction.Form.Id];
-        if (span == 0 || (_directPage >= 0 && instruction.Effects.Reads(_directPage))) { return (0, 0, false); }
+        if (!HasFlatAddressModel
+            || instruction.Form.IsBankQualified
+            || span == 0
+            || (_directPage >= 0 && instruction.Effects.Reads(_directPage)))
+        {
+            return (0, 0, false);
+        }
+
         return ((ushort)instruction.Operand, span, instruction.Form.Size == 1 && span > 2);
     }
 
@@ -647,13 +693,18 @@ internal sealed class AnalysisRoutineEngine
     }
 
     /// <summary>
-    ///  Gets the fixed address an instruction's operand names, whatever the registers hold: -1 for an indexed or
-    ///  pointer form, and for one on the 6809's direct page, which DP decides.
+    ///  Gets the fixed address an instruction names in the flat routine model, or -1 if addressing requires
+    ///  register or bank state, including the 6809's direct page.
     /// </summary>
     /// <param name="instruction">The instruction.</param>
     /// <returns>The address, or -1.</returns>
     internal int StaticAddress(DisassembledInstruction instruction) =>
-        _fixedForms[instruction.Form.Id] && (_directPage < 0 || !instruction.Effects.Reads(_directPage)) ? (ushort)instruction.Operand : -1;
+        HasFlatAddressModel
+            && _fixedForms[instruction.Form.Id]
+            && (_directPage < 0 || !instruction.Effects.Reads(_directPage))
+                ? (ushort)instruction.Operand : -1;
+
+    private bool HasFlatAddressModel => _set.AddressBits == 16 && _set.PcWrapBits == 16;
 
     // The stack pointers: those calls and returns use, and any with data pushed on it, as the 6809's U.
     private uint StackPointers(AnalysisRoutineState state)
@@ -680,7 +731,12 @@ internal sealed class AnalysisRoutineEngine
         bool[] forms = new bool[description.Forms.Count];
         foreach (OperandForm form in description.Forms)
         {
-            if (form.Role != OperandRole.Memory || form.FieldCount < 1 || form.HasPostbyte || form.Patterns.Count == 0)
+            if (form.Role != OperandRole.Memory
+                || !form.HasAddressOperand
+                || form.IsBankQualified
+                || form.IsIndexed
+                || form.IsRegisterRelative
+                || form.Patterns.Count == 0)
             {
                 continue;
             }
@@ -753,7 +809,10 @@ internal sealed class AnalysisRoutineEngine
     /// <param name="pc">The address.</param>
     /// <param name="instruction">Receives the instruction.</param>
     /// <returns>Whether the bytes there are an instruction the source assembles.</returns>
-    internal bool TryDecode(ushort pc, out DisassembledInstruction instruction)
+    internal bool TryDecode(ushort pc, out DisassembledInstruction instruction) =>
+        TryDecode(pc, out instruction, out _);
+
+    private bool TryDecode(ushort pc, out DisassembledInstruction instruction, out bool needsMode)
     {
         Span<byte> bytes = stackalloc byte[8];
         int count = 0;
@@ -762,7 +821,9 @@ internal sealed class AnalysisRoutineEngine
             bytes[count] = _memory[(ushort)(pc + count)];
         }
 
-        return Disassembler.TryDecode(bytes[..count], pc, _set, out instruction);
+        bool decoded = Disassembler.TryDecode(bytes[..count], pc, _set, out instruction);
+        needsMode = !decoded && Disassembler.NeedsDecodeMode(bytes[..count], _set);
+        return decoded;
     }
 
     // An instruction that does not call, return or jump: its pushes and pulls, stores and loads at fixed addresses,
@@ -847,7 +908,11 @@ internal sealed class AnalysisRoutineEngine
             int width = 0;
             for (int bit = 0; bit < 32; bit++)
             {
-                if ((readLeaves & (1u << bit)) != 0) { width += _widths[bit] == 0xFF ? 1 : 2; }
+                if ((readLeaves & (1u << bit)) != 0)
+                {
+                    int bits = BitOperations.PopCount((uint)_widths[bit]);
+                    width += (bits + InstructionEncoding.BitsPerByte - 1) / InstructionEncoding.BitsPerByte;
+                }
             }
 
             for (int offset = 0; direct && offset < Math.Max(width, 1); offset++)

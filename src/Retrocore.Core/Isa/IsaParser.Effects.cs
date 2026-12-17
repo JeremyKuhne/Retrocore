@@ -63,6 +63,7 @@ public static partial class IsaParser
     private static void Effects(List<string> tokens, int number, List<IsaRegister> registers, List<IsaFlag> flags, IsaRules rules)
     {
         EffectRegisterMap map = Map(number, registers, flags, rules);
+        if (!map.InUse) { map.AddAliases(registers, rules.RegisterAliases); }
         map.InUse = true;
         int index = 1;
         string scope = "";
@@ -80,6 +81,7 @@ public static partial class IsaParser
         uint registersRead = 0, registersWritten = 0, registersMay = 0, registersHidden = 0, operandBits = 0;
         byte flagsRead = 0, flagsWritten = 0, flagsMay = 0, set = 0, cleared = 0, fromOperand = 0, hidden = 0;
         byte pushed = 0, pulled = 0, mayPush = 0, mayPull = 0, readSlots = 0, writeSlots = 0, maySlots = 0;
+        IsaStateWidth pushWidth = IsaStateWidth.Fixed, pullWidth = IsaStateWidth.Fixed;
         byte pushSlot = 0, pullSlot = 0;
         List<(int Destination, int Source)> copies = [];
         byte conditionFlags = 0;
@@ -98,10 +100,13 @@ public static partial class IsaParser
             {
                 // An optional register names another stack than the description's, as the 6809's U.
                 int own = map.Stack;
-                if (index < tokens.Count && map.Mask(tokens[index]) is var named && named != 0)
+                bool hasFollowingCount = index + 1 < tokens.Count && !IsEffectKeyword(tokens[index + 1]);
+                if (index < tokens.Count
+                    && (hasFollowingCount || StackWidth(tokens[index]) == IsaStateWidth.Fixed)
+                    && map.EffectMask(tokens[index], number) != 0)
                 {
-                    own = map.Names.IndexOf(tokens[index]);
-                    if (own < 0 || named != 1u << own)
+                    own = map.SingleBit(tokens[index], number);
+                    if (own < 0)
                     {
                         throw Error(number, $"'{tokens[index]}' is not a stack register.");
                     }
@@ -111,9 +116,28 @@ public static partial class IsaParser
 
                 // A count, or an operand slot whose register list gives it, as the MC6809's PSHS.
                 byte count = 0;
-                if (index < tokens.Count && keyword is "push" or "pull" && Slot(tokens[index]) is var countSlot && countSlot != 0)
+                IsaStateWidth width = index < tokens.Count ? StackWidth(tokens[index]) : IsaStateWidth.Fixed;
+                if (width != IsaStateWidth.Fixed && keyword is "push" or "pull")
                 {
-                    if (keyword == "push") { pushSlot = countSlot; } else { pullSlot = countSlot; }
+                    if (keyword == "push") { pushWidth = width; } else { pullWidth = width; }
+                }
+                else if (index < tokens.Count && keyword is "push" or "pull" && Slot(tokens[index]) is var countSlot && countSlot != 0)
+                {
+                    if (countSlot != 1)
+                    {
+                        throw Error(number, "A postbyte stack count must use its register-list slot '$1'.");
+                    }
+
+                    if (keyword == "push")
+                    {
+                        pushSlot = countSlot;
+                        pushWidth = IsaStateWidth.Postbyte;
+                    }
+                    else
+                    {
+                        pullSlot = countSlot;
+                        pullWidth = IsaStateWidth.Postbyte;
+                    }
                 }
                 else
                 {
@@ -121,7 +145,7 @@ public static partial class IsaParser
                         && byte.TryParse(tokens[index], NumberStyles.None, CultureInfo.InvariantCulture, out byte parsed)
                         && parsed != 0
                             ? parsed
-                            : throw Error(number, $"Expected '{keyword} [Register] n', a byte count, or 'push|pull [Register] $n'.");
+                            : throw Error(number, $"Expected '{keyword} [Register] n', or 'push|pull [Register] $1|m|x|e'.");
                 }
 
                 index++;
@@ -163,8 +187,8 @@ public static partial class IsaParser
                 for (; index < tokens.Count && !IsEffectKeyword(tokens[index]); index++)
                 {
                     string[] sides = tokens[index].Split('=');
-                    int destination = sides.Length == 2 ? CopySide(sides[0], map) : int.MinValue;
-                    int source = sides.Length == 2 ? CopySide(sides[1], map) : int.MinValue;
+                    int destination = sides.Length == 2 ? CopySide(sides[0], map, number) : int.MinValue;
+                    int source = sides.Length == 2 ? CopySide(sides[1], map, number) : int.MinValue;
                     if (destination == int.MinValue || source == int.MinValue)
                     {
                         throw Error(number, $"Expected 'copies Register=Register', a register without parts or $n each, not '{tokens[index]}'.");
@@ -191,7 +215,7 @@ public static partial class IsaParser
 
                 int equals = token.IndexOf('=');
                 string name = equals < 0 ? token : token[..equals];
-                uint mask = map.Mask(name);
+                uint mask = map.EffectMask(name, number);
                 if (mask != 0 && !reads && !may && token[(equals + 1)..] == "?")
                 {
                     // A register written from state the effects leave out.
@@ -277,7 +301,10 @@ public static partial class IsaParser
         if (stack >= 0)
         {
             uint bit = 1u << stack;
-            bool always = (pushed | pulled | pushSlot | pullSlot) != 0;
+            bool always = (pushed | pulled | pushSlot | pullSlot) != 0
+                || pushWidth != IsaStateWidth.Fixed
+                || pullWidth != IsaStateWidth.Fixed;
+
             if ((registersRead & bit) == 0 || ((always ? registersWritten : registersWritten | registersMay) & bit) == 0)
             {
                 throw Error(number, $"Pushes and pulls read and write {map.Names[stack]}; list it in reads and in writes or may-write.");
@@ -301,6 +328,8 @@ public static partial class IsaParser
             OperandBits = operandBits,
             Pushed = pushed,
             Pulled = pulled,
+            PushWidth = pushWidth,
+            PullWidth = pullWidth,
             MayPush = mayPush,
             MayPull = mayPull,
             StackRegisterPlusOne = (byte)(stack + 1),
@@ -342,6 +371,14 @@ public static partial class IsaParser
             };
         }
     }
+
+    private static IsaStateWidth StackWidth(string token) => token switch
+    {
+        "m" => IsaStateWidth.Accumulator,
+        "x" => IsaStateWidth.Index,
+        "e" => IsaStateWidth.InterruptFrame,
+        _ => IsaStateWidth.Fixed
+    };
 
     // $1 to $8 as 1 to 8, or 0 for any other token.
     private static byte Slot(string token) =>
@@ -437,11 +474,11 @@ public static partial class IsaParser
     }
 
     // A side of a copy: a register without parts by its bit, or an operand slot as minus its number.
-    private static int CopySide(string token, EffectRegisterMap map)
+    private static int CopySide(string token, EffectRegisterMap map, int number)
     {
         if (Slot(token) is var slot && slot != 0) { return -slot; }
-        int bit = map.Names.IndexOf(token);
-        return bit >= 0 && map.Mask(token) == 1u << bit ? bit : int.MinValue;
+        int bit = map.SingleBit(token, number);
+        return bit >= 0 ? bit : int.MinValue;
     }
 
     // Each effects line names a known set, and some encoding takes it, so a misspelling or a line every set

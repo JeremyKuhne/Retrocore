@@ -268,7 +268,7 @@ $XREG$R7;                        The instruction cycled 8 for a RAM trap (8.6); 
 ; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words. In the S
 ; group, EmuNopar dispatches 61000B-61026B on DISP and sends 61027B and up to EmuTrap1; other unused opcodes reach
 ; it through EmuRamTrap, or EmuTrap for 77400B-77777B (3.1, 8.6).
-EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
+EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :EmuBootStore; A boot starts here (3.3).
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
 DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
 DvtEvenFieldCursorCount: L_ 177700-T, TASK, :DvtStoreCursorCount;
@@ -387,8 +387,8 @@ EmuVers: T_ 30000, :EmuVersValue;                  VERS (3.1).
 EmuDread: MAR_ R0, :EmuDreadWait;                  DREAD (3.1).
 EmuDwrite: MAR_ R0, :EmuDwriteWait;                DWRITE (3.1).
 EmuDexch: MAR_ R0, :EmuDexchWait;                  DEXCH (3.1).
-A120: L_ AC2-1, BUS=0, :A703;
-A121: T_ AC2, :A657;
+EmuMul: L_ AC2-1, BUS=0, :EmuMulSetup;             MUL (3.1); BUS=0 picks EmuMulByZero when AC2 is 0.
+EmuDiv: T_ AC2, :EmuDivCheck;                      DIV (3.1).
 EmuDiagnose1: MAR_ 177026, :EmuDiagnose1Wait;      DIAGNOSE1 (3.1): 177026B gets AC2, then DWRITE.
 EmuDiagnose2: MAR_ R0, :EmuDiagnose2Ac0;           DIAGNOSE2 (3.1).
 A124: L_ 0, :A1135;
@@ -597,7 +597,7 @@ MrtStoreMouseY: MD_ R11, :MrtMouse;                Back through MrtMouse, now to
 ; The cursor task's second word: the shift register takes the bits, and the task goes back to its start.
 LoadCursorBits: CSR_ CursorBits, :CursorTask;
 ParStoreNww: NWW_ L, :ParityTask;                  After TASK; PART resumes at ParityTask.
-A441: L_ 0, :A451;
+EmuBootClearR37: L_ 0, :EmuBootR37;
 ParInterrupt: L_ NWWORT, TASK, :ParStoreNww;       NWW[15]: interrupt channel 15 (5.5).
 ParSaveDcbr: L_ DCBR, :ParAddressSave;
 ParSaveKnmar: L_ KNMAR, :ParAddressSave;
@@ -605,50 +605,50 @@ ParSaveDwa: L_ DWA, :ParAddressSave;
 ParSaveCba: L_ CBA, :ParAddressSave;
 ParSavePc: L_ PC, :ParAddressSave;
 ParSaveSad: L_ SAD, :ParAddressSave;
-A451: R37_ L, :A472;
+EmuBootR37: R37_ L, :EmuBootDastart;
 EmuStoreTask: SAD_ L, TASK, :EmuStore;
 EmuCountSkip: MD_ SAD, :EmuSkip;
-A454: MAR_ 610, :A502;
+EmuEtherHost: MAR_ 610, :EmuEtherHostTask;         EHLOC (610B) gets 377B.
 EmuSetPc: PC_ L, :EmuStart;
-A456: MAR_ 2, :A512;
-A457: MAR_ 600, :A507;
-A460: L_ 1, :A516;
-A461: L_ 44000, :A516;
-A462: L_ 402, :A516;
-A463: L_ 402, :A516;
-A464: L_ 1, :A516;
-A465: L_ 377+1, :A517;
-A466: L_ 1, :A517;
-A467: MAR_ 420, :A441;
-A470: L_ 3, :A454;
-A471: SAD_ L, L_ 0+1, :A500;
-A472: MD_ 0, :A473;
-A473: MAR_ 177034, :A474;
-A474: L_ 100000, :A475;
-A475: NWW_ L, T_ 0-1, :A476;
-A476: L_ MDXORT, BUSODD, :A477;
-A477: MAR_ 12, :A470;
-A500: MD_ SAD, :A501;
-A501: MAR_ 521, :EmuStoreTask;
-A502: SINK_ R0, TASK, :A503;
-A503: MD_ 377, :A504;
-A504: MAR_ 600, :A505;
-A505: SINK_ 2, STARTF, :A506;
-A506: MD_ 0, :A457;
-A507: T_ 377, :A510;
-A510: L_ MDXORT, TASK, BUS=0, :A511;
-A511: SAD_ L, :A456;
-A512: T_ 177175, :A513;
-A513: T_ MD+T+1, :A514;
-A514: L_ SADORT, :A515;
-A515: SINK_ R0, SH=0, :A470;
-A516: T_ 1, :A520;
-A517: T_ 576, :A520;
-A520: MAR_ SAD+T, IR_ T_ SAD, :A521;
-A521: PC_ L, L_ 0+T+1, :A522;
-A522: MD_ PC, :A523;
-A523: SINK_ DISP, TASK, BUS, :A524;
-A524: SAD_ L, :A460;
+EmuEtherType: MAR_ 2, :EmuEtherBreath;             Location 2: 602B for Breath-of-Life (3.3).
+EmuEtherWait: MAR_ 600, :EmuEtherMask;
+EmuBootLink: L_ 1, :EmuBootPageZero;               1B and 2B: DCB link and status 1; 1B is JMP 1.
+EmuBootCommand: L_ 44000, :EmuBootPageZero;        3B: DCB+2, the command.
+EmuBootHeader: L_ 402, :EmuBootPageZero;           4B: DCB+3, the header to 402B.
+EmuBootLabel: L_ 402, :EmuBootPageZero;            5B: DCB+4, the label to 402B (3.3).
+EmuBootData: L_ 1, :EmuBootPageZero;               6B: DCB+5, the data to 1B (3.3).
+EmuBootInputCount: L_ 377+1, :EmuBootPageOne;      EICLOC (604B): 400B words (7.1).
+EmuBootInputPointer: L_ 1, :EmuBootPageOne;        EIPLOC (605B): to 1B.
+EmuBootDisplayOff: MAR_ 420, :EmuBootClearR37;     DASTART (420B).
+EmuEtherBoot: L_ 3, :EmuEtherHost;                 PC 3 after a good packet (3.3).
+EmuDiskBoot: SAD_ L, L_ 0+1, :EmuDiskBootAddress;  The keys down, as a disk address (3.3).
+EmuBootDastart: MD_ 0, :EmuBootKeyboard;           DASTART 0: the display off (3.3).
+EmuBootKeyboard: MAR_ 177034, :EmuBootDisable;     KBDAD (177034B).
+EmuBootDisable: L_ 100000, :EmuBootNww;
+EmuBootNww: NWW_ L, T_ 0-1, :EmuBootKeys;          Interrupts off (3.3).
+EmuBootKeys: L_ MDXORT, BUSODD, :EmuBootDcbAddress; BUSODD (KBDAD[15] 1, <BS> up) picks EmuDiskBoot.
+EmuBootDcbAddress: MAR_ 12, :EmuEtherBoot;        12B: DCB+9, the disk address (6.0).
+EmuDiskBootAddress: MD_ SAD, :EmuDiskBootStart;
+EmuDiskBootStart: MAR_ 521, :EmuStoreTask;         KBLK (521B) gets 1: the DCB. PC is 1.
+EmuEtherHostTask: SINK_ R0, TASK, :EmuEtherHostStore;
+EmuEtherHostStore: MD_ 377, :EmuEtherPost;
+EmuEtherPost: MAR_ 600, :EmuEtherStart;            EPLOC (600B).
+EmuEtherStart: SINK_ 2, STARTF, :EmuEtherClearPost; STARTF 2: an input command (7.1).
+EmuEtherClearPost: MD_ 0, :EmuEtherWait;
+EmuEtherMask: T_ 377, :EmuEtherStatus;
+EmuEtherStatus: L_ MDXORT, TASK, BUS=0, :EmuEtherSaveStatus; BUS=0 (EPLOC 0) picks EmuEtherWait.
+EmuEtherSaveStatus: SAD_ L, :EmuEtherType;         0 for good input: status 0, then 377B (7.1).
+EmuEtherBreath: T_ 177175, :EmuEtherTypeCheck;
+EmuEtherTypeCheck: T_ MD+T+1, :EmuEtherResult;
+EmuEtherResult: L_ SADORT, :EmuEtherCheck;
+EmuEtherCheck: SINK_ R0, SH=0, :EmuEtherBoot;      SH=0 (both 0) picks EmuSetPc; else listen again.
+EmuBootPageZero: T_ 1, :EmuBootAddress;            The word goes to SAD+1.
+EmuBootPageOne: T_ 576, :EmuBootAddress;           The word goes to SAD+576B: 604B, 605B.
+EmuBootAddress: MAR_ SAD+T, IR_ T_ SAD, :EmuBootValue; IR: the step, for EmuBootDispatch.
+EmuBootValue: PC_ L, L_ 0+T+1, :EmuBootStore;
+EmuBootStore: MD_ PC, :EmuBootDispatch;            Location 0 gets PC (3.3); then each table word.
+EmuBootDispatch: SINK_ DISP, TASK, BUS, :EmuBootNextStep; BUS: the step in IR picks the table word.
+EmuBootNextStep: SAD_ L, :EmuBootLink;
 EmuCheckInterrupts: L_ NWW, BUS=0, :EmuNextPc;     BUS=0 picks EmuNoInterrupt when NWW is 0.
 EmuNwwNonzero: PC_ L, L_ T, :EmuInterrupt;   L: the instruction's address, for EmuInterrupt.
 EmuNoInterrupt: PC_ L, :EmuFetch;
@@ -739,49 +739,49 @@ EmuCountAddress: MAR_ SAD, SH=0, :EmuCountResult;  SH=0 picks EmuCountSkip when 
 EmuCountResult: SAD_ L, :EmuStoreTask;
 EmuSkip: L_ PC+1, TASK, :EmuSkipPc;
 EmuSkipPc: PC_ L, :EmuStart;
-A657: L_ AC0-T, :A672;
-A660: L_ AC0, :A674;
-A661: SINK_ R0, :EmuPcCheck;
-A662: L_ AC0, :A674;
-A663: L_ PC+1, TASK, :EmuPcCallSetPc;
-A664: AC1_ LLSH1, L_ T, :A676;
-A665: AC1_ LLSH1, L_ 0+T+1, :A676;
-A666: T_ AC1, :A671;
-A667: SINK_ R0, ALUCY, :A700;
-A670: L_ SAD, TASK, BUS=0, :A702;
-A671: AC0_ L, L_ 0+T+1, :A701;
-A672: SAD_ L, L_ 0+1, TASK, ALUCY, :A673;
-A673: SAD_ LLSH1, :A660;
-A674: T_ AC1, SH<0, :A675;
-A675: AC0_ LMLSH1, L_ 0+T, T_ 0, :A664;
-A676: T_ AC2, SH=0, :A677;
-A677: L_ AC0-T, :A666;
-A700: T_ AC1, :A670;
-A701: AC1_ L, :A670;
-A702: SAD_ LLSH1, :A662;
-A703: XREG_ L, L_ 0, :A704;
-A704: L_ 177770+1, TASK, :A720;
-A705: T_ AC0, :A730;
-A706: L_ AC1, BUSODD, :A721;
-A707: SINK_ R0, :EmuPcCheck;
-A710: AC1_ LMRSH1, L_ T, T_ 0, :A712;
-A711: L_ T_ XREG+T+1, :A722;
-A712: AC0_ LMRSH1, :A723;
-A713: T_ 1, :A712;
-A714: AC1_ LMRSH1, L_ T, T_ 0, :A716;
-A715: L_ T_ XREG+T+1, :A725;
-A716: AC0_ LMRSH1, :A726;
-A717: T_ 1, :A716;
-A720: SAD_ L, :A706;
-A721: T_ AC0, :A710;
-A722: L_ AC1, ALUCY, :A710;
-A723: L_ AC1, BUSODD, :A724;
-A724: T_ AC0, :A714;
-A725: L_ AC1, ALUCY, :A714;
-A726: L_ SAD+1, TASK, BUS=0, :A727;
-A727: SAD_ L, :A706;
-A730: AC0_ L, L_ T, TASK, :A731;
-A731: AC1_ L, :A707;
+EmuDivCheck: L_ AC0-T, :EmuDivOverflow;
+EmuDivStep: L_ AC0, :EmuDivTop;
+EmuDivNoSkip: SINK_ R0, :EmuPcCheck;               Overflow: no skip; PC CALL's return.
+EmuDivNextStep: L_ AC0, :EmuDivTop;
+EmuDivSkip: L_ PC+1, TASK, :EmuPcCallSetPc;        Success skips (3.1).
+EmuDivShiftAc1: AC1_ LLSH1, L_ T, :EmuDivDivisor;
+EmuDivShiftOne: AC1_ LLSH1, L_ 0+T+1, :EmuDivDivisor; L 1: AC0's top bit was set.
+EmuDivMust: T_ AC1, :EmuDivQuotientBit;            The 17-bit AC0 is at least AC2: subtract.
+EmuDivTry: SINK_ R0, ALUCY, :EmuDivNoBit;          ALUCY (AC0 >= AC2) picks EmuDivQuotientBit.
+EmuDivLoop: L_ SAD, TASK, BUS=0, :EmuDivNextCount; BUS=0 (16 passes) picks EmuDivSkip.
+EmuDivQuotientBit: AC0_ L, L_ 0+T+1, :EmuDivStoreQuotient; AC0 less AC2; AC1 gains a 1.
+EmuDivOverflow: SAD_ L, L_ 0+1, TASK, ALUCY, :EmuDivCount; ALUCY (AC0 >= AC2) picks EmuDivNoSkip.
+EmuDivCount: SAD_ LLSH1, :EmuDivStep;              SAD: a bit shifted left from 2; 0 at the 16th pass's end.
+EmuDivTop: T_ AC1, SH<0, :EmuDivShift;             SH<0 (AC0[0] set) picks EmuDivShiftOne.
+EmuDivShift: AC0_ LMLSH1, L_ 0+T, T_ 0, :EmuDivShiftAc1; AC0 left 1, AC1[0] in (MAGIC).
+EmuDivDivisor: T_ AC2, SH=0, :EmuDivSubtract;      SH=0 picks EmuDivTry when that bit was clear.
+EmuDivSubtract: L_ AC0-T, :EmuDivMust;
+EmuDivNoBit: T_ AC1, :EmuDivLoop;
+EmuDivStoreQuotient: AC1_ L, :EmuDivLoop;
+EmuDivNextCount: SAD_ LLSH1, :EmuDivNextStep;
+EmuMulSetup: XREG_ L, L_ 0, :EmuMulCount;          XREG: AC2-1, so XREG+T+1 adds AC2.
+EmuMulCount: L_ 177770+1, TASK, :EmuMulSaveCount;  SAD counts 8 passes of 2 bits up from -7.
+EmuMulByZero: T_ AC0, :EmuMulByZeroAc0;
+EmuMulBit: L_ AC1, BUSODD, :EmuMulHigh;            BUSODD picks EmuMulAdd when AC1[15] is 1.
+EmuMulDone: SINK_ R0, :EmuPcCheck;                 PC CALL's return (9.2.1).
+EmuMulShift: AC1_ LMRSH1, L_ T, T_ 0, :EmuMulShiftHigh; AC1 right 1, T's bit 15 in (MAGIC).
+EmuMulAdd: L_ T_ XREG+T+1, :EmuMulAddCarry;        AC0 plus AC2.
+EmuMulShiftHigh: AC0_ LMRSH1, :EmuMulBit2;         AC0 right 1, T's bit 15 (the carry) in.
+EmuMulCarry: T_ 1, :EmuMulShiftHigh;
+EmuMulShift2: AC1_ LMRSH1, L_ T, T_ 0, :EmuMulShiftHigh2;
+EmuMulAdd2: L_ T_ XREG+T+1, :EmuMulAddCarry2;
+EmuMulShiftHigh2: AC0_ LMRSH1, :EmuMulNext;
+EmuMulCarry2: T_ 1, :EmuMulShiftHigh2;
+EmuMulSaveCount: SAD_ L, :EmuMulBit;
+EmuMulHigh: T_ AC0, :EmuMulShift;
+EmuMulAddCarry: L_ AC1, ALUCY, :EmuMulShift;       ALUCY picks EmuMulCarry when the add carried.
+EmuMulBit2: L_ AC1, BUSODD, :EmuMulHigh2;          The second bit of the pass, the same way.
+EmuMulHigh2: T_ AC0, :EmuMulShift2;
+EmuMulAddCarry2: L_ AC1, ALUCY, :EmuMulShift2;     ALUCY picks EmuMulCarry2.
+EmuMulNext: L_ SAD+1, TASK, BUS=0, :EmuMulSaveNext; BUS=0 (SAD 0: the 8th pass) picks EmuMulDone.
+EmuMulSaveNext: SAD_ L, :EmuMulBit;
+EmuMulByZeroAc0: AC0_ L, L_ T, TASK, :EmuMulByZeroAc1; AC0 0; AC1 the old AC0.
+EmuMulByZeroAc1: AC1_ L, :EmuMulDone;
 EmuCycleCount: XREG_ L, L_ 0, :EmuCycleStart;      XREG: the count.
 EmuCycleAc1Count: T_ AC1, :EmuCycleAc1Bits;        IR[12-15] 0: AC1[12-15] instead.
 EmuCycleWord: T_ AC0, :EmuCycleCount;

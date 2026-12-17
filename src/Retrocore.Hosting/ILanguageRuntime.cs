@@ -13,6 +13,10 @@ namespace Retrocore.Hosting;
 ///   ROM, on a card or cartridge, or on disk. The interfaces that extend this one, such as
 ///   <see cref="IBasicRuntime"/>, hold what only that language has.
 ///  </para>
+///  <para>
+///   A runtime whose interpreter has registers of its own, as Apple Pascal's p-machine has, is a debug level: the
+///   debugger shows its registers and frames as a thread of their own, beside its host processor's.
+///  </para>
 /// </remarks>
 internal interface ILanguageRuntime
 {
@@ -44,9 +48,10 @@ internal interface ILanguageRuntime
     IReadOnlyList<IAddressSpace> Reads { get; }
 
     /// <summary>
-    ///  Gets whether the language's interpreter is in memory now, as far as the machine reports it, so its addresses
-    ///  are the language's: false while the machine has paged it out or sees it is not loaded. A machine that does not
-    ///  report it counts it in, as the Kaypro does for MBASIC.
+    ///  Gets whether the language's interpreter is in memory, as far as the runtime can tell, so its addresses are
+    ///  the language's: false while the machine sees it is not loaded or has paged it out. A machine that does not
+    ///  report it counts it in, as the Kaypro does for MBASIC, and a runtime that looks for its interpreter, as Apple
+    ///  Pascal's does, knows it only once found, and lets it go only after a while out of memory.
     /// </summary>
     bool Active { get; }
 }

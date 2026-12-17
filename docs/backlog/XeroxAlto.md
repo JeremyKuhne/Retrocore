@@ -440,4 +440,13 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   command: it checks the 110B seal, folds C[15] into A[14], fails a sector of 14B or more (by the carry of A+40000B) at
   the next sector, compares cylinder and drive with KBLK+2 under mask 7772B, seeks with STROBE when they differ, and
   clears WDINHIB (KCOM 44000B) when the sector arrives. Any error restarts the task at DiskSectorTask, which stores -1
-  in KBLK+2 and 0 in KBLK. The KSTAT<- values the task loads are left uninterpreted. The word task follows.
+  in KBLK+2 and 0 in KBLK. The KSTAT<- values the task loads are left uninterpreted..
+- **Phase 2c-2f, the disk word task** (2026-12-17): `AltoIIRom0.mu` documents KWD (`Kwd...` labels) from sections 6.0
+  and 6.1. Each sector starts with the header (2 words, pointer DCB+3), then RECNO's dispatch takes the label (10B
+  words, DCB+4) and the data (400B words, DCB+5), with INCRECNO between them. RWC picks the mode for each record. A
+  start delay counts up to 0 in R32 (177774B reading, 177775B writing; 177757B and 177744B for the header), and INIT
+  ends any wait at KwdNewSector. Words go from R31 plus the count down to R31, high to low, with the checksum seeded at
+  521B in R32. Writing sends the sync word 1 first and the checksum last; reading compares the disk's checksum with its
+  own; check mode takes one word more, the checksum, and a memory word of 0 takes the disk's word instead of being
+  compared. A check mismatch turns transfers off and loads KSTAT<- 6 (check error); a checksum mismatch loads KSTAT<- 0
+  and the command goes on. The Ethernet task follows.

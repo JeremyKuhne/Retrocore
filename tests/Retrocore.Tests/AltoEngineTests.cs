@@ -619,7 +619,7 @@ public class AltoEngineTests
         Dispatch(instruction, AltoFunction2.IrDispatch).Should().Be(expected);
 
     /// <summary>
-    ///  ACSOURCE's dispatch table (section 3.4).
+    ///  ACSOURCE's dispatch table (section 3.4), as the dispatch PROM gives it (<see cref="AltoControlProms"/>).
     /// </summary>
     /// <param name="instruction">The emulated instruction in IR.</param>
     /// <param name="expected">The expected result.</param>
@@ -628,10 +628,10 @@ public class AltoEngineTests
     [DataRow("002000", 1)] // JMP @: the indirect bit.
     [DataRow("040000", 0)] // STA, direct.
     [DataRow("060000", 2)] // CYCLE
-    [DataRow("060400", 5)] // RAM trap
+    [DataRow("060400", 0xE)] // RAM trap: the table's 5, the dispatch PROM's 16B.
     [DataRow("061000", 3)] // The parameterless group.
-    [DataRow("061400", 6)]
-    [DataRow("062000", 7)]
+    [DataRow("061400", 0xE)] // The table's 6.
+    [DataRow("062000", 0xE)] // The table's 7.
     [DataRow("064400", 4)] // JSRII
     [DataRow("065000", 4)] // JSRIS
     [DataRow("067000", 1)] // CONVERT
@@ -731,6 +731,28 @@ public class AltoEngineTests
         Run(alto, 2);
         alto.InstructionBank.Should().Be(expected);
         alto.InstructionAddress.Should().Be(O(address));
+    }
+
+    /// <summary>
+    ///  SWMODE switches only the emulator's bank: the bank switch PROM keeps another RAM-related task in its bank
+    ///  (section 8.4, <see cref="AltoControlProms"/>).
+    /// </summary>
+    [TestMethod]
+    public void SwitchModeLeavesOtherTasksInTheirBank()
+    {
+        const int Task = 4;
+        AltoEngine<AltoTestHost> alto = Engine(
+            (0, I(1, f1: AltoFunction1.Task)),
+            (1, I(1)),
+            (Task, I(0x40, f1: AltoFunction1.SwitchMode)),
+            (0x40, I(0x41)),
+            (0x41, I(0x41)));
+
+        alto.RamRelatedTasks = 1 << Task;
+        alto.Host.WakeupRequests = 1 << Task;
+        Run(alto, 4);
+        alto.InstructionAddress.Should().Be(0x41);
+        alto.InstructionBank.Should().Be(AltoMicrocodeBank.Rom0);
     }
 
     /// <summary>

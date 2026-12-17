@@ -60,6 +60,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
     private readonly uint[]? _rom1;
     private readonly uint[][] _ram;
     private readonly ushort[] _constants;
+    private readonly byte[] _bankSwitch;
     private THost _host;
 
     private readonly ushort[] _r = new ushort[32];
@@ -143,6 +144,7 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         }
 
         _configuration = configuration;
+        _bankSwitch = AltoControlProms.BuildBankSwitch(configuration);
         _rom0 = rom0.ToArray();
         _rom1 = rom1.IsEmpty ? null : rom1.ToArray();
         int ramBanks = configuration == AltoControlStoreConfiguration.ThreeKRam ? 3 : 1;
@@ -714,7 +716,8 @@ public sealed partial class AltoEngine<THost> where THost : IAltoEngineHost
         int nextAddress = fetched.Next | next;
         if (switchMode && fetchTask == task)
         {
-            bank = SwitchBank(bank, nextAddress);
+            bank = AltoControlProms.SwitchBank(
+                _bankSwitch, _configuration, emulator, bank, nextAddress);
         }
 
         _mpc[fetchTask] = nextAddress;

@@ -52,7 +52,8 @@ public static class AltoFunction1
     public const int Constant = 7;
 
     /// <summary>
-    ///  <c>SWMODE</c> (10B, RAM-related tasks): switch the task's microcode bank after the next instruction.
+    ///  <c>SWMODE</c> (10B, RAM-related tasks): switch the task's microcode bank after the next instruction. Only the
+    ///  emulator switches; the bank switch PROM keeps any other task in its bank (section 8.4).
     /// </summary>
     public const int SwitchMode = 8;
 

@@ -84,7 +84,7 @@ the plans repository. None may be committed.
 | ROM0 microcode (`55X.3`, `64X.3`, `65X.3`, `63X.3`, `53X.3`, `60X.3`, `61X.3`, `62X.3`) | 1K × 32 bits | Eight 1K × 4 PROMs, together one microinstruction per address. The 2K control board's PROM table and sheets `2KCONTR.SIL-12` and `-13` give the order (U55 bits 0-3, then U64, U65, U63, U53, U60, U61, U62) and the complemented address; the chips hold the control RAM form's complement (`AltoProms`, phase 2a), so the assembler's PROM output can match: the standard microcode II:3, with the emulator, the display, disk, Ethernet, refresh, cursor and parity tasks and the boot. |
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
-| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783`, presumably the 3K RAM's, is for phase 0 to identify; the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. What `U3` and `U38` do (the emulator's dispatch on IR, and task priority and starting addresses, are the candidates) is for phase 0 to read from the board's schematic sheets. |
+| Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
 | ALU and Ethernet PROMs | | Not in the Bitsavers dump. The ALU PROM's contents follow from section 2.1's table and appendix A (which also say which functions load T), checked by the engine's tests from those tables and by the oracles' behavior; the Ethernet board's come from its schematic. Phase 0 looks for dumps. |
@@ -520,3 +520,18 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   least STY (3.1 names only DTY > STY); each line takes gray word (lines left - 1) AND 3, counting down; and source type
   2 is the November 1975 BitBLT memo's brush, the gray where the source is 1 and the destination where it is 0, rather
   than 3.1's plain AND.
+- **Phase 2c-3a, the control board's logic PROMs** (2026-12-17): `AltoControlProms` builds the 2K control board's
+  dispatch (U3, dumped as `2KCTL.U3` and `C03`), task counter (U38, `2KCTL.U38` and `CTR`) and bank switch (U51: SW1K,
+  SW2K and the 3K board's SW3K) PROMs from sections 3.4's and 8.4's tables, and `AltoControlPromsTests` checks each
+  against the dump bit for bit (committed SHA-256s, and the files when `RETROCORE_ALTO_ROMS` names them). The engine now
+  takes IDISP's and ACSOURCE's dispatch for IR[0] = 0 and SWMODE's next bank from these images. The chips' pins (the
+  3601's and 82S129's A0 on pin 5, outputs from pin 12; the 82S23's A0 on pin 10, B0 on pin 1) settle the layouts the
+  sheets' labels leave open (U51's A labels on `2KCONTR.SIL-3` run in order while its pins don't). What the dumps
+  showed: U3's IR inputs are complemented, and it sends ACSOURCE's S-group IR[3-7] = 1, 3 and 4 to 16B rather than 3.4's
+  5, 6 and 7 (all RAMTRAP; appendix G's bug list, for Alto II version 2, says ACSOURCE "does not work precisely as
+  documented"), so ACSOURCE never reaches ROM0's EmuRamTrap5-7, and the ContrAlto 2 oracle test, which follows the
+  table, takes the PROM's value there. U51's bank codes are 0 ROM0, 1 RAM0, 2 ROM1 or RAM1, 3 RAM2; A2 is NEXT[2]' on
+  the 3K board and grounded on the 2K one; EMACT' gates the switch, so, as 8.4 says, tasks other than the emulator
+  cannot switch banks (the engine let them before). U38 gives, for task count c, c+1 on RDCT and c on NEXT[6-9]: the
+  next count and task c's starting address. The sheet 3 PROM table's positions (CTR in U51, 2KSW in U38) are wrong
+  against the boards' drawings and the dumps. The ALU PROM, from the ALU board's sheets and 2.1's table, is next.

@@ -68,6 +68,31 @@ async function testDamagedVersion(): Promise<void> {
     assert.equal(fs.existsSync(manifest), false);
 }
 
+async function testBbcCassetteProtection(workspace: vscode.WorkspaceFolder, folder: string): Promise<void> {
+    const root = workspace.uri.fsPath;
+    const tape = path.join(folder, "program.uef");
+    fs.writeFileSync(tape, Buffer.concat([Buffer.from("UEF File!\0"), Buffer.from([10, 0, 0x10, 0x01, 2, 0, 0, 0, 0xFF, 0xFF])]));
+    assert.equal(await vscode.debug.startDebugging(workspace, {
+        type: "retrocore", request: "launch", name: "BBC cassette protection", machine: "bbc", model: "bbcb",
+        sdkRoms: path.join(root, "src", "Retrocore.Machines.Acorn", "Roms"), cassette: tape, stopOnEntry: true,
+        speed: "max", sound: "off",
+        debugHost: path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll")
+    }), true);
+    const session = vscode.debug.activeDebugSession;
+    assert.ok(session);
+    try {
+        const cassette = await row("cassette", candidate => candidate.description.includes("program.uef"), "the BBC UEF cassette");
+        const device = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(candidate => candidate.id === "cassette");
+        assert.equal(device?.media?.writeProtected, true);
+        assert.ok(!device?.operations.includes("writeProtect"), "the BBC cassette reports protection but cannot toggle it");
+        assert.match(cassette.description, /write-protected/);
+        assert.match(cassette.tooltip, /Guest write protection \(Locked: the machine cannot write it\)/);
+        assert.doesNotMatch(cassette.contextValue, /\b(locked|unlocked)\b/, "no lock toggle is offered");
+    } finally {
+        await vscode.debug.stopDebugging(session);
+    }
+}
+
 /**
  * The Drives view: a Color Computer's disk drive shows its picture with its lock badge and the image's state, and the
  * image changing on disk or being marked read-only shows in its row as the host's watcher sees it.
@@ -149,7 +174,8 @@ export async function testDrivesView(workspace: vscode.WorkspaceFolder): Promise
 
         const session = vscode.debug.activeDebugSession;
         if (session !== undefined) await vscode.debug.stopDebugging(session);
-        console.log("Isolated VS Code passed: Replace is visible and cancellable; guest write protection and host image read-only state are distinct; image changes, revert and damaged history still work.");
+        await testBbcCassetteProtection(workspace, folder);
+        console.log("Isolated VS Code passed: Replace is visible and cancellable; guest and host protection are distinct, including a BBC UEF cassette without a toggle; image changes, revert and damaged history still work.");
     } finally {
         try { fs.chmodSync(disk, 0o644); } catch { /* Gone. */ }
         fs.rmSync(folder, { recursive: true, force: true });

@@ -1981,7 +1981,8 @@ its state and what it is (its controller, formats and geometry). Its inline
 buttons offer **Insert Media...** for an empty drive, **Replace Media...** for a
 loaded one, and record, eject and write-protect as the device allows. Guest write
 protection is separate from a host image that is read-only; both can be shown at
-once. A disk the machine ejected is named separately from the disk now in its
+once. A BBC UEF cassette reports its protection even when it cannot be toggled
+here. A disk the machine ejected is named separately from the disk now in its
 drive when it is saved, discarded or put back. The PET's
 Datasettes also have Play, Stop and Rewind, and record onto the tape in them. What the
 machine writes to an Apple disk stays in memory until you save it: **Save to Its

@@ -1275,8 +1275,9 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     const message = body.outcome === "undone"
                         ? undoMessage(keptLabel(undo) ?? ejectedLabel ?? (body.label ? path.basename(body.label) : undefined) ?? initial ?? "the disk",
                             undo?.why === "discardedEjected" ? `the ejected disks in ${name}` : name, next)
-                        : body.outcome === "inserted" ? insertedMessage(ejectedLabel ?? initial ?? "the ejected disk", name, next)
+                        : body.outcome === "inserted" ? insertedMessage(ejectedLabel ?? initial ?? "the ejected disk", name, next, typeof current.action === "string" ? current.action : undefined)
                         : discardedMessage(name, outgoing ?? (ejectedId === undefined ? "its image" : "the disk"), ejectedId !== undefined);
+                    if (message === undefined) return true;
                     if (body.undo) offerUndo(on, id, body.undo, message);
                     else vscode.window.setStatusBarMessage(`$(${body.outcome === "discarded" ? "discard" : "check"}) ${message}`, 5000);
                     return true;

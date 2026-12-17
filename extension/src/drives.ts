@@ -227,7 +227,8 @@ export function isReadOnlyImage(device: Device): boolean {
 
 /** Whether the drive exposes guest write protection rather than a host file's read-only state. */
 export function hasGuestWriteProtection(device: Device): boolean {
-    return !isOutput(device) && (device.operations.includes("writeProtect") || device.kind === "floppyDrive" || device.kind === "blockStorage");
+    return !isOutput(device) && (device.operations.includes("writeProtect") || device.kind === "floppyDrive" || device.kind === "blockStorage"
+        || device.kind === "tapeDrive" && (device.media?.format.toUpperCase() === "UEF" || device.formats.some(format => format.toUpperCase() === "UEF")));
 }
 
 /**
@@ -545,8 +546,8 @@ export function undoMessage(restored: string, destination: string, outgoing?: st
 }
 
 /** Names an ejected medium put back, and a changed outgoing medium when the host gives it. */
-export function insertedMessage(file: string, drive: string, outgoing?: string): string {
-    return `Put ${file} back in ${drive}.${outgoing === undefined ? "" : ` ${outgoing} was discarded; Undo puts it back.`}`;
+export function insertedMessage(file: string, drive: string, outgoing?: string, action?: string): string | undefined {
+    return action === "insertAgain" ? `Put ${file} back in ${drive}.${outgoing === undefined ? "" : ` ${outgoing} was discarded; Undo puts it back.`}` : undefined;
 }
 
 /** Says a session ended with disks not saved, which this version cannot keep past it. */

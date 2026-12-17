@@ -99,6 +99,27 @@ test("guest write protection and host image read-only state are independent and 
     assert.equal(hasGuestWriteProtection({ ...locked, kind: "tapeDrive", operations: ["writeProtect"] }), true);
 });
 
+test("BBC UEF shows its reported cassette protection without offering a toggle the drive lacks", () => {
+    const bbc = (writeProtected: boolean): Device => ({
+        id: "cassette", kind: "tapeDrive", name: "Cassette", description: "Cassette recorder", controller: "Serial ULA",
+        formats: ["uef"], saveFormats: ["uef"], operations: ["insert", "eject", "record", "save", "keys"],
+        tracks: 0, sides: 0, activity: "idle",
+        media: { label: "program.uef", format: "UEF", writeProtected, changed: false,
+            source: { kind: "image", path: "program.uef", saves: true } }
+    });
+    const locked = bbc(true);
+    assert.equal(hasGuestWriteProtection(locked), true);
+    assert.equal(summary(locked), "program.uef · write-protected");
+    assert.ok(tooltipLines(locked).some(line => line === "Guest write protection (Locked: the machine cannot write it)"));
+    assert.ok(!contextWords(locked, true).some(word => word === "locked" || word === "unlocked"), "there is no toggle to offer");
+    const unlocked = bbc(false);
+    assert.equal(hasGuestWriteProtection(unlocked), true);
+    assert.equal(summary(unlocked), "program.uef");
+    assert.ok(tooltipLines(unlocked).some(line => line === "Guest write protection (Unlocked: the machine can write it)"));
+    assert.ok(!contextWords(unlocked, true).some(word => word === "locked" || word === "unlocked"));
+    assert.equal(iconName(locked), "tape-idle", "a tape still has no lock badge");
+});
+
 test("a changed disk says when the recovery journal kept it, and warns when the journal is behind", () => {
     const now = new Date(2026, 10, 14, 11, 0);
     const kept = new Date(2026, 10, 14, 10, 52).toISOString();
@@ -306,8 +327,16 @@ test("ejected feedback names the retained disk, not its mounted replacement, and
     assert.equal(undoMessage("old.woz", "the ejected disks in Drive 1"), "Restored old.woz to the ejected disks in Drive 1.");
     assert.equal(undoMessage("old.woz", "Drive 1", "replacement.woz"),
         "Restored old.woz to Drive 1. replacement.woz was discarded; Undo puts it back.");
-    assert.equal(insertedMessage("old.woz", "Drive 1", "replacement.woz"),
+    assert.equal(insertedMessage("old.woz", "Drive 1", "replacement.woz", "insertAgain"),
         "Put old.woz back in Drive 1. replacement.woz was discarded; Undo puts it back.");
+});
+
+test("only Insert Again says the old medium was put back; New Blank Image omits that toast", () => {
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "createBlank"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1", "outgoing.woz", "createBlank"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "insert"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1"), undefined, "an unspecified action is not Insert Again");
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "insertAgain"), "Put old.woz back in Drive 1.");
 });
 
 test("the questions a save asks say what is off and offer the way out the plan draws", () => {

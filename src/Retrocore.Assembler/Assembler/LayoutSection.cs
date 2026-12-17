@@ -91,6 +91,11 @@ internal struct LayoutSection
     internal bool Logical { get; set; }
 
     /// <summary>
+    ///  Gets or sets the section's pending padding allowance when another section is selected in this pass.
+    /// </summary>
+    internal bool PaddingMayShrink { get; set; }
+
+    /// <summary>
     ///  Gets or sets the saved section-relative offset.
     /// </summary>
     internal int Offset { get; set; }

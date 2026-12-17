@@ -35,6 +35,11 @@ internal struct LayoutContext
     internal bool BoundsMayMove { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether an earlier padding gap in this section may collapse when a width settles.
+    /// </summary>
+    internal bool PaddingMayShrink { get; set; }
+
+    /// <summary>
     ///  Gets or sets the largest program bank available to the source, or zero for a linear image.
     /// </summary>
     internal int MaximumBankSize { get; set; }

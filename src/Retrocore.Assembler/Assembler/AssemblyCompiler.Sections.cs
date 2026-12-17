@@ -142,11 +142,23 @@ internal static partial class AssemblyCompiler
         InstructionSet codes,
         List<InstructionSet>? cpuSettings,
         int addressSpace,
+        bool banked,
         List<AssemblyError> errors)
     {
+        List<AssemblyAddressRange>? dummyRanges = null;
+        bool dummyOverlap = false;
         foreach (LayoutStatement statement in statements.AsSpan(0, count))
         {
-            if (statement.Size == 0) { continue; }
+            if (statement.Size == 0)
+            {
+                if (statement.Kind is LayoutOperation.DummyStart or LayoutOperation.DummyEnd or LayoutOperation.LogicalOrigin)
+                {
+                    dummyRanges?.Clear();
+                    dummyOverlap = false;
+                }
+
+                continue;
+            }
 
             // As in Layout, an instruction is bounded by its own CPU, and anything else by the widest in the source.
             InstructionSet own = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
@@ -166,6 +178,32 @@ internal static partial class AssemblyCompiler
             {
                 errors.Add(new(statement.Line, "Statement exceeds the current section."));
             }
+            else if (banked && statement.IsDummy && !dummyOverlap)
+            {
+                (AssemblyAddressRange first, AssemblyAddressRange second) = run.Split(bankSize);
+                List<AssemblyAddressRange> ranges = dummyRanges ??= [];
+                if (!TryAddDummyRange(ranges, first) || (second.Length != 0 && !TryAddDummyRange(ranges, second)))
+                {
+                    errors.Add(new(statement.Line, "Storage map overlaps itself after a program-bank wrap."));
+                    dummyOverlap = true;
+                }
+            }
+        }
+
+        static bool TryAddDummyRange(List<AssemblyAddressRange> ranges, AssemblyAddressRange range)
+        {
+            if (ranges.Any(range.Overlaps)) { return false; }
+            if (ranges.Count != 0 && ranges[^1].End == range.Address)
+            {
+                AssemblyAddressRange last = ranges[^1];
+                ranges[^1] = last with { Length = last.Length + range.Length };
+            }
+            else
+            {
+                ranges.Add(range);
+            }
+
+            return true;
         }
     }
 
@@ -296,6 +334,7 @@ internal static partial class AssemblyCompiler
             section.Address = section.RunOrigin;
             section.RunAddress = section.RunOrigin;
             section.Logical = false;
+            section.PaddingMayShrink = false;
             section.Offset = 0;
             section.UsedSize = 0;
             sections[index] = section;
@@ -377,6 +416,7 @@ internal static partial class AssemblyCompiler
         section.Address = context.Address;
         section.RunAddress = context.RunAddress;
         section.Logical = context.Logical;
+        section.PaddingMayShrink = context.PaddingMayShrink;
         section.Offset = context.Offset;
         section.UsedSize = Math.Max(section.UsedSize, context.Offset);
         sections[index] = section;
@@ -447,6 +487,7 @@ internal static partial class AssemblyCompiler
         context.Offset = selected.Offset;
         context.Capacity = selected.Capacity;
         context.BoundsMayMove = selected.Definition is { Origin: null };
+        context.PaddingMayShrink = selected.PaddingMayShrink;
         context.ShrinkBudget = selected.ShrinkBudget;
         context.NoOutput = selected.NoOutput;
         context.RunAddress = selected.RunAddress;

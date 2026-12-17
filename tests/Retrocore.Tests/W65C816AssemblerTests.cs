@@ -294,6 +294,37 @@ public sealed class W65C816AssemblerTests
     }
 
     /// <summary>
+    ///  Padding that fits by itself can still displace later data until a forward operand shrinks.
+    /// </summary>
+    /// <param name="padding">The directive to pad to the last byte of the bank.</param>
+    [TestMethod]
+    [DataRow(".org $12FFFF")]
+    [DataRow(".res $12FFFF-*")]
+    public void LayoutChecksTheStatementsAfterProvisionalPadding(string padding)
+    {
+        string source = $"""
+            .section Code, $12FFFC, $10003, 0, 1
+                lda SMALL
+                {padding}
+            Last: nop
+            First: .byte $11,$22
+            SMALL = $34
+            """;
+
+        AssemblyResult forced = AssembleLayout(source.Replace("lda SMALL", "lda z:SMALL"), origin: 0x8000, size: 1);
+        forced.Diagnostics.Should().BeEmpty();
+        AssemblyResult relaxed = AssembleLayout(source, origin: 0x8000, size: 1);
+        relaxed.Diagnostics.Should().BeEmpty();
+        relaxed.Sections.Single(section => section.Name == "Code").Bytes.ToArray()
+            .Should().Equal(0xA5, 0x34, 0, 0xEA, 0x11, 0x22);
+
+        relaxed.Symbols["Last"].Should().Be(0x12FFFF);
+        relaxed.Symbols["First"].Should().Be(0x120000);
+        LoadBytes(relaxed).Should().Equal(LoadBytes(forced));
+        LoadBytes(relaxed)[^2..].Should().Equal((0x120000, (byte)0x11), (0x120001, (byte)0x22));
+    }
+
+    /// <summary>
     ///  Deferring a possible provisional wrap cannot turn permanently oversized padding into a zero-sized gap.
     /// </summary>
     /// <param name="padding">The oversized padding directive.</param>
@@ -373,7 +404,26 @@ public sealed class W65C816AssemblerTests
         ranges.Should().Equal((0xFFFFFF, 1), (0xFF0000, 0xFFFF));
 
         result = AssembleLayout(".res $10001", origin: 0x128000, size: 0x10001);
-        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("program bank");
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("exceeds the current section");
+
+        result = AssembleLayout("nop", origin: 0x128000, size: 0x10001);
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("overlaps itself");
+    }
+
+    /// <summary>
+    ///  An explicit linear origin can place bytes in another bank without wrapping the output.
+    /// </summary>
+    [TestMethod]
+    public void LayoutAllowsLinearImagesLargerThanOneProgramBank()
+    {
+        AssemblyOptions options = new(W65C816Isa.Name, 0x120000, 0x10001);
+        AssemblyResult result = s_assembler.Assemble(new AssemblySource(".org $130000\nPlaced: nop"), options);
+        result.Diagnostics.Should().BeEmpty();
+        AssemblySection section = result.Sections.Should().ContainSingle().Which;
+        section.LoadRanges.Should().Equal(new AssemblyAddressRange(0x120000, 0, 0x10001));
+        section.Bytes.Span[..0x10000].IndexOfAnyExcept((byte)0).Should().Be(-1);
+        section.Bytes.Span[^1].Should().Be(0xEA);
+        result.Symbols["Placed"].Should().Be(0x130000);
     }
 
     /// <summary>
@@ -474,6 +524,35 @@ public sealed class W65C816AssemblerTests
 
         AssertBytes(result, [0xEA, 2, 2]);
         LoadBytes(result).Should().Equal((0x12FFFF, (byte)0xEA), (0x120000, (byte)2), (0x120001, (byte)2));
+    }
+
+    /// <summary>
+    ///  A storage map cannot allocate a byte twice, but independent maps can cover the same bank.
+    /// </summary>
+    /// <param name="separate">Whether to start a second storage map before the final allocation.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LayoutChecksDummyRangesWithinEachStorageMap(bool separate)
+    {
+        string boundary = separate ? ".dend\n.dum $12FFFF" : "";
+        AssemblyResult result = AssembleLayout($"""
+            .dum $12FFFF
+            First: .res $10000
+            {boundary}
+            Next: .res 1
+            .dend
+            .faraddr First, Next
+            """, origin: 0x128000, size: 6);
+
+        if (separate)
+        {
+            AssertBytes(result, [0xFF, 0xFF, 0x12, 0xFF, 0xFF, 0x12]);
+        }
+        else
+        {
+            result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("overlaps itself");
+        }
     }
 
     /// <summary>

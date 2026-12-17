@@ -305,11 +305,6 @@ internal static partial class AssemblyCompiler
         int addressSpace = InstructionEncoding.AddressSpace(widest);
         int imageBankSize = AssemblyAddressRange.BankSize(widest);
         int maximumBankSize = symbols.BankPcWidth is int bits ? 1 << bits : 0;
-        if (imageBankSize != 0 && options.ImageSize > imageBankSize)
-        {
-            throw new AssemblyError(line: 0, $"The image must fit inside one {widest.Name} program bank.");
-        }
-
         if (options.Origin >= addressSpace
             || options.ImageSize > addressSpace
             || (maximumBankSize == 0 && options.Origin > addressSpace - options.ImageSize))
@@ -483,7 +478,7 @@ internal static partial class AssemblyCompiler
         if (errors.Count != 0) { return null; }
         if (needsBoundsCheck || maximumBankSize != 0)
         {
-            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, addressSpace, errors);
+            CheckStatementBounds(statements, statementCount, sections, codes, cpuSettings, addressSpace, maximumBankSize != 0, errors);
         }
 
         if (errors.Count != 0) { return null; }
@@ -695,6 +690,7 @@ internal static partial class AssemblyCompiler
         int address = context.Address;
         int offset = context.Offset;
         int bankSize = AssemblyAddressRange.BankSize(codes, statement.Kind);
+        bool boundsMayMove = context.BoundsMayMove || (context.DummyLine < 0 && context.PaddingMayShrink);
         bool changed = false;
         if (statement.Kind is LayoutOperation.LogicalOrigin or LayoutOperation.DummyStart or LayoutOperation.DummyEnd)
         {
@@ -797,7 +793,7 @@ internal static partial class AssemblyCompiler
                 if (target < address)
                 {
                     // Before instructions shrink to their final widths the counter can be ahead of where it ends up.
-                    if (address - target > context.ShrinkBudget && !context.BoundsMayMove)
+                    if (address - target > context.ShrinkBudget && !boundsMayMove)
                     {
                         throw new AssemblyError(statement.Line, ".org cannot overlap or move backwards.");
                     }
@@ -841,7 +837,7 @@ internal static partial class AssemblyCompiler
                     : context.Capacity - (long)offset;
 
                 const string ReserveBounds = ".res exceeds the current section.";
-                bool reserveMoves = context.DummyLine < 0 && context.BoundsMayMove;
+                bool reserveMoves = context.DummyLine < 0 && boundsMayMove;
                 bool provisionalWrap = count > remaining && CanShrinkPastWrap(count, remaining, in context);
                 bool exceedsCapacity = !provisionalWrap && count > remaining + context.ShrinkBudget;
                 if ((count < -(long)context.ShrinkBudget && !reserveMoves)
@@ -930,17 +926,19 @@ internal static partial class AssemblyCompiler
             throw new AssemblyError(statement.Line, "Statement exceeds the current section.");
         }
 
+        bool wrapPadding = statement.Kind is LayoutOperation.Origin or LayoutOperation.Reserve
+            && CanShrinkPastWrap(length, available, in context);
+
         if (length > available)
         {
             const string BoundsError = "Statement exceeds the current section.";
-            if (statement.Kind is LayoutOperation.Origin or LayoutOperation.Reserve
-                && CanShrinkPastWrap(length, available, in context))
+            if (wrapPadding)
             {
                 (context.Clamped ??= []).Add((statement.Line, BoundsError));
                 length = 0;
             }
             else if (length > available + (long)context.ShrinkBudget
-                && !(context.DummyLine < 0 && context.BoundsMayMove && length <= context.AddressSpace - offset))
+                && !(context.DummyLine < 0 && boundsMayMove && length <= context.AddressSpace - offset))
             {
                 throw new AssemblyError(statement.Line, BoundsError);
             }
@@ -965,6 +963,7 @@ internal static partial class AssemblyCompiler
         context.Address = AssemblyAddressRange.Advance(address, length, bankSize);
         if (context.DummyLine < 0)
         {
+            context.PaddingMayShrink |= wrapPadding && length != 0;
             context.RunAddress = context.Logical
                 ? AssemblyAddressRange.Advance(context.RunAddress, length, bankSize)
                 : context.Address;

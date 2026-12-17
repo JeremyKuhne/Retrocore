@@ -409,10 +409,12 @@ the run cursor. The byte order in the section does not change, and debug spans d
 
 Automatic section placement follows the preceding physical load cursor, even when it lands exactly at the
 start of the same bank after a wrap. Overlap is an error; use explicit placement to start in another bank.
-In mixed-CPU sources, a linear CPU can allow more image capacity without changing banked placement. Actual
-ranges and address-based padding are checked after layout settles. Linker `MEMORY` regions remain linear:
-a segment whose load ranges wrap is rejected, and linker `run=` is not supported. The public assembler and
-raw-file output reject nonlinear loads until callers can opt into a load map; this does not register a new CPU.
+A linear `.org` gap can make an image larger than one bank; sequential allocation, including unused tail
+padding, cannot reuse load addresses. Sequential allocations within a `.dum` storage map cannot reuse
+addresses after a wrap either. Actual ranges and address-based padding are checked after layout settles.
+Linker `MEMORY` regions remain linear: a segment whose load ranges wrap is rejected, and linker `run=`
+is not supported. The public assembler and raw-file output reject nonlinear loads until callers can opt
+into a load map; this does not register a new CPU.
 
 A label on an `.org` or `.align` line names the address before the padding; put it on the next line to name the
 address after.

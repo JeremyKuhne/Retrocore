@@ -52,6 +52,11 @@ internal sealed class MainWindow : Window
     private readonly LayoutTransformControl _activityZoom = new();
     private readonly LayoutTransformControl _statusZoom = new();
     private readonly LayoutTransformControl _overlayZoom = new();
+    private readonly LayoutTransformControl _offZoom = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     // The quick pick and dialogs go over everything; notifications stack at the bottom right.
     private readonly Panel _overlay = new();
@@ -62,8 +67,10 @@ internal sealed class MainWindow : Window
         Margin = new Thickness(0, 0, 12, 12),
     };
 
+    private readonly Control _libraryView;
     private readonly Control _machineView;
     private readonly Control _settingsView;
+    private readonly ActivityButton _libraryButton;
     private readonly ActivityButton _machineButton;
     private readonly ActivityButton _settingsButton;
     private readonly GridSplitter _splitter = new()
@@ -74,8 +81,6 @@ internal sealed class MainWindow : Window
 
     private readonly StackPanel _off = new()
     {
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
         Spacing = 12,
     };
 
@@ -84,6 +89,7 @@ internal sealed class MainWindow : Window
         FontSize = 13,
         HorizontalAlignment = HorizontalAlignment.Center,
         TextAlignment = TextAlignment.Center,
+        TextWrapping = TextWrapping.Wrap,
     }.Themed(TextBlock.ForegroundProperty, Palette.Text);
 
     private readonly TextBlock _status = new TextBlock
@@ -108,7 +114,7 @@ internal sealed class MainWindow : Window
 
     // Auto, to fit the pane's contents, until the splitter is dragged; a double-click on it fits them again.
     private GridLength _paneWidth = GridLength.Auto;
-    private bool _settingsShown;
+    private PaneView _view;
     private string? _keysFor;
     private FlatButton? _ctrlKey;
     private readonly FlatButton?[] _appleKeys = new FlatButton?[2];
@@ -118,7 +124,11 @@ internal sealed class MainWindow : Window
     /// </summary>
     /// <param name="session">The machine.</param>
     /// <param name="settings">The theme and zoom.</param>
-    internal MainWindow(MachineSession session, DesktopSettings settings)
+    /// <param name="first">
+    ///  The view the side pane opens with; the Machine Library falls back to the machine's view when the app keeps no
+    ///  machines, as a smoke run or a tour does.
+    /// </param>
+    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine)
     {
         _session = session;
         _settings = settings;
@@ -128,9 +138,11 @@ internal sealed class MainWindow : Window
         this.Themed(BackgroundProperty, Palette.Editor);
 
         _machinePane = new MachinePane(this, session, settings);
-        _machineView = SideView("Retrocore", _machinePane);
+        _libraryView = SideView("Machine Library", _machinePane.Library);
+        _machineView = SideView("Machine", _machinePane);
         _settingsView = SideView("Settings", SettingsView());
-        _paneZoom.Child = _machineView;
+        _view = first == PaneView.Library && !session.KeepsMachines ? PaneView.Machine : first;
+        _paneZoom.Child = ViewOf(_view);
         _paneBackdrop.Opacity = settings.PaneOpacity / 100.0;
         _paneBackdrop.Themed(Border.BackgroundProperty, Palette.SideBar);
         _pane.Child = new Panel { Children = { _paneBackdrop, _paneZoom } };
@@ -149,16 +161,23 @@ internal sealed class MainWindow : Window
         // The screen fills the body, and the pane and its splitter open over it, so opening, closing or resizing the
         // pane never moves or resizes the picture. An off machine shows how to start it, over its dimmed picture.
         Grid.SetColumnSpan(_screen, 3);
-        Grid.SetColumnSpan(_off, 3);
+        Grid.SetColumnSpan(_offZoom, 3);
         Grid.SetColumn(_pane, 0);
         Grid.SetColumn(_splitter, 1);
-        _body.Children.AddRange([_screen, _off, _pane, _splitter]);
+        _offZoom.Child = _off;
+        _body.Children.AddRange([_screen, _offZoom, _pane, _splitter]);
         BuildOff();
 
-        _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Retrocore");
+        _libraryButton = new ActivityButton(Codicon.Create("library", Palette.ActivityInactive, 24), "Machine Library")
+        {
+            IsVisible = session.KeepsMachines
+        };
+
+        _machineButton = new ActivityButton(MachineIcon.Activity(Palette.ActivityInactive), "Machine");
         _settingsButton = new ActivityButton(Codicon.Create("settings-gear", Palette.ActivityInactive, 24), "Settings");
-        _machineButton.Click += (_, _) => ShowView(settings: false);
-        _settingsButton.Click += (_, _) => ShowView(settings: true);
+        _libraryButton.Click += (_, _) => ShowView(PaneView.Library);
+        _machineButton.Click += (_, _) => ShowView(PaneView.Machine);
+        _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
 
@@ -221,6 +240,11 @@ internal sealed class MainWindow : Window
     internal ScreenView Screen => _screen;
 
     /// <summary>
+    ///  Gets the machine's off-screen controls, for the tour's layout checks.
+    /// </summary>
+    internal Panel OffControls => _off;
+
+    /// <summary>
     ///  Gets the machine's side pane.
     /// </summary>
     internal MachinePane Pane => _machinePane;
@@ -229,21 +253,31 @@ internal sealed class MainWindow : Window
     ///  Shows a view in the side pane, or collapses the pane when that view is already shown, as clicking an activity
     ///  bar icon in VS Code does.
     /// </summary>
-    /// <param name="settings">True for the settings, false for the machine.</param>
-    internal void ShowView(bool settings)
+    /// <param name="view">The view.</param>
+    internal void ShowView(PaneView view)
     {
-        if (_pane.IsVisible && _settingsShown == settings)
+        if (_pane.IsVisible && _view == view)
         {
             SetPaneOpen(open: false);
         }
         else
         {
-            _settingsShown = settings;
-            _paneZoom.Child = settings ? _settingsView : _machineView;
+            if (view == PaneView.Library) { _machinePane.RefreshMachines(); }
+            _view = view;
+            _paneZoom.Child = ViewOf(view);
             SetPaneOpen(open: true);
         }
 
         UpdateActivity();
+    }
+
+    /// <summary>
+    ///  Shows a view in the side pane, opening the pane if it is closed and leaving it open if the view is shown.
+    /// </summary>
+    /// <param name="view">The view.</param>
+    internal void Reveal(PaneView view)
+    {
+        if (!_pane.IsVisible || _view != view) { ShowView(view); }
     }
 
     /// <summary>
@@ -288,10 +322,7 @@ internal sealed class MainWindow : Window
     /// <summary>
     ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
     /// </summary>
-    internal void ShowDrives()
-    {
-        if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
-    }
+    internal void ShowDrives() => Reveal(PaneView.Machine);
 
     /// <summary>
     ///  Offers the disks and tapes kept by the machine's last session, which did not end cleanly, as the app starts.
@@ -352,9 +383,24 @@ internal sealed class MainWindow : Window
 
     private void UpdateActivity()
     {
-        _machineButton.Active = _pane.IsVisible && !_settingsShown;
-        _settingsButton.Active = _pane.IsVisible && _settingsShown;
+        _libraryButton.Active = _pane.IsVisible && _view == PaneView.Library;
+        _machineButton.Active = _pane.IsVisible && _view == PaneView.Machine;
+        _settingsButton.Active = _pane.IsVisible && _view == PaneView.Settings;
     }
+
+    private Control ViewOf(PaneView view) => view switch
+    {
+        PaneView.Library => _libraryView,
+        PaneView.Settings => _settingsView,
+        _ => _machineView,
+    };
+
+    private ActivityButton ButtonOf(PaneView view) => view switch
+    {
+        PaneView.Library => _libraryButton,
+        PaneView.Settings => _settingsButton,
+        _ => _machineButton,
+    };
 
     // The space the sharp picture is sized for: the window less the chrome at 100%, so zooming the chrome leaves
     // its whole-pixel size unchanged. Fit mode instead uses the actual viewport after layout.
@@ -387,6 +433,7 @@ internal sealed class MainWindow : Window
         _activityZoom.LayoutTransform = transform;
         _statusZoom.LayoutTransform = transform;
         _overlayZoom.LayoutTransform = transform;
+        _offZoom.LayoutTransform = transform;
         string percent = $"{scale * 100:0}%";
         _zoomSetting.Text = percent;
         _zoomStatusText.Text = "Zoom " + percent;
@@ -435,12 +482,12 @@ internal sealed class MainWindow : Window
     // none.
     private void FocusPane()
     {
-        if (!_pane.IsVisible) { ShowView(_settingsShown); }
+        if (!_pane.IsVisible) { ShowView(_view); }
         InputElement? first = _paneZoom.GetVisualDescendants()
             .OfType<InputElement>()
             .FirstOrDefault(element => element.Focusable && element.IsEffectivelyVisible && element.IsEffectivelyEnabled);
 
-        (first ?? (_settingsShown ? _settingsButton : _machineButton)).Focus(NavigationMethod.Tab);
+        (first ?? ButtonOf(_view)).Focus(NavigationMethod.Tab);
     }
 
     private void OnZoomWheel(object? sender, PointerWheelEventArgs e)
@@ -453,9 +500,10 @@ internal sealed class MainWindow : Window
     private Border ActivityBar()
     {
         DockPanel bar = new() { Width = 48 };
+        DockPanel.SetDock(_libraryButton, Dock.Top);
         DockPanel.SetDock(_machineButton, Dock.Top);
         DockPanel.SetDock(_settingsButton, Dock.Bottom);
-        bar.Children.AddRange([_machineButton, _settingsButton, new Panel()]);
+        bar.Children.AddRange([_libraryButton, _machineButton, _settingsButton, new Panel()]);
         _activityZoom.Child = bar;
         _activityZoom.VerticalAlignment = VerticalAlignment.Stretch;
         return new Border { Child = _activityZoom, BorderThickness = new Thickness(0, 0, 1, 0) }
@@ -614,8 +662,8 @@ internal sealed class MainWindow : Window
     // ended with Restart and Start Machine.
     private void BuildOff()
     {
-        FlatButton start = FlatButton.Text("Start This Machine", primary: true);
-        FlatButton other = FlatButton.Text("Switch Machine…", primary: false);
+        FlatButton start = FlatButton.Text("Start This Machine", primary: true, wrap: true);
+        FlatButton other = FlatButton.Text("Switch Machine…", primary: false, wrap: true);
         start.Focusable = other.Focusable = true;
         start.Click += (_, _) =>
         {
@@ -632,16 +680,17 @@ internal sealed class MainWindow : Window
 
         other.Click += (_, _) =>
         {
-            if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
+            Reveal(PaneView.Machine);
             _machinePane.MachineTree.Click("switch");
         };
 
         _off.Children.Add(_offText);
-        _off.Children.Add(new StackPanel
+        _off.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Spacing = 8,
+            ItemsAlignment = WrapPanelItemsAlignment.Center,
+            ItemSpacing = 8,
+            LineSpacing = 8,
             Children = { start, other },
         });
     }
@@ -902,7 +951,7 @@ internal sealed class MainWindow : Window
 
         _machinePane.Refresh();
         bool running = host.Running;
-        _off.IsVisible = !running;
+        _offZoom.IsVisible = !running;
         _keys.IsVisible = running;
         _offText.Text = $"{host.Name} is off.\nCards and media changed now are there when it starts.";
 

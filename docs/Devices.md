@@ -788,15 +788,18 @@ file, as Windows reads a machine file's extension from its last dot; one that is
 `library.retrocore`, is said and not opened), else the one it showed last, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **Switch Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
-with **Show It** and **Discard**. Off, a setting is written into the file's options and the cards and media into its
-state, as the extension's off machine writes them. Its pane's **Machines** section lists what the Machines view lists
-but the workspace's files: **Starred**, each data folder's `Machines` and **Recent**, each with its star; clicking one
-shows it, and its menu has **Show This Machine** and, for a quick start, **Save as Machine...**, which moves it into the
-default data folder under the name given (`keep`); the one shown is moved only while off. A machine left for another,
-running or not, is kept in its file as it is first. Save As and a tape's Record start in a machine file's `Disks` or
-`Tapes` folder, other than a quick start's, as the extension's do. The section's title bar has **Open Machine File...**
-and **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as Machine... too. The
-machine's row has the star, as the Machine view's does.
+with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the **Machine Library** view with the
+last machine set up, off; a file or `--machine` opens the Machine view with it off; `--start` starts it. Off, a setting
+is written into the file's options and the cards and media into its state, as the extension's off machine writes
+them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
+starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
+with its star; clicking one shows it and switches to the Machine view, and its menu has **Show This Machine** and, for
+a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
+one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
+here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.
+Save As and a tape's Record start in a machine file's `Disks` or `Tapes` folder, other than a quick start's, as the
+extension's do. Saved has **Refresh**, and the Machine section's **...** menu has Open Machine File... and Save as
+Machine... too. The machine's row has the star, as the Machine view's does.
 
 VS Code opens Run and Debug as a session starts and when it breaks (its `debug.openDebug` setting). When that
 takes the sidebar from the Retrocore views within a moment of a Retrocore session starting or stopping, the

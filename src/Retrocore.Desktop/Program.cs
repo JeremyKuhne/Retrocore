@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--smoke-seconds n]</c>.
+///  Starts Retrocore Desktop: <c>retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n]</c>.
 /// </summary>
 internal static class Program
 {
@@ -19,9 +19,11 @@ internal static class Program
     /// </summary>
     /// <param name="args">
     ///  A machine file to open, as the file association gives it; <c>--machine</c>, a launch configuration as JSON,
-    ///  started as a new quick start when no file is given or the file cannot be shown; and <c>--smoke-seconds</c>, to
-    ///  run for that long, report and exit. Without either, the machine shown last is shown, or a new quick start of the
-    ///  Apple IIe.
+    ///  set up as a new quick start when no file is given or the file cannot be shown; <c>--start</c>, to start the
+    ///  machine as the app opens; and <c>--smoke-seconds</c>, to run for that long, report and exit. A file or
+    ///  <c>--machine</c> opens the machine's view; without either, the Machine Library opens, with the machine shown last
+    ///  set up behind it, or a new quick start of the Apple IIe. Either way the machine waits, off, for Start, unless
+    ///  <c>--start</c> is given.
     /// </param>
     /// <returns>The application exit code, or 1 for bad arguments or a failed tour check.</returns>
     [STAThread]
@@ -29,6 +31,7 @@ internal static class Program
     {
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
+        bool start = false;
         string? open = null;
         double? smokeSeconds = null;
         string? tour = null;
@@ -48,6 +51,9 @@ internal static class Program
                     configuration = machine;
                     named = true;
                     index++;
+                    break;
+                case "--start":
+                    start = true;
                     break;
                 case "--smoke-seconds" when value is not null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && double.IsFinite(seconds) && seconds > 0:
                     smokeSeconds = seconds;
@@ -89,7 +95,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--tour folder [--tour-disk image]]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file] [--machine json] [--start] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--tour folder [--tour-disk image]]");
                     return 1;
             }
         }
@@ -130,7 +136,16 @@ internal static class Program
             : new(settings, DesktopMachines.Load(RetrocorePlaces.Current), open, named ? configuration : null);
 
         if (speed is { } times) { session.Host.Speed = times; }
-        AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(session, settings, smokeSeconds, tour is null ? null : (tour, tourDisk))).UsePlatformDetect();
+
+        // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
+        PaneView first = open is null && !named ? PaneView.Library : PaneView.Machine;
+        AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
+            session,
+            settings,
+            smokeSeconds,
+            tour is null ? null : (tour, tourDisk),
+            start || trial,
+            first)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.

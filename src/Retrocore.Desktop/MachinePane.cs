@@ -18,7 +18,8 @@ namespace Retrocore.Desktop;
 ///  The machine's side pane, as the extension's Retrocore views are: the Machine section with the machine, its
 ///  settings and its hardware slot by slot; the Drives section with each controller's drives and their media; and
 ///  Display and Sound with the display panel's options. Each action is the extension's, from Switch Machine and Add
-///  Card to Insert Media and Save Disk As.
+///  Card to Insert Media and Save Disk As. It also builds the Machine Library (<see cref="Library"/>), the view of its
+///  own the window shows beside it.
 /// </summary>
 internal sealed partial class MachinePane : ScrollViewer
 {
@@ -60,13 +61,16 @@ internal sealed partial class MachinePane : ScrollViewer
         _settings = settings;
         _machine = new ViewSection("Machine", _machineTree, first: true);
         _drives = new ViewSection("Drives", _driveTree);
-        _machines = new ViewSection("Machines", _machineList) { IsVisible = session.KeepsMachines };
+        _recent = new ViewSection("Recent", _recentTree, first: true);
+        _starredSection = new ViewSection("Starred", _starredTree);
+        _saved = new ViewSection("Saved", _savedTree);
+        Library = LibraryView();
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         Content = new StackPanel
         {
             Children =
             {
-                _machine, _drives, new ViewSection("Display and Sound", _display), _machines
+                _machine, _drives, new ViewSection("Display and Sound", _display)
             }
         };
 
@@ -208,12 +212,14 @@ internal sealed partial class MachinePane : ScrollViewer
         }
 
         string name = _session.Name;
+        bool unsaved = ShownIsUnsaved();
         string tooltip = (model is null ? "" : $"**{Tip.Escape(model.Name)}**: {Tip.Escape(model.Value)}\n\n{Tip.Escape(model.Description)}\n\n")
             + (!running
                 ? $"*{Tip.Escape(name)}*, off. Cards and media changed now are there when it starts."
                 : host.Stopped is { } why
                     ? $"Started as *{Tip.Escape(name)}*, stopped: {Tip.Escape(why)} Press Reset to go on."
-                    : $"Started as *{Tip.Escape(name)}*, running.");
+                    : $"Started as *{Tip.Escape(name)}*, running.")
+            + (unsaved ? $"\n\n{UnsavedTip}" : "");
 
         List<TreeNode> roots =
         [
@@ -224,11 +230,12 @@ internal sealed partial class MachinePane : ScrollViewer
                 Description = string.Join(" · ", new[] { model?.Value, status }.Where(part => part is not null)),
                 IconControl = () => MachineIcon.Create(machine, lit: running && host.Stopped is null),
                 Tooltip = tooltip,
+                Unsaved = unsaved,
                 State = TreeState.Expanded,
                 Children = children,
                 Inline = [.. ShownStar(), .. running
                     ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
-                    : (TreeAction[])[new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
+                    : (TreeAction[])[.. ShownSave(), new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))]],
             },
         ];
 
@@ -880,7 +887,11 @@ internal sealed partial class MachinePane : ScrollViewer
         // A machine put back whose last run did not end cleanly is offered; one left in place was offered already.
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.ShowSetAside(id), keeping: true);
-        if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+        if (!ReferenceEquals(_session.Host, before))
+        {
+            _window.Reveal(PaneView.Machine);
+            if (_session.Crashed is not null) { OfferRecovery(); }
+        }
     }
 
     // Discard asks once, as nothing can put them back, and lets go only of what the person was asked about.
@@ -1166,7 +1177,7 @@ internal sealed partial class MachinePane : ScrollViewer
             && _session.Host.DeviceStates().FirstOrDefault(state => state.Id == id) is { } device
             && await SaveAs(device, generation?.GetValue<int>(), args["ejected"]?.GetValue<string>(), still);
 
-    private async Task SwitchMachine()
+    private async Task SwitchMachine(string title = "Switch Machine")
     {
         // The machine shown has a check, as the extension's $(check) marks it.
         CatalogMachine? current = _session.CatalogMachine;
@@ -1180,7 +1191,7 @@ internal sealed partial class MachinePane : ScrollViewer
             Value = machine,
         }));
 
-        QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, "Switch Machine", "Which machine to set up?");
+        QuickPickItem<CatalogMachine>? picked = await _window.Pick(items, title, "Which machine to set up?");
         if (picked?.Value is not { } chosen) { return; }
         // The machine shown keeps its changed disks and tapes in its journal, set aside, unless it is kept nowhere.
         await Release("switching machines", () => _session.Switch(MachineCatalog.Configuration(chosen)), keeping: _session.KeepsMachines);

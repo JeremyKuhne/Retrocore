@@ -256,7 +256,7 @@ $DWA$R30;                        The address of the bit map doubleword being fet
 $KNMAR$R33;                      The disk's word pointer (5.5); the sector task also keeps a disk address in it.
 $DCBR$R34;                       The disk's control block fetch pointer (5.5).
 $ECNTR$R12;                      The Ethernet's words left in the buffer or its countdown (7.3); also ELLOC.
-$EPNTR$R13;                      The Ethernet's buffer pointer, at the word before the next (7.3); also a temporary.
+$EPNTR$R13;                      The Ethernet's pointer to the word before the next (7.3); also its flag and status.
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3).
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;

@@ -388,6 +388,31 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
+    ///  An explicitly absent recording path stays absent after preflight; a file that appears before the machine
+    ///  writes is a conflict, not a revision the client authorized.
+    /// </summary>
+    [TestMethod]
+    public void AnExplicitlyAbsentRecordingPathRefusesAFileThatAppearsAfterPreflight()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string path = Path.Join(s_root, $"absent-race-{Guid.NewGuid():N}.tap");
+        JsonObject args = To(path);
+        args["overwrite"] = new JsonObject { ["sha256"] = null };
+        JsonObject? answer = MediaActions.Device(drive, "record", args, (_, request) =>
+        {
+            File.WriteAllText(path, "outside");
+            target.DeviceAction(drive, "record", request);
+        });
+
+        answer?.String("outcome").Should().Be("conflict");
+        answer?.String("action").Should().Be("record");
+        answer?.Object("current")?.String("sha256").Should().Be(FileRevision.Read(path)?.Sha256);
+        File.ReadAllText(path).Should().Be("outside");
+        drive.Tape.Should().BeNull();
+    }
+
+    /// <summary>
     ///  The legacy media request still returns the machine's media state after an empty recorder was handled by the host.
     /// </summary>
     [TestMethod]

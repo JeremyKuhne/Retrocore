@@ -116,17 +116,19 @@ export function destinationAction(action: unknown): "save" | "record" {
     return action === "record" ? "record" : "save";
 }
 
-/** Builds a Save As request without changing a recording conflict into a disk save. */
+/** Builds a Save As request without carrying old-path authorization or changing a recording conflict into a disk save. */
 export function destinationRequest(original: Record<string, unknown> | undefined, id: string, action: "save" | "record",
     path: string, chosen: string | undefined, generation?: number, ejected?: string): Record<string, unknown> {
     const args: Record<string, unknown> = action === "record" && original !== undefined ? { ...original } : {};
     delete args.overwrite;
+    delete args.makeWritable;
     args.id = id;
     args.action = action;
     args.path = path;
     if (ejected !== undefined) args.ejected = ejected;
     else if (generation !== undefined) args.generation = generation;
-    if (chosen !== undefined) args.overwrite = { sha256: chosen };
+    if (action === "record") args.overwrite = { sha256: null };
+    else if (chosen !== undefined) args.overwrite = { sha256: chosen };
     return args;
 }
 

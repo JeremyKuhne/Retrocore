@@ -15,8 +15,12 @@ internal sealed class ImageOutputFile : Stream
     private readonly FileStream _lock;
     private readonly FileRevision? _original;
     private readonly string? _backup;
+    private readonly string? _stagedBackup;
+    private string? _previousBackup;
     private readonly FileAttributes? _attributes;
     private bool _committed;
+    private bool _backupPublished;
+    private bool _abortAttempted;
     private bool _kept;
     private bool _disposed;
 
@@ -28,14 +32,26 @@ internal sealed class ImageOutputFile : Stream
     /// <param name="held">The host lock to hold until detachment.</param>
     /// <param name="original">The revision it may replace, or null for a new file.</param>
     /// <param name="backup">Where that revision was kept, or null.</param>
+    /// <param name="stagedBackup">The staged revision, or null.</param>
+    /// <param name="previousBackup">The older backup kept for rollback, or null.</param>
     /// <param name="attributes">The original attributes when the file was made writable, or null.</param>
-    internal ImageOutputFile(string path, FileStream file, FileStream held, FileRevision? original, string? backup, FileAttributes? attributes)
+    internal ImageOutputFile(
+        string path,
+        FileStream file,
+        FileStream held,
+        FileRevision? original,
+        string? backup,
+        string? stagedBackup,
+        string? previousBackup,
+        FileAttributes? attributes)
     {
         _path = path;
         _file = file;
         _lock = held;
         _original = original;
         _backup = backup;
+        _stagedBackup = stagedBackup;
+        _previousBackup = previousBackup;
         _attributes = attributes;
     }
 
@@ -55,6 +71,11 @@ internal sealed class ImageOutputFile : Stream
     public override long Position { get => _file.Position; set => _file.Position = value; }
 
     /// <summary>
+    ///  Gets whether the device took the file and the switch committed.
+    /// </summary>
+    internal bool Kept => _kept;
+
+    /// <summary>
     ///  Truncates the authorized destination before the device starts writing to it.
     /// </summary>
     internal void Commit()
@@ -66,28 +87,60 @@ internal sealed class ImageOutputFile : Stream
     }
 
     /// <summary>
+    ///  Publishes the backup once the old attachment has let go; the older backup remains available for abort.
+    /// </summary>
+    internal void PublishBackup()
+    {
+        if (_backup is null || _stagedBackup is null || _backupPublished) { return; }
+        string temporary = $"{_backup}.{Guid.NewGuid():N}.saving";
+        try
+        {
+            ImageWriter.Retry(() => File.Copy(_stagedBackup, temporary, overwrite: true));
+            ImageWriter.Retry(() => File.Move(temporary, _backup, overwrite: true));
+            _backupPublished = true;
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    /// <summary>
     ///  Keeps the destination once the device has taken the stream.
     /// </summary>
-    internal void Keep() => _kept = true;
+    internal void Keep()
+    {
+        _kept = true;
+        Clean();
+    }
 
     /// <summary>
     ///  Restores the authorized revision and attributes if a replacement failed before the device took the stream.
     /// </summary>
     internal void Abort()
     {
+        _abortAttempted = true;
         try
         {
-            if (!_committed || _original is null || _backup is null) { return; }
-            using FileStream backup = new(_backup, FileMode.Open, FileAccess.Read, FileShare.Read);
+            string? backup = _stagedBackup ?? (_backupPublished ? _backup : null);
+            if (!_committed || _original is null || backup is null) { return; }
+            using FileStream from = new(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
             _file.Position = 0;
-            backup.CopyTo(_file);
+            from.CopyTo(_file);
             _file.SetLength(_original.Length);
             _file.Flush(flushToDisk: true);
             _committed = false;
         }
         finally
         {
-            RestoreAttributes();
+            try
+            {
+                RestoreBackup();
+            }
+            finally
+            {
+                RestoreAttributes();
+            }
         }
     }
 
@@ -116,9 +169,11 @@ internal sealed class ImageOutputFile : Stream
         _disposed = true;
         try
         {
+            if (!_kept && !_abortAttempted) { Abort(); }
             _file.Dispose();
             if (!_kept && _original is null) { File.Delete(_path); }
             if (!_kept) { RestoreAttributes(); }
+            Clean();
         }
         finally
         {
@@ -129,5 +184,31 @@ internal sealed class ImageOutputFile : Stream
     private void RestoreAttributes()
     {
         if (_attributes is { } attributes && File.Exists(_path)) { File.SetAttributes(_path, attributes); }
+    }
+
+    private void RestoreBackup()
+    {
+        if (!_backupPublished || _backup is null) { return; }
+        if (_previousBackup is { } previous)
+        {
+            ImageWriter.Retry(() => File.Move(previous, _backup, overwrite: true));
+            _previousBackup = null;
+        }
+        else
+        {
+            ImageWriter.Retry(() => File.Delete(_backup));
+        }
+
+        _backupPublished = false;
+    }
+
+    private void Clean()
+    {
+        if ((_kept || !_committed) && _stagedBackup is not null) { File.Delete(_stagedBackup); }
+        if ((!_backupPublished || _kept) && _previousBackup is { } previous)
+        {
+            File.Delete(previous);
+            _previousBackup = null;
+        }
     }
 }

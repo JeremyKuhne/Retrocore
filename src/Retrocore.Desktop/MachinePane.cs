@@ -1149,6 +1149,37 @@ internal sealed partial class MachinePane : ScrollViewer
     internal static string DestinationAction(JsonObject? answer, JsonObject args) =>
         (answer?.String("action") ?? args.String("action")) == "record" ? "record" : "save";
 
+    /// <summary>
+    ///  Builds a Save As request for the file chosen and the mount it was about.
+    /// </summary>
+    /// <param name="original">The original request, for a recording.</param>
+    /// <param name="action">The action to keep.</param>
+    /// <param name="path">The new path.</param>
+    /// <param name="generation">The mount generation, or null.</param>
+    /// <param name="ejected">The ejected disk, or null.</param>
+    /// <param name="chosen">The revision found at the new path, or null.</param>
+    /// <returns>The request.</returns>
+    internal static JsonObject DestinationRequest(JsonObject? original, string action, string path, int? generation, string? ejected, FileRevision? chosen)
+    {
+        JsonObject args = action == "record" && original is not null ? (JsonObject)original.DeepClone() : [];
+        args.Remove("overwrite");
+        args.Remove("makeWritable");
+        if (action == "record") { args["action"] = action; }
+        args["path"] = path;
+        if (ejected is null)
+        {
+            if (generation is not null) { args["generation"] = generation; }
+        }
+        else
+        {
+            args["ejected"] = ejected;
+        }
+
+        if (action == "record") { args["overwrite"] = new JsonObject { ["sha256"] = null }; }
+        else if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
+        return args;
+    }
+
     private async Task SwitchMachine()
     {
         // The machine shown has a check, as the extension's $(check) marks it.
@@ -1467,24 +1498,9 @@ internal sealed partial class MachinePane : ScrollViewer
         if (file?.TryGetLocalPath() is not { } path) { return false; }
 
         // The person chose the file as it is now, so the save may replace that and nothing that comes after it.
-        JsonObject args = action == "record" && original is not null ? (JsonObject)original.DeepClone() : [];
-        args.Remove("overwrite");
-        args["path"] = path;
-        if (ejected is null)
-        {
-            if (generation is not null || device.Media is not null)
-            {
-                args["generation"] = generation ?? device.Generation;
-            }
-        }
-        else
-        {
-            args["ejected"] = ejected;
-        }
-
         FileRevision? chosen = null;
-        Try(() => chosen = FileRevision.Read(path));
-        if (chosen is not null) { args["overwrite"] = new JsonObject { ["sha256"] = chosen.Sha256 }; }
+        if (action != "record") { Try(() => chosen = FileRevision.Read(path)); }
+        JsonObject args = DestinationRequest(original, action, path, generation ?? (device.Media is not null ? device.Generation : null), ejected, chosen);
         return await Send(saveArgs => _session.Device(device.Id, action, saveArgs), args);
     }
 

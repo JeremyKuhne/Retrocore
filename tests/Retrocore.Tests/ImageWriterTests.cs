@@ -177,6 +177,46 @@ public sealed class ImageWriterTests
     }
 
     /// <summary>
+    ///  A destination replaced or removed after staging's revision check, before its backup opens, is a conflict
+    ///  rather than an error; the prior backup stays in place.
+    /// </summary>
+    /// <param name="removed">Whether the external writer removes the destination rather than replacing it.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AChangeBeforeOpeningTheBackupIsAConflict(bool removed)
+    {
+        string path = Path.Join(s_root, $"before-backup-{Guid.NewGuid():N}.img");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        FileRevision baseline = FileRevision.Read(path) ?? throw new InvalidOperationException("No revision.");
+        string backup = LocalData.BackupFor(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+        File.WriteAllBytes(backup, [7, 8]);
+        string replacement = $"{path}.external";
+        File.WriteAllBytes(replacement, [9, 8, 7]);
+
+        ImageWrite answer = ImageWriter.Write(path, [4, 5], baseline, beforeBackup: () =>
+        {
+            if (removed) { File.Delete(path); }
+            else { File.Move(replacement, path, overwrite: true); }
+        });
+
+        answer.Outcome.Should().Be("conflict");
+        if (removed)
+        {
+            answer.Revision.Should().BeNull();
+            File.Exists(path).Should().BeFalse();
+        }
+        else
+        {
+            answer.Revision?.Sha256.Should().Be(FileRevision.Read(path)?.Sha256);
+            File.ReadAllBytes(path).Should().Equal(9, 8, 7);
+        }
+
+        File.ReadAllBytes(backup).Should().Equal(7, 8);
+    }
+
+    /// <summary>
     ///  A child host for the race tests; run normally it verifies that a host can take and release its image lock.
     /// </summary>
     [TestMethod]

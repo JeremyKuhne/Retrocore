@@ -247,8 +247,9 @@ A printer's or serial port's `record` sends what it gets to the file at `path`: 
 byte as the machine sends it, with the file flushed as the frames run and readable by other programs meanwhile. An
 existing file is a `conflict` unless `overwrite.sha256` names its exact current revision; `makeWritable: true` can
 also authorize clearing a read-only file's flag after that revision is agreed to. The revision replaced is kept as the
-image's one backup, and a failed open leaves the old attachment and its held bytes in place; a failed replacement
-also restores a read-only destination's flag. Recording to the
+image's one backup, but the older backup stays in place until the old attachment detaches; an aborted switch restores
+it. A failed open leaves the old attachment and its held bytes in place; a failed replacement also restores a
+read-only destination's flag. Recording to the
 currently attached path is a no-op; eject first to start it over. Another `record` closes the first file only
 after the new one opens; `eject` closes it, and later bytes are held for the next. A file that cannot be written keeps
 its place with the reason as the media's `warning` and every byte held, so naming another file loses nothing; the
@@ -287,6 +288,9 @@ replaced; `overwrite.sha256` must name exactly the revision there, and a file th
 refused again. The revision replaced is kept as the image's one backup. The BBC's and Atari's RECORD key with no path,
 and the PET's and VIC-20's RECORD, still record onto the mounted tape in place and do not use a destination path.
 Recording conflicts and read-only answers name `action: "record"`, so Save As keeps the recording action at the new path.
+It drops the old path's `overwrite` and `makeWritable`; a new recording path is sent as `overwrite: { "sha256": null }`,
+so a file appearing after the picker is a conflict, not silently authorized. An existing file must be explicitly
+confirmed in that conflict before it is replaced.
 Nothing but a save writes it, not an eject and not the session's end; the recovery journal
 keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same, and says so
 in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
@@ -345,7 +349,8 @@ another `path`, only where there is no file, unless `overwrite.sha256` names the
 replace (a client sends the hash of the file the person chose in its save dialog; `null` agrees to write where there
 is no file, as over an image deleted since). A file reads past a brief lock, as writes do. The revision is checked
 again after the temporary image is staged and before each replacement attempt; an absent destination is moved without
-overwrite. A conflict restores the backup that was there before the attempt. Retrocore hosts serialize those checks and the
+overwrite. A file changed while its backup is opened is also a conflict. A conflict restores the backup that was there
+before the attempt. Retrocore hosts serialize those checks and the
 replace under one local-data lock; an external writer that does not take it can still change the file between the
 last check and replacement, and an atomic replace cannot prevent that last window; the backup is the revision
 Retrocore checked, not a guarantee for that external edit. Output attachments hold the same
@@ -581,7 +586,8 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
   whole response when no `id` is given), and clears only when the failed work succeeds. Failed snapshots stay in
   memory until they succeed, their history is cleared, or the keeper ends; a persistent failure can therefore grow
   memory, and a crash or timeout does not retry them in another process. Comparisons include that same failure, and
-  shutdown reports a history failure or timeout separately from the journal. The journal remains independent.
+  shutdown reports a history failure or timeout separately from the journal. Clearing cancels a pending snapshot even
+  if it publishes its manifest before metadata fails; that manifest is removed. The journal remains independent.
 
 `retro/device` acts on a version, named by its `version` id:
 

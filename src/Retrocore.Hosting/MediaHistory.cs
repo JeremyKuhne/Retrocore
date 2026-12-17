@@ -207,12 +207,13 @@ internal sealed partial class MediaHistory
     /// <param name="snapshot">The medium's snapshot.</param>
     /// <param name="why">What took it, such as <c>checkpoint</c>.</param>
     /// <param name="facts">The machine, drive, disk's label and image it matches.</param>
+    /// <param name="published">Told when the manifest is published or found, before metadata can fail.</param>
     /// <returns>
     ///  The version; or null when the medium's newest version is the same snapshot already, as it then needs no other.
     /// </returns>
     /// <exception cref="IOException">The store could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal HistoryVersion? Add(Guid medium, string type, MediumSnapshot snapshot, string why, HistoryVersion? facts = null)
+    internal HistoryVersion? Add(Guid medium, string type, MediumSnapshot snapshot, string why, HistoryVersion? facts = null, Action<HistoryVersion>? published = null)
     {
         ReadOnlySpan<byte> image = snapshot.Image.Span;
         List<string> chunks = [with((image.Length + ChunkSize - 1) / ChunkSize)];
@@ -235,7 +236,7 @@ internal sealed partial class MediaHistory
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not; repair chunks
         // and finish metadata here too, as a prior add may have published its manifest before metadata failed.
-        if (same && (facts?.Image is null || facts.Image == newest?.Image))
+        if (same && newest is not null && (facts?.Image is null || facts.Image == newest.Image))
         {
             using FileStream repairing = TakeLock();
             if (unsure.Count != 0)
@@ -243,6 +244,7 @@ internal sealed partial class MediaHistory
                 WriteAgain(chunks, image, unsure);
             }
 
+            published?.Invoke(newest);
             WriteMetadata(medium, facts?.Image);
             return null;
         }
@@ -289,6 +291,7 @@ internal sealed partial class MediaHistory
         string folder = MediumFolder(medium);
         Directory.CreateDirectory(folder);
         WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
+        published?.Invoke(version);
         // The image a history follows is the one it last matched, and its medium.json's time when it last did.
         WriteMetadata(medium, facts?.Image, refresh: true);
 

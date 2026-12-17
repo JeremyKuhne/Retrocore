@@ -624,6 +624,60 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Clear during publication cancels cleanup even when metadata fails after the manifest was written but before
+    ///  Add could return its id.
+    /// </summary>
+    [TestMethod]
+    public void ClearDuringPublicationRemovesAManifestWhoseMetadataFails()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("clear-metadata.po");
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        bool failing = false;
+        bool metadataFailed = false;
+        MediaHistory store = new(Path.Join(s_root, $"clear-metadata-{Guid.NewGuid():N}"))
+        {
+            BeforePublish = (_, why) =>
+            {
+                if (!failing || why != "checkpoint") { return; }
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) { throw new IOException("clear barrier timed out"); }
+            },
+            MetadataWriting = _ =>
+            {
+                if (failing)
+                {
+                    metadataFailed = true;
+                    throw new IOException("metadata unavailable");
+                }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Guid history = Guid.ParseExact(MediaActions.HistoryState(drive)?.String("id") ?? "", "N");
+        File.Delete(Path.Join(store.Root, "Media", $"{history:N}", "medium.json"));
+        Write(drive, block: 0, 0x42);
+        failing = true;
+        keeper.Look([drive], why: "checkpoint");
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(15)).Should().BeTrue();
+            MediaActions.Device(drive, "clearHistory", Speaking())?.String("outcome").Should().Be("cleared");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        keeper.Flush();
+        metadataFailed.Should().BeTrue("the manifest was published before metadata failed");
+        keeper.Failure.Should().BeNull("the clear cancels the failed snapshot");
+        store.Versions(history).Should().BeEmpty("the manifest published before metadata failed is also removed");
+    }
+
+    /// <summary>
     ///  Save As starts a new history even while the old history has a failed snapshot; the new history publishes and
     ///  its drive-scoped retry has nothing old to retry.
     /// </summary>

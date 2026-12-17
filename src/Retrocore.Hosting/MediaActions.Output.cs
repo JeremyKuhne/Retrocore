@@ -39,11 +39,13 @@ internal static partial class MediaActions
                 {
                     file.Commit();
                     device.Detach();
+                    file.PublishBackup();
                     device.Attach(file, path, OutputFormat(path));
                     file.Keep();
                 }
                 catch (Exception exception)
                 {
+                    if (file.Kept) { throw; }
                     try
                     {
                         file.Abort();

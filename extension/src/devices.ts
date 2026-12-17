@@ -1408,7 +1408,8 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             filters
         }), answer => answer?.fsPath);
         if (file === undefined || (on !== undefined && !on.still())) return false;
-        const chosen = await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
+        const chosen = action === "record" ? undefined
+            : await readFile(file.fsPath).then(bytes => createHash("sha256").update(bytes).digest("hex"), () => undefined);
         const saving = destinationRequest(original, device.id, action, file.fsPath, chosen, generation ?? device.media?.generation, kept?.id);
         return on === undefined ? send("device", saving) : sendTo(on, "device", saving);
     };

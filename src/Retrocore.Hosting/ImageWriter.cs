@@ -58,6 +58,9 @@ internal static class ImageWriter
     /// <param name="beforeReplace">
     ///  An optional test barrier after each attempt's revision check, before replacement.
     /// </param>
+    /// <param name="beforeBackup">
+    ///  An optional test barrier after staging's revision check, before opening the backup.
+    /// </param>
     /// <returns>What came of it.</returns>
     /// <exception cref="IOException">The file could not be written for a reason no one can act on here.</exception>
     internal static ImageWrite Write(
@@ -69,7 +72,8 @@ internal static class ImageWriter
         bool exactOverwrite = false,
         Action? beforeCommit = null,
         Action? lockContended = null,
-        Action<int>? beforeReplace = null)
+        Action<int>? beforeReplace = null,
+        Action? beforeBackup = null)
     {
         string target = Resolve(path);
         using FileStream held = Lock(target, lockContended);
@@ -113,12 +117,20 @@ internal static class ImageWriter
             beforeCommit?.Invoke();
             FileRevision? staged = FileRevision.Read(target);
             if (!Same(current, staged)) { return new("conflict", staged); }
+            beforeBackup?.Invoke();
 
             // Stage the revision it replaces, but do not disturb the previous backup until the target is still the
             // revision checked. A conflict rolls back a backup published for a later failed replacement attempt.
             if (current is not null)
             {
-                stagedBackup = StageBackup(target, current);
+                try
+                {
+                    stagedBackup = StageBackup(target, current);
+                }
+                catch (ImageBackupConflictException exception)
+                {
+                    return new("conflict", exception.Revision);
+                }
             }
 
             FileRevision? now = FileRevision.Read(target);
@@ -231,6 +243,8 @@ internal static class ImageWriter
         bool transferred = false;
         bool madeWritable = false;
         FileAttributes attributes = default;
+        string? staged = null;
+        string? previous = null;
         try
         {
             FileRevision? current = FileRevision.Read(target);
@@ -263,8 +277,18 @@ internal static class ImageWriter
                 return (new("conflict", FileRevision.Read(target)), null);
             }
 
-            string? backup = current is null ? null : Backup(target, current, opened);
-            ImageOutputFile file = new(target, opened, held, current, backup, madeWritable ? attributes : null);
+            string? backup = current is null ? null : LocalData.BackupFor(target);
+            if (backup is not null) { previous = PreviousBackup(backup); }
+            try
+            {
+                if (current is not null) { staged = StageBackup(target, current, opened); }
+            }
+            catch (ImageBackupConflictException exception)
+            {
+                return (new("conflict", exception.Revision), null);
+            }
+
+            ImageOutputFile file = new(target, opened, held, current, backup, staged, previous, madeWritable ? attributes : null);
             transferred = true;
             return (new("written", current, Backup: backup), file);
         }
@@ -273,6 +297,8 @@ internal static class ImageWriter
             if (!transferred)
             {
                 opened?.Dispose();
+                if (staged is not null) { File.Delete(staged); }
+                if (previous is not null) { File.Delete(previous); }
                 if (madeWritable && File.Exists(target)) { File.SetAttributes(target, attributes); }
                 held.Dispose();
             }
@@ -311,19 +337,32 @@ internal static class ImageWriter
         return new(stream.Length, File.GetLastWriteTimeUtc(path), hash);
     }
 
-    private static string Backup(string target, FileRevision expected, FileStream? source = null)
+    private static string? PreviousBackup(string backup)
     {
-        string backup = LocalData.BackupFor(target);
         Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
-        string staged = StageBackup(target, expected, source);
+        if (Directory.Exists(backup))
+        {
+            throw new IOException($"{backup} is a folder; it cannot hold an image backup.");
+        }
+
+        if (!File.Exists(backup)) { return null; }
+        string previous = $"{backup}.{Guid.NewGuid():N}.previous";
         try
         {
-            Retry(() => File.Move(staged, backup, overwrite: true));
-            return backup;
+            Retry(() =>
+            {
+                using FileStream from = new(backup, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                using FileStream to = new(previous, FileMode.Create, FileAccess.Write, FileShare.None);
+                from.CopyTo(to);
+                to.Flush(flushToDisk: true);
+            });
+
+            return previous;
         }
-        finally
+        catch
         {
-            File.Delete(staged);
+            File.Delete(previous);
+            throw;
         }
     }
 
@@ -336,7 +375,19 @@ internal static class ImageWriter
         {
             Retry(() =>
             {
-                FileStream? own = source is null ? new(target, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+                FileStream? own = null;
+                if (source is null)
+                {
+                    try
+                    {
+                        own = new(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    }
+                    catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        throw new ImageBackupConflictException(FileRevision.Read(target));
+                    }
+                }
+
                 FileStream from = source ?? own ?? throw new InvalidOperationException("The backup has no source.");
                 using FileStream to = new(temporary, FileMode.Create, FileAccess.Write, FileShare.None);
                 try
@@ -354,9 +405,13 @@ internal static class ImageWriter
 
             if (!expected.SameAs(FileRevision.Read(temporary)))
             {
+                FileRevision? current = FileRevision.Read(target);
+                if (!expected.SameAs(current)) { throw new ImageBackupConflictException(current); }
                 throw new IOException($"{target} changed while its backup was written.");
             }
 
+            FileRevision? at = FileRevision.Read(target);
+            if (!expected.SameAs(at)) { throw new ImageBackupConflictException(at); }
             return temporary;
         }
         catch
@@ -421,9 +476,12 @@ internal static class ImageWriter
         return held ?? throw new IOException($"The lock on {image} could not be taken.");
     }
 
-    // Retries a file operation through sharing and lock violations for a moment, as files new to OneDrive or an
-    // antivirus program are held briefly; any other failure, and one that outlasts the moment, is thrown.
-    private static void Retry(Action operation) => Retry(() =>
+    /// <summary>
+    ///  Retries a file operation through sharing and lock violations for a moment, as files new to OneDrive or an
+    ///  antivirus program are held briefly; any other failure, and one that outlasts the moment, is thrown.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    internal static void Retry(Action operation) => Retry(() =>
     {
         operation();
         return true;

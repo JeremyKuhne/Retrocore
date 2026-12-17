@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -68,6 +69,38 @@ public sealed class DesktopHistoryTests
         MachinePane.DestinationAction(new JsonObject { ["action"] = "record" }, []).Should().Be("record");
         MachinePane.DestinationAction(answer: null, new JsonObject { ["action"] = "record" }).Should().Be("record");
         MachinePane.DestinationAction(new JsonObject { ["action"] = "save" }, []).Should().Be("save");
+    }
+
+    /// <summary>
+    ///  A recording's Save As drops old-path authorization and only permits an absent new path; a disk save still
+    ///  names the revision chosen for it.
+    /// </summary>
+    [TestMethod]
+    public void RecordSaveAsDropsOldAuthorizationAndRequiresAnAbsentPath()
+    {
+        JsonObject original = new()
+        {
+            ["action"] = "record",
+            ["path"] = "old.cas",
+            ["discard"] = true,
+            ["makeWritable"] = true,
+            ["overwrite"] = new JsonObject { ["sha256"] = "old" },
+        };
+
+        FileRevision appeared = new(3, DateTime.UtcNow, "outside");
+        JsonObject recording = MachinePane.DestinationRequest(original, "record", "new.cas", 3, ejected: null, appeared);
+        recording.String("path").Should().Be("new.cas");
+        recording.Bool("discard").Should().BeTrue("the mounted tape's discard still belongs to the action");
+        recording.Int("generation").Should().Be(3);
+        recording["makeWritable"].Should().BeNull();
+        recording.Object("overwrite").Should().NotBeNull();
+        recording.Object("overwrite")?.String("sha256").Should().BeNull("a file appearing after the picker is not authorized");
+        original.Bool("makeWritable").Should().BeTrue("the original request is not changed");
+
+        JsonObject disk = MachinePane.DestinationRequest(original, "save", "new.dsk", 4, ejected: null, appeared);
+        disk.Object("overwrite")?.String("sha256").Should().Be("outside");
+        disk["makeWritable"].Should().BeNull();
+        disk["discard"].Should().BeNull();
     }
 
     private static JsonObject Version(string id, string when, string why, bool pinned) => new()

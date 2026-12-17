@@ -20,15 +20,19 @@ test("a recording destination's Save As keeps record rather than saving a disk",
     assert.equal(destinationAction("record"), "record");
     assert.equal(destinationAction("save"), "save");
     assert.equal(destinationAction(undefined), "save");
-    const original = { id: "cassette", action: "record", path: "old.cas", discard: true, overwrite: { sha256: "old" } };
+    const original = { id: "cassette", action: "record", path: "old.cas", discard: true, makeWritable: true, overwrite: { sha256: "old" } };
     assert.deepEqual(destinationRequest(original, "cassette", "record", "new.cas", "new", 3), {
-        id: "cassette", action: "record", path: "new.cas", discard: true, generation: 3, overwrite: { sha256: "new" }
+        id: "cassette", action: "record", path: "new.cas", discard: true, generation: 3, overwrite: { sha256: null }
     });
     assert.deepEqual(destinationRequest(original, "cassette", "record", "new.cas", undefined), {
-        id: "cassette", action: "record", path: "new.cas", discard: true
+        id: "cassette", action: "record", path: "new.cas", discard: true, overwrite: { sha256: null }
     });
+    assert.equal(original.makeWritable, true, "the original request is not changed");
     assert.deepEqual(destinationRequest(original, "disk1", "save", "new.dsk", undefined, 4), {
         id: "disk1", action: "save", path: "new.dsk", generation: 4
+    });
+    assert.deepEqual(destinationRequest(original, "disk1", "save", "new.dsk", "chosen", 4), {
+        id: "disk1", action: "save", path: "new.dsk", generation: 4, overwrite: { sha256: "chosen" }
     });
 });
 

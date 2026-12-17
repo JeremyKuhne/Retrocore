@@ -432,6 +432,115 @@ public sealed class OutputDeviceTests
     }
 
     /// <summary>
+    ///  Opening and aborting an output transaction leaves an older backup alone; only a committed switch publishes
+    ///  the destination's own revision.
+    /// </summary>
+    [TestMethod]
+    public void AbortingAnOpenedOutputKeepsThePreviousBackup()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string path = Path.Join(folder, "next.txt");
+        File.WriteAllText(path, "kept");
+        string backup = LocalData.BackupFor(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+        File.WriteAllText(backup, "older backup");
+        FileRevision current = FileRevision.Read(path) ?? throw new InvalidOperationException("No revision.");
+        try
+        {
+            (ImageWrite opened, ImageOutputFile? file) = ImageWriter.OpenOutput(path, new(current.Sha256));
+            opened.Outcome.Should().Be("written");
+            using ImageOutputFile output = file ?? throw new InvalidOperationException("No output.");
+            File.ReadAllText(backup).Should().Be("older backup", "opening has not committed the switch");
+            output.Commit();
+            output.Abort();
+            ReadWhileOpen(path).Should().Be("kept");
+            File.ReadAllText(backup).Should().Be("older backup");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Even after a backup is published, an aborted switch restores the older backup, or leaves no backup when none
+    ///  was there before.
+    /// </summary>
+    /// <param name="hadBackup">Whether an older backup was there.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AbortingAPublishedOutputBackupRestoresTheOlderOne(bool hadBackup)
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string path = Path.Join(folder, "next.txt");
+        File.WriteAllText(path, "kept");
+        string backup = LocalData.BackupFor(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+        if (hadBackup) { File.WriteAllText(backup, "older backup"); }
+        FileRevision current = FileRevision.Read(path) ?? throw new InvalidOperationException("No revision.");
+        try
+        {
+            (_, ImageOutputFile? file) = ImageWriter.OpenOutput(path, new(current.Sha256));
+            using ImageOutputFile output = file ?? throw new InvalidOperationException("No output.");
+            output.Commit();
+            output.PublishBackup();
+            File.ReadAllText(backup).Should().Be("kept");
+            output.Abort();
+
+            ReadWhileOpen(path).Should().Be("kept");
+            if (hadBackup) { File.ReadAllText(backup).Should().Be("older backup"); }
+            else { File.Exists(backup).Should().BeFalse(); }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An old attachment that cannot detach aborts a replacement without losing the backup that was already there.
+    /// </summary>
+    [TestMethod]
+    public void AFailedOutputDetachRestoresThePreviousBackup()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            printer.Attach(new FailingStream(), "old.txt", "TXT");
+            printer.Send((byte)'A');
+            string path = Path.Join(folder, "next.txt");
+            File.WriteAllText(path, "kept");
+            string backup = LocalData.BackupFor(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(backup) ?? LocalData.Root);
+            File.WriteAllText(backup, "older backup");
+            JsonObject args = new()
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+            };
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
+                .Should().Throw<IOException>().WithMessage("*disk full*");
+
+            printer.Media?.Label.Should().Be("old.txt");
+            printer.Held.ToArray().Should().Equal((byte)'A');
+            File.ReadAllText(path).Should().Be("kept");
+            File.ReadAllText(backup).Should().Be("older backup");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A failed replacement restores both the bytes and the read-only attribute of an authorized output destination.
     /// </summary>
     [TestMethod]

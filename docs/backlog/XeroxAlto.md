@@ -506,3 +506,17 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   into the next. After the last row an IR of 14023B makes the A group's right shift put XW over 2 in AC3 and skip when
   XW's low bit is 1, a width rather than an extension code. R10, R35 and R36 stay unnamed: BITBLT uses them too. The IR_
   dispatches land on 577B and 777B, whose low four bits are already set. BITBLT and its cycle returns (SAD 2-4) follow.
+- **Phase 2c-2h-5, BITBLT** (2026-12-17): `AltoIIRom0.mu` documents BITBLT from section 3.1, which leaves no statement
+  named by its address. BITBLT checks for the RAM card by reading M (S0), which only that card drives, and traps without
+  it. It reads the BBTable in word pairs, AC2 being even, and works out a direction (S7: right to left when SLX <= DLX),
+  the skew ((SLX-DLX) AND 17B, in AC0), the edge masks from MASKTAB (AC3 the first word's, S11 the last's), the line's
+  words less 2 (S10), the vertical order (S6), and each block's first word address and line step (R36 and S2 for the
+  source, R35 and S4 for the destination) by a shift-and-add multiply. The cycle subroutine does its shifts through SAD
+  returns 2-4. Each line checks for an interrupt first, backing PC up with AC1 the lines done, then loads its gray word
+  and goes word by word: the source word (merged with the one before under S3's skew mask and rotated left by the skew),
+  its source type, its operation, and, for the first and last words, the bits outside the mask kept. The new
+  `AltoRom0BitBltTests` runs the SDK's ROM0 on the engine for 17 cases, three of them interrupted and resumed, against a
+  model of the documents. Running it settled what the manual leaves open: a block goes bottom to top when DTY is at
+  least STY (3.1 names only DTY > STY); each line takes gray word (lines left - 1) AND 3, counting down; and source type
+  2 is the November 1975 BitBLT memo's brush, the gray where the source is 1 and the destination where it is 0, rather
+  than 3.1's plain AND.

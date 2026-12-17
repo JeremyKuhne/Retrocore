@@ -1,15 +1,14 @@
 ; The Alto II's ROM0 microcode, the 1K words of microcode every Alto II runs (Alto Hardware Manual, May 1979,
 ; sections 2.4 and 8.4), and the constant ROM it shares with ROM1, in the language of Mu, Xerox's microassembler.
 ;
-; This is the first form of Retrocore's source: written by Retrocore's tools from the dumped PROMs of an Alto II
-; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so ROM0 and the constant ROM can
-; be built without the dumps. Each statement is one microinstruction, in address order, so Mu's placement, the
-; lowest free location, puts it back where it was; a statement not yet documented is labeled by its address (A1234
-; is 1234B). Documenting it from the manual, with names for what each routine does, goes task by task. The names of
-; functions and registers are AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS
-; 3 and 4) is named for the task whose start (the address of its number, 2.4) reaches the code through NEXT and the
-; branch conditions (each ORed into the NEXT of the instruction after the one that tests it, 2.4), and for the
-; emulator where none does (code reached through BUS dispatches or from other banks).
+; This is the first form of Retrocore's source: written by Retrocore's tools from the dumped PROMs of an Alto II XM, it
+; assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so ROM0 and the constant ROM can be built
+; without the dumps. Each statement is one microinstruction, in address order, so Mu's placement, the lowest free
+; location, puts it back where it was, and each is named for what its routine does and documented from the manual, task
+; by task. The names of functions and registers are AltoII.Definitions.mu's; a function that depends on the task (F1 and
+; F2 from 10B, BS 3 and 4) is named for the task whose start (the address of its number, 2.4) reaches the code through
+; NEXT and the branch conditions (each ORed into the NEXT of the instruction after the one that tests it, 2.4), and for
+; the emulator where none does (code reached through BUS dispatches or from other banks).
 ;
 #AltoII.Definitions.mu;
 ;
@@ -391,7 +390,7 @@ EmuMul: L_ AC2-1, BUS=0, :EmuMulSetup;             MUL (3.1); BUS=0 picks EmuMul
 EmuDiv: T_ AC2, :EmuDivCheck;                      DIV (3.1).
 EmuDiagnose1: MAR_ 177026, :EmuDiagnose1Wait;      DIAGNOSE1 (3.1): 177026B gets AC2, then DWRITE.
 EmuDiagnose2: MAR_ R0, :EmuDiagnose2Ac0;           DIAGNOSE2 (3.1).
-A124: L_ 0, :A1135;
+EmuBitBlt: L_ 0, :EmuBitBltRamCheck;               BITBLT (3.1): L 0 puts 0 in M, which only the RAM card has (8.7).
 EmuXmlda: XMAR_ AC1, :EmuLoadWait;                 XMLDA (3.1): XMAR_ uses the alternate bank (2.3).
 EmuXmsta: XMAR_ AC1, :EmuStaWord;                  XMSTA (3.1).
 DhtFetchBitMap: MAR_ CBA+1, EVENFIELD, :DhtNewHighResolution; Fetch SA and SLC; EVENFIELD picks below.
@@ -694,9 +693,9 @@ EmuNextPc: L_ 0+T+1, SH<0, :EmuNwwNonzero;   SH<0 (NWW[0]: interrupts off) picks
 EmuConvertDestination: L_ AC0, :EmuConvertLine;
 EmuCycleStore: L_ XREG, TASK, :EmuLoadStore;       CYCLE: the result into AC0 (ACDEST).
 EmuRamCycleReturn: T_ PC, SWMODE, BUS, :EmuNovem;  SAD 1: BUS (PC's low 10 bits) picks the RAM or ROM1 word.
-A602: T_ R36, :A1537;
-A603: T_ XREG, :A1273;
-A604: L_ XREG, :A1240;
+EmuBitBltRotated: T_ R36, :EmuBitBltNextSourceAddress; SAD 2's return.
+EmuBitBltWordOffset: T_ XREG, :EmuBitBltAddWord;   SAD 3's return.
+EmuBitBltWordCount: L_ XREG, :EmuBitBltSaveWordCount; SAD 4's return: the other words, less 1.
 EmuConvertCycled: MAR_ R35, :EmuConvertSplit;      SAD 5: XREG holds the rotated row word.
 EmuBlockData: XREG_ L, L_ T, :EmuBlockCountStore;
 EmuPcCheck: T_ 777, :EmuPcCheckSum;                PC CALL's return (9.2.1).
@@ -913,271 +912,271 @@ EmuVectorWord: T_ MD, :EmuStoreWaiting;
 EmuStoreWaiting: NWW_ L, L_ T, :EmuJumpVector;
 EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
 EmuDisable: SAD_ LMRSH1, :EmuUpdateWw;             MAGIC shifts T's 1 in: 100000B, interrupts off.
-A1135: SINK_ S0, BUSODD, :A1142;
-A1136: L_ T_ 4, :A1140;
-A1137: AC1_ L, :EmuPcCheck;
-A1140: MAR_ AC2+T, :A1156;
-A1141: SINK_ R0, TASK, :EmuNoparTrap;
-A1142: L_ T_ 6, :A1140;
-A1143: XREG_ L, L_ T, TASK, :A1144;
-A1144: S1_ M, :A1145;
-A1145: T_ AC1, :A1146;
-A1146: L_ S1-T, :A1147;
-A1147: S1_ M, TASK, SH<0, :A1150;
-A1150: SINK_ R0, :A1136;
-A1151: R36_ L, L_ T, TASK, :A1152;
-A1152: R10_ L, :A1153;
-A1153: L_ T_ 12, :A1140;
-A1154: S3_ M, L_ T, TASK, :A1155;
-A1155: S4_ M, :A1157;
-A1156: SINK_ S0, BUS, :A1160;
-A1157: T_ R36, :A1161;
-A1160: L_ MD, :A1160;
-A1161: L_ S3-T-1, :A1165;
-A1162: AC0_ L, L_ 0+1, TASK, :A1170;
-A1163: AC0_ L, L_ 0-1, TASK, :A1170;
-A1164: T_ MD, :A1151;
-A1165: T_ S0+1, SH<0, :A1167;
-A1166: T_ MD, :A1143;
-A1167: L_ 17.T, :A1162;
-A1170: S7_ M, :A1171;
-A1171: T_ R36, :A1173;
-A1172: T_ MD, :A1154;
-A1173: T_ 17.T, :A1200;
-A1174: T_ XREG-1, :A1215;
-A1175: T_ R35+1, :A1232;
-A1176: T_ 17.T, :A1210;
-A1177: L_ 0, TASK, :A1137;
-A1200: MAR_ 500-T-1, :A1201;
-A1201: L_ 17-T, :A1202;
-A1202: R35_ L, :A1203;
-A1203: L_ MD, TASK, :A1204;
-A1204: R0_ L, :A1205;
-A1205: L_ XREG-1, :A1206;
-A1206: T_ S0-1, SH<0, :A1207;
-A1207: T_ R36+T+1, :A1176;
-A1210: MAR_ 477-T-1, :A1211;
-A1211: T_ 177777, :A1212;
-A1212: L_ S7-1, :A1213;
-A1213: L_ MDXORT, TASK, SH=0, :A1214;
-A1214: S11_ M, :A1174;
-A1215: L_ S3+T, :A1216;
-A1216: S3_ M, :A1217;
-A1217: L_ R36+T, :A1220;
-A1220: R36_ L, :A1221;
-A1221: T_ R36, :A1222;
-A1222: L_ 17.T, TASK, :A1223;
-A1223: R35_ L, :A1224;
-A1224: T_ R0, :A1225;
-A1225: L_ S11, :A1226;
-A1226: R0_ L, L_ T, TASK, :A1227;
-A1227: S11_ M, :A1175;
-A1230: L_ 4, :A1235;
-A1231: T_ R0, :A1236;
-A1232: L_ XREG-T-1, :A1233;
-A1233: T_ 177760, SH<0, :A1234;
-A1234: T_ S0.T, :A1230;
-A1235: SAD_ L, L_ T, TASK, :EmuCycleBy14;
-A1236: L_ S11.T, :A1237;
-A1237: R0_ L, L_ 0-1, :A1240;
-A1240: S10_ M, :A1241;
-A1241: T_ S4, :A1244;
-A1242: L_ 177777, :A1247;
-A1243: T_ AC1, :A1247;
-A1244: L_ R10-T, :A1245;
-A1245: T_ S1-1, SH<0, :A1246;
-A1246: L_ 0, :A1242;
-A1247: S6_ M, :A1250;
-A1250: L_ S4+T, :A1251;
-A1251: S4_ M, :A1252;
-A1252: L_ R10+T, :A1253;
-A1253: R10_ L, L_ 0+1, TASK, :A1254;
-A1254: S5_ M, :A1255;
-A1255: L_ S4, :A1256;
-A1256: AC1_ L, :A1257;
-A1257: T_ 10, :A1260;
-A1260: L_ S3, :A1261;
-A1261: MAR_ AC2+T, :A1262;
-A1262: XREG_ L, :A1263;
-A1263: L_ 3, :A1264;
-A1264: SAD_ L, :A1265;
-A1265: L_ MD, :A1266;
-A1266: T_ MD, :A1267;
-A1267: R35_ L, L_ T, TASK, :A1270;
-A1270: S4_ M, :A1271;
-A1271: T_ 177760, :A1272;
-A1272: L_ T_ XREG.T, TASK, :EmuCycleBy14;
-A1273: L_ R35+T, :A1274;
-A1274: R35_ L, :A1275;
-A1275: L_ S4, :A1302;
-A1276: L_ AC1, TASK, SH=0, :A1305;
-A1277: T_ AC1, :A1306;
-A1300: L_ XREG, BUSODD, :A1304;
-A1301: L_ T_ S7-1, :A1314;
-A1302: SINK_ AC1, TASK, BUS=0, :A1303;
-A1303: XREG_ L, :A1300;
-A1304: XREG_ LRSH1, :A1276;
-A1305: AC1_ LLSH1, :A1300;
-A1306: L_ R35+T, :A1307;
-A1307: R35_ L, L_ T, TASK, :A1305;
-A1310: T_ S4, :A1312;
-A1311: L_ 177776-T, :A1315;
-A1312: L_ S0+T, TASK, :A1316;
-A1313: L_ S0-T, TASK, :A1316;
-A1314: L_ S10-T, T_ S10, SH=0, :A1315;
-A1315: SINK_ S6, BUSODD, :A1310;
-A1316: S4_ M, :A1317;
-A1317: L_ S5-1, :A1322;
-A1320: S2_ M, :A1324;
-A1321: L_ AC0, TASK, BUS=0, :A1340;
-A1322: S5_ M, SH<0, :A1323;
-A1323: L_ S4, :A1320;
-A1324: L_ R10, TASK, :A1325;
-A1325: AC1_ L, :A1326;
-A1326: L_ R35, :A1327;
-A1327: T_ R36, :A1330;
-A1330: R36_ L, L_ T, :A1331;
-A1331: T_ 2, :A1261;
-A1332: T_ S3, :A1341;
-A1333: T_ AC0, BUS=0, :A1347;
-A1334: T_ S0, :A1345;
-A1335: T_ S7, SH<0, :A1344;
-A1336: SINK_ S7, TASK, BUSODD, :A1340;
-A1337: R36_ L, TASK, :A1346;
-A1340: IR_ 0, :A1332;
-A1341: L_ S7-1, :A1342;
-A1342: T_ 17.T, SH=0, :A1343;
-A1343: L_ AC0-T-1, :A1334;
-A1344: L_ R36+T, :A1336;
-A1345: L_ 0-T-1, :A1335;
-A1346: IR_ 100, :A1333;
-A1347: MAR_ 500-T-1, :A1350;
-A1350: L_ S7-1, :A1354;
-A1351: T_ 177777, :A1352;
-A1352: L_ MDXORT, :A1355;
-A1353: L_ MD, :A1355;
-A1354: SINK_ R0, SH=0, :A1351;
-A1355: MAR_ AC2, :A1356;
-A1356: S3_ M, :A1357;
-A1357: T_ MD, :A1360;
-A1360: L_ DISP+T, TASK, :A1361;
-A1361: IR_ S0, :A1371;
-A1362: S6_ M, SH<0, :A1432;
-A1363: T_ R36, :A1364;
-A1364: L_ S2+T, :A1365;
-A1365: R36_ L, :A1366;
-A1366: T_ R35, :A1367;
-A1367: L_ S4+T, TASK, :A1370;
-A1370: R35_ L, :A1371;
-A1371: L_ T_ S1-1, :A1402;
-A1372: L_ 3.T, SH<0, :A1374;
-A1373: L_ 0, TASK, :A1137;
-A1374: SINK_ DISP, SINK_ 10&DISP, TASK, BUS=0, :A1376;
-A1375: SINK_ DISP, SINK_ 10&DISP, TASK, BUS=0, :A1377;
-A1376: SINK_ R0, :A1405;
-A1377: S5_ M, :A1400;
-A1400: T_ S5-1, :A1414;
-A1401: SINK_ DISP, SINK_ 100&DISP, TASK, BUS=0, :A1420;
-A1402: S1_ M, SH<0, :A1403;
-A1403: L_ NWW, BUS=0, :A1372;
-A1404: MAR_ 7+T, :A1406;
-A1405: T_ AC2, :A1404;
-A1406: T_ S1, :A1407;
-A1407: L_ PC-1, :A1410;
-A1410: PC_ L, :A1411;
-A1411: L_ MD-T-1, TASK, :A1137;
-A1412: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1421;
-A1413: L_ 3, :A1433;
-A1414: T_ 14+T+1, :A1415;
-A1415: MAR_ AC2+T, :A1416;
-A1416: SINK_ R0, :A1417;
-A1417: L_ MD, :A1401;
-A1420: S5_ M, :A1412;
-A1421: T_ S7, :A1422;
-A1422: XMAR_ R36-T, :A1424;
-A1423: MAR_ R36-T, :A1424;
-A1424: SINK_ R0, :A1425;
-A1425: L_ MD, TASK, :A1426;
-A1426: R10_ L, :A1413;
-A1427: S6_ M, SH<0, :A1434;
-A1430: AC1_ L, :A1443;
-A1431: SINK_ R0, :A1435;
-A1432: L_ DISP, SINK_ 14&DISP, TASK, BUS, :A1430;
-A1433: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1430;
-A1434: L_ S6-1, :A1362;
-A1435: L_ 2, :A1433;
-A1436: SINK_ R0, :A1363;
-A1437: L_ S10, :A1427;
-A1440: XMAR_ R35, :A1450;
-A1441: MAR_ R35, :A1450;
-A1442: L_ 177777XORT, TASK, :A1455;
-A1443: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1530;
-A1444: L_ 177777XORT, :A1445;
-A1445: SINK_ DISP, SINK_ 20&DISP, BUS=0, :A1446;
-A1446: SAD_ L, :A1440;
-A1447: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1530;
-A1450: L_ S5ANDT, :A1451;
-A1451: T_ SAD, :A1452;
-A1452: T_ MD.T, :A1454;
-A1453: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1530;
-A1454: L_ S0ORT, TASK, :A1455;
-A1455: XREG_ L, :A1463;
-A1456: SINK_ DISP, SINK_ 3&DISP, BUS, :A1460;
-A1457: L_ S5, TASK, :A1455;
-A1460: XMAR_ T_ R35, :A1474;
-A1461: MAR_ T_ R35, :A1474;
-A1462: L_ S7+T, :A1515;
-A1463: SINK_ DISP, SINK_ 20&DISP, BUS=0, :A1456;
-A1464: L_ MDORT, :A1472;
-A1465: L_ MDXORT, :A1472;
-A1466: L_ 0-T-1, :A1470;
-A1467: T_ XREG, :A1442;
-A1470: T_ S0, :A1471;
-A1471: L_ MDANDT, :A1472;
-A1472: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1500;
-A1473: T_ XREG, :A1444;
-A1474: SINK_ AC1, BUS, :A1462;
-A1475: T_ XREG, :A1464;
-A1476: T_ XREG, :A1465;
-A1477: T_ XREG, :A1466;
-A1500: XREG_ L, :A1460;
-A1501: SINK_ AC1, TASK, BUSODD, :A1506;
-A1502: T_ S11, :A1507;
-A1503: T_ R0, :A1507;
-A1504: XMAR_ T_ R35, :A1462;
-A1505: MAR_ T_ R35, :A1462;
-A1506: SAD_ L, :A1502;
-A1507: L_ XREGANDT, :A1510;
-A1510: XREG_ L, L_ 0-T-1, :A1511;
-A1511: T_ S0, :A1512;
-A1512: T_ SAD.T, :A1513;
-A1513: L_ XREGORT, :A1514;
-A1514: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1516;
-A1515: MD_ XREG, :A1520;
-A1516: XREG_ L, :A1504;
-A1517: L_ MD, :A1501;
-A1520: SINK_ AC1, TASK, BUS, :A1521;
-A1521: R35_ L, :A1434;
-A1522: SAD_ LLSH1, L_ T, :EmuCycleBy0;
-A1523: T_ R36, :A1537;
-A1524: T_ MD, :A1534;
-A1525: L_ MD, TASK, :A1533;
-A1526: XMAR_ R36, :A1531;
-A1527: MAR_ R36, :A1531;
-A1530: L_ T_ S3, :A1526;
-A1531: L_ R10.T, SH=0, :A1532;
-A1532: XREG_ L, L_ 0-T-1, :A1524;
-A1533: XREG_ L, :A1523;
-A1534: L_ S0.T, :A1535;
-A1535: SAD_ L, L_ T, TASK, :A1536;
-A1536: R10_ L, :A1540;
-A1537: L_ S7+T, :A1544;
-A1540: T_ SAD, :A1541;
-A1541: L_ T_ XREGORT, :A1542;
-A1542: XREG_ L, L_ 0+1, SH=0, :A1543;
-A1543: SINK_ AC0, BUS, :A1522;
-A1544: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1545;
-A1545: R36_ L, :A1463;
+EmuBitBltRamCheck: SINK_ S0, BUSODD, :EmuBitBltFetchSize; BUSODD (M undriven, reading 1s: no RAM) picks EmuBitBltNoRam.
+EmuBitBltFetchDest: L_ T_ 4, :EmuBitBltFetch;      Words 4 and 5: DLX and DTY.
+EmuBitBltDone: AC1_ L, :EmuPcCheck;                AC1 gets L (0 when done); PC CALL's return (9.2.1).
+EmuBitBltFetch: MAR_ AC2+T, :EmuBitBltFetchDispatch; T and M: the pair's first word; AC2 is even, so MD then gives T+1.
+EmuBitBltNoRam: SINK_ R0, TASK, :EmuNoparTrap;     No RAM: BITBLT traps like an unused opcode (3.1).
+EmuBitBltFetchSize: L_ T_ 6, :EmuBitBltFetch;      Words 6 and 7: DW and DH.
+EmuBitBltSaveWidth: XREG_ L, L_ T, TASK, :EmuBitBltHeight; XREG: DW.
+EmuBitBltHeight: S1_ M, :EmuBitBltLinesDone;       S1: DH.
+EmuBitBltLinesDone: T_ AC1, :EmuBitBltLinesLeft;   AC1: the lines done (0, or as an interrupt left it).
+EmuBitBltLinesLeft: L_ S1-T, :EmuBitBltStoreLinesLeft;
+EmuBitBltStoreLinesLeft: S1_ M, TASK, SH<0, :EmuBitBltCheckLines; S1: DH-AC1, the lines left; SH<0 picks EmuBitBltDone.
+EmuBitBltCheckLines: SINK_ R0, :EmuBitBltFetchDest;
+EmuBitBltSaveDlx: R36_ L, L_ T, TASK, :EmuBitBltSaveDty; R36: DLX.
+EmuBitBltSaveDty: R10_ L, :EmuBitBltFetchSource;   R10: DTY.
+EmuBitBltFetchSource: L_ T_ 12, :EmuBitBltFetch;   Words 10 and 11 (12B, 13B): SLX and STY.
+EmuBitBltSaveSlx: S3_ M, L_ T, TASK, :EmuBitBltSaveSty; S3: SLX.
+EmuBitBltSaveSty: S4_ M, :EmuBitBltCompareX;       S4: STY.
+EmuBitBltFetchDispatch: SINK_ S0, BUS, :EmuBitBltPairFirst; BUS: M, the word, picks the pair's handler.
+EmuBitBltCompareX: T_ R36, :EmuBitBltSourceLeft;
+EmuBitBltPairFirst: L_ MD, :EmuBitBltPairFirst;
+EmuBitBltSourceLeft: L_ S3-T-1, :EmuBitBltSkewDifference;
+EmuBitBltLeftToRight: AC0_ L, L_ 0+1, TASK, :EmuBitBltDirection; AC0: the skew; S7 1: words go left to right.
+EmuBitBltRightToLeft: AC0_ L, L_ 0-1, TASK, :EmuBitBltDirection; S7 -1: right to left, safe for a block moving right.
+EmuBitBltDestWords: T_ MD, :EmuBitBltSaveDlx;
+EmuBitBltSkewDifference: T_ S0+1, SH<0, :EmuBitBltSkew; T: SLX-DLX; SH<0 (SLX <= DLX) picks EmuBitBltRightToLeft.
+EmuBitBltSizeWords: T_ MD, :EmuBitBltSaveWidth;    T: DH.
+EmuBitBltSkew: L_ 17.T, :EmuBitBltLeftToRight;     The skew: (SLX-DLX) AND 17B.
+EmuBitBltDirection: S7_ M, :EmuBitBltLeftEdge;     S7: the direction.
+EmuBitBltLeftEdge: T_ R36, :EmuBitBltLeftBit;
+EmuBitBltSourceWords: T_ MD, :EmuBitBltSaveSlx;
+EmuBitBltLeftBit: T_ 17.T, :EmuBitBltLeftMask;
+EmuBitBltFromRight: T_ XREG-1, :EmuBitBltSourceRight; Right to left: start at the right edge.
+EmuBitBltFirstBits: T_ R35+1, :EmuBitBltOtherBits; T: the first word's bits.
+EmuBitBltRightBit: T_ 17.T, :EmuBitBltRightMask;
+EmuBitBltNothing: L_ 0, TASK, :EmuBitBltDone;      DW <= 0: nothing to do (3.1).
+EmuBitBltLeftMask: MAR_ 500-T-1, :EmuBitBltLeftBits; MASKTAB+15-n (n: DLX AND 17B): bits n-15.
+EmuBitBltLeftBits: L_ 17-T, :EmuBitBltSaveLeftBits;
+EmuBitBltSaveLeftBits: R35_ L, :EmuBitBltLeftMaskWord; R35: the left word's bits less 1.
+EmuBitBltLeftMaskWord: L_ MD, TASK, :EmuBitBltSaveLeftMask;
+EmuBitBltSaveLeftMask: R0_ L, :EmuBitBltCheckWidth; AC3: the left edge's mask.
+EmuBitBltCheckWidth: L_ XREG-1, :EmuBitBltWidth;
+EmuBitBltWidth: T_ S0-1, SH<0, :EmuBitBltRightEdge; SH<0 (DW <= 0) picks EmuBitBltNothing.
+EmuBitBltRightEdge: T_ R36+T+1, :EmuBitBltRightBit; T: DLX+DW-1, the right edge.
+EmuBitBltRightMask: MAR_ 477-T-1, :EmuBitBltRightComplement; MASKTAB+14-n (n: the edge AND 17B; 457B, 0, for 15).
+EmuBitBltRightComplement: T_ 177777, :EmuBitBltCheckDirection;
+EmuBitBltCheckDirection: L_ S7-1, :EmuBitBltRightMaskWord;
+EmuBitBltRightMaskWord: L_ MDXORT, TASK, SH=0, :EmuBitBltSaveRightMask; Bits 0-n; SH=0 (S7 1) picks EmuBitBltFirstBits.
+EmuBitBltSaveRightMask: S11_ M, :EmuBitBltFromRight; S11: the right edge's mask.
+EmuBitBltSourceRight: L_ S3+T, :EmuBitBltSaveSourceRight;
+EmuBitBltSaveSourceRight: S3_ M, :EmuBitBltDestRight; S3: SLX+DW-1.
+EmuBitBltDestRight: L_ R36+T, :EmuBitBltSaveDestRight;
+EmuBitBltSaveDestRight: R36_ L, :EmuBitBltRightWord; R36: DLX+DW-1.
+EmuBitBltRightWord: T_ R36, :EmuBitBltRightBits;
+EmuBitBltRightBits: L_ 17.T, TASK, :EmuBitBltSaveRightBits;
+EmuBitBltSaveRightBits: R35_ L, :EmuBitBltSwapMasks; R35: the right word's bits less 1.
+EmuBitBltSwapMasks: T_ R0, :EmuBitBltSwapRight;    AC3 (the first word's mask) and S11 (the last's) swap.
+EmuBitBltSwapRight: L_ S11, :EmuBitBltSwapStore;
+EmuBitBltSwapStore: R0_ L, L_ T, TASK, :EmuBitBltSwapDone;
+EmuBitBltSwapDone: S11_ M, :EmuBitBltFirstBits;
+EmuBitBltCountWords: L_ 4, :EmuBitBltShiftCount;
+EmuBitBltOneWord: T_ R0, :EmuBitBltBothMasks;
+EmuBitBltOtherBits: L_ XREG-T-1, :EmuBitBltCheckOneWord; L: DW less those, less 1.
+EmuBitBltCheckOneWord: T_ 177760, SH<0, :EmuBitBltWordBits; SH<0 (the block fits the first word) picks EmuBitBltOneWord.
+EmuBitBltWordBits: T_ S0.T, :EmuBitBltCountWords;
+EmuBitBltShiftCount: SAD_ L, L_ T, TASK, :EmuCycleBy14; SAD 4: right 4, then EmuBitBltWordCount.
+EmuBitBltBothMasks: L_ S11.T, :EmuBitBltSaveBothMasks; AC3: both masks.
+EmuBitBltSaveBothMasks: R0_ L, L_ 0-1, :EmuBitBltSaveWordCount;
+EmuBitBltSaveWordCount: S10_ M, :EmuBitBltCompareY; S10: the line's words less 2.
+EmuBitBltCompareY: T_ S4, :EmuBitBltYDifference;
+EmuBitBltBottomUp: L_ 177777, :EmuBitBltSaveVertical; DTY >= STY: bottom to top, from the last line left.
+EmuBitBltTopDown: T_ AC1, :EmuBitBltSaveVertical;  Top to bottom, from the lines done.
+EmuBitBltYDifference: L_ R10-T, :EmuBitBltLastLine;
+EmuBitBltLastLine: T_ S1-1, SH<0, :EmuBitBltCheckVertical; SH<0 (DTY < STY) picks EmuBitBltTopDown.
+EmuBitBltCheckVertical: L_ 0, :EmuBitBltBottomUp;
+EmuBitBltSaveVertical: S6_ M, :EmuBitBltSourceY;   S6: 0 top to bottom, -1 bottom to top.
+EmuBitBltSourceY: L_ S4+T, :EmuBitBltSaveSourceY;
+EmuBitBltSaveSourceY: S4_ M, :EmuBitBltDestY;      S4: the source's first line.
+EmuBitBltDestY: L_ R10+T, :EmuBitBltSaveDestY;
+EmuBitBltSaveDestY: R10_ L, L_ 0+1, TASK, :EmuBitBltTwoPasses; R10: the destination's first line.
+EmuBitBltTwoPasses: S5_ M, :EmuBitBltSourcePass;   S5 1: addresses for the source, then the destination.
+EmuBitBltSourcePass: L_ S4, :EmuBitBltPassY;
+EmuBitBltPassY: AC1_ L, :EmuBitBltSourceTable;     AC1: the line, times BMR.
+EmuBitBltSourceTable: T_ 10, :EmuBitBltSourceX;    Words 8 and 9 (10B, 11B): SBCA and SBMR.
+EmuBitBltSourceX: L_ S3, :EmuBitBltFetchBitMap;
+EmuBitBltFetchBitMap: MAR_ AC2+T, :EmuBitBltPassX; BCA and BMR.
+EmuBitBltPassX: XREG_ L, :EmuBitBltWordReturn;     XREG: the X.
+EmuBitBltWordReturn: L_ 3, :EmuBitBltSetWordReturn;
+EmuBitBltSetWordReturn: SAD_ L, :EmuBitBltBca;     SAD 3: the cycle returns to EmuBitBltWordOffset.
+EmuBitBltBca: L_ MD, :EmuBitBltBmr;
+EmuBitBltBmr: T_ MD, :EmuBitBltSaveBca;
+EmuBitBltSaveBca: R35_ L, L_ T, TASK, :EmuBitBltSaveBmr; R35: BCA.
+EmuBitBltSaveBmr: S4_ M, :EmuBitBltWordMask;       S4: BMR.
+EmuBitBltWordMask: T_ 177760, :EmuBitBltXWord;
+EmuBitBltXWord: L_ T_ XREG.T, TASK, :EmuCycleBy14; X AND 177760B, right 4: its word.
+EmuBitBltAddWord: L_ R35+T, :EmuBitBltSaveAddress;
+EmuBitBltSaveAddress: R35_ L, :EmuBitBltMultiplier; R35: BCA plus X's word.
+EmuBitBltMultiplier: L_ S4, :EmuBitBltCheckLine;
+EmuBitBltNoAdd: L_ AC1, TASK, SH=0, :EmuBitBltDoubleLine; SH=0 (XREG was 0) picks EmuBitBltLineStep.
+EmuBitBltAddLine: T_ AC1, :EmuBitBltAddLineAddress;
+EmuBitBltMultiply: L_ XREG, BUSODD, :EmuBitBltShiftMultiplier; BUSODD (XREG[15]) picks EmuBitBltAddLine.
+EmuBitBltLineStep: L_ T_ S7-1, :EmuBitBltStepWords; The step from one line's end to the next's start.
+EmuBitBltCheckLine: SINK_ AC1, TASK, BUS=0, :EmuBitBltSaveMultiplier; BUS=0 (line 0) picks EmuBitBltLineStep.
+EmuBitBltSaveMultiplier: XREG_ L, :EmuBitBltMultiply; XREG: BMR, right 1 a pass.
+EmuBitBltShiftMultiplier: XREG_ LRSH1, :EmuBitBltNoAdd;
+EmuBitBltDoubleLine: AC1_ LLSH1, :EmuBitBltMultiply; AC1 left 1.
+EmuBitBltAddLineAddress: L_ R35+T, :EmuBitBltSaveSum;
+EmuBitBltSaveSum: R35_ L, L_ T, TASK, :EmuBitBltDoubleLine; R35 plus AC1.
+EmuBitBltStepBmr: T_ S4, :EmuBitBltStepDown;
+EmuBitBltNegateWords: L_ 177776-T, :EmuBitBltVerticalStep; Left to right: less the line's words.
+EmuBitBltStepDown: L_ S0+T, TASK, :EmuBitBltSaveStep; Plus BMR.
+EmuBitBltStepUp: L_ S0-T, TASK, :EmuBitBltSaveStep; Less BMR.
+EmuBitBltStepWords: L_ S10-T, T_ S10, SH=0, :EmuBitBltVerticalStep; SH=0 (S7 1) picks EmuBitBltNegateWords; L: words.
+EmuBitBltVerticalStep: SINK_ S6, BUSODD, :EmuBitBltStepBmr; BUSODD (S6 -1: bottom to top) picks EmuBitBltStepUp.
+EmuBitBltSaveStep: S4_ M, :EmuBitBltNextPass;      S4: the step, the source's, then the destination's.
+EmuBitBltNextPass: L_ S5-1, :EmuBitBltCountPass;
+EmuBitBltSaveSourceStep: S2_ M, :EmuBitBltDestPass; S2: the source's step.
+EmuBitBltCheckSkew: L_ AC0, TASK, BUS=0, :EmuBitBltNoSourceAhead; BUS=0 (skew 0) picks EmuBitBltSkewMask.
+EmuBitBltCountPass: S5_ M, SH<0, :EmuBitBltStep;   SH<0 (both passes done) picks EmuBitBltCheckSkew.
+EmuBitBltStep: L_ S4, :EmuBitBltSaveSourceStep;
+EmuBitBltDestPass: L_ R10, TASK, :EmuBitBltDestLine;
+EmuBitBltDestLine: AC1_ L, :EmuBitBltSourceAddress; AC1: the destination's line.
+EmuBitBltSourceAddress: L_ R35, :EmuBitBltDestX;
+EmuBitBltDestX: T_ R36, :EmuBitBltSaveSourceStart;
+EmuBitBltSaveSourceStart: R36_ L, L_ T, :EmuBitBltDestTable; R36: the source address; L: the destination's X.
+EmuBitBltDestTable: T_ 2, :EmuBitBltFetchBitMap;   Words 2 and 3: DBCA and DBMR.
+EmuBitBltSkewed: T_ S3, :EmuBitBltSkewDirection;
+EmuBitBltSkewMask: T_ AC0, BUS=0, :EmuBitBltSkewMaskWord; BUS=0 (skew 0) picks EmuBitBltSkewComplement.
+EmuBitBltRightSkewTest: T_ S0, :EmuBitBltNegateSkewTest;
+EmuBitBltCheckSourceAhead: T_ S7, SH<0, :EmuBitBltNextSource; SH<0 (two source words) picks EmuBitBltSourceAhead.
+EmuBitBltSourceInPlace: SINK_ S7, TASK, BUSODD, :EmuBitBltNoSourceAhead; BUSODD (S7, odd) ends at EmuBitBltSkewMask.
+EmuBitBltSourceAhead: R36_ L, TASK, :EmuBitBltSetSourceAhead; R36 on a word; IR 100B: each line loads the one before.
+EmuBitBltNoSourceAhead: IR_ 0, :EmuBitBltSkewed;   IR 0.
+EmuBitBltSkewDirection: L_ S7-1, :EmuBitBltSourceBit;
+EmuBitBltSourceBit: T_ 17.T, SH=0, :EmuBitBltSkewTest; SH=0 (S7 1) picks EmuBitBltCheckSourceAhead.
+EmuBitBltSkewTest: L_ AC0-T-1, :EmuBitBltRightSkewTest; L: the skew less the source's first bit, less 1.
+EmuBitBltNextSource: L_ R36+T, :EmuBitBltSourceInPlace;
+EmuBitBltNegateSkewTest: L_ 0-T-1, :EmuBitBltCheckSourceAhead; Right to left: the reverse.
+EmuBitBltSetSourceAhead: IR_ 100, :EmuBitBltSkewMask;
+EmuBitBltSkewMaskWord: MAR_ 500-T-1, :EmuBitBltSkewMaskDirection; MASKTAB+15-skew: the low 16-skew bits.
+EmuBitBltSkewMaskDirection: L_ S7-1, :EmuBitBltSkewMaskSide;
+EmuBitBltSkewComplement: T_ 177777, :EmuBitBltHighSkewBits;
+EmuBitBltHighSkewBits: L_ MDXORT, :EmuBitBltFunction; Right to left, or skew 0 (0): the complement.
+EmuBitBltLowSkewBits: L_ MD, :EmuBitBltFunction;
+EmuBitBltSkewMaskSide: SINK_ R0, SH=0, :EmuBitBltSkewComplement; SH=0 (S7 1) picks EmuBitBltLowSkewBits.
+EmuBitBltFunction: MAR_ AC2, :EmuBitBltSaveSkewMask; Word 0: FUNCTION.
+EmuBitBltSaveSkewMask: S3_ M, :EmuBitBltFunctionWord; S3: the skew mask, the bits from the previous source word.
+EmuBitBltFunctionWord: T_ MD, :EmuBitBltAddFlag;
+EmuBitBltAddFlag: L_ DISP+T, TASK, :EmuBitBltLoadIr; IR's 100B joins FUNCTION, whose bits 0-9 are 0.
+EmuBitBltLoadIr: IR_ S0, :EmuBitBltNextLine;       IR: FUNCTION, for DISP.
+EmuBitBltSaveMiddleCount: S6_ M, SH<0, :EmuBitBltMiddleWord; SH<0 (none left) picks EmuBitBltNoMiddle.
+EmuBitBltEndLine: T_ R36, :EmuBitBltSourceLine;
+EmuBitBltSourceLine: L_ S2+T, :EmuBitBltSaveSourceLine; Each address plus its step.
+EmuBitBltSaveSourceLine: R36_ L, :EmuBitBltDestLineAddress;
+EmuBitBltDestLineAddress: T_ R35, :EmuBitBltDestLineStep;
+EmuBitBltDestLineStep: L_ S4+T, TASK, :EmuBitBltSaveDestLine;
+EmuBitBltSaveDestLine: R35_ L, :EmuBitBltNextLine;
+EmuBitBltNextLine: L_ T_ S1-1, :EmuBitBltSaveLines; Each line: S1 counts down.
+EmuBitBltGrayIndex: L_ 3.T, SH<0, :EmuBitBltInterruptCheck; S1 AND 3; SH<0 (NWW[0]) picks EmuBitBltLine.
+EmuBitBltFinished: L_ 0, TASK, :EmuBitBltDone;     AC1 0.
+EmuBitBltInterruptCheck: SINK_ DISP, SINK_ 10&DISP, TASK, BUS=0, :EmuBitBltInterrupted; BUS=0 (no gray) skips it.
+EmuBitBltNoInterrupt: SINK_ DISP, SINK_ 10&DISP, TASK, BUS=0, :EmuBitBltLine; The same.
+EmuBitBltInterrupted: SINK_ R0, :EmuBitBltTable;   An interrupt waits: AC1 the lines done, PC backed up (3.1).
+EmuBitBltLine: S5_ M, :EmuBitBltFetchGray;         S5: the gray index, S1 AND 3.
+EmuBitBltFetchGray: T_ S5-1, :EmuBitBltGrayWord;
+EmuBitBltLineStart: SINK_ DISP, SINK_ 100&DISP, TASK, BUS=0, :EmuBitBltSaveGray; BUS=0 (IR 100B 0) skips the load.
+EmuBitBltSaveLines: S1_ M, SH<0, :EmuBitBltCheckInterrupt; SH<0 (no lines left) picks EmuBitBltFinished.
+EmuBitBltCheckInterrupt: L_ NWW, BUS=0, :EmuBitBltGrayIndex; BUS=0 (NWW 0) picks EmuBitBltNoInterrupt.
+EmuBitBltFetchHeight: MAR_ 7+T, :EmuBitBltLinesNotDone; Word 7: DH.
+EmuBitBltTable: T_ AC2, :EmuBitBltFetchHeight;
+EmuBitBltLinesNotDone: T_ S1, :EmuBitBltBackUp;
+EmuBitBltBackUp: L_ PC-1, :EmuBitBltSavePc;
+EmuBitBltSavePc: PC_ L, :EmuBitBltSaveLinesDone;   PC less 1 runs BITBLT again.
+EmuBitBltSaveLinesDone: L_ MD-T-1, TASK, :EmuBitBltDone; DH less the lines left.
+EmuBitBltLoadAhead: SINK_ DISP, SINK_ 40&DISP, BUS=0, :EmuBitBltAheadAddress; BUS=0 (FUNCTION[10] 0): MAR, else XMAR.
+EmuBitBltFirstWord: L_ 3, :EmuBitBltWordKind;      AC1 3: the first word, under AC3's mask.
+EmuBitBltGrayWord: T_ 14+T+1, :EmuBitBltGrayAddress; Word 12 (14B) plus the index.
+EmuBitBltGrayAddress: MAR_ AC2+T, :EmuBitBltGrayWait;
+EmuBitBltGrayWait: SINK_ R0, :EmuBitBltGray;
+EmuBitBltGray: L_ MD, :EmuBitBltLineStart;
+EmuBitBltSaveGray: S5_ M, :EmuBitBltLoadAhead;     S5: the gray word.
+EmuBitBltAheadAddress: T_ S7, :EmuBitBltAheadAlternate;
+EmuBitBltAheadAlternate: XMAR_ R36-T, :EmuBitBltAheadWait;
+EmuBitBltAheadMain: MAR_ R36-T, :EmuBitBltAheadWait;
+EmuBitBltAheadWait: SINK_ R0, :EmuBitBltAheadWord;
+EmuBitBltAheadWord: L_ MD, TASK, :EmuBitBltSaveAhead;
+EmuBitBltSaveAhead: R10_ L, :EmuBitBltFirstWord;   R10: the source word before the first.
+EmuBitBltSaveMiddle: S6_ M, SH<0, :EmuBitBltMiddleCount; SH<0 (S10 -1: one word) picks EmuBitBltEndLine.
+EmuBitBltSetKind: AC1_ L, :EmuBitBltSourceBlock;   AC1: 3 the first word, 2 the last, else a middle word.
+EmuBitBltNoMiddle: SINK_ R0, :EmuBitBltLastWord;
+EmuBitBltMiddleWord: L_ DISP, SINK_ 14&DISP, TASK, BUS, :EmuBitBltSetKind; L, for AC1: FUNCTION AND 14B; BUS: the type.
+EmuBitBltWordKind: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :EmuBitBltSetKind; BUS: FUNCTION[12-13], the source type.
+EmuBitBltMiddleCount: L_ S6-1, :EmuBitBltSaveMiddleCount;
+EmuBitBltLastWord: L_ 2, :EmuBitBltWordKind;       AC1 2: the last word, under S11's mask.
+EmuBitBltLineDone: SINK_ R0, :EmuBitBltEndLine;
+EmuBitBltAfterFirst: L_ S10, :EmuBitBltSaveMiddle; S6 counts the middle words.
+EmuBitBltBrushAlternate: XMAR_ R35, :EmuBitBltBrushGray;
+EmuBitBltBrushMain: MAR_ R35, :EmuBitBltBrushGray;
+EmuBitBltComplementWord: L_ 177777XORT, TASK, :EmuBitBltSaveSourceWord;
+EmuBitBltSourceBlock: SINK_ DISP, SINK_ 40&DISP, BUS=0, :EmuBitBltFetchSourceWord; Type 0; XMAR if FUNCTION[10].
+EmuBitBltBrushComplement: L_ 177777XORT, :EmuBitBltBrushBank;
+EmuBitBltBrushBank: SINK_ DISP, SINK_ 20&DISP, BUS=0, :EmuBitBltSaveComplement; BUS=0 (FUNCTION[11] 0): MAR, else XMAR.
+EmuBitBltSaveComplement: SAD_ L, :EmuBitBltBrushAlternate;
+EmuBitBltSourceComplement: SINK_ DISP, SINK_ 40&DISP, BUS=0, :EmuBitBltFetchSourceWord; Type 1, the same.
+EmuBitBltBrushGray: L_ S5ANDT, :EmuBitBltBrushNot; The gray AND the source.
+EmuBitBltBrushNot: T_ SAD, :EmuBitBltBrushDest;
+EmuBitBltBrushDest: T_ MD.T, :EmuBitBltBrushMerge; The destination AND NOT the source.
+EmuBitBltSourceBrush: SINK_ DISP, SINK_ 40&DISP, BUS=0, :EmuBitBltFetchSourceWord; Type 2, the same.
+EmuBitBltBrushMerge: L_ S0ORT, TASK, :EmuBitBltSaveSourceWord;
+EmuBitBltSaveSourceWord: XREG_ L, :EmuBitBltDestBank; XREG: the source word.
+EmuBitBltOperation: SINK_ DISP, SINK_ 3&DISP, BUS, :EmuBitBltDestAlternate; BUS: FUNCTION[14-15], the operation.
+EmuBitBltSourceGray: L_ S5, TASK, :EmuBitBltSaveSourceWord; Type 3: the gray word.
+EmuBitBltDestAlternate: XMAR_ T_ R35, :EmuBitBltReplace;
+EmuBitBltDestMain: MAR_ T_ R35, :EmuBitBltReplace;
+EmuBitBltNextDest: L_ S7+T, :EmuBitBltStore;
+EmuBitBltDestBank: SINK_ DISP, SINK_ 20&DISP, BUS=0, :EmuBitBltOperation; BUS=0 (FUNCTION[11] 0): MAR, else XMAR.
+EmuBitBltOr: L_ MDORT, :EmuBitBltResultBank;
+EmuBitBltXor: L_ MDXORT, :EmuBitBltResultBank;
+EmuBitBltNotSource: L_ 0-T-1, :EmuBitBltEraseMask;
+EmuBitBltComplement: T_ XREG, :EmuBitBltComplementWord; Type 1.
+EmuBitBltEraseMask: T_ S0, :EmuBitBltAnd;
+EmuBitBltAnd: L_ MDANDT, :EmuBitBltResultBank;
+EmuBitBltResultBank: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :EmuBitBltSaveResult; BUS=0 (FUNCTION[11] 0): MAR.
+EmuBitBltBrush: T_ XREG, :EmuBitBltBrushComplement; Type 2: gray where the source is 1, else the destination.
+EmuBitBltReplace: SINK_ AC1, BUS, :EmuBitBltNextDest; Operation 0, and each store: BUS (AC1 3 or 2) picks EmuBitBltEdge.
+EmuBitBltPaint: T_ XREG, :EmuBitBltOr;             Operation 1.
+EmuBitBltInvert: T_ XREG, :EmuBitBltXor;           Operation 2.
+EmuBitBltErase: T_ XREG, :EmuBitBltNotSource;      Operation 3.
+EmuBitBltSaveResult: XREG_ L, :EmuBitBltDestAlternate;
+EmuBitBltEdgeKind: SINK_ AC1, TASK, BUSODD, :EmuBitBltSaveOld; BUSODD (AC1 3: the first word) picks EmuBitBltFirstMask.
+EmuBitBltLastMask: T_ S11, :EmuBitBltMaskNew;
+EmuBitBltFirstMask: T_ R0, :EmuBitBltMaskNew;
+EmuBitBltEdgeAlternate: XMAR_ T_ R35, :EmuBitBltNextDest;
+EmuBitBltEdgeMain: MAR_ T_ R35, :EmuBitBltNextDest;
+EmuBitBltSaveOld: SAD_ L, :EmuBitBltLastMask;
+EmuBitBltMaskNew: L_ XREGANDT, :EmuBitBltSaveMasked;
+EmuBitBltSaveMasked: XREG_ L, L_ 0-T-1, :EmuBitBltOutside;
+EmuBitBltOutside: T_ S0, :EmuBitBltKeepOld;
+EmuBitBltKeepOld: T_ SAD.T, :EmuBitBltMergeEdge;
+EmuBitBltMergeEdge: L_ XREGORT, :EmuBitBltEdgeBank;
+EmuBitBltEdgeBank: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :EmuBitBltSaveEdge; BUS=0 (FUNCTION[11] 0): MAR, else XMAR.
+EmuBitBltStore: MD_ XREG, :EmuBitBltWordDone;
+EmuBitBltSaveEdge: XREG_ L, :EmuBitBltEdgeAlternate;
+EmuBitBltEdge: L_ MD, :EmuBitBltEdgeKind;          The first or last word keeps the bits outside its mask.
+EmuBitBltWordDone: SINK_ AC1, TASK, BUS, :EmuBitBltSaveDestAddress; BUS: AC1 picks what follows.
+EmuBitBltSaveDestAddress: R35_ L, :EmuBitBltMiddleCount; R35: the next destination word.
+EmuBitBltCycle: SAD_ LLSH1, L_ T, :EmuCycleBy0;    SAD 2: left by the skew, then EmuBitBltRotated.
+EmuBitBltSourceNext: T_ R36, :EmuBitBltNextSourceAddress;
+EmuBitBltSourceWord: T_ MD, :EmuBitBltThisPart;
+EmuBitBltUnskewed: L_ MD, TASK, :EmuBitBltSaveUnskewed;
+EmuBitBltSourceAlternate: XMAR_ R36, :EmuBitBltPreviousPart;
+EmuBitBltSourceMain: MAR_ R36, :EmuBitBltPreviousPart;
+EmuBitBltFetchSourceWord: L_ T_ S3, :EmuBitBltSourceAlternate; T: the skew mask.
+EmuBitBltPreviousPart: L_ R10.T, SH=0, :EmuBitBltSavePreviousPart; From R10; SH=0 (skew 0) picks EmuBitBltUnskewed.
+EmuBitBltSavePreviousPart: XREG_ L, L_ 0-T-1, :EmuBitBltSourceWord;
+EmuBitBltSaveUnskewed: XREG_ L, :EmuBitBltSourceNext;
+EmuBitBltThisPart: L_ S0.T, :EmuBitBltSaveThisPart;
+EmuBitBltSaveThisPart: SAD_ L, L_ T, TASK, :EmuBitBltKeepSource;
+EmuBitBltKeepSource: R10_ L, :EmuBitBltMergeParts; R10: this source word, for the next.
+EmuBitBltNextSourceAddress: L_ S7+T, :EmuBitBltTypeDispatch;
+EmuBitBltMergeParts: T_ SAD, :EmuBitBltMerged;
+EmuBitBltMerged: L_ T_ XREGORT, :EmuBitBltSkewReturn;
+EmuBitBltSkewReturn: XREG_ L, L_ 0+1, SH=0, :EmuBitBltRotate; SH=0 (0) skips the cycle, to EmuBitBltSourceNext.
+EmuBitBltRotate: SINK_ AC0, BUS, :EmuBitBltCycle;  BUS: the skew picks EmuCycleBy0-17.
+EmuBitBltTypeDispatch: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :EmuBitBltSaveSourceAddress; BUS: the type's last step.
+EmuBitBltSaveSourceAddress: R36_ L, :EmuBitBltDestBank; R36: the next source word.
 KsecCommand: T_ 2, :KsecFetchCommand;
 KsecIdle: L_ 177777, CLRSTAT, :KsecSleep;          No command: wait a sector.
 KsecFetchAddress: T_ 10, :KsecAddressDiskAddress;

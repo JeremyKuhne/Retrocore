@@ -174,8 +174,8 @@ public sealed partial class AltoMicroassembler
         Error(file, line, $"There is no free block of {count} for '!{text}'.");
     }
 
-    // %mask2,mask1,init,names: the lowest P with P AND mask1 = init where the names' places are free, the names at P
-    // ORed with the successive values of mask2's bits that P leaves 0.
+    // %mask2,mask1,init,names: the lowest P with P AND mask1 = init where every place up to the last name is free,
+    // the names at P ORed with the successive values of mask2's bits that P leaves 0.
     private void MaskedPredefinition(string file, int line, string text)
     {
         string[] parts = text.Split(',');

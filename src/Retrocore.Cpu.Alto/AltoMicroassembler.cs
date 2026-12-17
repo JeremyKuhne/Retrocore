@@ -183,7 +183,7 @@ public sealed partial class AltoMicroassembler
     }
 
     // Splits a source into statements: each ends at a semicolon, the rest of its line is a comment, and blanks and
-    // control characters are left out (but kept in the written form, trimmed).
+    // control characters are left out (the written form keeps blanks, tabs and line ends as single spaces, trimmed).
     private static IEnumerable<(string Statement, string Written, int Line)> Statements(string text)
     {
         StringBuilder statement = new();

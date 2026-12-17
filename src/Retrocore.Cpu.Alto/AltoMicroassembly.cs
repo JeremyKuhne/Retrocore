@@ -51,12 +51,12 @@ public sealed class AltoMicroassembly
     public IReadOnlyList<ushort> Constants { get; }
 
     /// <summary>
-    ///  Gets whether each constant memory location was given a value.
+    ///  Gets whether each constant memory location was given a value; location 0 always holds constant 0.
     /// </summary>
     public IReadOnlyList<bool> ConstantsUsed { get; }
 
     /// <summary>
-    ///  Gets the microaddress of each label, by name.
+    ///  Gets the microaddress of each statement's label, by name.
     /// </summary>
     public IReadOnlyDictionary<string, int> Labels { get; }
 

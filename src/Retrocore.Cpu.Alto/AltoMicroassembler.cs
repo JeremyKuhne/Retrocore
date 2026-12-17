@@ -25,9 +25,9 @@ namespace Retrocore.Cpu.Alto;
 ///   <item>
 ///    <description>
 ///     <c>$name$Lw1,w2,w3;</c> defines a literal symbol by the three words of the document's appendix I;
-///     <c>$name$Rn;</c> names an R register; <c>$name$n;</c> declares a constant, at the first free location of the
-///     constant memory unless its value is already there; and <c>$name$Mb:v;</c> declares a mask constant, whose bus
-///     source is <c>b</c>.
+///     <c>$name$Rn;</c> names an R register; <c>$name$n;</c> declares a constant, at the first location of the
+///     constant memory, searching up from 0, that is free or already holds its value; and <c>$name$Mb:v;</c>
+///     declares a mask constant, whose bus source is <c>b</c>.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -56,7 +56,7 @@ namespace Retrocore.Cpu.Alto;
 ///   F2 = 7 when F1 is taken; constant 0 is left out when the statement loads R, which puts 0 on the bus.
 ///  </para>
 ///  <para>
-///   Numbers are octal. R registers from 40B are the S registers and M of the RAM-related tasks (section 8.3 of the
+///   Numbers are octal. R registers from 40B are the S registers and M of the RAM-related tasks (section 8.7 of the
 ///   hardware manual): as destinations they are BS 4 with RSELECT less 40B, as sources BS 3. Symbols are matched
 ///   with letter case ignored, as Mu's are.
 ///  </para>
@@ -64,9 +64,14 @@ namespace Retrocore.Cpu.Alto;
 public sealed partial class AltoMicroassembler
 {
     private const int Words = 1024;
-    private const int MaxIncludeDepth = 8;
 
-    // Appendix I's types, octal there.
+    // The document allows nesting to three levels: the first file and three more.
+    private const int MaxIncludeDepth = 4;
+
+    // Appendix I's types, octal there. For the data F2 types the scan's "legal as" column reads 14B as the source and
+    // 15B as the destination, against its side-effect column (14B sets BS 1, loading R; 15B BS 0, reading it); the
+    // side effects are what the hardware needs, and AltoMicroassemblerXeroxTests assembles Xerox's ROM0 source to
+    // the dump with them.
     private const int TypeRDestination = 3;
     private const int TypeRSource = 4;
     private const int TypeConstant = 5;
@@ -164,7 +169,7 @@ public sealed partial class AltoMicroassembler
 
         if (_includeDepth >= MaxIncludeDepth)
         {
-            Error(fromFile, line, $"Includes nest more than {MaxIncludeDepth} deep.");
+            Error(fromFile, line, $"Includes nest more than {MaxIncludeDepth - 1} deep.");
             return;
         }
 

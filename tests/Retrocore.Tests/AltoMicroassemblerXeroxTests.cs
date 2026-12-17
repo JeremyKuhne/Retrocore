@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Xerox's sources are test input only, never part of Retrocore: <c>RETROCORE_ALTO_MICROCODE</c> names the folder
 ///   holding <c>altoconsts23.mu</c> and <c>altoIIcode3.mu</c> (Bitsavers' <c>pdf/xerox/alto/microcode</c>, the plans
-///   repository's <c>docs/alto/microcode</c>, where they end in <c>.txt</c>), and <c>RETROCORE_ALTO_ROMS</c> the
-///   dumps. Without both the test is inconclusive.
+///   repository's <c>RetroCore/assets/docs/alto/microcode</c>, where they end in <c>.txt</c>), and
+///   <c>RETROCORE_ALTO_ROMS</c> the dumps. Without both the test is inconclusive.
 ///  </para>
 ///  <para>
 ///   <c>altoIIcode3.mu.txt</c> is an Alto dump file that also holds both versions of the memory refresh task that

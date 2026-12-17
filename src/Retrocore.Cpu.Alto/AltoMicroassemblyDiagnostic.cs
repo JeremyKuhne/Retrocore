@@ -8,7 +8,7 @@ namespace Retrocore.Cpu.Alto;
 ///  An error <see cref="AltoMicroassembler"/> found in a statement.
 /// </summary>
 /// <param name="File">The source file's name, as given or included.</param>
-/// <param name="Line">The line the statement starts on, from 1.</param>
+/// <param name="Line">The line the statement starts on, from 1; 0 when the first file itself is missing.</param>
 /// <param name="Message">What is wrong.</param>
 public sealed record AltoMicroassemblyDiagnostic(string File, int Line, string Message)
 {

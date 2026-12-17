@@ -175,7 +175,7 @@ public sealed partial class AltoMicroassembler
     }
 
     // %mask2,mask1,init,names: the lowest P with P AND mask1 = init where the names' places are free, the names at P
-    // ORed with the successive values of mask2's bits that init leaves 0.
+    // ORed with the successive values of mask2's bits that P leaves 0.
     private void MaskedPredefinition(string file, int line, string text)
     {
         string[] parts = text.Split(',');
@@ -273,7 +273,7 @@ public sealed partial class AltoMicroassembler
 
             if (!_mentioned.Add(name))
             {
-                Error(file, line, $"'{name}' is predefined after it was used.");
+                Error(file, line, $"'{name}' is already used or predefined.");
                 continue;
             }
 

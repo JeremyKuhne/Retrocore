@@ -181,8 +181,9 @@ code.
    sends. IFS gives net boot, file service and time, by the Pup, boot and CopyDisk specifications. Raw host Ethernet
    is later.
 9. **Fixtures outside the repository.** Tests that need Xerox's PROMs read them from `RETROCORE_ALTO_ROMS`, and those
-   that need packs from `RETROCORE_ALTO_MEDIA`, and the test that assembles Xerox's own microcode sources reads
-   them from `RETROCORE_ALTO_MICROCODE`; all are Inconclusive without them. The SDK's microcode, built by the tests,
+   that need packs from `RETROCORE_ALTO_MEDIA` (from phase 3), the ContrAlto 2 oracle's tests read its results from
+   `RETROCORE_ALTO_ORACLE`, and the test that assembles Xerox's own microcode sources reads them from
+   `RETROCORE_ALTO_MICROCODE`; all are Inconclusive without them. The SDK's microcode, built by the tests,
    needs none of them.
 
 ## Shape in the code base

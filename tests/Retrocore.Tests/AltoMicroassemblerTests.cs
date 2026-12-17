@@ -207,8 +207,8 @@ public class AltoMicroassemblerTests
     }
 
     /// <summary>
-    ///  A constant goes to the first free location unless its value is already there; a mask constant goes to a
-    ///  location of its bus source; a constant is gated with F1 = 7, or F2 = 7 when F1 is taken.
+    ///  A constant goes to the first location, searching up from 0, that is free or already holds its value; a mask
+    ///  constant goes to a location of its bus source; a constant is gated with F1 = 7, or F2 = 7 when F1 is taken.
     /// </summary>
     [TestMethod]
     public void ConstantsAreSharedAndGated()
@@ -287,21 +287,25 @@ public class AltoMicroassemblerTests
     }
 
     /// <summary>
-    ///  A predefinition after its name is used, a missing include and conflicting fields are errors.
+    ///  A predefinition after its name is used, a missing include, conflicting fields and a field value too large are
+    ///  errors.
     /// </summary>
     [TestMethod]
     public void MisuseIsReported()
     {
         AltoMicroassembly assembly = Assemble("""
             #Missing.mu;
+            $WIDE$L016020,000000,000000;
             L_ AC0, :Q;
             !1,2,Q,R;
             Q: L_ FIVE, L_ SIX, :Q;
+            WIDE, :Q;
             """);
 
         assembly.Diagnostics.Select(diagnostic => diagnostic.Message).Should().Equal(
             "There is no file 'Missing.mu'.",
-            "'Q' is predefined after it was used.",
-            "Two constants in one statement.");
+            "'Q' is already used or predefined.",
+            "Two constants in one statement.",
+            "20B is too large for F1.");
     }
 }

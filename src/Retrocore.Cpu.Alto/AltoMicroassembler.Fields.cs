@@ -349,6 +349,20 @@ public sealed partial class AltoMicroassembler
 
         private void Set(ref int? field, int value, string name)
         {
+            // A literal symbol's value is 10 bits, wider than any field.
+            int largest = name switch
+            {
+                "RSELECT" => 0x1F,
+                "BS" => 7,
+                _ => 0xF
+            };
+
+            if (value > largest)
+            {
+                Error($"{Convert.ToString(value, 8)}B is too large for {name}.");
+                return;
+            }
+
             if (field is { } existing && existing != value)
             {
                 Error($"{name} is both {Convert.ToString(existing, 8)}B and {Convert.ToString(value, 8)}B.");

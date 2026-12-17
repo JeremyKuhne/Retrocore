@@ -257,6 +257,115 @@ public static class DmkFormat
         return new(image, Losses(disk));
     }
 
+    /// <summary>
+    ///  Patches only changed sector fields, keeping the original DMK gaps, headers and trailer.
+    /// </summary>
+    /// <param name="disk">The disk with changed sectors.</param>
+    /// <param name="image">The original image.</param>
+    /// <returns>The patched image.</returns>
+    /// <exception cref="InvalidDataException">A sector is ambiguous, truncated or cannot be patched safely.</exception>
+    public static byte[] Patch(FloppyDisk disk, ReadOnlySpan<byte> image)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (!IsDmk(image)) { throw new InvalidDataException("The image is not DMK."); }
+        (int cylinders, int sides, int length, bool singleOnly) = Geometry(image);
+        if (disk.Cylinders > cylinders || disk.Sides > sides)
+        {
+            throw new InvalidDataException("The DMK disk's geometry changed.");
+        }
+
+        byte[] result = image.ToArray();
+        for (int cylinder = 0; cylinder < cylinders; cylinder++)
+        {
+            for (int side = 0; side < sides; side++)
+            {
+                Span<byte> track = result.AsSpan(HeaderSize + (((cylinder * sides) + side) * length), length);
+                List<DmkField> fields = Locate(track, singleOnly, exactSizes: false);
+                IReadOnlyList<FloppySector> sectors = disk.Track(cylinder, side);
+                if (fields.Count != sectors.Count)
+                {
+                    throw new InvalidDataException($"DMK track {cylinder}, side {side} changed identity.");
+                }
+
+                HashSet<(int Track, int Side, int Sector)> identities = [];
+                foreach (DmkField field in fields)
+                {
+                    FloppySector sector = field.Sector;
+                    if (!identities.Add((sector.Track, sector.Side, sector.Sector)))
+                    {
+                        throw new InvalidDataException($"DMK sector {sector.Track}:{sector.Side}:{sector.Sector} is ambiguous.");
+                    }
+
+                    int crc = field.Data + ((sector.Data.Length + 1) * field.Step);
+                    if (crc + field.Step >= track.Length)
+                    {
+                        throw new InvalidDataException($"DMK sector {sector.Track}:{sector.Side}:{sector.Sector} has a truncated CRC.");
+                    }
+                }
+
+                HashSet<(int Track, int Side, int Sector)> diskIdentities = [];
+                foreach (FloppySector sector in sectors)
+                {
+                    if (!diskIdentities.Add((sector.Track, sector.Side, sector.Sector)))
+                    {
+                        throw new InvalidDataException($"DMK sector {sector.Track}:{sector.Side}:{sector.Sector} is ambiguous.");
+                    }
+                }
+
+                bool changed = false;
+                for (int index = 0; index < fields.Count; index++)
+                {
+                    DmkField field = fields[index];
+                    FloppySector was = field.Sector;
+                    FloppySector now = sectors[index];
+                    if (was.Track != now.Track
+                        || was.Side != now.Side
+                        || was.Sector != now.Sector
+                        || was.Data.Length != now.Data.Length
+                        || was.DoubleDensity != now.DoubleDensity)
+                    {
+                        throw new InvalidDataException($"DMK track {cylinder}, side {side} changed sector identity.");
+                    }
+
+                    if (was.CrcError != now.CrcError)
+                    {
+                        throw new InvalidDataException($"DMK sector {cylinder}:{side}:{now.Sector} changes its CRC error flag.");
+                    }
+
+                    if (was.Data.SequenceEqual(now.Data) && was.DataAddressMark == now.DataAddressMark) { continue; }
+                    if (was.CrcError)
+                    {
+                        throw new InvalidDataException($"DMK sector {cylinder}:{side}:{now.Sector} has a CRC error and cannot be overwritten.");
+                    }
+
+                    changed = true;
+                    if (was.DataAddressMark != now.DataAddressMark)
+                    {
+                        Put(track, field.Data, now.DataAddressMark, field.Step);
+                    }
+
+                    for (int at = 0; at < now.Data.Length; at++)
+                    {
+                        if (was.Data[at] == now.Data[at]) { continue; }
+                        Put(track, field.Data + ((at + 1) * field.Step), now.Data[at], field.Step);
+                    }
+
+                    int crcAt = field.Data + ((now.Data.Length + 1) * field.Step);
+                    ushort crc = DataCrc(now.DataAddressMark, now.Data, now.DoubleDensity);
+                    Put(track, crcAt, (byte)(crc >> 8), field.Step);
+                    Put(track, crcAt + field.Step, (byte)crc, field.Step);
+                }
+
+                if (changed && !ReadsAs(track, sectors, singleOnly))
+                {
+                    throw new InvalidDataException($"DMK track {cylinder}, side {side} has overlapping sectors and cannot be patched safely.");
+                }
+            }
+        }
+
+        return result;
+    }
+
     // A layout's track with a disk's sectors written in, or null when the sectors are not the ones the track holds.
     private static byte[]? Patched(ReadOnlySpan<byte> old, IReadOnlyList<FloppySector> sectors, bool singleOnly)
     {

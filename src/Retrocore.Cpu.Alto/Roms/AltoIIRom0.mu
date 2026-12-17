@@ -3,9 +3,9 @@
 ;
 ; This is the first form of Retrocore's source: written by Retrocore's tools from the dumped PROMs of an Alto II
 ; XM, it assembles with Retrocore's AltoMicroassembler to those PROMs bit for bit, so ROM0 and the constant ROM can
-; be built without the dumps. Each statement is one microinstruction, in address order and labeled by its address
-; (A1234 is 1234B), so Mu's placement, the lowest free location, puts it back where it was. Documenting it from the
-; manual, with names for what each routine does, comes next. The names of functions and registers are
+; be built without the dumps. Each statement is one microinstruction, in address order, so Mu's placement, the
+; lowest free location, puts it back where it was; a statement not yet documented is labeled by its address (A1234
+; is 1234B). Documenting it from the manual, with names for what each routine does, goes task by task. The names of functions and registers are
 ; AltoII.Definitions.mu's; a function that depends on the task (F1 and F2 from 10B, BS 3 and 4) is named for the
 ; task whose start (the address of its number, 2.4) reaches the code through NEXT and the branch conditions, and
 ; for the emulator where none does (code reached through BUS dispatches or from other banks).
@@ -258,11 +258,12 @@ MemoryRefreshTask: MAR_ R37, :A351;
 ; Task 11B, DWT, the display word task (4).
 DisplayWordTask: T_ R30, :A136;
 ;
-; Task 12B, CURT, the cursor task (4.4). During horizontal retrace it copies the cursor's x coordinate and this
-; scan line's 16 bits of its bitmap from R, where the memory refresh task left them, into the cursor hardware.
-$CursorX$R20;                    The cursor's x coordinate for the scan line; -1 hides the cursor (4.4).
-$CursorBits$R21;                 The cursor bitmap's word for the scan line (4.4).
-CursorTask: XPREG_ CursorX, TASK, :LoadCursorBits;
+; Task 12B, CURT, the cursor task (4.4). During horizontal retrace it copies the cursor's x coordinate, which the
+; display vertical task leaves in R complemented at the start of each field, and this scan line's 16 bits of the
+; cursor bitmap, which the memory refresh task leaves in R, into the cursor hardware.
+$CursorXComplement$R20;          CURSORX (426B) XOR 177777, loaded by the display vertical task each field.
+$CursorBits$R21;                 The cursor bitmap's word for the scan line, from the memory refresh task (4.4).
+CursorTask: XPREG_ CursorXComplement, TASK, :LoadCursorBits;
 ;
 ; Task 13B, DHT, the display horizontal task (4).
 DisplayHorizontalTask: MAR_ R22-1, :A53;

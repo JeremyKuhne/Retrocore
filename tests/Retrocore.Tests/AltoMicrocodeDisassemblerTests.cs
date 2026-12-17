@@ -164,6 +164,10 @@ public class AltoMicrocodeDisassemblerTests
         // A constant that reaches no destination is still written, and the R load doesn't happen.
         withRom.Disassemble(sink, 0).Should().Be("SINK<- 1, :0");
         withRom.Disassemble(Mi(4, 1, 1, 7, 0), 0).Should().Be("SINK<- 0, :0");
+
+        // BS 5-7's word joins the bus whenever it isn't all ones, even when the bus reaches no destination.
+        constants[O("45")] = 0;
+        withRom.Disassemble(Mi(4, 0, 5, 0, 0), 0).Should().Be("SINK<- 0 & MD, :0");
     }
 
     /// <summary>

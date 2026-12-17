@@ -109,8 +109,8 @@ execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf
 The [fixed-width native tooling](NativeAssembly.md#w65c816-fixed-width-tooling) is available in the runtime
 CPU catalog, CLI and language server. [`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs)
 checks encoding and layout. Internal callers can use [banked load ranges](NativeAssembly.md#layout-and-sections);
-the public assembler and raw-file output still require linear loads. This is not a processor core, machine
-target or build-time ROM generator CPU.
+the public assembler and raw-file output still require linear loads. W65C816 is not a machine target or a
+build-time ROM generator CPU.
 
 The operand forms declare their bank sources according to the
 [W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf)
@@ -259,14 +259,36 @@ requested fixture's type without opening it. Missing data makes the test Inconcl
 checked paths are otherwise valid. Invalid data, mismatched fixture size or hash, relative overrides, dangling
 links and wrong entry types fail.
 
-`W65C816ProcessorTests` also runs supplied fixtures against the internal execution core. The first execution
-subset covers NOP, absolute INC and JSR, BRK, and RTI in both modes. It checks registers, qualified bus addresses
-and data, and the pins on every clock. Separate vectors check RDY and width and program-bank transitions
-against the [WDC W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf),
-Table 5-7 and sections 2.24, 7.5 and 7.10. Fixture agreement is software-model evidence, not a hardware trace.
+[`W65C816ProcessorTests`](../tests/Retrocore.Tests/W65C816ProcessorTests.cs) runs the supplied NOP, absolute INC,
+absolute JSR, BRK, and RTI fixtures in both modes by default. It checks registers, qualified bus addresses and
+data, and pins on every clock. To run another bounded group from the supplied cache, set
+`RETROCORE_W65C816_OPCODES` to comma-separated hexadecimal opcode bytes such as `02,22,fc` and select
+`ExecutionMatchesSuppliedCycles`. Missing fixtures still report Inconclusive.
+
+The indexed indirect JMP/JSR fixture pointer reads use VDA; the comparison expects VPA for those two reads,
+as specified by WDC Table 5-7. The WAI/STP fixtures also include a fourth sample with no driven pins. The tests
+check that the core remains halted without accessing the bus on that sample. The WDM unqualified skip and the
+single-byte PLB carry out of page one in emulation follow the pinned model; WDC's explicit list in section 7.1
+describes the multibyte stack exceptions.
+
 For native RTI, the tests expect restored M/X after the status pull on clock 4 (Table 5-7 row 22g and
-section 7.4.1.2), rather than at retirement as in the pinned model. The raw modify-clock address for
-absolute INC follows row 1d; the clock still does not qualify a transfer.
+section 7.4.1.2), rather than at retirement as in the pinned model. The raw read-modify-write address on the
+modify clock advances to the next byte (Table 5-7 rows 1d, 6b, 10b and 16b); the clock still does not qualify
+a transfer.
+
+Separately, all 256 opcodes are exercised in emulation and all four native width
+combinations. Focused clock and state tests cover addressing seams, RDY, stop and wait, reset, interrupts,
+and interrupted block moves against the [WDC W65C816S data sheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf)
+and WDC's *Programming the 65816*. Fixture agreement is software-model evidence, not a hardware trace.
+
+The internal core samples inputs on caller-supplied PHI2 clocks. IRQ is recognized at instruction boundaries
+or between block-move bytes; the core latches sampled NMI edges even during RDY holds. An uninterrupted block
+move refetches all three program bytes per byte transferred without reporting an instruction boundary.
+WAI holds the sequencer and drives RDY low. A masked IRQ releases the wait without taking a vector; an unmasked
+IRQ accepted by WAI stays pending through wake-up. STP requires reset to resume. Hold RESB low for at least
+two clocks; the reset sequence on release reads the stack in place of writing it and then reads the reset
+vector. This contract does not cover sub-clock interrupt sampling, ABORT or machine-specific effects of
+unqualified cycles.
 
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
@@ -307,7 +329,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI` ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces. The Model 400's 6800 build uses it. |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
 | [`Retrocore.Cpu.M68000`](../src/Retrocore.Cpu.M68000) | The Motorola MC68000: its bus sideband ([`M68000BusAccess`](../src/Retrocore.Cpu.M68000/M68000BusAccess.cs)), instruction-set description ([`M68000Isa.txt`](../src/Retrocore.Cpu.M68000/M68000Isa.txt)), which the disassembler formats and the native assembler assembles in bracket syntax, and a cycle-exact core ([`M68000Processor`](../src/Retrocore.Cpu.M68000/M68000Processor.cs)) that runs the whole instruction set with its exceptions, address and bus errors, trace, interrupts and reset; the rest is planned in the [68000 backlog](backlog/M68000-Lisa.md). |
-| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal, in-progress clocked core. The runtime catalog exposes fixed-width assembly and disassembly; no machine executes W65C816 code yet. |
+| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal clocked core. The runtime catalog exposes fixed-width assembly and disassembly; no machine executes W65C816 code yet. |
 | [`Retrocore.Cpu.Z80`](../src/Retrocore.Cpu.Z80) | T-state-exact Z80 with undocumented flags and MEMPTR ([instruction set](../src/Retrocore.Cpu.Z80/Z80Isa.txt)). |
 | [`Retrocore.Assembler`](../src/Retrocore.Assembler) | Multi-dialect assembler (native, ca65, Merlin, MACRO-10), ld65-style linker, disassembler, flow analysis, and `;;` documentation parser. |
 | [`Retrocore.Basic`](../src/Retrocore.Basic) | Apple, TRS-80, Color Computer, PET, BBC Micro, Atari, Model 100, and CP/M BASICs, plus shared Microsoft 6502 BASIC modules: tokenizers, listings, label-based source compilation, diagnostics, expression evaluation, renumbering, tokenized files, and tapes. |

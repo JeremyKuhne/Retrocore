@@ -39,6 +39,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     private ushort _data;
     private byte _opcode;
     private ushort _vector;
+    private bool _linearStack;
 
     private uint _busAddress;
     private W65C816BusAccess _access;
@@ -75,14 +76,14 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     internal ulong CycleCount { get; private set; }
 
     /// <summary>
-    ///  Gets whether the last clock completed an opcode fetch.
+    ///  Gets whether the last clock fetched an opcode for execution, not a discarded interrupt or reset read.
     /// </summary>
     internal bool FetchedOpcode => _fetchedOpcode;
 
     /// <summary>
-    ///  Gets whether no instruction or bus completion is in progress.
+    ///  Gets whether no instruction, interrupt, reset or bus completion is in progress.
     /// </summary>
-    internal bool IsInstructionBoundary => _nextStep == _stepCount && !_pendingBus;
+    internal bool IsInstructionBoundary => _nextStep == _stepCount && !_pendingBus && _resetClocks == 0;
 
     /// <summary>
     ///  Gets the last clock's bus activity, including unqualified and held cycles.
@@ -90,16 +91,16 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     internal ProcessorCycle LastCycle => new(CycleCount, _busAddress, _busValue, _access, _rwbLow, _stalled);
 
     /// <summary>
-    ///  Gets the current register values or sets them at an instruction boundary.
+    ///  Gets the current register values or sets them at a running instruction boundary.
     /// </summary>
     internal W65C816Registers Registers
     {
         get => new(_a, _x, _y, _s, _d, _dbr, _pbr, _pc, _p, _emulation);
         set
         {
-            if (!IsInstructionBoundary)
+            if (!IsInstructionBoundary || Status != ProcessorExecutionStatus.Running)
             {
-                throw new InvalidOperationException("Set registers at an instruction boundary.");
+                throw new InvalidOperationException("Set registers at a running instruction boundary.");
             }
 
             _a = value.Accumulator;
@@ -120,7 +121,6 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     private uint ProgramAddress => ((uint)_pbr << 16) | _pc;
     private uint PriorProgramAddress => ((uint)_pbr << 16) | unchecked((ushort)(_pc - 1));
     private uint DataAddress => ((uint)_dbr << 16) | _operand;
-    private uint NextDataAddress => (DataAddress + 1) & AddressMask;
 
     /// <summary>
     ///  Advances one PHI2 clock. Only VDA or VPA causes a bus call (WDC W65C816S data sheet, §§2.24, 7.5).
@@ -129,6 +129,13 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     {
         CycleCount++;
         _fetchedOpcode = false;
+        if (SampleSignals())
+        {
+            PrepareCycle(MicroStep.Idle);
+            _stalled = PullsReadyLow;
+            return;
+        }
+
         MicroStep step = _nextStep == _stepCount ? MicroStep.Opcode : _program[_nextStep];
         if (_pendingBus)
         {
@@ -143,6 +150,12 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         }
         else
         {
+            if (step == MicroStep.Opcode && Ready && CanTakeInterrupt)
+            {
+                StartHardwareInterrupt();
+                step = MicroStep.DiscardOpcode;
+            }
+
             PrepareCycle(step);
             if (!Ready)
             {
@@ -182,7 +195,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         if (_emulation)
         {
             _p |= Accumulator8 | Index8;
-            _s = (ushort)(0x0100 | (_s & byte.MaxValue));
+            SetStackPointer(_s);
         }
 
         if (IndexIsByte)
@@ -200,9 +213,11 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
         if ((value & (narrow ? 0x80 : 0x8000)) != 0) { _p |= Negative; }
     }
 
-    private ushort AddStack(int offset) => _emulation
+    private ushort AddStack(int offset) => _emulation && !_linearStack
         ? (ushort)(0x0100 | ((_s + offset) & byte.MaxValue))
         : unchecked((ushort)(_s + offset));
+
+    private void SetStackPointer(ushort value) => _s = _emulation ? (ushort)(0x0100 | (value & byte.MaxValue)) : value;
 
     private void AdvanceProgram() => _pc = unchecked((ushort)(_pc + 1));
 }

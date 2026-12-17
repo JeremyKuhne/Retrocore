@@ -360,7 +360,7 @@ test("the PET types PETSCII: STOP, HOME, the cursor keys, DEL and INST, and its 
     assert.equal(byId.get("status")?.textContent, "Running · Fast tape · 20.00× · 20.00 MHz · Tape 1 playing · motor on");
     assert.equal(byId.get("disk")?.textContent, "Unit 8 drive 0 track 18 · motor on", "a 4040's drive by its unit and track");
     assert.equal(byId.get("display")?.style.aspectRatio, "320/200", "the PET's dots are square");
-    assert.match(byId.get("hint")?.textContent ?? "", /^Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB \(business keyboard\) · Ctrl\+F12: reset/);
+    assert.match(byId.get("hint")?.textContent ?? "", /^Esc: STOP · Home: HOME · Backspace: DEL · Insert: INST · Tab: TAB \(business keyboard\) · Ctrl\+F12: Reset/);
     posted.splice(0);
     for (const key of ["Escape", "Home", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Backspace", "Delete", "Insert", "Enter", "a"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
@@ -541,7 +541,7 @@ test("the 64 types PETSCII, shows its PAL frame's shape, and the numeric keypad 
     } });
     assert.deepEqual(posted.filter(message => "error" in (message as object)), [], "the frame draws without an error");
     assert.equal(byId.get("display")?.style.aspectRatio, "384/272", "PAL's 384 dots by 272 lines, square");
-    assert.match(byId.get("hint")?.textContent ?? "", /Joystick: the numeric keypad/);
+    assert.match(byId.get("hint")?.textContent ?? "", /Numpad: joystick/);
     posted.splice(0);
     for (const key of ["Escape", "Home", "ArrowLeft", "Backspace", "Insert", "Enter", "a"]) {
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: false });
@@ -937,20 +937,21 @@ test("Ctrl+V is CONTROL-V, Shift+Insert pastes, and pasted text goes to the mach
     assert.deepEqual(posted, [{ command: "paste", text: "10 PRINT “HI”\r\nRUN\r\n" }], "the host makes keys of it; nothing is pasted for no text");
 });
 
-test("the Apple III has the Apple keys, Solid Apple among them, and sound without a Mockingboard", () => {
+test("the Apple III has Solid Apple, and the Sound tooltip mentions Mockingboard only on Apple II", () => {
     const { posted, screen, byId, buttons, window } = loadPanel();
     const frame = (machine: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
         machine, rows: [""], cycles: 1, running: false, sound: "speaker", ...extra,
         video: { width: 2, height: 1, pixelFormat: "rgba", pixels: "AAAAAAAAAAA=", beam: { scanline: 0, column: 30 } }
     });
     // After an Apple II with the Mockingboard in, the Apple III's frame, which names none, takes it away.
+    const sound = byId.get("sound") as Element & { title: string };
     window.dispatch("message", { data: frame("apple2", { mockingboard: true }) });
+    assert.match(sound.title, /Mockingboard/);
     window.dispatch("message", { data: frame("apple3") });
     assert.deepEqual(buttons.map(button => button.textContent), ["Open Apple", "Solid Apple"]);
     assert.match((byId.get("hint") as Element).textContent, /Open\/Solid Apple/);
-    assert.doesNotMatch((byId.get("sound") as Element & { title: string }).title, /Mockingboard/);
+    assert.doesNotMatch(sound.title, /Mockingboard/);
 
-    const sound = byId.get("sound") as Element;
     sound.dispatch("click");
     sound.dispatch("click");
     screen.dispatch("keydown", { key: "Alt", code: "AltRight", ctrlKey: false, altKey: true });
@@ -959,6 +960,8 @@ test("the Apple III has the Apple keys, Solid Apple among them, and sound withou
         { command: "sound", mode: "off" }, { command: "sound", mode: "speaker" },
         { button: 1, pressed: true }, { button: 0, pressed: true }
     ]);
+    window.dispatch("message", { data: frame("bbc") });
+    assert.doesNotMatch(sound.title, /Mockingboard/);
 });
 
 // Web Audio as Chromium runs it: a context runs only once the page has had a click or key. Made before then
@@ -1025,7 +1028,7 @@ test("the key bar names the II and II Plus's game-port buttons and the IIe's App
     });
     window.dispatch("message", { data: frame("Apple II Plus") });
     assert.deepEqual(buttons.map(button => button.textContent), ["Button 0", "Button 1"]);
-    assert.match(byId.get("hint")?.textContent ?? "", /game-port buttons 0 and 1/);
+    assert.match(byId.get("hint")?.textContent ?? "", /Left\/Right Alt: buttons 0\/1/);
     window.dispatch("message", { data: frame("Enhanced Apple IIe") });
     assert.deepEqual(buttons.map(button => button.textContent), ["Open Apple", "Closed Apple"]);
     assert.match(byId.get("hint")?.textContent ?? "", /Open\/Closed Apple/);
@@ -1101,7 +1104,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
         { code: 13 }, { code: 27 }, { code: 126 }, { code: 127 }, { code: 125 }, { code: 28 }, { code: 29 }, { code: 30 },
         { code: 31 }, { code: 243 }, { code: 97 }, { command: "reset" }
     ]);
-    assert.match((byId.get("hint") as Element).textContent, /START, SELECT, OPTION and SYSTEM RESET/);
+    assert.match((byId.get("hint") as Element).textContent, /Pause: BREAK · Ctrl\+F12: Power cycle/);
     assert.equal((byId.get("disk") as Element).textContent, "D1: cylinder 3 · selected", "the Atari's drives are D1: to D4:");
     assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("atari800", 1600, 1000, 1))), { width: 1504, height: 960, scale: 2 },
         "376 dots by 240 lines, each two by two at 1x");

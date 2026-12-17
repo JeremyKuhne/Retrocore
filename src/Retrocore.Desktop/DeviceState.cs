@@ -135,7 +135,7 @@ internal sealed record DeviceState(
             if (Media is { } loaded && Output is null)
             {
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));
-                rows.Add(("Changed", loaded.Changed ? Kept ? "yes, kept from the last run" : "yes, not saved to the image" : "no"));
+                rows.Add(("Changed", loaded.Changed ? Kept ? "yes (from last run)" : "yes (unsaved)" : "no"));
                 if (loaded.Changed && RecoveryLine(DateTime.Now) is { } recovery) { rows.Add(("Recovery", recovery)); }
             }
 
@@ -164,7 +164,7 @@ internal sealed record DeviceState(
             if (Output is { } sent)
             {
                 rows.Add(("Written", $"{sent.Written:N0} bytes"));
-                rows.Add(("Held", $"{sent.Held:N0} bytes, for the next file"));
+                rows.Add(("Held", $"{sent.Held:N0} bytes buffered"));
             }
 
             rows.Add(("Device", Info.Description));

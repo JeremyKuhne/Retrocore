@@ -170,7 +170,7 @@ class BasicFileSystem implements vscode.FileSystemProvider {
         if (copies !== 0) {
             const saveAs = "Save As…";
             void vscode.window.showInformationMessage(
-                "Retrocore: the machine stopped, so your edits to its BASIC program are in an unsaved copy.", saveAs)
+                "Retrocore: Session ended. Unsaved BASIC program edits were moved to a new untitled file.", saveAs)
                 .then(async choice => {
                     const copy = this.copies.at(-1);
                     if (choice !== saveAs || copy === undefined || copy.isClosed) return;

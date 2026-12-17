@@ -16,7 +16,7 @@ namespace Retrocore.Desktop;
 // their stars and Save as Machine....
 internal sealed partial class MachinePane
 {
-    private const string UnsavedTip = "Not saved: a recent quick start, kept in local data until **Save as Machine...** keeps it in a data folder.";
+    private const string UnsavedTip = "Unsaved machine. Use **Save as Machine...** to save it.";
 
     private readonly ViewTree _recentTree = new();
     private readonly ViewTree _starredTree = new();
@@ -36,8 +36,8 @@ internal sealed partial class MachinePane
     // New Machine and Open Machine File at the top, as VS Code's empty Explorer has its buttons, over the sections.
     private ScrollViewer LibraryView()
     {
-        FlatButton create = FlatButton.Text("New Machine", primary: true, "Set up a new machine, off, as a recent quick start");
-        FlatButton open = FlatButton.Text("Open Machine File", primary: false, $"Show a machine file ({MachineFile.Extension}) from anywhere");
+        FlatButton create = FlatButton.Text("New Machine", primary: true, "Create a new machine");
+        FlatButton open = FlatButton.Text("Open Machine File", primary: false, $"Open a machine file ({MachineFile.Extension})");
         create.Click += (_, _) => _ = NewMachine();
         open.Click += (_, _) => _ = OpenMachineFile();
         _saved.SetActions([new("refresh", "Refresh", RefreshMachines)]);
@@ -73,7 +73,7 @@ internal sealed partial class MachinePane
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            _saved.SetMessage($"The machines cannot be listed: {exception.Message}");
+            _saved.SetMessage($"Could not list machines: {exception.Message}");
             return;
         }
 
@@ -89,10 +89,10 @@ internal sealed partial class MachinePane
         HashSet<string> quick = [with(DesktopMachines.PathComparer), .. recent.Select(entry => Text(entry["path"])).OfType<string>().Select(Path.GetFullPath)];
 
         _recentTree.Show([.. recent.Select(entry => MachineNode(entry, "recent", quick, setAside))]);
-        _recent.SetMessage(recent.Count == 0 ? "None yet. New Machine sets one up here, unsaved, until Save as Machine... keeps it." : null);
+        _recent.SetMessage(recent.Count == 0 ? "No recent machines." : null);
 
         _starredTree.Show([.. starred.Select(entry => MachineNode(entry, "starred", quick, setAside))]);
-        _starredSection.SetMessage(starred.Count == 0 ? "None yet. A machine's star keeps it here." : null);
+        _starredSection.SetMessage(starred.Count == 0 ? "No starred machines." : null);
 
         // One data folder's machines are listed as they are; with more, each folder is a row of its own.
         string? savedMessage = null;
@@ -104,11 +104,11 @@ internal sealed partial class MachinePane
                 (JsonObject folder, List<JsonObject> machines) = folders[0];
                 saved.AddRange(machines.Select(entry => MachineNode(entry, "saved", quick, setAside)));
                 savedMessage = folder["missing"]?.GetValue<bool>() == true
-                    ? $"{Text(folder["path"])} is not there now, as a drive or share that is not connected."
+                    ? $"Folder unavailable: {Text(folder["path"])}"
                     : null;
             }
 
-            if (saved.Count == 0) { savedMessage ??= "None yet. Save as Machine... keeps a recent machine here."; }
+            if (saved.Count == 0) { savedMessage ??= "No saved machines."; }
         }
         else
         {
@@ -124,21 +124,19 @@ internal sealed partial class MachinePane
                     Label = FolderName(path),
                     Description = string.Join(" · ", new[]
                     {
-                        folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "not there" : null
+                        folder["default"]?.GetValue<bool>() == true ? "default" : null, missing ? "unavailable" : null
                     }.OfType<string>()) is { Length: > 0 } description ? description : null,
                     Icon = missing ? "warning" : "folder",
-                    Tooltip = missing
-                        ? $"{path}: not there now, as a drive or share that is not connected."
-                        : $"{path}: a data folder, which keeps machines in its Machines folder.",
+                    Tooltip = missing ? $"{path} (unavailable)" : path,
                     State = TreeState.Expanded,
                     Children = [.. machines.Select(entry => MachineNode(entry, id, quick, setAside))],
                 });
             }
 
-            if (saved.Count == 0) { savedMessage = "None yet. Save as Machine... keeps a recent machine here."; }
+            if (saved.Count == 0) { savedMessage = "No saved machines."; }
         }
 
-        if (Text(list["locationsError"]) is { } error) { savedMessage = $"locations.json cannot be read: {error}"; }
+        if (Text(list["locationsError"]) is { } error) { savedMessage = $"Could not read locations.json: {error}"; }
         _savedTree.Show(saved);
         _saved.SetMessage(savedMessage);
     }
@@ -155,9 +153,9 @@ internal sealed partial class MachinePane
         bool shown = _session.MachineFile is { } file && DesktopMachines.PathComparer.Equals(file, path);
         bool unsaved = quick.Contains(path);
         string? machine = Text(entry["machine"]) is { } catalogId ? MachineCatalog.ById(catalogId)?.Label ?? catalogId : null;
-        string? state = shown ? (_session.Running ? "running" : "set up") : setAside.Contains(path) ? "changes kept" : null;
+        string? state = shown ? (_session.Running ? "running" : "current") : setAside.Contains(path) ? "unsaved media" : null;
 
-        List<TreeAction> show = problem is null ? [new("play", "Show This Machine", () => _ = ShowFromLibrary(path))] : [];
+        List<TreeAction> show = problem is null ? [new("play", "Open Machine", () => _ = ShowFromLibrary(path))] : [];
         List<TreeAction> keep = !unsaved || problem is not null ? [] : [new("save", "Save as Machine...", () => _ = SaveAsMachine(path, name))];
         List<TreeAction> star = id is null ? [] : [StarAction(id, starred)];
         return new TreeNode
@@ -168,9 +166,9 @@ internal sealed partial class MachinePane
             Icon = problem is not null ? "warning" : starred ? "star-full" : "vm",
             Unsaved = unsaved,
             Tooltip = problem is not null
-                ? $"**{Tip.Escape(name)}** cannot be read: {Tip.Escape(problem)}"
-                : $"**{Tip.Escape(name)}**{(machine is null ? "" : $": {Tip.Escape(machine)}")}\n\n{Tip.Escape(path)}"
-                    + (entry["readOnly"]?.GetValue<bool>() == true ? "\n\nOf a newer format: read, not written." : "")
+                ? $"**{Tip.Escape(name)}**\n\nCannot read file: {Tip.Escape(problem)}"
+                : $"**{Tip.Escape(name)}**{(machine is null ? "" : $" ({Tip.Escape(machine)})")}\n\n{Tip.Escape(path)}"
+                    + (entry["readOnly"]?.GetValue<bool>() == true ? "\n\nRead-only (newer file format)." : "")
                     + (unsaved ? $"\n\n{UnsavedTip}" : ""),
             Command = problem is null ? () => _ = ShowFromLibrary(path) : null,
             Inline = [.. keep, .. star],
@@ -259,13 +257,13 @@ internal sealed partial class MachinePane
         if (files.Count == 0) { return; }
         if (files[0].TryGetLocalPath() is not { } local)
         {
-            _window.Notify($"Retrocore: {files[0].Name} is not a file on this computer, so it cannot be opened.");
+            _window.Notify($"Cannot open {files[0].Name}: only local files are supported.");
             return;
         }
 
         if (!local.EndsWith(MachineFile.Extension, StringComparison.OrdinalIgnoreCase))
         {
-            _window.Notify($"Retrocore: {Path.GetFileName(local)} is not a machine file ({MachineFile.Extension}).");
+            _window.Notify($"Cannot open {Path.GetFileName(local)}: expected a {MachineFile.Extension} file.");
             return;
         }
 
@@ -277,16 +275,16 @@ internal sealed partial class MachinePane
     {
         string? given = await _window.Input(
             "Save as Machine",
-            "Its name, which names its folder in the default data folder",
+            "Machine name",
             name,
-            text => string.IsNullOrWhiteSpace(text) ? "A machine needs a name." : null);
+            text => string.IsNullOrWhiteSpace(text) ? "Enter a machine name." : null);
 
         if (given is null) { return; }
         string? moved = null;
         Try(() => moved = _session.SaveAsMachine(path, given.Trim()));
         if (moved is not null)
         {
-            _window.Notify($"Retrocore: saved {given.Trim()} in {Path.GetDirectoryName(moved)}.", "info");
+            _window.Notify($"Saved {given.Trim()} to {Path.GetDirectoryName(moved)}.", "info");
         }
 
         RefreshMachines();

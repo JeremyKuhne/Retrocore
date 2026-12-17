@@ -145,12 +145,13 @@ export function registerSavedMachines(context: vscode.ExtensionContext, beforeLa
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.resetSavedMachine", async () => {
         const names = state.keys().filter(name => name.startsWith(prefix)).map(name => name.slice(prefix.length));
         if (names.length === 0) {
-            await vscode.window.showInformationMessage("Retrocore: no launch configuration has a saved machine.");
+            await vscode.window.showInformationMessage("Retrocore: No saved machine state found.");
             return;
         }
         const all = "All launch configurations";
         const picked = await vscode.window.showQuickPick([...names.map(savedLabel), all], {
-            title: "Reset the saved machine (cards and disks) of"
+            title: "Reset Saved Machine State",
+            placeHolder: "Select a launch configuration to reset"
         });
         if (picked === undefined) return;
         for (const name of picked === all ? names : names.filter(name => savedLabel(name) === picked)) {
@@ -159,7 +160,7 @@ export function registerSavedMachines(context: vscode.ExtensionContext, beforeLa
         }
         reset.fire();
         await vscode.window.showInformationMessage(
-            "Retrocore: the next launch starts from the launch configuration's own hardware and disks.");
+            "Retrocore: Reset saved hardware and media state.");
     }));
 
     return saved;

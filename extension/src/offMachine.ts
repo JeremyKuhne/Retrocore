@@ -322,17 +322,17 @@ export class OffMachine {
         return await this.serially(async () => {
             await this.reread();
             const target = this.target;
-            if (target === undefined) throw new Error("No machine is set up.");
+            if (target === undefined) throw new Error("No machine selected.");
             if (still !== undefined && !still()) {
-                throw new Error("The machine started or changed while you were choosing an image, so nothing was done.");
+                throw new Error("Machine state changed; action canceled.");
             }
             if (shown !== undefined && (this.recoveryId ?? this.name) !== shown) {
-                throw new Error("Another machine is shown now, so nothing was done.");
+                throw new Error("Active machine changed; action canceled.");
             }
             const configuration = this.withRecovery(target);
             if (request === "device" && args.action === "createBlank"
                 && !launchesMachineFile(configuration) && savedName(configuration) === undefined) {
-                throw new Error("This machine has nowhere to keep a new attachment. Name the launch configuration or use a machine file.");
+                throw new Error("Cannot persist media attachment: name the launch configuration or use a machine file.");
             }
             const body = await languageRequest<OffBody & Record<string, unknown>>("retrocore/machine/change", {
                 configuration, machineState: this.saved.get(target.configuration), request, arguments: args
@@ -471,16 +471,16 @@ export class OffMachine {
             const changed = withSetting(shown, choice, value);
             const touched = [...new Set([...Object.keys(shown), ...Object.keys(changed)])].filter(key => changed[key] !== shown[key]);
             if (touched.length !== 0 && launchTarget(target.configuration) !== undefined) {
-                return `${this.name ?? "The machine"} is a project target's; change its settings in its machine file or retrocore.json.`;
+                return `${this.name ?? "This machine"} is controlled by a project target; change settings in its machine file or retrocore.json.`;
             }
             const own = touched.filter(key => key in target.configuration && key !== "machineFile");
             if (own.length !== 0) {
                 const where = target.source.kind === "launch" ? "launch.json entry" : "launch configuration";
-                return `${this.name ?? "The machine"}'s ${where} gives ${own.join(", ")} itself; change it there, or take it out to set it here.`;
+                return `${this.name ?? "This machine"} overrides ${own.join(", ")} in its ${where}; update or remove it there.`;
             }
         }
         if (this.file?.readOnly === true) {
-            return `${this.name ?? "The machine"}'s file is of a newer Retrocore, which this one does not change.`;
+            return `${this.name ?? "This machine"} uses a newer file format and is read-only.`;
         }
         const setup = this.setup();
         if (setup !== undefined) return refusal(machine, setup, option, value);
@@ -613,7 +613,7 @@ export class OffMachine {
         }
         const current = this.name;
         for (const item of items) if (item.target?.configuration.name === current) item.description = "$(check) " + (item.description ?? "");
-        const picked = await vscode.window.showQuickPick(items, { title: "Switch Machine", placeHolder: "Which machine to set up?" });
+        const picked = await vscode.window.showQuickPick(items, { title: "Switch Machine", placeHolder: "Select a machine" });
         return picked?.target === undefined ? undefined : { target: picked.target };
     }
 
@@ -621,7 +621,7 @@ export class OffMachine {
     private showProblems(body: OffBody): void {
         const problems = body.problems.join("\n");
         if (problems !== "" && problems !== this.shownProblems) {
-            void vscode.window.showWarningMessage(`Retrocore: ${this.name ?? "the machine"} could not be fully set up: ${body.problems.join(" ")}`);
+            void vscode.window.showWarningMessage(`Retrocore: ${this.name ?? "Machine"} setup warning: ${body.problems.join(" ")}`);
         }
         this.shownProblems = problems;
     }

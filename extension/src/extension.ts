@@ -134,8 +134,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     const end = editor.document.lineAt(line.line - 1).range.end;
                     return {
                         range: new vscode.Range(end, end),
-                        hoverMessage: `The last call from this line took ${line.cycles.toLocaleString()} cycles, counting the call, `
-                            + "the subroutine with any calls it made, and its return.",
+                        hoverMessage: `Last call took ${line.cycles.toLocaleString()} cycles (including called subroutines and return).`,
                         renderOptions: { after: { contentText: `⤷ ${line.cycles.toLocaleString()}c` } }
                     };
                 }));

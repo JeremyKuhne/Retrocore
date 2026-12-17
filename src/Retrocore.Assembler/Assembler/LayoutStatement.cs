@@ -17,7 +17,7 @@ namespace Retrocore.Assembler;
 ///  <para>
 ///   The runtime auto-lays out this struct because it holds references: references and primitives are packed
 ///   first, then struct-typed fields follow in declaration order. Optional values are exposed as nullable
-///   properties but stored as plain fields sharing one <see cref="LayoutValues"/> byte, so the small fields
+///   properties but stored as plain fields sharing one <see cref="LayoutValues"/> word, so the small fields
 ///   and the encoding ID fill the space before <see cref="EncodingOperand"/> without per-value padding.
 ///  </para>
 /// </remarks>
@@ -96,7 +96,11 @@ internal partial struct LayoutStatement
     /// <summary>
     ///  Gets or sets whether l: requires a long address form.
     /// </summary>
-    internal bool ForcesLong { get; set; }
+    internal bool ForcesLong
+    {
+        readonly get => (_values & LayoutValues.ForcesLong) != 0;
+        set => _values = value ? _values | LayoutValues.ForcesLong : _values & ~LayoutValues.ForcesLong;
+    }
 
     /// <summary>
     ///  Gets or sets the resolved encoding's ID in the statement's instruction set, or null for a
@@ -138,9 +142,13 @@ internal partial struct LayoutStatement
     }
 
     /// <summary>
-    ///  Gets or sets the address kind of a cached literal expression.
+    ///  Gets or sets whether a cached literal names a linear address. Bank-local expressions use replay.
     /// </summary>
-    internal ExpressionAddressKind LiteralKind { get; set; }
+    internal bool LiteralIsQualified
+    {
+        readonly get => (_values & LayoutValues.QualifiedLiteral) != 0;
+        set => _values = value ? _values | LayoutValues.QualifiedLiteral : _values & ~LayoutValues.QualifiedLiteral;
+    }
 
     /// <summary>
     ///  Gets or sets once-compacted encoding syntax, without any width prefix, retaining the original operand

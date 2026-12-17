@@ -1900,7 +1900,7 @@ internal static partial class AssemblyCompiler
         if (statement.LiteralValue is { } literal)
         {
             value = literal;
-            kind = statement.LiteralKind;
+            kind = statement.LiteralIsQualified ? ExpressionAddressKind.Qualified : ExpressionAddressKind.Scalar;
             return true;
         }
 
@@ -1921,7 +1921,7 @@ internal static partial class AssemblyCompiler
         {
             programs.Truncate(start);
             statement.LiteralValue = value;
-            statement.LiteralKind = kind;
+            statement.LiteralIsQualified = kind == ExpressionAddressKind.Qualified;
         }
 
         return known;
@@ -1987,7 +1987,7 @@ internal static partial class AssemblyCompiler
 
         if (statement.LiteralValue is { } literal)
         {
-            kind = statement.LiteralKind;
+            kind = statement.LiteralIsQualified ? ExpressionAddressKind.Qualified : ExpressionAddressKind.Scalar;
             return literal;
         }
 

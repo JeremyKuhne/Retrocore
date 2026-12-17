@@ -7,6 +7,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -936,6 +937,70 @@ public sealed class CartridgeHostTests
             JsonObject invalid = LaunchMedia.WithSaved(requested, saved);
             Action withDisk = () => CocoDebugTarget.Launch(invalid);
             withDisk.Should().Throw<ArgumentException>().WithMessage("*disks need a disk controller*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A null disk entry does not request the implicit controller, so a saved ROM keeps slot 4.
+    /// </summary>
+    [TestMethod]
+    public void ImplicitMultiPakConversionDoesNotRequestControllerForNullDisks()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-null-disks-").FullName;
+        try
+        {
+            string cartridge = Image(folder, "first.rom", [0x12]);
+            string savedRom = Image(folder, "slot4.rom", [0x34]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["cartridge"] = cartridge, ["rs232Pak"] = true,
+                ["disks"] = new JsonArray((JsonNode?)null)
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot4] = new JsonObject { ["path"] = savedRom }
+                }
+            };
+
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            JsonArray? slots = launch.Object("multiPak")?.Array("slots");
+            JsonObject? slot4 = slots?[3] as JsonObject;
+            slot4.Should().NotBeNull();
+            slot4?.String("path").Should().Be(savedRom);
+            (slots?[0] as JsonValue)?.GetValue<string>().Should().Be("rs232Pak");
+            (slots?[2] as JsonValue)?.GetValue<string>().Should().Be(cartridge);
+            launch.Object("multiPak")?.Int("switch").Should().Be(3);
+
+            using CocoDebugTarget original = CocoDebugTarget.Launch(configuration);
+            original.Machine.Bus.DiskController.Should().BeNull();
+            original.Machine.Bus.Rs232Pak.Should().NotBeNull();
+            original.Machine.Bus.CartridgeRom.Should().NotBeNull();
+            using CocoDebugTarget converted = CocoDebugTarget.Launch(launch);
+            converted.Machine.Bus.DiskController.Should().BeNull();
+            converted.Machine.Bus.Rs232Pak.Should().NotBeNull();
+            Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot3).Source.Should().Be(cartridge);
+            Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot4).Source.Should().Be(savedRom);
+
+            JsonObject forced = (JsonObject)configuration.DeepClone();
+            forced["diskController"] = true;
+            using CocoDebugTarget withController = CocoDebugTarget.Launch(forced);
+            withController.Machine.Bus.DiskController.Should().NotBeNull();
+
+            string disk = Image(folder, "real.dsk", JvcFormat.Write(JvcFormat.Formatted()));
+            JsonObject requested = (JsonObject)configuration.DeepClone();
+            requested["disks"] = new JsonArray(null, disk);
+            JsonArray? requestedSlots = LaunchMedia.WithSaved(requested, saved).Object("multiPak")?.Array("slots");
+            (requestedSlots?[3] as JsonValue)?.GetValue<string>().Should().Be("diskController");
+            using CocoDebugTarget withDisk = CocoDebugTarget.Launch(requested);
+            withDisk.Machine.Bus.DiskController.Should().NotBeNull();
         }
         finally
         {

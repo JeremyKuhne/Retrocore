@@ -193,7 +193,9 @@ internal static class LaunchMedia
 
     private static bool DiskController(JsonObject configuration)
     {
-        bool disks = configuration["disks"] is JsonArray { Count: > 0 };
+        bool disks = configuration["disks"] is JsonArray list
+            && list.Any(path => path?.GetValueKind() == System.Text.Json.JsonValueKind.String);
+
         if (configuration["disks"] is JsonValue && configuration.String("disks") is { Length: > 0 }) { disks = true; }
         return configuration.Bool("diskController") ?? disks;
     }

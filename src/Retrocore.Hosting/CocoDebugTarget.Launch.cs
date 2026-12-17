@@ -103,7 +103,7 @@ internal sealed partial class CocoDebugTarget
         CocoDiskController? disk = null;
         string?[] disks = args.ImagePaths("disks", "game.dsk");
         MultiPakLayout? layout = MultiPakLayout.Parse(args);
-        bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Length != 0;
+        bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Any(path => path is not null);
         bool fitsPak = layout?.Has(MultiPakLayout.Rs232Pak) ?? args.Bool("rs232Pak") ?? false;
         if (layout is not null && disks.Any(path => path is not null) && !fitsDisk)
         {

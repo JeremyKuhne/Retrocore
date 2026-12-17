@@ -13,15 +13,15 @@ namespace Retrocore.Cpu.Alto;
 ///   A PROM image is one byte per address, the chip's four outputs in the low four bits; the high four are 0.
 ///  </para>
 ///  <para>
-///   <b>The microcode.</b> ROM0 is eight 1K x 4 PROMs. The 2K control board's PROM table (drawing 218094, sheet 4)
-///   gives their order: U55 holds bits 0-3, then U64, U65, U63, U53, U60, U61 and U62 bits 28-31; Xerox's labels for
-///   them are 0/S to 28/S, and the dumps' files <c>55X.3</c> to <c>62X.3</c> (<see cref="Rom0Files"/>). The board's
-///   sheets 12 and 13 drive each chip's A9 to A0 with SAD00' to SAD09', the complemented microaddress, bit 0 (the
-///   most significant) on A9, so the word for address <c>a</c> is at <c>~a</c>. Each chip's Q0 is its group's most
-///   significant bit, in the image's bit 3. The PROMs hold the complement of the control RAM's form (section 8.3):
-///   every bit complemented but F1's, F2's and LOADL's high-order bits (the dumps, read this way, give microcode
-///   whose NEXT fields point near their own addresses, and they agree word for word with the decoded listing kept
-///   with the 1997 dump).
+///   <b>The microcode.</b> ROM0 is eight 1K x 4 PROMs. The 2K control board's PROM table (drawing 218147, sheet 3,
+///   <c>2KCONTR.SIL-10</c>) gives their order: U55 holds bits 0-3, then U64, U65, U63, U53, U60, U61 and U62 bits
+///   28-31; Xerox's labels for them are 0/S to 28/S, and the dumps' files <c>55X.3</c> to <c>62X.3</c> (<see
+///   cref="Rom0Files"/>). The board's sheets <c>2KCONTR.SIL-12</c> and <c>-13</c> drive each chip's A9 to A0 with
+///   SAD00' to SAD09', the complemented microaddress, bit 0 (the most significant) on A9, so the word for address
+///   <c>a</c> is at <c>~a</c>. Each chip's Q0 is its group's most significant bit, in the image's bit 3. The PROMs hold
+///   the complement of the control RAM's form (section 8.3): every bit complemented but F1's and F2's high-order bits
+///   and LOADL (the dumps, read this way, give microcode whose NEXT fields point near their own addresses, and they
+///   agree word for word with the decoded listing kept with the 1997 dump).
 ///  </para>
 ///  <para>
 ///   <b>The constants.</b> The constant ROM is four 256 x 4 PROMs, <c>C0</c> holding bits 0-3 to <c>C3</c> holding
@@ -45,8 +45,8 @@ public static class AltoProms
     public const int ConstantWords = 256;
 
     /// <summary>
-    ///  The bits of a PROM word that hold the logical microinstruction's complement: all but F1's, F2's and LOADL's
-    ///  high-order bits.
+    ///  The bits of a PROM word that hold the logical microinstruction's complement: all but F1's and F2's high-order
+    ///  bits and LOADL.
     /// </summary>
     public const uint MicrocodeComplementedBits = ~AltoMicroinstruction.ControlRamComplementedBits;
 

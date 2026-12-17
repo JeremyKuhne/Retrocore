@@ -20,7 +20,7 @@ public class AltoPromsTests
 {
     /// <summary>
     ///  The microcode's chips hold the complemented address, bits 0-3 in the first chip's Q0-Q3 (image bits 3-0), and
-    ///  every bit complemented but F1's, F2's and LOADL's high-order bits.
+    ///  every bit complemented but F1's and F2's high-order bits and LOADL.
     /// </summary>
     [TestMethod]
     public void MicrocodeLayout()
@@ -93,7 +93,9 @@ public class AltoPromsTests
     public void DumpsReadAndWriteBack()
     {
         string directory = RomDirectory();
-        byte[][] rom0Chips = AltoProms.Rom0Files.Select(file => File.ReadAllBytes(Path.Join(directory, file))).ToArray();
+        byte[][] rom0Chips =
+            AltoProms.Rom0Files.Select(file => File.ReadAllBytes(Path.Join(directory, file))).ToArray();
+
         byte[][] constantChips =
             AltoProms.ConstantFiles.Select(file => File.ReadAllBytes(Path.Join(directory, file))).ToArray();
 
@@ -114,7 +116,7 @@ public class AltoPromsTests
     }
 
     /// <summary>
-    ///  The dumped ROM0 disassembles, and runs in the engine from the boot for a thousand cycles, staying in ROM0.
+    ///  The dumped ROM0 disassembles, and runs in the engine from the boot for a thousand cycles, ending in ROM0.
     /// </summary>
     [TestMethod]
     public void DumpedRom0Runs()
@@ -128,7 +130,8 @@ public class AltoPromsTests
             disassembler.Disassemble(new AltoMicroinstruction(rom0[address]), task: 0).Should().NotBeNullOrEmpty();
         }
 
-        AltoEngine<AltoTestHost> alto = new(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, new AltoTestHost());
+        AltoEngine<AltoTestHost> alto =
+            new(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, new AltoTestHost());
 
         for (int cycle = 0; cycle < 1000; cycle++)
         {

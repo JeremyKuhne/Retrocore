@@ -313,14 +313,14 @@ NET_STATE = $00E6
 NET_COUNT = $00E7
 ;; Its low byte.
 NET_COUNT_LOW = $00E8
-;; The checksum of the message's data, received or being sent: the bytes of STATUS_MESSAGE after its first.
+;; The XOR of the data received (into RECEIVE_BUFFER) or sent (STATUS_MESSAGE's bytes after its first).
 NET_CHECKSUM = $00E9
 ;; The next byte of the message.
 NET_INDEX = $00EA
 ;; 1 while the serial interface's interrupts are for transmitting.
 NET_TRANSMITTING = $00EB
 ;; The message received (BUFFER_SIZE bytes). Nothing checks the length: a longer one overwrites the
-;; variables after it, RECEIVED and its count among them.
+;; variables after it, among them RECEIVED, which its data can set before the message is all in, and its count.
 RECEIVE_BUFFER = $00EC
 ;; Nonzero while RECEIVE_BUFFER holds a message MAIN_LOOP hasn't taken.
 RECEIVED = $00FD
@@ -561,7 +561,7 @@ MAIN_LOOP_AGAIN:
     JMP MAIN_LOOP
 
 ;; With nothing to type, moves the carriage to COLUMN, then waits for a message. After IDLE_TIMER's 65,535
-;; ticks (about 28 seconds) it sets port 1 high, and when a message comes homes the carriage and the
+;; ticks (a little over 27 seconds) it sets port 1 high, and when a message comes homes the carriage and the
 ;; wheel again.
 IDLE:
     TST CARRIAGE_TARGET

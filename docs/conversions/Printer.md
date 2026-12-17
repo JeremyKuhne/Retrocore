@@ -48,6 +48,7 @@ The IDs are PRN.
   masks in the stepping routines, which rotate a nibble of phases by a bit, stay numbers.
 - PRN-4. Some behavior the code shows that a reader might not expect is said where it happens: nothing checks a
   message's length against the 16 bytes the status gives, so a longer one overwrites the variables after
-  `RECEIVE_BUFFER`, and `TAKE_RECEIVED`'s copy of it those after `TEXT_BUFFER`; and a platen that doesn't move in
-  about 2 seconds stops the printer for good (`PLATEN_STUCK`).
+  `RECEIVE_BUFFER` (`RECEIVED` among them, which its data can set early), and `TAKE_RECEIVED`'s copy of it
+  overwrites those after `TEXT_BUFFER`; and a platen that doesn't move in about 2 seconds stops the printer for good
+  (`PLATEN_STUCK`).
 - PRN-5. As for the keyboard (KB-5), the Adam runs the printer's dump; this source is for reading and for the tests.

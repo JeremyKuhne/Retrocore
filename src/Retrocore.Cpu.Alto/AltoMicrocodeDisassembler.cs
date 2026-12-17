@@ -24,13 +24,14 @@ namespace Retrocore.Cpu.Alto;
 ///   Destinations that take the bus rather than the ALU's output (<c>MD&lt;-</c>, <c>IR&lt;-</c> and the devices'
 ///   registers, and <c>T&lt;-</c> after the functions that load it from the bus) join the ALU's chain when the ALU
 ///   passes the bus through and form a chain of their own otherwise. A bus that reaches no destination is written
-///   <c>SINK&lt;- bus</c>, as Mu writes it, when a function reads it or it has a source other than an R register
-///   (memory, a constant, a device), so that every source shows. The devices' functions that drive the bus
+///   <c>SINK&lt;- bus</c>, as Mu writes it, when a function reads it or it has a source other than an R register or
+///   BS 1's zero (memory, a constant, a device, <c>ACSOURCE</c>), so that every source shows. The devices' functions that drive the bus
 ///   (<c>RSNF</c>, <c>EILFCT</c>, <c>EPFCT</c>) are written as its sources.
 ///  </para>
 ///  <para>
-///   Which functions an F1 or F2 of 10B-17B, or a BS of 3 or 4, names depends on the task, and for F1 on whether the
-///   task is RAM-related (section 8.1): the emulator, and the tasks wired RAM-related, have the control RAM's.
+///   Which functions an F1 or F2 of 10B-17B, or a BS of 3 or 4, names depends on the task, and for F1 and BS on
+///   whether the task is RAM-related (section 8.1): the emulator, and the tasks wired RAM-related, have the control
+///   RAM's functions and S registers.
 ///  </para>
 /// </remarks>
 public sealed class AltoMicrocodeDisassembler
@@ -343,8 +344,9 @@ public sealed class AltoMicrocodeDisassembler
         }
 
         // A bus no destination takes is written when something reads it or it has a source other than an R
-        // register, so that no source is lost.
-        bool busNamed = busParts.Exists(part => part != rName && part != "0");
+        // register or BS 1's zero, so that no source is lost; ACSOURCE counts, as it also dispatches (3.4).
+        bool acSource = emulatorF2 == AltoFunction2.AcSource;
+        bool busNamed = busParts.Exists(part => part != "0" && (part != rName || acSource));
         if (!busShown && busParts.Count > 0 && (readsBus || busNamed))
         {
             clauses.Add($"SINK<- {bus}");

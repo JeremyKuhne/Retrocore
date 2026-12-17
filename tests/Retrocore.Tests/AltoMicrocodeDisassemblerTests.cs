@@ -62,6 +62,7 @@ public class AltoMicrocodeDisassemblerTests
     [DataRow(0, 4, 0, 0, 0, 11, false, true, "7", "L<- ACDEST(R4-R7), :7")]
     [DataRow(0, 5, 6, 0, 0, 14, false, true, "7", "L<- ACSOURCE(R4-R7)-1, :7")]
     [DataRow(0, 0, 0, 1, 0, 14, false, false, "7", "ACSOURCE<- L, :7")]
+    [DataRow(0, 0, 1, 0, 0, 14, false, true, "7", "L<- T, SINK<- ACSOURCE, :7")]
     [DataRow(0, 4, 0, 1, 4, 10, false, false, "7", "DNS(R4-R7)<- L LSH 1, :7")]
     [DataRow(0, 0, 0, 1, 6, 10, false, false, "7", "DNS<- L LCY 8, :7")]
     [DataRow(0, 0, 0, 2, 0, 10, false, false, "7", "DNS, :7")]

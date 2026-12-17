@@ -13,27 +13,42 @@ namespace Retrocore.Tests;
 public sealed partial class W65C816ProcessorTests
 {
     /// <summary>
+    ///  Selects cached fixtures for both modes; a supplied list lets an offline run cover bounded opcode groups.
+    /// </summary>
+    /// <returns>One execution test row for each selected opcode and fixture mode.</returns>
+    public static IEnumerable<object[]> ExecutionFixtures()
+    {
+        string? selection = Environment.GetEnvironmentVariable("RETROCORE_W65C816_OPCODES");
+        string[] opcodes = selection?.Split(',', StringSplitOptions.TrimEntries) ?? ["ea", "20", "00", "40", "ee"];
+
+        foreach (string opcode in opcodes)
+        {
+            yield return [opcode, 'e'];
+            yield return [opcode, 'n'];
+        }
+    }
+
+    /// <summary>
     ///  Checks every case in a supplied opcode fixture, including the pin levels on internal cycles.
     /// </summary>
     /// <param name="opcode">The opcode's fixture name.</param>
     /// <param name="mode">The fixture's emulation or native mode.</param>
     [TestMethod]
-    [DataRow("ea", 'e')]
-    [DataRow("ea", 'n')]
-    [DataRow("20", 'e')]
-    [DataRow("20", 'n')]
-    [DataRow("00", 'e')]
-    [DataRow("00", 'n')]
-    [DataRow("40", 'e')]
-    [DataRow("40", 'n')]
-    [DataRow("ee", 'e')]
-    [DataRow("ee", 'n')]
+    [DynamicData(nameof(ExecutionFixtures))]
     public void ExecutionMatchesSuppliedCycles(string opcode, char mode)
     {
         List<W65C816SingleStepTest> cases = W65C816SingleStepFile.Read(W65C816SingleStepFile.ReadFixture(opcode, mode));
-        cases.Should().HaveCount(10_000);
+        byte encoding = Convert.ToByte(opcode, 16);
+        bool halt = encoding is 0xCB or 0xDB;
+        W65C816Cycle haltObservation = new(Address: null, Value: null, W65C816BusPins.None, W65C816Rwb.NotDriven);
+        cases.Should().HaveCount(encoding is 0x44 or 0x54 ? 100 : 10_000);
         foreach (W65C816SingleStepTest test in cases)
         {
+            if (halt && (test.Cycles.Count != 4 || test.Cycles[^1] != haltObservation))
+            {
+                Assert.Fail($"{test.Name}: expected three WAI/STP samples and one quiescent observation.");
+            }
+
             TestBus bus = new(test.Initial.Memory);
             W65C816Processor<TestBus> processor = new(bus) { Registers = Registers(test.Initial) };
             for (int index = 0; index < test.Cycles.Count; index++)
@@ -49,11 +64,22 @@ public sealed partial class W65C816ProcessorTests
                     pins |= W65C816BusPins.MemoryLock;
                 }
 
-                if (before.Emulation) { pins |= W65C816BusPins.Emulation; }
-                if ((before.Status & 0x20) != 0) { pins |= W65C816BusPins.Accumulator8; }
-                if ((before.Status & 0x10) != 0) { pins |= W65C816BusPins.Index8; }
+                // The fourth sample on WAI/STP observes halt without driven mode pins.
+                if (!halt || index < 3)
+                {
+                    if (before.Emulation) { pins |= W65C816BusPins.Emulation; }
+                    if ((before.Status & 0x20) != 0) { pins |= W65C816BusPins.Accumulator8; }
+                    if ((before.Status & 0x10) != 0) { pins |= W65C816BusPins.Index8; }
+                }
+
                 W65C816BusPins expectedPins = expected.Pins;
-                if (opcode == "40" && mode == 'n' && index >= 4)
+                if ((encoding == 0x7C && index is 4 or 5) || (encoding == 0xFC && index is 6 or 7))
+                {
+                    // The pinned model marks these reads VDA. WDC Table 5-7 rows 2a/b explicitly give VPA.
+                    expectedPins = (expectedPins & ~W65C816BusPins.Vda) | W65C816BusPins.Vpa;
+                }
+
+                if (encoding == 0x40 && mode == 'n' && index >= 4)
                 {
                     // The pinned model delays the width outputs until retirement; WDC loads P on clock 4.
                     expectedPins &= ~(W65C816BusPins.Accumulator8 | W65C816BusPins.Index8);
@@ -61,6 +87,14 @@ public sealed partial class W65C816ProcessorTests
                     if ((test.Final.Status & 0x10) != 0) { expectedPins |= W65C816BusPins.Index8; }
                 }
 
+                ProcessorExecutionStatus status = encoding switch
+                {
+                    0xCB when index >= 1 => ProcessorExecutionStatus.Waiting,
+                    0xDB when index >= 2 => ProcessorExecutionStatus.Stopped,
+                    _ => ProcessorExecutionStatus.Running
+                };
+
+                bool boundary = status != ProcessorExecutionStatus.Running || index == test.Cycles.Count - 1;
                 W65C816Rwb rwb = actual.IsW65C816RwbLow ? W65C816Rwb.Write : W65C816Rwb.Read;
                 BusOperation operation = expected.IsMemoryRead ? BusOperation.Read : expected.IsMemoryWrite ? BusOperation.Write : BusOperation.None;
                 if (pins != expectedPins
@@ -69,12 +103,15 @@ public sealed partial class W65C816ProcessorTests
                     || bus.Transfers - transfers != (expected.IsAddressValid ? 1 : 0)
                     || (expected.IsAddressValid && (actual.Address != expected.Address || actual.Value != expected.Value))
                     || actual.Number != (ulong)index + 1
-                    || processor.IsInstructionBoundary != (index == test.Cycles.Count - 1))
+                    || processor.Status != status
+                    || actual.IsStalled != (encoding == 0xCB && index >= 2)
+                    || processor.IsInstructionBoundary != boundary)
                 {
                     Assert.Fail($"""
-                        {test.Name}, clock {index + 1}: fixture {expected}; expected pins={expectedPins}.
+                        {test.Name}, clock {index + 1}: fixture {expected}; expected pins={expectedPins}, status={status}, boundary={boundary}.
                         Observed ${actual.Address:X6}/${actual.Value:X2} {pins} {rwb} {actual.Operation},
-                        boundary={processor.IsInstructionBoundary}, transfers={bus.Transfers - transfers}.
+                        status={processor.Status}, boundary={processor.IsInstructionBoundary}, stalled={actual.IsStalled},
+                        transfers={bus.Transfers - transfers}.
                         """);
                 }
             }

@@ -1882,8 +1882,8 @@ the ROM row, start the machine again with the other ROM, after asking, since wha
 is only in its memory is lost; its tape stays in. Its ▶
 starts it with those changes, and when the session ends the views show it off again,
 with what changed while it ran. The **...** menu has **Start Machine**
-([Starting a machine](#starting-a-machine)), **Start Last Machine** and **Save as Machine...**. Before any
-machine has been started, the view offers **Start Machine** and **Set Up a Machine**.
+([Starting a machine](#starting-a-machine)), **Start Last Machine** and **Save as Machine...**. When no
+machine is selected, the view offers **Start Machine** and **Select Machine**.
 
 While a Retrocore session runs, the Machine view is headed by the machine, such as
 **Apple IIe** `Enhanced, 65C02 · running`, its screen lit while it runs and dark while

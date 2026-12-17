@@ -697,8 +697,8 @@ session's own values and do not change. Each change is saved in its machine file
 machine, which its next launch restores; its `▶` starts it as it came (its machine file, a setup as a new quick start,
 the launch.json configuration, or the configuration itself). When a session ends, the views show its machine off, with
 what changed while it ran. A saved disk that can no longer be restored is reported once, and a machine that cannot be
-built says why at the top of the Machine view. Before any machine has started, the Machine view's welcome text offers
-**Start Machine** and **Set Up a Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
+built says why at the top of the Machine view. When no machine is selected, the Machine view's welcome text offers
+**Start Machine** and **Select Machine**; its **...** menu always has **Start Machine…** and **Start Last Machine**.
 
 While a Retrocore session runs, the **Machine** view is headed by the machine itself, such as `Apple IIe` with
 `Enhanced, 65C02 · running`: its screen icon is lit while it runs and dark while it is stopped in the debugger.
@@ -722,7 +722,7 @@ A drive's inline buttons, icons with tooltips, insert media (the libraries' imag
 runs, each once, in its innermost library, in a quick pick found by title, tag or folder, with **Open File...** first
 for an open dialog filtered to its formats; the pick shows at once, busy while the libraries are read, and the dialog
 opens in its place when no library has an image) or record to a new tape in an empty drive; in a full one, the lock
-toggle, which shows the lock as it is ("Locked: click to let the machine write it"), **Save** for a changed disk, and
+toggle, which shows the lock as it is ("Write-Protected (Click to Allow Writes)"), **Save** for a changed disk, and
 eject. Its menu has **Save**, **Save As...**, **Insert...**, **Eject**, and **Lock** or **Unlock**. Save writes the
 disk's own image at once and says so in the status bar for five seconds, and asks only when something is off: a format
 that cannot hold all of the disk lists what it would lose and offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**;
@@ -791,7 +791,7 @@ last machine set up, off; a file or `--machine` opens the Machine view with it o
 is written into the file's options and the cards and media into its state, as the extension's off machine writes
 them. The **Machine Library** view has **New Machine** and **Open Machine File** at its top, then **Recent** (the quick
 starts), **Starred** and **Saved** (the data folder's `Machines`, grouped by folder when there is more than one), each
-with its star; clicking one shows it and switches to the Machine view, and its menu has **Show This Machine** and, for
+with its star; clicking one shows it and switches to the Machine view, and its menu has **Open Machine** and, for
 a quick start, **Save as Machine...**, which moves it into the default data folder under the name given (`keep`); the
 one shown is moved only while off. A machine not saved yet, a quick start, has a dot after its name and a save action,
 here and on the Machine view's row. A machine left for another, running or not, is kept in its file as it is first.

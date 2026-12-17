@@ -456,8 +456,8 @@ writes no images, mirrors nothing and does not depend on a last event reaching t
   written, and a recording can.
 - **Inline buttons are icons**, with tooltips: VS Code shows no text there. They are `save` (or `save-as` for a
   read-only image), `eject`, and the lock toggle, which shows the disk's current state, closed or open, pressed while
-  locked, so it always agrees with the badge. Its tooltip says what a click does: "Locked: click to let the machine
-  write it".
+  locked, so it always agrees with the badge. Its tooltip says what a click does: "Write-Protected (Click to Allow
+  Writes)".
 - **Always visible.** Inline buttons show only while the pointer is on a row, so the icon, the description and the
   decoration carry the state.
 
@@ -480,7 +480,7 @@ DRIVES   History on                                                         [ðŸ•
 ```
 
 - `(3)` is the badge: three media changed and not saved. Its tooltip names them.
-- Drive 1's `save` will ask, as its image changed; its tooltip says so ("Save... (the image changed on disk)").
+- Drive 1's `save` will ask, as its image changed; its tooltip says so ("Save... (Modified on Disk)").
 - Drive 2 loaded locked from a read-only library of master disks; a disk the same as its image has no `save`.
 
 A changed drive's tooltip:

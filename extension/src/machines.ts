@@ -256,10 +256,10 @@ const lisaProFile: MachineChoice = {
     label: "Hard disk",
     values: [
         { label: "None", value: "none" },
-        { label: "5 MB ProFile", detail: "Blank, 9,728 blocks; the most Lisa OS 1.0 uses", value: "5MB" },
-        { label: "10 MB ProFile", detail: "Blank, 19,456 blocks, as the Lisa 2/10's; the most the Office System uses", value: "10MB" },
-        { label: "16 MB", detail: "Blank; the most MacWorks XL uses", value: "16MB" },
-        { label: "32 MB", detail: "Blank; the most MacWorks Plus 1.0.18 uses", value: "32MB" }
+        { label: "5 MB ProFile", detail: "Blank (9,728 blocks; max for Lisa OS 1.0)", value: "5MB" },
+        { label: "10 MB ProFile", detail: "Blank (19,456 blocks, Lisa 2/10; max for Office System)", value: "10MB" },
+        { label: "16 MB", detail: "Blank (max for MacWorks XL)", value: "16MB" },
+        { label: "32 MB", detail: "Blank (max for MacWorks Plus 1.0.18)", value: "32MB" }
     ],
     default: "none"
 };
@@ -268,7 +268,7 @@ const petSound: MachineChoice = {
     option: "sound",
     label: "Sound",
     values: [
-        { label: "Speaker", detail: "The VIA's CB2, as a speaker on the user port plays it", value: "speaker" },
+        { label: "Speaker", detail: "User port CB2 audio", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -279,8 +279,8 @@ const pet4032Ram: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
     values: [
-        { label: "32 KB", detail: "The 4032", value: 32 },
-        { label: "16 KB", detail: "The 4016", value: 16 },
+        { label: "32 KB", detail: "PET 4032", value: 32 },
+        { label: "16 KB", detail: "PET 4016", value: 16 },
         { label: "8 KB", value: 8 }
     ],
     default: 32
@@ -290,7 +290,7 @@ const petSnow: MachineChoice = {
     option: "snow",
     label: "Snow",
     values: [
-        { label: "Snow", detail: "Video RAM touched while a line is drawn shows as snow, as on the 2001's board", value: true },
+        { label: "Snow", detail: "Video RAM contention artifacts (2001 hardware)", value: true },
         { label: "No snow", value: false }
     ],
     default: true
@@ -816,8 +816,8 @@ export const machines: readonly Machine[] = [
                 option: "gime",
                 label: "GIME",
                 values: [
-                    { label: "1986", detail: "The first CoCo 3s' and MAME's: the timer counts its value plus two", value: "1986" },
-                    { label: "1987", detail: "Later CoCo 3s': the timer counts its value plus one", value: "1987" }
+                    { label: "1986", detail: "Early CoCo 3 GIME (timer period = value + 2)", value: "1986" },
+                    { label: "1987", detail: "Late CoCo 3 GIME (timer period = value + 1)", value: "1987" }
                 ],
                 default: "1986"
             },

@@ -451,6 +451,9 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override IReadOnlyList<IDebugProcessor> Processors => _host.Processors;
 
     /// <inheritdoc/>
+    public override IDebugProcessor ActiveProcessor => _host.ActiveProcessor;
+
+    /// <inheritdoc/>
     public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>

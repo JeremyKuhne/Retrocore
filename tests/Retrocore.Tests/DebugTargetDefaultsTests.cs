@@ -64,12 +64,13 @@ public sealed class DebugTargetDefaultsTests
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
         int keyboard = ((IKeyboard)machine).MaximumCode;
         target.MaximumKey.Should().Be(keyboard);
-        target.Coprocessor.Should().BeOfType<SoftCardDebugTarget>().Which.MaximumKey.Should().Be(keyboard);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        softCard.MaximumKey.Should().Be(keyboard);
     }
 
     /// <summary>
     ///  The machine's CPU is its first processor, and a SoftCard's Z80 joins the list while the card is installed;
-    ///  the SoftCard's view lists the same processors.
+    ///  the SoftCard's view lists the same processors and the same one with the bus.
     /// </summary>
     [TestMethod]
     public void SoftCardJoinsTheProcessors()
@@ -79,9 +80,31 @@ public sealed class DebugTargetDefaultsTests
         target.Processors.Should().Equal(target);
 
         machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.Coprocessor.Should().BeOfType<SoftCardDebugTarget>().Subject;
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         target.Processors.Should().Equal(target, softCard);
         softCard.Processors.Should().Equal(target, softCard);
+        target.ActiveProcessor.Should().BeSameAs(target, "the 6502 has the bus until the Z80 takes it");
+        softCard.ActiveProcessor.Should().BeSameAs(target);
+    }
+
+    /// <summary>
+    ///  While the Z80 holds the bus, it is the active processor, for the machine and the SoftCard's view alike, and
+    ///  the 6502 is held.
+    /// </summary>
+    [TestMethod]
+    public void Z80WithTheBusIsTheActiveProcessor()
+    {
+        Apple2Machine machine = Apple2();
+        Z80Card card = machine.Bus.InstallSoftCard(slot: 4);
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        target.ActiveProcessor.Should().BeSameAs(target);
+
+        card.TakeBus();
+        target.ActiveProcessor.Should().BeSameAs(softCard);
+        softCard.ActiveProcessor.Should().BeSameAs(softCard);
+        target.IsHeld.Should().BeTrue();
     }
 
     // An Apple IIe with blank ROMs.

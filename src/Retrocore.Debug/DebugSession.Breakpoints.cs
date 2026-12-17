@@ -1226,7 +1226,7 @@ internal sealed partial class DebugSession
     private bool CoprocessorDataStop()
     {
         if (_coprocessorDataHits.Count == 0) { return true; }
-        if (_target?.Coprocessor is not SoftCardDebugTarget z80)
+        if (SecondProcessor is not SoftCardDebugTarget z80)
         {
             _coprocessorDataHits.Clear();
             return true;

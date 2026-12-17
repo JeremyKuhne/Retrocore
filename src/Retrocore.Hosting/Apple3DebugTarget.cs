@@ -182,7 +182,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///   While the SoftCard ///'s Z80 has the bus, the card holds the 6502 at its next opcode fetch.
     ///  </para>
     /// </remarks>
-    public override bool IsHeld => CoprocessorActive && _machine.Processor.IsInstructionBoundary;
+    public override bool IsHeld =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && _machine.Processor.IsInstructionBoundary;
 
     /// <inheritdoc/>
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
@@ -274,7 +275,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         get
         {
             _banks ??= CreateBanks();
-            if (Coprocessor is not SoftCardDebugTarget softCard) { return _banks; }
+            if (SoftCard is not { } softCard) { return _banks; }
             if (_softCardBanks?[^1] != softCard.Bank) { _softCardBanks = [.. _banks, softCard.Bank]; }
             return _softCardBanks;
         }
@@ -284,8 +285,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     private DebugMemoryBank[]? _softCardBanks;
     private SoftCardDebugTarget? _softCard;
 
-    /// <inheritdoc/>
-    public override IDebugTarget? Coprocessor
+    /// <summary>
+    ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
+    /// </summary>
+    internal SoftCardDebugTarget? SoftCard
     {
         get
         {
@@ -300,7 +303,16 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public override bool CoprocessorActive => _machine.Bus.SoftCard is { OwnsBus: true };
+    /// <remarks>
+    ///  <para>
+    ///   This CPU, then the SoftCard's Z80 while one is installed.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDebugProcessor> Processors => SoftCard is { } z80 ? [this, z80] : [this];
+
+    /// <inheritdoc/>
+    public override IDebugProcessor ActiveProcessor =>
+        _machine.Bus.SoftCard is { OwnsBus: true } && SoftCard is { } z80 ? z80 : this;
 
     /// <inheritdoc/>
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;

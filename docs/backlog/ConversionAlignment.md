@@ -1,10 +1,11 @@
 # Aligning the two conversion branches
 
-Status: in progress. The owner accepted decisions D1 to D8 as recommended on 2026-11-23, except D5, decided the
-other way; the plan was revised after four independent reviews. Checked against main on 2026-12-17: phases A and B
-have landed (the BASIC modules are on main, every module but the root and its switches under the strict style, with
-the dependents updated: [Basic.md](../conversions/Basic.md)'s B7), as have C1, D-3 and D-4. Left: C2, D-1 and D-2.
-The branch names and "now" in the status lines below are as they stood before the merge.
+Status: in progress. The owner accepted decisions D1 to D8 as recommended on 2026-11-23, except D5, decided the other
+way; the plan was revised after four independent reviews. Checked against main on 2026-12-17: phases A and B have landed
+(the BASIC modules are on main, every file but Microsoft's kept original `m6502.asm` and `MsBasic.Switches.asm` under
+the strict style, with the dependents updated: [Basic.md](../conversions/Basic.md)'s B7), as have C1 and D-1, D-3 and
+D-4. Left: C2 and D-2 (the shared-ancestor rules are in ConvertingSources.md, not yet AssemblyStyle.md). The branch
+names and "now" in the status lines below are as they stood before the merge.
 
 A plan for bringing two bodies of source work to one approach, so that every converted source reads, builds and
 checks the same way:
@@ -233,7 +234,7 @@ table, and routine tests for the routines listed.
 
 Each item lands with the PR it documents.
 
-- [ ] **D-1.** `DocComments.md`: the prose `Also:` paragraph removed (in B1). Sections 1.1 and 2.4 rewritten for
+- [x] **D-1.** `DocComments.md`: the prose `Also:` paragraph removed (in B1). Sections 1.1 and 2.4 rewritten for
   macro bodies (in B2, for D2 (a)). Old names per build (D3).
 - [ ] **D-2.** `AssemblyStyle.md`: the shared-ancestor rules (D1, D5).
 - [x] **D-3.** The native-assembly skill: both branches' edits. Keep the BASIC branch's list of sources, its PET

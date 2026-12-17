@@ -15,8 +15,8 @@ in part; phases 6 and 8 to 10 are not started. The
 2026-11-25.
 
 **What it builds on:** the [Commodore PET](../Pet.md) and the [BBC Micro](../BbcMicro.md) are Retrocore machines now,
-and every ROM they run is an SDK source, except the PET's 4040 and 2040 disk drives, whose ROMs must be dumps. Phases
-1 to 3 can start on main as it is. The starting environments need the [media writers](#media-writers) first.
+and every ROM they run is an SDK source, the PET's 4040 and 2040 disk drives' included (2026-12-06). Phases 1 to 3 can
+start on main as it is. The starting environments need the [media writers](#media-writers) first.
 
 - [What there is](#what-there-is)
 - [Setting up a repository](#setting-up-a-repository)

@@ -36,7 +36,9 @@ so a folder holding some of a machine's sets and not others serves the ones it h
   II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100 and Tandy 102, on
   `RETROCORE_TRS80M100_ROMS` and the cache's `trs80m100-roms` (it took `roms` only as `dumps` until its ROM's source
   built it, 2026-12-13); the BBC Micro
-  and the Atari 400 and 800; the Lisa, whose every chip the SDK builds (2026-12-16); and the ColecoVision and the Adam.
+  and the Atari 400 and 800; the Lisa, whose every chip the SDK builds (2026-12-16); and the ColecoVision,
+  whose NTSC OS7 the SDK builds (PAL takes its dump). The Adam takes the rule's dumps only: the SDK does not build its
+  set yet.
 
 Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each
 machine keeps its own variable and folder.

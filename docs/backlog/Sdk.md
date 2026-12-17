@@ -10,13 +10,15 @@ as its game. It builds for the Apple-1, the Apple II, the Apple III, the Commodo
 
 **Status:** proposed 2026-11-16 and revised the same day after walking through its open questions. Revised again
 2026-11-25 against main, once the PET and BBC Micro had landed. [Phases](#phases) 1 to 5 are built, and phase 7
-in part; phases 6 and 8 to 10 are not started. The
+in part; phases 6 and 8 to 10 are not started. Since 2026-12-06 the PET's 4040 and 2040 drives' ROMs are SDK sources,
+and a PET target's disk runs on their build when their dumps are not found and it names no `bootImage`
+(`BasicEnvironment`); this page's text on the PET's drives needing dumps predates that. The
 [decisions](#decisions-agreed-2026-11-16) were agreed on 2026-11-16, with [corrections](#revised-2026-11-25) on
 2026-11-25.
 
 **What it builds on:** the [Commodore PET](../Pet.md) and the [BBC Micro](../BbcMicro.md) are Retrocore machines now,
-and every ROM they run is an SDK source, the PET's 4040 and 2040 disk drives' included (2026-12-06). Phases 1 to 3 can
-start on main as it is. The starting environments need the [media writers](#media-writers) first.
+and every ROM they run is an SDK source, except (until 2026-12-06) the PET's 4040 and 2040 disk drives. Phases
+1 to 3 can start on main as it is. The starting environments need the [media writers](#media-writers) first.
 
 - [What there is](#what-there-is)
 - [Setting up a repository](#setting-up-a-repository)
@@ -47,7 +49,7 @@ start on main as it is. The starting environments need the [media writers](#medi
 | `.cpu` and ca65's `.setcpu` | A 65C02-only opcode under `.cpu Mos6502` is an error. A source launch rejects CPUs its machine lacks, while allowing macro-only sets and installed coprocessors. |
 | The linker | ld65's `MEMORY`, `SEGMENTS`, `SYMBOLS` and `FEATURES`, with `define` and `fill`. A segment that overflows its region and sections that overlap are errors. Nothing knows a machine's reserved areas. |
 | `.incbin` | Inserts a file's bytes, from a resolver that reads binary files. |
-| The SDK's ROM sources | Every ROM of every machine but the Adam's set and the PAL ColecoVision's OS7, the PET's disk drives' included since 2026-12-06: the Apple-1's, the Apple II's and IIe's, the Apple III's boot ROM and SOS 1.3, the PET's BASIC, editor and Kernal, the BBC Micro's MOS, BASIC II and DNFS, the TRS-80s', the Color Computer's, the Atari's, all with labels and `;;` contracts in the [maintained style](../AssemblyStyle.md). |
+| The SDK's ROM sources | Every ROM of every machine except the PET's disk drives: the Apple-1's, the Apple II's and IIe's, the Apple III's boot ROM and SOS 1.3, the PET's BASIC, editor and Kernal, the BBC Micro's MOS, BASIC II and DNFS, the TRS-80s', the Color Computer's, the Atari's, all with labels and `;;` contracts in the [maintained style](../AssemblyStyle.md). |
 | Entries and equates files | Already most of a header: [`MonitorEntries.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm), [`IIeEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`FirmwareEquates.asm`](../../src/Retrocore.Machines.Apple2/Roms/System/FirmwareEquates.asm), [`Apple3Equates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm), [`BfmEquates.asm`](../../src/Retrocore.Machines.Apple3/Roms/Sos/Kernel/BfmEquates.asm), [`PetEquates.asm`](../../src/Retrocore.Machines.Commodore/Roms/PetEquates.asm), [`MosEntries.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEntries.asm) and [`MosEquates.asm`](../../src/Retrocore.Machines.Acorn/Roms/MosEquates.asm). An entries file's names inherit the ROM's documentation and repeat its `Also:` names ([ConvertingSources.md](../ConvertingSources.md)). They ship in the host's `Sdk/` folder. |
 | Historical and deprecated names | `;; Also:` lets an old name assemble as an alias of the new one, and a `Deprecated:` section makes the editor warn at each use. The command-line build prints no deprecation warnings. |
 | [`SdkModules`](../../src/Retrocore.Hosting/SdkModules.cs) and the other SDK module classes | Assemble those sources in either host, the debug host or Retrocore Desktop (`Retrocore.Hosting`), and map them onto whatever ROM is running. |
@@ -236,14 +238,14 @@ target a machine whose CPU lacks its instructions. Each build starts at the targ
 assembler already rejects a 65C02 opcode under `.cpu Mos6502`. What is new is that a `.cpu` in the source naming a CPU
 the target lacks is an error naming the target, where today it silently replaces the launch's CPU.
 
-**Boot media.** An environment whose system is an SDK source boots with nothing external: DOS 3.3, SOS, DFS, and the ROM
-environments. The SDK lists the known images of every other environment (title, source, SHA-1), and the dumps a device
-needs: so far ProDOS 2.4.3's disk and the PET's 4040 ROMs, with CP/M's and TRSDOS's to come with their environments. A
-PET target therefore builds its tape by default, which runs from SDK sources alone, and boots a disk when its image asks
-for one. (Since the drives' sources landed on 2026-12-06, a drive whose dumps are not found runs the SDK's build of its
-ROMs, unless the target names a `bootImage`: `BasicEnvironment`.) The build and F5 look for them by hash in the user's [libraries](MachineFiles.md#libraries)
-and `RETROCORE_CACHE`. A target can name one with `bootImage`. When none is found, the error names the image, says where
-to put it, and offers a Fetch command where a legal source exists, as `Fetch-M1Dependencies.ps1` does for ProDOS 2.4.3.
+**Boot media.** An environment whose system is an SDK source boots with nothing external: DOS 3.3, SOS, DFS, and
+the ROM environments. The SDK lists the known images of every other environment (title, source, SHA-1), and the
+dumps a device needs: so far ProDOS 2.4.3's disk and the PET's 4040 ROMs, with CP/M's and TRSDOS's to come with their
+environments. A PET target therefore builds its tape by default, which runs from SDK sources alone, and adds a disk
+only when the 4040's dumps are found. The build and F5 look for them by hash
+in the user's [libraries](MachineFiles.md#libraries) and `RETROCORE_CACHE`. A target can name one with `bootImage`.
+When none is found, the error names the image, says where to put it, and offers a Fetch command where a legal source
+exists, as `Fetch-M1Dependencies.ps1` does for ProDOS 2.4.3.
 
 ## Headers and defines
 
@@ -425,11 +427,10 @@ the same files; a launch fits the disk interface, puts the disk in drive 0 and b
 and on a model A. The adventure's `bbc-dfs` target loads `$.PIRATE` with OSFILE and plays both transcripts. `basic`
 writes `<name>.prg` (its `SYS` line, then the program from `$0410`), its TAP tape and a 4040 disk; a launch puts the
 tape in with PLAY down, types `LOAD` and then `RUN`, on BASIC 4, 2 and 1. A target whose image boots the disk (BASIC 2
-and 4: BASIC 1's IEEE-488 bug stops disk drives) uses the
+and 4: BASIC 1's IEEE-488 bug stops disk drives) needs the
 4040's ROMs, which the launch finds by hash: the SDK's first [boot media](../../sdk/1/README.md#environments) lookup,
 by the SHA-1s MAME publishes (the plan said SHA-256; MAME's sets give SHA-1), in `bootImage`, the launch's
-`romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`, else, since 2026-12-06 and when no `bootImage` is named, the SDK's build of them. The
-disk is written even without them, as the writer is the host's. The adventure's `pet-basic`
+`romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`. The disk is written even without them, as the writer is the host's. The adventure's `pet-basic`
 target plays both Pirate transcripts from its tape; `pet-disk` plays from the disk with the dumps, and the DAP test
 reports it skipped without them. `sos` writes the program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a SOS 1.3 boot disk built from
 the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN files; SOS starts the

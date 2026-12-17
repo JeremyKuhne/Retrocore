@@ -242,7 +242,7 @@ $377&DISP$M7:377;
 ; The R registers named so far: NWW, the emulator's new interrupts waiting, which other tasks OR their interrupt bits
 ; into (3.2); five of the display controller's six (4.3; this code has no use for MTEMP, its temporary); the cursor's
 ; three (4.4); PC, SAD, KNMAR and DCBR, which the parity task saves (5.5's names); the Ethernet's two (7.3); and the
-; emulator's accumulators (3.1).
+; emulator's accumulators (3.1) and XREG (8.6).
 $NWW$R4;                         Bit 0 set disables interrupts; bits 1-15 are the channels waiting (3.2).
 $SAD$R5;                         The emulator's temporary (5.5: for indirection).
 $PC$R6;                          The emulator's program counter (5.5).
@@ -261,10 +261,12 @@ $EPNTR$R13;                      The Ethernet's pointer to the word before the n
 $AC0$R3;                         The accumulators, AC0-AC3 in R3-R0 (3.1); R0, AC3, is left as R0: many tasks
 $AC1$R2;                         use it as an idle bus source. ACSOURCE, ACDEST and DNS put the complement of
 $AC2$R1;                         the instruction's AC field in RSELECT's low bits (3.4).
+$XREG$R7;                        The instruction cycled 8 for a RAM trap (8.6); also the emulator's temporary.
 ;
 ; Task 0, the emulator, starts here: the lowest priority, always awake (appendix D, section 3). Each instruction
 ; starts at EmuStart: it fetches at PC (plus SKIP), goes to the interrupt check when NWW has a channel and interrupts
-; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words.
+; are on, and dispatches by IR_, ACSOURCE and IDISP (3.4) to the memory reference, jump and A group words. In the S
+; group, EmuNopar dispatches 61000B-61026B on DISP, and EmuTrap and EmuTrap1 trap the rest (3.1, 8.6).
 EmulatorTask: SAD_ L, MAR_ L_ IR_ 0, :A522;
 DvtSetCba: CBA_ L, L_ 0, :DvtClearCursorBits;      CBA is DASTART+1, so DHT first reads DASTART as a link.
 DvtOddFieldCursorCount: L_ 177700-T-1, TASK, :DvtStoreCursorCount; 177700B-y (odd field -1) for CursorRow.
@@ -321,8 +323,8 @@ ParityTask: T_ 10, :ParDisableErrors;              The count: 10B picks ParSaveS
 DiskWordTask: L_ R31+T, RWC, :KwdSetAddress;       From R31+T, past the block, down to R31.
 DvtReadInterruptMask: T_ MD, :DvtMergeInterrupts;  The mask.
 EmuStart: MAR_ T_ PC+SKIP, :EmuCheckInterrupts;    Fetches at PC, or PC+1 when SKIP is set (3.4).
-A21: T_ R7, SWMODE, BUS, :A1060;
-A22: R7_ L, L_ 0+1, :A740;
+EmuPcInRam: T_ XREG, SWMODE, BUS, :EmuNovem;       XREG: PC AND 777B; SWMODE, BUS: as in JMPRAM.
+A22: XREG_ L, L_ 0+1, :EmuCycleStart;
 DvtMergeInterrupts: L_ NWWORT, :DvtFetchCursorLocation; ORed into NWW, it interrupts once a field.
 DhtNewDcb: T_ 37400, :DhtNewDcbMode;
 DhtEndOfList: SINK_ R0, BLOCK, :DhtStoreFirstDwa;  Link 0: block until the next field.
@@ -335,7 +337,7 @@ DhtFollowLink: L_ T_ MD+1, BUS=0, :DhtStoreCba;    L and T are the link+1; BUS=0
 DhtHighResolution: L_ T_ 377.T, :DhtHighResolutionAecl; NWRDS.
 DhtLowResolution: L_ T_ 377.T, :DhtLowResolutionAecl; NWRDS.
 DvtFetchCursorLocation: MAR_ 426, :DvtStoreNww;    Fetch the cursor's x and y from 426B and 427B (4.4).
-A37: MAR_ 527, :A631;
+EmuTrap1: MAR_ 527, :EmuTrapIr;                    TRAP1 (8.6): TRAPPC (527B) gets PC (3.1).
 DwtCheckHtab: L_ HTAB-1, TASK, BUS=0, :DwtStoreHtab; BUS=0 picks DwtFetchDoubleword when HTAB is 0.
 DwtNoWords: SINK_ R0, BLOCK, :DwtNoWordsTask;      NWRDS 0: nothing to show on this line.
 DwtOutputTab: DDR_ 0, :DwtCheckHtab;               A blank word for each tab word.
@@ -354,43 +356,43 @@ DhtSetMode: L_ MDANDT, T_ MD, SETMODE, :DhtStoreHtab; SETMODE takes bits 0-1, br
 DhtStoreHtab: HTAB_ LLCY8, :DhtHighResolution;     HTAB, cycled to the low bits.
 EmuDirect: L_ DISP+T, TASK, IDISP, :EmuEffectiveAddress; I = 0: the effective address; IDISP picks the function.
 EmuIndirect: MAR_ L_ DISP+T, :EmuIndirectSave;     Fetches the address (one level, 3.1).
-A62: L_ DISP, SINK_ 17&DISP, BUS=0, :A734;
-A63: R7_ LLCY8, :A635;
-A64: MAR_ DISP+T, :A627;
-A65: SINK_ R0, :A76;
-A66: SINK_ R0, :A76;
-A67: SINK_ R0, :A76;
+EmuCycle: L_ DISP, SINK_ 17&DISP, BUS=0, :EmuCycleWord; CYCLE (3.1); BUS=0 picks EmuCycleAc1Count for 0.
+EmuNopar: XREG_ LLCY8, :EmuNoparLimit;             61xxxB (3.4); XREG: the instruction cycled 8 (8.6).
+EmuJsrii: MAR_ DISP+T, :EmuJsriiIr;                JSRII (base PC) and JSRIS (AC2): the first pointer.
+EmuRamTrap5: SINK_ R0, :EmuRamTrap;                ACSOURCE 5, 6 and 7: RAMTRAP (3.4).
+EmuRamTrap6: SINK_ R0, :EmuRamTrap;
+EmuRamTrap7: SINK_ R0, :EmuRamTrap;
 DhtHighResolutionAecl: AECL_ L, :DhtSkipOtherField; AECL holds NWRDS until DWT's first words.
 DhtLowResolutionAecl: AECL_ L, T_ 0, :DhtSkipOtherField; Low resolution shows each line in both fields.
 DhtSkipOtherField: L_ DWA+T, TASK, :DhtStoreDwa;   In high resolution, DWA skips the other field's line.
 DhtStoreDwa: DWA_ L, :DisplayHorizontalTask;       DHT sleeps until DWT blocks.
 DhtStoreCba: CBA_ L, MAR_ T, :DhtNewDcb;           CBA is the new DCB+1; fetch that word.
 DhtNewDcbMode: L_ MDANDT, T_ MD, SETMODE, :DhtFetchBitMap; As DhtSetMode, for the new DCB.
-A76: SINK_ R0, SWMODE, :A77;
-A77: R7_ LLCY8, :A37;
-A100: T_ 100000, :A574;
-A101: L_ 100000, :A615;
-A102: MAR_ L_ 500, :A615;
-A103: MAR_ 430, :A1035;
-A104: L_ AC0, STARTF, :A1037;
-A105: MAR_ L_ AC0+1, :A1043;
-A106: L_ AC0, :A1047;
-A107: T_ AC0, :A622;
-A110: T_ AC1, SWMODE, BUS, :A1060;
-A111: T_ AC1, RDRAM, :A1061;
-A112: T_ AC1, :A1062;
-A113: T_ 100000, :A620;
-A114: T_ 30000, :A1042;
-A115: MAR_ R0, :A1064;
-A116: MAR_ R0, :A1071;
-A117: MAR_ R0, :A1074;
+EmuRamTrap: SINK_ R0, SWMODE, :EmuTrap;            RAMTRAP (8.6): with a RAM, TRAP1 is the RAM's.
+EmuTrap: XREG_ LLCY8, :EmuTrap1;                   TRAP (8.6); ACSOURCE 17B (ROMTRAP) starts here.
+EmuDir: T_ 100000, :EmuDisableNww;                 DIR (3.2).
+EmuEir: L_ 100000, :EmuEnableMask;                 EIR (3.2).
+EmuBri: MAR_ L_ 500, :EmuEnableMask;               BRI (3.2): PCLOC (500B).
+EmuRclk: MAR_ 430, :EmuRclkLow;                    RCLK (3.1): RTC (430B) to AC0.
+EmuSio: L_ AC0, STARTF, :EmuSioMask;               SIO (3.1): STARTF sends AC0 (3.4).
+EmuBlt: MAR_ L_ AC0+1, :EmuBltSource;              BLT (3.1).
+EmuBlks: L_ AC0, :EmuBlockCount;                   BLKS (3.1).
+EmuSit: T_ AC0, :EmuSitOr;                         SIT (3.1): AC0 ORed into R37.
+EmuJmpram: T_ AC1, SWMODE, BUS, :EmuNovem;         JMPRAM (8.5).
+EmuRdram: T_ AC1, RDRAM, :EmuRdramData;            RDRAM (8.5).
+EmuWrtram: T_ AC1, :EmuWrtramHigh;                 WRTRAM (8.5).
+EmuDirs: T_ 100000, :EmuDirsTest;                  DIRS (3.2).
+EmuVers: T_ 30000, :EmuVersValue;                  VERS (3.1).
+EmuDread: MAR_ R0, :EmuDreadWait;                  DREAD (3.1).
+EmuDwrite: MAR_ R0, :EmuDwriteWait;                DWRITE (3.1).
+EmuDexch: MAR_ R0, :EmuDexchWait;                  DEXCH (3.1).
 A120: L_ AC2-1, BUS=0, :A703;
 A121: T_ AC2, :A657;
-A122: MAR_ 177026, :A1077;
-A123: MAR_ R0, :A1101;
+EmuDiagnose1: MAR_ 177026, :EmuDiagnose1Wait;      DIAGNOSE1 (3.1): 177026B gets AC2, then DWRITE.
+EmuDiagnose2: MAR_ R0, :EmuDiagnose2Ac0;           DIAGNOSE2 (3.1).
 A124: L_ 0, :A1135;
-A125: XMAR_ AC1, :EmuLdaWait;
-A126: XMAR_ AC1, :EmuStaWord;
+EmuXmlda: XMAR_ AC1, :EmuLoadWait;                 XMLDA (3.1): XMAR_ uses the alternate bank (2.3).
+EmuXmsta: XMAR_ AC1, :EmuStaWord;                  XMSTA (3.1).
 DhtFetchBitMap: MAR_ CBA+1, EVENFIELD, :DhtNewHighResolution; Fetch SA and SLC; EVENFIELD picks below.
 DhtOddFieldAecl: AECL_ L, :DhtFirstDwa;
 DhtEvenFieldAecl: AECL_ L, T_ 0, :DhtFirstDwa;
@@ -416,22 +418,22 @@ EthReceiveUnder: SINK_ R0, EISFCT, :EthCountdown;  The receiver listens under th
 EthCountdownAlone: SINK_ R0, :EthCountdown;
 EthOutputSave: ECNTR_ L, TASK, :EthOutputData;
 EthOutputEnd: SINK_ R0, EEFCT, :EthOutputWait;     The buffer is in the FIFO: no more data wakeups.
-A160: R7_ L, :A746;
-A161: R7_ LMLSH1, :A746;
-A162: R7_ LMLSH1, :A743;
-A163: R7_ LMLSH1, :A745;
-A164: R7_ LMLSH1, :A747;
-A165: R7_ LLCY8, :A741;
-A166: R7_ LLCY8, :A737;
-A167: R7_ LLCY8, :A735;
-A170: R7_ LLCY8, :A746;
-A171: R7_ LLCY8, :A743;
-A172: R7_ LLCY8, :A745;
-A173: R7_ LLCY8, :A747;
-A174: R7_ LMRSH1, :A741;
-A175: R7_ LMRSH1, :A737;
-A176: R7_ LMRSH1, :A735;
-A177: R7_ LMRSH1, :A746;
+EmuCycleBy0: XREG_ L, :EmuCycleReturn;             No rotation.
+EmuCycleBy1: XREG_ LMLSH1, :EmuCycleReturn;        Left 1: MAGIC brings T's top bit in (3.4).
+EmuCycleBy2: XREG_ LMLSH1, :EmuCycleLeft1;
+EmuCycleBy3: XREG_ LMLSH1, :EmuCycleLeft2;
+EmuCycleBy4: XREG_ LMLSH1, :EmuCycleLeft3;
+EmuCycleBy5: XREG_ LLCY8, :EmuCycleRight3;         Left 8, then right 3.
+EmuCycleBy6: XREG_ LLCY8, :EmuCycleRight2;
+EmuCycleBy7: XREG_ LLCY8, :EmuCycleRight1;
+EmuCycleBy10: XREG_ LLCY8, :EmuCycleReturn;        Left 8.
+EmuCycleBy11: XREG_ LLCY8, :EmuCycleLeft1;         Left 8, then left 1.
+EmuCycleBy12: XREG_ LLCY8, :EmuCycleLeft2;
+EmuCycleBy13: XREG_ LLCY8, :EmuCycleLeft3;
+EmuCycleBy14: XREG_ LMRSH1, :EmuCycleRight3;       Right 1 (MAGIC), then 3 more: left 12.
+EmuCycleBy15: XREG_ LMRSH1, :EmuCycleRight2;
+EmuCycleBy16: XREG_ LMRSH1, :EmuCycleRight1;
+EmuCycleBy17: XREG_ LMRSH1, :EmuCycleReturn;
 EthRestartReceiver: SINK_ R0, :EthReceive;         No command: listen again.
 EthOutputAdvance: EPNTR_ L, L_ T, :EthOutputSave;
 EthOutputNothing: L_ 3377, :EthPost;               Status 6, impossible (7.1).
@@ -677,60 +679,60 @@ EmuJmp: L_ SAD, TASK, :EmuSetPc;
 EmuJsr: T_ SAD, :EmuJsrReturn;
 EmuIsz: MAR_ SAD, :EmuIszStep;
 EmuDsz: MAR_ SAD, :EmuDszStep;
-EmuLda: MAR_ SAD, :EmuLdaWait;
+EmuLda: MAR_ SAD, :EmuLoadWait;
 EmuSta: MAR_ SAD, :EmuStaWord;
-A566: MAR_ R7+1, :A751;
+A566: MAR_ XREG+1, :A751;
 EmuInterruptEntry: PC_ L, IR_ 0, :EmuInterruptNww; L: the PC to resume. IR_ 0 clears SKIP (3.4).
 EmuVector: MAR_ 500+T+1, :EmuChannelBit;           INTVEC (501B on), channel 15 first (3.2).
 EmuNextChannel: L_ 0+T+1, TASK, :EmuChannelIndex;
-A572: L_ MD, :EmuInterrupt;
-A573: L_ PC, :EmuInterrupt;
-A574: L_ NWWORT, TASK, :EmuSetNww;
-A575: PC_ L, :A574;
+EmuBriPc: L_ MD, :EmuInterrupt;                    L: PCLOC's address.
+EmuEirPc: L_ PC, :EmuInterrupt;
+EmuDisableNww: L_ NWWORT, TASK, :EmuSetNww;
+EmuDirsSkip: PC_ L, :EmuDisableNww;
 EmuNextPc: L_ 0+T+1, SH<0, :EmuNwwNonzero;   SH<0 (NWW[0]: interrupts off) picks EmuFetch.
 A577: L_ AC0, :A772;
-A600: L_ R7, TASK, :EmuLdaStore;
-A601: T_ PC, SWMODE, BUS, :A1060;
+EmuCycleStore: L_ XREG, TASK, :EmuLoadStore;       CYCLE: the result into AC0 (ACDEST).
+A601: T_ PC, SWMODE, BUS, :EmuNovem;
 A602: T_ R36, :A1537;
-A603: T_ R7, :A1273;
-A604: L_ R7, :A1240;
+A603: T_ XREG, :A1273;
+A604: L_ XREG, :A1240;
 A605: MAR_ R35, :A1016;
-A606: R7_ L, L_ T, :A1051;
-A607: T_ 777, :A1055;
-A610: PC_ L, :A607;
-A611: SINK_ R0, :A100;
+EmuBlockData: XREG_ L, L_ T, :EmuBlockCountStore;
+EmuPcCheck: T_ 777, :EmuPcCheckSum;
+EmuBlockInterrupt: PC_ L, :EmuPcCheck;             PC backs up to the BLT or BLKS (3.1).
+EmuBlockLoop: SINK_ R0, :EmuDir;
 EmuDispatch: T_ ACSOURCE, :EmuPageZero;            ACSOURCE ORs IR[5] (M, J), 3-SH (A) or S codes (3.4).
-EmuIndirectSave: R7_ L, :EmuIndirectAddress;
+EmuIndirectSave: XREG_ L, :EmuIndirectAddress;
 EmuIndirectAddress: L_ MD, TASK, IDISP, :EmuEffectiveAddress; IDISP picks the function.
-A615: T_ 77777, :A616;
-A616: L_ NWWANDT, SH<0, :A617;
-A617: NWW_ L, :A572;
-A620: L_ NWWANDT, :A621;
-A621: L_ PC+1, SH=0, :A100;
-A622: L_ R37ORT, TASK, :A623;
-A623: R37_ L, :EmuStart;
+EmuEnableMask: T_ 77777, :EmuEnable;
+EmuEnable: L_ NWWANDT, SH<0, :EmuEnableStore;      SH<0 (EIR's L) picks EmuEirPc.
+EmuEnableStore: NWW_ L, :EmuBriPc;                 Then the interrupt check, which ORs WW in.
+EmuDirsTest: L_ NWWANDT, :EmuDirsNext;
+EmuDirsNext: L_ PC+1, SH=0, :EmuDir;               SH=0 (interrupts were on) picks EmuDirsSkip.
+EmuSitOr: L_ R37ORT, TASK, :EmuSitStore;
+EmuSitStore: R37_ L, :EmuStart;
 EmuJsrReturn: L_ PC, :EmuJsrLink;
 EmuJsrLink: R0_ L, L_ T, TASK, :EmuSetPc;          AC3 (R0) gets the return address.
 EmuEffectiveAddress: SAD_ L, :EmuJmp;              SAD: the effective address.
-A627: IR_ 4000, :A630;
-A630: T_ MD, :EmuIndirect;
-A631: T_ IR_ 37, :A632;
-A632: MD_ PC, :A633;
-A633: T_ R7.T, :A634;
-A634: T_ 470+T+1, :EmuIndirect;
-A635: T_ 27, :A640;
-A636: SINK_ R0, :A100;
-A637: SINK_ R0, :A37;
-A640: L_ DISP-T, :A641;
-A641: SINK_ R0, ALUCY, :A642;
-A642: SINK_ DISP, SINK_ 37&DISP, TASK, BUS, :A636;
+EmuJsriiIr: IR_ 4000, :EmuJsriiPointer;            IR 4000B: a JSR with DISP 0 for EmuIndirect.
+EmuJsriiPointer: T_ MD, :EmuIndirect;
+EmuTrapIr: T_ IR_ 37, :EmuTrapPc;                  IR 37B: DISP 37B and, for IDISP, a JMP.
+EmuTrapPc: MD_ PC, :EmuTrapOp;
+EmuTrapOp: T_ XREG.T, :EmuTrapVector;              The instruction's bits 3-7, from XREG.
+EmuTrapVector: T_ 470+T+1, :EmuIndirect;           EmuIndirect fetches TRAPVEC (530B) + OP.
+EmuNoparLimit: T_ 27, :EmuNoparCompare;
+EmuNoparTask: SINK_ R0, :EmuDir;
+EmuNoparTrap: SINK_ R0, :EmuTrap1;
+EmuNoparCompare: L_ DISP-T, :EmuNoparCheck;
+EmuNoparCheck: SINK_ R0, ALUCY, :EmuNoparDispatch; ALUCY picks EmuNoparTrap for DISP 27B and up.
+EmuNoparDispatch: SINK_ DISP, SINK_ 37&DISP, TASK, BUS, :EmuNoparTask; BUS: DISP picks the instruction, 61000B+DISP.
 EmuStaWord: L_ ACDEST, :EmuStoreTask;
 EmuDszStep: T_ 177777, :EmuCountWord;
 EmuIszStep: T_ 1, :EmuCountWord;
 EmuStore: MD_ SAD, :EmuStart;
-EmuLdaWait: SINK_ R0, :EmuLdaWord;
-EmuLdaWord: L_ MD, TASK, :EmuLdaStore;
-EmuLdaStore: R0_ L, ACDEST, :EmuStart;             ACDEST: the destination AC (3.4).
+EmuLoadWait: SINK_ R0, :EmuLoadWord;
+EmuLoadWord: L_ MD, TASK, :EmuLoadStore;
+EmuLoadStore: R0_ L, ACDEST, :EmuStart;             ACDEST: the destination AC (3.4).
 EmuCountWord: L_ MD+T, :EmuCountAddress;
 EmuCountAddress: MAR_ SAD, SH=0, :EmuCountResult;  SH=0 picks EmuCountSkip when the result is 0.
 EmuCountResult: SAD_ L, :EmuStoreTask;
@@ -738,9 +740,9 @@ EmuSkip: L_ PC+1, TASK, :EmuSkipPc;
 EmuSkipPc: PC_ L, :EmuStart;
 A657: L_ AC0-T, :A672;
 A660: L_ AC0, :A674;
-A661: SINK_ R0, :A607;
+A661: SINK_ R0, :EmuPcCheck;
 A662: L_ AC0, :A674;
-A663: L_ PC+1, TASK, :A610;
+A663: L_ PC+1, TASK, :EmuBlockInterrupt;
 A664: AC1_ LLSH1, L_ T, :A676;
 A665: AC1_ LLSH1, L_ 0+T+1, :A676;
 A666: T_ AC1, :A671;
@@ -756,17 +758,17 @@ A677: L_ AC0-T, :A666;
 A700: T_ AC1, :A670;
 A701: AC1_ L, :A670;
 A702: SAD_ LLSH1, :A662;
-A703: R7_ L, L_ 0, :A704;
+A703: XREG_ L, L_ 0, :A704;
 A704: L_ 177770+1, TASK, :A720;
 A705: T_ AC0, :A730;
 A706: L_ AC1, BUSODD, :A721;
-A707: SINK_ R0, :A607;
+A707: SINK_ R0, :EmuPcCheck;
 A710: AC1_ LMRSH1, L_ T, T_ 0, :A712;
-A711: L_ T_ R7+T+1, :A722;
+A711: L_ T_ XREG+T+1, :A722;
 A712: AC0_ LMRSH1, :A723;
 A713: T_ 1, :A712;
 A714: AC1_ LMRSH1, L_ T, T_ 0, :A716;
-A715: L_ T_ R7+T+1, :A725;
+A715: L_ T_ XREG+T+1, :A725;
 A716: AC0_ LMRSH1, :A726;
 A717: T_ 1, :A716;
 A720: SAD_ L, :A706;
@@ -779,26 +781,26 @@ A726: L_ SAD+1, TASK, BUS=0, :A727;
 A727: SAD_ L, :A706;
 A730: AC0_ L, L_ T, TASK, :A731;
 A731: AC1_ L, :A707;
-A732: R7_ L, L_ 0, :A740;
-A733: T_ AC1, :A736;
-A734: T_ AC0, :A732;
-A735: L_ T_ R7, TASK, :A177;
-A736: L_ 17ANDT, :A734;
-A737: L_ T_ R7, TASK, :A176;
-A740: SAD_ L, L_ 0+T, :A742;
-A741: L_ T_ R7, TASK, :A175;
-A742: SINK_ R7, BUS, :A744;
-A743: L_ T_ R7, TASK, :A161;
-A744: SINK_ R0, TASK, :A160;
-A745: L_ T_ R7, TASK, :A162;
-A746: SINK_ SAD, TASK, BUS, :A750;
-A747: L_ T_ R7, TASK, :A163;
-A750: SINK_ R0, :A600;
+EmuCycleCount: XREG_ L, L_ 0, :EmuCycleStart;      XREG: the count.
+EmuCycleAc1Count: T_ AC1, :EmuCycleAc1Bits;        IR[12-15] 0: AC1[12-15] instead.
+EmuCycleWord: T_ AC0, :EmuCycleCount;
+EmuCycleRight1: L_ T_ XREG, TASK, :EmuCycleBy17;   Then right 1 more.
+EmuCycleAc1Bits: L_ 17ANDT, :EmuCycleWord;
+EmuCycleRight2: L_ T_ XREG, TASK, :EmuCycleBy16;
+EmuCycleStart: SAD_ L, L_ 0+T, :EmuCycleDispatch;  SAD 0: CYCLE's own return; L and T: AC0.
+EmuCycleRight3: L_ T_ XREG, TASK, :EmuCycleBy15;
+EmuCycleDispatch: SINK_ XREG, BUS, :EmuCycleTask;  BUS: the count picks EmuCycleBy0-17.
+EmuCycleLeft1: L_ T_ XREG, TASK, :EmuCycleBy1;     Then left 1 more.
+EmuCycleTask: SINK_ R0, TASK, :EmuCycleBy0;
+EmuCycleLeft2: L_ T_ XREG, TASK, :EmuCycleBy2;
+EmuCycleReturn: SINK_ SAD, TASK, BUS, :EmuCycleReturnTask; BUS: SAD picks the caller's word (0: EmuCycleStore).
+EmuCycleLeft3: L_ T_ XREG, TASK, :EmuCycleBy3;
+EmuCycleReturnTask: SINK_ R0, :EmuCycleStore;
 A751: T_ 17, :A760;
 A752: T_ SAD, :A771;
 A753: T_ 460, :A775;
-A754: L_ R7ANDNOTT, :A1020;
-A755: MD_ R7, :A777;
+A754: L_ XREGANDNOTT, :A1020;
+A755: MD_ XREG, :A777;
 A756: R10_ L, :A1011;
 A757: L_ AC1-1, :A1032;
 A760: L_ MDANDT, :A761;
@@ -830,64 +832,64 @@ A1011: T_ DISP, :A1012;
 A1012: L_ R35+T, :A1013;
 A1013: T_ MD, :A1014;
 A1014: SINK_ AC1, BUS, :A1015;
-A1015: R35_ L, L_ T, TASK, :A160;
+A1015: R35_ L, L_ T, TASK, :EmuCycleBy0;
 A1016: T_ R36, BUS=0, :A1017;
-A1017: T_ R7.T, :A754;
+A1017: T_ XREG.T, :A754;
 A1020: T_ MDORT, :A1021;
-A1021: R7_ L, L_ T, :A1022;
+A1021: XREG_ L, L_ T, :A1022;
 A1022: R25_ L, :A1023;
 A1023: MAR_ R35, :A1024;
-A1024: SINK_ R7, TASK, BUS=0, :A1025;
+A1024: SINK_ XREG, TASK, BUS=0, :A1025;
 A1025: MD_ R25, :A776;
-A1026: T_ R7, :A1027;
+A1026: T_ XREG, :A1027;
 A1027: L_ MDORT, :A1030;
 A1030: MAR_ R35+1, :A1031;
-A1031: R7_ L, TASK, :A755;
+A1031: XREG_ L, TASK, :A755;
 A1032: AC1_ L, :A1033;
 A1033: IR_ 14023, :A1034;
 A1034: L_ MD, TASK, :EmuRightShift;
-A1035: L_ R37, :A1036;
-A1036: AC1_ L, :EmuLdaWord;
-A1037: T_ 77777, :A1040;
-A1040: L_ RSNFANDT, :A1041;
-A1041: AC0_ L, TASK, :A1057;
-A1042: L_ 3+T, :A1041;
-A1043: AC0_ L, :A1046;
-A1044: SINK_ DISP, SINK_ 7&DISP, BUS, :A610;
-A1045: SINK_ DISP, SINK_ 7&DISP, BUS, :A611;
-A1046: L_ MD, :A1047;
-A1047: T_ R0+1, BUS=0, :A1050;
-A1050: MAR_ AC1+T, :A606;
-A1051: R0_ L, TASK, :A1052;
-A1052: MD_ R7, :A1053;
-A1053: L_ NWW, BUS=0, :A1054;
-A1054: L_ PC-1, SH<0, :A1044;
-A1055: L_ PC+T+1, :A1056;
-A1056: L_ PCANDT, TASK, ALUCY, :A1057;
-A1057: R7_ L, :EmuStart;
-A1060: SINK_ R0, :EmulatorTask;
-A1061: L_ 177777, TASK, :EmuLdaStore;
-A1062: L_ AC0, WRTRAM, :A1063;
-A1063: L_ R0, :A607;
-A1064: SINK_ R0, :A1065;
-A1065: L_ MD, :A1066;
-A1066: T_ MD, :A1067;
-A1067: AC0_ L, L_ T, TASK, :A1070;
-A1070: AC1_ L, :EmuStart;
-A1071: SINK_ R0, :A1072;
-A1072: MD_ AC0, TASK, :A1073;
-A1073: MD_ AC1, :EmuStart;
-A1074: SINK_ R0, :A1075;
-A1075: MD_ AC0, :A1076;
-A1076: MD_ AC1, :A1065;
-A1077: SINK_ R0, :A1100;
-A1100: MD_ AC2, :A116;
-A1101: T_ AC0, :A1102;
-A1102: L_ AC1XORT, :A1103;
-A1103: MD_ AC0, :A1104;
-A1104: MAR_ R0, :A1105;
-A1105: AC0_ L, TASK, :A1106;
-A1106: MD_ AC0, :EmuStart;
+EmuRclkLow: L_ R37, :EmuRclkAc1;
+EmuRclkAc1: AC1_ L, :EmuLoadWord;                  AC1: R37.
+EmuSioMask: T_ 77777, :EmuSioHost;
+EmuSioHost: L_ RSNFANDT, :EmuSetAc0;               RSNF: the host address, with bit 0 cleared (3.1).
+EmuSetAc0: AC0_ L, TASK, :EmuPcCheckEnd;
+EmuVersValue: L_ 3+T, :EmuSetAc0;                  30003B: an Alto II with XM, version 3.
+EmuBltSource: AC0_ L, :EmuBltWord;
+EmuBlockPending: SINK_ DISP, SINK_ 7&DISP, BUS, :EmuBlockInterrupt;
+EmuBlockNext: SINK_ DISP, SINK_ 7&DISP, BUS, :EmuBlockLoop; BUS: DISP picks BLT or BLKS again.
+EmuBltWord: L_ MD, :EmuBlockCount;
+EmuBlockCount: T_ R0+1, BUS=0, :EmuBlockAddress;   BUS=0 (AC3 0) picks EmuPcCheck: done.
+EmuBlockAddress: MAR_ AC1+T, :EmuBlockData;        AC1+AC3+1 (3.1).
+EmuBlockCountStore: R0_ L, TASK, :EmuBlockStore;   AC3 counts up to 0.
+EmuBlockStore: MD_ XREG, :EmuBlockNww;
+EmuBlockNww: L_ NWW, BUS=0, :EmuBlockBackUp;       BUS=0 picks EmuBlockNext when NWW is 0.
+EmuBlockBackUp: L_ PC-1, SH<0, :EmuBlockPending;   SH<0 (interrupts off) picks EmuBlockLoop.
+EmuPcCheckSum: L_ PC+T+1, :EmuPcCheckLow;          Carries when PC is 177000B or above.
+EmuPcCheckLow: L_ PCANDT, TASK, ALUCY, :EmuPcCheckEnd;
+EmuPcCheckEnd: XREG_ L, :EmuStart;                 ALUCY (from EmuPcCheckLow) picks EmuPcInRam.
+EmuNovem: SINK_ R0, :EmulatorTask;                 NOVEM (0) ORed with the BUS, in SWMODE's bank (8.4).
+EmuRdramData: L_ 177777, TASK, :EmuLoadStore;      The halfword ANDs onto this bus (8.5).
+EmuWrtramHigh: L_ AC0, WRTRAM, :EmuWrtramLow;      M: AC0, the high half (8.5).
+EmuWrtramLow: L_ R0, :EmuPcCheck;                  AC3, the low half.
+EmuDreadWait: SINK_ R0, :EmuDreadFirst;
+EmuDreadFirst: L_ MD, :EmuDreadSecond;
+EmuDreadSecond: T_ MD, :EmuDreadAc0;               AC3 XOR 1 (2.3).
+EmuDreadAc0: AC0_ L, L_ T, TASK, :EmuDreadAc1;
+EmuDreadAc1: AC1_ L, :EmuStart;
+EmuDwriteWait: SINK_ R0, :EmuDwriteFirst;
+EmuDwriteFirst: MD_ AC0, TASK, :EmuDwriteSecond;
+EmuDwriteSecond: MD_ AC1, :EmuStart;
+EmuDexchWait: SINK_ R0, :EmuDexchFirst;
+EmuDexchFirst: MD_ AC0, :EmuDexchSecond;
+EmuDexchSecond: MD_ AC1, :EmuDreadFirst;           Then DREAD's end loads AC0 and AC1 from MD.
+EmuDiagnose1Wait: SINK_ R0, :EmuDiagnose1Store;
+EmuDiagnose1Store: MD_ AC2, :EmuDwrite;
+EmuDiagnose2Ac0: T_ AC0, :EmuDiagnose2Xor;
+EmuDiagnose2Xor: L_ AC1XORT, :EmuDiagnose2First;
+EmuDiagnose2First: MD_ AC0, :EmuDiagnose2Again;
+EmuDiagnose2Again: MAR_ R0, :EmuDiagnose2Ac0Store;
+EmuDiagnose2Ac0Store: AC0_ L, TASK, :EmuDiagnose2Second;
+EmuDiagnose2Second: MD_ AC0, :EmuStart;            AC0 XOR AC1, to the same word.
 EmuInterruptNww: T_ NWW, :EmuWaiting;
 EmuWaiting: T_ MDORT, :EmuActiveWaiting;           WW OR NWW.
 EmuActiveWaiting: L_ MDANDT, :EmuSaveActive;       ACTIVE AND the waiting channels.
@@ -896,15 +898,15 @@ EmuMergeWaiting: NWW_ L, L_ 0+1, :EmuSavePc;
 EmuNewNww: L_ SAD, :EmuStoreWw;
 EmuStoreWw: MD_ NWW, TASK, :EmuSetNww;
 EmuSetNww: NWW_ L, :EmuStart;
-EmuFirstChannel: R7_ L, L_ 0, :EmuStorePc;         R7: the channel's bit, from channel 15 (bit 15) down.
+EmuFirstChannel: XREG_ L, L_ 0, :EmuStorePc;         XREG: the channel's bit, from channel 15 (bit 15) down.
 EmuStorePc: MD_ PC, TASK, :EmuChannelIndex;
 EmuChannelIndex: PC_ L, :EmuActiveBits;            PC counts the channels passed.
 EmuActiveBits: T_ SAD, :EmuTestChannel;
-EmuTestChannel: L_ R7ANDT, T_ R7, :EmuChannelResult;
+EmuTestChannel: L_ XREGANDT, T_ XREG, :EmuChannelResult;
 EmuChannelResult: L_ T, T_ PC, SH=0, :EmuShiftChannel; SH=0 picks EmuNextChannel unless active and waiting.
-EmuShiftChannel: R7_ LLSH1, :EmuVector;
-EmuChannelBit: R7_ L, :EmuClearChannel;
-EmuClearChannel: T_ R7, :EmuClearWaiting;
+EmuShiftChannel: XREG_ LLSH1, :EmuVector;
+EmuChannelBit: XREG_ L, :EmuClearChannel;
+EmuClearChannel: T_ XREG, :EmuClearWaiting;
 EmuClearWaiting: L_ NWWXORT, :EmuVectorWord;
 EmuVectorWord: T_ MD, :EmuStoreWaiting;
 EmuStoreWaiting: NWW_ L, L_ T, :EmuJumpVector;
@@ -912,11 +914,11 @@ EmuJumpVector: PC_ L, L_ T_ 0+1, TASK, :EmuDisable;
 EmuDisable: SAD_ LMRSH1, :EmuUpdateWw;             MAGIC shifts T's 1 in: 100000B, interrupts off.
 A1135: SINK_ S0, BUSODD, :A1142;
 A1136: L_ T_ 4, :A1140;
-A1137: AC1_ L, :A607;
+A1137: AC1_ L, :EmuPcCheck;
 A1140: MAR_ AC2+T, :A1156;
-A1141: SINK_ R0, TASK, :A637;
+A1141: SINK_ R0, TASK, :EmuNoparTrap;
 A1142: L_ T_ 6, :A1140;
-A1143: R7_ L, L_ T, TASK, :A1144;
+A1143: XREG_ L, L_ T, TASK, :A1144;
 A1144: S1_ M, :A1145;
 A1145: T_ AC1, :A1146;
 A1146: L_ S1-T, :A1147;
@@ -941,7 +943,7 @@ A1170: S7_ M, :A1171;
 A1171: T_ R36, :A1173;
 A1172: T_ MD, :A1154;
 A1173: T_ 17.T, :A1200;
-A1174: T_ R7-1, :A1215;
+A1174: T_ XREG-1, :A1215;
 A1175: T_ R35+1, :A1232;
 A1176: T_ 17.T, :A1210;
 A1177: L_ 0, TASK, :A1137;
@@ -950,7 +952,7 @@ A1201: L_ 17-T, :A1202;
 A1202: R35_ L, :A1203;
 A1203: L_ MD, TASK, :A1204;
 A1204: R0_ L, :A1205;
-A1205: L_ R7-1, :A1206;
+A1205: L_ XREG-1, :A1206;
 A1206: T_ S0-1, SH<0, :A1207;
 A1207: T_ R36+T+1, :A1176;
 A1210: MAR_ 477-T-1, :A1211;
@@ -971,10 +973,10 @@ A1226: R0_ L, L_ T, TASK, :A1227;
 A1227: S11_ M, :A1175;
 A1230: L_ 4, :A1235;
 A1231: T_ R0, :A1236;
-A1232: L_ R7-T-1, :A1233;
+A1232: L_ XREG-T-1, :A1233;
 A1233: T_ 177760, SH<0, :A1234;
 A1234: T_ S0.T, :A1230;
-A1235: SAD_ L, L_ T, TASK, :A174;
+A1235: SAD_ L, L_ T, TASK, :EmuCycleBy14;
 A1236: L_ S11.T, :A1237;
 A1237: R0_ L, L_ 0-1, :A1240;
 A1240: S10_ M, :A1241;
@@ -995,7 +997,7 @@ A1256: AC1_ L, :A1257;
 A1257: T_ 10, :A1260;
 A1260: L_ S3, :A1261;
 A1261: MAR_ AC2+T, :A1262;
-A1262: R7_ L, :A1263;
+A1262: XREG_ L, :A1263;
 A1263: L_ 3, :A1264;
 A1264: SAD_ L, :A1265;
 A1265: L_ MD, :A1266;
@@ -1003,17 +1005,17 @@ A1266: T_ MD, :A1267;
 A1267: R35_ L, L_ T, TASK, :A1270;
 A1270: S4_ M, :A1271;
 A1271: T_ 177760, :A1272;
-A1272: L_ T_ R7.T, TASK, :A174;
+A1272: L_ T_ XREG.T, TASK, :EmuCycleBy14;
 A1273: L_ R35+T, :A1274;
 A1274: R35_ L, :A1275;
 A1275: L_ S4, :A1302;
 A1276: L_ AC1, TASK, SH=0, :A1305;
 A1277: T_ AC1, :A1306;
-A1300: L_ R7, BUSODD, :A1304;
+A1300: L_ XREG, BUSODD, :A1304;
 A1301: L_ T_ S7-1, :A1314;
 A1302: SINK_ AC1, TASK, BUS=0, :A1303;
-A1303: R7_ L, :A1300;
-A1304: R7_ LRSH1, :A1276;
+A1303: XREG_ L, :A1300;
+A1304: XREG_ LRSH1, :A1276;
 A1305: AC1_ LLSH1, :A1300;
 A1306: L_ R35+T, :A1307;
 A1307: R35_ L, L_ T, TASK, :A1305;
@@ -1118,7 +1120,7 @@ A1451: T_ SAD, :A1452;
 A1452: T_ MD.T, :A1454;
 A1453: SINK_ DISP, SINK_ 40&DISP, BUS=0, :A1530;
 A1454: L_ S0ORT, TASK, :A1455;
-A1455: R7_ L, :A1463;
+A1455: XREG_ L, :A1463;
 A1456: SINK_ DISP, SINK_ 3&DISP, BUS, :A1460;
 A1457: L_ S5, TASK, :A1455;
 A1460: XMAR_ T_ R35, :A1474;
@@ -1128,34 +1130,34 @@ A1463: SINK_ DISP, SINK_ 20&DISP, BUS=0, :A1456;
 A1464: L_ MDORT, :A1472;
 A1465: L_ MDXORT, :A1472;
 A1466: L_ 0-T-1, :A1470;
-A1467: T_ R7, :A1442;
+A1467: T_ XREG, :A1442;
 A1470: T_ S0, :A1471;
 A1471: L_ MDANDT, :A1472;
 A1472: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1500;
-A1473: T_ R7, :A1444;
+A1473: T_ XREG, :A1444;
 A1474: SINK_ AC1, BUS, :A1462;
-A1475: T_ R7, :A1464;
-A1476: T_ R7, :A1465;
-A1477: T_ R7, :A1466;
-A1500: R7_ L, :A1460;
+A1475: T_ XREG, :A1464;
+A1476: T_ XREG, :A1465;
+A1477: T_ XREG, :A1466;
+A1500: XREG_ L, :A1460;
 A1501: SINK_ AC1, TASK, BUSODD, :A1506;
 A1502: T_ S11, :A1507;
 A1503: T_ R0, :A1507;
 A1504: XMAR_ T_ R35, :A1462;
 A1505: MAR_ T_ R35, :A1462;
 A1506: SAD_ L, :A1502;
-A1507: L_ R7ANDT, :A1510;
-A1510: R7_ L, L_ 0-T-1, :A1511;
+A1507: L_ XREGANDT, :A1510;
+A1510: XREG_ L, L_ 0-T-1, :A1511;
 A1511: T_ S0, :A1512;
 A1512: T_ SAD.T, :A1513;
-A1513: L_ R7ORT, :A1514;
+A1513: L_ XREGORT, :A1514;
 A1514: SINK_ DISP, SINK_ 20&DISP, TASK, BUS=0, :A1516;
-A1515: MD_ R7, :A1520;
-A1516: R7_ L, :A1504;
+A1515: MD_ XREG, :A1520;
+A1516: XREG_ L, :A1504;
 A1517: L_ MD, :A1501;
 A1520: SINK_ AC1, TASK, BUS, :A1521;
 A1521: R35_ L, :A1434;
-A1522: SAD_ LLSH1, L_ T, :A160;
+A1522: SAD_ LLSH1, L_ T, :EmuCycleBy0;
 A1523: T_ R36, :A1537;
 A1524: T_ MD, :A1534;
 A1525: L_ MD, TASK, :A1533;
@@ -1163,15 +1165,15 @@ A1526: XMAR_ R36, :A1531;
 A1527: MAR_ R36, :A1531;
 A1530: L_ T_ S3, :A1526;
 A1531: L_ R10.T, SH=0, :A1532;
-A1532: R7_ L, L_ 0-T-1, :A1524;
-A1533: R7_ L, :A1523;
+A1532: XREG_ L, L_ 0-T-1, :A1524;
+A1533: XREG_ L, :A1523;
 A1534: L_ S0.T, :A1535;
 A1535: SAD_ L, L_ T, TASK, :A1536;
 A1536: R10_ L, :A1540;
 A1537: L_ S7+T, :A1544;
 A1540: T_ SAD, :A1541;
-A1541: L_ T_ R7ORT, :A1542;
-A1542: R7_ L, L_ 0+1, SH=0, :A1543;
+A1541: L_ T_ XREGORT, :A1542;
+A1542: XREG_ L, L_ 0+1, SH=0, :A1543;
 A1543: SINK_ AC0, BUS, :A1522;
 A1544: SINK_ DISP, SINK_ 14&DISP, TASK, BUS, :A1545;
 A1545: R36_ L, :A1463;

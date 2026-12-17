@@ -458,8 +458,7 @@ internal sealed class AnalysisEngine
                     if (inline < 0 || !PinData(next, inline))
                     {
                         Conflict(next, "Inline subroutine arguments run past the image or overlap pinned code or an instruction.");
-                        if (!linear
-                            || (_map.BankSize == 0 ? !pinned : inline < 0))
+                        if (!linear || (!pinned && (_map.BankSize == 0 || inline < 0)))
                         {
                             return;
                         }

@@ -449,26 +449,32 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
-    ///  An incomplete inline argument is not a contradicting code reservation or a new instruction boundary.
+    ///  An incomplete inline argument supplies no boundary, but cannot undo explicit code ownership.
     /// </summary>
     /// <param name="terminated">Whether a terminator is required.</param>
+    /// <param name="pinCode">Whether the caller reserves the entire image as code.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
-    public void LinearAnalysisLeavesIncompleteInlineArgumentsRaw(bool terminated)
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void IncompleteInlineHintsRespectExplicitCode(bool terminated, bool pinCode)
     {
         AnalysisProject project = new([0x20, 0x00, 0x90, 0xEA, 0xDB], 0x128000, W65C816Isa.Set)
         {
-            Mode = DisassemblyMode.Linear
+            Mode = pinCode ? DisassemblyMode.Flow : DisassemblyMode.Linear
         };
 
         project.Calls[0x129000] = terminated ? AnalysisCall.InlineZeroTerminated : AnalysisCall.InlineBytes(3);
+        if (pinCode) { project.Regions.Add(new(0x128000, 5, AnalysisRegionKind.Code)); }
 
         DisassemblyResult result = Disassembler.Analyze(project);
 
         result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS007");
-        result.Instructions.Should().ContainSingle().Which.Address.Should().Be(0x128000);
-        result.ExportSource().Should().Contain("\n    .byte $EA, $DB\n");
+        result.Instructions.Select(instruction => instruction.Address).Should()
+            .Equal(pinCode ? [0x128000u, 0x128003u, 0x128004u] : [0x128000u]);
+
+        if (!pinCode) { result.ExportSource().Should().Contain("\n    .byte $EA, $DB\n"); }
         Reassemble(result);
     }
 

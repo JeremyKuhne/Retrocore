@@ -11,8 +11,8 @@ namespace Retrocore.Machines.Devices;
 ///  <para>
 ///   Every property reads the device's state without side effects, so a debugger can show it at any time. Each
 ///   kind of device adds its own state: <see cref="IDiskDrive"/>, <see cref="ITapeDrive"/> and
-///   <see cref="IBlockStorage"/>. Inserting media is the concrete device's job, since the image formats are
-///   the machine's own.
+///   <see cref="IBlockStorage"/>, or <see cref="ICartridgeSlot"/> for ROM-only cartridges. Inserting media is the
+///   concrete device's job, since the image formats are the machine's own.
 ///  </para>
 /// </remarks>
 public interface IDevice

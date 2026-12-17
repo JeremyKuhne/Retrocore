@@ -114,7 +114,12 @@ internal static class LaunchMedia
             && ImplicitMultiPak(configuration, out bool disk, out bool rs232)
             && HasMultiPakMedia(media))
         {
-            JsonArray fitted = [rs232 ? "rs232Pak" : null, null, configuration["cartridge"]?.DeepClone(), disk ? "diskController" : null];
+            string? cartridge = configuration.String("cartridge");
+            JsonNode? pack = cartridge is "diskController" or "rs232Pak"
+                ? new JsonObject { ["path"] = cartridge }
+                : configuration["cartridge"]?.DeepClone();
+
+            JsonArray fitted = [rs232 ? "rs232Pak" : null, null, pack, disk ? "diskController" : null];
             for (int index = 0; index < 4; index++)
             {
                 string id = MultiPakId(index);
@@ -134,7 +139,7 @@ internal static class LaunchMedia
                 moved["multiPak"] = new JsonObject
                 {
                     ["slots"] = fitted,
-                    ["switch"] = configuration.String("cartridge") is not null ? 3 : disk ? 4 : 1
+                    ["switch"] = cartridge is not null ? 3 : disk ? 4 : 1
                 };
             }
         }
@@ -189,7 +194,7 @@ internal static class LaunchMedia
     private static bool DiskController(JsonObject configuration)
     {
         bool disks = configuration["disks"] is JsonArray { Count: > 0 };
-        if (configuration.String("disks") is { Length: > 0 }) { disks = true; }
+        if (configuration["disks"] is JsonValue && configuration.String("disks") is { Length: > 0 }) { disks = true; }
         return configuration.Bool("diskController") ?? disks;
     }
 

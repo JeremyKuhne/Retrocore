@@ -891,6 +891,118 @@ public sealed class CartridgeHostTests
     }
 
     /// <summary>
+    ///  Empty disk entries do not request a controller when an implicit CoCo layout gains an explicit slot.
+    /// </summary>
+    [TestMethod]
+    public void ImplicitMultiPakConversionAllowsEmptyDisksWhenControllerIsDisabled()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-empty-disks-").FullName;
+        try
+        {
+            string first = Image(folder, "first.rom", [0x12]);
+            string savedRom = Image(folder, "slot4.rom", [0x34]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["cartridge"] = first, ["rs232Pak"] = true, ["diskController"] = false,
+                ["disks"] = new JsonArray((JsonNode?)null)
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot4] = new JsonObject { ["path"] = savedRom }
+                }
+            };
+
+            using CocoDebugTarget original = CocoDebugTarget.Launch(configuration);
+            original.Machine.Bus.DiskController.Should().BeNull();
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            JsonArray? slots = launch.Object("multiPak")?.Array("slots");
+            slots.Should().NotBeNull();
+            (slots?[0] as JsonValue)?.GetValue<string>().Should().Be("rs232Pak");
+            (slots?[3] as JsonObject)?.String("path").Should().Be(savedRom);
+            launch["diskController"].Should().BeNull();
+            launch["rs232Pak"].Should().BeNull();
+            using CocoDebugTarget converted = CocoDebugTarget.Launch(launch);
+            converted.Machine.Bus.DiskController.Should().BeNull();
+            converted.Machine.Bus.Rs232Pak.Should().NotBeNull();
+            Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot3).Cartridge.Should().NotBeNull();
+            Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot4).Source.Should().Be(savedRom);
+
+            JsonObject requested = (JsonObject)configuration.DeepClone();
+            requested["disks"] = new JsonArray(Path.Join(folder, "real.dsk"));
+            JsonObject invalid = LaunchMedia.WithSaved(requested, saved);
+            Action withDisk = () => CocoDebugTarget.Launch(invalid);
+            withDisk.Should().Throw<ArgumentException>().WithMessage("*disks need a disk controller*");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Literal hardware names in the launch cartridge path stay ROM paths when copied into an implicit Multi-Pak.
+    /// </summary>
+    /// <param name="name">The relative ROM filename, also a hardware slot keyword.</param>
+    [TestMethod]
+    [DataRow("diskController")]
+    [DataRow("rs232Pak")]
+    public void ImplicitMultiPakConversionKeepsHardwareNamedCartridgeAsRom(string name)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cartridge-literal-").FullName;
+        string literal = Path.GetFullPath(name);
+        bool created = false;
+        try
+        {
+            using (FileStream file = new(literal, FileMode.CreateNew, FileAccess.Write))
+            {
+                created = true;
+                file.WriteByte(0x12);
+            }
+
+            string savedRom = Image(folder, "slot4.rom", [0x34]);
+            JsonObject configuration = new()
+            {
+                ["machine"] = "coco", ["roms"] = "sdk", ["controllers"] = false,
+                ["cartridge"] = name, ["rs232Pak"] = true, ["diskController"] = false, ["autostart"] = false
+            };
+
+            JsonObject saved = new()
+            {
+                ["media"] = new JsonObject
+                {
+                    [CartridgeSlotIds.MultiPakSlot4] = new JsonObject { ["path"] = savedRom }
+                }
+            };
+
+            using CocoDebugTarget original = CocoDebugTarget.Launch(configuration);
+            original.Machine.Bus.CartridgeRom.Should().NotBeNull();
+            JsonObject launch = LaunchMedia.WithSaved(configuration, saved);
+            JsonArray? slots = launch.Object("multiPak")?.Array("slots");
+            slots.Should().NotBeNull();
+            JsonObject? pack = slots?[2] as JsonObject;
+            pack.Should().NotBeNull();
+            pack?.String("path").Should().Be(name);
+            (slots?[3] as JsonObject)?.String("path").Should().Be(savedRom);
+            using CocoDebugTarget converted = CocoDebugTarget.Launch(launch);
+            converted.Machine.Bus.MultiPak?.Slots[2].Should().BeOfType<CocoCartridge>();
+            converted.Machine.Bus.Peek(0xC000).Should().Be(0x12);
+            ICartridgeSlot<CocoCartridge> slot3 = Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot3);
+            slot3.Source.Should().Be(literal);
+            slot3.Cartridge?.Autostart.Should().BeFalse();
+            Slot<CocoCartridge>(converted, CartridgeSlotIds.MultiPakSlot4).Source.Should().Be(savedRom);
+        }
+        finally
+        {
+            if (created) { File.Delete(literal); }
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A cartridge row with unchanged text still replaces its actions when its host or mount changes.
     /// </summary>
     [TestMethod]

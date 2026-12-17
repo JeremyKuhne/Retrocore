@@ -105,7 +105,7 @@ internal sealed partial class CocoDebugTarget
         MultiPakLayout? layout = MultiPakLayout.Parse(args);
         bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Length != 0;
         bool fitsPak = layout?.Has(MultiPakLayout.Rs232Pak) ?? args.Bool("rs232Pak") ?? false;
-        if (layout is not null && disks.Length != 0 && !fitsDisk)
+        if (layout is not null && disks.Any(path => path is not null) && !fitsDisk)
         {
             throw new ArgumentException("disks need a disk controller: put \"diskController\" in one of multiPak's slots.");
         }

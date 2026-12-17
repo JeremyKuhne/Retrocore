@@ -212,6 +212,10 @@ gives SCS to slot 4.
 A launch fits the slots and sets the switch with `multiPak` ([Debugging](#debugging)), or puts two or more of
 `cartridge`, `diskController` and `rs232Pak` in a Multi-Pak itself.
 
+An implicit layout keeps saved ROMs in its other slots. An explicit layout needs a disk controller only for a
+non-null `disks` path. A ROM filename literally `diskController` or `rs232Pak` uses the `{ "path": ... }` slot form
+when copied into an implicit layout, so it is not read as a hardware pak.
+
 The Drives view lists the direct cartridge slot, or all four Multi-Pak slots, even when empty. ROM packs can be
 inserted, replaced or ejected there; a failed candidate leaves the old pack in place. The direct port and the
 CTS-selected Multi-Pak slot say **reset to start** after a change, while an unselected slot can change without reset.

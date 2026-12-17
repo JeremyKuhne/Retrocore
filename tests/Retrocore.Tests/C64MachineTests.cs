@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
+using System.Collections.Concurrent;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 64 on its own ROMs, which need the dumps: MAME's <c>c64</c> set, unzipped, in <c>RETROCORE_C64_ROMS</c> (a
-///  folder holding it as <c>c64</c>) or <c>%USERPROFILE%\Retrocore\c64-roms\extract</c>.
+///  The 64 on its own ROMs: MAME's <c>c64</c> set, unzipped, in <c>RETROCORE_C64_ROMS</c> (a folder holding it as
+///  <c>c64</c>) or <c>%USERPROFILE%\Retrocore\c64-roms\extract</c>, else the SDK's byte-identical build.
 /// </summary>
 [TestClass]
 public class C64MachineTests
@@ -28,21 +30,32 @@ public class C64MachineTests
     internal static string RomDirectory => Path.Join(RomRoot, "c64");
 
     /// <summary>
-    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    ///  Makes a machine at power-on, on the dumps or, without them, the SDK's byte-identical build.
     /// </summary>
     /// <param name="model">The VIC-II.</param>
     /// <param name="kernalRevision">The kernal's revision.</param>
     /// <returns>The machine.</returns>
-    internal static C64Machine Machine(VicIIModel model = VicIIModel.Mos6567R8, int kernalRevision = 3)
+    internal static C64Machine Machine(VicIIModel model = VicIIModel.Mos6567R8, int kernalRevision = 3) =>
+        new(Roms(kernalRevision), model);
+
+    /// <summary>
+    ///  Gets the 64's ROMs: MAME's <c>c64</c> set, or the SDK's byte-identical build of the chips without it.
+    /// </summary>
+    /// <param name="kernalRevision">The kernal's revision.</param>
+    /// <returns>The ROMs.</returns>
+    internal static C64Roms Roms(int kernalRevision = 3)
     {
         string[] chips = ["901226-01.u3", C64Roms.KernalFile(kernalRevision), "901225-01.u5"];
-        if (!chips.All(file => File.Exists(Path.Join(RomDirectory, file))))
+        if (chips.All(file => File.Exists(Path.Join(RomDirectory, file))))
         {
-            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
+            return C64Roms.LoadFromDirectory(RomDirectory, kernalRevision);
         }
 
-        return new(C64Roms.LoadFromDirectory(RomDirectory, kernalRevision), model);
+        C64Roms built = s_sdkRoms.GetOrAdd(kernalRevision, static revision => C64SdkModules.BuildRoms(revision));
+        return new(built.Basic, built.Kernal, built.Characters);
     }
+
+    private static readonly ConcurrentDictionary<int, C64Roms> s_sdkRoms = new();
 
     /// <summary>
     ///  The 64, unfinished until phase C2 adds the Datasette and cartridges beside the drives, stays out of the public
@@ -186,13 +199,7 @@ public class C64MachineTests
     [TestMethod]
     public void KeyboardMatrixMatchesTheKernalsTable()
     {
-        string kernal = Path.Join(RomDirectory, C64Roms.KernalFile(3));
-        if (!File.Exists(kernal))
-        {
-            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
-        }
-
-        ReadOnlySpan<byte> table = File.ReadAllBytes(kernal).AsSpan(0xEB81 - 0xE000, 64);
+        ReadOnlySpan<byte> table = Roms().Kernal.Slice(0xEB81 - 0xE000, 64);
         HashSet<int> places = [];
         foreach (CommodoreKey key in Enum.GetValues<CommodoreKey>())
         {
@@ -232,7 +239,7 @@ public class C64MachineTests
         machine.Bus.Area(0xD000).Should().Be(C64MemoryArea.CharacterRom);
         machine.Bus.Write(1, 0x37);
         machine.Bus.Peek(0xE123).Should().Be(
-            File.ReadAllBytes(Path.Join(RomDirectory, C64Roms.KernalFile(3)))[0x123],
+            Roms().Kernal[0x123],
             "the kernal is back over the RAM");
     }
 

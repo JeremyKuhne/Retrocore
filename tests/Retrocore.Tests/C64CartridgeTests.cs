@@ -447,9 +447,7 @@ public class C64CartridgeTests
     {
         C64Cartridge cartridge = C64Cartridge.Load(FromList(software).ToCrt(), software);
 
-        // Inconclusive without the 64's ROMs.
-        C64MachineTests.Machine();
-        return new(C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3), cartridge: cartridge);
+        return new(C64MachineTests.Roms(), cartridge: cartridge);
     }
 
     // Runs until the screen shows the text, failing after 30 emulated seconds.

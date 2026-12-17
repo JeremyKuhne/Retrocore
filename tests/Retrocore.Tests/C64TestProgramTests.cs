@@ -212,11 +212,6 @@ public class C64TestProgramTests
             Assert.Inconclusive($"{path} is missing; fetch VICE's test programs into {Root}.");
         }
 
-        if (!File.Exists(Path.Join(C64MachineTests.RomDirectory, "901226-01.u3")))
-        {
-            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
-        }
-
         VicIIModel model = VicIIModel.Mos6569;
         if (chosen.Contains("vicii-ntscold"))
         {
@@ -235,7 +230,7 @@ public class C64TestProgramTests
             Assert.Inconclusive($"{program} does not load below the I/O area as a program file.");
         }
 
-        C64Roms roms = C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3);
+        C64Roms roms = C64MachineTests.Roms();
         C64Machine machine = new(roms, model, cia: cia);
         if (s_drivePrograms.Contains(program))
         {

@@ -16,9 +16,7 @@ public class Cbm4040FdcTests
 {
     private static byte[] Gcr()
     {
-        string path = Path.Join(PetMachineTests.RomRoot, "c4040", "901467.uk6");
-        if (!File.Exists(path)) { Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's c4040 set."); }
-        return File.ReadAllBytes(path);
+        return PetMachineTests.Drive4040Roms().Gcr.ToArray();
     }
 
     /// <summary>

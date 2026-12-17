@@ -25,24 +25,15 @@ public class Pet2040DiskTests
     internal static string RomDirectory => Path.Join(PetMachineTests.RomRoot, "c2040");
 
     /// <summary>
-    ///  Makes a BASIC 2 PET with one 2040 as device 8, or marks the test inconclusive without the dumps.
+    ///  Makes a BASIC 2 PET with one 2040 as device 8, on the dumps or the SDK's builds.
     /// </summary>
     /// <param name="ramKilobytes">The PET's RAM.</param>
     /// <returns>The machine.</returns>
-    internal static PetMachine Machine(int ramKilobytes = 32)
-    {
-        string pet = PetMachineTests.RomDirectory(PetModel.Pet2001Basic2);
-        if (!File.Exists(Path.Join(RomDirectory, "901468-06.ul1")) || !File.Exists(Path.Join(pet, "901465-03.ud9")))
-        {
-            Assert.Inconclusive("Set RETROCORE_PET_ROMS to a folder with MAME's pet2001n and c2040 sets unzipped.");
-        }
-
-        return new(
-            PetRoms.LoadFromDirectory(pet, PetModel.Pet2001Basic2),
-            PetModel.Pet2001Basic2,
-            ramKilobytes,
-            Cbm4040Roms.Load2040FromDirectory(RomDirectory));
-    }
+    internal static PetMachine Machine(int ramKilobytes = 32) => new(
+        PetMachineTests.Roms(PetModel.Pet2001Basic2),
+        PetModel.Pet2001Basic2,
+        ramKilobytes,
+        PetMachineTests.Drive2040Roms());
 
     /// <summary>
     ///  Reads the DOS 1 demo disk's G64 image, or marks the test inconclusive without it.

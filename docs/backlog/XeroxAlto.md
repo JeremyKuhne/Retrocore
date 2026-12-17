@@ -459,5 +459,6 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   waiting transmission), then loads ECNTR and EPNTR from EOCLOC and EOPLOC (status 4 for a count of 0) and fills the
   FIFO, retrying from ELLOC on a collision and posting 1 when done. Input starts the receiver, accepts a destination
   equal to EHLOC's host, 0, or any when EHLOC is 0, loads from EICLOC and EIPLOC, and stores words until the packet ends
-  (0) or the buffer fills (2). Posting stores ECNTR in EELOC, the status word (microcode byte, then 377B ANDed with the
-  interface's byte by EPFCT) in EPLOC, and ORs EBLOC, the reference's second word, into NWW. The emulator task follows.
+  (0, or 2 when the FIFO is empty by then) or the buffer fills (2). Posting stores ECNTR in EELOC, the status word
+  (microcode byte, then 377B ANDed with the interface's byte by EPFCT) in EPLOC, and ORs EBLOC, the reference's second
+  word, into NWW. The emulator task follows.

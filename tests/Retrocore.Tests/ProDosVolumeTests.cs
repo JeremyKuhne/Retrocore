@@ -291,6 +291,40 @@ public sealed class ProDosVolumeTests
     }
 
     /// <summary>
+    ///  Root continuation blocks cannot be boot blocks or any block in the volume bitmap.
+    /// </summary>
+    /// <param name="blocks">The physical block count.</param>
+    /// <param name="reserved">The reserved continuation block.</param>
+    [TestMethod]
+    [DataRow(280, 1)]
+    [DataRow(280, 6)]
+    [DataRow(8192, 7)]
+    public void RootChainRejectsReservedBlocks(int blocks, int reserved)
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(blocks);
+        MediaExplorerFixtures.Word(MediaExplorerFixtures.Block(image, 5), 2, reserved);
+        Span<byte> continuation = MediaExplorerFixtures.Block(image, reserved);
+        continuation.Clear();
+        MediaExplorerFixtures.Word(continuation, 0, 5);
+        FluentActions.Invoking(() => ProDosVolume.Read(image))
+            .Should().Throw<InvalidDataException>().WithMessage("*reserved*");
+    }
+
+    /// <summary>
+    ///  A subdirectory key cannot name boot block zero, even when it is not reached through a root continuation.
+    /// </summary>
+    [TestMethod]
+    public void SubdirectoryRejectsBootBlockZero()
+    {
+        byte[] image = MediaExplorerFixtures.ProDos(280);
+        Span<byte> entry = MediaExplorerFixtures.Block(image, 2).Slice(4 + 0x27, 0x27);
+        MediaExplorerFixtures.Word(entry, 0x11, 0);
+        ProDosVolume volume = ProDosVolume.Read(image);
+        FluentActions.Invoking(() => volume.List("DIR"))
+            .Should().Throw<InvalidDataException>().WithMessage("*reserved*");
+    }
+
+    /// <summary>
     ///  A target's seedling or index cannot alias a directory block before overwrite.
     /// </summary>
     /// <param name="indexed">Whether the alias is a sapling data pointer.</param>

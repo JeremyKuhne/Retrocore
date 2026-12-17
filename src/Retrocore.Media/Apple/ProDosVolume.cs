@@ -250,6 +250,7 @@ public sealed class ProDosVolume
             if (entry.Storage != 13) { throw new InvalidDataException($"'{entry.Name}' is not a ProDOS directory."); }
             parent = key;
             key = entry.Key;
+            RejectReservedDirectoryBlock(key);
             byte[] header = Block(key);
             if ((header[4] >> 4) != 14 || header[0x23] != EntrySize || header[0x24] != PerBlock)
             {
@@ -315,11 +316,13 @@ public sealed class ProDosVolume
 
     private List<int> DirectoryChain(int key)
     {
+        RejectReservedDirectoryBlock(key);
         List<int> chain = [];
         HashSet<int> seen = [];
         int previous = 0;
         for (int block = key; block != 0;)
         {
+            RejectReservedDirectoryBlock(block);
             if (!seen.Add(block)) { throw new InvalidDataException($"The ProDOS directory loops at block {block}."); }
             byte[] data = Block(block);
             if (Word(data, 0) != previous)
@@ -589,6 +592,14 @@ public sealed class ProDosVolume
     }
 
     private bool IsBitmap(int block) => block >= Bitmap && block < Bitmap + ((Blocks + (BlockSize * 8) - 1) / (BlockSize * 8));
+
+    private void RejectReservedDirectoryBlock(int block)
+    {
+        if (block < 2 || IsBitmap(block))
+        {
+            throw new InvalidDataException($"ProDOS directory block {block} is reserved.");
+        }
+    }
 
     private int RootCapacity() => Capacity(DirectoryChain(Root).Count);
 

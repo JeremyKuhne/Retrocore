@@ -6,50 +6,50 @@ namespace Retrocore.Cpu.W65C816;
 
 internal sealed partial class W65C816Processor<TBus>
 {
-    private int OperandMask => _memoryWide ? ushort.MaxValue : byte.MaxValue;
+    private int OperandMask => _state.MemoryWide ? ushort.MaxValue : byte.MaxValue;
 
     private void ApplyOperand(ushort value)
     {
-        switch (_memoryOperation)
+        switch (_state.MemoryOperation)
         {
             case MemoryOperation.Lda: WriteAccumulator(value);
-                SetNz(value, !_memoryWide);
+                SetNz(value, !_state.MemoryWide);
                 break;
-            case MemoryOperation.Ldx: _x = value;
-                SetNz(value, !_memoryWide);
+            case MemoryOperation.Ldx: _state.X = value;
+                SetNz(value, !_state.MemoryWide);
                 break;
-            case MemoryOperation.Ldy: _y = value;
-                SetNz(value, !_memoryWide);
+            case MemoryOperation.Ldy: _state.Y = value;
+                SetNz(value, !_state.MemoryWide);
                 break;
             case MemoryOperation.Adc:
             case MemoryOperation.Sbc:
-                AddOrSubtract(value, subtract: _memoryOperation == MemoryOperation.Sbc);
+                AddOrSubtract(value, subtract: _state.MemoryOperation == MemoryOperation.Sbc);
                 break;
             case MemoryOperation.And:
             case MemoryOperation.Ora:
             case MemoryOperation.Eor:
-                ushort result = _memoryOperation switch
+                ushort result = _state.MemoryOperation switch
                 {
-                    MemoryOperation.And => (ushort)(_a & value),
-                    MemoryOperation.Ora => (ushort)(_a | value),
-                    _ => (ushort)(_a ^ value)
+                    MemoryOperation.And => (ushort)(_state.A & value),
+                    MemoryOperation.Ora => (ushort)(_state.A | value),
+                    _ => (ushort)(_state.A ^ value)
                 };
 
                 WriteAccumulator(result);
-                SetNz(result, !_memoryWide);
+                SetNz(result, !_state.MemoryWide);
                 break;
-            case MemoryOperation.Cmp: Compare(_a, value);
+            case MemoryOperation.Cmp: Compare(_state.A, value);
                 break;
-            case MemoryOperation.Cpx: Compare(_x, value);
+            case MemoryOperation.Cpx: Compare(_state.X, value);
                 break;
-            case MemoryOperation.Cpy: Compare(_y, value);
+            case MemoryOperation.Cpy: Compare(_state.Y, value);
                 break;
             case MemoryOperation.Bit:
                 TestBits(value);
-                if (_memoryAddressing != MemoryAddressing.ImmediateM)
+                if (_state.MemoryAddressing != MemoryAddressing.ImmediateM)
                 {
-                    byte top = _memoryWide ? (byte)(value >> 8) : (byte)value;
-                    _p = (byte)((_p & ~(Negative | Overflow)) | (top & (Negative | Overflow)));
+                    byte top = _state.MemoryWide ? (byte)(value >> 8) : (byte)value;
+                    _state.P = (byte)((_state.P & ~(Negative | Overflow)) | (top & (Negative | Overflow)));
                 }
 
                 break;
@@ -62,42 +62,42 @@ internal sealed partial class W65C816Processor<TBus>
     {
         int difference = (register & OperandMask) - value;
         SetCarry(difference >= 0);
-        SetNz(unchecked((ushort)difference), !_memoryWide);
+        SetNz(unchecked((ushort)difference), !_state.MemoryWide);
     }
 
     private void TestBits(ushort value)
     {
-        _p &= unchecked((byte)~Zero);
-        if ((_a & value & OperandMask) == 0) { _p |= Zero; }
+        _state.P &= unchecked((byte)~Zero);
+        if ((_state.A & value & OperandMask) == 0) { _state.P |= Zero; }
     }
 
     private void WriteAccumulator(ushort value) =>
-        _a = AccumulatorIsByte ? (ushort)((_a & 0xFF00) | (value & byte.MaxValue)) : value;
+        _state.A = AccumulatorIsByte ? (ushort)((_state.A & 0xFF00) | (value & byte.MaxValue)) : value;
 
-    private void SetCarry(bool set) => _p = set ? (byte)(_p | Carry) : (byte)(_p & ~Carry);
+    private void SetCarry(bool set) => _state.P = set ? (byte)(_state.P | Carry) : (byte)(_state.P & ~Carry);
 
     // Eyes & Lichty, ADC/SBC and Decimal Mode: SBC takes the complement of carry as the incoming borrow.
     private void AddOrSubtract(ushort value, bool subtract)
     {
         int mask = OperandMask;
         int sign = (mask + 1) >> 1;
-        int left = _a & mask;
-        int carryIn = _p & Carry;
+        int left = _state.A & mask;
+        int carryIn = _state.P & Carry;
         int result = subtract ? left - value - (1 - carryIn) : left + value + carryIn;
         int overflowResult = result;
         bool carryOut = subtract ? result >= 0 : result > mask;
-        if ((_p & Decimal) != 0)
+        if ((_state.P & Decimal) != 0)
         {
-            result = DecimalResult(left, value, carryIn, subtract, _memoryWide, out carryOut, out overflowResult);
+            result = DecimalResult(left, value, carryIn, subtract, _state.MemoryWide, out carryOut, out overflowResult);
         }
 
         int agreement = subtract ? left ^ value : ~(left ^ value);
         bool overflow = (agreement & (left ^ overflowResult) & sign) != 0;
         SetCarry(carryOut);
-        _p = overflow ? (byte)(_p | Overflow) : (byte)(_p & ~Overflow);
+        _state.P = overflow ? (byte)(_state.P | Overflow) : (byte)(_state.P & ~Overflow);
         ushort truncated = (ushort)(result & mask);
         WriteAccumulator(truncated);
-        SetNz(truncated, !_memoryWide);
+        SetNz(truncated, !_state.MemoryWide);
     }
 
     private static int DecimalResult(int left, int right, int carry, bool subtract, bool wide, out bool carryOut, out int overflowResult)
@@ -136,7 +136,7 @@ internal sealed partial class W65C816Processor<TBus>
         int mask = OperandMask;
         int sign = (mask + 1) >> 1;
         int value = original & mask;
-        switch (_memoryOperation)
+        switch (_state.MemoryOperation)
         {
             case MemoryOperation.Asl:
                 SetCarry((value & sign) != 0);
@@ -147,12 +147,12 @@ internal sealed partial class W65C816Processor<TBus>
                 value >>= 1;
                 break;
             case MemoryOperation.Rol:
-                int lowCarry = _p & Carry;
+                int lowCarry = _state.P & Carry;
                 SetCarry((value & sign) != 0);
                 value = (value << 1) | lowCarry;
                 break;
             case MemoryOperation.Ror:
-                int highCarry = (_p & Carry) != 0 ? sign : 0;
+                int highCarry = (_state.P & Carry) != 0 ? sign : 0;
                 SetCarry((value & 1) != 0);
                 value = (value >> 1) | highCarry;
                 break;
@@ -162,16 +162,16 @@ internal sealed partial class W65C816Processor<TBus>
                 break;
             case MemoryOperation.Tsb:
                 TestBits(original);
-                return (ushort)((value | _a) & mask);
+                return (ushort)((value | _state.A) & mask);
             case MemoryOperation.Trb:
                 TestBits(original);
-                return (ushort)(value & ~_a);
+                return (ushort)(value & ~_state.A);
             default:
                 throw new InvalidOperationException("The opcode does not modify an operand.");
         }
 
         ushort result = (ushort)(value & mask);
-        SetNz(result, !_memoryWide);
+        SetNz(result, !_state.MemoryWide);
         return result;
     }
 }

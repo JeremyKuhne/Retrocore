@@ -294,6 +294,11 @@ Hold RESB low for at least two clocks; the reset sequence on release reads the s
 and then reads the reset vector. This contract does not cover sub-clock interrupt sampling, ABORT or
 machine-specific effects of unqualified cycles.
 
+CPU snapshots include the in-flight clock sequence, input and interrupt latches, and the last cycle, but not
+bus memory or devices. Restore the matching bus state separately, including any effects of a stalled transfer
+that has already been issued. The internal debug view reports a 24-bit program address and a separate 16-bit
+PC register; register edits require a running instruction boundary.
+
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
 `tools\Fetch-Trs80Font.ps1` fetches xtrs's font source to verify

@@ -10,17 +10,6 @@ internal sealed partial class W65C816Processor<TBus>
 {
     private static readonly (MemoryOperation Operation, MemoryAddressing Addressing)[] s_memoryEncodings = MemoryEncodings();
 
-    private MemoryOperation _memoryOperation;
-    private MemoryAddressing _memoryAddressing;
-    private bool _memoryWide;
-    private bool _memoryWrite;
-    private bool _memoryModify;
-    private uint _memoryAddress;
-    private uint _memoryMask;
-    private uint _indexedIdleAddress;
-    private ushort _pointerAddress;
-    private ushort _pointerMask;
-
     private static (MemoryOperation Operation, MemoryAddressing Addressing)[] MemoryEncodings()
     {
         InstructionSet set = W65C816Isa.Set;
@@ -45,18 +34,18 @@ internal sealed partial class W65C816Processor<TBus>
     // WDC Table 5-7 rows 1a, 4a-7, 10a-17, 23 and 24. Pointer fetch and final operand use separate banks.
     private bool TryStartMemoryOperation(byte opcode)
     {
-        (_memoryOperation, _memoryAddressing) = s_memoryEncodings[opcode];
-        if (_memoryOperation == MemoryOperation.None) { return false; }
+        (_state.MemoryOperation, _state.MemoryAddressing) = s_memoryEncodings[opcode];
+        if (_state.MemoryOperation == MemoryOperation.None) { return false; }
 
-        _memoryWide = _memoryOperation is MemoryOperation.Ldx
+        _state.MemoryWide = _state.MemoryOperation is MemoryOperation.Ldx
             or MemoryOperation.Ldy
             or MemoryOperation.Stx
             or MemoryOperation.Sty
             or MemoryOperation.Cpx
             or MemoryOperation.Cpy ? !IndexIsByte : !AccumulatorIsByte;
 
-        _memoryWrite = _memoryOperation is MemoryOperation.Sta or MemoryOperation.Stx or MemoryOperation.Sty or MemoryOperation.Stz;
-        _memoryModify = _memoryOperation is MemoryOperation.Asl
+        _state.MemoryWrite = _state.MemoryOperation is MemoryOperation.Sta or MemoryOperation.Stx or MemoryOperation.Sty or MemoryOperation.Stz;
+        _state.MemoryModify = _state.MemoryOperation is MemoryOperation.Asl
             or MemoryOperation.Lsr
             or MemoryOperation.Rol
             or MemoryOperation.Ror
@@ -65,8 +54,8 @@ internal sealed partial class W65C816Processor<TBus>
             or MemoryOperation.Tsb
             or MemoryOperation.Trb;
 
-        _memoryMask = AddressMask;
-        switch (_memoryAddressing)
+        _state.MemoryMask = AddressMask;
+        switch (_state.MemoryAddressing)
         {
             case MemoryAddressing.Accumulator:
                 AddSteps(MicroStep.ModifyAccumulator);
@@ -74,7 +63,7 @@ internal sealed partial class W65C816Processor<TBus>
             case MemoryAddressing.ImmediateM:
             case MemoryAddressing.ImmediateX:
                 AddSteps(MicroStep.LoadImmediateLow);
-                if (_memoryWide) { AddSteps(MicroStep.LoadImmediateHigh); }
+                if (_state.MemoryWide) { AddSteps(MicroStep.LoadImmediateHigh); }
                 break;
             case MemoryAddressing.Absolute:
             case MemoryAddressing.AbsoluteIndexedX:
@@ -96,17 +85,17 @@ internal sealed partial class W65C816Processor<TBus>
     private void ResolveMemoryOffset()
     {
         AdvanceProgram();
-        bool stack = _memoryAddressing is MemoryAddressing.StackRelative or MemoryAddressing.StackRelativeIndirectIndexedY;
-        bool isolatedPage = !stack && _emulation && (_d & byte.MaxValue) == 0;
-        ushort index = _memoryAddressing switch
+        bool stack = _state.MemoryAddressing is MemoryAddressing.StackRelative or MemoryAddressing.StackRelativeIndirectIndexedY;
+        bool isolatedPage = !stack && _state.Emulation && (_state.D & byte.MaxValue) == 0;
+        ushort index = _state.MemoryAddressing switch
         {
-            MemoryAddressing.DirectPageIndexedX or MemoryAddressing.DirectPageIndexedIndirect => _x,
-            MemoryAddressing.DirectPageIndexedY => _y,
+            MemoryAddressing.DirectPageIndexedX or MemoryAddressing.DirectPageIndexedIndirect => _state.X,
+            MemoryAddressing.DirectPageIndexedY => _state.Y,
             _ => 0
         };
 
-        if (stack || (_d & byte.MaxValue) != 0) { AddSteps(MicroStep.IdlePreviousProgram); }
-        if (_memoryAddressing is MemoryAddressing.DirectPageIndexedX
+        if (stack || (_state.D & byte.MaxValue) != 0) { AddSteps(MicroStep.IdlePreviousProgram); }
+        if (_state.MemoryAddressing is MemoryAddressing.DirectPageIndexedX
             or MemoryAddressing.DirectPageIndexedY
             or MemoryAddressing.DirectPageIndexedIndirect)
         {
@@ -114,27 +103,27 @@ internal sealed partial class W65C816Processor<TBus>
         }
 
         ushort offset = stack
-            ? unchecked((ushort)(_s + _busValue))
+            ? unchecked((ushort)(_state.S + _state.BusValue))
             : isolatedPage
-                ? (ushort)((_d & 0xFF00) | ((_busValue + index) & byte.MaxValue))
-                : unchecked((ushort)(_d + _busValue + index));
+                ? (ushort)((_state.D & 0xFF00) | ((_state.BusValue + index) & byte.MaxValue))
+                : unchecked((ushort)(_state.D + _state.BusValue + index));
 
-        switch (_memoryAddressing)
+        switch (_state.MemoryAddressing)
         {
             case MemoryAddressing.DirectPage:
             case MemoryAddressing.DirectPageIndexedX:
             case MemoryAddressing.DirectPageIndexedY:
             case MemoryAddressing.StackRelative:
-                _memoryMask = ushort.MaxValue;
-                _memoryAddress = offset;
+                _state.MemoryMask = ushort.MaxValue;
+                _state.MemoryAddress = offset;
                 ScheduleMemoryTransfer();
                 break;
             default:
-                bool longPointer = _memoryAddressing is MemoryAddressing.DirectPageIndirectLong
+                bool longPointer = _state.MemoryAddressing is MemoryAddressing.DirectPageIndirectLong
                     or MemoryAddressing.DirectPageIndirectLongIndexedY;
 
-                _pointerAddress = offset;
-                _pointerMask = isolatedPage && !longPointer ? (ushort)byte.MaxValue : ushort.MaxValue;
+                _state.PointerAddress = offset;
+                _state.PointerMask = isolatedPage && !longPointer ? (ushort)byte.MaxValue : ushort.MaxValue;
                 AddSteps(MicroStep.MemoryPointerLow, MicroStep.MemoryPointerHigh);
                 if (longPointer) { AddSteps(MicroStep.MemoryPointerBank); }
                 break;
@@ -142,34 +131,34 @@ internal sealed partial class W65C816Processor<TBus>
     }
 
     private ushort PointerByteAddress(int offset) =>
-        (ushort)((_pointerAddress & ~_pointerMask) | ((_pointerAddress + offset) & _pointerMask));
+        (ushort)((_state.PointerAddress & ~_state.PointerMask) | ((_state.PointerAddress + offset) & _state.PointerMask));
 
     private void ResolveMemoryPointer(bool longPointer)
     {
-        uint bank = (uint)(longPointer ? _busValue : _dbr) << 16;
-        uint address = bank | _operand;
-        if (_memoryAddressing == MemoryAddressing.StackRelativeIndirectIndexedY)
+        uint bank = (uint)(longPointer ? _state.BusValue : _state.Dbr) << 16;
+        uint address = bank | _state.Operand;
+        if (_state.MemoryAddressing == MemoryAddressing.StackRelativeIndirectIndexedY)
         {
-            _indexedIdleAddress = PointerByteAddress(1);
+            _state.IndexedIdleAddress = PointerByteAddress(1);
             AddSteps(MicroStep.IndexedMemoryIdle);
-            ScheduleIndexedMemoryTransfer(address, _y, conditionalPenalty: false);
+            ScheduleIndexedMemoryTransfer(address, _state.Y, conditionalPenalty: false);
         }
         else
         {
-            bool indexed = _memoryAddressing is MemoryAddressing.DirectPageIndirectIndexedY
+            bool indexed = _state.MemoryAddressing is MemoryAddressing.DirectPageIndirectIndexedY
                 or MemoryAddressing.DirectPageIndirectLongIndexedY;
 
-            ScheduleIndexedMemoryTransfer(address, indexed ? _y : (ushort)0, conditionalPenalty: indexed && !longPointer);
+            ScheduleIndexedMemoryTransfer(address, indexed ? _state.Y : (ushort)0, conditionalPenalty: indexed && !longPointer);
         }
     }
 
     private void ScheduleIndexedMemoryTransfer(uint basis, ushort index, bool conditionalPenalty)
     {
-        _memoryAddress = (basis + index) & AddressMask;
+        _state.MemoryAddress = (basis + index) & AddressMask;
         if (conditionalPenalty
-            && (_memoryWrite || _memoryModify || !IndexIsByte || (basis & 0xFFFF00) != (_memoryAddress & 0xFFFF00)))
+            && (_state.MemoryWrite || _state.MemoryModify || !IndexIsByte || (basis & 0xFFFF00) != (_state.MemoryAddress & 0xFFFF00)))
         {
-            _indexedIdleAddress = (basis & 0xFFFF00) | (_memoryAddress & byte.MaxValue);
+            _state.IndexedIdleAddress = (basis & 0xFFFF00) | (_state.MemoryAddress & byte.MaxValue);
             AddSteps(MicroStep.IndexedMemoryIdle);
         }
 
@@ -178,34 +167,34 @@ internal sealed partial class W65C816Processor<TBus>
 
     private void ScheduleMemoryTransfer()
     {
-        if (_memoryModify)
+        if (_state.MemoryModify)
         {
             AddSteps(MicroStep.ReadLockedLow);
-            if (_memoryWide) { AddSteps(MicroStep.ReadLockedHigh); }
+            if (_state.MemoryWide) { AddSteps(MicroStep.ReadLockedHigh); }
             AddSteps(MicroStep.ModifyLocked);
-            if (_memoryWide) { AddSteps(MicroStep.WriteLockedHigh); }
+            if (_state.MemoryWide) { AddSteps(MicroStep.WriteLockedHigh); }
             AddSteps(MicroStep.WriteLockedLow);
         }
-        else if (_memoryWrite)
+        else if (_state.MemoryWrite)
         {
             AddSteps(MicroStep.WriteMemoryLow);
-            if (_memoryWide) { AddSteps(MicroStep.WriteMemoryHigh); }
+            if (_state.MemoryWide) { AddSteps(MicroStep.WriteMemoryHigh); }
         }
         else
         {
             AddSteps(MicroStep.ReadMemoryLow);
-            if (_memoryWide) { AddSteps(MicroStep.ReadMemoryHigh); }
+            if (_state.MemoryWide) { AddSteps(MicroStep.ReadMemoryHigh); }
         }
     }
 
-    private ushort MemoryStoreValue => _memoryOperation switch
+    private ushort MemoryStoreValue => _state.MemoryOperation switch
     {
-        MemoryOperation.Sta => _a,
-        MemoryOperation.Stx => _x,
-        MemoryOperation.Sty => _y,
+        MemoryOperation.Sta => _state.A,
+        MemoryOperation.Stx => _state.X,
+        MemoryOperation.Sty => _state.Y,
         MemoryOperation.Stz => 0,
         _ => throw new InvalidOperationException("The opcode is not a store.")
     };
 
-    private uint NextMemoryAddress => (_memoryAddress + 1) & _memoryMask;
+    private uint NextMemoryAddress => (_state.MemoryAddress + 1) & _state.MemoryMask;
 }

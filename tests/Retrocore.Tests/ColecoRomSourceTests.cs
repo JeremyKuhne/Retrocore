@@ -13,7 +13,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, its EOS source to the first
 ///  half of the Adam's EOS chip, its SmartWriter source to SmartWriter's three ROMs and the second half of EOS's chip,
-///  and the debugger shows them where the machine runs those ROMs.
+///  its keyboard firmware source to the keyboard 6801's ROM, and the debugger shows the Z80's sources where the machine
+///  runs those ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -29,6 +30,8 @@ public sealed class ColecoRomSourceTests
     private const string EosHash = "CD012DB8816FCEBF0790FBC30F16D003ECD9CCFEA844451C04B4A78C631CCED3";
 
     private const string SmartWriterHash = "4474B3BE5E759E926BDCD54148134559AF214C8DC267632710E0F96276A1F9E3";
+
+    private const string KeyboardHash = "679F1700D086ECD27C084B7615AEF4C7D7B7062FF23CC0C2F9C4709F421732BE";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
 
@@ -101,6 +104,20 @@ public sealed class ColecoRomSourceTests
         built.Length.Should().Be(chips.Count);
     }
 
+    private static void FirmwareMatchesTheDump(AssemblyResult result, string dump)
+    {
+        string? path = ColecoMameTraces.Directory is { } directory ? Path.Join(directory, dump) : null;
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive($"Set RETROCORE_COLECO_ROMS to a folder with MAME's sets unzipped ({dump}).");
+        }
+
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> chip = File.ReadAllBytes(path);
+        built.CommonPrefixLength(chip).Should().Be(chip.Length, $"the source should assemble to {dump}");
+        built.Length.Should().Be(chip.Length);
+    }
+
     /// <summary>
     ///  With the dump present, EOS's source is byte for byte the first half of its chip.
     /// </summary>
@@ -120,6 +137,27 @@ public sealed class ColecoRomSourceTests
         built.CommonPrefixLength(chip).Should().Be(chip.Length, "the source should assemble to EOS's first half");
         built.Length.Should().Be(chip.Length);
     }
+
+    /// <summary>
+    ///  The keyboard firmware's source assembles to 2K at $F800, the top of the 6801's memory.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardSourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleKeyboard(Path.Join(Inputs, ColecoSdkModules.KeyboardSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.FirmwareOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(AdamRoms.MicrocontrollerSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(KeyboardHash);
+    }
+
+    /// <summary>
+    ///  With the dump present, the keyboard firmware's source is byte for byte the keyboard's ROM.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardSourceMatchesTheDump() =>
+        FirmwareMatchesTheDump(
+            ColecoSdkModules.AssembleKeyboard(Path.Join(Inputs, ColecoSdkModules.KeyboardSource)),
+            Path.Join("adam_kb", "keyboard.u2"));
 
     /// <summary>
     ///  With <c>roms: sdk</c> the ColecoVision runs the SDK's build of OS7, says so, and the debugger shows its source.

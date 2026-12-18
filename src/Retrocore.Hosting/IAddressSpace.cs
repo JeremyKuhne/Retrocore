@@ -40,6 +40,12 @@ internal interface IAddressSpace
     int AddressBits { get; }
 
     /// <summary>
+    ///  Gets the named parts of the space, such as the zero page, the text pages and the I/O space, which Retrocore
+    ///  Memory's inspector names; none where the space names none.
+    /// </summary>
+    IReadOnlyList<DebugRegion> Regions { get; }
+
+    /// <summary>
     ///  Reads a unit without the side effects of a read.
     /// </summary>
     /// <param name="address">The address, below 2 to the <see cref="AddressBits"/>.</param>

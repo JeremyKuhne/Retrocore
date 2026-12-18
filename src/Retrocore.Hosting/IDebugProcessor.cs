@@ -188,7 +188,8 @@ internal interface IDebugProcessor : IDebugMemory
     /// <remarks>
     ///  <para>
     ///   The break stops this processor's stepping, so it is set on the processor; the beam itself is the
-    ///   machine's, which <see cref="IDebugTarget.HasBeam"/> reports, so the SoftCard's Z80 stops on the Apple's.
+    ///   machine's, which its display's <see cref="IDisplay.HasBeam"/> reports, so the SoftCard's Z80 stops on the
+    ///   Apple's.
     ///  </para>
     /// </remarks>
     /// <param name="positions">Each a cycle within the video frame: the scanline times 65, plus the column.</param>

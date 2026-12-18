@@ -59,9 +59,13 @@ internal sealed partial class DebugSession
         SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin, bankedProgram);
         IDebugMemory memory = analysis.Memory;
         // A coprocessor's view, such as the SoftCard's Z80's, has addresses of its own, which the machine's regions
-        // and memory map do not describe.
+        // and memory map do not describe; it names its own regions, if any.
         bool own = bank?.InstructionSet is null;
-        DebugRegion? region = own ? DebugRegion.At(Target.Regions, address) : null;
+        IReadOnlyList<DebugRegion> regions = bank is { InstructionSet: not null } coprocessor
+            ? coprocessor.Regions
+            : Target.Processor.Memory.Regions;
+
+        DebugRegion? region = DebugRegion.At(regions, address);
 
         // The name at the address, a constant such as CH included; else the code label it is in, as COUT+3.
         SortedDictionary<int, string> labels = analysis.Labels;

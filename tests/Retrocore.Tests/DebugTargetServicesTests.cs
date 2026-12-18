@@ -94,7 +94,7 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The Apple IIe has one display, which renders and picks monitors through the target.
+    ///  The Apple IIe has one display, which renders, picks monitors and has its beam through the target.
     /// </summary>
     [TestMethod]
     public void DisplayShowsTheTargetsVideo()
@@ -110,6 +110,7 @@ public sealed class DebugTargetServicesTests
         display.Size.Should().Be(target.VideoSize);
         display.Render().Length.Should().Be(display.Size.Width * display.Size.Height * 4);
         display.Monitors.Should().Equal(target.Screens);
+        display.HasBeam.Should().BeTrue("scanline breakpoints stop on the IIe's beam");
 
         display.Monitor = DebugScreens.Green;
         target.Screen.Should().Be(DebugScreens.Green);

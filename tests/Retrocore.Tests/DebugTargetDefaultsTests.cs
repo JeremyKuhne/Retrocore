@@ -102,8 +102,8 @@ public sealed class DebugTargetDefaultsTests
     }
 
     /// <summary>
-    ///  The CPU's memory is the first address space, the IIe's banks follow it, and the SoftCard Z80's bank is the
-    ///  space the Z80 runs in.
+    ///  The CPU's memory is the first address space, naming the target's regions, the IIe's banks follow it, and the
+    ///  SoftCard Z80's bank is the space the Z80 runs in.
     /// </summary>
     [TestMethod]
     public void AddressSpacesStartWithTheCpusMemory()
@@ -114,6 +114,7 @@ public sealed class DebugTargetDefaultsTests
         cpu.Name.Should().Be("cpu");
         cpu.UnitBits.Should().Be(8);
         cpu.AddressBits.Should().Be(16);
+        cpu.Regions.Should().BeSameAs(target.Regions, "the CPU's memory names the target's regions");
         target.AddressSpaces[0].Should().BeSameAs(cpu);
         string[] names = [.. target.Banks.Select(bank => bank.Name).Prepend("cpu")];
         target.AddressSpaces.Select(space => space.Name).Should().Equal(names);

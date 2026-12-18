@@ -111,6 +111,13 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
     /// <inheritdoc/>
     public abstract (string Name, ushort Start, int Length) MemoryScope { get; }
 
+    /// <summary>
+    ///  Gets the named parts of the processor's <see cref="Memory"/>, as its <see cref="IAddressSpace.Regions"/>
+    ///  gives them: the memory scope alone by default.
+    /// </summary>
+    public virtual IReadOnlyList<DebugRegion> Regions =>
+        [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>

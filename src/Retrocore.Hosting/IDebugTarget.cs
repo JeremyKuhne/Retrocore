@@ -94,8 +94,8 @@ internal interface IDebugTarget
     IMachineClock Clock { get; }
 
     /// <summary>
-    ///  Gets the machine's memory as the debugger inspects it, which <see cref="IDebugProcessor.KindAt"/> and
-    ///  <see cref="KindOf"/> read in <see cref="DebugTargetBase"/>.
+    ///  Gets the machine's memory as the debugger inspects it, which <see cref="IDebugProcessor.KindAt"/> reads in
+    ///  <see cref="DebugTargetBase"/>.
     /// </summary>
     IMemoryInspection MemoryInspection { get; }
 
@@ -147,20 +147,6 @@ internal interface IDebugTarget
     bool Accelerated { get; }
 
     /// <summary>
-    ///  Gets the named parts of the address space, such as the zero page, the text pages and the I/O space, which
-    ///  Retrocore Memory's inspector names; the memory scope alone on a machine that names no others.
-    /// </summary>
-    IReadOnlyList<DebugRegion> Regions { get; }
-
-    /// <summary>
-    ///  Gets what an area of the machine's memory holds, as <see cref="IDebugProcessor.KindAt"/> names it, wherever
-    ///  the area is mapped.
-    /// </summary>
-    /// <param name="area">The area, such as one of <see cref="DebugMemoryBank.Areas"/>.</param>
-    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
-    string KindOf(Enum area);
-
-    /// <summary>
     ///  Names a kind of memory as <see cref="IDebugProcessor.KindAt"/> gives it.
     /// </summary>
     /// <param name="kind">The kind.</param>
@@ -175,12 +161,6 @@ internal interface IDebugTarget
     };
 
     /// <summary>
-    ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
-    ///  none on most machines.
-    /// </summary>
-    IReadOnlyList<DebugChip> Chips { get; }
-
-    /// <summary>
     ///  Runs cycles with nothing tracked for a debugger, for a host that runs the machine with none attached.
     /// </summary>
     /// <remarks>
@@ -193,11 +173,6 @@ internal interface IDebugTarget
     /// <param name="cycles">The cycles to run; some machines can advance more clock cycles than requested.</param>
     /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
     void RunCycles(int cycles);
-
-    /// <summary>
-    ///  Gets whether the machine has a video beam that scanline breakpoints can stop on.
-    /// </summary>
-    bool HasBeam { get; }
 
     /// <summary>
     ///  Gets the display frame the panel draws, without the video's pixels: text rows, the video's size and the

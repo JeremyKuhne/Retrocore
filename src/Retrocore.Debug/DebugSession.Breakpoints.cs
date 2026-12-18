@@ -230,7 +230,7 @@ internal sealed partial class DebugSession
     private JsonObject FilterResponse(string id, string? condition)
     {
         if (id != ScanlineFilter) { return new JsonObject { ["verified"] = true }; }
-        string? problem = _target is not null && !Target.HasBeam ? "Only the IIe has a video beam to stop on." : null;
+        string? problem = _target is not null && !Target.MainDisplay.HasBeam ? "Only the IIe has a video beam to stop on." : null;
         List<int> positions = [];
         string[] items = (condition ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string item in items)
@@ -260,7 +260,7 @@ internal sealed partial class DebugSession
     // it is ticked.
     private void ApplyBeamBreaks()
     {
-        if (_target is null || !Target.HasBeam) { return; }
+        if (_target is null || !Target.MainDisplay.HasBeam) { return; }
         IEnumerable<int> filter = BreaksOn(ScanlineFilter) ? _scanlinePositions : [];
         Target.Processor.SetBeamBreaks([.. _beamBreakpoints.Select(beam => beam.Position).Concat(filter)]);
     }
@@ -490,7 +490,7 @@ internal sealed partial class DebugSession
         {
             state.Problem ??= "Binds when the machine launches.";
         }
-        else if (!Target.HasBeam)
+        else if (!Target.MainDisplay.HasBeam)
         {
             state.Problem ??= "Only the IIe has a video beam to stop on.";
         }

@@ -48,8 +48,13 @@ public sealed class AltoMachine : IAltoEngineHost
     /// </summary>
     public AltoMemory Memory { get; }
 
+    /// <summary>
+    ///  Gets the display controller.
+    /// </summary>
+    public AltoDisplay Display { get; } = new();
+
     /// <inheritdoc/>
-    public ushort WakeupRequests => 0;
+    public ushort WakeupRequests => Display.Wakeups;
 
     /// <inheritdoc/>
     public int MouseBits => 0;
@@ -68,7 +73,12 @@ public sealed class AltoMachine : IAltoEngineHost
     /// <summary>
     ///  Runs one microinstruction cycle.
     /// </summary>
-    public void Step() => Engine.Step();
+    public void Step()
+    {
+        Display.BeginCycle(Engine.InstructionTask);
+        Engine.Step();
+        Display.EndCycle();
+    }
 
     /// <inheritdoc/>
     /// <remarks>
@@ -100,12 +110,10 @@ public sealed class AltoMachine : IAltoEngineHost
     public ushort ReadTaskBus(in AltoTaskFunctions functions) => 0xFFFF;
 
     /// <inheritdoc/>
-    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) => 0;
+    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) => Display.NextModifier(functions, bus);
 
     /// <inheritdoc/>
-    public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus)
-    {
-    }
+    public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus) => Display.Execute(functions, bus);
 
     private static (uint[] Rom0, ushort[] Constants) AssembleSdkMicrocode()
     {

@@ -28,8 +28,8 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class SdkCompatibilityTests
 {
-    // Each environment but bare on every machine ProjectTarget pairs it with, but TRSDOS on the Model I and the Model
-    // 4P and CP/M on the Model 4P, which have no memory map, and bare only on each machine a machine.inc is for, with
+    // Each environment but bare on every machine ProjectTarget pairs it with, but TRSDOS on the Model I and CP/M on the
+    // Model 4P, which have no memory map, and bare only on each machine a machine.inc is for, with
     // the headers it has beside environment.inc: the Altair's 8080 has no cpu.inc; under CP/M the Kaypro and the
     // Altair have no machine.inc, the Apple II's names its 6502 ROMs, and the TRS-80's refuses cpm, whose Model 4
     // system pages the ROM out.
@@ -83,6 +83,7 @@ public sealed class SdkCompatibilityTests
         ("trs80-model3", "level2", "cpu machine"),
         ("trs80-model3", "trsdos", "cpu machine"),
         ("trs80-model4", "trsdos", "cpu machine"),
+        ("trs80-model4p", "trsdos", "cpu"),
         ("coco1", "colorbasic", "cpu machine"),
         ("coco2", "colorbasic", "cpu machine"),
         ("coco3", "colorbasic", "cpu machine"),

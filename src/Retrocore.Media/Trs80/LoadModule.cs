@@ -16,7 +16,7 @@ namespace Retrocore.Media.Trs80;
 ///   bytes of the address it loads them at, low byte first, then the bytes, so 3 to 255 here (the loaders read 0 to 2
 ///   as 256 to 258, which the writer does not use). Type 2 ends the module: its length is 2, the start address. Type 5
 ///   names the module, which the loaders skip. The SDK's tests run a module under LDOS 5.1.3 on the Model III, and
-///   TRSDOS 6 and LS-DOS 6.3 on the Model 4.
+///   TRSDOS 6 and LS-DOS 6.3 on the Model 4 and 4P.
 ///  </para>
 /// </remarks>
 public static class LoadModule

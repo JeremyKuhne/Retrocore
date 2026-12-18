@@ -248,7 +248,7 @@ make.
 | `dfs` | the BBC Micro | the MOS (`OSWRCH`, `OSRDCH`, `OSFILE`, …) | a `*RUN` file on a DFS disk (`.ssd`) whose `!BOOT` runs it, and a UEF tape of the same files |
 | `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
-| `trsdos` | the Model I, III and 4 | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
+| `trsdos` | the Model I, III, 4 and 4P | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 | Color BASIC's and Disk BASIC's routines | a DECB `.BIN` for `LOADM`, on a CAS tape or a JVC disk |
 
 The first five starting targets use `wozmon`, `dos33`, `sos`, `basic` and `dfs`. The rest follow.
@@ -565,18 +565,22 @@ HIT. It works on the disk an image reads into, whatever its format; the tests us
 1.3's file system, on the Model III, is different and is not written yet, and no Model I DOS disk is in the cache to test
 with.
 
-The environment, `TrsdosEnvironment`, writes `<name>.cmd` and, with the machine's DOS disk found by its hash, `<name>.dmk`:
-the disk with the program added as `<NAME>/CMD` and the target's `files`. The Model III's disk is LDOS 5.1.3's; the
-Model 4's the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's. Its maps load a program at `$5200` on the Model III
-and `$3000` on the Model 4, each with free RAM to `$FFFF` (TRSDOS 6's `@HIGH$` gives `$FFFF` with nothing loaded high).
-Its header gives LDOS 5's exit and display routines at their fixed addresses on the Model III, and TRSDOS 6's SVCs, with
-an `Svc` macro, on the Model 4. A launch fits the disk controller, puts the disk in drive 0, answers the DOS's date and
-time half a second after each prompt shows (TRSDOS 6 clears keys typed ahead of its line input), and at its `Ready`
-types the program's name, reading the screen from the video RAM, as the Model 4's 80 columns are not in the address
-space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos` and `trs80-model4-trsdos` targets, with a console in
-`src/platform/trsdos/` that writes through the ROM on the Model III and the `@DSP` SVC on the Model 4. CI has none of
-the DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive;
-they passed locally.
+The environment, `TrsdosEnvironment`, writes `<name>.cmd` and, with the machine's DOS disk found by its hash,
+`<name>.dmk`: the disk with the program added as `<NAME>/CMD` and the target's `files`. The Model III's disk is LDOS
+5.1.3's; the Model 4's the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's, and the 4P's the
+first found of 6.2's and LS-DOS 6.3's, as 6.0's does not show its date prompt within 20 seconds of the machine's time on
+Retrocore's 4P, booted as `BootsItsDos` boots the others (`Model4PDoesNotBootTrsdos60`; no document the plans repository
+has says whether a real 4P boots it). Its maps load a program at `$5200` on the Model III and `$3000` on the Model 4 and
+4P (whose map is the Model 4's), each with free RAM to `$FFFF` (TRSDOS 6's `@HIGH$` gives `$FFFF` with nothing loaded
+high). Its header gives LDOS 5's exit and display routines at their fixed addresses on the Model III, and TRSDOS 6's
+SVCs, with an `Svc` macro, on the Model 4 and 4P, and `TRSDOS6` says which. A launch fits the disk controller, puts the
+disk in drive 0, answers the DOS's date and time half a second after each prompt shows (TRSDOS 6 clears keys typed ahead
+of its line input), and at its `Ready` types the program's name, reading the screen from the video RAM, as the Model 4's
+80 columns are not in the address space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos`, `trs80-model4-trsdos`
+and `trs80-model4p-trsdos` targets, with a console in `src/platform/trsdos/` that writes through the ROM on the Model
+III and the `@DSP` SVC on the Model 4 and 4P, where it leaves out `machine.inc`, as the 4P has none. CI has none of the
+DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive; they
+passed locally.
 
 ## Testing under emulation
 
@@ -753,7 +757,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 - A bug fix that changes a header's value, such as a wrong soft-switch address, goes into the current major and is
   listed in the SDK's change log, [`sdk/1/CHANGELOG.md`](../../sdk/1/CHANGELOG.md).
 - **A test holds the major to it.** `SdkCompatibilityTests.SdkOneOnlyAdds` compares, on each machine every
-  environment runs on (but `trsdos` on the Model I and the Model 4P and `cpm` on the Model 4P, which have no memory
+  environment runs on (but `trsdos` on the Model I and `cpm` on the Model 4P, which have no memory
   map yet) and bare on each machine a `machine.inc` is for, every value a target's build names (but the linker's
   `__BSS_` names): the tool's `RC_` defines and the equates and labels its headers define, those they include from the
   ROM sources too, with the historical names their `;; Also:` sections give. It compares each map's load and high
@@ -776,7 +780,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | CPU checks | A 65C02 opcode fails the 6502 targets and builds for the enhanced IIe; a Z80 opcode fails an 8080 project. |
 | Memory maps | A section in a reserved area fails with the target's name; a `memoryMap` override frees it; the generated linker configuration places a sample in free RAM on every target. As built in phase 7: the `level2`, `colorbasic`, `diskbasic` and `cpm` maps have no zero page and check a section from `$0000`. |
 | Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target builds its tape and its 4040 disk, which boots on the SDK's drive ROMs without the dumps. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk fails its build naming the disk, or with `--allow-missing-media` builds its binary and no disk, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models, and a target whose image boots `basic` boots BASIC.SYSTEM, whose `STARTUP` `BRUN`s the program, which returns to BASIC.SYSTEM's prompt (`ProdosBasicLaunchBrunsTheProgram`). A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
-| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks). |
+| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks); a `trsdos` target's disk boots on the 4P too, under TRSDOS 6.2 or LS-DOS 6.3, and its program runs (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`). |
 | The Apple-1's RAM | 16K and 32K boot the Woz Monitor and run a program above `$1FFF`; other sizes are still rejected. |
 | Dialects | ca65 and Merlin samples include the native headers and build byte-identically to their native twin. |
 | The adventure | It builds for all five targets. A scripted walkthrough of the test adventure, and an opening of Pirate Adventure, run on each target under the debug adapter, in the style of the `tools/Test-*Dap.mjs` scripts, and each transcript must match the packer's reference engine. As built in phase 3: Pirate Adventure's win, from start to finish, and its death play on the bare Apple-1, PET, Apple II and BBC Micro, and the test game's three transcripts on a second Apple II target; the Apple III builds but is not played until it has a character set. As built in phase 4: both play on each machine's own environment too, from its disk or tape, or its hex as typed in (`apple1-wozmon`, `apple2-dos`, `apple3-sos`, `pet-basic`, `bbc-dfs`), loading the game from the disk on the Apple II, the Apple III and the BBC Micro; the bare Apple III is still not played, and `pet-disk` plays from its disk, on the SDK's 4040 ROMs without the dumps. As built in phase 7: both play on `apple2-prodos`, from its ProDOS disk, reading the game through the MLI; reported as skipped without ProDOS 2.4.3, as in CI. |
@@ -815,7 +819,7 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
-   Model III and 4, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
+   Model III, 4 and 4P, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
    [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
    template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
    `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).

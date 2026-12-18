@@ -266,7 +266,7 @@ public sealed class ProjectBuildTests
 
         Write("main.s", "ret");
         RetrocoreProject project = RetrocoreProject.Load(_folder);
-        Error(() => ProjectBuild.Build(project.Target("dos"))).Should().EndWith("the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
+        Error(() => ProjectBuild.Build(project.Target("dos"))).Should().EndWith("the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
         Error(() => ProjectBuild.Build(project.Target("bare"))).Should().EndWith("target bare: the entry 'GO' is not an address the sources define.");
         Directory.Exists(Path.Join(_folder, "artifacts")).Should().BeFalse();
     }

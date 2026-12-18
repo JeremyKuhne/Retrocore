@@ -338,7 +338,7 @@ public sealed class ProjectFileTests
             """);
 
         Error(RetrocoreProject.Load(_folder).Target("disk").RequireSupported).Should().EndWith(
-            "target disk: the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
+            "target disk: the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
     }
 
     /// <summary>

@@ -308,7 +308,7 @@ profile) and is inconclusive without them. They are from the Internet Archive.
 | Model III | LDOS 5.1.3 (SMAL-LDOS) | `LDOS513.dsk` (JV3) | `os-m-3-smal-ldosv-513` | `7407ac56…` |
 | Model 4 | TRSDOS 6.0.0 | `TRSDOS60.dmk` | `model-4-trsdos-and-basic-interpreter-v-6.0-1983` | `710543cd…` |
 | Model 4 | TRSDOS 6.0.0 | `TRSDOS60.imd`, the same item's IMD copy | as above | `99df9574…` |
-| Model 4 | TRSDOS 6.2.0 | `TRSDOS62.imd` (`T80M4DOS.IMD`) | `cpm22_202207` | `bed5f992…` |
+| Model 4 and 4P | TRSDOS 6.2.0 | `TRSDOS62.imd` (`T80M4DOS.IMD`) | `cpm22_202207` | `bed5f992…` |
 | Model 4 and 4P | LS-DOS 6.3.0 level J | `LSDOS63J.dsk` (JV3, `ldos63j.dsk`) | `cpm22_202207` | `c419e101…` |
 
 The item names are the download pages' last path segment, `https://archive.org/details/<item>`. The same item

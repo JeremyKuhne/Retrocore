@@ -15,6 +15,7 @@
     "trs80-model3-level2": { "machine": "trs80-model3", "environment": "level2" },
     "trs80-model3-trsdos": { "machine": "trs80-model3", "environment": "trsdos" },
     "trs80-model4-trsdos": { "machine": "trs80-model4", "environment": "trsdos" },
+    "trs80-model4p-trsdos": { "machine": "trs80-model4p", "environment": "trsdos" },
     "trs80-model4-cpm": { "machine": "trs80-model4", "environment": "cpm" },
     "apple2-cpm": { "machine": "apple2-iie-enhanced", "environment": "cpm" },
     "kaypro-cpm": { "machine": "kaypro2", "environment": "cpm" }

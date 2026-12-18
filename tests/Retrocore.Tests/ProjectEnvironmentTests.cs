@@ -1222,11 +1222,11 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
-    ///  A <c>trsdos</c> target links at its map's load address, <c>$5200</c> under LDOS on the Model III, and writes its
-    ///  <c>/CMD</c> load module, which starts at its entry wherever that is; with the DOS's disk found by its hash, it
-    ///  writes that disk, as DMK, with the program and its files added, and without it, the module alone with a note
+    ///  A <c>trsdos</c> target links at its map's load address, <c>$5200</c> under LDOS on the Model III, and writes
+    ///  its <c>/CMD</c> load module, which starts at its entry wherever that is; with the DOS's disk found by its hash,
+    ///  it writes that disk, as DMK, with the program and its files added, and without it, the module alone with a note
     ///  naming the disk; the Model 4's links at <c>$3000</c> onto its own DOS's disk. A file on the disk keeps no load
-    ///  address, the program's name is not a DOS library command's, and only the Model III and 4 build yet.
+    ///  address, the program's name is not a DOS library command's, and only the Model III, 4 and 4P build yet.
     /// </summary>
     [TestMethod]
     public void TrsdosWritesItsCommandAndDisk()
@@ -1284,7 +1284,7 @@ public sealed class ProjectEnvironmentTests
         }
 
         Action model1 = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model1"));
-        model1.Should().Throw<ProjectException>().WithMessage("*the 'trsdos' environment builds only for the Model III and the Model 4 yet*");
+        model1.Should().Throw<ProjectException>().WithMessage("*the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet*");
 
         Write("retrocore.json", """
             { "sdk": "1", "name": "dir", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model4", "environment": "trsdos" } } }

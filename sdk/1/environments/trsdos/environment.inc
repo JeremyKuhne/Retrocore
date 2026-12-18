@@ -3,12 +3,12 @@
 ;;
 ;; A project includes it as <environment.inc>. The build writes the program as a load module, the project's name in
 ;; capitals cut to eight, and puts it on a copy of the machine's DOS disk: LDOS 5.1.3 on the Model III, TRSDOS 6 or
-;; LS-DOS 6.3 on the Model 4. A launch boots the disk, gives the DOS its date and time, and types the name at the DOS's
-;; prompt. The DOS loads the program at its addresses and jumps to its entry, on the DOS's own stack.
+;; LS-DOS 6.3 on the Model 4 and 4P. A launch boots the disk, gives the DOS its date and time, and types the name at the
+;; DOS's prompt. The DOS loads the program at its addresses and jumps to its entry, on the DOS's own stack.
 ;;
 ;; On the Model III under LDOS 5, the ROM calls from <machine.inc at doc:../../machines/trs80/machine.inc> and
 ;; the DOS calls are at fixed addresses. The program goes back by jumping to LDOS's exit. On the Model 4
-;; under TRSDOS 6, the 64K are all RAM and the ROM is gone: the program calls the DOS
+;; and 4P under TRSDOS 6, the 64K are all RAM and the ROM is gone: the program calls the DOS
 ;; through its SVCs, the SVC's number in A and then RST $28, which the macro below makes, its arguments in the other
 ;; registers, and goes back with the exit SVC. An SVC sets the zero flag when it succeeds. The DOSes' manuals write
 ;; their routines' and SVCs' names with an @ before them, as @DSPLY, which their historical names here leave out.
@@ -16,7 +16,11 @@
 .assert .defined(RC_ENV_TRSDOS), "environment.inc for trsdos is for targets whose environment is trsdos."
 .include <ascii.inc>
 
-.if .defined(RC_MODEL_TRS80_MODEL4)
+;; 1 when the DOS is TRSDOS 6 or LS-DOS 6.3, on the Model 4 and 4P, whose programs call it through its SVCs; 0 under
+;; LDOS 5 on the Model III, whose programs call its routines and the ROM's at their addresses.
+TRSDOS6 = .defined(RC_MODEL_TRS80_MODEL4) | .defined(RC_MODEL_TRS80_MODEL4P)
+
+.if TRSDOS6
 
 ;; Makes a TRSDOS 6 SVC: its number, such as <DISPLAY_SVC>, in A, then RST $28, which the DOS's SVC table dispatches.
 ;; Out: zero = set when the SVC succeeds; A = its error otherwise
@@ -74,7 +78,7 @@ DisplayLine = $4467
 
 .endif
 
-; Characters, with <machine.inc>'s RETURN.
+; Characters, with <ascii.inc>'s.
 
 ;; The end of a text the DOS writes without a new line.
 ETX = Ascii::ETX

@@ -386,7 +386,7 @@ public sealed class ProjectLaunchTests
             { "sdk": "1", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model1-level2", "environment": "trsdos" } } }
             """);
 
-        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
+        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
         Write("retrocore.json", project);
 
         // The machine the launch names gives way to the target's.
@@ -1201,7 +1201,8 @@ public sealed class ProjectLaunchTests
     /// <summary>
     ///  A <c>trsdos</c> target's launch fits the disk controller, puts its disk, the DOS's disk with the program added,
     ///  in drive 0, answers the DOS's date and time, types the program's name at its prompt, and stops at the
-    ///  program's entry: under LDOS on the Model III at <c>$5200</c>, under TRSDOS 6 on the Model 4 at <c>$3000</c>.
+    ///  program's entry: under LDOS on the Model III at <c>$5200</c>, under TRSDOS 6 on the Model 4 and 4P at
+    ///  <c>$3000</c>.
     ///  Its target cannot give the disks. Without the DOS's disk the test is inconclusive.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
@@ -1209,6 +1210,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("trs80-model3", 0x5200)]
     [DataRow("trs80-model4", 0x3000)]
+    [DataRow("trs80-model4p", 0x3000)]
     public void TrsdosLaunchBootsItsDisk(string machine, int entry)
     {
         Write("retrocore.json", $$"""
@@ -1240,13 +1242,15 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  The Z80 sample's <c>trsdos</c> targets boot their DOS, and the program shows its greeting, through the ROM under
-    ///  LDOS on the Model III and the display SVC under TRSDOS 6 on the Model 4, and goes back to the DOS's prompt.
+    ///  LDOS on the Model III and the display SVC under TRSDOS 6 on the Model 4 and 4P, and goes back to the DOS's
+    ///  prompt.
     ///  Without the DOS's disk the test is inconclusive.
     /// </summary>
     /// <param name="target">The sample's target.</param>
     [TestMethod]
     [DataRow("trs80-model3-trsdos")]
     [DataRow("trs80-model4-trsdos")]
+    [DataRow("trs80-model4p-trsdos")]
     public void Z80SampleRunsUnderTrsdos(string target)
     {
         string sample = Path.Join(RepositoryRoot(), "sample", "z80");

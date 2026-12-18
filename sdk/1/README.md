@@ -46,7 +46,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `environments/sos/environment.inc` | `sos` | `SosCall`, SOS's call numbers and their parameter counts (OPEN, NEWLINE, READ, WRITE, CLOSE, TERMINATE), the interpreter's extend page, and the console's Return, line feed and clear |
 | `environments/prodos/environment.inc` | `prodos` | `MliCall` and the MLI's entry at `$BF00`, its call numbers and their parameter counts (QUIT, OPEN, NEWLINE, READ, WRITE, CLOSE), and the size of OPEN's I/O buffer |
 | `environments/colorbasic/environment.inc` | `colorbasic` | nothing yet: the program calls Color BASIC, as the Color Computer's `<machine.inc>` names it, and goes back to it with `rts` |
-| `environments/trsdos/environment.inc` | `trsdos` | On the Model III, LDOS 5's `DosExit` (`@EXIT`, `$402D`), `DosAbort` and `DisplayLine` (`@DSPLY`), beside the ROM's calls; on the Model 4, the `Svc` macro (the SVC's number in A, then `RST $28`) and the SVCs a console program uses (`@KEY`, `@DSP`, `@KEYIN`, `@DSPLY`, `@ABORT`, `@EXIT`, `@HIGH$`); and `ETX`, which ends a text without a new line |
+| `environments/trsdos/environment.inc` | `trsdos` | On the Model III, LDOS 5's `DosExit` (`@EXIT`, `$402D`), `DosAbort` and `DisplayLine` (`@DSPLY`), beside the ROM's calls; on the Model 4 and 4P, the `Svc` macro (the SVC's number in A, then `RST $28`) and the SVCs a console program uses (`@KEY`, `@DSP`, `@KEYIN`, `@DSPLY`, `@ABORT`, `@EXIT`, `@HIGH$`); `ETX`, which ends a text without a new line; and `TRSDOS6`, 1 under TRSDOS 6 or LS-DOS 6.3 (the Model 4 and 4P) and 0 under LDOS 5 (the Model III) |
 | `environments/cpm/environment.inc` | `cpm` | `BdosEntry` at `$0005` and `WarmBoot` at `$0000`, the default FCB and record buffer, the BDOS functions a console program and a file reader use (0, 1, 2, 6, 9, 10, 15, 16, 20, 26), and the characters that end a string and a line |
 | `environments/diskbasic/environment.inc` | `diskbasic` | nothing yet: as under `colorbasic`, the program calls Color BASIC and goes back with `rts` |
 | `environments/level2/environment.inc` | `level2` | `BasicReady`, Level II's READY prompt, which a program goes back to |
@@ -213,12 +213,13 @@ BDOS from `$9C00`, and the BIOS from `$AA00`, with the card's map of the Apple's
 above it, the same on the II Plus and both IIe models. Each was read from the BDOS's jump at `$0005` and the warm boot's
 at `$0000` once the machine had booted its disk.
 
-The `trsdos` maps are `trs80-model3-48k`, the Model III's under LDOS 5.1.3, and `trs80-model4`, the Model 4's under
-TRSDOS 6 and LS-DOS 6.3. Neither has a zero page. On the Model III a program loads at `$5200`, above LDOS's resident
-system, with free RAM to `$FFFF`; the ROM, the keyboard's matrix and the video RAM below `$4000`, and the DOS from
-`$4000` to `$51FF`, are reserved.
-On the Model 4 it loads at `$3000`, the start of TRSDOS 6's user memory, with free RAM to `$FFFF`, as the DOS gives a
-program all 64K as RAM and its `@HIGH$` is `$FFFF` with nothing loaded high, and the DOS below `$3000` reserved.
+The `trsdos` maps are `trs80-model3-48k`, the Model III's under LDOS 5.1.3, `trs80-model4`, the Model 4's under TRSDOS 6
+and LS-DOS 6.3, and `trs80-model4p`, the 4P's, which is the Model 4's, as it runs TRSDOS 6.2 and LS-DOS 6.3 as the Model
+4 does, and a program starts at `$3000` on it as on the Model 4 (`TrsdosLaunchBootsItsDisk`). None has a zero page. On
+the Model III a program loads at `$5200`, above LDOS's resident system, with free RAM to `$FFFF`; the ROM, the
+keyboard's matrix and the video RAM below `$4000`, and the DOS from `$4000` to `$51FF`, are reserved. On the Model 4 it
+loads at `$3000`, the start of TRSDOS 6's user memory, with free RAM to `$FFFF`, as the DOS gives a program all 64K as
+RAM and its `@HIGH$` is `$FFFF` with nothing loaded high, and the DOS below `$3000` reserved; and so on the 4P.
 
 The `prodos` map, `apple2-48k`, is for the II Plus with its language card (its launch's default) and both IIe models. It
 loads at `$2000`, where ProDOS loads a system file, with free RAM in `$0300-$03CF` and from `$0800` to ProDOS's global
@@ -258,7 +259,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `level2` | the binary | `<name>.cas`, a 500 baud SYSTEM tape (CAS) of the bytes from `load`, in blocks of 256, under the project's name in capitals, its letters and digits from a letter, cut to 6, and the entry address | puts the tape in the cassette recorder and boots with no disk, answering the Model III's `Cass?` with `L` and `MEMORY SIZE?` with Return, then types `SYSTEM`, the tape's name at the `*?` prompt, and `/` once the program has loaded, which starts it at its entry |
 | `colorbasic` | the binary | `<name>.cas`, a 1500 baud cassette of one machine-language file: a name block (the project's name in capitals, its letters and digits from a letter, cut to 8, type 2, the address EXEC starts and the load address), then the bytes from `load` in blocks of 255 | puts the tape in the cassette recorder and boots with no disk controller; at BASIC's `OK` it types `CLOADM"<NAME>"`, and once the program is in and `OK` is back, `EXEC`, which starts it at its entry |
 | `diskbasic` | the binary | `<name>.dsk`, a JVC image of a 35-track RS-DOS disk with the program as `<NAME>.BIN`, its name cut to 8, in Disk BASIC's binary format (its bytes from `load` as one block, then the entry as EXEC's address), and the target's `files` | fits the disk controller with Disk BASIC, from the SDK's sources or the launch's ROM folder's dumps, and puts the disk in drive 0; at `OK` it types `LOADM"<NAME>"`, and once the program is in, `EXEC`, which starts it at its entry |
-| `trsdos` | `<name>.cmd`, the program as a `/CMD` load module: its bytes at their addresses from the map's load address, and its entry, where the DOS starts it | `<name>.dmk`, the machine's DOS disk, found by its hash (below), with the program added as `<NAME>/CMD`, its name cut to 8 and not a DOS library command's (`DIR`, `COPY`, `LIST` and the rest), and the target's `files`; without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.cmd` alone. The Model III and 4 build; the Model I and 4P are refused until the SDK lists a DOS disk for each | fits the disk controller, puts the disk in drive 0, gives the DOS the date and time, and at its prompt types the program's name |
+| `trsdos` | `<name>.cmd`, the program as a `/CMD` load module: its bytes at their addresses from the map's load address, and its entry, where the DOS starts it | `<name>.dmk`, the machine's DOS disk, found by its hash (below), with the program added as `<NAME>/CMD`, its name cut to 8 and not a DOS library command's (`DIR`, `COPY`, `LIST` and the rest), and the target's `files`; without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.cmd` alone. The Model III, 4 and 4P build; the Model I is refused until the SDK lists a DOS disk for it | fits the disk controller, puts the disk in drive 0, gives the DOS the date and time, and at its prompt types the program's name |
 | `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's as `<name>.dsk`; the SoftCard's, on the Apple II Plus and IIe, as `<name>.dsk` in DOS order. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Model 4P and the Apple II without its Plus do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
 | `dfs` | `<name>.uef`, a UEF tape of the same files, for `*TAPE` and `*RUN` | `<name>.ssd`, a DFS disk (80 tracks, one side) titled for the project, with the program as `$.<NAME>` (the project's name in capitals, cut to 7), the target's `files`, and `$.!BOOT`, `*RUN <NAME>`, with the boot option set to `*EXEC` it | boots the disk from drive 0, holding SHIFT from power-on as SHIFT-BREAK does, and `!BOOT` runs the program |
 
@@ -345,13 +346,15 @@ deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-
 CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
 `softcard-disks`. Each is the user's own and is found the same way.
 
-A `trsdos` target's DOS disk is the user's own too, from the Internet Archive items
-[the TRS-80's DOS images](../../docs/Trs80Model3And2.md#doses) name, which the Model III's and 4's tests read from
-`trs80-disks` in the cache: LDOS 5.1.3's `LDOS513.dsk` on the Model III, and on the Model 4 the first found of TRSDOS
-6.0's `TRSDOS60.dmk` or `TRSDOS60.imd`, TRSDOS 6.2's `TRSDOS62.imd` and LS-DOS 6.3's `LSDOS63J.dsk`, which have 46K,
-16K and 3K free. The build looks for it by size and hash in the target's `bootImage` and `RETROCORE_CACHE`, adds the
-program to a copy of it, and writes the copy as DMK. Without it the build and the launch fail naming the disk, its
-hash and where they looked; `--allow-missing-media` writes the `.cmd` alone.
+A `trsdos` target's DOS disk is the user's own too, from the Internet Archive items [the TRS-80's DOS
+images](../../docs/Trs80Model3And2.md#doses) name, which the Model III's, 4's and 4P's tests read from `trs80-disks` in
+the cache: LDOS 5.1.3's `LDOS513.dsk` on the Model III, on the Model 4 the first found of TRSDOS 6.0's `TRSDOS60.dmk` or
+`TRSDOS60.imd`, TRSDOS 6.2's `TRSDOS62.imd` and LS-DOS 6.3's `LSDOS63J.dsk`, which have 46K, 16K and 3K free, and on the
+4P the first found of TRSDOS 6.2's and LS-DOS 6.3's, as TRSDOS 6.0's does not boot on Retrocore's 4P: it does not show
+its date prompt within 20 seconds of the machine's time, as the other DOSes' do (`Model4PDoesNotBootTrsdos60`). The
+build looks for it by size and hash in the target's `bootImage` and `RETROCORE_CACHE`, adds the program to a copy of it,
+and writes the copy as DMK. Without it the build and the launch fail naming the disk, its hash and where they looked;
+`--allow-missing-media` writes the `.cmd` alone.
 
 Each target also assembles its environment's platform folder, `src/platform/<environment>/`, after its family's and
 its model's: a file there takes the place of theirs of the same name, so an environment can give its own console or

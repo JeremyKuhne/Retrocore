@@ -482,9 +482,10 @@ Steps, one PR each:
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
    Built (2026-12-18, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's
-   main loop (a disk line stops whichever drive gets there first), and a run from reset until SmartWriter
-   first draws a SMART key's label ends with every register of the Z80 and the six 6801s the same whether or not the master and the
-   keyboard stopped at the start of their main loops on the way (registers only, not memory). MAME is not needed
-   here, as the check compares the machine with itself; the keyboard's 6801 is traced against MAME on its own
-   (`M6801OracleTests`), and the others only through the whole machine's oracle tests.
+   main loop (a disk line stops whichever drive gets there first), and a run from reset until SmartWriter first
+   draws a SMART key's label ends with every register of the Z80 and the six 6801s the same whether or not the
+   master and the keyboard stopped at the start of their main loops on the way (registers only, not memory). MAME
+   is not needed here, as the check compares the machine with itself; the keyboard's 6801 is traced against MAME
+   on its own (`M6801OracleTests`), the master, Data Pack and disk 6801s only through the whole machine's boot,
+   Data Pack and disk oracle tests, and the printer's not at all.
 

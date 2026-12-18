@@ -70,8 +70,8 @@ public sealed class Adam6801StopTests
 
     /// <summary>
     ///  The machine runs the same with stops on a 6801 as without: run from reset until SmartWriter first draws a
-    ///  SMART key's label, with and without the master and the keyboard stopping at the first instruction of their main loops on the
-    ///  way, every register of the Z80 and of each 6801 is the same.
+    ///  SMART key's label, with and without the master and the keyboard stopping at the first instruction of their
+    ///  main loops on the way, every register of the Z80 and of each 6801 is the same.
     /// </summary>
     [TestMethod]
     [Timeout(300000)]

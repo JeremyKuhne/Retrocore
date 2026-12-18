@@ -64,7 +64,8 @@ internal sealed class C128Machine
     private readonly long _cpuStep;
     private long _driveTime;
 
-    // The 128's access time this cycle on the clock the serial bus shares with the drives.
+    // The 128's access time this cycle on the clock the serial bus shares with the drives, in units of which a 128
+    // cycle takes _driveStep and a drive cycle _cpuStep.
     private long _time;
     private Cbm1541[] _disks = [];
 
@@ -173,7 +174,8 @@ internal sealed class C128Machine
     public ulong Cycles { get; private set; }
 
     /// <summary>
-    ///  Resets the machine, as the reset button does: both processors, the MMU and the port. The Z80 has the bus.
+    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
+    ///  bus. The Z80 has the bus.
     /// </summary>
     public void Reset()
     {
@@ -240,8 +242,8 @@ internal sealed class C128Machine
         }
 
         // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At 2 MHz
-        // the 8502's two accesses both take this cycle's time, an approximation: the 128 kernal's serial routines drop
-        // to 1 MHz while they run the bus (Mapping's $E38C and $E573), and C64 mode's run at 1 MHz.
+        // the 8502 reaches the serial lines only through CIA 2, a 1 MHz chip, whose access lands at the cycle's end
+        // either way (stretched in the first half, or in the second), the time the bus is given here.
         if (_disks.Length != 0)
         {
             StepDisks();

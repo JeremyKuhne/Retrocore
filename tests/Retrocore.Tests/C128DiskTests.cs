@@ -42,14 +42,15 @@ public class C128DiskTests
     {
         C128Machine machine = C128MachineTests.Machine();
         Cbm1541 drive = machine.AddDisk(C64DiskTests.DriveRoms());
-        // BASIC's start-up calls PHOENIX, which looks for an auto-boot disk in drive 8 (the guide's chapter 13, PHOENIX
-        // and BOOT CALL); the empty drive answers, and BASIC goes on.
+        // BASIC's start-up calls PHOENIX, which looks for an auto-boot disk in device 8 (the guide's chapter 13, PHOENIX
+        // and BOOT CALL) before READY.
         C128TapeTests.WaitForReady(machine);
         FormatSaveAndLoad(machine, drive);
     }
 
     /// <summary>
-    ///  A drive taken off the bus no longer answers, and its number is free again.
+    ///  A drive's number is taken while it is on the bus; taken off, it no longer answers (the 64's kernal reports
+    ///  <c>DEVICE NOT PRESENT</c>), and its number is free again.
     /// </summary>
     [TestMethod]
     public void ADriveComesOffTheBus()
@@ -57,11 +58,35 @@ public class C128DiskTests
         C128Machine machine = new(C128MachineTests.SixtyFourRoms());
         machine.AddDisk(C64DiskTests.DriveRoms());
         Assert.ThrowsExactly<ArgumentException>(() => machine.AddDisk(C64DiskTests.DriveRoms()));
+        machine.Mmu.WriteIo(5, 0xF7);
+        C128TapeTests.WaitForReady(machine);
         Assert.IsTrue(machine.RemoveDisk(8));
         Assert.AreEqual(0, machine.Disks.Count);
         Assert.IsFalse(machine.RemoveDisk(8));
+        C128TapeTests.Type(machine, "LOAD\"$\",8\r");
+        C128TapeTests.WaitForReady(machine);
+        StringAssert.Contains(C128TapeTests.Screen(machine), "DEVICE NOT PRESENT");
         machine.AddDisk(C64DiskTests.DriveRoms());
         Assert.AreEqual(1, machine.Disks.Count);
+    }
+
+    /// <summary>
+    ///  The reset line resets the drives with the 128: a drive's processor starts again at its reset vector, which it
+    ///  reaches after the reset's seven cycles.
+    /// </summary>
+    [TestMethod]
+    public void ResetResetsTheDrives()
+    {
+        C128Machine machine = new(C128MachineTests.SixtyFourRoms());
+        Cbm1541 drive = machine.AddDisk(C64DiskTests.DriveRoms());
+        machine.RunUntil(static _ => false, 500_000);
+        ushort vector = (ushort)(drive.Bus.Read(0xFFFC) | (drive.Bus.Read(0xFFFD) << 8));
+        machine.Reset();
+
+        // Twelve of the 128's cycles, 11 or 12 of the drive's: the reset's seven, then an instruction or two.
+        machine.RunUntil(static _ => false, 12);
+        ushort pc = drive.Processor.Registers.ProgramCounter;
+        Assert.IsTrue(pc >= vector && pc <= vector + 4, $"The drive is at 0x{pc:X4}, its vector 0x{vector:X4}.");
     }
 
     private static void FormatSaveAndLoad(C128Machine machine, Cbm1541 drive)

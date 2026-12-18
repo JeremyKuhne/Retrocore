@@ -27,6 +27,7 @@ internal sealed partial class SourceAnalysis
     private readonly Dictionary<string, Dictionary<AssemblyLocation, List<(int Line, InstructionSet Cpu)>>> _includeCpus =
         [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, AssemblyDialect> _dialects = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string>? _mixedDialectSources;
     private readonly Dictionary<string, string[]> _lines = [with(StringComparer.OrdinalIgnoreCase)];
 
     // Full paths by the path as the assembly gave it, filled while the constructor runs.
@@ -140,6 +141,17 @@ internal sealed partial class SourceAnalysis
         foreach (string member in Members)
         {
             if (linesOf(member) is { } split) { _lines[member] = split; }
+        }
+
+        if (project.EffectiveDialects is { } dialects)
+        {
+            foreach ((string source, AssemblyDialect? dialect) in dialects)
+            {
+                string path = FullPath(source);
+                if (!_lines.ContainsKey(path)) { continue; }
+                if (dialect is { } value) { _dialects.TryAdd(path, value); }
+                else { (_mixedDialectSources ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path); }
+            }
         }
 
         List<string> scopes = [];
@@ -707,11 +719,15 @@ internal sealed partial class SourceAnalysis
     }
 
     /// <summary>
-    ///  Gets the dialect the preprocessor used for a source, including include overrides.
+    ///  Gets whether the source was read only in a dialect that allows width assertions.
     /// </summary>
     /// <param name="path">The source's path.</param>
-    /// <returns>The recorded dialect, or null for a source not parsed in this assembly.</returns>
-    internal AssemblyDialect? ParsedDialect(string path) => _dialects.TryGetValue(path, out AssemblyDialect dialect) ? dialect : null;
+    /// <returns>Whether width assertions apply, or null for a source not parsed in this assembly.</returns>
+    internal bool? WidthAssertionsIn(string path)
+    {
+        if (_mixedDialectSources?.Contains(path) == true) { return false; }
+        return _dialects.TryGetValue(path, out AssemblyDialect dialect) ? dialect is AssemblyDialect.Native or AssemblyDialect.Ca65 : null;
+    }
 
     /// <summary>
     ///  Gets whether a source is assembled as MACRO-10.

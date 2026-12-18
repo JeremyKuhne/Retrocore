@@ -311,6 +311,15 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         _sources.Add(source);
+        if (identity.Length != 0)
+        {
+            Dictionary<string, AssemblyDialect?> dialects = _project.EffectiveDialects ??= [with(StringComparer.OrdinalIgnoreCase)];
+            if (!dialects.TryAdd(identity, dialect) && dialects[identity] != dialect)
+            {
+                dialects[identity] = null;
+            }
+        }
+
         if (dialect == AssemblyDialect.Macro10)
         {
             OpenOpaqueLines(source);

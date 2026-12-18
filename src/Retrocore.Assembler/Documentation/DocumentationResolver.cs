@@ -188,9 +188,8 @@ public sealed partial class DocumentationResolver
         return section is null ? result : result with { Section = section };
     }
 
-    private bool IsDirective(DocumentationTopic from, string name, DocumentationComment? comment)
+    private bool IsSourceDirective(DocumentationTopic from, string name, DocumentationComment? comment)
     {
-        if (_isDirective(name)) { return true; }
         DocumentationComment? source = comment ?? from.Comments.FirstOrDefault();
         return source is not null && IsDirectiveAt?.Invoke(source.Path, name) == true;
     }
@@ -210,7 +209,11 @@ public sealed partial class DocumentationResolver
             return new(DocumentationTargetKind.Unresolved, name);
         }
 
-        if (name[0] == '.' && IsDirective(from, name, comment)) { return new(DocumentationTargetKind.Directive, name); }
+        if (name[0] == '.' && (_isDirective(name) || (module is null && IsSourceDirective(from, name, comment))))
+        {
+            return new(DocumentationTargetKind.Directive, name);
+        }
+
         foreach (DocumentationSet set in sets)
         {
             if (set.FindFile(name) is { } file) { return Found(file); }

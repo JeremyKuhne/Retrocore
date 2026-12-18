@@ -111,10 +111,7 @@ internal static class SourceText
     /// <returns>Whether native width assertions are part of the source syntax.</returns>
     internal static bool SupportsWidthAssertions(string path, string[] lines, SourceAnalysis? analysis)
     {
-        if (analysis?.ParsedDialect(path) is { } dialect)
-        {
-            return dialect is AssemblyDialect.Native or AssemblyDialect.Ca65;
-        }
+        if (analysis?.WidthAssertionsIn(path) is bool allowed) { return allowed; }
 
         string? pragma = lines.Length == 0 ? null : AssemblyPreprocessor.PragmaValue(lines[0], "dialect");
         return pragma is null

@@ -120,6 +120,25 @@ public sealed class W65C816AssemblerTests
     }
 
     /// <summary>
+    ///  A literal native width assertion in a Merlin source cannot silently alter surrounding native code.
+    /// </summary>
+    [TestMethod]
+    public void MerlinCannotSilentlyOverrideNativeImmediateWidth()
+    {
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".cpu W65C816\n.a16", "prefix.asm"),
+                new AssemblySource("        .a8", "width.s", AssemblyDialect.Merlin),
+                new AssemblySource("lda #$12", "suffix.asm")
+            ],
+            new("W65C816", 0x8000, 3));
+
+        AssemblyDiagnostic diagnostic = parsed.Diagnostics.Should().ContainSingle().Which;
+        diagnostic.Location?.Path.Should().Be("width.s");
+        diagnostic.Message.Should().Contain("Unsupported Merlin");
+    }
+
+    /// <summary>
     ///  Both layout policies preserve the JSR/RTS and JSL/RTL frames, independently of target placement.
     /// </summary>
     /// <param name="policy">When instruction widths are chosen.</param>

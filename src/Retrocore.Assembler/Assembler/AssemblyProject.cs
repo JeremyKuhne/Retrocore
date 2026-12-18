@@ -32,6 +32,12 @@ public sealed class AssemblyProject
     public IList<AssemblySource> Sources { get; } = [];
 
     /// <summary>
+    ///  Gets or sets the dialects selected when entering sources, including files that emitted nothing.
+    ///  A null value means the path was entered in more than one dialect.
+    /// </summary>
+    internal Dictionary<string, AssemblyDialect?>? EffectiveDialects { get; set; }
+
+    /// <summary>
     ///  Gets the statements in assembly order. Add, remove or edit statements to change the assembler input.
     /// </summary>
     public IList<AssemblyStatement> Statements { get; }

@@ -21,14 +21,52 @@ public sealed partial class LanguageAnalysisTests
     public void NativeWidthDirectiveLinksResolveInDocumentationLint()
     {
         string path = Path.GetFullPath("width-directive-link.asm");
-        const string Text = ".cpu W65C816\n.a8\n;; Uses <.a8> for a one-byte operand.\nExample:\n    lda #$12\n";
+        const string Text = ".cpu W65C816\n.a8\n;; Uses <.a8> for a one-byte operand. Compare <MissingModule:.a8>.\nExample:\n    lda #$12\n";
         SourceAnalysis analysis = SourceAnalysis.Assemble(path, member => member == path ? Text : null);
         analysis.Result.Diagnostics.Should().BeEmpty();
 
         LanguageWorkspace workspace = new(new RecordingLanguageClient());
         workspace.ResolverFor(analysis).Lint()
             .Where(diagnostic => diagnostic.Path == path && diagnostic.Rule == DocumentationRules.Link)
-            .Should().BeEmpty();
+            .Select(diagnostic => diagnostic.Name).Should().Equal("MissingModule:.a8");
+    }
+
+    /// <summary>
+    ///  A macro-only include retains its explicit dialect for documentation even without assembled statements.
+    /// </summary>
+    [TestMethod]
+    public void MacroOnlyIncludeDoesNotResolveNativeWidthDirectives()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-width-dialect-").FullName;
+        try
+        {
+            string path = Path.Join(directory, "root.asm");
+            string include = Path.Join(directory, "macros.inc");
+            File.WriteAllText(path, ".include \"macros.inc\" dialect=macro10\nnop\n");
+            File.WriteAllText(include, "DEFINE .A8 <NOP>\n");
+            SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
+            analysis.Result.Diagnostics.Should().BeEmpty();
+
+            DocumentationComment comment = new()
+            {
+                Name = ".A8", Kind = DocumentationKind.Macro, Path = include, Line = 0, TargetLine = 0
+            };
+
+            DocumentationTopic from = new()
+            {
+                Name = ".A8",
+                Kind = DocumentationKind.Macro,
+                Set = analysis.Documentation,
+                Comments = [comment]
+            };
+
+            LanguageWorkspace workspace = new(new RecordingLanguageClient());
+            workspace.ResolverFor(analysis).Resolve(from, ".a8", comment).Kind.Should().NotBe(DocumentationTargetKind.Directive);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>

@@ -18,8 +18,8 @@ namespace Retrocore.Machines.Ti99;
 ///  </para>
 ///  <para>
 ///   The other symbols, on the fronts of the keys with FCTN or on 1, 6, 8 and / with SHIFT, are not legible in the
-///   documents, so they are left out (<see cref="Type"/> refuses them). While Alpha Lock is down, which locks the
-///   letters into upper case, <see cref="Type"/> refuses lower-case letters too.
+///   documents, so they are left out (<see cref="Type"/> refuses them). A lower-case letter types a capital while
+///   Alpha Lock is down, as the guide says (I-4).
 ///  </para>
 /// </remarks>
 public sealed class Ti99Typing
@@ -66,10 +66,10 @@ public sealed class Ti99Typing
     ///  Queues a character.
     /// </summary>
     /// <param name="code">The character's ASCII code, or 13 for ENTER.</param>
-    /// <returns>Whether the keyboard has a key for it, as Alpha Lock stands now; one it lacks is left out.</returns>
+    /// <returns>Whether the keyboard has a key for it; a character it lacks is left out.</returns>
     public bool Type(int code)
     {
-        if (Chord(code) is not { } chord || (code is >= 'a' and <= 'z' && _keyboard.AlphaLock)) { return false; }
+        if (Chord(code) is not { } chord) { return false; }
         _keys.Enqueue(chord);
         return true;
     }

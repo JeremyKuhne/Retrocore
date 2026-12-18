@@ -52,7 +52,7 @@ public class Ti99TypingTests
         typing.Type('"').Should().BeFalse();
         typing.Pending.Should().Be(2);
 
-        // The key is pressed at the start of the step that runs, so that step's clock counts toward the hold.
+        // The hold is counted from the start of the step that presses the key, so its clock counts toward it.
         typing.Advance(1);
         keyboard.IsDown(Ti99Key.H).Should().BeTrue();
         keyboard.IsDown(Ti99Key.Shift).Should().BeTrue();
@@ -71,10 +71,6 @@ public class Ti99TypingTests
         typing.Clear();
         keyboard.IsDown(Ti99Key.I).Should().BeFalse();
         typing.Pending.Should().Be(0);
-
-        keyboard.AlphaLock = true;
-        typing.Type('a').Should().BeFalse();
-        typing.Type('A').Should().BeTrue();
     }
 
     /// <summary>

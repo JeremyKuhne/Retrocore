@@ -3046,7 +3046,7 @@
                   "off"
                 ],
                 "default": "warn",
-                "description": "For a project target with a memory map: when the program's own code writes memory the map keeps (a reserved area not marked writable, or zero page bytes the map does not give it), report it in the Debug Console once per area (warn), also stop after the instruction (stop), or do not check (off). A target's memoryMap can free an area the program means to use."
+                "description": "For a project target with a memory map: when the program's own code writes memory the map keeps (a reserved area not marked writable), report it in the Debug Console once per area (warn), also stop after the instruction (stop), or do not check (off). A target's memoryMap can free an area the program means to use."
               },
               "sdkRoms": {
                 "type": "string",

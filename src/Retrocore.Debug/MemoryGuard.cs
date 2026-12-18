@@ -8,8 +8,9 @@ using System.Globalization;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Watches a project program's writes for the memory its target's map keeps: the reserved areas a program may not
-///  write, and on a CPU with a zero page, its bytes the map does not give the program.
+///  Watches a project program's writes for the memory its target's map keeps: the reserved areas it does not mark
+///  writable. The zero page is not watched: a program sets the system's parameters there, as the Apple II Monitor's
+///  prompt character and text window, which the maps leave the system's, not the program's own.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -50,19 +51,6 @@ internal sealed class MemoryGuard
         {
             if (area.Writable) { continue; }
             Guard(area, area.Why ?? "an area the map keeps");
-        }
-
-        // The zero page is the map's but for the bytes it gives the program, on a CPU that has one.
-        if (map.ZeroPage.Count != 0)
-        {
-            int from = 0;
-            foreach (MemoryArea free in map.ZeroPage)
-            {
-                if (free.Start > from) { Guard(new MemoryArea(from, free.Start - 1), "the zero page the map keeps"); }
-                from = free.End + 1;
-            }
-
-            if (from <= 0xFF) { Guard(new MemoryArea(from, 0xFF), "the zero page the map keeps"); }
         }
 
         foreach ((int address, ReadOnlyMemory<byte> bytes) in segments)

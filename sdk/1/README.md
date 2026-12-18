@@ -140,20 +140,21 @@ below. A program too large for that, or that grows linked there, stays at `load`
 target's `reserved` areas leave outside the free RAM the program loads in ends with that RAM instead. A target with its
 own linker configuration places its program itself.
 
-**The memory guard.** A `project` launch watches what the program's own code writes (an instruction that starts in
-the bytes the build loaded; the ROM's and the system's routines write their own workspace). A write into a reserved
-area that is not `writable`, or into zero-page bytes the map does not give the program, is reported in the Debug
-Console once per area, until a reset from the debugger, naming the value, the address, the area and the instruction:
+**The memory guard.** A `project` launch watches what the program's own code writes (an instruction that starts in the
+bytes the build loaded; the ROM's and the system's routines write their own workspace). A write into a reserved area
+that is not `writable` is reported in the Debug Console once per area, until a reset from the debugger, naming the
+value, the address, the area and the instruction:
 
 ```text
 The program wrote $C1 to $03F0, in the vectors: ... ($03D0-$03FF), which its memory map keeps, at $6005. Free the area in the target's 'memoryMap' if the program means to use it.
 ```
 
-Writes from 16 bytes below the stack pointer to 8 above it count as the stack's, wherever the stack is (on the 6502,
-only in page 1). A `cpm` program on the Apple II runs on the SoftCard's Z80, which the guard does not watch. The launch
-option `memoryGuard` is `warn` (the default), `stop`, which also stops once the instruction ends, or `off`. A target's
-`memoryMap` that frees an area, or gives its own zero page, lets the program write it; a `reserved` area it adds may say
-`"writable": true`.
+The zero page is not watched, as a program sets the system's parameters there (the Apple II Monitor's prompt character
+and text window, say), which the maps leave the system's. Writes from 16 bytes below the stack pointer to 8 above it
+count as the stack's, wherever the stack is (on the 6502, only in page 1). A `cpm` program on the Apple II runs on the
+SoftCard's Z80, which the guard does not watch. The launch option `memoryGuard` is `warn` (the default), `stop`, which
+also stops once the instruction ends, or `off`. A target's `memoryMap` that frees an area lets the program write it; a
+`reserved` area it adds may say `"writable": true`.
 
 The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them):
 

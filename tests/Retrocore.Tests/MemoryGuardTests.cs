@@ -87,28 +87,24 @@ public sealed class MemoryGuardTests
     }
 
     /// <summary>
-    ///  The zero page is the map's but for the bytes it gives the program.
+    ///  The zero page is not watched: a program sets the system's parameters there, such as the Monitor's prompt.
     /// </summary>
     [TestMethod]
-    public void TheZeroPageIsKeptButForTheProgramsBytes()
+    public void TheZeroPageIsNotWatched()
     {
         MemoryGuard guard = Guard();
-        guard.Check(Program, Stack, 0x06, 0x00).Should().BeNull("$06-$09 are the program's");
-        guard.Check(Program, Stack, 0xFD, 0x00).Should().BeNull("$FA-$FD are the program's");
-        guard.Check(Program, Stack, 0x00, 0x01).Should().StartWith("The program wrote $01 to $0000, in the zero page the map keeps ($0000-$0005)");
-        guard.Check(Program, Stack, 0x0A, 0x01).Should().Contain("($000A-$00F9)");
-        guard.Check(Program, Stack, 0xFE, 0x01).Should().Contain("($00FE-$00FF)");
+        guard.Check(Program, Stack, 0x33, 0xBE).Should().BeNull("a program sets the Monitor's prompt character");
+        guard.Check(Program, Stack, 0x00, 0x01).Should().BeNull("no zero page byte is watched");
     }
 
     /// <summary>
-    ///  A target's <c>memoryMap</c> that frees an area, or gives other zero page bytes, lets the program write them.
+    ///  A target's <c>memoryMap</c> that frees an area lets the program write it.
     /// </summary>
     [TestMethod]
     public void TheTargetsMapChangesWhatIsKept()
     {
-        MemoryGuard guard = Guard("\"memoryMap\": { \"free\": [{ \"start\": \"$0200\", \"end\": \"$02FF\" }], \"zeroPage\": [\"$00-$FF\"] }");
+        MemoryGuard guard = Guard("\"memoryMap\": { \"free\": [{ \"start\": \"$0200\", \"end\": \"$02FF\" }] }");
         guard.Check(Program, Stack, 0x0200, 0x00).Should().BeNull("the target freed the input buffer");
-        guard.Check(Program, Stack, 0x00, 0x00).Should().BeNull("the target took the whole zero page");
         guard.Check(Program, Stack, 0x03F0, 0x00).Should().NotBeNull("the vectors are still kept");
     }
 
@@ -127,8 +123,8 @@ public sealed class MemoryGuardTests
 
     /// <summary>
     ///  A write near the stack pointer is the stack's, wherever the stack is: a CPU whose stack pointer is an address
-    ///  may keep it in an area its map reserves. On the 6502, whose stack is page 1, the window stays out of the zero
-    ///  page.
+    ///  may keep it in an area its map reserves. The window wraps as the stack pointer does, within page 1 on the
+    ///  6502.
     /// </summary>
     [TestMethod]
     public void WritesNearTheStackAreTheStacks()
@@ -143,8 +139,8 @@ public sealed class MemoryGuardTests
         guard.Check(Program, 0x0280, 0x0289, 0x00).Should().NotBeNull("9 above is outside the window");
         guard.Reset();
         guard.Check(Program, 0x0280, 0x0260, 0x00).Should().NotBeNull("the write is not the stack's");
-        MemoryGuard page1 = Guard();
-        page1.Check(Program, 0x05, 0xFE, 0x00).Should().NotBeNull("a 6502 stack at $0105 does not reach the zero page");
+        MemoryGuard rom = Guard("\"memoryMap\": { \"reserved\": [{ \"start\": \"$F000\", \"end\": \"$FFFF\", \"why\": \"a ROM\" }] }");
+        rom.Check(Program, 0x05, 0xF003, 0x00).Should().NotBeNull("a 6502 stack is page 1, so $F003 is not the stack's");
         MemoryGuard wrapping = Guard("\"memoryMap\": { \"reserved\": [{ \"start\": \"$0100\", \"end\": \"$01FF\", \"why\": \"a kept stack\" }] }");
         wrapping.Check(Program, 0x01, 0x01FF, 0x00).Should().BeNull("an interrupt's pushes from $0101 wrap to $01FF");
         wrapping.Check(Program, 0x01, 0x01F1, 0x00).Should().BeNull("16 below, wrapped");

@@ -28,8 +28,8 @@ public sealed class Adam6801StopTests
     ];
 
     /// <summary>
-    ///  A breakpoint on the line each 6801 was paused at, in its firmware's source, stops that 6801 there: a disk
-    ///  drive's stops whichever drive reaches it first, as both run <c>Disk.asm</c>.
+    ///  A breakpoint at the first instruction of each firmware's main loop, by its source line, stops that firmware's
+    ///  6801 there: a disk drive's stops whichever drive reaches it first, as both run <c>Disk.asm</c>.
     /// </summary>
     [TestMethod]
     [Timeout(180000)]
@@ -41,10 +41,9 @@ public sealed class Adam6801StopTests
 
         foreach ((string name, string source) in s_firmware)
         {
-            JsonObject top = TopFrame(client, ids[name]);
-            string path = top["source"]?["path"]?.GetValue<string>() ?? "";
+            string path = TopFrame(client, ids[name])["source"]?["path"]?.GetValue<string>() ?? "";
             path.Should().EndWith(source, name);
-            int line = top.Int("line") ?? 0;
+            int line = MainLoop(path);
             client.Request("setBreakpoints", new()
             {
                 ["source"] = new JsonObject { ["path"] = path },
@@ -70,73 +69,88 @@ public sealed class Adam6801StopTests
     }
 
     /// <summary>
-    ///  The machine runs the same with stops on a 6801 as without: run to the same hit of a Z80 address, with and
-    ///  without the keyboard and the master stopping in their main loops on the way, every register of the Z80 and of
-    ///  each 6801 is the same.
+    ///  The machine runs the same with stops on a 6801 as without: run from reset until SmartWriter first draws a
+    ///  SMART key's label, with and without the master and the keyboard stopping at the first instruction of their main loops on the
+    ///  way, every register of the Z80 and of each 6801 is the same.
     /// </summary>
     [TestMethod]
     [Timeout(300000)]
     public void StopsOnA6801LeaveTheMachineAsItWas()
     {
-        // Where the Z80 spends its time once the machine has started: an address it reaches over and over.
-        string address;
+        // Where the master's and the keyboard's firmware sources are.
+        string master;
+        string keyboard;
         using (DapTestClient probe = Launch())
         {
-            RunAWhile(probe, 500);
-            address = TopFrame(probe, 1).String("instructionPointerReference") ?? "";
-            address.Should().StartWith("0x");
+            Dictionary<string, int> ids = Threads(probe);
+            RunAWhile(probe, 0);
+            master = TopFrame(probe, ids["ADAMnet master 6801"])["source"]?["path"]?.GetValue<string>() ?? "";
+            keyboard = TopFrame(probe, ids["Keyboard 6801"])["source"]?["path"]?.GetValue<string>() ?? "";
+            master.Should().EndWith("Master.asm");
+            keyboard.Should().EndWith("Keyboard.asm");
         }
 
-        string plain = RunTo(address, stopOn6801s: false, out int plainStops);
-        string stopped = RunTo(address, stopOn6801s: true, out int sixStops);
+        string plain = RunTo([], out int plainStops);
+        string stopped = RunTo([master, keyboard], out int sixStops);
         plainStops.Should().Be(0);
         sixStops.Should().BeGreaterThan(2, "the 6801s stopped on the way");
         stopped.Should().Be(plain);
     }
 
-    // Runs a new session to the 40th hit of a Z80 address, stopping on the way, when asked, every 50th time the
-    // keyboard and the master go round their main loops. Returns every thread's registers there, and counts the 6801
-    // stops.
-    private static string RunTo(string address, bool stopOn6801s, out int stops)
+    // Runs a new session from reset until SmartWriter first draws a SMART key's label, well into the boot, stopping on
+    // the way every 5th time each given firmware source's 6801 starts its main loop. Returns every processor's
+    // registers there, and counts the 6801 stops.
+    private static string RunTo(string[] sources, out int stops)
     {
         using DapTestClient client = Launch();
         Dictionary<string, int> ids = Threads(client);
-        if (stopOn6801s)
+        foreach (string path in sources)
         {
-            // Find the firmware sources' paths, from where the 6801s are once running.
-            RunAWhile(client, 0);
-            foreach (string name in (ReadOnlySpan<string>)["ADAMnet master 6801", "Keyboard 6801"])
+            int loop = MainLoop(path);
+            client.Request("setBreakpoints", new()
             {
-                JsonObject top = TopFrame(client, ids[name]);
-                client.Request("setBreakpoints", new()
-                {
-                    ["source"] = new JsonObject { ["path"] = top["source"]?["path"]?.GetValue<string>() ?? "" },
-                    ["breakpoints"] = new JsonArray(new JsonObject
-                    {
-                        ["line"] = top.Int("line") ?? 0,
-                        ["hitCondition"] = "%50"
-                    })
-                });
-            }
+                ["source"] = new JsonObject { ["path"] = path },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = loop, ["hitCondition"] = "%5" })
+            });
         }
 
         client.Request("setFunctionBreakpoints", new()
         {
-            ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = address, ["hitCondition"] = "40" })
+            ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = "DRAW_SMART_KEY_LABEL" })
         });
 
         stops = 0;
+        int[] sixes = [ids["ADAMnet master 6801"], ids["Keyboard 6801"]];
         while (true)
         {
             client.Request("continue", new() { ["threadId"] = 1 });
             JsonObject stop = client.Event("stopped", TimeSpan.FromSeconds(60));
-            if ((stop.Int("threadId") ?? 0) == 1) { break; }
+            int thread = stop.Int("threadId") ?? 0;
+            if (thread == 1)
+            {
+                (stop.String("reason") ?? "").Should().Be("function breakpoint");
+                break;
+            }
+
+            (stop.String("reason") ?? "").Should().Be("breakpoint");
+            thread.Should().BeOneOf(sixes);
             stops++;
         }
 
+        // The Z80's thread and the 6801s'.
         return string.Join(
             "\n",
-            ids.OrderBy(pair => pair.Value).Select(pair => $"{pair.Key}: {Registers(client, pair.Value)}"));
+            ids.Where(pair => pair.Value == 1 || pair.Value >= 4)
+                .OrderBy(pair => pair.Value)
+                .Select(pair => $"{pair.Key}: {Registers(client, pair.Value)}"));
+    }
+
+    // The line of a firmware source's main loop's first instruction, the one after its MAIN_LOOP label.
+    private static int MainLoop(string path)
+    {
+        int line = Array.FindIndex(File.ReadAllLines(path), text => text.StartsWith("MAIN_LOOP:", StringComparison.Ordinal)) + 2;
+        line.Should().BeGreaterThan(1, path);
+        return line;
     }
 
     // A session on the Adam built from the SDK's sources, stopped at its first instruction.

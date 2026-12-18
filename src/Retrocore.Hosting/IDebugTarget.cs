@@ -73,16 +73,9 @@ internal interface IDebugTarget
     string? MachineModel { get; }
 
     /// <summary>
-    ///  Gets the processor this target debugs, the same one for the target's lifetime: the machine's CPU, or, for
-    ///  another processor's view, such as the SoftCard's Z80, that processor.
+    ///  Gets the machine's own CPU, the same one for the target's lifetime; <see cref="Processors"/> lists it first.
     /// </summary>
     IDebugProcessor Processor { get; }
-
-    /// <summary>
-    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
-    ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
-    /// </summary>
-    IDebugTarget Machine { get; }
 
     /// <summary>
     ///  Gets the processor in <see cref="Processors"/> that has the bus now, so its instructions are the ones running:

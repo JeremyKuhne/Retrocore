@@ -69,7 +69,7 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new AltoMachine Machine => _machine;
+    internal AltoMachine Machine => _machine;
 
     /// <inheritdoc/>
     public override string ThreadName => "Alto emulator";

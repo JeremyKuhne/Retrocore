@@ -57,7 +57,7 @@ internal sealed partial class PetDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new PetMachine Machine => _machine;
+    internal PetMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while a Datasette's motor runs with a key down.

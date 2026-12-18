@@ -50,7 +50,7 @@ internal sealed partial class CocoDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new CocoMachine Machine => _machine;
+    internal CocoMachine Machine => _machine;
 
     /// <summary>
     ///  Gets the cassette recorder, which a colorbasic target's tape goes in.

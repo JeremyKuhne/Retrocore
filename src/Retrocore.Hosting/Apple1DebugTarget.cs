@@ -56,7 +56,7 @@ internal sealed partial class Apple1DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Apple1Machine Machine => _machine;
+    internal Apple1Machine Machine => _machine;
 
     /// <summary>
     ///  Launches an Apple-1 from a launch request's arguments.

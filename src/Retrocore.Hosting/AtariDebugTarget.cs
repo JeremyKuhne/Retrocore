@@ -86,7 +86,7 @@ internal sealed partial class AtariDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new AtariMachine Machine => _machine;
+    internal AtariMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette motor runs.

@@ -90,7 +90,7 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new C64Machine Machine => _machine;
+    internal C64Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets the kernal's revision, 1-3, for the Machine view.

@@ -74,7 +74,7 @@ internal sealed partial class Trs80DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Trs80Machine Machine => _machine;
+    internal Trs80Machine Machine => _machine;
 
     /// <summary>
     ///  Gets the cassette recorder, which a level2 target's tape goes in.

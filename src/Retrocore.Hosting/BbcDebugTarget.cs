@@ -64,7 +64,7 @@ internal sealed partial class BbcDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new BbcMachine Machine => _machine;
+    internal BbcMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the cassette plays or records.

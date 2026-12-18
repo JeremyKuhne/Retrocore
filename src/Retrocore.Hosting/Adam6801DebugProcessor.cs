@@ -4,9 +4,6 @@
 
 using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
-using Retrocore.Machines;
-using Retrocore.Machines.Devices;
-using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
@@ -26,7 +23,7 @@ namespace Retrocore.Hosting;
 ///   writes only the internal RAM.
 ///  </para>
 /// </remarks>
-internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, IBesideProcessor
+internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMemory, IBesideProcessor
 {
     private static readonly DebugRegisters s_registers = new(M6800Isa.Description);
 
@@ -53,7 +50,7 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     /// <param name="area">The area that names its memory, which its firmware's module names.</param>
     /// <param name="bank">The prefix that names its memory in memory references, such as <c>keyboard</c>.</param>
     /// <param name="threadName">The name its thread shows.</param>
-    internal Adam6801DebugTarget(AdamDebugTarget host, IM6801View chip, Adam6801Area area, string bank, string threadName)
+    internal Adam6801DebugProcessor(AdamDebugTarget host, IM6801View chip, Adam6801Area area, string bank, string threadName)
     {
         _host = host;
         _chip = chip;
@@ -216,83 +213,13 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     public override bool InInstruction => !_chip.IsInstructionBoundary;
 
     /// <inheritdoc/>
-    public override ulong CycleCount => _host.CycleCount;
-
-    /// <inheritdoc/>
-    public override IMachineClock Clock => _host.Clock;
-
-    /// <inheritdoc/>
-    public override IMemoryInspection MemoryInspection => _host.MemoryInspection;
-
-    /// <inheritdoc/>
-    public override int ClockHertz => _host.ClockHertz;
-
-    /// <inheritdoc/>
-    public override ulong MachineTicks => _host.MachineTicks;
-
-    /// <inheritdoc/>
-    public override double MachineHertz => _host.MachineHertz;
-
-    /// <inheritdoc/>
-    public override int CyclesWithin(ulong ticks, int maximum) => _host.CyclesWithin(ticks, maximum);
-
-    /// <inheritdoc/>
-    public override bool Accelerated => _host.Accelerated;
-
-    /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   None: a 6801's code is in its ROM.
-    ///  </para>
-    /// </remarks>
-    public override IProgramLoader? Loader => null;
-
-    /// <inheritdoc/>
-    public override int DefaultLoadAddress => 0x0080;
-
-    /// <inheritdoc/>
-    public override Enum ProgramArea => Area;
-
-    /// <inheritdoc/>
-    public override string ContractModel => "Adam";
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "X"];
 
     /// <inheritdoc/>
     public override (string Name, ushort Start, int Length) MemoryScope => ("internal RAM", 0x0080, 0x80);
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<DebugRegion> Regions { get; } =
-    [
-        new("Registers", 0x0000, 0x20, "io"),
-        new("Internal RAM", 0x0080, 0x80, "ram")
-    ];
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<DebugMemoryBank> Banks => _host.Banks;
-
-    /// <inheritdoc/>
-    public override IDebugTarget Machine => _host;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<string> Screens => _host.MainDisplay.Monitors;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDisplay> Displays => _host.Displays;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IAudioOutput> Audio => _host.Audio;
-
-    /// <inheritdoc/>
-    public override string Screen
-    {
-        get => _host.MainDisplay.Monitor;
-        set => _host.MainDisplay.Monitor = value;
-    }
 
     /// <inheritdoc/>
     public override byte Peek(uint address) => _chip.Peek((ushort)address);
@@ -335,105 +262,22 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     /// <inheritdoc/>
     public override bool CanPoke(uint address) => InRam((ushort)address);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The register block at <c>$00-$1F</c> is I/O (in some modes a few of its addresses reach the external bus
+    ///   instead) and the internal RAM is RAM; the view doesn't tell the firmware ROM from what the external bus
+    ///   answers, so the rest is <c>none</c>.
+    ///  </para>
+    /// </remarks>
+    public override string KindAt(uint address) =>
+        InRam((ushort)address) ? "ram" : address < 0x20 ? "io" : "none";
+
     // Whether the internal RAM answers at an address now: writing back the byte it holds changes nothing.
     private bool InRam(ushort address) => _chip.PokeRam(address, _chip.Peek(address));
 
     private byte? PeekByte(ushort address) => _chip.Peek(address);
 
     /// <inheritdoc/>
-    public override void Load(int address, ReadOnlySpan<byte> bytes) =>
-        throw new NotSupportedException("A program can't be loaded into one of the Adam's 6801s.");
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The Adam adds the firmware's modules, the 6801s' among them.
-    ///  </para>
-    /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();
-
-    /// <inheritdoc/>
-    public override JsonObject MachineState() => _host.MachineState();
-
-    /// <inheritdoc/>
-    public override JsonObject ScreenState() => _host.MainDisplay.State();
-
-    /// <inheritdoc/>
-    public override JsonObject DeviceState() => _host.Devices.State();
-
-    /// <inheritdoc/>
-    public override JsonNode? SoundState => _host.SoundState;
-
-    /// <inheritdoc/>
-    public override DebugTextSurface? ReadTextSurface(string surface) => _host.MainDisplay.ReadTextSurface(surface);
-
-    /// <inheritdoc/>
-    public override JsonObject? VideoState() => _host.MainDisplay.Video();
-
-    /// <inheritdoc/>
-    public override ReadOnlySpan<byte> RenderVideo() => _host.MainDisplay.Render();
-
-    /// <inheritdoc/>
-    public override (int Width, int Height) VideoSize => _host.MainDisplay.Size;
-
-    /// <inheritdoc/>
-    public override JsonObject? TakeAudio() => _host.MainAudio.Take();
-
-    /// <inheritdoc/>
-    public override bool TakeAudio(out PcmBlock block) => _host.MainAudio.Take(out block);
-
-    /// <inheritdoc/>
-    public override bool Key(int code) => _host.Input.Key(code);
-
-    /// <inheritdoc/>
-    public override int MaximumKey => _host.Input.MaximumKey;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDebugProcessor> Processors => _host.Processors;
-
-    /// <inheritdoc/>
-    public override IDebugProcessor ActiveProcessor => _host.ActiveProcessor;
-
-    /// <inheritdoc/>
     public override IAddressSpace Memory => Bank;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IAddressSpace> AddressSpaces => _host.AddressSpaces;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<ILanguageRuntime> Runtimes => [];
-
-    /// <inheritdoc/>
-    public override IInputService Input => _host.Input;
-
-    /// <inheritdoc/>
-    public override IDeviceService Devices => _host.Devices;
-
-    /// <inheritdoc/>
-    public override void Reset() => _host.Reset();
-
-    /// <inheritdoc/>
-    public override bool TakeResetStop() => _host.TakeResetStop();
-
-    /// <inheritdoc/>
-    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Devices.Requests;
-
-    /// <inheritdoc/>
-    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => _host.StatusEvents();
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> InstalledDevices => _host.Devices.Installed;
-
-    /// <inheritdoc/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        _host.Devices.DeviceAction(device, action, args);
-
-    /// <inheritdoc/>
-    public override void HardwareAction(string id, string action, JsonObject args) =>
-        _host.Devices.HardwareAction(id, action, args);
 }

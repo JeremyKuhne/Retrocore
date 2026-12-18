@@ -32,18 +32,25 @@ public sealed partial class LanguageAnalysisTests
     }
 
     /// <summary>
-    ///  A macro-only include retains its explicit dialect for documentation even without assembled statements.
+    ///  Width links use all selected include dialects, even for an include that emitted no statements.
     /// </summary>
+    /// <param name="shared">Whether both selected dialects support width assertions.</param>
     [TestMethod]
-    public void MacroOnlyIncludeDoesNotResolveNativeWidthDirectives()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void WidthLinksRespectTheSelectedIncludeDialects(bool shared)
     {
         string directory = Directory.CreateTempSubdirectory("retrocore-width-dialect-").FullName;
         try
         {
             string path = Path.Join(directory, "root.asm");
             string include = Path.Join(directory, "macros.inc");
-            File.WriteAllText(path, ".include \"macros.inc\" dialect=macro10\nnop\n");
-            File.WriteAllText(include, "DEFINE .A8 <NOP>\n");
+            string root = shared
+                ? ".cpu W65C816\n.include \"macros.inc\" dialect=native\n.include \"macros.inc\" dialect=ca65\nnop\n"
+                : ".include \"macros.inc\" dialect=macro10\nnop\n";
+
+            File.WriteAllText(path, root);
+            File.WriteAllText(include, shared ? ".a8\n" : "DEFINE .A8 <NOP>\n");
             SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
             analysis.Result.Diagnostics.Should().BeEmpty();
 
@@ -61,7 +68,8 @@ public sealed partial class LanguageAnalysisTests
             };
 
             LanguageWorkspace workspace = new(new RecordingLanguageClient());
-            workspace.ResolverFor(analysis).Resolve(from, ".a8", comment).Kind.Should().NotBe(DocumentationTargetKind.Directive);
+            bool resolvesDirective = workspace.ResolverFor(analysis).Resolve(from, ".a8", comment).Kind == DocumentationTargetKind.Directive;
+            resolvesDirective.Should().Be(shared);
         }
         finally
         {

@@ -139,6 +139,20 @@ public sealed class W65C816AssemblerTests
     }
 
     /// <summary>
+    ///  A Merlin macro still owns its name when it is also a native width directive.
+    /// </summary>
+    [TestMethod]
+    public void MerlinCanInvokeAMacroNamedLikeANativeWidthDirective()
+    {
+        AssemblyResult result = s_assembler.Assemble(
+            new AssemblySource(".A8 MAC\n        DFB $EA\n        EOM\n        .A8", "width.s", AssemblyDialect.Merlin),
+            new("Mos6502", 0x8000, 1));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files.Single().Value.ToArray().Should().Equal(0xEA);
+    }
+
+    /// <summary>
     ///  Both layout policies preserve the JSR/RTS and JSL/RTL frames, independently of target placement.
     /// </summary>
     /// <param name="policy">When instruction widths are chosen.</param>

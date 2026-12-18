@@ -313,10 +313,11 @@ internal sealed partial class AssemblyPreprocessor
         _sources.Add(source);
         if (identity.Length != 0)
         {
-            Dictionary<string, AssemblyDialect?> dialects = _project.EffectiveDialects ??= [with(StringComparer.OrdinalIgnoreCase)];
-            if (!dialects.TryAdd(identity, dialect) && dialects[identity] != dialect)
+            bool widthAssertions = dialect is AssemblyDialect.Native or AssemblyDialect.Ca65;
+            var dialects = _project.EffectiveDialects ??= [with(StringComparer.OrdinalIgnoreCase)];
+            if (!dialects.TryAdd(identity, (dialect, widthAssertions)) && !widthAssertions)
             {
-                dialects[identity] = null;
+                dialects[identity] = (dialects[identity].First, false);
             }
         }
 

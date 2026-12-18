@@ -49,11 +49,6 @@ internal sealed partial class AssemblyPreprocessor
         bool active = _conditions.Count == 0 || _conditions[^1].Active;
         if (!active && operation is not ("DO" or "IF" or "ELSE" or "FIN")) { return ""; }
         if (label.Length == 0 && operation.Length == 0) { return ""; }
-        if (operation is ".A8" or ".A16" or ".I8" or ".I16")
-        {
-            throw new AssemblyError(0, $"Unsupported Merlin operation '{operation}'; use MX for immediate widths.");
-        }
-
         string Name(string value) => state.Names.Resolve(value, frame?.Locals);
         string Expression(string value) => MerlinExpression.Translate(value, state.Names, frame?.Locals);
         string Label()
@@ -217,6 +212,11 @@ internal sealed partial class AssemblyPreprocessor
         if (_macros.ContainsKey(safeMacro))
         {
             return $"{Label()}{safeMacro} {operand.Replace(';', MerlinArgumentSeparator)}";
+        }
+
+        if (operation is ".A8" or ".A16" or ".I8" or ".I16")
+        {
+            throw new AssemblyError(0, $"Unsupported Merlin operation '{operation}'.");
         }
 
         string prefix = Label();

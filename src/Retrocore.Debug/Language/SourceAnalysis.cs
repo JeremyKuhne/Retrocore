@@ -27,7 +27,7 @@ internal sealed partial class SourceAnalysis
     private readonly Dictionary<string, Dictionary<AssemblyLocation, List<(int Line, InstructionSet Cpu)>>> _includeCpus =
         [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, AssemblyDialect> _dialects = [with(StringComparer.OrdinalIgnoreCase)];
-    private readonly HashSet<string>? _mixedDialectSources;
+    private readonly HashSet<string>? _sourcesWithoutWidthAssertions;
     private readonly Dictionary<string, string[]> _lines = [with(StringComparer.OrdinalIgnoreCase)];
 
     // Full paths by the path as the assembly gave it, filled while the constructor runs.
@@ -145,12 +145,15 @@ internal sealed partial class SourceAnalysis
 
         if (project.EffectiveDialects is { } dialects)
         {
-            foreach ((string source, AssemblyDialect? dialect) in dialects)
+            foreach ((string source, (AssemblyDialect dialect, bool widthAssertions)) in dialects)
             {
                 string path = FullPath(source);
                 if (!_lines.ContainsKey(path)) { continue; }
-                if (dialect is { } value) { _dialects.TryAdd(path, value); }
-                else { (_mixedDialectSources ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path); }
+                _dialects.TryAdd(path, dialect);
+                if (!widthAssertions)
+                {
+                    (_sourcesWithoutWidthAssertions ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path);
+                }
             }
         }
 
@@ -725,7 +728,7 @@ internal sealed partial class SourceAnalysis
     /// <returns>Whether width assertions apply, or null for a source not parsed in this assembly.</returns>
     internal bool? WidthAssertionsIn(string path)
     {
-        if (_mixedDialectSources?.Contains(path) == true) { return false; }
+        if (_sourcesWithoutWidthAssertions?.Contains(path) == true) { return false; }
         return _dialects.TryGetValue(path, out AssemblyDialect dialect) ? dialect is AssemblyDialect.Native or AssemblyDialect.Ca65 : null;
     }
 

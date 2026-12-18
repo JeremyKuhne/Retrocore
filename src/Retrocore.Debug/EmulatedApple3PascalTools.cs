@@ -22,6 +22,10 @@ internal static partial class EmulatedApple3PascalTools
     private const int TextType = 0x03;
     private const int CodeType = 0x02;
 
+    // The ProFile's volume for a compile from files: room for a Compiler's sources and code, and well within the
+    // 9,728 blocks .PROFILE uses.
+    private const int ProFileBlocks = 4096;
+
     /// <summary>
     ///  Gets whether a disk image holds a SOS volume, such as Apple III Pascal's, rather than a Pascal one.
     /// </summary>
@@ -87,11 +91,106 @@ internal static partial class EmulatedApple3PascalTools
             prefix: files is { Count: > 0 },
             skipToolReads: skipToolReads);
 
+        string screen = RunCompiler(system, large ? "/OUT/HOST" : "/WORK/HOST", listing, seconds: large ? 7_200 : 1_800, out bool finished);
+        if (!finished) { return (null, screen, null, system.SkippedToolSectors); }
+
+        SosVolume volume = system.EjectWork();
+        string? listed = listing is not null && Has(volume, listing) ? PascalTextFile.Read(volume.ReadFile(listing)) : null;
+        SosVolume codes = large ? system.EjectOutput() : volume;
+        byte[]? compiled = Has(codes, "HOST.CODE") ? codes.ReadFile("HOST.CODE") : null;
+        if (compiled is not null) { EmulatedPascalCompiler.RestoreAlignment(compiled, source); }
+        return (compiled, screen, listed, system.SkippedToolSectors);
+    }
+
+    /// <summary>
+    ///  Compiles a source made of a main file and the files it includes with Apple III Pascal's Compiler, all of them
+    ///  on a ProFile.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ProFile, in slot 4, holds /WORK: the main file, as <c>SOURCE.TEXT</c>, the files it includes and the code
+    ///   files it uses; the code file goes there too. The main file's <c>(*$I NAME.TEXT*)</c> and
+    ///   <c>{$I NAME.TEXT}</c> directives name the included files without a volume, and each is given /WORK's, which
+    ///   1.0 needs: its Filer, on its damaged first disk, cannot set the prefix. The Compiler includes no file from an
+    ///   included one, so only the main file's directives are read.
+    ///  </para>
+    /// </remarks>
+    /// <param name="main">The main file's text.</param>
+    /// <param name="included">The included files' texts, by name, such as <c>PASCALCO.TEXT</c>.</param>
+    /// <param name="systemDisk">/PASCAL1's image.</param>
+    /// <param name="toolsDisk">/PASCAL2's image, with <c>SYSTEM.COMPILER</c>.</param>
+    /// <param name="roms">The SDK's sources, or null for the copy beside the host.</param>
+    /// <param name="files">Code files to put on /WORK beside the source, by name, such as the units it USES.</param>
+    /// <returns>The code file, or null on an error; and the final screen.</returns>
+    /// <exception cref="IOException">A directive names a file not given, or the files do not fit on /WORK.</exception>
+    /// <exception cref="TimeoutException">The system never booted, or the Compiler never finished.</exception>
+    internal static (byte[]? Code, string Screen) CompileFiles(
+        string main,
+        IReadOnlyDictionary<string, string> included,
+        string systemDisk,
+        string toolsDisk,
+        string? roms = null,
+        IReadOnlyDictionary<string, byte[]>? files = null)
+    {
+        Dictionary<string, string> texts = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string name, string text) in included) { texts[EmulatedPascalCompiler.Normalized(name)] = text; }
+
+        string source = EmulatedPascalCompiler.IncludeDirective().Replace(main, match =>
+        {
+            if (match.Groups["name"].Value.StartsWith('/')) { return match.Value; }
+
+            string name = EmulatedPascalCompiler.Normalized(match.Groups["name"].Value);
+            return !texts.ContainsKey(name)
+                ? throw new IOException($"The main file includes {match.Groups["name"].Value}, which is not given.")
+                : match.Value.StartsWith('{') ? $"{{$I /WORK/{name}}}" : $"(*$I /WORK/{name}*)";
+        });
+
+        SosVolumeBuilder work = new("WORK", ProFileBlocks);
+        try
+        {
+            work.Add("SOURCE.TEXT", TextType, auxType: 0, PascalTextFile.Write(source));
+            foreach ((string name, string text) in texts)
+            {
+                work.Add(name, TextType, auxType: 0, PascalTextFile.Write(text));
+            }
+
+            foreach ((string name, byte[] data) in files ?? new Dictionary<string, byte[]>())
+            {
+                work.Add(name, CodeType, auxType: 0, data);
+            }
+        }
+        catch (InvalidOperationException full)
+        {
+            throw new IOException($"The files do not fit on /WORK's {ProFileBlocks} blocks.", full);
+        }
+
+        // .D3 holds an empty volume: the work is on the ProFile.
+        EmulatedApple3PascalSystem system = new(
+            File.ReadAllBytes(systemDisk),
+            File.ReadAllBytes(toolsDisk),
+            new SosVolumeBuilder("SPARE").Build(proDosOrder: false),
+            roms,
+            prefix: files is { Count: > 0 },
+            proFile: work.Build(proDosOrder: true));
+
+        string screen = RunCompiler(system, "/WORK/HOST", listing: null, seconds: 7_200, out bool finished);
+        if (!finished) { return (null, screen); }
+
+        SosVolume volume = system.ReadProFile();
+        byte[]? code = Has(volume, "HOST.CODE") ? volume.ReadFile("HOST.CODE") : null;
+        if (code is not null) { EmulatedPascalCompiler.RestoreAlignment(code, main + string.Concat(included.Values)); }
+        return (code, screen);
+    }
+
+    // Runs the Compiler on /WORK/SOURCE.TEXT, to a code file, and waits for it to finish and the command line to come
+    // back; finished is false when it stopped at an error. Returns the screen as the Compiler left it.
+    private static string RunCompiler(EmulatedApple3PascalSystem system, string codeFile, string? listing, int seconds, out bool finished)
+    {
         system.Type("C");
         Expect(system, "Compile what text?", "The Compiler never asked for its text");
         system.Type("/WORK/SOURCE\n");
         Expect(system, "To what codefile?", "The Compiler never asked for a code file");
-        system.Type(large ? "/OUT/HOST\n" : "/WORK/HOST\n");
+        system.Type($"{codeFile}\n");
 
         // 1.0's Compiler asks for no listing, and starts on the source's first line; 1.2's shows its name before it asks.
         if (system.WaitFor(["Listing file", "<   0>"], seconds: 60) == "Listing file")
@@ -100,20 +199,16 @@ internal static partial class EmulatedApple3PascalTools
         }
 
         // It ends with the space it had left, or stops at an error with a prompt to go on, stop or edit.
-        string ended = system.WaitFor(["Smallest available space", "<esc>", "continue"], seconds: large ? 7_200 : 1_800)
+        string ended = system.WaitFor(["Smallest available space", "<esc>", "continue"], seconds)
             ?? throw new TimeoutException($"The Compiler never finished:\n{system.Screen}");
 
         string screen = system.Screen;
-        if (ended != "Smallest available space") { return (null, screen, null, system.SkippedToolSectors); }
+        finished = ended == "Smallest available space";
+        if (!finished) { return screen; }
 
         Expect(system, EmulatedApple3PascalSystem.CommandLine, "The system never came back from the Compiler");
         system.Run(tenths: 20);
-        SosVolume volume = system.EjectWork();
-        string? listed = listing is not null && Has(volume, listing) ? PascalTextFile.Read(volume.ReadFile(listing)) : null;
-        SosVolume codes = large ? system.EjectOutput() : volume;
-        byte[]? compiled = Has(codes, "HOST.CODE") ? codes.ReadFile("HOST.CODE") : null;
-        if (compiled is not null) { EmulatedPascalCompiler.RestoreAlignment(compiled, source); }
-        return (compiled, screen, listed, system.SkippedToolSectors);
+        return screen;
     }
 
     /// <summary>

@@ -7,21 +7,23 @@ using System.Text;
 namespace Retrocore.Media;
 
 /// <summary>
-///  Builds a 140K SOS volume from files, as Apple's disks lay one out: the boot loader in blocks 0 and 1, the volume
-///  directory in blocks 2-5, the free-block bitmap in block 6, and the files after it, each in order.
+///  Builds a SOS volume from files, as Apple's disks lay one out: the boot loader in blocks 0 and 1, the volume
+///  directory in blocks 2-5, the free-block bitmap from block 6, and the files after it, each in order. A volume is a
+///  140K floppy's 280 blocks, or as many as a hard disk's, such as a ProFile's.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A file of one block or less is a seedling, its one data block; a larger one a sapling, an index block naming up
 ///   to 256 data blocks by their low bytes in its first half and high bytes in its second; a larger one still a tree,
 ///   a master index block naming such index blocks in the same way. The bitmap marks a free block with a 1, from the
-///   high bit of its first byte. The directory has room for 51 files.
+///   high bit of its first byte, one block for each 4,096 blocks of the volume. The directory has room for 51 files.
 ///  </para>
 /// </remarks>
 public sealed class SosVolumeBuilder
 {
     private const int BlockSize = DiskBlocks.BlockSize;
-    private const int TotalBlocks = DiskBlocks.DiskSize / BlockSize;
+    private const int FloppyBlocks = DiskBlocks.DiskSize / BlockSize;
+    private const int BitsPerBlock = BlockSize * 8;
     private const int Directory = 2;
     private const int DirectoryBlocks = 4;
     private const int Bitmap = Directory + DirectoryBlocks;
@@ -30,6 +32,7 @@ public sealed class SosVolumeBuilder
     private const int IndexEntries = 256;
 
     private readonly string _name;
+    private readonly int _totalBlocks;
     private readonly byte[] _boot = new byte[2 * BlockSize];
     private readonly List<(string Name, int FileType, int AuxType, byte[] Data)> _files = [];
 
@@ -40,7 +43,37 @@ public sealed class SosVolumeBuilder
     ///  Its name, without the slash: 1-15 letters, digits and periods, starting with a letter.
     /// </param>
     /// <exception cref="ArgumentException">The name is not a SOS name.</exception>
-    public SosVolumeBuilder(string name) => _name = Name(name);
+    public SosVolumeBuilder(string name)
+        : this(name, FloppyBlocks)
+    {
+    }
+
+    /// <summary>
+    ///  Starts a volume of a given size, such as a hard disk's.
+    /// </summary>
+    /// <param name="name">
+    ///  Its name, without the slash: 1-15 letters, digits and periods, starting with a letter.
+    /// </param>
+    /// <param name="blocks">Its blocks: room for its directory and bitmap, up to 65,535.</param>
+    /// <exception cref="ArgumentException">The name is not a SOS name.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  The volume is too small for its directory and bitmap, or too big.
+    /// </exception>
+    public SosVolumeBuilder(string name, int blocks)
+    {
+        _name = Name(name);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(blocks, 0xFFFF);
+        _totalBlocks = blocks;
+        ArgumentOutOfRangeException.ThrowIfLessThan(blocks, Bitmap + BitmapBlocks);
+    }
+
+    /// <summary>
+    ///  Gets the volume's blocks.
+    /// </summary>
+    public int TotalBlocks => _totalBlocks;
+
+    // The bitmap's blocks: a bit for each of the volume's blocks.
+    private int BitmapBlocks => (_totalBlocks + BitsPerBlock - 1) / BitsPerBlock;
 
     /// <summary>
     ///  Gets the files added so far.
@@ -50,7 +83,7 @@ public sealed class SosVolumeBuilder
     /// <summary>
     ///  Gets the blocks the volume uses so far, with its boot blocks, directory and bitmap.
     /// </summary>
-    public int BlocksUsed => Bitmap + 1 + _files.Sum(file => Blocks(file.Data.Length));
+    public int BlocksUsed => Bitmap + BitmapBlocks + _files.Sum(file => Blocks(file.Data.Length));
 
     /// <summary>
     ///  Copies the boot loader, blocks 0 and 1, from another volume, so the disk boots SOS.
@@ -134,13 +167,20 @@ public sealed class SosVolumeBuilder
     ///  Builds the volume's disk image.
     /// </summary>
     /// <param name="proDosOrder">
-    ///  Whether to write its sectors in ProDOS order (<c>.po</c>) rather than DOS order (<c>.dsk</c>).
+    ///  Whether to write its sectors in ProDOS order (<c>.po</c>) rather than DOS order (<c>.dsk</c>); a volume
+    ///  other than a floppy's is its blocks in order, as a ProFile's image (<c>.po</c> or <c>.hdv</c>) is.
     /// </param>
-    /// <returns>The 143,360-byte image.</returns>
+    /// <returns>The image: 143,360 bytes for a floppy, or 512 for each block.</returns>
+    /// <exception cref="ArgumentException">A volume other than a floppy's is asked for in DOS order.</exception>
     public byte[] Build(bool proDosOrder)
     {
-        byte[][] blocks = new byte[TotalBlocks][];
-        for (int block = 0; block < TotalBlocks; block++) { blocks[block] = new byte[BlockSize]; }
+        if (!proDosOrder && _totalBlocks != FloppyBlocks)
+        {
+            throw new ArgumentException("Only a 140K floppy's volume has a DOS order.", nameof(proDosOrder));
+        }
+
+        byte[][] blocks = new byte[_totalBlocks][];
+        for (int block = 0; block < _totalBlocks; block++) { blocks[block] = new byte[BlockSize]; }
 
         _boot.AsSpan(0, BlockSize).CopyTo(blocks[0]);
         _boot.AsSpan(BlockSize).CopyTo(blocks[1]);
@@ -159,9 +199,9 @@ public sealed class SosVolumeBuilder
         header[4 + 0x20] = EntriesPerBlock;
         Word(header, 4 + 0x21, _files.Count);
         Word(header, 4 + 0x23, Bitmap);
-        Word(header, 4 + 0x25, TotalBlocks);
+        Word(header, 4 + 0x25, _totalBlocks);
 
-        int next = Bitmap + 1;
+        int next = Bitmap + BitmapBlocks;
         for (int index = 0; index < _files.Count; index++)
         {
             (string name, int fileType, int auxType, byte[] data) = _files[index];
@@ -202,15 +242,16 @@ public sealed class SosVolumeBuilder
         }
 
         // The bitmap: a 1 for each free block.
-        for (int block = next; block < TotalBlocks; block++)
+        for (int block = next; block < _totalBlocks; block++)
         {
-            blocks[Bitmap][block / 8] |= (byte)(0x80 >> (block % 8));
+            blocks[Bitmap + (block / BitsPerBlock)][block % BitsPerBlock / 8] |= (byte)(0x80 >> (block % 8));
         }
 
-        byte[] image = new byte[DiskBlocks.DiskSize];
-        for (int block = 0; block < TotalBlocks; block++)
+        byte[] image = new byte[_totalBlocks * BlockSize];
+        for (int block = 0; block < _totalBlocks; block++)
         {
-            DiskBlocks.Write(image, proDosOrder, block, blocks[block]);
+            if (_totalBlocks == FloppyBlocks) { DiskBlocks.Write(image, proDosOrder, block, blocks[block]); }
+            else { blocks[block].CopyTo(image, block * BlockSize); }
         }
 
         return image;

@@ -193,14 +193,22 @@ internal static partial class EmulatedPascalCompiler
     private static readonly string[] s_notCompiling =
         ["SYSTEM.ASSMBLER", "SYSTEM.LINKER", "LIBRARY.CODE", "LIBMAP.CODE", "6502.OPCODES", "6502.ERRORS"];
 
-    // A file's name on a volume: in capitals, with .TEXT.
-    private static string Normalized(string name)
+    /// <summary>
+    ///  Gets a file's name as a volume keeps it: in capitals, with <c>.TEXT</c>.
+    /// </summary>
+    /// <param name="name">The name, as a directive or the host gives it.</param>
+    /// <returns>The name on the volume.</returns>
+    internal static string Normalized(string name)
     {
         string upper = name.Trim().ToUpperInvariant();
         return upper.EndsWith(".TEXT", StringComparison.Ordinal) ? upper : $"{upper}.TEXT";
     }
 
-    // An include directive, (*$I NAME*) or {$I NAME}, whose name follows a blank: $I- and $I+ are options.
+    /// <summary>
+    ///  Gets the pattern of an include directive, <c>(*$I NAME*)</c> or <c>{$I NAME}</c>, whose name follows a blank:
+    ///  <c>$I-</c> and <c>$I+</c> are options.
+    /// </summary>
+    /// <returns>The pattern, whose group <c>name</c> is the file's name.</returns>
     [GeneratedRegex(@"\(\*\$I\s+(?<name>[^*\s]+)\s*\*\)|\{\$I\s+(?<name>[^}\s]+)\s*\}", RegexOptions.IgnoreCase)]
-    private static partial Regex IncludeDirective();
+    internal static partial Regex IncludeDirective();
 }

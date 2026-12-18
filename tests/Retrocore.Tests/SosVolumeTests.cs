@@ -250,6 +250,37 @@ public class SosVolumeTests
     }
 
     /// <summary>
+    ///  A volume of a hard disk's size reads back in ProDOS order, with one bitmap block for each 4,096 blocks, the
+    ///  last block free and the bitmap's own blocks used; DOS order, a floppy's, is refused.
+    /// </summary>
+    [TestMethod]
+    public void HardDiskSizedVolumeReadsBack()
+    {
+        SosVolumeBuilder builder = new("WORK", 9728);
+        builder.TotalBlocks.Should().Be(9728);
+        builder.Add("SOURCE.TEXT", 0x03, 0, "PROGRAM P;"u8);
+        builder.BlocksUsed.Should().Be(6 + 3 + 1);
+
+        byte[] image = builder.Build(proDosOrder: true);
+        image.Length.Should().Be(9728 * 512);
+        SosVolume volume = SosVolume.ReadBlocks(image);
+        volume.Name.Should().Be("WORK");
+        volume.ReadFile("SOURCE.TEXT").Should().Equal("PROGRAM P;"u8.ToArray());
+
+        bool Free(int block) => (volume.Block(6 + (block / 4096))[block % 4096 / 8] & (0x80 >> (block % 8))) != 0;
+        Enumerable.Range(0, 9728).Count(Free).Should().Be(9728 - builder.BlocksUsed);
+        Free(9727).Should().BeTrue();
+        Free(8).Should().BeFalse("the third bitmap block is used");
+
+        Action dosOrder = () => builder.Build(proDosOrder: false);
+        dosOrder.Should().Throw<ArgumentException>();
+        Action tooLarge = () => _ = new SosVolumeBuilder("BIG", 0x10000);
+        tooLarge.Should().Throw<ArgumentOutOfRangeException>();
+        Action tooSmall = () => _ = new SosVolumeBuilder("SMALL", 6);
+        tooSmall.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
     ///  A volume built from Apple III Pascal's first disk, with its boot blocks, holds the same files.
     /// </summary>
     [TestMethod]

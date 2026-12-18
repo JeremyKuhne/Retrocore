@@ -229,7 +229,7 @@ public class PascalCompilerRoundTripTests
         try
         {
             File.WriteAllBytes(boot, Boot128K(apple1, apple3));
-            File.WriteAllBytes(tools, Tools11(apple2, original));
+            File.WriteAllBytes(tools, ToolsWithCompiler(apple2, original));
             string source = $"(*$S++*)\n{decompiled.Source}";
             (byte[]? compiled, string screen, _) = EmulatedPascalCompiler.CompileWithListing(source, boot, tools, listing: null, s_inputs, files: null, Apple2Model.IIeEnhanced);
             if (compiled is null) { Assert.Fail($"The Compiler stopped:\n{screen}"); }
@@ -319,7 +319,7 @@ public class PascalCompilerRoundTripTests
 
     /// <summary>
     ///  Gets a code file with each segment's version, bits 13 to 15 of its information word, set: 4 for Apple III
-    ///  Pascal's, 5 for Apple Pascal 1.2's.
+    ///  Pascal's, 5 for Apple Pascal 1.2's (and for 1.1's and 1.0's, to run them on 1.2's system).
     /// </summary>
     /// <param name="code">The code file.</param>
     /// <param name="version">The version.</param>
@@ -342,13 +342,14 @@ public class PascalCompilerRoundTripTests
     }
 
     /// <summary>
-    ///  Gets Apple Pascal 1.2's APPLE2 with Apple Pascal 1.1's Compiler as its <c>SYSTEM.COMPILER</c>, its segments
-    ///  marked version 5, 1.2's: 1.2's system does not run 1.1's, version 2, and 1.1's 64K system runs out of room.
+    ///  Gets Apple Pascal 1.2's APPLE2 with an older Compiler, 1.1's or 1.0's, as its <c>SYSTEM.COMPILER</c>, its
+    ///  segments marked version 5, 1.2's: 1.2's system does not run 1.1's, version 2, and 1.1's 64K system runs out of
+    ///  room, as 1.0's does.
     /// </summary>
     /// <param name="apple2">1.2's APPLE2's image.</param>
-    /// <param name="compiler">1.1's <c>SYSTEM.COMPILER</c>.</param>
+    /// <param name="compiler">The older <c>SYSTEM.COMPILER</c>.</param>
     /// <returns>The tools disk's sectors.</returns>
-    internal static byte[] Tools11(string apple2, byte[] compiler)
+    internal static byte[] ToolsWithCompiler(string apple2, byte[] compiler)
     {
         byte[] tools = Sectors(apple2);
         PascalVolume.DeleteFile(tools, proDosOrder: false, "SYSTEM.COMPILER");

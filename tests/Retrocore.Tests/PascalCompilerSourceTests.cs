@@ -12,8 +12,9 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's Pascal sources for Apple Pascal 1.3's, 1.2's and 1.1's Compilers,
-///  <c>Pascal/Compiler/apple2-1.3</c>, <c>apple2-1.2</c> and <c>apple2-1.1</c>, with the system's globals each
+///  Verifies the SDK's Pascal sources for Apple Pascal 1.3's, 1.2's, 1.1's and 1.0's Compilers,
+///  <c>Pascal/Compiler/apple2-1.3</c>, <c>apple2-1.2</c>, <c>apple2-1.1</c> and <c>apple2-1.0</c>, with the system's
+///  globals each
 ///  includes from its <c>Pascal/System</c> folder.
 /// </summary>
 /// <remarks>
@@ -26,7 +27,8 @@ namespace Retrocore.Tests;
 ///   Compiler to Apple's p-code in every procedure and its bytes but for one jump table entry (see
 ///   <see cref="PascalCompilerRoundTripTests.ApplePascal12CompilerRebuildsItselfButForOneJumpTableEntry"/>). 1.1's,
 ///   with 1.1's APPLE2 (<c>UCSD Pascal 1.1_2.dsk</c>) and 1.2's disks, compiles with 1.1's Compiler, marked as 1.2's,
-///   on 1.2's 128K system to the same segments as 1.1's <c>SYSTEM.COMPILER</c>.
+///   on 1.2's 128K system to the same segments as 1.1's <c>SYSTEM.COMPILER</c>. 1.0's does the same with 1.0's APPLE2
+///   (<c>UCSD Pascal 1.0_2.DSK</c>).
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -50,6 +52,12 @@ public sealed class PascalCompilerSourceTests
 
     // The SHA-256 of SYSTEM.COMPILER on Apple Pascal 1.1's APPLE2.
     private const string Compiler11Hash = "EC2301A63AC95579DE6A8D4E5568C90D73DE93A81C4814748CC29D519DF7B4ED";
+
+    // 1.0's code's shape, which its private named source has too (docs/conversions/PascalCompiler10.md).
+    private const string Shape10 = "F8F1EAFF5E06D0D016582BF9A434443D9139CAEF11C8297A93382A7DAF8AEA91";
+
+    // The SHA-256 of SYSTEM.COMPILER on Apple Pascal 1.0's APPLE2.
+    private const string Compiler10Hash = "31BE2CF9866368951AE8A657013067CF2DC1AA507D718D2337B57D30629E0EE3";
 
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
@@ -84,6 +92,17 @@ public sealed class PascalCompilerSourceTests
         PascalProgram program = Analyze("1.1");
         program.Includes.Select(include => include.Path).Should().NotContainNulls();
         PascalCodeShape.Digest(program).Should().Be(Shape11);
+    }
+
+    /// <summary>
+    ///  1.0's source's code has the shape of 1.0's SYSTEM.COMPILER's decompiled source.
+    /// </summary>
+    [TestMethod]
+    public void Compiler10KeepsItsCode()
+    {
+        PascalProgram program = Analyze("1.0");
+        program.Includes.Select(include => include.Path).Should().NotContainNulls();
+        PascalCodeShape.Digest(program).Should().Be(Shape10);
     }
 
     /// <summary>
@@ -170,29 +189,43 @@ public sealed class PascalCompilerSourceTests
     ///  SYSTEM.COMPILER.
     /// </summary>
     [TestMethod]
-    public void Compiler11RebuildsSystemCompiler()
+    public void Compiler11RebuildsSystemCompiler() =>
+        RebuildsWithOwnCompiler("1.1", "UCSD Pascal 1.1_2.dsk", Compiler11Hash);
+
+    /// <summary>
+    ///  With Apple Pascal 1.0's APPLE2 and 1.2's disks, 1.0's source compiles with 1.0's Compiler, its segments marked
+    ///  version 5 as 1.2's system runs only its own, on 1.2's 128K system, to the same segments as 1.0's
+    ///  SYSTEM.COMPILER.
+    /// </summary>
+    [TestMethod]
+    public void Compiler10RebuildsSystemCompiler() =>
+        RebuildsWithOwnCompiler("1.0", "UCSD Pascal 1.0_2.DSK", Compiler10Hash);
+
+    // Compiles a version's source with the version's own Compiler, from its APPLE2, on 1.2's 128K system, and checks
+    // the result's segments are the Compiler's.
+    private static void RebuildsWithOwnCompiler(string version, string disk, string hash)
     {
-        string compiler = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_2.dsk");
+        string compiler = Path.Join(PascalMediaTests.Apple2Disks, disk);
         string apple1 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_1.DSK");
         string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_2.DSK");
         string apple3 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_3.DSK");
         if (!File.Exists(compiler) || !File.Exists(apple1) || !File.Exists(apple2) || !File.Exists(apple3))
         {
-            Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's and 1.2's disks.");
+            Assert.Inconclusive($"Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal {version}'s and 1.2's disks.");
         }
 
         byte[] original = PascalVolume.Read(PascalCompilerRoundTripTests.Sectors(compiler), proDosOrder: false)
             .ReadFile("SYSTEM.COMPILER");
 
-        Convert.ToHexString(SHA256.HashData(original)).Should().Be(Compiler11Hash);
+        Convert.ToHexString(SHA256.HashData(original)).Should().Be(hash);
 
         string boot = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE1-128K.dsk");
-        string tools = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE2-11.dsk");
+        string tools = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE2-{version}.dsk");
         try
         {
             File.WriteAllBytes(boot, PascalCompilerRoundTripTests.Boot128K(apple1, apple3));
-            File.WriteAllBytes(tools, PascalCompilerRoundTripTests.Tools11(apple2, original));
-            byte[] compiled = Compile("1.1", boot, tools);
+            File.WriteAllBytes(tools, PascalCompilerRoundTripTests.ToolsWithCompiler(apple2, original));
+            byte[] compiled = Compile(version, boot, tools);
             PascalCodeComparison.Compare(PascalCodeFile.Read(original), PascalCodeFile.Read(compiled)).Should().BeEmpty();
         }
         finally

@@ -509,7 +509,10 @@ names but for two of its own. It compiles with 1.2's Compiler to Apple's p-code,
 [`Sdk/Compiler/apple2-1.1`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1) and
 [`Sdk/System/apple2-1.1`](../src/Retrocore.Pascal/Sdk/System/apple2-1.1): 1.2's but for what 1.2 changed, with 1.2's
 names for what both have. Its Compiler, marked as 1.2's, compiles it on 1.2's 128K system to the same segments
-([PascalCompiler11.md](conversions/PascalCompiler11.md)).
+([PascalCompiler11.md](conversions/PascalCompiler11.md)). 1.0's is in
+[`Sdk/Compiler/apple2-1.0`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.0) and
+[`Sdk/System/apple2-1.0`](../src/Retrocore.Pascal/Sdk/System/apple2-1.0): 1.1's with fewer segments, with 1.1's names
+for what both have, and compiles the same way ([PascalCompiler10.md](conversions/PascalCompiler10.md)).
 
 ## Testing
 

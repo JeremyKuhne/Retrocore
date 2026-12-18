@@ -1,0 +1,351 @@
+(** BODYPART4.TEXT: BODYPART's CompileRoutineBody and body.
+
+    Included by COMPILER.TEXT after STATEMEN2.TEXT and before WRITELIN.TEXT.
+
+    Procedures here, nested ones indented:
+          CompileRoutineBody
+            EmitUnitCode
+          KeepRoutineResident *)
+
+    (** Compiles the body: starts it, compiles the statements, ends it.
+        Also: BODY (UCSD20) *)
+    PROCEDURE CompileRoutineBody;
+      VAR
+        (** Where the procedure's code starts. *)
+        EntryPoint: INTEGER;
+        (** The word holding a large value parameter's address, as its caller
+            passed it: CompileRoutineBody copies the value from there to the
+            parameter. *)
+        CopyOffset: INTEGER;
+        (** The segments to make resident. *)
+        ResidentList: SymbolLink;
+        (** A list being reversed. *)
+        Reversed: SymbolLink;
+        (** The next of the list. *)
+        Following: SymbolLink;
+        (** UCSD Pascal II.0 calls it LCP (UCSD20). *)
+        Current: SymbolLink;
+        (** RNP or RBP, to return. *)
+        ReturnOpcode: INTEGER;
+        (** The program's own body, which starts and ends its units. *)
+        IsMainBody: BOOLEAN;
+        (** UCSD Pascal II.0 calls it LLP (UCSD20). *)
+        UserLabel: LabelLink;
+        (** An entry of the jump table. *)
+        JumpIndex: INTEGER;
+        (** UCSD Pascal II.0 calls it LMAX (UCSD20). *)
+        Highest: INTEGER;
+        (** UCSD Pascal II.0 calls it LMIN (UCSD20). *)
+        Lowest: INTEGER;
+        (** CodeCounter while the jump at Preamble is filled in. *)
+        SavedCodeCounter: INTEGER;
+        (** Where the two bytes are that become the jump to the units' start
+            code, when EmitUnitCode emits it. *)
+        Preamble: INTEGER;
+        (** A segment. *)
+        SystemSegment: INTEGER;
+        (** The label past the units' start code, which their end code jumps
+            to. *)
+        ExitJump: Jump;
+        (** The label of the units' start code, which the first jump goes to. *)
+        OverJump: Jump;
+        (** The label of the statements, after the first jump, which the units'
+            start code jumps back to. *)
+        StartJump: Jump;
+        (** MEMAVAIL. *)
+        FreeMemory: AvailableWords;
+
+      (** The code that ends the resident segments and the used units, which
+          the statements run into; then the code that starts them, which the
+          first jump goes to and which jumps back to the statements. *)
+      PROCEDURE EmitUnitCode;
+      BEGIN
+        IF IsMainBody THEN
+        BEGIN
+          IF NOT OmitUnitStartup THEN
+          BEGIN
+            Current.Entry := UsedUnits.Entry;
+            Reversed.Entry := NIL;
+            WHILE Current.Entry <> NIL DO
+            BEGIN
+              IF Current.Entry^.OffsetFlag THEN
+              BEGIN
+                EmitConstant(Current.Entry^.StaticLevel);
+                EmitOneOperand(CallStandardCode, 22)
+              END;
+              IF ODD(Current.Entry^.RoutineNumber) THEN
+              BEGIN
+                EmitConstant(Current.Entry^.CodeSegment);
+                EmitOneOperand(CallStandardCode, 22)
+              END;
+              Following.Entry := Current.Entry^.Next.Entry;
+              Current.Entry^.Next.Entry := Reversed.Entry;
+              Reversed.Entry := Current.Entry;
+              Current.Entry := Following.Entry
+            END;
+            UsedUnits.Entry := Reversed.Entry
+          END;
+          FOR SystemSegment := 31 DOWNTO 28 DO
+            IF SystemSegment IN LibrarySegments THEN
+            BEGIN
+              EmitConstant(SystemSegment);
+              EmitOneOperand(CallStandardCode, 22)
+            END
+        END;
+        Current.Entry := ResidentList.Entry;
+        Reversed.Entry := NIL;
+        WHILE Current.Entry <> NIL DO
+        BEGIN
+          EmitConstant(Current.Entry^.StaticLevel);
+          EmitOneOperand(CallStandardCode, 22);
+          Following.Entry := Current.Entry^.Next.Entry;
+          Current.Entry^.Next.Entry := Reversed.Entry;
+          Reversed.Entry := Current.Entry;
+          Current.Entry := Following.Entry
+        END;
+        ResidentList.Entry := Reversed.Entry;
+        NewJump(ExitJump);
+        EmitJump(JumpCode, ExitJump);
+        NewJump(OverJump);
+        PlaceJump(OverJump);
+        SavedCodeCounter := CodeCounter;
+        CodeCounter := Preamble;
+        EmitJump(JumpCode, OverJump);
+        CodeCounter := SavedCodeCounter;
+        Current.Entry := ResidentList.Entry;
+        WHILE Current.Entry <> NIL DO
+        BEGIN
+          EmitConstant(Current.Entry^.StaticLevel);
+          EmitOneOperand(CallStandardCode, 21);
+          Current.Entry := Current.Entry^.Next.Entry
+        END;
+        IF IsMainBody THEN
+        BEGIN
+          FOR SystemSegment := 28 TO 31 DO
+            IF SystemSegment IN LibrarySegments THEN
+            BEGIN
+              EmitConstant(SystemSegment);
+              EmitOneOperand(CallStandardCode, 21)
+            END;
+          Current.Entry := UsedUnits.Entry;
+          WHILE Current.Entry <> NIL DO
+          BEGIN
+            IF ODD(Current.Entry^.RoutineNumber) THEN
+            BEGIN
+              EmitConstant(Current.Entry^.CodeSegment);
+              EmitOneOperand(CallStandardCode, 21)
+            END;
+            IF Current.Entry^.OffsetFlag THEN
+            BEGIN
+              IF NOT OmitUnitStartup THEN
+              BEGIN
+                EmitConstant(Current.Entry^.StaticLevel);
+                EmitOneOperand(CallStandardCode, 21)
+              END;
+              EmitTwoOperands(CallExternalCode, Current.Entry^.StaticLevel, 1)
+            END;
+            Current.Entry := Current.Entry^.Next.Entry
+          END
+        END;
+        EmitJump(JumpCode, StartJump);
+        PlaceJump(ExitJump)
+      END;
+
+    BEGIN
+      NextJumpSlot := 1;
+      IsMainBody := FALSE;
+      IF Level = 1 THEN
+        IF NOT CompilingSystem THEN
+          IF NOT InUnit THEN
+            IsMainBody := TRUE;
+      IF Noisy THEN
+      BEGIN
+        WRITELN(OUTPUT);
+        IF NOT NoSwapping THEN
+          UNITWRITE(3, FreeMemory[-1600], 35, 0, 0);
+        FreeMemory[0] := MEMAVAIL;
+        IF FreeMemory[0] < LeastMemory THEN
+          LeastMemory := FreeMemory[0];
+        IF BodyRoutine <> NIL THEN
+        BEGIN
+          WRITELN(BodyRoutine^.Name, ' [', FreeMemory[0]:5, ' words]')
+        END;
+        WRITE('<', LinesRead:4, '>')
+      END;
+      IF BodyRoutine <> NIL THEN
+      BEGIN
+        CopyOffset := BodyRoutine^.LocalsStart;
+        Current.Entry := BodyRoutine^.Next.Entry;
+        WHILE Current.Entry <> NIL DO
+          WITH Current.Entry^ DO
+          BEGIN
+            IF DataType <> NIL THEN
+              IF Class = ActualClass THEN
+                IF DataType^.Form > SetForm THEN
+                BEGIN
+                  CopyOffset := CopyOffset - 1;
+                  EmitTwoOperands(OuterAddressCode, Level, Offset);
+                  EmitTwoOperands(LoadOuterCode, Level, CopyOffset);
+                  IF IsPackedChars(DataType) THEN
+                    WITH DataType^ DO
+                      IF ArrayIsString THEN
+                        EmitOneOperand(AssignStringCode, Capacity)
+                      ELSE
+                        IF BaseType <> NIL THEN
+                        BEGIN
+                          GetBounds(BaseType, Lowest, Highest);
+                          EmitOneOperand(MoveWordsCode, (Highest - Lowest + 1 +
+                              1) DIV 2)
+                        END
+                        ELSE
+                        BEGIN
+                        END
+                  ELSE
+                    EmitOneOperand(MoveWordsCode, TypeAsFile^.Size)
+                END
+                ELSE
+                  CopyOffset := CopyOffset - TypeAsFile^.Size
+              ELSE
+                IF Class = FormalClass THEN
+                  CopyOffset := CopyOffset - 1;
+            Current.Entry := Next.Entry
+          END
+      END;
+      LinesAtStart := LinesRead;
+      HighestDataCounter := DataCounter;
+      UserLabel.Entry := Display[DisplayTop].Labels.Entry;
+      WHILE UserLabel.Entry <> NIL DO
+      BEGIN
+        NewJump(UserLabel.Entry^.Target);
+        UserLabel.Entry := UserLabel.Entry^.Next.Entry
+      END;
+      IF NOT InUnit THEN
+      BEGIN
+        Current.Entry := Display[DisplayTop].Files.Entry;
+        WHILE Current.Entry <> NIL DO
+          WITH Current.Entry^ DO
+          BEGIN
+            WITH DataType^ DO
+            BEGIN
+              EmitTwoOperands(OuterAddressCode, Level, Offset);
+              EmitTwoOperands(OuterAddressCode, Level, Offset + 300);
+              IF BaseType = NIL THEN
+                EmitConstant(-1)
+              ELSE
+                IF TypeAsFile = TextInteractiveStructure THEN
+                  EmitConstant(0)
+                ELSE
+                  IF BaseType = CharStructure THEN
+                    EmitConstant(-2)
+                  ELSE
+                    EmitConstant(ComponentType^.Size)
+            END;
+            EmitTwoOperands(CallExternalCode, 0, 3);
+            Current.Entry := Next.Entry
+          END
+      END;
+      ResidentList.Entry := SegmentsMadeResident.Entry;
+      IF (ResidentList.Entry <> NIL) OR IsMainBody THEN
+      BEGIN
+        Preamble := CodeCounter;
+        EmitByte(215);
+        EmitByte(215);
+        NewJump(StartJump);
+        PlaceJump(StartJump)
+      END;
+      REPEAT
+        REPEAT
+          Statement(Followers + [SemicolonToken, EndToken])
+        UNTIL NOT (Token IN StartersOfStatement);
+        LoopDone := Token <> SemicolonToken;
+        IF NOT LoopDone THEN
+          NextToken
+      UNTIL LoopDone;
+      IF Token = EndToken THEN
+        NextToken
+      ELSE
+        Error(13);
+      EntryPoint := CodeCounter;
+      IF NOT InUnit THEN
+      BEGIN
+        Current.Entry := Display[DisplayTop].Files.Entry;
+        WHILE Current.Entry <> NIL DO
+          WITH Current.Entry^ DO
+          BEGIN
+            EmitTwoOperands(OuterAddressCode, Level, Offset);
+            EmitConstant(0);
+            EmitTwoOperands(CallExternalCode, 0, 6);
+            Current.Entry := Next.Entry
+          END
+      END;
+      IF (ResidentList.Entry <> NIL) OR IsMainBody AND ((LibrarySegments <> [])
+          OR NOT OmitUnitStartup AND (UsedUnits.Entry <> NIL)) THEN
+        EmitUnitCode;
+      IF BodyRoutine = NIL THEN
+        EmitOpcode(ExitSystemCode)
+      ELSE
+      BEGIN
+        IF BodyRoutine^.Level = 0 THEN
+          ReturnOpcode := 65
+        ELSE
+          ReturnOpcode := 45;
+        IF BodyRoutine^.ResultType = NIL THEN
+          EmitOneOperand(ReturnOpcode, 0)
+        ELSE
+          EmitOneOperand(ReturnOpcode, BodyRoutine^.ResultType^)
+      END;
+      UserLabel.Entry := Display[DisplayTop].Labels.Entry;
+      WHILE UserLabel.Entry <> NIL DO
+        WITH UserLabel.Entry^ DO
+        BEGIN
+          WITH Target^ DO
+            IF NOT IsDefined THEN
+              IF Offset <> 28000 THEN
+                Error(168);
+          UserLabel.Entry := Next.Entry
+        END;
+      JumpIndex := NextJumpSlot - 1;
+      IF ODD(CodeCounter) THEN
+        CodeCounter := CodeCounter + 1;
+      WHILE JumpIndex > 0 DO
+      BEGIN
+        EmitWord(CodeCounter - JumpTable[JumpIndex]);
+        JumpIndex := JumpIndex - 1
+      END;
+      IF BodyRoutine = NIL THEN
+      BEGIN
+        EmitWord((HighestDataCounter - 1) * 2);
+        EmitWord(0)
+      END
+      ELSE
+        WITH BodyRoutine^ DO
+        BEGIN
+          EmitWord((HighestDataCounter - LocalsStart) * 2);
+          EmitWord((LocalsStart - 1) * 2)
+        END;
+      EmitWord(CodeCounter - EntryPoint);
+      EmitWord(CodeCounter);
+      EmitByte(CurrentRoutine);
+      EmitByte(Level - 1);
+      IF NOT SegmentHasCode THEN
+      BEGIN
+        SegmentHasCode := TRUE;
+        SegmentDictionary[CurrentSegment MOD 16].FirstBlock := CodeFileBlock
+      END;
+      WriteCode(FALSE);
+      SegmentOffset := SegmentOffset + CodeCounter;
+      RoutineDictionary[CurrentRoutine] := SegmentOffset - 2
+    END;
+
+    (** CompileRoutineBody with ROUTINE resident. *)
+    PROCEDURE KeepRoutineResident;
+    BEGIN (*$R ROUTINE*)
+      CompileRoutineBody
+    END;
+
+  BEGIN
+    IF NoSwapping OR SwapMore THEN
+      CompileRoutineBody
+    ELSE
+      KeepRoutineResident
+  END;

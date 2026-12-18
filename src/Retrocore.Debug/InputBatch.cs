@@ -68,7 +68,7 @@ internal sealed class InputBatch(long id, List<int> codes, int skipped, bool gue
     internal void DeliverPhysical(IDebugTarget target, out int key)
     {
         key = codes[_next++];
-        if (target.Key(key)) { Delivered++; }
+        if (target.Input.Key(key)) { Delivered++; }
         else { Rejected++; }
     }
 

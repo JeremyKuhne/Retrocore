@@ -436,11 +436,11 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
     public override bool TakeAudio(out PcmBlock block) => _host.TakeAudio(out block);
 
-    /// <inheritdoc/>
-    public override bool Key(int code) => _host.Key(code);
+    /// <inheritdoc cref="IInputService.Key"/>
+    public override bool Key(int code) => _host.Input.Key(code);
 
-    /// <inheritdoc/>
-    public override int MaximumKey => _host.MaximumKey;
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
+    public override int MaximumKey => _host.Input.MaximumKey;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -472,6 +472,15 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<ILanguageRuntime> Runtimes => _host.Runtimes;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's keyboard and console, as its host gives them: all of it is the machine's, the Z80 sharing the
+    ///   Apple's keyboard, so what the guest waits for is the machine CPU's wait.
+    ///  </para>
+    /// </remarks>
+    public override IInputService Input => _host.Input;
 
     /// <inheritdoc/>
     public override void Reset() => _host.Reset();

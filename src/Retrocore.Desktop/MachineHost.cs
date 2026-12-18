@@ -484,7 +484,7 @@ internal sealed class MachineHost : DisposableBase
                 return;
             }
 
-            _target.Key(code);
+            _target.Input.Key(code);
         }
     }
 
@@ -1263,12 +1263,12 @@ internal sealed class MachineHost : DisposableBase
     {
         if (_target.MachineTicks < _typingDue) { return; }
         int next = _typing.Dequeue();
-        _target.Key(next);
+        _target.Input.Key(next);
 
         // Without a pace of its own, 30 keys a second and a quarter second for each line, which any of their
         // keyboard queues keeps up with.
         double clock = _target.MachineHertz;
-        (ulong key, ulong line) = _target.TypingPace is { } pace
+        (ulong key, ulong line) = _target.Input.TypingPace is { } pace
             ? ((ulong)(pace.Key * clock / _target.ClockHertz), (ulong)(pace.Line * clock / _target.ClockHertz))
             : ((ulong)(clock / 30), (ulong)(clock / 4));
 

@@ -321,10 +321,10 @@ internal sealed partial class Apple1DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public override bool SupportsGuestInput => _monitorInput is not null || _basicInput is not null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.WaitingForInput"/>
     public override GuestInputPath? WaitingForInput()
     {
         ushort pc = (ushort)ProgramCounter;
@@ -349,7 +349,7 @@ internal sealed partial class Apple1DebugTarget
                     : InputReceipt.Unconfirmed;
         });
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetConsoleSink"/>
     public override bool SetConsoleSink(string name, Action<byte>? sink)
     {
         if (name != "apple1Terminal") { return false; }
@@ -357,7 +357,7 @@ internal sealed partial class Apple1DebugTarget
         return true;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;

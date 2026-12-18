@@ -89,10 +89,10 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugProcessor.CallStack"/>
     public override IDebugCallStack CallStack => _stepper.CallStack;
 
-    /// <inheritdoc cref="IDebugTarget.MaximumKey"/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => _keyboard.MaximumCode;
 
-    /// <inheritdoc cref="IDebugTarget.PendingKeys"/>
+    /// <inheritdoc cref="IInputService.PendingKeys"/>
     public override int? PendingKeys => _keyboard.Pending;
 
     /// <summary>
@@ -123,7 +123,7 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugTarget.RunCycles"/>
     public override void RunCycles(int cycles) => _stepper.Run(cycles);
 
-    /// <inheritdoc cref="IDebugTarget.Key"/>
+    /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => _keyboard.Type(code);
 
     /// <inheritdoc cref="IDebugTarget.Reset"/>

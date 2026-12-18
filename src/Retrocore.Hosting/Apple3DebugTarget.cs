@@ -568,19 +568,19 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug) => _sosDrivers?.Scan(debug) ?? false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => ((IKeyboard)_machine).Type(code);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => ((IKeyboard)_machine).MaximumCode;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public override bool SupportsGuestInput => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.PendingKeys"/>
     public override int? PendingKeys => ((IKeyboard)_machine).Pending;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.WaitingForInput"/>
     public override GuestInputPath? WaitingForInput() => _sosDrivers?.Console?.Waiting();
 
     /// <summary>
@@ -600,7 +600,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.TypingPace"/>
     /// <remarks>
     ///  <para>
     ///   About 43 ms a key and 430 ms after a line by the master clock, whatever speed the 6502 runs at, as hosts count
@@ -610,7 +610,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override (ulong Key, ulong Line)? TypingPace => _fastIo ? (30_000UL, 600_000UL) : (60_000UL, 600_000UL);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public override bool SetFastIo(bool enabled)
     {
         _fastIo = enabled;

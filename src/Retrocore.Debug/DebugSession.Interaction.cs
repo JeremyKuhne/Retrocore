@@ -71,7 +71,7 @@ internal sealed partial class DebugSession
             int capacity = capture.Int("capacity") ?? 65_536;
             ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(capacity, 1_048_576);
-            if (!Target.SetConsoleSink(sink, CaptureConsoleByte))
+            if (!Target.Input.SetConsoleSink(sink, CaptureConsoleByte))
             {
                 throw new ArgumentException($"Console sink '{sink}' is not supported on this target.");
             }
@@ -288,7 +288,7 @@ internal sealed partial class DebugSession
 
     private void RequireGuestInput()
     {
-        if (!Target.SupportsGuestInput)
+        if (!Target.Input.SupportsGuestInput)
         {
             throw new InvalidOperationException("This target has no supported guest-input profile.");
         }
@@ -303,7 +303,7 @@ internal sealed partial class DebugSession
         }
 
         if (target is Apple3DebugTarget { MayBeUnmappedConsoleWait: true }) { AddLoadedModules(); }
-        return target.WaitingForInput();
+        return target.Input.WaitingForInput();
     }
 
     private JsonObject InputStatus(GuestInputPath? demand = null, InputBatch? batch = null)
@@ -311,12 +311,12 @@ internal sealed partial class DebugSession
         demand ??= InputDemand();
         return new JsonObject
         {
-            ["status"] = demand is not null ? "waiting" : Target.SupportsGuestInput ? "unknown" : "unsupported",
+            ["status"] = demand is not null ? "waiting" : Target.Input.SupportsGuestInput ? "unknown" : "unsupported",
             ["kind"] = demand is not null ? "blockingRead" : null,
             ["profile"] = demand?.Profile,
             ["source"] = demand is not null ? "keyboard" : null,
             ["delivery"] = demand?.Backend,
-            ["devicePending"] = Target.PendingKeys,
+            ["devicePending"] = Target.Input.PendingKeys,
             ["cycles"] = Target.CycleCount,
             ["running"] = IsRunning,
             ["input"] = (batch ?? _interaction?.Input ?? _lastInput)?.ToJson()
@@ -335,7 +335,7 @@ internal sealed partial class DebugSession
         InputBatch batch = NewInput(text, guest: false, out int skipped);
         if (batch.Pending > 0)
         {
-            if (Target.TypingPace is not null || _typing.Count != 0) { _typing.Enqueue(batch); }
+            if (Target.Input.TypingPace is not null || _typing.Count != 0) { _typing.Enqueue(batch); }
             else
             {
                 while (batch.Pending != 0) { batch.DeliverPhysical(Target, out _); }
@@ -368,7 +368,7 @@ internal sealed partial class DebugSession
             return _lastInput.ToJson();
         }
 
-        return new JsonObject { ["delivered"] = Target.Key(code) ? 1 : 0 };
+        return new JsonObject { ["delivered"] = Target.Input.Key(code) ? 1 : 0 };
     }
 
     private void CancelPhysicalInput()
@@ -385,7 +385,7 @@ internal sealed partial class DebugSession
 
         if (batch is null || batch.Pending == 0) { return; }
 
-        if (Target.TypingPace is { } pace)
+        if (Target.Input.TypingPace is { } pace)
         {
             if (Target.MachineTicks < _typingDue) { return; }
             batch.DeliverPhysical(Target, out int code);

@@ -1355,13 +1355,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _calls.Reset();
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => ((IKeyboard)_machine).Type(code);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => ((IKeyboard)_machine).MaximumCode;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.TypingPace"/>
     /// <remarks>
     ///  <para>
     ///   About 30 ms a key and 300 ms after a line, at the II's 1.02 MHz: Apple Pascal's Editor takes keys into its
@@ -1370,7 +1370,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override (ulong Key, ulong Line)? TypingPace => _fastIo ? null : (30_000, 300_000);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public override bool SetFastIo(bool enabled)
     {
         _fastIo = enabled;

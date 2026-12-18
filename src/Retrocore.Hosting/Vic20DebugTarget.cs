@@ -260,7 +260,7 @@ internal sealed partial class Vic20DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>
     ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it: a letter of either case types its key
@@ -280,7 +280,7 @@ internal sealed partial class Vic20DebugTarget
         return true;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => CommodoreShiftKey;
 
     /// <inheritdoc/>

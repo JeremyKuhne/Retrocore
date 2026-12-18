@@ -52,6 +52,17 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual IReadOnlyList<ILanguageRuntime> Runtimes =>
         HostsBasic ? _basicRuntimes ??= [new TargetBasicRuntime(this)] : [];
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Forwards to this class's input members (<see cref="Key"/>, <see cref="MaximumKey"/> and the rest), which
+    ///   targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IInputService Input => _input ??= new TargetInput(this);
+
+    private TargetInput? _input;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -211,7 +222,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public virtual IReadOnlyList<DebugChip> Chips => [];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public abstract int MaximumKey { get; }
 
     /// <summary>
@@ -426,25 +437,25 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
         return false;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     public abstract bool Key(int code);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public virtual bool SupportsGuestInput => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.WaitingForInput"/>
     public virtual GuestInputPath? WaitingForInput() => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.PendingKeys"/>
     public virtual int? PendingKeys => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetConsoleSink"/>
     public virtual bool SetConsoleSink(string name, Action<byte>? sink) => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public virtual bool SetFastIo(bool enabled) => !enabled;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.TypingPace"/>
     public virtual (ulong Key, ulong Line)? TypingPace => null;
 
     /// <inheritdoc/>

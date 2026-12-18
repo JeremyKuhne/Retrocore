@@ -560,7 +560,7 @@ internal sealed partial class DebugSession
         transport.On("retro/key", args => Reply(() =>
         {
             int code = (args.Int("code") ?? 0);
-            if (code < 0 || code > (_target?.MaximumKey ?? 127))
+            if (code < 0 || code > (_target?.Input.MaximumKey ?? 127))
             {
                 throw new ArgumentOutOfRangeException(nameof(args));
             }
@@ -1263,7 +1263,7 @@ internal sealed partial class DebugSession
         };
 
         ConfigureMediaSpeed(mediaSpeed);
-        if (!Target.SetFastIo(fastIo))
+        if (!Target.Input.SetFastIo(fastIo))
         {
             throw new ArgumentException($"Fast I/O is not supported for machine '{machine}'.", nameof(args));
         }

@@ -86,6 +86,7 @@ internal sealed partial class DebugSession
     private JsonObject DisassembleBankedProgram(InstructionSet set, uint start, int skip, int count, bool symbols)
     {
         IDebugProcessor cpu = Target;
+        IDebugMemory sourceMemory = _debug.Modules.Count == 0 ? cpu : new DisassemblyMemory(cpu);
         uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
         uint end = (start | pcMask) + 1;
         uint? stoppedPc = !IsRunning && cpu.IsInstructionBoundary ? cpu.ProgramCounter : null;
@@ -117,7 +118,7 @@ internal sealed partial class DebugSession
             else
             {
                 string bytes = string.Join(" ", Enumerable.Range(0, instruction.Size).Select(i => $"{instruction.GetByte(i):X2}"));
-                instructions.Add(DisassemblyRow(cpu, bank: null, at, instruction.ToString(), bytes, symbols, bankedProgram: true));
+                instructions.Add(DisassemblyRow(sourceMemory, bank: null, at, instruction.ToString(), bytes, symbols, bankedProgram: true));
             }
 
             // Operand fetch can wrap, but the ordered listing of instruction starts ends at the bank seam.

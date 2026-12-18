@@ -172,6 +172,36 @@ public sealed partial class W65C816DisassemblyTests
         target.Reads.Should().Equal(0x12FFFFu, 0x120000u, 0x12FFFFu, 0x120000u);
     }
 
+    /// <summary>
+    ///  Two rows of one wrapped statement verify its bytes only once per request.
+    /// </summary>
+    [TestMethod]
+    public void BankedRowsShareStatementFindingsForOneRequest()
+    {
+        const int BankSize = 0x10000;
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0xFF0000, status: 0x04, emulation: false);
+        for (uint offset = 0; offset < BankSize; offset++) { target.Bytes[0xFF0000 | offset] = 0xEA; }
+        AssemblyOptions options = new(W65C816Isa.Name, 0xFFFFFF, BankSize, allowPcWrap: true);
+        string path = Path.Join(AppContext.BaseDirectory, "banked-fill.s");
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("    .res $10000, $EA\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: null));
+        JsonObject[] list = Disassemble(client, 0xFF0000, count: 2);
+        list.Should().HaveCount(2).And.OnlyContain(row => row.Int("line") == 1);
+        target.Reads.Should().HaveCount(BankSize + 2, "one statement check and two opcode reads");
+
+        target.Reads.Clear();
+        target.Bytes[0xFFFFFF] = 0x00;
+        list = Disassemble(client, 0xFF0000, count: 2);
+        list.Should().AllSatisfy(row => row["line"].Should().BeNull("another request must check the changed bytes again"));
+    }
+
     private static JsonObject[] Disassemble(
         DapTestClient client, uint reference, int count, int offset = 0, int instructionOffset = 0)
     {

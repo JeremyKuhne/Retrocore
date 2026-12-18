@@ -45,6 +45,12 @@ internal sealed partial class RecoveryJournal
 
     // A journal being set aside, until all of it is in; one the next open finds was interrupted, and it finishes.
     private const string PendingAside = "Unreadable-pending";
+
+    // A set-aside folder's time, to the tick, as the "when" it is compared with in shared.json is: one only to the
+    // millisecond could read as before a copy written in the same millisecond. Older folders have milliseconds only.
+    private const string AsideTime = "yyyyMMddHHmmssfffffff";
+    private static readonly string[] s_asideTimes = [AsideTime, "yyyyMMddHHmmssfff"];
+
     private const string JournalFile = "journal.json";
 
     // The Unsaved copy this PC last wrote or took for the machine (UnsavedMirror).
@@ -239,7 +245,7 @@ internal sealed partial class RecoveryJournal
 
         string journal = Path.Join(folder, JournalFile);
         if (File.Exists(journal)) { File.Move(journal, Path.Join(pending, JournalFile)); }
-        string time = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        string time = DateTime.UtcNow.ToString(AsideTime, CultureInfo.InvariantCulture);
         string aside = Path.Join(folder, $"Unreadable-{time}");
         Directory.Move(pending, aside);
         Directory.CreateDirectory(media);

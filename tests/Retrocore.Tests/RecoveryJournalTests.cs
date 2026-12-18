@@ -213,6 +213,32 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  A set-aside journal's time is kept to the tick, so it is never before a copy shared in the same millisecond;
+    ///  a folder named to the millisecond, as older ones are, still reads.
+    /// </summary>
+    [TestMethod]
+    public void ASetAsideKeepsItsTimeToTheTick()
+    {
+        string id = Id();
+        Stop(Open(id));
+        string folder = Path.Join(RecoveryJournal.Root, id);
+        File.WriteAllText(Path.Join(folder, "journal.json"), "{ not json");
+
+        DateTime before = DateTime.UtcNow;
+        Stop(Open(id));
+        RecoveryJournal.LastSetAside(id).Should().BeOnOrAfter(before);
+        string aside = Directory.EnumerateDirectories(folder, "Unreadable-*").Single();
+        Path.GetFileName(aside)["Unreadable-".Length..].Should().HaveLength(21, "its time is kept to the tick");
+        Directory.Delete(aside, recursive: true);
+
+        Directory.CreateDirectory(Path.Join(folder, "Unreadable-20261218052557123"));
+        RecoveryJournal.LastSetAside(id).Should().Be(new DateTime(2026, 12, 18, 5, 25, 57, 123, DateTimeKind.Utc));
+        Directory.CreateDirectory(Path.Join(folder, "Unreadable-202612180525571234567"));
+        RecoveryJournal.LastSetAside(id).Should().Be(
+            new DateTime(2026, 12, 18, 5, 25, 57, 123, DateTimeKind.Utc).AddTicks(4567));
+    }
+
+    /// <summary>
     ///  Setting a journal aside that was interrupted, its snapshots moved and its journal not yet, is finished by the
     ///  next open, so the two stay together.
     /// </summary>

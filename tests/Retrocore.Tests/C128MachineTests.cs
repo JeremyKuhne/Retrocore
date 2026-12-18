@@ -97,4 +97,24 @@ public class C128MachineTests
         ushort pc = machine.Processor.Registers.ProgramCounter;
         Assert.IsTrue(initialized, $"RCR 0x{machine.Mmu.RamConfiguration:X2}, PC 0x{pc:X4}");
     }
+
+    /// <summary>
+    ///  From power-on the kernal clears the 40-column screen and BASIC prints its banner and <c>READY.</c> there (the
+    ///  power-on message, <em>Mapping</em>'s <c>$41BB</c>). Both ROM years.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void BasicIsReadyOnTheFortyColumnScreen(int year)
+    {
+        C128Machine machine = Machine(year);
+        bool ready = machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000);
+        string screen = string.Join("\n", machine.ReadTextScreen());
+        Assert.IsTrue(ready, screen);
+        StringAssert.Contains(screen, "COMMODORE BASIC V7.0");
+    }
+
+    private static bool Ready(C128Machine machine) =>
+        Array.Exists(machine.ReadTextScreen(), static line => line.StartsWith("READY.", StringComparison.Ordinal));
 }

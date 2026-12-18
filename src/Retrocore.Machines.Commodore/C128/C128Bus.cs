@@ -3,6 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Machines.Commodore.C128;
 
@@ -25,19 +28,26 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   or <c>$01</c> also writes the RAM there, as on the 64.
 ///  </para>
 ///  <para>
-///   The I/O at <c>$D000-$DFFF</c> (the CP/M BIOS's equates in the guide's appendix K and <em>Mapping</em>'s
-///   chapter 8): the VIC-IIe at <c>$D000</c>, the SID at <c>$D400</c>, the MMU at <c>$D500</c>, the VDC at
-///   <c>$D600</c>, the colour RAM at <c>$D800</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c>, and the expansion
-///   port's I/O 1 and I/O 2 at <c>$DE00</c> and <c>$DF00</c>. In this step (D1b) only the MMU and the colour RAM are
-///   real: the VIC-IIe, SID and CIAs keep what is written to them and read it back, but for the CIAs' ports, which read
-///   all lines high (no key down, so the start-up's check for the Commodore key finds none), and the VDC's status reads
-///   ready, until steps D1c and D1d put the chips there.
+///   The I/O at <c>$D000-$DFFF</c> (the CP/M BIOS's equates in the guide's appendix K and <em>Mapping</em>'s chapter
+///   8): the VIC-IIe at <c>$D000</c>, the SID at <c>$D400</c>, the MMU at <c>$D500</c>, the VDC at <c>$D600</c>, the
+///   colour RAM at <c>$D800</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c>, and the expansion port's I/O 1 and
+///   I/O 2 at <c>$DE00</c> and <c>$DF00</c>. The VIC-IIe, the SID and the CIAs are the 64's chips (<see cref="VicII"/>,
+///   <see cref="Sid"/>, <see cref="Cia6526"/>); the VIC-IIe's two registers the VIC-II lacks are here
+///   (<em>Mapping</em>'s <c>$D02F</c> and <c>$D030</c>): XSCAN, whose bits 0-2 are the keyboard's K0-K2 lines (which
+///   step D1c-2 connects) and read back, the rest reading 1, and CLKRATE, whose bit 0 asks for 2 MHz and bit 1 is the
+///   test bit, the rest reading 1. The VDC's registers and RAM are <see cref="C128Vdc"/>'s; its display is step D1d's.
+///  </para>
+///  <para>
+///   What the VIC-IIe reads (<see cref="IVicIIMemory"/>): 16K of one RAM bank, the bank the RCR's bit 6 picks
+///   (<see cref="C128Mmu.VideoBank"/>) and the 16K within it CIA 2's PA0-PA1 pick, inverted, as on the 64. While
+///   CHAREN is low it sees the character ROM's 128 set at <c>$1000-$1FFF</c> of every 16K (<em>Mapping</em>'s
+///   <c>$01</c>), and it reads the colour RAM bank HIRAM picks.
 ///  </para>
 ///  <para>
 ///   C64 mode (MCR bit 6) is phase D2's; until then the bus keeps C128 mode's map.
 ///  </para>
 /// </remarks>
-internal sealed class C128Bus : IBus<ushort, byte>
+internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
 {
     private const byte OpenBus = 0xFF;
 
@@ -52,26 +62,129 @@ internal sealed class C128Bus : IBus<ushort, byte>
     private readonly byte[] _kernal;
     private readonly byte[] _characters;
 
-    // The chips D1c and D1d replace: their registers as written.
-    private readonly byte[] _vic = new byte[0x40];
-    private readonly byte[] _sid = new byte[0x20];
-    private readonly byte[] _cia1 = new byte[0x10];
-    private readonly byte[] _cia2 = new byte[0x10];
-    private readonly byte[] _vdc = new byte[0x40];
-    private byte _vdcAddress;
+    // The VIC-IIe's own registers: XSCAN's three lines and CLKRATE's two bits, at power-on (assumed) high and 1 MHz.
+    private byte _keyLines = 7;
+    private byte _clockRate;
+
+    // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
+    // to the next, looking again only once the clock says one of them may have changed them.
+    private readonly CycleClock _ciaClock = new();
+    private bool _cia1Interrupt;
+    private bool _cia2Interrupt;
+    private readonly double _mainsHertz;
+    private double _mainsPhase;
+    private int _keyboardVersion;
+    private bool _restore;
+    private int _restorePulse;
 
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
     /// <param name="roms">The ROMs.</param>
-    public C128Bus(C128Roms roms)
+    /// <param name="model">
+    ///  The VIC-IIe, by the VIC-II it extends: the 8564 is an NTSC 6567R8's, the 8566 a PAL 6569's.
+    /// </param>
+    public C128Bus(C128Roms roms, VicIIModel model = VicIIModel.Mos6567R8)
     {
         ArgumentNullException.ThrowIfNull(roms);
         _basicLow = roms.BasicLow.ToArray();
         _basicHigh = roms.BasicHigh.ToArray();
         _kernal = roms.Kernal.ToArray();
         _characters = roms.Characters.ToArray();
+        Cia1 = new(_ciaClock, Cia6526Revision.Mos6526);
+        Cia2 = new(_ciaClock, Cia6526Revision.Mos6526);
+        Vic = new(this, model);
+        Sid = new(SidModel.Mos6581, Vic.CpuHertz);
+        Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
+        _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Z80 = new(this);
+        SerialPort = Serial.Attach();
+        UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Gets the VIC-IIe.
+    /// </summary>
+    public VicII Vic { get; }
+
+    /// <summary>
+    ///  Gets the VDC's registers and RAM.
+    /// </summary>
+    public C128Vdc Vdc { get; } = new();
+
+    /// <summary>
+    ///  Gets the SID.
+    /// </summary>
+    public Sid Sid { get; }
+
+    /// <summary>
+    ///  Gets CIA 1, which scans the keyboard.
+    /// </summary>
+    public Cia6526 Cia1 { get; }
+
+    /// <summary>
+    ///  Gets CIA 2, which picks the VIC-IIe's 16K and drives the serial bus.
+    /// </summary>
+    public Cia6526 Cia2 { get; }
+
+    /// <summary>
+    ///  Gets the serial bus, with no devices on it yet (the drives are phase D3's).
+    /// </summary>
+    public SerialBus Serial { get; } = new();
+
+    /// <summary>
+    ///  Gets the 128's own port on the serial bus.
+    /// </summary>
+    public SerialPort SerialPort { get; }
+
+    /// <summary>
+    ///  Gets or sets what reads the 8502's program counter, for the VIC-IIe's c-accesses before it has the bus.
+    /// </summary>
+    internal Func<ushort>? ProgramCounter { get; set; }
+
+    /// <summary>
+    ///  Gets the keyboard's 64-key matrix, the 64's keys in the 64's places.
+    /// </summary>
+    public CommodoreKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the levels XSCAN drives on the keyboard's K0-K2 lines, in bits 0-2.
+    /// </summary>
+    public int KeyLines => _keyLines;
+
+    /// <summary>
+    ///  Gets whether CLKRATE asks for 2 MHz.
+    /// </summary>
+    public bool FastClock => (_clockRate & 1) != 0;
+
+    /// <summary>
+    ///  Gets the VIC-IIe's 16K within its RAM bank: <c>$0000</c>, <c>$4000</c>, <c>$8000</c> or <c>$C000</c>, as CIA
+    ///  2's PA0 and PA1 choose, inverted.
+    /// </summary>
+    public int VideoBank => (~Cia2.PortAOutput & 3) << 14;
+
+    /// <summary>
+    ///  Gets whether CIA 1 or the VIC-IIe asserts IRQ.
+    /// </summary>
+    public bool InterruptRequested
+    {
+        get
+        {
+            LookAtCias();
+            return _cia1Interrupt || Vic.InterruptRequested;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    /// </summary>
+    public bool NonMaskableInterruptRequested
+    {
+        get
+        {
+            LookAtCias();
+            return _cia2Interrupt || _restorePulse > 0;
+        }
     }
 
     /// <summary>
@@ -101,21 +214,44 @@ internal sealed class C128Bus : IBus<ushort, byte>
     public int ProcessorColourBank => PortLines & 1;
 
     /// <summary>
-    ///  Resets what the system's RESET line resets: the MMU and the port.
+    ///  Resets what the system's RESET line resets here: the MMU, the port, the CIAs and the SID. The VIC-IIe keeps its
+    ///  state, as the VIC-II has no reset line (the kernal's IOINIT sets CLKRATE, <em>Mapping</em>'s <c>$D030</c>),
+    ///  and so does the VDC until D1d looks at its reset.
     /// </summary>
     public void Reset()
     {
         Mmu.Reset();
         _portDirection = 0;
         _portData = 0;
+        Cia1.Reset();
+        Cia2.Reset();
+        Sid.Reset();
+        UpdateInputs();
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   While the VIC-IIe holds BA low the 8502 is held at a read it repeats, so that read has no side effects.
+    ///  </para>
+    /// </remarks>
     public byte Read(ushort address) => address switch
     {
         0 => _portDirection,
         1 => PortLines,
-        _ => ReadMemory(address)
+        _ => ReadMemory(address, sideEffects: !Vic.BusUnavailable)
+    };
+
+    /// <summary>
+    ///  Reads without a read's side effects, such as clearing a CIA's interrupt flags.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte a read would return.</returns>
+    public byte Peek(ushort address) => address switch
+    {
+        0 => _portDirection,
+        1 => PortLines,
+        _ => ReadMemory(address, sideEffects: false)
     };
 
     /// <inheritdoc/>
@@ -137,8 +273,9 @@ internal sealed class C128Bus : IBus<ushort, byte>
     ///  Reads the memory map, as either processor sees it past the 8502's port.
     /// </summary>
     /// <param name="address">The address.</param>
+    /// <param name="sideEffects">Whether an I/O read has its side effects.</param>
     /// <returns>The byte.</returns>
-    internal byte ReadMemory(int address)
+    internal byte ReadMemory(int address, bool sideEffects = true)
     {
         int configuration = Mmu.Configuration;
         return C128Pla.Processor(address, configuration, write: false) switch
@@ -148,7 +285,7 @@ internal sealed class C128Bus : IBus<ushort, byte>
             C128Bank.BasicHigh => _basicHigh[address - 0x8000],
             C128Bank.Kernal => _kernal[address - 0xC000],
             C128Bank.CharacterRom => _characters[0x1000 | (address & 0xFFF)],
-            C128Bank.Io => ReadIo(address & 0xFFF),
+            C128Bank.Io => ReadIo(address & 0xFFF, sideEffects),
             C128Bank.Mmu => Mmu.ReadHigh(address - 0xFF00),
             _ => OpenBus
         };
@@ -181,21 +318,34 @@ internal sealed class C128Bus : IBus<ushort, byte>
     ///  Reads the I/O block.
     /// </summary>
     /// <param name="offset">The offset from <c>$D000</c>.</param>
+    /// <param name="sideEffects">
+    ///  Whether the read has its side effects, such as clearing a CIA's interrupt flags.
+    /// </param>
     /// <returns>The byte.</returns>
-    internal byte ReadIo(int offset) => (offset >> 8) switch
+    internal byte ReadIo(int offset, bool sideEffects = true)
     {
-        < 4 => _vic[offset & 0x3F],
-        4 => _sid[offset & 0x1F],
-        5 => Mmu.ReadIo(offset),
-
-        // The VDC's status register: bit 7, ready. Its data register reads the register the address names.
-        6 => (offset & 1) == 0 ? (byte)0x80 : _vdc[_vdcAddress & 0x3F],
-        >= 8 and < 0xC => (byte)(_colourRam[(ProcessorColourBank << 10) | (offset & 0x3FF)] | 0xF0),
-        0xC or 0xD when (offset & 0xF) < 2 => OpenBus,
-        0xC => _cia1[offset & 0xF],
-        0xD => _cia2[offset & 0xF],
-        _ => OpenBus
-    };
+        switch (offset >> 8)
+        {
+            case < 4:
+                return ReadVic(offset, sideEffects);
+            case 4:
+                return sideEffects ? Sid.Read(offset) : Sid.Peek(offset);
+            case 5:
+                return Mmu.ReadIo(offset);
+            case 6:
+                return sideEffects ? Vdc.Read(offset) : Vdc.Peek(offset);
+            case >= 8 and < 0xC:
+                return (byte)(_colourRam[(ProcessorColourBank << 10) | (offset & 0x3FF)] | 0xF0);
+            case 0xC:
+                UpdateInputs(lightPen: sideEffects);
+                return sideEffects ? Cia1.Read((byte)offset) : Cia1.Peek((byte)offset);
+            case 0xD:
+                UpdateInputs(lightPen: sideEffects);
+                return sideEffects ? Cia2.Read((byte)offset) : Cia2.Peek((byte)offset);
+            default:
+                return OpenBus;
+        }
+    }
 
     /// <summary>
     ///  Writes the I/O block.
@@ -206,31 +356,157 @@ internal sealed class C128Bus : IBus<ushort, byte>
     {
         switch (offset >> 8)
         {
+            case < 4 when (offset & 0x3F) == 0x2F:
+                _keyLines = (byte)(value & 7);
+                UpdateInputs();
+                break;
+            case < 4 when (offset & 0x3F) == 0x30:
+                _clockRate = (byte)(value & 3);
+                break;
             case < 4:
-                _vic[offset & 0x3F] = value;
+                Vic.Write(offset, value);
                 break;
             case 4:
-                _sid[offset & 0x1F] = value;
+                Sid.Write(offset, value);
                 break;
             case 5:
                 Mmu.WriteIo(offset, value);
                 break;
-            case 6 when (offset & 1) == 0:
-                _vdcAddress = value;
-                break;
             case 6:
-                _vdc[_vdcAddress & 0x3F] = value;
+                Vdc.Write(offset, value);
                 break;
             case >= 8 and < 0xC:
                 _colourRam[(ProcessorColourBank << 10) | (offset & 0x3FF)] = (byte)(value & 0x0F);
                 break;
             case 0xC:
-                _cia1[offset & 0xF] = value;
+                Cia1.Write((byte)offset, value);
+                UpdateInputs();
                 break;
             case 0xD:
-                _cia2[offset & 0xF] = value;
+                Cia2.Write((byte)offset, value);
+                UpdateInputs();
                 break;
         }
+    }
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.Fetch(int address)
+    {
+        address &= 0x3FFF;
+        return IsCharacterRom(address)
+            ? _characters[0x1000 | (address & 0x0FFF)]
+            : _ram[(Mmu.VideoBank << 16) | VideoBank | address];
+    }
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.FetchColour(int index) => _colourRam[(VideoColourBank << 10) | (index & 0x3FF)];
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.ProcessorByte() =>
+        ProgramCounter is { } counter ? _ram[Mmu.Translate(counter())] : (byte)0xFF;
+
+    /// <inheritdoc/>
+    bool IVicIIMemory.IsCharacterRom(int address) => IsCharacterRom(address & 0x3FFF);
+
+    /// <summary>
+    ///  Gets the colour RAM bank the VIC-IIe sees: HIRAM, the port's bit 1.
+    /// </summary>
+    public int VideoColourBank => (PortLines >> 1) & 1;
+
+    /// <summary>
+    ///  Runs the VIC-IIe's cycle, which comes before the processor's access in it.
+    /// </summary>
+    internal void TickVideo() => Vic.Tick();
+
+    /// <summary>
+    ///  Advances the other devices one bus cycle, after the processor's access in it.
+    /// </summary>
+    internal void Tick()
+    {
+        _ciaClock.Advance();
+        _mainsPhase += _mainsHertz;
+        if (_mainsPhase >= Vic.CpuHertz)
+        {
+            _mainsPhase -= Vic.CpuHertz;
+            Cia1.TodTick();
+            Cia2.TodTick();
+        }
+
+        Sid.Tick();
+        Keyboard.Tick();
+        if (_keyboardVersion != Keyboard.Version)
+        {
+            _keyboardVersion = Keyboard.Version;
+            UpdateInputs();
+        }
+
+        if (_restorePulse > 0)
+        {
+            _restorePulse--;
+        }
+
+        // RESTORE triggers a 556 timer, whose short pulse is the NMI, as on the 64.
+        if (_restore != Keyboard.Restore)
+        {
+            _restore = Keyboard.Restore;
+            if (_restore)
+            {
+                _restorePulse = 64;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
+    ///  bus's, after pulling its lines as CIA 2's PA3-PA5 drive them, through PA6 (CLK) and PA7 (DATA), as on the 64.
+    /// </summary>
+    /// <param name="lightPen">Whether to move the VIC-IIe's light pen pin too, which a peek does not.</param>
+    internal void UpdateInputs(bool lightPen = true)
+    {
+        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
+        Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+
+        // The VIC-IIe's light pen pin is CIA 1's PB4, as on the 64.
+        if (lightPen)
+        {
+            Vic.LightPen = (Cia1.PortB & 0x10) != 0;
+        }
+
+        byte serial = Cia2.PortAOutput;
+        SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
+        SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
+        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0);
+        SerialLines sampled = Serial.SampledBy(SerialPort);
+        int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
+        int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
+        Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    // The VIC-IIe's registers, with XSCAN and CLKRATE its own.
+    private byte ReadVic(int offset, bool sideEffects) => (offset & 0x3F) switch
+    {
+        0x2F => (byte)(_keyLines | 0xF8),
+        0x30 => (byte)(_clockRate | 0xFC),
+        _ => sideEffects ? Vic.Read(offset) : Vic.Peek(offset)
+    };
+
+    // The character ROM answers the VIC-IIe at $1000-$1FFF of each 16K while CHAREN is low.
+    private bool IsCharacterRom(int address) => (PortLines & 4) == 0 && (address & 0x3000) == 0x1000;
+
+    // Takes the CIAs' interrupts again if the clock has reached an event of theirs, or something has read or changed
+    // them, since the last look; both are looked at, so each catches up to its next event.
+    private void LookAtCias()
+    {
+        if (!_ciaClock.Due)
+        {
+            return;
+        }
+
+        _ciaClock.Rest();
+        _cia1Interrupt = Cia1.InterruptRequested;
+        _cia2Interrupt = Cia2.InterruptRequested;
+        _ciaClock.Wake(Cia1.NextEventCycle);
+        _ciaClock.Wake(Cia2.NextEventCycle);
     }
 
     /// <summary>

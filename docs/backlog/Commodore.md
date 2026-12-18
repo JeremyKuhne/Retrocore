@@ -1269,8 +1269,16 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   returned its power-on `$00` from `$DC01` made the BIOS see the Commodore key and pick C64 mode, so the stub's
   ports read `$FF` (no key down). `C128MachineTests` runs this for both ROM
   years.
-- **D1c, the 40-column screen**: the VIC-IIe, the SID, the CIAs and the keyboard, to `READY.` on the 40-column
-  screen.
+- **D1c, the 40-column screen**, in two parts:
+  - **D1c-1** (built): the 64's `VicII`, `Sid` and `Cia6526` on `C128Bus`, with the VIC-IIe's XSCAN (`$D02F`) and
+    CLKRATE (`$D030`), the video bank from the RCR's bit 6 and CIA 2, CHAREN's character ROM at `$1000` of every 16K,
+    HIRAM's colour RAM bank, IRQ, NMI and BA (which also holds the Z80), and `C128Vdc`, the 8563's registers and RAM
+    with block write and copy: the kernal clears the 80-column screen at start-up, block-writing (its loop at
+    `$C53C`) until R18/R19 reach the screen's end, so the boot needs them before the VDC's display (D1d).
+    `C128MachineTests.BasicIsReadyOnTheFortyColumnScreen` boots both ROM years to the banner and `READY.`. The 8502
+    stays at 1 MHz whatever CLKRATE says, for now.
+  - **D1c-2**: the 128's keyboard: the extra keys on XSCAN's K0-K2 lines and CAPS LOCK on the port's bit 6, with
+    typing tests.
 - **D1d, the VDC**, the 80-column screen and the 40/80 key.
 
 What D1 needs as a whole:

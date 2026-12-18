@@ -141,6 +141,13 @@ public class Ti99MachineTests
         memory.KindAt(0x9000).Should().Be(MemoryKind.None);
         memory.WriteArea(0x9000).Should().Be(Ti99MemoryArea.SpeechWrite);
         memory.WriteArea(0x9800).Should().Be(Ti99MemoryArea.GromWrite);
+        memory.WriteArea(0x9400).Should().Be(Ti99MemoryArea.SpeechWrite);
+        memory.WriteArea(0x9C00).Should().Be(Ti99MemoryArea.GromWrite);
+
+        Ti99RecordingCartridge cartridge = new();
+        machine.Console.Bus.Cartridge = cartridge;
+        host.Peek(0x7000).Should().Be(0xFF);
+        cartridge.Cycles.Should().BeEmpty();
         memory.WriteArea(0x8800).Should().Be(Ti99MemoryArea.VideoRead);
         memory.ReadArea(0x9800).Should().Be(Ti99MemoryArea.GromRead);
 

@@ -213,8 +213,8 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
-    // The cartridge's and the I/O port's spaces, the speech module's included, are unknown: the console cannot say
-    // what a cartridge or card holds there, and a peek does not reach them (Ti99Bus.Peek). The sound chip, the video
+    // The cartridge's and the I/O port's spaces, the speech module's included, are unknown: a cartridge's writes can
+    // page it, a card's contents are its own, and a peek reaches neither (Ti99Bus.Peek). The sound chip, the video
     // display processor and the GROMs are the console's devices.
     private static MemoryKind Kind(Ti99MemoryArea area) => area switch
     {

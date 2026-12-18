@@ -318,6 +318,7 @@ public partial class MerlinFrontendTests
     [DataRow("        XC XC\n        MX %100", "0 through 3")]
     [DataRow("        XCE $12", "no operand")]
     [DataRow("        LDAL $1234", "long addressing")]
+    [DataRow("        XC XC\n        LDAL ()", "indirect operand")]
     [DataRow("        IF MX=1\n        FIN", "65816")]
     [DataRow("        HEX 0", "pairs")]
     [DataRow("        ASC 'unterminated", "Unterminated")]
@@ -341,23 +342,28 @@ public partial class MerlinFrontendTests
     [TestMethod]
     public void Merlin32RejectsAnOversizedStatusMask()
     {
+        MerlinToolchain.RequireExecutable();
         Action assemble = () => MerlinToolchain.Assemble("Entry   NOP\n        XC XC\n        REP #$120\n");
         assemble.Should().Throw<InvalidOperationException>().WithMessage("*Bad value*");
     }
 
     /// <summary>
-    ///  A CPU selection in a native include takes effect for later Merlin instructions.
+    ///  Merlin immediates use the byte width of the final CPU, even across a native CPU selection.
     /// </summary>
+    /// <param name="text">The ordering of the load and CPU selection.</param>
+    /// <param name="cpu">The host CPU.</param>
     [TestMethod]
-    public void MerlinLowersOperandsForTheCpuAnIncludeSelected()
+    [DataRow("        XC XC\n        PUT flat.s\n        LDA #$1234\n", "Mos6502")]
+    [DataRow("        LDA #$1234\n        PUT flat.s\n", "W65C816")]
+    public void MerlinLowersOperandsForTheResolvedCpu(string text, string cpu)
     {
         string directory = Directory.CreateTempSubdirectory("retrocore-merlin-cpu-").FullName;
         try
         {
             File.WriteAllText(Path.Join(directory, "flat.s"), "; retrocore: dialect=native\n.cpu Mos6502\n");
             AssemblyResult result = new NativeAssembler().Assemble(
-                new AssemblySource("        XC XC\n        PUT flat.s\n        LDA #$1234\n", Path.Join(directory, "main.s")),
-                new(ProcessorVariant.Mos6502, 0x1000, 0x1000)
+                new AssemblySource(text, Path.Join(directory, "main.s")),
+                new(cpu, 0x1000, 0x1000)
                 {
                     Dialect = AssemblyDialect.Merlin,
                     SourceResolver = new FileAssemblySourceResolver()
@@ -370,6 +376,57 @@ public partial class MerlinFrontendTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///  A status mask changes only the widths it names, including after a native include.
+    /// </summary>
+    [TestMethod]
+    public void MerlinKeepsNativeWidthAssertionsAcrossUnrelatedStatusChanges()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-width-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "widths.s"), "; retrocore: dialect=native\n.a16\n");
+            const string Text = """
+                        XC XC
+                        PUT widths.s
+                        SEP #$10
+                        LDA #$1234
+                        IF MX=1
+                        LDX #$56
+                        FIN
+                """;
+
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(Text, Path.Join(directory, "main.s")),
+                new("Mos6502", 0x1000, 0x1000)
+                {
+                    Dialect = AssemblyDialect.Merlin,
+                    SourceResolver = new FileAssemblySourceResolver()
+                });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(0xE2, 0x10, 0xA9, 0x34, 0x12, 0xA2, 0x56);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A host-selected 65816 starts Merlin at its normal eight-bit data and index widths.
+    /// </summary>
+    [TestMethod]
+    public void HostSelectedMerlinStartsWithEightBitWidths()
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource("        IF MX=3\n        LDA #$1234\n        LDX #$ABCD\n        FIN\n"),
+            new("W65C816", 0x1000, 0x1000) { Dialect = AssemblyDialect.Merlin });
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34, 0xA2, 0xCD);
     }
 
     /// <summary>

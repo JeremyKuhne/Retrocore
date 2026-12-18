@@ -676,6 +676,13 @@ internal sealed partial class AssemblyPreprocessor
             // state is made only once a line needs it, so a plain native source stays on its fast path.
             _cpu = node.Operand.Text;
             if (_ca65State is { } state) { state.Cpu = Ca65CpuNumber(_cpu); }
+            if (node.Dialect != AssemblyDialect.Merlin) { _merlinMx = 3; }
+        }
+        else if (node.Kind == AssemblyStatementKind.ImmediateWidth && node.Label is null && node.Operand.Memory.IsEmpty)
+        {
+            ReadOnlySpan<char> width = node.OperationMemory.Span;
+            int bit = width[1] is 'a' or 'A' ? 2 : 1;
+            _merlinMx = width[^1] == '8' ? _merlinMx | bit : _merlinMx & ~bit;
         }
 
         if (original.Dialect != AssemblyDialect.Native) { node.WidthPolicy = AssemblyWidthPolicy.SourceOrder; }

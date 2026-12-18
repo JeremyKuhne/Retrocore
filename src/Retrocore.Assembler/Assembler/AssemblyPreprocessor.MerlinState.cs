@@ -32,11 +32,6 @@ internal sealed partial class AssemblyPreprocessor
         internal int CpuLevel { get; set; }
 
         /// <summary>
-        ///  Gets or sets the assembler's M and X bits, packed in that order.
-        /// </summary>
-        internal int Mx { get; set; } = 3;
-
-        /// <summary>
         ///  Gets or sets the in-memory output filename.
         /// </summary>
         internal string? Output { get; set; }

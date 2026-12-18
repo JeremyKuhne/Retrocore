@@ -219,15 +219,6 @@ internal partial struct LayoutStatement
         (_values & narrow) != 0 ? true : (_values & wide) != 0 ? false : null;
 
     /// <summary>
-    ///  Gets or sets whether to keep only the low bits of a mode-sized immediate.
-    /// </summary>
-    internal bool TruncatesImmediate
-    {
-        readonly get => (_values & LayoutValues.TruncatesImmediate) != 0;
-        set => _values = value ? _values | LayoutValues.TruncatesImmediate : _values & ~LayoutValues.TruncatesImmediate;
-    }
-
-    /// <summary>
     ///  Gets or sets whether this statement belongs to a dummy region rather than BSS.
     /// </summary>
     internal bool IsDummy

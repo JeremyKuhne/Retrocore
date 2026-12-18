@@ -7,6 +7,7 @@ namespace Retrocore.Assembler;
 internal sealed partial class AssemblyPreprocessor
 {
     private MerlinState? _merlin;
+    private int _merlinMx = 3;
 
     /// <summary>
     ///  Separates Merlin macro arguments in a translated invocation. Merlin uses ';', which the native line
@@ -117,7 +118,7 @@ internal sealed partial class AssemblyPreprocessor
                 {
                     return !w65C816
                         ? throw new AssemblyError(0, "65816 IF MX requires two XC selections.")
-                        : $".if {Expression($"{state.Mx}{operand.AsSpan(2)}")}";
+                        : $".if {Expression($"{_merlinMx}{operand.AsSpan(2)}")}";
                 }
 
                 string characters = new([.. operand.Where(character => !char.IsWhiteSpace(character))]);
@@ -174,7 +175,7 @@ internal sealed partial class AssemblyPreprocessor
             state.CpuLevel = level;
             if (level != 2) { return level == 0 ? ".cpu Mos6502" : ".cpu Wdc65C02"; }
             Emit(line, ".cpu W65C816");
-            return SetMerlinWidths(line, state, state.Mx);
+            return SetMerlinWidths(line, _merlinMx);
         }
 
         if (operation == "MX")
@@ -183,7 +184,7 @@ internal sealed partial class AssemblyPreprocessor
             if (!Constant(Expression(operand), line.Location, out long mx, "MX")) { return ""; }
             if (mx is < 0 or > 3) { throw new AssemblyError(0, "MX must be in the range 0 through 3."); }
             EmitLabel();
-            return SetMerlinWidths(line, state, (int)mx);
+            return SetMerlinWidths(line, (int)mx);
         }
 
         if (operation == "ENT")
@@ -341,7 +342,7 @@ internal sealed partial class AssemblyPreprocessor
 
                 Emit(line, $"{prefix}{operation} #{immediate}");
                 int widths = (int)(mask >> 4) & 3;
-                return SetMerlinWidths(line, state, operation == "SEP" ? state.Mx | widths : state.Mx & ~widths);
+                return SetMerlinWidths(line, operation == "SEP" ? _merlinMx | widths : _merlinMx & ~widths, widths);
             }
 
             return $"{prefix}{operation} {widthPrefix}#{immediate}";
@@ -353,6 +354,11 @@ internal sealed partial class AssemblyPreprocessor
             int close = operand.LastIndexOf(')');
             if (close < 0) { throw new AssemblyError(0, "Unterminated Merlin indirect operand."); }
             List<string> inner = Ca65Frontend.Split(operand[1..close]);
+            if (inner.Count is not (1 or 2))
+            {
+                throw new AssemblyError(0, "A Merlin indirect operand requires an expression and optional index.");
+            }
+
             string index = inner.Count > 1 ? $",{inner[1]}" : "";
             return $"{prefix}{operation} {widthPrefix}({Expression(inner[0])}{index}){operand.AsSpan(close + 1)}";
         }
@@ -365,10 +371,12 @@ internal sealed partial class AssemblyPreprocessor
             : $"{prefix}{operation} {widthPrefix}{zero}{address}";
     }
 
-    private string SetMerlinWidths(Line line, MerlinState state, int mx)
+    private string SetMerlinWidths(Line line, int mx, int mask = 3)
     {
-        state.Mx = mx;
-        Emit(line, (mx & 2) != 0 ? ".a8" : ".a16");
+        if (mask == 0) { return ""; }
+        string accumulator = (mx & 2) != 0 ? ".a8" : ".a16";
+        if ((mask & 1) == 0) { return accumulator; }
+        if ((mask & 2) != 0) { Emit(line, accumulator); }
         return (mx & 1) != 0 ? ".i8" : ".i16";
     }
 

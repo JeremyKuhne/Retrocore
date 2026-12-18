@@ -81,6 +81,8 @@ public class C128DiskTests
         Cbm1541 drive = machine.AddDisk(C64DiskTests.DriveRoms());
         machine.RunUntil(static _ => false, 500_000);
         ushort vector = (ushort)(drive.Bus.Read(0xFFFC) | (drive.Bus.Read(0xFFFD) << 8));
+        ushort before = drive.Processor.Registers.ProgramCounter;
+        Assert.IsFalse(before >= vector && before <= vector + 4, "The drive has left its reset code.");
         machine.Reset();
 
         // Twelve of the 128's cycles, 11 or 12 of the drive's: the reset's seven, then an instruction or two.

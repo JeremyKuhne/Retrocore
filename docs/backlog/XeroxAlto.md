@@ -7,7 +7,7 @@ oracle) is built. So is phase 2: the microassembler, ROM0's source (with the con
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
 assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
-drive (3d) boot the Executive from a Bitsavers pack. The proposed
+drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass. The proposed
 decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -632,3 +632,14 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   seconds of machine time; `AltoDiskTests` checks the boot sector and that the display then has over 1,000 black
   points (with `RETROCORE_ALTO_MEDIA`), the image round trip, the format, a write and read back across a seek and head,
   a header check, a checksum error, a failed seek and an empty drive.
+- **Phase 3e, the diagnostics pack** (2026-12-18): Xerox's diagnostics pack (Bitsavers' `diags.dsk`) boots to the
+  Executive, and `AltoDiagnosticsTests` (with `RETROCORE_ALTO_MEDIA`) runs three of its programs by typing their names
+  and clicking, and reads their answers off the display point by point. MadTest, the catalog's "bootfile diagnostic that
+  runs tests on an Alto's RAM, ALU, and emulator", counts "1 pass" on its summary line (about 4 minutes of host time).
+  DiEx, the Diablo exerciser, run with its menu's starting settings (writing disabled, "All Disk", one repeat),
+  finishes, and its status report then gives the last track as 202 and "No errors.". KeyTest changes the points within
+  the cap of every `AltoKey` and no others, the letters and digits under their labels, each keyset key's column left to
+  right, and each mouse button's mark in the cursor (red left, yellow middle, blue right). MadTest also reports
+  "ACSOURCE ROM is old" for the dumped U3, which the SDK's PROM matches and which differs from manual section 3.4 (phase
+  2c-3a; appendix G's ACSOURCE bug). CrtTest, the display linearity patterns, has nothing to check beyond phase 3b's
+  display. Left in phase 3: the ContrAlto 2 trace and screen comparison, and the machine in the extension.

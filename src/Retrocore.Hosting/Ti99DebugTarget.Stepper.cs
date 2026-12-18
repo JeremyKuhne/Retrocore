@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Machines.Ti99;
 
 namespace Retrocore.Hosting;
@@ -16,7 +17,7 @@ internal sealed partial class Ti99DebugTarget
     ///  <para>
     ///   The TMS 9900 core runs a whole instruction or sequence in a step, so the processor is always between them.
     ///   Its calls leave no frames on a stack (<c>BL</c> keeps the return in R11, <c>BLWP</c> and <c>XOP</c> in the
-    ///   new workspace's R13-R15), and the stepper follows none.
+    ///   new workspace's R13-R15); <see cref="Tms9900CallStack"/> follows them from each step's registers and opcode.
     ///  </para>
     /// </remarks>
     /// <param name="machine">The machine.</param>
@@ -24,8 +25,13 @@ internal sealed partial class Ti99DebugTarget
     {
         private bool _entered;
 
+        /// <summary>
+        ///  Gets the calls the steps have followed.
+        /// </summary>
+        internal Tms9900CallStack Calls { get; } = new(machine.Console.Bus.Peek);
+
         /// <inheritdoc/>
-        public readonly IDebugCallStack CallStack => NoCallStack.Instance;
+        public readonly IDebugCallStack CallStack => Calls;
 
         /// <summary>
         ///  Gets whether the last step was an interrupt's or LOAD's sequence, which ends at its handler's first
@@ -69,9 +75,19 @@ internal sealed partial class Ti99DebugTarget
         /// </remarks>
         public bool Step()
         {
-            bool running = !machine.Console.Processor.IsIdle && !machine.Console.Processor.Hold;
+            Tms9900Processor<Ti99Bus> processor = machine.Console.Processor;
+            bool running = !processor.IsIdle && !processor.Hold;
+            Tms9900Registers before = processor.Registers;
+            byte high = machine.Console.Bus.Peek(before.ProgramCounter);
+            byte low = machine.Console.Bus.Peek((ushort)(before.ProgramCounter + 1));
+            ushort opcode = (ushort)((high << 8) | low);
+
             StepStop stop = machine.Console.Step();
             _entered = stop == StepStop.InterruptEntered;
+
+            // A pass of the idle state or a clock of the hold state ran no instruction.
+            bool ran = running || stop is StepStop.InterruptEntered or StepStop.ResetCompleted;
+            if (ran) { Calls.Complete(before, processor.Registers, stop, opcode); }
             return stop == StepStop.InstructionRetired || (running && stop == StepStop.Waiting);
         }
 
@@ -85,6 +101,7 @@ internal sealed partial class Ti99DebugTarget
         {
             machine.Console.Run((ulong)Math.Max(cycles, 0));
             _entered = false;
+            Calls.Reset();
         }
     }
 }

@@ -82,24 +82,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///   interrupts switch as other processors push a stack.
     ///  </para>
     /// </remarks>
-    public override DebugFrame Frame
-    {
-        get
-        {
-            Tms9900Registers registers = _machine.Console.Processor.Registers;
-            DebugFrame frame = new()
-            {
-                ProgramCounter = registers.ProgramCounter,
-                StackPointer = registers.WorkspacePointer
-            };
-
-            frame[0] = registers.ProgramCounter;
-            frame[1] = registers.WorkspacePointer;
-            frame[2] = registers.Status;
-            frame[3] = (uint)(registers.Status >> 8);
-            return frame;
-        }
-    }
+    public override DebugFrame Frame => Tms9900CallStack.Of(_machine.Console.Processor.Registers);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -124,6 +107,18 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             registers.ProgramCounter = (ushort)value;
             _machine.Console.Processor.Registers = registers;
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A reset forgets the calls at once, rather than when the RESET sequence runs at the next step.
+    ///  </para>
+    /// </remarks>
+    public override void Reset()
+    {
+        base.Reset();
+        Stepper.Calls.Reset();
     }
 
     /// <inheritdoc/>
@@ -179,7 +174,8 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <remarks>
     ///  <para>
     ///   Calls are <c>BL</c>, which leaves the return address in R11, and <c>BLWP</c> and <c>XOP</c>, which switch
-    ///   workspaces; none leaves a frame on a stack, and the debugger follows none of them yet.
+    ///   workspaces. None leaves a frame on a stack, so the call cycle counts and contract checks, which watch one, see
+    ///   none; the call stack follows them (<see cref="Tms9900CallStack"/>).
     ///  </para>
     /// </remarks>
     public override (uint Target, int Length)? CallAt(uint address) => null;

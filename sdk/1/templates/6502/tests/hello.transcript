@@ -1,0 +1,4 @@
+# What `dotnet retrocore test` plays on every target: the greeting shows. A machine that shows only capitals writes
+# HELLO, WORLD!, so letters match in either case. A line that starts "> " is typed; see README.md's Testing.
+case: any
+Hello, world!

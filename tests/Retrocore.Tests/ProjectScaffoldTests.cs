@@ -56,7 +56,8 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  <c>retrocore new</c> with no machines named writes a target for each family, with its usual environment, and
-    ///  the repository's files; every target builds its environment's media at once.
+    ///  the repository's files; every target builds its environment's media at once, and plays the template's
+    ///  transcript.
     /// </summary>
     [TestMethod]
     public void NewWritesARepositoryWhoseTargetsAllBuild()
@@ -68,7 +69,7 @@ public sealed class ProjectScaffoldTests
 
         Files(project).Should().BeEquivalentTo(
             ".config/dotnet-tools.json", ".github/workflows/build.yml", ".gitignore", ".vscode/extensions.json", "README.md",
-            "retrocore.json", "src/main.s",
+            "retrocore.json", "src/main.s", "tests/hello.transcript",
             "src/platform/apple1/console.s", "src/platform/apple2/console.s", "src/platform/pet/console.s",
             "src/platform/bbc/console.s", "src/platform/sos/console.s",
             "src/platform/bare/exit.s", "src/platform/wozmon/exit.s", "src/platform/dos33/exit.s", "src/platform/sos/exit.s",
@@ -84,6 +85,7 @@ public sealed class ProjectScaffoldTests
         string workflow = File.ReadAllText(Path.Join(project, ".github", "workflows", "build.yml"));
         workflow.Should().Contain("run: dotnet tool restore\n");
         workflow.Should().Contain("run: dotnet retrocore build --all\n");
+        workflow.Should().Contain("run: dotnet retrocore test\n");
         workflow.Should().Contain("path: artifacts/\n");
         workflow.Should().NotContain(Placeholder, "every placeholder is filled");
         string readme = File.ReadAllText(Path.Join(project, "README.md"));
@@ -103,6 +105,12 @@ public sealed class ProjectScaffoldTests
             File.Exists(build.Binary).Should().BeTrue(target.Name);
             (build.Media.File ?? build.Media.Image).Should().NotBeNull($"{target.Name} writes its environment's media");
         }
+
+        // The template's transcript plays on every target: the greeting shows, in capitals or not.
+        using StringWriter played = new();
+        using StringWriter failures = new();
+        TestCommand.Run(["--project", project], played, failures).Should().Be(0, failures.ToString());
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith("5 passed, 0 failed, 0 skipped.\n");
     }
 
     /// <summary>

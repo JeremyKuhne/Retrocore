@@ -306,7 +306,7 @@ internal static class TestCommand
                         return false;
                     }
 
-                    if (shown.Any(row => row.Contains(next, StringComparison.Ordinal)))
+                    if (shown.Any(row => row.Contains(next, Comparison(transcript))))
                     {
                         string already = $"\"{next}\", expected after it, is on the screen already, so it cannot say when the line has been read";
                         Fail(error, play, transcript, step, already, shown);
@@ -338,6 +338,7 @@ internal static class TestCommand
             else
             {
                 stopOn = Contains(step.Expect ?? "");
+                if (transcript.AnyCase) { stopOn["ignoreCase"] = true; }
             }
 
             JsonObject request = new()
@@ -369,6 +370,9 @@ internal static class TestCommand
         return true;
     }
 
+    private static StringComparison Comparison(ProjectTranscript transcript) =>
+        transcript.AnyCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     private static JsonObject Contains(string text) => new() { ["kind"] = "screenContains", ["contains"] = text };
 
     private static string Why(string outcome, TranscriptStep step, int seconds)
@@ -376,7 +380,8 @@ internal static class TestCommand
         string time = seconds == 1 ? "1 second" : $"{seconds} seconds";
         return outcome switch
         {
-            "cycleBudgetExceeded" when step.Expect is null => $"the machine did not read it and ask again in {time} of its time",
+            "cycleBudgetExceeded" when step.Expect is null =>
+                $"the machine did not read it and ask again in {time} of its time (a program that reads the keyboard itself needs the transcript's input: keys)",
             "cycleBudgetExceeded" => $"it did not show in {time} of the machine's time",
             "inputNotAccepted" => "the machine did not take the line typed",
             _ => $"the run ended: {outcome}"

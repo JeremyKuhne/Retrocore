@@ -1,0 +1,9 @@
+# Pirate Adventure's opening, on the targets below (the Apple-1s play pirate-apple1.transcript): the flat in London,
+# then up the stairs. The PET and the Apple II show only capitals, so letters match in either case.
+# `dotnet retrocore test` plays it; tools/Test-AdventureDap.mjs plays the whole game, character for character.
+targets: apple2 apple2-dos apple2-prodos apple3-sos pet pet-basic pet-disk bbc bbc-dfs
+case: any
+I'm in a Flat in london
+> GET RUM
+> CLIMB STAIRS
+I'm in a alcove

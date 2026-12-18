@@ -99,10 +99,11 @@ The workflow a developer follows, and the one this plan's sample is built with:
      src/main.s                     a hello world that builds for every target
      src/platform/<family>/         each family's console layer, started for you
      src/platform/<environment>/    how a program ends in each environment, and bare's
+     tests/hello.transcript         what every target's screen shows, for retrocore test
      .config/dotnet-tools.json      retrocore, pinned
      .vscode/extensions.json        recommends the Retrocore extension
      .gitignore                     artifacts/ and obj/
-     .github/workflows/build.yml    restores the tool and builds every target
+     .github/workflows/build.yml    restores the tool, builds every target and plays the transcript
      README.md                      how to build, debug and add a target
    ```
 
@@ -112,8 +113,8 @@ The workflow a developer follows, and the one this plan's sample is built with:
 4. **Debug.** Open the folder in VS Code and pick the target in the status bar (`adventure · apple2-dos ▾`). F5
    builds it, starts its machine and stops at the entry point. No launch.json is needed.
 
-5. **CI.** The generated workflow sets up .NET, runs `dotnet tool restore`, and runs `dotnet retrocore build --all`,
-   keeping each target's disk or tape image as a build artifact. `dotnet retrocore test` plays the project's
+5. **CI.** The generated workflow sets up .NET, runs `dotnet tool restore` and `dotnet retrocore build --all`, and keeps
+   each target's disk or tape image as a build artifact. It then runs `dotnet retrocore test`, which plays the project's
    transcripts on its targets under emulation ([Testing under emulation](#testing-under-emulation)).
 
 **Delivery.** `retrocore` is a .NET tool carrying the SDK majors it supports. A repository pins its version in
@@ -562,12 +563,13 @@ HELLO, WORLD!
 5
 ```
 
-Each line is a step, its trailing spaces dropped. A line that starts `> `, or is `>` alone, is typed, with Return;
-any other line is text a row of the screen must show before the next step. Blank lines and `#` lines are left out,
-and a leading `\` is dropped, so `\>` expects that character, and a first step that looks like a header does not read
-as one. Before the first step, `targets:` names the targets it plays on (every target without it), `timeout:` gives
-the seconds of the machine's time each step has, 1 to 3600 and 60 by default, and `input: keys` types every line as
-keys. `--target` plays one target's.
+Each line is a step, its trailing spaces dropped. A line that starts `> `, or is `>` alone, is typed, with Return; any
+other line is text a row of the screen must show before the next step. Blank lines and `#` lines are left out, and a
+leading `\` is dropped, so `\>` expects that character, and a first step that looks like a header does not read as one.
+Before the first step, `targets:` names the targets it plays on (every target without it), `timeout:` gives the seconds
+of the machine's time each step has, 1 to 3600 and 60 by default, `input: keys` types every line as keys, and `case:
+any` matches expected lines' letters in either case, for a transcript shared by machines that show only capitals and
+machines that show lowercase. `--target` plays one target's.
 
 Each play is a launch of its own through the debug adapter, in the host's process: the machine boots the target's image
 as F5 does, stops at the program's entry, and runs unthrottled from there, through `retro/runUntil`
@@ -585,8 +587,9 @@ runs out of time fails the play at its line, showing the screen. Missing boot me
 standard error, and `N passed, N failed, N skipped.`, counting plays (a transcript that cannot be read counts as one
 failure), and exits 1 when anything failed.
 
-Not yet: a transcript matched character for character against a console (only the Apple-1 has a console sink), the
-memory guard, and the template's workflow and the adventure running their transcripts this way.
+`retrocore new`'s template has `tests/hello.transcript`, which its workflow plays, and the adventure has its games'
+openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
+console (only the Apple-1 has a console sink), and the memory guard.
 
 ## Debugging in VS Code
 

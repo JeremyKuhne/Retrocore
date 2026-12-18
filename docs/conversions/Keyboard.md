@@ -48,5 +48,6 @@ The IDs are KB.
   comment names its keys.
 - KB-4. The tables of words are `.dbyt`, as the 6801 reads its words high byte first: the start-up table's addresses,
   the columns' data direction bits, the network's steps and the vectors.
-- KB-5. The SDK doesn't build the keyboard's ROM from source yet: the Adam runs its dump. The Adam's debug target loads only
-  its Z80 sources (OS7, EOS, SmartWriter), so this source is for reading and for the tests.
+- KB-5. The Adam runs the keyboard's dump, or without dumps (or with `roms: sdk`) this source's build (2026-12-18).
+  The Adam's debug target loads only its Z80 sources (OS7, EOS, SmartWriter) for debugging, so the debugger doesn't
+  show this one.

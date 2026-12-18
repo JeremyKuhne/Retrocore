@@ -350,7 +350,7 @@ public class AdamTests
     [TestMethod]
     public void SmartWriterStartsWithBusRequests()
     {
-        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip();
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms();
         byte[] Screen(bool busRequests)
         {
             AdamMachine machine = new(roms) { BusRequests = busRequests };

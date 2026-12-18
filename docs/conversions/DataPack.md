@@ -59,5 +59,5 @@ The IDs are DDP.
 - DDP-5. What the code does that a reader might not expect is said where it happens: `WRITE_BYTE` shifts each byte
   out of memory, so writing empties the block buffer; a read's block stays named in `BUFFER_BLOCK` when its sum is
   wrong; `COMMAND_NO_PACK` stores `REQUESTED_DRIVE` back into itself; and the length of a data message isn't checked.
-- DDP-6. As for the keyboard (KB-5), the Adam runs the data drives' dump; this source is for reading and for the
-  tests.
+- DDP-6. As for the keyboard (KB-5), the Adam runs the data drives' dump, or this source's build without dumps; the
+  debugger doesn't show it.

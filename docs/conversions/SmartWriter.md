@@ -59,6 +59,6 @@ The IDs are SW.
   one, it is an offset from it (`WORKSPACE + $48`, a row on). The cells' flags, the paging blocks' states and the
   print codes (`$13` and `$14` start and end hi-lite) stay numbers, as in OS7's and EOS's sources; the doc blocks
   say what they mean.
-- SW-7. The SDK still doesn't build the Adam's ROMs from source: the Adam needs its dumps. When its ROMs hold the
-  SmartWriter the source assembles to, the debugger shows SmartWriter's source for each statement whose bytes memory
-  holds at its address, the copied code in RAM included.
+- SW-7. Without dumps (or with `roms: sdk`), the Adam builds every chip from the SDK's sources (2026-12-18). When its
+  ROMs hold the SmartWriter the source assembles to, the debugger shows SmartWriter's source for each statement whose
+  bytes memory holds at its address, the copied code in RAM included.

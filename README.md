@@ -145,8 +145,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
 sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or
-PAL. The Adam still needs MAME's `adam` and `adam_kb` sets; its OS7, EOS and SmartWriter sources are
-for debugging, not a full SDK launch.
+PAL, and the Adam for every chip: OS7, EOS, SmartWriter and the 6801s' firmware.
 
 ## Documentation
 

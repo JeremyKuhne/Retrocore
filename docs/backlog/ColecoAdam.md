@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision is done. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision is done, and the Adam builds every chip from the SDK's sources when there are no dumps (or with `roms: sdk`). The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -381,5 +381,7 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 - The PAL ColecoVision and the TMS9929A's timing. Done 2026-12-18: oracle tests check the PAL machine against MAME's
   `colecop` (they matched with no change), and `Os7.asm` builds the PAL OS7 with `PAL` set to 1.
 - The 6801s in the debugger beside the Z80: their threads, registers and memory.
+- The Adam from the SDK's sources (added 2026-12-18 from the SDK review): `roms: sdk`, or no dumps, builds OS7, EOS,
+  SmartWriter and the five 6801 firmware ROMs, and the Adam's tests take that build when the dumps are missing. Done.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
   model.

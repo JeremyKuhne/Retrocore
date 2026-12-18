@@ -63,8 +63,8 @@ The IDs are EOS.
 - EOS-5. Offsets into the FCBs, directory entries, PCB and DCBs stay numbers (`[IX+$18]`), as in OS7's source; the
   doc blocks give what the routines read and write. Error codes stay numbers too, and the source's header lists
   them.
-- EOS-6. The SDK doesn't build the Adam's ROMs from source yet: SmartWriter has none, so the Adam still needs its
-  dumps. When the EOS chip the Adam runs is the one the source assembles to, the debugger shows EOS's source for each
-  statement whose bytes RAM holds at its address (not only when all of EOS is there).
-  (2026-12-16: SmartWriter now has a source, [SmartWriter.md](SmartWriter.md); the Adam still runs its dumps, as
-  SW-7 says.)
+- EOS-6. Without dumps (or with `roms: sdk`) the Adam runs this source's build, with SmartWriter's and the 6801s'
+  builds (2026-12-18; at first SmartWriter had no source, so the Adam needed its dumps). When the EOS chip the Adam
+  runs is the one the source assembles to, the debugger shows EOS's source for each statement whose bytes RAM holds
+  at its address (not only when all of EOS is there). ([SmartWriter.md](SmartWriter.md)'s SW-7 says the same of
+  SmartWriter.)

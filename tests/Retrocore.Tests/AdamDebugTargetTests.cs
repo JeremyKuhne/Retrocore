@@ -19,7 +19,7 @@ public sealed class AdamDebugTargetTests
     ///  The launch loads the ROMs by MAME's names from the folder's <c>adam</c>, <c>adam_kb</c>, <c>adam_ddp</c>
     ///  and <c>adam_fdc</c> folders and starts SmartWriter, with a Data Pack drive only where <c>adam_ddp</c>'s ROM is;
     ///  with a cartridge it starts the cartridge; the memory expander is in unless <c>memoryExpander</c> is false;
-    ///  <c>roms: sdk</c> and a folder without the dumps are refused.
+    ///  a folder without the dumps is refused.
     /// </summary>
     [TestMethod]
     public void LaunchLoadsTheRomsAndTheCartridge()
@@ -75,8 +75,6 @@ public sealed class AdamDebugTargetTests
                 target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("game.col");
             }
 
-            Action sdk = () => AdamDebugTarget.Launch(new() { ["romDirectory"] = folder, ["roms"] = "sdk" });
-            sdk.Should().Throw<ArgumentException>().WithMessage("The SDK does not build the Adam's ROM set*");
             File.Delete(Path.Join(folder, "adam_kb", "keyboard.u2"));
             Action missing = () => Launch(folder);
             missing.Should().Throw<ArgumentException>()
@@ -126,6 +124,45 @@ public sealed class AdamDebugTargetTests
 
         AdamTyping.Key(AdamTyping.KeyCodes + (int)AdamKey.Lock).Should().Be((AdamKey.Lock, false));
         AdamTyping.Key(AdamTyping.KeyCodes + (int)AdamKey.WildCard).Should().Be((AdamKey.WildCard, false));
+    }
+
+    /// <summary>
+    ///  With <c>roms: sdk</c>, even beside a folder of dumps, the Adam runs the SDK's build of every chip, says so, has
+    ///  its Data Pack drive, both disk drives and its printer, and starts SmartWriter; the debugger shows the sources
+    ///  of OS7, EOS and SmartWriter.
+    /// </summary>
+    [TestMethod]
+    public void SdkBuildRunsSmartWriter()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            });
+
+            target.Hardware().Single(row => row.Id == "rom").Value.Should().EndWith(", from the SDK's sources");
+            AdamBus bus = target.Machine.Bus;
+            bus.DataPack.Should().NotBeNull();
+            bus.Disk.Should().NotBeNull();
+            bus.Disk2.Should().NotBeNull();
+            bus.Printer.Should().NotBeNull();
+            target.Machine.Run(ColecoTiming.ClockHertz / 10);
+            bus.AreaAt(0x0000).Should().Be(AdamMemoryArea.SmartWriter);
+            bus.Ram[0x8000..].ToArray().Should().Contain(value => value != 0, "SmartWriter has set up RAM");
+
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
+            debug.Modules.Count.Should().Be(3);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

@@ -21,8 +21,8 @@ public class AdamPrinterTests
     [TestMethod]
     public void SelfTestTypesItsLine()
     {
-        string rom = Path.Join(AdamMameTraces.RomDirectoryOrSkip(printer: true), "adam_prn", "printer.u2");
-        AdamPrinter printer = new(File.ReadAllBytes(rom), new AdamNet()) { SelfTest = true };
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(printer: true);
+        AdamPrinter printer = new(roms.Printer.Span, new AdamNet()) { SelfTest = true };
         printer.Reset();
         for (int cycle = 0; cycle < 10_000_000; cycle++)
         {
@@ -40,7 +40,7 @@ public class AdamPrinterTests
     [TestMethod]
     public void SmartWriterPrints()
     {
-        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(printer: true);
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(printer: true);
         AdamMachine machine = new(roms);
         AdamPrinter printer = machine.Bus.Printer ?? throw new InvalidOperationException("No printer.");
         machine.Devices.Should().Contain(printer.Output);

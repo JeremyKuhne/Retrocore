@@ -28,12 +28,13 @@ internal sealed partial class AdamDebugTarget
     /// <remarks>
     ///  <para>
     ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
-    ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. The SDK
-    ///   does not build the full set, so <c>roms: sdk</c> is refused, and the launch fails without the dumps; OS7,
-    ///   EOS and SmartWriter have sources for debugging. With MAME's <c>adam_ddp</c> set too, the Adam has its
-    ///   Digital Data Pack drive; without it a pack is refused. With
+    ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. With
+    ///   MAME's <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
     ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused. With
-    ///   <c>adam_prn</c>, it has its printer.
+    ///   <c>adam_prn</c>, it has its printer. When neither <c>romDirectory</c> nor the variable names a folder and
+    ///   the cache's has no whole set (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, the Adam runs
+    ///   the SDK's build of every chip from its source (in <c>sdkRoms</c>, else beside the host), byte-identical to
+    ///   the dumps, with the Data Pack drive, both disk drives and the printer.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -41,17 +42,12 @@ internal sealed partial class AdamDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static AdamDebugTarget Launch(JsonObject args)
     {
-        if (args.String("roms") == "sdk")
-        {
-            throw new ArgumentException($"The SDK does not build the Adam's ROM set; the Adam needs {RomsNeeded}.");
-        }
-
-        (AdamRoms roms, string? _) = LaunchRoms.Choose(
+        (AdamRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LaunchRoms.Load(() => AdamRoms.Load(directory), RomsNeeded),
-            () => throw new ArgumentException($"The Adam needs {RomsNeeded}: set romDirectory or {RomVariable}."));
+            () => ColecoSdkModules.BuildAdamRoms(args.FullPath("sdkRoms")));
 
         for (int number = 1; number <= 2; number++)
         {
@@ -73,7 +69,7 @@ internal sealed partial class AdamDebugTarget
         }
 
         AdamMachine machine = new(roms, args.Bool("memoryExpander") ?? true);
-        AdamDebugTarget target = new(machine);
+        AdamDebugTarget target = new(machine) { SdkRoms = directory is null };
         if (ColecoDebugTarget.LoadCartridge(args) is { } cartridge)
         {
             machine.Bus.Cartridge = cartridge.Cartridge;

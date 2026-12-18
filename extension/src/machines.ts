@@ -1128,7 +1128,8 @@ export const machines: readonly Machine[] = [
         choices: [colecoVideo, colecoExpansion, colecoSound]
     },
     // The Adam runs MAME's dumps of SmartWriter and EOS (revision 57), OS7 and the 6801s' firmware, from romDirectory
-    // (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract), and starts SmartWriter, or a cartridge's game.
+    // (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract), or with no folder named and none in the cache (or
+    // with roms: sdk) the SDK's build of them all, and starts SmartWriter, or a cartridge's game.
     {
         id: "adam",
         label: "Coleco Adam",
@@ -1151,7 +1152,7 @@ export function machineById(id: string): Machine | undefined {
 
 /**
  * A launch configuration that starts a machine as it is: booting, with the debug host packaged with the extension and
- * the SDK's ROMs where available; the Adam still needs dumps.
+ * the SDK's ROMs where available.
  */
 export function launchConfiguration(machine: Machine, name = `${machine.label} (Retrocore)`): Record<string, unknown> {
     return { type: "retrocore", request: "launch", name, ...machine.configuration, stopOnEntry: false };

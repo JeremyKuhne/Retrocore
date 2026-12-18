@@ -23,7 +23,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 ///  <para>
 ///   A machine's drives, whose ROMs are not the machine's, look for theirs in <see cref="Folder"/>, the same folders
-///   whatever <c>roms</c> says, so <c>roms</c> chooses only the machine's own chips.
+///   whatever <c>roms</c> says, so <c>roms</c> chooses only the machine's own chips (the Adam's drives are its own:
+///   its SDK build has them).
 ///  </para>
 /// </remarks>
 internal static class LaunchRoms

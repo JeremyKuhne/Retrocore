@@ -310,6 +310,25 @@ public sealed class ColecoRomSourceTests
     }
 
     /// <summary>
+    ///  With MAME's sets present, the Adam's whole set built from the sources is byte for byte the dumps: OS7,
+    ///  SmartWriter's three ROMs, the EOS chip (EOS and SmartWriter's last 8K) and the five 6801 ROMs.
+    /// </summary>
+    [TestMethod]
+    public void AdamSetMatchesTheDumps()
+    {
+        AdamRoms dumps = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true, disk: true, printer: true);
+        AdamRoms built = ColecoSdkModules.BuildAdamRoms(Inputs);
+        built.Os7.ToArray().Should().Equal(dumps.Os7.ToArray());
+        built.SmartWriter.ToArray().Should().Equal(dumps.SmartWriter.ToArray());
+        built.Eos.ToArray().Should().Equal(dumps.Eos.ToArray());
+        built.Master.ToArray().Should().Equal(dumps.Master.ToArray());
+        built.Keyboard.ToArray().Should().Equal(dumps.Keyboard.ToArray());
+        built.DataPack.ToArray().Should().Equal(dumps.DataPack.ToArray());
+        built.Disk.ToArray().Should().Equal(dumps.Disk.ToArray());
+        built.Printer.ToArray().Should().Equal(dumps.Printer.ToArray());
+    }
+
+    /// <summary>
     ///  With the dump present, the PAL build is byte for byte <c>colecop</c>'s chip.
     /// </summary>
     [TestMethod]

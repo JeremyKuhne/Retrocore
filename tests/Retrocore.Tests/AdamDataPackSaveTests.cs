@@ -20,7 +20,7 @@ public sealed class AdamDataPackSaveTests
     [TestMethod]
     public void SavedProgramLoadsBack()
     {
-        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true);
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true);
         string file = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
         byte[] image;
         try

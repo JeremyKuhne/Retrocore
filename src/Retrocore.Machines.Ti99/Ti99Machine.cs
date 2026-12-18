@@ -21,7 +21,8 @@ namespace Retrocore.Machines.Ti99;
 ///   machine's clock count processor clocks.
 ///  </para>
 /// </remarks>
-public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IMemoryInspection
+public sealed class Ti99Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IAudioSource, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Ti99MemoryArea>();
 
@@ -110,6 +111,7 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// </summary>
     public void PowerOn()
     {
+        Console.Typing.Clear();
         Console.Bus.Ram.Clear();
         Console.Bus.Sound.SetAllAttenuations(0x0F);
         Console.Reset();
@@ -131,14 +133,21 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     MemoryKind IMachine.AreaKind(int area) => Kind((Ti99MemoryArea)area);
 
     /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Console.Typing.Type(code);
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Typing is not built yet, so a key goes nowhere; <see cref="Ti99Console.Keyboard"/> takes the keys.
+    ///   <see cref="Ti99Typing"/> says which characters have keys.
     ///  </para>
     /// </remarks>
-    void IMachine.QueueKey(byte code)
-    {
-    }
+    bool IKeyboard.Type(int code) => Console.Typing.Type(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Console.Typing.Pending;
 
     /// <inheritdoc/>
     ulong IMachineClock.Ticks => Console.Processor.Clocks;

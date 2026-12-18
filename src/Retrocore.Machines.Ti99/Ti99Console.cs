@@ -103,6 +103,7 @@ public sealed class Ti99Console
         };
 
         Processor = new(Bus);
+        Typing = new(Keyboard);
     }
 
     /// <summary>
@@ -126,6 +127,11 @@ public sealed class Ti99Console
     public Ti99Keyboard Keyboard { get; } = new();
 
     /// <summary>
+    ///  Gets the typing on <see cref="Keyboard"/>, which each step advances.
+    /// </summary>
+    public Ti99Typing Typing { get; }
+
+    /// <summary>
     ///  Gets or sets whether the I/O port holds EXTINT low, the 9901's INT1 [3 A.5].
     /// </summary>
     public bool ExternalInterrupt
@@ -147,7 +153,9 @@ public sealed class Ti99Console
         UpdateInterrupts();
         ulong before = Processor.Clocks;
         StepStop stop = Processor.Step();
-        Advance((long)(Processor.Clocks - before));
+        long clocks = (long)(Processor.Clocks - before);
+        Typing.Advance(clocks);
+        Advance(clocks);
         return stop;
     }
 

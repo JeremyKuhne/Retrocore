@@ -39,12 +39,20 @@ internal static class ColecoMameTraces
     ///  Loads OS7 from MAME's <c>coleco</c> set, or ends the test inconclusive without it.
     /// </summary>
     /// <returns>The ROM.</returns>
-    public static ColecoRoms LoadRomsOrSkip()
+    public static ColecoRoms LoadRomsOrSkip() => LoadRomsOrSkip("coleco", "313_10031-4005_73108a.u2");
+
+    /// <summary>
+    ///  Loads the PAL OS7 from MAME's <c>colecop</c> set, or ends the test inconclusive without it.
+    /// </summary>
+    /// <returns>The ROM.</returns>
+    public static ColecoRoms LoadPalRomsOrSkip() => LoadRomsOrSkip("colecop", "r72114a_8317.u2");
+
+    private static ColecoRoms LoadRomsOrSkip(string set, string rom)
     {
-        string? path = Directory is { } directory ? Path.Join(directory, "coleco", "313_10031-4005_73108a.u2") : null;
+        string? path = Directory is { } directory ? Path.Join(directory, set, rom) : null;
         if (path is null || !File.Exists(path))
         {
-            Assert.Inconclusive("Set RETROCORE_COLECO_ROMS to a folder with MAME's coleco set unzipped.");
+            Assert.Inconclusive($"Set RETROCORE_COLECO_ROMS to a folder with MAME's {set} set unzipped.");
         }
 
         return new(File.ReadAllBytes(path));
@@ -90,14 +98,15 @@ internal static class ColecoMameTraces
     /// </summary>
     /// <param name="seconds">The emulated seconds to trace.</param>
     /// <param name="cartridge">The cartridge's image, or null for none.</param>
+    /// <param name="system">MAME's system: <c>coleco</c>, or <c>colecop</c> for the PAL machine.</param>
     /// <returns>Each instruction's T-state count before it, then its registers and address.</returns>
-    public static List<ColecoTraceRow> Trace(double seconds, byte[]? cartridge = null)
+    public static List<ColecoTraceRow> Trace(double seconds, byte[]? cartridge = null, string system = "coleco")
     {
         string work = System.IO.Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
             string output = Path.Join(work, "trace.log");
-            Run(work, seconds, output, snapshot: false, cartridge);
+            Run(work, seconds, output, snapshot: false, cartridge, system);
             File.Exists(output).Should().BeTrue("the Lua script traces");
             return Parse(File.ReadLines(output));
         }
@@ -144,13 +153,14 @@ internal static class ColecoMameTraces
     /// </summary>
     /// <param name="seconds">The emulated seconds to run.</param>
     /// <param name="cartridge">The cartridge's image, or null for none.</param>
+    /// <param name="system">MAME's system: <c>coleco</c>, or <c>colecop</c> for the PAL machine.</param>
     /// <returns>The screen.</returns>
-    public static PngImage Screen(double seconds, byte[]? cartridge = null)
+    public static PngImage Screen(double seconds, byte[]? cartridge = null, string system = "coleco")
     {
         string work = System.IO.Directory.CreateTempSubdirectory("retrocore-mame").FullName;
         try
         {
-            Run(work, seconds, Path.Join(work, "trace.log"), snapshot: true, cartridge);
+            Run(work, seconds, Path.Join(work, "trace.log"), snapshot: true, cartridge, system);
             string[] snapshots = System.IO.Directory.GetFiles(work, "*.png", SearchOption.AllDirectories);
             snapshots.Should().ContainSingle("the Lua script takes one snapshot");
             return PngImage.Load(snapshots[0]);
@@ -162,7 +172,7 @@ internal static class ColecoMameTraces
     }
 
     // Runs MAME with the Lua script, leaving its trace or snapshot in the work folder.
-    private static void Run(string work, double seconds, string output, bool snapshot, byte[]? cartridge)
+    private static void Run(string work, double seconds, string output, bool snapshot, byte[]? cartridge, string system)
     {
         string roms = Directory ?? throw new InvalidOperationException("RETROCORE_COLECO_ROMS is not set.");
         ProcessStartInfo start = new(Mame)
@@ -174,7 +184,7 @@ internal static class ColecoMameTraces
 
         string[] arguments =
         [
-            "coleco", "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
+            system, "-rompath", roms, "-cfg_directory", work, "-nvram_directory", work,
             "-snapshot_directory", work, "-video", "none", "-sound", "none", "-nothrottle", "-skip_gameinfo",
             "-debug", "-debugger", "none",
             "-seconds_to_run", ((int)seconds + 5).ToString(CultureInfo.InvariantCulture),

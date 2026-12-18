@@ -8,8 +8,8 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The ColecoVision against MAME's <c>coleco</c>: OS7 run from power-on, instruction by instruction, with each
-///  instruction's T-state count and registers.
+///  The ColecoVision against MAME's <c>coleco</c> (and <c>colecop</c> for PAL): OS7 run from power-on, instruction by
+///  instruction, with each instruction's T-state count and registers.
 /// </summary>
 [TestClass]
 public class ColecoVisionOracleTests
@@ -112,10 +112,76 @@ public class ColecoVisionOracleTests
         colours.Count.Should().BeGreaterThan(1, "the menu shows, not a blank screen");
     }
 
-    // The Z80's registers come up undefined; these are MAME's power-on values.
-    private static ColecoVisionMachine MameStart(ColecoRoms roms)
+    /// <summary>
+    ///  The PAL ColecoVision (MAME's <c>colecop</c>: its OS7 and the TMS9929A's 313 lines) runs OS7 as MAME runs it
+    ///  for its first half second.
+    /// </summary>
+    [TestMethod]
+    public void PalOs7MatchesMame()
     {
-        ColecoVisionMachine machine = new(roms);
+        ColecoRoms roms = ColecoMameTraces.LoadPalRomsOrSkip();
+        ColecoMameTraces.SkipWithoutMame();
+        List<ColecoTraceRow> expected = ColecoMameTraces.Trace(0.5, system: "colecop");
+        expected.Count.Should().BeGreaterThan(100_000);
+
+        ColecoVisionMachine machine = MameStart(roms, Tms9918Model.Tms9929A);
+        ColecoMameTraces.ShouldMatch(expected, ColecoMameTraces.Trace(machine, expected.Count));
+    }
+
+    /// <summary>
+    ///  Ten seconds from power-on, the PAL ColecoVision's screen asking for a cartridge is MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void PalOs7ScreenMatchesMame()
+    {
+        ColecoRoms roms = ColecoMameTraces.LoadPalRomsOrSkip();
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = ColecoMameTraces.Screen(10, system: "colecop");
+
+        ColecoVisionMachine machine = MameStart(roms, Tms9918Model.Tms9929A);
+        machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        ShouldShow(machine, expected);
+    }
+
+    /// <summary>
+    ///  On the PAL ColecoVision, Frogger runs as MAME runs it for its first second: 50 frame NMIs a second, the
+    ///  TMS9929A's 313 lines.
+    /// </summary>
+    [TestMethod]
+    public void PalCartridgeMatchesMame()
+    {
+        ColecoRoms roms = ColecoMameTraces.LoadPalRomsOrSkip();
+        byte[] cartridge = ColecoMameTraces.LoadCartridgeOrSkip("frogger", "frogger.1", "frogger.2");
+        ColecoMameTraces.SkipWithoutMame();
+        List<ColecoTraceRow> expected = ColecoMameTraces.Trace(1, cartridge, "colecop");
+        expected.Count(row => row.PC == 0x0066).Should().BeInRange(45, 51, "the frame interrupt comes 50 times a second");
+
+        ColecoVisionMachine machine = MameStart(roms, Tms9918Model.Tms9929A);
+        machine.Bus.Cartridge = new(cartridge);
+        ColecoMameTraces.ShouldMatch(expected, ColecoMameTraces.Trace(machine, expected.Count));
+    }
+
+    /// <summary>
+    ///  Ten seconds from power-on, Smurf Rescue's title on the PAL ColecoVision is MAME's, dot for dot.
+    /// </summary>
+    [TestMethod]
+    public void PalCartridgeScreenMatchesMame()
+    {
+        ColecoRoms roms = ColecoMameTraces.LoadPalRomsOrSkip();
+        byte[] cartridge = ColecoMameTraces.LoadCartridgeOrSkip("smurf", "smurfrgc.1", "smurfrgc.2");
+        ColecoMameTraces.SkipWithoutMame();
+        PngImage expected = ColecoMameTraces.Screen(10, cartridge, "colecop");
+
+        ColecoVisionMachine machine = MameStart(roms, Tms9918Model.Tms9929A);
+        machine.Bus.Cartridge = new(cartridge);
+        machine.Run((ulong)(10.0 * ColecoTiming.ClockHertz));
+        ShouldShow(machine, expected);
+    }
+
+    // The Z80's registers come up undefined; these are MAME's power-on values.
+    private static ColecoVisionMachine MameStart(ColecoRoms roms, Tms9918Model video = Tms9918Model.Tms9928A)
+    {
+        ColecoVisionMachine machine = new(roms, video);
         machine.Processor.Registers = machine.Processor.Registers with
         {
             A = 0x00,

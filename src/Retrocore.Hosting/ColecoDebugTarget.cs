@@ -270,7 +270,7 @@ internal sealed partial class ColecoDebugTarget
             "ROM",
             "OS7 (8K)" + (SdkRoms ? ", from the SDK's source" : ""),
             SdkRoms
-                ? "Built from the SDK's Os7.asm, the NTSC chip's source."
+                ? $"Built from the SDK's Os7.asm, the {(IsPal ? "PAL" : "NTSC")} chip's source."
                 : "MAME's dump from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder."),
         new("memory", "Memory", "1 KB of RAM, 16 KB of video RAM", "The RAM repeats through $6000-$7FFF."),
         new(

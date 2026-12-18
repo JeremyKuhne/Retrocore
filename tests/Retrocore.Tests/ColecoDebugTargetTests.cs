@@ -20,7 +20,7 @@ public sealed class ColecoDebugTargetTests
 {
     /// <summary>
     ///  The launch loads OS7 from the folder (or its <c>coleco</c> folder) and the cartridge's files put together, and
-    ///  lists its hardware; an unknown <c>video</c> and the SDK's build for PAL are refused, and PAL takes the
+    ///  lists its hardware; an unknown <c>video</c> is refused, the SDK builds PAL's OS7, and PAL takes the
     ///  <c>colecop</c> set's OS7 and the TMS9929A.
     /// </summary>
     [TestMethod]
@@ -57,14 +57,24 @@ public sealed class ColecoDebugTargetTests
             target.DefaultLoadAddress.Should().Be(0x8000);
             target.ThreadName.Should().Be("ColecoVision Z80");
 
-            Action sdk = () => ColecoDebugTarget.Launch(new()
+            using (ColecoDebugTarget sdk = ColecoDebugTarget.Launch(new()
             {
                 ["romDirectory"] = folder,
                 ["roms"] = "sdk",
-                ["video"] = "pal"
-            });
+                ["video"] = "pal",
+                ["controllers"] = false
+            }))
+            {
+                // The SDK's PAL build: AMERICA ($0069) holds 50, the frames in a second.
+                sdk.Machine.Bus.Video.Model.Should().Be(Tms9918Model.Tms9929A);
+                sdk.Peek(0x0069).Should().Be(50);
+                sdk.Hardware()[1].Value.Should().Be("OS7 (8K), from the SDK's source");
+                sdk.Hardware()[1].Description.Should().Contain("the PAL chip's source");
+                DebugInfo debug = new();
+                sdk.AddSdkModules(debug, directory: null);
+                debug.Modules.Count.Should().Be(1, "the debugger shows the PAL build's source");
+            }
 
-            sdk.Should().Throw<ArgumentException>().WithMessage("The SDK has no source of the PAL OS7*");
             Action video = () => ColecoDebugTarget.Launch(new() { ["romDirectory"] = folder, ["video"] = "secam" });
             video.Should().Throw<ArgumentException>().WithMessage("video is ntsc or pal, not secam.");
             Action pal = () => ColecoDebugTarget.Launch(new() { ["romDirectory"] = folder, ["video"] = "pal" });

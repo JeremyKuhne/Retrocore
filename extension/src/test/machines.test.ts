@@ -86,8 +86,8 @@ test("the opening supported-machine list includes the catalog's Adam", () => {
     assert.ok(opening.includes("ColecoVision"));
     assert.ok(opening.includes("Coleco Adam"));
     assert.ok(machineById("adam"));
-    assert.match(readme, /Lisa and NTSC ColecoVision can also launch without dumps/);
-    assert.match(readme, /PAL ColecoVision and the Adam need dumps/);
+    assert.match(readme, /Lisa and ColecoVision \(NTSC or PAL\) can also launch without dumps/);
+    assert.match(readme, /The Adam needs dumps/);
     assert.match(readme, /shows OS7, EOS and SmartWriter sources/);
 });
 
@@ -97,11 +97,11 @@ test("the PET disk model descriptions distinguish read formats from Save As", ()
     assert.match(descriptions[1] ?? "", /D64, D67 and G64 images; D67 sectors for Save As/);
 });
 
-test("the ROM descriptions distinguish Lisa and NTSC Coleco SDK builds from dump-only variants", () => {
+test("the ROM descriptions distinguish Lisa and Coleco SDK builds from dump-only machines", () => {
     const descriptions = options.machine.enumDescriptions ?? [];
     assert.match(descriptions.find(description => description.startsWith("The Apple Lisa 2")) ?? "", /SDK's build/);
-    assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /NTSC, the SDK's build of OS7/);
-    assert.match(options.roms.description ?? "", /PAL ColecoVision and the Adam need dumps/);
+    assert.match(descriptions.find(description => description.startsWith("The ColecoVision")) ?? "", /or the SDK's build of OS7/);
+    assert.match(options.roms.description ?? "", /The Adam needs dumps/);
     assert.match(options.sdkRoms.description ?? "", /Os7\.asm, Eos\.asm and SmartWriter\.asm/);
 });
 

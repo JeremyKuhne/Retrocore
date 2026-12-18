@@ -186,7 +186,7 @@ internal sealed partial class DebugSession
         RunUntil(build, () => pet.ShowsReady, "BASIC's READY prompt", limit, ref used);
         long began = Stopwatch.GetTimestamp();
         ulong before = Target.CycleCount;
-        foreach (char key in load) { pet.Key(key); }
+        foreach (char key in load) { Target.Input.Key(key); }
         bool skipped = RunUntil(
             build, () => drive.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program),
             "the program loaded", limit, ref used, skip,
@@ -194,7 +194,7 @@ internal sealed partial class DebugSession
             fastTape: cassette && mode == MediaSpeed.Fast ? pet.RunTapeBootCycles : null);
 
         RecordImageLoad(cassette, mode, drive.Id, skipped, before, began);
-        foreach (char key in "RUN\r") { pet.Key(key); }
+        foreach (char key in "RUN\r") { Target.Input.Key(key); }
         RunToEntry(build, limit - used);
     }
 
@@ -285,7 +285,7 @@ internal sealed partial class DebugSession
             used += StepMachineTime();
         }
 
-        foreach (char key in keys) { Target.Key(key); }
+        foreach (char key in keys) { Target.Input.Key(key); }
     }
 
     // The Color Computer's text screen's rows that show something, read as CocoRowsStarting reads them, joined by " / ".
@@ -394,7 +394,7 @@ internal sealed partial class DebugSession
         long used = 0;
         void Type(string keys)
         {
-            foreach (char key in keys) { Target.Key(key); }
+            foreach (char key in keys) { Target.Input.Key(key); }
         }
 
         if (model3)

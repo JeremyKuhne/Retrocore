@@ -393,7 +393,7 @@ public sealed class Trs80TapeSkipTests
 
     private static void Type(Machine machine, string keys)
     {
-        foreach (char key in keys) { machine.Target.Key(key).Should().BeTrue(); }
+        foreach (char key in keys) { machine.Target.Input.Key(key).Should().BeTrue(); }
     }
 
     // Runs whole instructions until the condition holds at one's start.

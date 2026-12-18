@@ -314,10 +314,10 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public override bool SupportsGuestInput => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.WaitingForInput"/>
     public override GuestInputPath? WaitingForInput() =>
         ProgramCounter == _editorWait
             && _editorInput is not null
@@ -342,7 +342,7 @@ internal sealed partial class PetDebugTarget
         return InputReceipt.Accepted;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;

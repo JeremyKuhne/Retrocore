@@ -58,7 +58,10 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
     /// <inheritdoc/>
     internal override void Key(char key)
     {
-        if (!_target.Key(key)) { throw new InvalidOperationException($"The machine did not take the key {(int)key}."); }
+        if (!_target.Input.Key(key))
+        {
+            throw new InvalidOperationException($"The machine did not take the key {(int)key}.");
+        }
     }
 
     /// <inheritdoc/>

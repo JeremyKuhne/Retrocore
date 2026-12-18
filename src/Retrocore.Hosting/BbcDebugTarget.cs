@@ -242,13 +242,13 @@ internal sealed partial class BbcDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public override bool SupportsGuestInput => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.WaitingForInput"/>
     public override GuestInputPath? WaitingForInput() => _mosInput?.Waiting((ushort)ProgramCounter);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.SetFastIo"/>
     public override bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;

@@ -102,7 +102,7 @@ internal sealed partial class DebugSession
         _basicLaunchedInSync = true;
         if (run)
         {
-            foreach (char character in "RUN\r") { Target.Key(character); }
+            foreach (char character in "RUN\r") { Target.Input.Key(character); }
         }
     }
 
@@ -120,7 +120,7 @@ internal sealed partial class DebugSession
             // Once a second until the prompt, as the ROM may not be reading the keyboard yet.
             if (Interpreter.PressesReturnForPrompt && Target.MachineTicks >= press)
             {
-                Target.Key('\r');
+                Target.Input.Key('\r');
                 press += (ulong)Target.MachineHertz;
             }
 

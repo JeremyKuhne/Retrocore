@@ -319,7 +319,7 @@ internal sealed partial class AtariDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     /// <remarks>
     ///  <para>
     ///   <see cref="SystemResetKey"/>, the highest of the keys that type nothing.
@@ -327,7 +327,7 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override int MaximumKey => SystemResetKey;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>
     ///   ATASCII through the keyboard's queue, a carriage return as RETURN; above it, the keys that type nothing, held

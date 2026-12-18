@@ -354,7 +354,7 @@ internal sealed partial class C64DebugTarget
         return Directory.Exists(pet) ? pet : directory;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
     ///  <para>
     ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it: a letter of either case types its key
@@ -375,7 +375,7 @@ internal sealed partial class C64DebugTarget
         return true;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInputService.MaximumKey"/>
     public override int MaximumKey => FreezeKey;
 
     /// <inheritdoc/>

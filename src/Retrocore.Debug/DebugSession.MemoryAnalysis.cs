@@ -326,10 +326,19 @@ internal sealed partial class DebugSession
         bool banked)
     {
         List<AnalysisRegion> regions = [];
+        bool[]? occupied = banked ? new bool[ViewSize] : null;
         IEnumerable<IDebugModule> modules = _debug.Modules;
         int claimed = -1;
-        if (banked)
+        if (occupied is not null)
         {
+            foreach (AnalysisRegion region in startRegions)
+            {
+                for (int offset = 0; offset < region.Length; offset++)
+                {
+                    occupied[((int)region.Address - origin + offset) & (ViewSize - 1)] = true;
+                }
+            }
+
             foreach (SourceMapModule module in modules.OfType<SourceMapModule>())
             {
                 foreach ((uint start, AssemblyAddressRange range) in module.DataRuns)
@@ -358,7 +367,7 @@ internal sealed partial class DebugSession
 
             bool overlapped = startRegions.Any(region => OverlapsWindow(region, first, end - first, origin));
             if (overlapped) { continue; }
-            regions.Add(new AnalysisRegion(first, end - first, AnalysisRegionKind.Data));
+            AddData(first, end);
             claimed = end;
         }
 
@@ -369,35 +378,41 @@ internal sealed partial class DebugSession
             int end = Math.Min(last, start + length);
             for (int at = Math.Max(origin, start); at < end;)
             {
-                if (!readable(at) || startRegions.Any(region => OverlapsWindow(region, at, 1, origin)) || Inside(regions, at))
+                if (!readable(at) || Occupied(at))
                 {
                     at++;
                     continue;
                 }
 
                 int stop = at;
-                while (stop < end
-                    && readable(stop)
-                    && !startRegions.Any(region => OverlapsWindow(region, stop, 1, origin))
-                    && !Inside(regions, stop))
+                while (stop < end && readable(stop) && !Occupied(stop))
                 {
                     stop++;
                 }
 
-                regions.Add(new AnalysisRegion(at, stop - at, AnalysisRegionKind.Data));
+                AddData(at, stop);
                 at = stop;
             }
         }
 
         return regions;
 
+        bool Occupied(int at) => occupied is not null
+            ? occupied[at - origin]
+            : startRegions.Any(region => OverlapsWindow(region, at, 1, origin)) || Inside(regions, at);
+
+        void AddData(int first, int end)
+        {
+            regions.Add(new AnalysisRegion(first, end - first, AnalysisRegionKind.Data));
+            occupied?.AsSpan(first - origin, end - first).Fill(value: true);
+        }
+
         void AddQualifiedSourceRange(AssemblyAddressRange range, int statementStart)
         {
             int end = Math.Min(last, range.End);
-            bool Applies(int at) => position(at) is { Data: true, Start: { } source }
-                && source == statementStart
-                && !startRegions.Any(region => OverlapsWindow(region, at, 1, origin))
-                && !Inside(regions, at);
+            bool Applies(int at) => !Occupied(at)
+                && position(at) is { Data: true, Start: { } source }
+                && source == statementStart;
 
             for (int first = Math.Max(origin, range.Address); first < end;)
             {
@@ -409,7 +424,7 @@ internal sealed partial class DebugSession
 
                 int stop = first + 1;
                 while (stop < end && Applies(stop)) { stop++; }
-                regions.Add(new AnalysisRegion(first, stop - first, AnalysisRegionKind.Data));
+                AddData(first, stop);
                 first = stop;
             }
         }

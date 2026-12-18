@@ -123,8 +123,8 @@ internal static partial class EmulatedApple3PascalTools
     /// <param name="files">Code files to put on /WORK beside the source, by name, such as the units it USES.</param>
     /// <returns>The code file, or null on an error; and the final screen.</returns>
     /// <exception cref="IOException">
-    ///  A directive names a file not given, a file's name is not a SOS name or is given twice (as <c>SOURCE.TEXT</c> is
-    ///  by the main file), or the files do not fit on /WORK.
+    ///  A directive names a file not given, a file's name is not a SOS name, a text file and a code file share a name
+    ///  or a text file is named <c>SOURCE.TEXT</c>, the main file's, or the files do not fit on /WORK.
     /// </exception>
     /// <exception cref="TimeoutException">The system never booted, or the Compiler never finished.</exception>
     internal static (byte[]? Code, string Screen) CompileFiles(

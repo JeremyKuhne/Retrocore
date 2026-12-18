@@ -1366,8 +1366,14 @@ Built in steps:
   5 runs the motor, as the 64's driver does, is left open, as both kernals make it an output. `FreezeCartridge` pulls
   a freezer's NMI and maps it in Ultimax at the NMI vector fetch, as on the 64. `C128TapeTests` saves and loads a
   program in each mode; `AFreezerTakesTheNmi` checks the freeze.
-- **Left for D2**: the 1541 and the fast loaders on the 128's serial bus, which come with D3's drives, before C64
-  mode can run all of what C2 ran.
+- **D2c, a 1541 on the serial bus** (built): `C128Machine.AddDisk` and `RemoveDisk` put the 64's `Cbm1541` on the
+  128's serial bus, run against the 128's 1 MHz cycle as `C64Machine` runs its drives, and the reset line resets
+  them. Each mode's kernal drives it as a slow serial drive (the guide's chapter 16); in C128 mode BASIC's start-up
+  looks for a boot disk in it first (chapter 13, PHOENIX and BOOT CALL). At 2 MHz both of a cycle's 8502 accesses
+  take the cycle's time on the serial bus, an approximation, as the kernals' serial routines run the bus at 1 MHz.
+  `C128DiskTests` formats a disk, saves, loads and runs a program in each mode.
+- **Left for D2**: running the `c64_flop` fast loaders and a sample of each cartridge type in C64 mode, as C2 ran
+  them, with the MAME media; the 1571 and its fast serial bus are D3's.
 
 #### D3. The 1571 and the fast serial bus
 

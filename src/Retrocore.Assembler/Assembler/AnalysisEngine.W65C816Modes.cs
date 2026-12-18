@@ -42,6 +42,7 @@ internal sealed partial class AnalysisEngine
         ulong[] processed = new ulong[_length];
         Stack<int> pending = new();
         int[]? linearPinBytes = null;
+        SortedSet<int>? continuations = null;
         foreach (AnalysisRegion region in _project.Regions)
         {
             if (region.Kind != AnalysisRegionKind.Code) { continue; }
@@ -76,9 +77,18 @@ internal sealed partial class AnalysisEngine
         }
 
         bool circular = _map.IsCompleteBank;
-        while (pending.TryPop(out int start))
+        while (true)
         {
             _cancellationToken.ThrowIfCancellationRequested();
+            if (!pending.TryPop(out int start))
+            {
+                if (continuations is not { Count: > 0 }) { break; }
+                int next = continuations.Min;
+                continuations.Remove(next);
+                if (reached[next] == 0) { Add(_map.AddressAtOffset(next), AllModes); }
+                continue;
+            }
+
             ulong remaining = reached[start] & ~processed[start];
             processed[start] = reached[start];
             for (; remaining != 0; remaining &= remaining - 1)
@@ -171,10 +181,11 @@ internal sealed partial class AnalysisEngine
 
         void AddLinearContinuation(int start, int size)
         {
-            // A linear code reservation can start another fragment after a terminator or a call's inline hint.
+            // Only a fragment without a modeled incoming edge needs an independent unknown-mode entry.
             if (linearPinBytes is not null && size < linearPinBytes[start])
             {
-                Add(_map.AddressAtOffset(_map.StorageOffset(start + size)), AllModes);
+                int next = _map.StorageOffset(start + size);
+                if (reached[next] == 0) { (continuations ??= []).Add(next); }
             }
         }
     }

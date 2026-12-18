@@ -579,6 +579,28 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A pinned fragment reached by a modeled transfer retains that edge's mode or return frame.
+    /// </summary>
+    /// <param name="hex">The code reservation, including the fragment after a terminator.</param>
+    /// <param name="immediate">The address of the immediate whose width is known.</param>
+    [TestMethod]
+    [DataRow("E2208000A942DB", 0x128004u)]
+    [DataRow("200880E220A942DB60", 0x128005u)]
+    public void ModeFlowKeepsModeledEdgesIntoLaterPinnedFragments(string hex, uint immediate)
+    {
+        byte[] image = Convert.FromHexString(hex);
+        AnalysisProject project = new(image, 0x128000, W65C816Isa.Set) { InferDecodeModes = true };
+        project.Regions.Add(new(0x128000, image.Length, AnalysisRegionKind.Code));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction(immediate, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Size.Should().Be(2);
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  A loop can contribute more than one incoming mode without changing a width set on every iteration.
     /// </summary>
     [TestMethod]

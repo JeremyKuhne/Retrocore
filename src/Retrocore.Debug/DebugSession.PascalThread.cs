@@ -32,7 +32,22 @@ internal sealed partial class DebugSession
     private long _pascalScanned;
     private bool _pascalAnnounced;
 
-    private PascalRuntime? Pascal => _target?.Pascal;
+    // Apple Pascal's p-machine on a machine that can run it, or null. Checked before every instruction, so it
+    // indexes the list rather than enumerating it.
+    private PascalRuntime? Pascal
+    {
+        get
+        {
+            if (_target is null) { return null; }
+            IReadOnlyList<ILanguageRuntime> runtimes = _target.Runtimes;
+            for (int index = 0; index < runtimes.Count; index++)
+            {
+                if (runtimes[index] is PascalRuntime pascal) { return pascal; }
+            }
+
+            return null;
+        }
+    }
 
     private bool HasPascalThread => Pascal?.Interpreter is not null;
 
@@ -157,7 +172,7 @@ internal sealed partial class DebugSession
         {
             state.Problem ??= "Binds when the machine launches.";
         }
-        else if (Target.Pascal is null)
+        else if (Pascal is null)
         {
             state.Problem ??= "Only the Apple II and the Apple III run Apple Pascal.";
         }

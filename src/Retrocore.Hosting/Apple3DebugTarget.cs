@@ -36,6 +36,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
     private readonly Apple3Machine _machine;
     private PascalRuntime? _pascal;
+    private ILanguageRuntime[]? _runtimes;
     private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
 
@@ -94,10 +95,21 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   Its BASIC, then Apple III Pascal.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<ILanguageRuntime> Runtimes => _runtimes ??= [.. base.Runtimes, Pascal];
+
+    /// <summary>
+    ///  Gets Apple III Pascal's p-machine on this machine, which <see cref="Runtimes"/> lists after its BASIC.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
     ///   <c>SOS.INTERP</c> loads below the SOS kernel, in the bank switched in at <c>$2000-$9FFF</c> and above.
     ///  </para>
     /// </remarks>
-    public override PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
+    internal PascalRuntime Pascal => _pascal ??= new PascalRuntime(
+        this,
         "Apple III Pascal",
         new Apple3PascalMemory(_machine.Bus),
         _machine.Bus.Peek,

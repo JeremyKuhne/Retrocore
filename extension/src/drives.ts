@@ -134,6 +134,28 @@ export interface KeptDisk {
     changed: boolean;
 }
 
+/** A kept medium's file name, or its format when it has no file name. */
+export function keptLabel(kept: KeptDisk | undefined): string | undefined {
+    return kept === undefined ? undefined : path.basename(kept.label) || kept.format;
+}
+
+/** Names a mounted or ejected medium without substituting the mounted replacement for an ejected id. */
+export function mediaLabel(device: Device | undefined, ejected?: string): string | undefined {
+    if (ejected !== undefined) return keptLabel(device?.ejected?.find(kept => kept.id === ejected));
+    const media = device?.media;
+    return media ? path.basename(media.label) || media.format : undefined;
+}
+
+/** Keeps an ejected label captured before a save or discard, ahead of a later drive or save destination. */
+export function ejectedMediaLabel(device: Device | undefined, id: string, known?: string, answer?: string): string | undefined {
+    return known ?? (answer ? path.basename(answer) || undefined : undefined) ?? mediaLabel(device, id);
+}
+
+/** The Save As title for an ejected medium, not the drive's mounted replacement. */
+export function ejectedSaveTitle(drive: string, kept: KeptDisk): string {
+    return `Save ${keptLabel(kept) ?? kept.format} ejected from ${drive} as`;
+}
+
 /** What a disk changed against its image, by the image's unit, as retro/device's differences gives it. */
 export interface Differences { unit: "sector" | "block"; count: number; summary: string }
 
@@ -214,6 +236,12 @@ export function isReadOnlyImage(device: Device): boolean {
     return source !== undefined && (source.kind !== "image" || !source.saves || (source.readOnly ?? null) !== null);
 }
 
+/** Whether the drive exposes guest write protection rather than a host file's read-only state. */
+export function hasGuestWriteProtection(device: Device): boolean {
+    return !isOutput(device) && (device.operations.includes("writeProtect") || device.kind === "floppyDrive" || device.kind === "blockStorage"
+        || device.kind === "tapeDrive" && (device.media?.format.toUpperCase() === "UEF" || device.formats.some(format => format.toUpperCase() === "UEF")));
+}
+
 /**
  * The mark at the row's end, as Git marks a file: changed, a disk with changes not saved; stale, its image changed on
  * disk; conflict, both; unreadable, media the machine cannot read, such as a tape for the other Level's ROM;
@@ -260,8 +288,12 @@ export function summary(device: Device): string {
     if (device.blocks?.last !== null && device.blocks?.last !== undefined) parts.push(`block ${device.blocks.last}`);
     if (device.media?.kept) parts.push("kept from the last run");
     if (device.media?.changed && device.media.recovery?.behind) parts.push("recovery behind");
+    if (device.media?.writeProtected && hasGuestWriteProtection(device)) parts.push("write-protected");
     const state = imageState(device);
     if (state !== undefined) parts.push(state);
+    if (state !== "read-only image" && device.media?.source?.kind === "image" && isReadOnlyImage(device) && saves(device)) {
+        parts.push("read-only image");
+    }
     if (device.activity !== "idle") parts.push(device.activity);
     else if (device.head?.motor || device.transport?.motor) parts.push("motor on");
     return parts.join(" · ");
@@ -302,6 +334,9 @@ export function when(written: string, now: Date = new Date()): string {
 export const lockState = (media: Media): string => media.writeProtected
     ? "Locked: the machine cannot write it"
     : "Unlocked: the machine can write it";
+
+/** The guest's lock, separate from the host image's read-only reason. */
+export const guestLockState = (media: Media): string => `Guest write protection (${lockState(media)})`;
 
 /** What the drive is doing, as the tooltip's last line says it, such as Track 17, sector 4, writing. */
 function position(device: Device): string | undefined {
@@ -357,14 +392,14 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
                 : `Image changed on disk: ${source.current ? when(source.current.written, now) : "since it was read"}${read}`);
         }
         const medium = form(device) === "tape" ? "tape" : "disk";
-        if (source?.readOnly === "file") lines.push(`Read-only file: Save As saves the ${medium} under another name`);
-        else if (source?.readOnly === "cache") lines.push(`In Retrocore's cache: Save As saves the ${medium} under another name`);
-        else if (source?.readOnly === "library") lines.push(`In a read-only library: Save As saves the ${medium} somewhere else`);
-        else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) lines.push(`${media.format} can only be read: Save As saves the ${medium} as another image`);
+        if (source?.readOnly === "file") lines.push(`Host image (Read-only file: Save As saves the ${medium} under another name)`);
+        else if (source?.readOnly === "cache") lines.push(`Host image (In Retrocore's cache: Save As saves the ${medium} under another name)`);
+        else if (source?.readOnly === "library") lines.push(`Host image (In a read-only library: Save As saves the ${medium} somewhere else)`);
+        else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) lines.push(`Host image (${media.format} can only be read: Save As saves the ${medium} as another image)`);
         const recovery = recoveryLine(media, now);
         if (recovery !== undefined) lines.push(recovery);
     }
-    if (device.operations.includes("writeProtect") || form(device) !== "tape") lines.push(lockState(media));
+    if (hasGuestWriteProtection(device)) lines.push(guestLockState(media));
     const where = position(device);
     if (where !== undefined) lines.push(where[0].toUpperCase() + where.slice(1));
     return lines;
@@ -402,6 +437,7 @@ export function contextWords(device: Device, running: boolean): string[] {
 
     const live = running || device.media?.changed === true;
     if (device.operations.includes("insert")) words.push("insert");
+    if (device.media && device.operations.includes("insert")) words.push("replace");
     if (device.blanks?.length && device.mountGeneration !== undefined
         && (running || device.blanks.some(blank => blank.creation !== "record"))) words.push("newBlank");
     // A drive that serves a host folder as its disk.
@@ -543,7 +579,18 @@ export function revertedMessage(drive: string, file: string, differences: Differ
 }
 
 /** Says a disk's changes were let go, which Undo puts back. */
-export const discardedMessage = (drive: string, file: string): string => `Discarded the changes to ${file} from ${drive}.`;
+export const discardedMessage = (drive: string, file: string, ejected = false): string =>
+    `Discarded the changes to ${file}${ejected ? " ejected" : ""} from ${drive}.`;
+
+/** Names the restored medium and its destination separately from a changed outgoing medium Undo can put back. */
+export function undoMessage(restored: string, destination: string, outgoing?: string): string {
+    return `Restored ${restored} to ${destination}.${outgoing === undefined ? "" : ` ${outgoing} was discarded; Undo puts it back.`}`;
+}
+
+/** Names an ejected medium put back, and a changed outgoing medium when the host gives it. */
+export function insertedMessage(file: string, drive: string, outgoing?: string, action?: string): string | undefined {
+    return action === "insertAgain" ? `Put ${file} back in ${drive}.${outgoing === undefined ? "" : ` ${outgoing} was discarded; Undo puts it back.`}` : undefined;
+}
 
 /** Says a session ended with disks not saved, which this version cannot keep past it. */
 /**
@@ -635,7 +682,7 @@ export function letGoQuestion(drive: string, action: "revert" | "discard", file:
     const name = path.basename(file) || file;
     return action === "revert"
         ? { message: `Revert the ${medium} in ${drive} to ${name}?`, detail: "The machine is off, so its changes cannot be put back with Undo.", buttons: ["Revert"] }
-        : { message: `Discard the disk ejected from ${drive}?`, detail: `${name}. The machine is off, so its changes cannot be put back with Undo.`, buttons: ["Discard"] };
+        : { message: `Discard ${name} ejected from ${drive}?`, detail: `${name}. The machine is off, so its changes cannot be put back with Undo.`, buttons: ["Discard"] };
 }
 
 /**
@@ -674,8 +721,11 @@ export async function saveAllKept(devices: Device[], still: () => boolean,
 }
 
 /** What the status bar says for a moment after a save that asked nothing. */
-export function savedMessage(file: string, drive: string, backup: boolean): string {
-    return `$(check) Saved ${file} from ${drive}${backup ? "; the version it replaced is kept" : ""}`;
+export function savedMessage(file: string, drive: string, backup: boolean, ejected = false, destination?: string): string {
+    const name = ejected ? path.basename(file) || file : file;
+    const to = destination === undefined ? undefined : path.basename(destination);
+    const where = ejected && to !== undefined && to !== name ? ` to ${to}` : "";
+    return `$(check) Saved ${name}${ejected ? " ejected" : ""} from ${drive}${where}${backup ? "; the version it replaced is kept" : ""}`;
 }
 
 /** A drive's icon as an SVG, light or dark: its picture, and a disk's padlock badge in its activity's colour. */

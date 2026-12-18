@@ -54,6 +54,10 @@ export async function run(): Promise<void> {
         await testCartridgeView(workspace);
         return;
     }
+    if (process.env.RETROCORE_TEST_DRIVES_ONLY === "1") {
+        await testDrivesView(workspace);
+        return;
+    }
     await testAssemblyLanguage(workspace.uri.fsPath);
     await testLanguageServer(workspace.uri.fsPath);
     await testBasicLanguage(workspace.uri.fsPath);

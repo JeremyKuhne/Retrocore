@@ -382,9 +382,6 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public virtual bool AddLoadedModules(DebugInfo debug) => false;
 
     /// <inheritdoc/>
-    public virtual PascalRuntime? Pascal => null;
-
-    /// <inheritdoc/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
     /// <inheritdoc/>

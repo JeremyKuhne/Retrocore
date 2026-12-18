@@ -61,7 +61,9 @@ export interface Machine {
     dos: boolean;
     /**
      * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
-     * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs.
+     * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs. The
+     * TI-99/4A's only RAM is the 256-byte scratchpad, which the console's ROM uses for its workspace and stacks, so
+     * Start Machine leaves programs out until the memory expansion and cartridges come.
      */
     programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
@@ -420,6 +422,17 @@ const colecoSound: MachineChoice = {
     label: "Sound",
     values: [
         { label: "Speaker", detail: "The SN76489A's three tones and noise, as the TV plays them", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
+// The TI-99/4A's sound: the SN76489's tones and noise, or none.
+const ti99Sound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SN76489's three tones and noise, as the TV plays them", value: "speaker" },
         { label: "Off", value: "off" }
     ],
     default: "speaker"
@@ -1165,6 +1178,21 @@ export const machines: readonly Machine[] = [
         dos: false,
         programs: false,
         choices: []
+    },
+    // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
+    // cache's ti99-roms/extract); the SDK can't build them yet. It has no cartridges, disks or tapes here yet, so it
+    // starts the console's own title screen, and no program: its only RAM is the 256-byte scratchpad.
+    {
+        id: "ti99-4a",
+        label: "TI-99/4A",
+        detail: "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
+        configuration: { machine: "ti99-4a" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: [ti99Sound]
     }
 ];
 

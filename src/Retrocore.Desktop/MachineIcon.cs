@@ -38,6 +38,7 @@ internal static class MachineIcon
         ["atari800"] = ("#3FB23F", "#0B2A0B", false),
         ["colecovision"] = ("#3FB23F", "#0B2A0B", false),
         ["adam"] = ("#3FB23F", "#0B2A0B", false),
+        ["ti99-4a"] = ("#3FB23F", "#0B2A0B", false),
         ["trs80-model1"] = ("#2C2C2A", "#E6F1FB", false),
         ["trs80-model3"] = ("#2C2C2A", "#E6F1FB", false),
         ["altair"] = ("#2C2C2A", "#E6F1FB", false),

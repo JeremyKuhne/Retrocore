@@ -103,6 +103,10 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_adamSound = new("sound", "Sound",
         [new("On", "speaker", "The SN76489A's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The TI-99/4A's sound.
+    private static readonly MachineChoice s_ti99Sound = new("sound", "Sound",
+        [new("On", "speaker", "The SN76489's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_petSound = new("sound", "Sound",
         [new("On", "speaker", "The VIA's CB2, as a speaker on the user port plays it"), new("Off", "off")], "speaker");
 
@@ -410,6 +414,9 @@ internal static class MachineCatalog
         new("alto", "Xerox Alto II",
             "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
             Options(("machine", "alto")), []),
+        new("ti99-4a", "TI-99/4A",
+            "TMS 9900 at 3 MHz, 256 bytes of scratchpad, the TMS9918A's 256x192 screen, the SN76489 and a keyboard",
+            Options(("machine", "ti99-4a")), [s_ti99Sound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -460,6 +467,7 @@ internal static class MachineCatalog
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
         ["alto"] = new(["dsk"], [], [], []),
+        ["ti99-4a"] = new([], [], [], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

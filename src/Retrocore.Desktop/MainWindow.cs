@@ -835,6 +835,9 @@ internal sealed class MainWindow : Window
                 Code("Esc", 27, "Escape/WP (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
+            case "ti99-4a":
+                Reset("Power Cycle", "Power cycle (Ctrl+F12 or Ctrl+Break)");
+                break;
             case "alto":
                 Code("Esc", 27, "ESC (Esc)");
                 Reset("Boot", "The boot button (Ctrl+F12 or Ctrl+Break): boots the pack in drive 0 again");
@@ -917,6 +920,7 @@ internal sealed class MainWindow : Window
                 "lisa" => "Ctrl+F12: Reset",
                 "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
+                "ti99-4a" => "Letters, digits and most symbols type; FCTN editing keys and some symbols not yet · Ctrl+F12: Power cycle",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",
                 "apple3" => "Ctrl+Letter: control char · Left/Right Alt: Open/Solid Apple · Ctrl+F12: Control-Reset",

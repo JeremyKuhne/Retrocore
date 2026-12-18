@@ -59,8 +59,10 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "BBC Micro Model B", "BBC Micro Model A",
         "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2", "ColecoVision", "Coleco Adam",
-        "Xerox Alto II"
+        "Xerox Alto II", "TI-99/4A"
     ]);
+    assert.deepEqual(machineById("ti99-4a")?.configuration, { machine: "ti99-4a" });
+    assert.equal(machineById("ti99-4a")?.programs, false, "its only RAM is the scratchpad, until the memory expansion");
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });

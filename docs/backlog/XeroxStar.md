@@ -17,10 +17,10 @@ differently:
   floppy disk, keyboard, mouse, maintenance panel, clock and serial ports, and boots the machine by loading the CP's
   control store.
 
-Nothing the CP runs is in ROM. The IOP's EPROM holds its boot code and a first, small CP microcode; everything else
-(the boot microcode, the Mesa emulator and device microcode, the IOP's control program and the Pilot operating
-system) comes from the rigid disk, a floppy or the Ethernet. So the machine's ROMs are the IOP's four EPROMs, and the
-CP's microcode is software, as the Alto's ROM1-less RAM microcode would be.
+Nothing the CP runs is in ROM. The IOP's EPROM holds its boot code and a first, small CP microcode; everything else (the
+boot microcode, the Mesa emulator and device microcode, the IOP's control program and the Pilot operating system) comes
+from the rigid disk, a floppy or the Ethernet. So the ROMs that hold code are the IOP's four EPROMs (the others are a
+host address PROM and logic PROMs), and the CP's microcode is software, as the Alto's ROM1-less RAM microcode would be.
 
 The goal is the Alto's and the Lisa's level of support:
 
@@ -55,10 +55,10 @@ The same four rules as the Alto's ([XeroxAlto.md](XeroxAlto.md#how-it-is-designe
    what each says.
 
 **Where the documents run out.** The *Dandelion Hardware Manual* (version 2.2, March 1982) leaves its Ethernet, LSEP,
-tape and IOP chapters "to be added" (pages 92-94 hold only the IOP's bus drawings). For those parts the design comes
-from the schematics (the IOP, HSIO and option boards), the 1979 overview memo, the service manuals, the
-*Dandelion Booting* slides and the MP code list. Phase 0 records each question those don't answer, and Jeremy is
-asked before Darkstar's code is read for it, as AGENTS.md requires.
+tape and IOP chapters "to be added" (page 92 holds only those headings, pages 93-94 the IOP's bus drawings). For those
+parts the design comes from the schematics (the IOP, HSIO and option boards), the 1979 overview memo, the service
+manuals, the *Dandelion Booting* slides and the MP code list. Phase 0 records each question those don't answer, and
+Jeremy is asked before Darkstar's code is read for it, as AGENTS.md requires.
 
 ## The hardware
 
@@ -71,36 +71,37 @@ Phase 0 checks each row against the schematics.
 | --- | --- |
 | CP | A 16-bit microprogrammed processor on one board (slot 3), about 160 chips, built around four 2901 bit slices [DHM 2.1]. One microinstruction a **cycle** of 137.14 ns (seven of the display's 19.59 ns bit periods) [DHM 1]; three cycles (c1, c2, c3) make a **click** of 411 ns, in which exactly one memory word can move; five clicks make a **round** of about 2 µs [DHM 2.1]. The successor is read while an instruction executes; nothing else is pipelined. |
 | Microinstructions | 48 bits [DHM 2.2, DMR fig. 1]: rA, rB (2901 A and B addresses, also the U and RH addresses), aS, aF, aD (2901 source pair, function, destination and shift), ep (even parity), Cin, enSU, mem (MAR<- in c1, MDR<- in c2, <-MD in c3), fS (selects how fY and fZ decode), fX, fY, fZ (function fields; fY is a branch or dispatch, a function, an I/O register to load or a byte constant's high nibble; fZ a function, a nibble, a U address or an I/O register to read) and INIA (the 12-bit next address). Branches and dispatches OR condition bits into the next instruction's INIA, so every instruction is a potential jump. |
-| Registers | The 2901's 16 R registers and Q; the RH registers (8 bits, the high address bits); 256 "slow" SU registers on the X bus; 8 link registers for subroutines; a 3-byte instruction buffer with ibPtr; stackP (a PROM traps a Mesa stack over- or underflow, so the stack is at most 14 words); pc16; Mint; a rotator for 4, 8 and 12-bit rotations; 24 I/O registers on the X and Y buses [DHM 2.3, DMR A-H]. No register belongs to a task. |
+| Registers | The 2901's 16 R registers and Q; the RH registers (8 bits, the high address bits); 256 "slow" SU registers on the X bus; 8 link registers for subroutines; a 3-byte instruction buffer with ibPtr; stackP (pushes and pops trap on over- and underflow by a table of stackP values, which limits the Mesa stack to 14 words when its top is kept in an R register [DHM 2.5.5.2]); pc16; Mint; a rotator for 4, 8 and 12-bit rotations; 24 I/O registers on the X and Y buses [DHM 2.3, DMR A-H]. No register belongs to a task. |
 | Tasks | Eight [DHM 2.5.6.1]: 0 Emulator, 1 Display (or LSEP or tape), 2 Ethernet, 3 Refresh, 4 Disk, 5 IOP, 6 the IOP's control store address, 7 Kernel. The round's clicks are allocated: 0 and 3 Ethernet, 1 Disk, 2 IOP, 4 Display/LSEP [DMR A]; a device's task runs in its click when it asks, and the Emulator takes every click no device uses. The Kernel preempts everything while it runs: on a control store parity error, an IOP wait, or `EnterKern` [DHM 2.5.6.6]. A 10-click extended round serves the Trident controller [DHM 2.5.6.2]. |
-| Control store | 4K × 48 bits of RAM with parity, read and written by the IOP through task 6 while the CP is stopped [DHM 2.1, 2.5.6.7]. The low 128 locations hold the IOP task, refresh, trap catchers and loops, and 32 locations of Kernel microcode are never overlaid [Booting slide 6]. Traps go to location 0: control store parity (Kernel), an Emulator double-bit memory error, stack over- and underflow, and the instruction buffer's refill traps [DHM 2.5.5]. |
-| Memory | Two boards, the control card (MCC) and storage card (MSC), in 16K-chip and 64K-chip (MCC-X, MSC-X) versions: 64K to 768K words of 16 bits, real addresses to 20 bits [DHM 1]. Single-bit errors are corrected, double-bit errors detected [DHM 3.2]. The display bank is the lowest 64K words, dual-ported, and CP access to it slows while the display runs. Virtual memory is a map in real memory: 16K words for 22-bit virtual addresses (MCC), 64K for 24-bit (MCC-X) [DHM 1, 2.4.2]. A memory operation always starts in c1 of a click [DHM 1]. The 8010 shipped with 512 KB, in 256 KB steps [610E12460 ch. 2]. |
+| Control store | 4K × 48 bits of RAM with parity, read and written by the IOP through task 6 while the CP is stopped [DHM 2.1, 2.5.6.7]. The low 128 locations hold the IOP task, refresh, trap catchers and loops, and 32 locations of Kernel microcode are never overlaid [Booting slide 6]. Error traps go to location 0 in c1: control store parity (Kernel), an Emulator double-bit memory error, stack over- and underflow, and an empty instruction buffer; the instruction buffer's refill traps go to four locations (4-7) chosen by ibPtr and Mint [DHM 2.5.5]. A Schedule PROM picks each click's task from the wakeups and the click number, and a Switch PROM switches tasks [DHM 2.5.6.4]. |
+| Memory | Two boards, the control card (MCC) and storage card (MSC), in 16K-chip and 64K-chip (MCC-X, MSC-X) versions: 64K to 768K words of 16 bits, real addresses to 20 bits [DHM 1]. Single-bit errors are corrected, double-bit errors detected [DHM 3.2]. The display bank is the lowest 64K words, dual-ported, and CP access to it slows while the display runs. Virtual memory is a map in real memory: 16K words for 22-bit virtual addresses (MCC), 64K for 24-bit (MCC-X) [DHM 1, 2.4.2]. A memory operation always starts in c1 of a click [DHM 1]. The 8010 has at least 512 KB, in 256 KB steps [610E12460 ch. 2]. |
 | Display | 1024 × 808 active points on a landscape 17-inch monitor, P40 phosphor; a frame (two fields) 38.7 times a second; 51 MHz bit rate; 54 lines of top and bottom border and 32 bits of border at each end of a line, filled from a pattern register; each scan line can be split into up to seven segments from different memory lines, for scrolling windows [DHM 1, 4]. The cursor is microcode: the display task ORs a 16 × 16 cursor into a copy of the words under it each frame. The display task also refreshes memory, keeps a 32-bit counter of scan lines (28.8 µs each, 14 rounds) and can wake the Emulator at a chosen line [DHM 1, 4]. The 1979 memo says 809 lines; the manual's 808 is taken. |
-| Rigid disk | One drive on the HSIO board: a Shugart SA1000-interface drive (SA1004, 8.38 MB formatted, 4.27 MHz; the 1988 reference adds 29 MB and 42 MB drives) or an SA4000 (SA4008, 23.17 MB, 7.14 MHz) [DHM 1, 5.1; 610E12460]. The disk task's microcode moves every word; the controller serializes, finds address marks and checks CRC. An SA1000 field is a 7-word zero gap, an address mark (A141'x header, A143'x label or data), 2 header words, 12 label words or 256 data words, and a CRC word [DHM 5.1.5]. The HSIO-L board serves up to four Trident T-80 or T-300 drives instead. |
+| Rigid disk | One drive on the HSIO board: a Shugart SA1000-interface drive (the manual's SA1004, 8.38 MB formatted, 4.27 MHz) or an SA4000 (SA4008, 23.17 MB, 7.14 MHz) [DHM 1, 5.1]. The 1988 reference lists 10, 29 and 42 MB drives and says the 10 MB one doesn't run ViewPoint 2.0 [610E12460 ch. 2]; which interface and geometry the larger drives have (Darkstar's README offers 10, 40 and 80 MB SA1000-interface drives) is a phase 0 question. The disk task's microcode moves every word; the controller serializes, finds address marks and checks CRC. An SA1000 field is a 7-word zero gap, an address mark (A141'x header, A143'x label or data), 2 header words, 12 label words or 256 data words, and a CRC word [DHM 5.1.5]. The HSIO-L board serves up to four Trident T-80 or T-300 drives instead. |
 | Ethernet | 10 Mb/s on the HSIO board: phase encoder and decoder, a 16-word FIFO shared between input and output, CRC, a 9.6 µs and a 51.2 µs counter, two clicks a round (one word per 1.6 µs), and a loopback mode [DHM 1]. The microcode queues packets for the Emulator. The 48-bit host address is in a PROM on the IOP board [DHM 1]. |
-| IOP | An 8085 with 16K bytes of RAM and four socketed 2K-byte EPROMs (U129-U132) [DHM 1, 9]. Its devices: the floppy disk (IBM-compatible, single and double density, double-sided, 8-inch SA800/SA850), the Level 4 keyboard and the mouse, a tone generator for the keyboard's speaker, a TTY port (RS-232-C DCE), the maintenance panel (four 7-segment digits, Boot and Alt Boot buttons), the time-of-day clock (32 bits of seconds from the 60 Hz line), the CP's control store and task program counters, the CP-IOP port (polled or DMA, a byte per 4 µs), the Alto umbilical debugging port and the host address PROM; on the option card the LSEP's UART and baud-rate generator and a Z80-SIO with RS-232-C and RS-366 [DHM 1]. Which chips do which is the IOP schematic's (phase 0). |
+| IOP | An 8085 with 16K bytes of RAM and four socketed EPROMs for 8K bytes [DHM 1] (2K-byte chips in U129-U132, by the dump's `firmware.txt`). Its devices: the floppy disk (IBM-compatible, single and double density, double-sided, 8-inch, an SA850 [DHM 1] or SA800 [1979 memo]), the Level 4 keyboard and the mouse, a tone generator for the keyboard's speaker, a TTY port (RS-232-C DCE), the maintenance panel (four 7-segment digits, Boot and Alt Boot buttons), the time-of-day clock (32 bits of seconds from the 60 Hz line), the CP's control store and task program counters, the CP-IOP port (polled or DMA, a byte per 4 µs), the Alto umbilical debugging port and the host address PROM; on the option card the LSEP's UART and baud-rate generator and a Z80-SIO with RS-232-C and RS-366 [DHM 1]. Which chips do which is the IOP schematic's (phase 0). |
 | Boot | Boot is wired to the 8085's reset; holding Alt Boot while pressing it steps the maintenance panel through alternate boot codes (rigid, floppy, Ethernet, their diagnostic forms, Trident, floppy cleaning) [DHM 1, Booting appendix]. The EPROM holds the PreBoot diagnostics, the IOP boot code, the Phase 0 CP microcode boot file and the IOP's interrupt links. Phase 0 runs the diagnostics, picks the device and loads `Phase0.db` into the control store; Phase 1 runs it to read `Initial.db` (on the rigid disk, cylinder 0, head 1, from sector 0); Phase 2 runs that to read `Mesa.db` (the Mesa and I/O microcode and the IOP's control program, Domino) and the germ (Pilot's boot loader), set up the map and start the Mesa emulator. The Physical Volume Root Page at cylinder 0, head 0, sector 0 points to the boot files [Booting slides 3-7]. A boot file (`*.db`) is a series of typed blocks (control store words, task PCs, U registers, IOP memory, start address, last block) and a checksum [Booting slide 4]. Progress and errors appear as MP codes on the maintenance panel (*Dandelion MP Codes*, March 1985). |
-| Options | LSEP (the low-speed electronic printer's video buffer, sharing click 4 and the display bank) [DHM 1], RS-232-C and RS-366, the Trident controller, tape, and the 1109's floating point CP extension (CPE). |
+| Options | LSEP (the low-speed electronic printer's video buffer, sharing click 4 and the display bank) [DHM 1], RS-232-C and RS-366, the Trident controller, tape, and the 1109's CP extension (Bitsavers has its schematic, `156P12560_1109_CPE-FP`; phase 7 finds what it does). |
 
 ### The ROMs
 
 | ROM | Size | What it is |
 | --- | --- | --- |
-| IOP EPROMs, level 3.1 (`537P03029` U129, `537P03030` U130, `537P03700` U131, `537P03032` U132) | 4 × 2K bytes | The 8085's boot code, diagnostics, interrupt links and the Phase 0 CP microcode boot file. Bitsavers' `pdf/xerox/8010_dandelion/firmware/8010_Domino_IOProms.zip` lists three levels with MD5s: 2.4 (`537P02563`-`02565`, `02278`), 3.0 (`537P03029`-`03032`; `03031` is not in the zip) and 3.1. Level 3.1 is the one dumped whole and the one Darkstar ships, so it is the SDK's target. A 1109 80 MB set (`1109_80mb_129`-`132`) differs from 3.1 in two words of U130 and U131. |
-| `85331.8090.bin`, `85581.8090.bin` | 8K bytes each | In the same zip, with Z80-mnemonic listings beside them; for the 8090 server, by the names. Phase 0 identifies them; not needed for the 8010. |
+| IOP EPROMs, level 3.1 (`537P03029` U129, `537P03030` U130, `537P03700` U131, `537P03032` U132) | 4 × 2K bytes | The 8085's boot code, diagnostics, interrupt links and the Phase 0 CP microcode boot file. Bitsavers' `pdf/xerox/8010_dandelion/firmware/8010_Domino_IOProms.zip` lists three levels with MD5s: 2.4 (`537P02563`-`02565`, `02278`), 3.0 (`537P03029`-`03032`; `03031` is not in the zip) and 3.1. Levels 2.4 and 3.1 are dumped whole; 3.1 is the latest and the one Darkstar ships, so it is the SDK's target. A 1109 80 MB set (`1109_80mb_129`-`132`) differs from 3.1 in 4 bytes of U130 and 5 of U131. |
+| `85331.8090.bin`, `85581.8090.bin` | 8K bytes each | In the same zip (a Z80-mnemonic listing, `85331.dsm.txt`, is beside the first); for the 8090 server, by the names. Phase 0 identifies them; not needed for the 8010. |
 | Ethernet host address PROM | 48 bits | On the IOP board, per machine [DHM 1]. Retrocore makes one per machine (an address in Xerox's block, with a configurable host number), so no dump is needed. |
-| CP and memory logic PROMs | various | The CP's stack pointer check, virtual address check and task switch PROMs, the memory controller's and the display controller's. Not dumped anywhere known; modelled in code from the schematics first, then written as sources (phase 7), as the Alto's are. |
+| CP and memory logic PROMs | various | The CP's Schedule and Switch PROMs [DHM 2.5.6.4] and whatever others the CP, memory and display schematics show (the display memo describes a PROM state machine). Not dumped anywhere known; modelled in code from the schematics first, then written as sources (phase 7), as the Alto's are. |
 
 None is committed. Software is on media: the rigid disk images and floppies below.
 
 ### Software and media
 
-Bitsavers `bits/Xerox/8010`, checked 2026-12-18:
+Bitsavers `bits/Xerox/8010`, listed 2026-12-18 (`star_os_5.0`, `xde_4.0`, `XDE_5.0_imd` and the
+Languages and Expert zips listed but not opened):
 
 | Archive | What it holds |
 | --- | --- |
-| `8010_hd_images.zip` | Three rigid disk images of 65,433,601 bytes each: ViewPoint 2.0 (1990), XDE 5.0 and Interlisp-D Harmony. The format (a header byte and sectors, by its size) is pinned in phase 0 from the bytes and the disk chapter, not from code. |
-| `star_os_5.2.zip` | The 8010 Workstation (Star) 5.2 floppies as DMK images, and their files extracted: `Mesa.db`, `SAx000Initial.db`, `MoonBoot.db`, `DLion.germ`, `StarDLion.boot`, `SetTimeDLion.boot`, an install script. |
+| `8010_hd_images.zip` | Three rigid disk images of 65,433,601 bytes each: ViewPoint 2.0 (1990), XDE 5.0 and Interlisp-D Harmony. Their format and the drive geometry they assume are pinned in phase 0 from the bytes and the disk chapter, not from code. |
+| `star_os_5.2.zip` | The 8010 Workstation (Star) 5.2 floppies as DMK images, and their files extracted: `Mesa.db`, `SAx000Initial.db`, `MoonBoot.db`, `DLion.germ`, `StarDLion.boot`, `SetTimeDLion.boot`, `Prometheus.script`, `FDConversionConfig.autoload`. |
 | `Star-4.3.zip`, `star_os_5.0.zip` (+ help and training) | Star 4.3 (IMD) and 5.0 floppies: workstation, XCU and diagnostics disks. |
 | `8010_ViewPoint_2.0.6_2Q89.zip`, `…_Languages_3Q89.zip`, `Xerox_VP_2.0_Expert_4.0.zip` | ViewPoint 2.0.6 installation floppies (IMD, with label photos), diagnostics and install disks included. |
 | `xde_4.0.zip`, `xde_5.0.zip`, `XDE_5.0_imd.zip`, `star_os_3.3.zip` | XDE (the Mesa development environment) floppies; `star_os_3.3.zip` actually holds XDE 3.0. |
@@ -117,7 +118,7 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
 | AMD's *Am2900 Family Data Book* (1978, 1979), Intel's 8085 manuals (Bitsavers `components`) | AMD's, Intel's | The 2901's behavior; the 8085 core already exists (`Retrocore.Cpu.I8080`). |
 | The EPROM dumps and disk images (Bitsavers) | Xerox's | Checked against and run, never committed. |
 | Xerox's CP microcode sources (`*.mc`) and IOP sources (`*.asm`), kept as RCS files in Darkstar's repository (`D/CP/Source`, `D/IOP/Source`) | Xerox's, not BSD | Names only, as the Alto's `.mu` sources: the historical names for the SDK source's labels, and test input that the microassembler must assemble to the boot files on the disks. Never imported or quoted. |
-| Darkstar (`github.com/livingcomputermuseum/Darkstar`, C#, v1.1.9) | BSD-2-Clause (Vulcan Inc. and Living Computer Museum + Labs); 60 of 61 C# files carry the header, the repository's LICENSE covers the rest. Its NuGet dependency SharpPcap 4.2 is LGPL; SDL2-CS is zlib | The trace oracle, run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its PROM, microcode, IOP source and disk image files are Xerox's. It targets .NET Framework 4.5.3 with WinForms and SDL2; running it headless is a phase 0 question. |
+| Darkstar (`github.com/livingcomputermuseum/Darkstar`, C#, v1.1.9) | BSD-2-Clause (Vulcan Inc. and Living Computer Museum + Labs); 60 of 61 C# files carry the header, the repository's LICENSE covers the rest. Its NuGet dependency SharpPcap 4.2 is LGPL and SDL2-CS zlib (neither is read) | The trace oracle, run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its PROM, microcode, IOP source and disk image files are Xerox's. It targets .NET Framework 4.5 with WinForms and SDL2; running it headless is a phase 0 question. |
 | Dwarf (`github.com/devhawala/dwarf`, Java) | BSD-3-Clause (Dr. Hans-Walter Latz) | A Mesa-level emulator of the 6085 and GVWin, not the Dandelion's hardware: a second opinion on PrincOps semantics for the Mesa debug level. Read only after that level's design, credited as Darkstar is. |
 | Dodo (`github.com/devhawala/dodo`, Java) | BSD-3-Clause | XNS services (boot, file, print, mail, clearinghouse, time), run as servers for the Ethernet phase. Darkstar connects to its NetHub directly. |
 | Guam (`github.com/yokwe/mesa-emulator`) | No license found | Treated as copyleft: never read; may be run. |
@@ -129,8 +130,8 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
    in a new shape. It needs nothing from the Alto's code, and could start in parallel if Jeremy wants. It needs the
    8085 core (done) and the IMD and DMK codecs (done).
 2. **One machine first, in its own project.** `Retrocore.Machines.Dandelion`, named for the processor the 8010 and
-   1108 share, with the machine id `xerox-8010`: the 8010 with 768K words (the most Darkstar runs, and what
-   ViewPoint 2.0 and XDE expect), the level 3.1 EPROMs, an SA1000-interface rigid disk, the SA850 floppy drive and
+   1108 share, with the machine id `xerox-8010`: the 8010 with 768K words (the most the memory boards hold [DHM 1],
+   and Darkstar's default), the level 3.1 EPROMs, an SA1000-interface rigid disk, the SA850 floppy drive and
    the Ethernet. The 1108 (`xerox-1108`) is a variant once the 8010 runs (phase 7).
 3. **A new processor project for the CP.** `Retrocore.Cpu.Dandelion`: the microinstruction format as data, the 2901
    slices (from AMD's data book, one 16-bit ALU of four slices with its carry and shift ends), the X and Y buses, the
@@ -139,13 +140,13 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
    memory interface's c1/c2/c3 timing. Devices are the hardware half of their tasks, through an interface the engine
    calls (`IDandelionEngineHost`): each raises its wakeup and answers its I/O registers, as `IAltoEngineHost` does.
 4. **Three levels in the debugger.** The CP's microcode (breakpoints, steps, a MASS-notation disassembly), the IOP's
-   8085 as a second processor (as the Adam's 6801s are), and Mesa's byte codes as a level above the CP, from
+   8085 as a second processor (as the Apple II's SoftCard Z80 is), and Mesa's byte codes as a level above the CP, from
    *Principles of Operation* 4.0, reading the Mesa state (TOS, L, G, PC and the stack in R and U registers, as the
    standard microcode allocates them [DMR A.1]) once the microcode's register use is documented.
 5. **Devices at the hardware level.** The disk controller is the drive's bit stream under the disk task's microcode;
    the display is its controller under the display task's; the Ethernet its FIFO and state machine; the floppy,
    keyboard, mouse and panel are the IOP's devices under the 8085. Nothing traps a Pilot face or a boot file.
-6. **The EPROMs from SDK sources.** The IOP's EPROM image is 8085 native assembly (the native dialect's `[I8085]`),
+6. **The EPROMs from SDK sources.** The IOP's EPROM image is 8085 native assembly (`.cpu I8085` in the native dialect),
    written by disassembling the level 3.1 dump with Retrocore's own disassembler and documenting it from the manuals
    and the schematics, with Xerox's own labels from the IOP sources added afterwards as historical names
    (`;; Also:`). The Phase 0 CP microcode inside it is a MASS-notation source assembled by Retrocore's microassembler
@@ -176,9 +177,9 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
 
 `Retrocore.Cpu.Dandelion`: `DandelionEngine` (control store, tasks and clicks, the 2901 data path, X and Y buses,
 registers, traps, memory timing), `Am2901` (the slice, as AMD documents it, ganged four wide),
-`DandelionMicroinstruction`, `IDandelionEngineHost`, `DandelionMicrocodeDisassembler`, `DandelionMicroassembler`, `DandelionMicrocodeIsa.txt`
-(registers for the debug frame), and later `MesaIsa` (the byte codes from *Principles of Operation*, with a
-disassembler).
+`DandelionMicroinstruction`, `IDandelionEngineHost`, `DandelionMicrocodeDisassembler`, `DandelionMicroassembler`,
+`DandelionMicrocodeIsa.txt` (registers for the debug frame), and later `MesaIsa` (the byte codes from *Principles of
+Operation*, with a disassembler).
 
 `Retrocore.Machines.Dandelion`: `DandelionMachine`, `DandelionMemory` (MCC/MSC: display bank, map, ECC, error
 logging), `DandelionDisplay`, `DandelionDiskController` with `Sa1000Drive` (and `Sa4000Drive`), `DandelionEthernet`,
@@ -225,14 +226,15 @@ sources and hashes:
   schematics, the service manuals, *Principles of Operation* 4.0 and its overview, the Burdock guide, the Star 1
   functional specification and the ViewPoint references, AMD's 2900 data book and Intel's 8085 manuals, each PDF with
   text beside it (most are scans: Tesseract, one thread per process). Xerox's CP and IOP sources from Darkstar's
-  repository (`microcode/`, names only).
+  repository's `D/CP/Source` and `D/IOP/Source` (in a `microcode/` folder, names only).
 - **`star-roms`:** the Domino IOP PROM zip, extracted, with its MD5 list.
 - **`star-media`:** the rigid disk images and the floppy sets above.
 
 Then the questions: the rigid disk image's layout; which Xerox microcode source versions match the `*.db` files on
 the Star 5.2 floppies; the IOP's chips and I/O addresses from its schematic (DMA, floppy controller, timer, UARTs,
-keyboard and mouse ports); what the 8090 PROMs are; whether Darkstar runs headless (on .NET Framework under Mono, or
-its CP and IOP classes loaded by a small runner) so it can log traces; and which questions the documents leave open
+keyboard and mouse ports); what the 8090 PROMs are; whether Darkstar, run unmodified as a program (on .NET Framework
+under Mono), can be driven and logged from outside (a runner that loads its classes waits for phase 1, as the
+Alto's did, since writing one means reading its code); and which questions the documents leave open
 (the Ethernet controller's and the IOP's missing chapters), to put to Jeremy before any code is read for them.
 
 ### 1. The CP engine

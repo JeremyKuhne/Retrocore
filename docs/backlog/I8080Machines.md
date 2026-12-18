@@ -15,7 +15,7 @@ Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) 
 - **Out:** Z80 machines, even those that run 8080 code (the Exidy Sorcerer, the Heathkit H89, Cromemco); they belong
   to the Z80's list. 8008 machines (SCELBI, Mark-8) wait for an 8008 core, which [I8080.md](I8080.md) defers.
 - **Arcade boards** are in the inventory, because one of them is the most-made 8080 machine there is, but whether
-  Retrocore takes on arcade hardware at all is open (decision 2 below).
+  Retrocore takes on arcade hardware is decided: not for now (decision 2 below).
 
 ## How popular each was
 
@@ -69,7 +69,7 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
    free; they ride along with whichever step comes first.
 2. **The VT100.** The most-made 8080 machine. It also gives the other machines a terminal: wired to the Altair's or
    an IMSAI's serial port through `ISerialLine`, it shows their consoles as a real terminal would. It brings the 8251.
-3. **Space Invaders and the Midway 8080 boards**, only if decision 2 takes arcade boards on; otherwise skipped.
+3. **Space Invaders and the Midway 8080 boards**: skipped for now (decision 2).
 4. **The Tandy 200 and NEC PC-8201A (with the PC-8300)**, the rest of the Model 100 family, as machine models of
    their own.
 5. **The Radio-86RK family.** Brings the 8255, 8257 and 8275, which the factory versions and Specialist reuse.
@@ -92,8 +92,8 @@ entries and a guide, with its ROMs as SDK sources where their documents allow.
 
 1. **Rank by units made**, as Jeremy asked; the Kyotronic 85 and M10 move to the front because they are already
    planned and nearly free.
-2. **Arcade boards: open.** Space Invaders ranks second, but no arcade hardware is in Retrocore. Proposed: skip step 3
-   until Jeremy says otherwise, so the VT100 is followed by the Tandy 200, PC-8201A and PC-8300.
+2. **Arcade boards: skipped for now** (Jeremy, 2026-12-18). Space Invaders ranks second, but no arcade hardware is in
+   Retrocore, so step 3 is skipped and the VT100 is followed by the Tandy 200, PC-8201A and PC-8300.
 3. **The Intel peripherals are shared chips**, in `Retrocore.Machines.Chips` beside `Pio8155`, each tested against
    its Intel data sheet as the 6850 was.
 4. **Every ROM is user supplied**, as for the other machines, with SDK sources where documents (published listings

@@ -243,6 +243,61 @@ public sealed class AdamDebugTargetTests
     }
 
     /// <summary>
+    ///  Each 6801 counts a boundary for every E cycle that ends at one, an instruction's, an interrupt response's or a
+    ///  reset's, but not one it ends waiting in <c>WAI</c>, nor the boundary an interrupt returns to, which it reached
+    ///  before the interrupt: the keyboard's timer interrupts are among them.
+    /// </summary>
+    [TestMethod]
+    public void Each6801CountsTheBoundariesItReaches()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            });
+
+            foreach (Adam6801DebugTarget view in target.Network)
+            {
+                // From reset, one E cycle at a time, as each one ends.
+                ulong first = view.Boundaries;
+                int reached = 0;
+                int interrupted = 0;
+                bool wasBoundary = view.IsInstructionBoundary && !view.IsWaiting;
+                bool wasResponding = false;
+                for (int cycle = 0; cycle < 20_000; cycle++)
+                {
+                    view.StepCycle();
+
+                    // An interrupt response that starts from an instruction boundary, not from WAI's wait.
+                    if (view.IsTakingInterrupt && !wasResponding && wasBoundary) { interrupted++; }
+                    wasResponding = view.IsTakingInterrupt;
+                    wasBoundary = view.IsInstructionBoundary && !view.IsWaiting;
+                    if (wasBoundary) { reached++; }
+                }
+
+                // Each interrupt's return comes back to a boundary counted before; one still running at the end has not
+                // returned yet.
+                long counted = (long)(view.Boundaries - first);
+                counted.Should().BeInRange(reached - interrupted, reached - interrupted + 2, view.ThreadName);
+                reached.Should().BeGreaterThan(1000, view.ThreadName);
+                if (view.Area == Adam6801Area.Keyboard)
+                {
+                    interrupted.Should().BeGreaterThan(2, "the keyboard's TICK runs on its timer, more often than the margin");
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  With MAME's dumps, the launch from the folder they are unzipped in starts SmartWriter.
     /// </summary>
     [TestMethod]

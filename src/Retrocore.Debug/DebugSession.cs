@@ -2148,6 +2148,11 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
+        // A processor beside the one with the bus passes the boundary its step starts at too, unless a stop in the
+        // middle of the CPU's cycles left it unchecked; the others' boundaries are met as the step runs, as their
+        // breakpoints stop it.
+        if (!ResumeBeside() && boundary && !running) { MetBeside(cpu); }
+
         DebugPosition? position = _debug.Position(cpu.Processor, start);
         int hiddenNow = ThreadOf(cpu) == _stoppedThread ? _hidden : 0;
         int hidden = position is null ? 0 : Math.Min(hiddenNow, position.Chain.Count - 1);
@@ -2284,6 +2289,7 @@ internal sealed partial class DebugSession
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
             // the CPU goes on from there with the bus.
+            if (beside && !ReferenceEquals(Cpu, cpu)) { MetBeside(cpu); }
             if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.Processor.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
@@ -2405,6 +2411,16 @@ internal sealed partial class DebugSession
             {
                 Stopped(stop);
                 _unchecked = cpu.Processor.IsInstructionBoundary;
+                _besideUnchecked = true;
+                return false;
+            }
+
+            // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
+            // is, as a beam break does; it reached them in the cycles stepped before.
+            if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))
+            {
+                _unchecked = cpu.Processor.IsInstructionBoundary;
+                _besideUnchecked = true;
                 return false;
             }
 
@@ -2480,6 +2496,10 @@ internal sealed partial class DebugSession
             bool wasHeld = Held(cpu);
             instruction |= cpu.Processor.StepCycle();
             CountZ80Tail();
+
+            // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
+            // reaches them ends, so none is left over for a breakpoint set while stopped.
+            if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
             ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
@@ -2693,6 +2713,10 @@ internal sealed partial class DebugSession
     private void Continue()
     {
         bool check = Resume(Cpu.Processor.IsInstructionBoundary && !Cpu.Processor.IsWaiting);
+
+        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless a stop
+        // in the middle of the CPU's cycles left some unchecked.
+        if (!ResumeBeside()) { PassBeside(); }
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();

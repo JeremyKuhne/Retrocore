@@ -96,6 +96,16 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
 
     private IDisplay[]? _displays;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   One source, forwarding to this class's <see cref="TakeAudio()"/> members, which targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<IAudioOutput> Audio => _audio ??= [new TargetAudio(this)];
+
+    private IAudioOutput[]? _audio;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -435,7 +445,9 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <remarks>
     ///  <para>
     ///   Puts together <see cref="MachineState"/>, the main display's <see cref="ScreenState"/>, the devices'
-    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>running</c>.
+    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>displays</c> (each of
+    ///   <see cref="Displays"/>: its <c>id</c>, <c>name</c> and <c>kind</c>, and for all but the main one its
+    ///   <see cref="IDisplay.State"/>) and <c>running</c>.
     ///  </para>
     /// </remarks>
     public virtual JsonObject DisplayState(bool running)
@@ -448,6 +460,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
             state["sound"] = sound;
         }
 
+        state["displays"] = DisplayEntries.Create(Displays);
         state["running"] = running;
         return state;
 
@@ -511,13 +524,14 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     {
         JsonObject frame = DisplayState(running);
         if (frame["video"] is JsonObject video) { video["pixels"] = Convert.ToBase64String(RenderVideo()); }
+        DisplayEntries.AddPixels(frame, Displays);
         return frame;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IAudioOutput.Take()"/>
     public virtual JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IAudioOutput.Take(out PcmBlock)"/>
     public virtual bool TakeAudio(out PcmBlock block)
     {
         block = default;

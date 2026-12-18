@@ -54,7 +54,7 @@ internal sealed class SdlAudio : DisposableBase
     }
 
     /// <summary>
-    ///  Queues the sound a machine's <see cref="IDebugTarget.TakeAudio(out PcmBlock)"/> gave.
+    ///  Queues the sound a machine's <see cref="IAudioOutput.Take(out PcmBlock)"/> gave.
     /// </summary>
     /// <param name="audio">The rate, channels and samples.</param>
     internal void Queue(PcmBlock audio)

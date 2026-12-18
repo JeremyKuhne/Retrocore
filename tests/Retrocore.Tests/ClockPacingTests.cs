@@ -200,6 +200,7 @@ public sealed class ClockPacingTests
             {
                 JsonObject audio = client.Event("retro/audio");
                 rate = audio.Int("rate") ?? throw new AssertFailedException("No audio rate.");
+                audio.String("source").Should().Be("main");
                 string pcm = audio.String("samples") ?? throw new AssertFailedException("No audio samples.");
                 samples += Convert.FromBase64String(pcm).Length / 2;
             }

@@ -25,7 +25,7 @@ Code's dialogs.
 
 | Piece | What the desktop app can use |
 | --- | --- |
-| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `Displays` (each with `Render` for RGBA pixels and its `Monitors`), `TakeAudio` (16-bit PCM), `Input` (`Key` and the rest of the keyboard), `Reset`, `Devices` (installed devices, `Hardware` rows, `DeviceAction`, cards, and each machine's own requests such as `apple2/sound`) |
+| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `Displays` (each with `Render` for RGBA pixels and its `Monitors`), `Audio` (each output's `Take` for 16-bit PCM), `Input` (`Key` and the rest of the keyboard), `Reset`, `Devices` (installed devices, `Hardware` rows, `DeviceAction`, cards, and each machine's own requests such as `apple2/sound`) |
 | `OffMachine.Build` | Builds any machine from a launch configuration, as a launch does |
 | `MachineConfiguration` | Captures and restores cards and media |
 | The display panel ([display.ts](../../extension/src/display.ts)) | What the panel offers: speed, sound and volume, fast disk, scale, screen (monitor), beam overlay, each machine's keys (Ctrl, Reset, Esc, Open Apple and so on), paste, the BASIC program, and the key map per machine |
@@ -144,7 +144,7 @@ A first build in `src/Retrocore.Desktop`, to prove the technology before the res
   extension has actions) and the status bar;
 - the screen, drawing frames from the main display's `Render` at the display's rate, sharp or fitted;
 - keys typed into the machine through `Key`, with the display panel's key map;
-- sound through SDL3 from `TakeAudio`;
+- sound through SDL3 from the main audio output's `Take`;
 - a machine built with `OffMachine.Build` from a launch configuration, or the Apple IIe by default;
 - `--smoke-seconds n`, which runs for n seconds, prints frames drawn, frame-time spread, emulated speed and audio
   underruns, and exits.

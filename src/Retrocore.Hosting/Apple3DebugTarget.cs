@@ -647,10 +647,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         return true;
     }
 
-    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
+    /// <inheritdoc cref="IAudioOutput.Take()"/>
     public override JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
-    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
+    /// <inheritdoc cref="IAudioOutput.Take(out PcmBlock)"/>
     public override bool TakeAudio(out PcmBlock block)
     {
         if (_sound is null)

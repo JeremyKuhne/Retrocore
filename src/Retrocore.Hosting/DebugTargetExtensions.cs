@@ -31,5 +31,10 @@ internal static class DebugTargetExtensions
         ///  Gets the target's main display, the first of its <see cref="IDebugTarget.Displays"/>.
         /// </summary>
         public IDisplay MainDisplay => target.Displays[0];
+
+        /// <summary>
+        ///  Gets the target's main sound output, the first of its <see cref="IDebugTarget.Audio"/>.
+        /// </summary>
+        public IAudioOutput MainAudio => target.Audio[0];
     }
 }

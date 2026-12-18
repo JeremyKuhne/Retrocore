@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision and SmartBASIC's source ([log](../conversions/SmartBasic.md)) are done, and the Adam builds every chip from the SDK's sources when there are no dumps (or with `roms: sdk`). The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision and SmartBASIC's source ([log](../conversions/SmartBasic.md)) are done, and the Adam builds every chip from the SDK's sources when there are no dumps (or with `roms: sdk`). The debugger shows and stops on the six 6801s beside the Z80. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -114,8 +114,7 @@ What it reuses:
   patterns for the Data Pack.
 - **The device model, debugger, extension and Desktop**, unchanged in shape. Each machine adds a debug target and
   catalog entries. A debug target lists the processors it shows as threads (`IDebugTarget.Processors`, each an
-  `IDebugProcessor`; the SoftCard's Z80 is the only second one so far), so the Adam's shows the Z80, and showing its
-  several 6801s beside it is its own item (phase 8).
+  `IDebugProcessor`), so the Adam's shows the Z80; its 6801s joined it as threads in phase 8.
 
 At the start, the missing pieces were (the dated entries below record what was built; the ColecoVision and Adam are
 now in both catalogs):
@@ -392,10 +391,12 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
   SmartWriter and the five 6801 firmware ROMs, and the Adam's tests take that build when the dumps are missing. Done.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
   model. Proposed 2026-12-18: no separate machine. The Technical Reference Manual says the two models are
-  "essentially identical in function" once the memory console is connected (section 1), and lists the differences
-  (section 2.4): the CPU board's parts are the ColecoVision's, OS7 is the ColecoVision's ROM, the address and
-  data lines are buffered through the interconnect board, and there is no composite video output. None of these changes what a
-  program sees, so the `adam` machine stands for both.
+  "essentially identical in function" once the memory console is connected (chapter 1). Section 2.4 lists the
+  differences: the CPU board's parts are the ColecoVision's, the address, data and control lines are buffered between
+  the two boards, and there is no composite video output; and the memory options say OS7 is the ColecoVision's ROM.
+  The memory map and I/O a program sees are the same, so the `adam` machine stands for both. Left open: whether the
+  ColecoVision board's wait states (the sound chip's READY, the M1 wait in the CPU row above) reach the Adam's
+  programs in this setup, which the manual does not say.
 
 #### SmartBASIC
 
@@ -494,7 +495,7 @@ Steps, one PR each:
    (PR #865).
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
-   Built (2026-12-18, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's
+   Done (2026-12-18, PR #866, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's
    main loop (a disk line stops whichever drive gets there first), and a run from reset until SmartWriter first
    draws a SMART key's label ends with every register of the Z80 and the six 6801s the same whether or not the
    master and the keyboard stopped at the start of their main loops on the way (registers only, not memory). MAME

@@ -50,11 +50,11 @@ checked before its code is read (the per-file licences below were checked on 202
 | --- | --- | --- | --- | --- |
 | VT100 | 8224/8228 timing, DC011/DC012 video timing and control, the Advanced Video Option, the ER1400 non-volatile RAM, the 8251, the LK01 keyboard's scanner | `ISerialLine`, `SerialTerminal` ideas | DEC *VT100 Series Technical Manual* (EK-VT100-TM), *VT100 User Guide*, the schematics in the print set | MAME `dec/vt100.cpp` (BSD-3-Clause) |
 | Space Invaders board | MB14241 barrel shifter, a 256x224 framebuffer rotated on screen, discrete and SN76477 sound | Interrupts by `RST 1` and `RST 2` from `InterruptData` | Midway's schematics and operator's manual | MAME `midw8080/mw8080bw.cpp` (BSD-3-Clause) |
-| Model 100 relatives | Tandy 200: HD61830 LCD, banked ROM and RAM; PC-8201A: its own ports, banks and N82-BASIC | Nearly all of `Retrocore.Machines.Trs80Model100` | Listed in [Trs80Model100.md](Trs80Model100.md) | MAME `kyocera/kyocera.cpp` (BSD-3-Clause) |
+| Model 100 relatives | Tandy 200: HD61830 LCD, banked ROM and RAM; PC-8201A: its own ports, banks and N82-BASIC; PC-8300: a later PC-8201A, its differences to settle from its documents | Nearly all of `Retrocore.Machines.Trs80Model100` | Listed in [Trs80Model100.md](Trs80Model100.md) | MAME `kyocera/kyocera.cpp` (BSD-3-Clause; `kc85`, `m10`, `pc8201`, `pc8201a`, `npc8300`, `tandy200`) |
 | TK-80 | The multiplexed seven-segment display and hex keypad; the TK-80BS's video and BASIC | The 8255 from the Radio-86RK | NEC's TK-80 manual (with the monitor's listing) | MAME `nec/tk80bs.cpp` for the TK-80BS (BSD-3-Clause); the TK-80's own driver not yet found |
 | Radio-86RK | 8275 CRTC, 8257 DMA, 8255 | Cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
 | Vector-06C | Its palette and bitplane video, the 8253 | The 8255 from the Radio-86RK; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
-| IMSAI 8080 | IMSAI front panel, the SIO-2 board, the FIF disk controller | The 8251 from the VT100 (on the SIO-2); the Altair's S-100 bus model, front panel model, 8-inch drives and CP/M | IMSAI manuals (bitsavers) | SIMH `altairz80` (X11-style licence, owner decides before its code is read), z80pack `imsaisim` (licence to check) |
+| IMSAI 8080 | The IMSAI front panel's switches and lights (on the Altair's front panel model), the SIO-2 board, the FIF disk controller | The 8251 from the VT100, on the SIO-2 board; the Altair's S-100 bus model, front panel model, 8-inch drives and CP/M | IMSAI manuals (bitsavers) | SIMH `altairz80` (X11-style licence, owner decides before its code is read), z80pack `imsaisim` (licence to check) |
 | Sol-20 | VDM-style 64x16 video, CUTS (Kansas City) cassette, the keyboard port, SOLOS/CONSOL, and its disk systems (which ones to settle from its documents) | S-100 parts from the Altair | *Sol Systems Manual*, the SOLOS listing | MAME's Sol-20 driver (licence to check) |
 | PMD 85 | Its 288x256 bitmap video, ROM modules | The 8251, 8255 and 8253 from the VT100, Radio-86RK and Vector-06C; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
@@ -93,7 +93,7 @@ entries and a guide, with its ROMs as SDK sources where their documents allow.
 1. **Rank by units made**, as Jeremy asked; the Kyotronic 85 and M10 move to the front because they are already
    planned and nearly free.
 2. **Arcade boards: open.** Space Invaders ranks second, but no arcade hardware is in Retrocore. Proposed: skip step 3
-   until Jeremy says otherwise, so the VT100 is followed by the Tandy 200 and PC-8201A.
+   until Jeremy says otherwise, so the VT100 is followed by the Tandy 200, PC-8201A and PC-8300.
 3. **The Intel peripherals are shared chips**, in `Retrocore.Machines.Chips` beside `Pio8155`, each tested against
    its Intel data sheet as the 6850 was.
 4. **Every ROM is user supplied**, as for the other machines, with SDK sources where documents (published listings
@@ -105,5 +105,5 @@ entries and a guide, with its ROMs as SDK sources where their documents allow.
   machine's documents are gathered.
 - Which disk systems the Sol-20 plan covers, settled from its documents.
 - The VT100 family's CPUs: the VT102's 8085 is well attested, the VT101's rests on one report; DEC's manuals settle it.
-- The licences of MAME's Sol-20 and H8 drivers and the TK-80's own, of z80pack and of SIMH are not settled yet; each
-  is checked before its code is read.
+- The licences of MAME's Sol-20 and H8 drivers and the TK-80's own driver once found, of z80pack and of SIMH are not
+  settled yet; each is checked before its code is read.

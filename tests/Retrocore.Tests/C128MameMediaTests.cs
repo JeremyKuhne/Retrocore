@@ -11,7 +11,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  A sample of MAME's <c>c64_flop</c> and <c>c64_cart</c> lists, which <see cref="C64DiskTests"/> and
-///  <see cref="C64CartridgeTests"/> run on the 64, run in the 128's C64 mode: a plain load, a fast loader that times
+///  <see cref="C64CartridgeTests"/> run on the 64, run in the 128's C64 mode: plain loads, a fast loader that times
 ///  its own transfers over the serial bus, and a cartridge of each of several boards.
 /// </summary>
 /// <remarks>

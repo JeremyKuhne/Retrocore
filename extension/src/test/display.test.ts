@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "coleco-reset", "adam-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -217,6 +217,40 @@ test("on the Lisa, a click locks the pointer and the mouse moves the Lisa's mous
     assert.deepEqual(posted.splice(0), [{ mouse: { dx: 3, dy: -2 } }]);
     screen.dispatch("mousedown", { button: 0 });
     assert.deepEqual(posted.splice(0), [{ mouse: { pressed: true } }]);
+});
+
+test("on the Alto, the mouse moves in its display's points and its three buttons are the left, middle and right", () => {
+    const { posted, screen, window, document, frames, byId } = loadPanel();
+    screen.clientWidth = 1212;
+    screen.clientHeight = 1616;
+    window.dispatch("message", { data: {
+        machine: "alto", rows: [], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    const state = byId.get("mouseState") as Element;
+    assert.match(state.textContent, /^Alto mouse · click the screen to capture/);
+    screen.dispatch("mousedown", { button: 2 });
+    assert.equal(document.pointerLockElement, undefined, "only the left button captures the pointer");
+    screen.dispatch("mousedown", { button: 0 });
+    assert.equal(document.pointerLockElement, screen);
+    assert.match(state.textContent, /captured by the Alto/);
+    posted.splice(0);
+
+    // 1212 by 1616 pixels show the Alto's 606 by 808 points: two pixels a point.
+    screen.dispatch("mousemove", { movementX: 9, movementY: -4 });
+    frames.splice(0).forEach(callback => callback());
+    assert.deepEqual(posted.splice(0), [{ mouse: { dx: 4, dy: -2 } }]);
+    for (const button of [0, 1, 2]) screen.dispatch("mousedown", { button, preventDefault: () => undefined });
+    screen.dispatch("mouseup", { button: 1 });
+    assert.deepEqual(posted.splice(0), [
+        { mouse: { pressed: true, button: 0 } }, { mouse: { pressed: true, button: 1 } },
+        { mouse: { pressed: true, button: 2 } }, { mouse: { pressed: false, button: 1 } }
+    ]);
+
+    document.pointerLockElement = undefined;
+    document.events.dispatch("pointerlockchange");
+    assert.deepEqual(posted.splice(0), [0, 1, 2].map(button => ({ mouse: { pressed: false, button } })),
+        "letting go releases every button");
 });
 
 test("taking the mouse card out, or the session ending, gives the pointer back", () => {

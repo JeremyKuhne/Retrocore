@@ -48,7 +48,8 @@ internal sealed partial class DebugSession
         "altair/clearScreen",
         "osi400/clearScreen",
         "trs80m2/key",
-        "lisa/mouse"
+        "lisa/mouse",
+        "alto/mouse"
     ];
 
     private readonly object _gate = new();
@@ -1268,6 +1269,7 @@ internal sealed partial class DebugSession
             DebugMachines.Lisa => LisaDebugTarget.Launch(args, writesMedia: false),
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
+            DebugMachines.Alto => AltoDebugTarget.Launch(args),
             _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 

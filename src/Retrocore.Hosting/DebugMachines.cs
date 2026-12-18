@@ -146,11 +146,12 @@ internal static class DebugMachines
         Lisa => Lisa,
         ColecoVision => ColecoVision,
         Adam => Adam,
+        Alto => Alto,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
-                + $"\"{ColecoVision}\" and \"{Adam}\".")
+                + $"\"{ColecoVision}\", \"{Adam}\" and \"{Alto}\".")
     };
 }

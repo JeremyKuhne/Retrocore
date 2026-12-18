@@ -35,7 +35,7 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   <see cref="Sid"/>, <see cref="Cia6526"/>); the VIC-IIe's two registers the VIC-II lacks are here
 ///   (<em>Mapping</em>'s <c>$D02F</c> and <c>$D030</c>): XSCAN, whose bits 0-2 are the keyboard's K0-K2 lines (<see
 ///   cref="C128Keyboard"/>) and read back, the rest reading 1, and CLKRATE, whose bit 0 asks for 2 MHz and bit 1 is the
-///   test bit, the rest reading 1. The VDC's registers and RAM are <see cref="C128Vdc"/>'s; its display is step D1d's.
+///   test bit, the rest reading 1. The VDC is <see cref="C128Vdc"/>.
 ///  </para>
 ///  <para>
 ///   What the VIC-IIe reads (<see cref="IVicIIMemory"/>): 16K of one RAM bank, the bank the RCR's bit 6 picks
@@ -95,6 +95,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Cia2 = new(_ciaClock, Cia6526Revision.Mos6526);
         Vic = new(this, model);
         Sid = new(SidModel.Mos6581, Vic.CpuHertz);
+        Vdc = new(Vic.CpuHertz);
         Keyboard = new(Vic.CpuHertz);
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Z80 = new(this);
@@ -108,9 +109,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public VicII Vic { get; }
 
     /// <summary>
-    ///  Gets the VDC's registers and RAM.
+    ///  Gets the VDC, the 80-column chip.
     /// </summary>
-    public C128Vdc Vdc { get; } = new();
+    public C128Vdc Vdc { get; }
 
     /// <summary>
     ///  Gets the SID.
@@ -440,6 +441,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         }
 
         Sid.Tick();
+        Vdc.Tick();
         Keyboard.Tick();
         if (_keyboardVersion != Keyboard.Version)
         {

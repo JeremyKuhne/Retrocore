@@ -1,5 +1,7 @@
-(** PASCALCO1B.TEXT: part 2 of 2 of PASCALCO1: PASCALCO, segment 1: the headings
-    of its FORWARD procedures.
+(** PASCALCO1B.TEXT: part 2 of 2 of PASCALCO1: PASCALCO, segment 1: the rest of
+    its globals (the include and uses files, the listing, the code file's block
+    and the conditional compilation's) and the headings of its FORWARD
+    procedures.
 
     Included by COMPILER.TEXT after PASCALCO1A.TEXT and before COMPINIT1.TEXT.
 

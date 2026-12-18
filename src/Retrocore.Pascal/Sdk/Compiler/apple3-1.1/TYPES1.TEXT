@@ -54,7 +54,7 @@ TYPE
       Padding: ARRAY[1..2] OF INTEGER
     END;
 
-  (** A pointer to a standard function's next parameter, as a word. *)
+  (** A pointer to a standard function's next parameter, as a SecondFormal. *)
   NextFormal = ^SecondFormal;
 
   (** A pointer to what a pointer type points to, as a word. *)

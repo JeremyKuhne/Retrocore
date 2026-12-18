@@ -195,7 +195,7 @@
     END;
 
     (** A compile-time variable's value; one not set is error 261, and is
-        entered as 0. *)
+        entered as 0 where a new one can be. *)
     FUNCTION ValueOfVariable(SoughtName: Spelling): INTEGER;
       VAR
         (** The variable found, or the last one looked at. *)

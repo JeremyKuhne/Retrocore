@@ -177,6 +177,7 @@ public sealed class ProjectFileTests
     [DataRow("""{ "sdk": "1", "cpu": "6502", "defines": { "@A": 1 }, "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "define @A = 1 must name a symbol")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "environment": "bare" } } }""", "target t must give 'machine'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple2" , "environment": "bare" } } }""", "there is no machine 'apple2'")]
+    [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "alto", "environment": "bare" } } }""", "a project can't target alto")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1" } } }""", "target t must give 'environment'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "os9" } } }""", "there is no environment 'os9'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "bare", "disk": 1 } } }""", "target t has no field 'disk'")]
@@ -383,14 +384,14 @@ public sealed class ProjectFileTests
     }
 
     /// <summary>
-    ///  Each environment pairs with the machines the SDK plan gives it, and every machine runs bare.
+    ///  Each environment pairs with the machines the SDK plan gives it, and every machine a project targets runs bare.
     /// </summary>
     [TestMethod]
     public void EnvironmentsPairWithTheirMachines()
     {
         foreach (CatalogMachine machine in CatalogMachine.All)
         {
-            ProjectTarget.Runs(machine, "bare").Should().BeTrue(machine.Id);
+            ProjectTarget.Runs(machine, "bare").Should().Be(machine.Cpu is not null, machine.Id);
         }
 
         foreach (string environment in ProjectTarget.Environments)

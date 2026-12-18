@@ -385,7 +385,7 @@ public sealed partial class W65C816AnalysisTests
     [TestMethod]
     [DataRow(data: false)]
     [DataRow(data: true)]
-    public void StraddlingInstructionsAndModeDependentWidthsExportAsBytes(bool knownWidth)
+    public void ExportUsesKnownWidthsWithoutRepresentingAStraddlingBranch(bool knownWidth)
     {
         // BRA from $12FFFF takes its operand at $120000. LDX at the target requires X (or E).
         AnalysisProject project = new([0x80, 0, 0xA2, 0xEA, 0xDB], 0x12FFFF, W65C816Isa.Set);
@@ -395,19 +395,19 @@ public sealed partial class W65C816AnalysisTests
         result.TryGetInstruction(0x12FFFF, out DisassembledInstruction branch).Should().BeTrue();
         branch.DirectTarget.Should().Be(0x120001);
         string source = result.ExportSource();
-        source.Should().NotContain("    BRA ").And.NotContain("    LDX ");
+        source.Should().NotContain("    BRA ");
         if (knownWidth)
         {
             result.Diagnostics.Should().BeEmpty();
             result.TryGetInstruction(0x120001, out DisassembledInstruction load).Should().BeTrue();
             load.Size.Should().Be(2);
-            source.Should().Contain("    STP");
+            source.Should().Contain(".i8\n    LDX #$EA\n    STP");
         }
         else
         {
             result.Instructions.Should().ContainSingle();
             result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
-            source.Should().NotContain("    STP");
+            source.Should().NotContain("    LDX ").And.NotContain("    STP");
         }
 
         Reassemble(result);

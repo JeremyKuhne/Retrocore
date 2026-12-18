@@ -1360,8 +1360,14 @@ Built in steps:
   C64 mode, and answers at I/O 1 and 2 in both modes. `C128C64ModeTests`: `GO 64`, the Commodore key at reset (both
   ROM years) and an 8K cartridge each reach the 64's BASIC or the cartridge; 251913-01 is byte for byte the 64's
   901226-01 and 901227-03, so the tests that start in C64 mode run on the SDK's build without the dumps.
-- **Left for D2**: the Datasette on the port and CIA 1, the freeze button, and the 1541 and fast loaders, which wait
-  on D3's serial drives, before C64 mode can run all of what C2 ran.
+- **D2b, the Datasette and the freeze button** (built): `C128Bus.Cassette`, the shared `CommodoreDatasette`, in both
+  modes as on the 64: the port's bit 3 writes, bit 4 reads low while a key is down and the motor runs while bit 5
+  drives low (*Mapping*'s `$01`), and the read line is CIA 1's FLAG (*Mapping*'s CIA 1 entry). Whether an input bit
+  5 runs the motor, as the 64's driver does, is left open, as both kernals make it an output. `FreezeCartridge` pulls
+  a freezer's NMI and maps it in Ultimax at the NMI vector fetch, as on the 64. `C128TapeTests` saves and loads a
+  program in each mode; `AFreezerTakesTheNmi` checks the freeze.
+- **Left for D2**: the 1541 and the fast loaders on the 128's serial bus, which come with D3's drives, before C64
+  mode can run all of what C2 ran.
 
 #### D3. The 1571 and the fast serial bus
 

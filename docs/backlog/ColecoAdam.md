@@ -377,14 +377,25 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 ### 8. Later
 
 - SmartBASIC as a BASIC dialect (it is close to Applesoft), and the debugger at its level. Done 2026-12-18 (below).
-- The ADAMlink modem, the third-party serial cards and hard disks, the 720 KB and 1.44 MB disk EPROMs.
+- The ADAMlink modem, the third-party serial cards and hard disks, the 720 KB and 1.44 MB disk EPROMs. Waiting for
+  documents (checked 2026-12-18): the Technical Reference Manual names only the modem's ports ("Optional Modem Data
+  I/O", "Optional Modem Control Status", and an "Optional Auto Dialer"), not its chips or registers, and a community
+  port map (ADAM Computer Detailed I/O Port Address Map v3.2, adamarchive.org) gives it two different pairs of ports.
+  The third-party cards and the larger disk EPROMs have no maker's documents in the plans repository. Each needs a
+  schematic or a maker's register description before it can be built from documents; the owner decides whether to
+  go further without one.
 - The PAL ColecoVision and the TMS9929A's timing. Done 2026-12-18: oracle tests check the PAL machine against MAME's
   `colecop` (they matched with no change), and `Os7.asm` builds the PAL OS7 with `PAL` set to 1.
-- The 6801s in the debugger beside the Z80: their threads, registers and memory (below).
+- The 6801s in the debugger beside the Z80: their threads, registers and memory (below). Done 2026-12-18 (PRs #862,
+  #865 and #866).
 - The Adam from the SDK's sources (added 2026-12-18 from the SDK review): `roms: sdk`, or no dumps, builds OS7, EOS,
   SmartWriter and the five 6801 firmware ROMs, and the Adam's tests take that build when the dumps are missing. Done.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
-  model.
+  model. Proposed 2026-12-18: no separate machine. The Technical Reference Manual says the two models are
+  "essentially identical in function" once the memory console is connected (section 1), and lists the differences
+  (section 2.4): the CPU board's parts are the ColecoVision's, OS7 is the ColecoVision's ROM, the address and
+  data lines are buffered through the interconnect board, and there is no composite video output. None of these changes what a
+  program sees, so the `adam` machine stands for both.
 
 #### SmartBASIC
 

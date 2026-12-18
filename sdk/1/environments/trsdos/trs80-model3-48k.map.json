@@ -6,8 +6,8 @@
   ],
   "reserved": [
     { "start": "$0000", "end": "$37FF", "why": "the Model III's ROM, Level II and ROM C" },
-    { "start": "$3800", "end": "$3BFF", "why": "the keyboard's matrix" },
-    { "start": "$3C00", "end": "$3FFF", "why": "the video RAM, the screen" },
+    { "start": "$3800", "end": "$3BFF", "why": "the keyboard's matrix", "writable": true },
+    { "start": "$3C00", "end": "$3FFF", "why": "the video RAM, the screen", "writable": true },
     { "start": "$4000", "end": "$51FF", "why": "LDOS's resident system: the ROM's RAM, the DOS's vectors and work area, its stack, which the program starts on, and its system overlays, to $51FF" }
   ]
 }

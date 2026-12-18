@@ -99,14 +99,16 @@ an error.
   "load": "$6000",
   "free": [{ "start": "$0300", "end": "$03CF" }, { "start": "$0800", "end": "$BFFF" }],
   "zeroPage": ["$06-$09", "$FA-$FD"],
-  "reserved": [{ "start": "$0100", "end": "$01FF", "why": "the stack" }, ...]
+  "reserved": [{ "start": "$0100", "end": "$01FF", "why": "the stack", "writable": true }, ...]
 }
 ```
 
 - **`load`** is where the program loads, in free RAM: the launch's own load address at a machine's default RAM, so a
   bare build loads where a `source` launch would.
 - **`free`** and **`reserved`** account for every address from `$0100` once. Each reserved area says why, as a phrase
-  that follows "overlaps".
+  that follows "overlaps". One a program may write, as it writes the stack, the screen, colour RAM and the I/O chips,
+  is marked `"writable": true`; the build still keeps the program's sections out of it. An area that mixes them with the
+  system's workspace stays kept, as SOS's low pages and the CP/M BIOS areas that hold a screen do.
 - **`zeroPage`** gives the bytes a program may use, at least one; the rest of the zero page is the machine's. Runs
   that touch count as one. A map for a CPU with no zero page, the Z80's and the 6809's (whose direct page is wherever
   DP puts it), leaves it out, and its `free` and
@@ -137,6 +139,21 @@ below. A program too large for that, or that grows linked there, stays at `load`
 `high`, turns it off with `high` false, or gives `load` without `high`, a fixed address; a map's `high` that the
 target's `reserved` areas leave outside the free RAM the program loads in ends with that RAM instead. A target with its
 own linker configuration places its program itself.
+
+**The memory guard.** A `project` launch watches what the program's own code writes (an instruction that starts in
+the bytes the build loaded; the ROM's and the system's routines write their own workspace). A write into a reserved
+area that is not `writable`, or into zero-page bytes the map does not give the program, is reported in the Debug
+Console once per area, until a reset from the debugger, naming the value, the address, the area and the instruction:
+
+```text
+The program wrote $C1 to $03F0, in the vectors: ... ($03D0-$03FF), which its memory map keeps, at $6005. Free the area in the target's 'memoryMap' if the program means to use it.
+```
+
+Writes from 16 bytes below the stack pointer to 8 above it count as the stack's, wherever the stack is (on the 6502,
+only in page 1). A `cpm` program on the Apple II runs on the SoftCard's Z80, which the guard does not watch. The launch
+option `memoryGuard` is `warn` (the default), `stop`, which also stops once the instruction ends, or `off`. A target's
+`memoryMap` that frees an area, or gives its own zero page, lets the program write it; a `reserved` area it adds may say
+`"writable": true`.
 
 The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them):
 
@@ -201,17 +218,17 @@ workspace at `$0600-$0DFF` and moves the graphics pages up to `$0E00-$25FF`, so 
 its variables from `$2603`, and a program loads at `$2700`; the top 512 bytes are reserved as under `colorbasic`, and
 the cartridge port's ROM from `$C000` is Disk BASIC's.
 
-The `cpm` map, `kaypro2`, is the Kaypro II's under its CP/M 2.2: no zero page, page zero reserved for CP/M's jumps,
-default FCB and record buffer, free RAM from `$0100` to `$E3FF`, below the CCP, and the CCP from `$E400`, the BDOS
-from `$EC00` and the BIOS from `$FA00` reserved, as the warm boot's and the BDOS's jumps at `$0000` and `$0005` give
-them on that disk. A program loads at `$0100`. The `trs80-model4` map is the Model 4's under Montezuma Micro's CP/M
-2.2: free RAM from `$0100` to `$D3FF`, the CCP from `$D400`, the BDOS from `$DC00` and the BIOS from `$EA00`. The
-`altair-64k` map is the Altair's with 64K under CP/M 2.2b (56K): free RAM from `$0100` to `$B0FF`, the CCP from
-`$B100`, the BDOS from `$B900`, and the BIOS from `$C700` up to DBL's PROM at `$FF00`. The `apple2` map is the SoftCard's
-under Microsoft's CP/M 2.20B (44K), in the Z80's addresses: free RAM from `$0100` to `$93FF`, the CCP from `$9400`, the
-BDOS from `$9C00`, and the BIOS from `$AA00`, with the card's map of the Apple's language card, I/O page and low memory
-above it, the same on the II Plus and both IIe models. Each was read from the BDOS's jump at `$0005` and the warm boot's
-at `$0000` once the machine had booted its disk.
+The `cpm` map, `kaypro2`, is the Kaypro II's under its CP/M 2.2: no zero page, page zero reserved for CP/M's jumps and
+its default FCB and record buffer (which a program writes, so `writable`), free RAM from `$0100` to `$E3FF`, below the
+CCP, and the CCP from `$E400`, the BDOS from `$EC00` and the BIOS from `$FA00` reserved, as the warm boot's and the
+BDOS's jumps at `$0000` and `$0005` give them on that disk. A program loads at `$0100`. The `trs80-model4` map is the
+Model 4's under Montezuma Micro's CP/M 2.2: free RAM from `$0100` to `$D3FF`, the CCP from `$D400`, the BDOS from
+`$DC00` and the BIOS from `$EA00`. The `altair-64k` map is the Altair's with 64K under CP/M 2.2b (56K): free RAM from
+`$0100` to `$B0FF`, the CCP from `$B100`, the BDOS from `$B900`, and the BIOS from `$C700` up to DBL's PROM at `$FF00`.
+The `apple2` map is the SoftCard's under Microsoft's CP/M 2.20B (44K), in the Z80's addresses: free RAM from `$0100` to
+`$93FF`, the CCP from `$9400`, the BDOS from `$9C00`, and the BIOS from `$AA00`, with the card's map of the Apple's
+language card, I/O page and low memory above it, the same on the II Plus and both IIe models. Each was read from the
+BDOS's jump at `$0005` and the warm boot's at `$0000` once the machine had booted its disk.
 
 The `trsdos` maps are `trs80-model3-48k`, the Model III's under LDOS 5.1.3, `trs80-model4`, the Model 4's under TRSDOS 6
 and LS-DOS 6.3, and `trs80-model4p`, the 4P's, which is the Model 4's, as it runs TRSDOS 6.2 and LS-DOS 6.3 as the Model

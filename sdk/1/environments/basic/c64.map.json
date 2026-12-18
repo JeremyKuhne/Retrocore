@@ -7,13 +7,13 @@
   ],
   "zeroPage": ["$02-$8F", "$FB-$FE"],
   "reserved": [
-    { "start": "$0100", "end": "$01FF", "why": "the stack, with the tape's read errors at its bottom" },
+    { "start": "$0100", "end": "$01FF", "why": "the stack, with the tape's read errors at its bottom", "writable": true },
     { "start": "$0200", "end": "$02FF", "why": "the Kernal's and BASIC's workspace: the input buffer, the open files, the keyboard buffer and the editor's variables" },
     { "start": "$0300", "end": "$03FF", "why": "BASIC's and the Kernal's vectors, and the tape's buffer at $033C" },
-    { "start": "$0400", "end": "$07FF", "why": "the screen, with the sprites' pointers in its last eight bytes" },
+    { "start": "$0400", "end": "$07FF", "why": "the screen, with the sprites' pointers in its last eight bytes", "writable": true },
     { "start": "$0800", "end": "$080F", "why": "the zero before BASIC's program, then the program's BASIC line, 10 SYS and its entry, which BASIC is running as the program starts" },
     { "start": "$A000", "end": "$BFFF", "why": "BASIC's ROM" },
-    { "start": "$D000", "end": "$DFFF", "why": "the VIC-II, the SID, the colour RAM and the CIAs" },
+    { "start": "$D000", "end": "$DFFF", "why": "the VIC-II, the SID, the colour RAM and the CIAs", "writable": true },
     { "start": "$E000", "end": "$FFFF", "why": "the Kernal's ROM" }
   ]
 }

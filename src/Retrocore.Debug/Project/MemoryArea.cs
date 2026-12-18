@@ -11,7 +11,11 @@ namespace Retrocore.Debug.Project;
 /// <param name="Start">The first address.</param>
 /// <param name="End">The last address.</param>
 /// <param name="Why">What the machine keeps there, for a reserved area; null for free RAM.</param>
-internal sealed record MemoryArea(int Start, int End, string? Why = null)
+/// <param name="Writable">
+///  Whether a program may write the reserved area, as it writes the screen, the I/O chips and the stack, so the
+///  debugger's memory guard leaves its writes alone; the linker still keeps the program's sections out of it.
+/// </param>
+internal sealed record MemoryArea(int Start, int End, string? Why = null, bool Writable = false)
 {
     /// <summary>
     ///  Gets the number of bytes.

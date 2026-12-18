@@ -192,6 +192,12 @@ internal sealed partial class DebugSession
     // breakpoint or an exception, ends it without cancelling the run.
     private CancellationToken _running;
     private bool _stopOnContracts;
+
+    // The project program's memory guard, whether its first write to an area stops, and that write's warning, which
+    // stops at the instruction's end.
+    private MemoryGuard? _memoryGuard;
+    private bool _stopOnMemoryGuard;
+    private string? _memoryGuardHit;
     private uint _instructionStart;
 
     // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
@@ -620,9 +626,16 @@ internal sealed partial class DebugSession
             else { Target.Reset(); }
             NotifyDevices();
 
-            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
-            // NMI that a reset is, as the Model I's, waits for the instruction to finish.
-            if (!Target.Processor.InInstruction) { _dataHits.Clear(); }
+            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
+            // memory guard's stop it hit; an NMI that a reset is, as the Model I's, waits for the instruction to finish.
+            if (!Target.Processor.InInstruction)
+            {
+                _dataHits.Clear();
+                _memoryGuardHit = null;
+            }
+
+            // The program runs again from a reset, so the memory guard reports each area again.
+            _memoryGuard?.Reset();
             Target.Processor.CallStack.Reset();
             Pascal?.Reset();
             _pascalFrames = null;
@@ -1550,6 +1563,26 @@ internal sealed partial class DebugSession
         _stopOnContracts = contracts == "stop";
 
         _contracts = contracts == "off" ? null : Contracts(Target.Program.ContractModel, args.Bool("checkUses") ?? false);
+
+        // A project program's writes into the memory its map keeps warn, or stop, from its entry on.
+        string guard = args.String("memoryGuard") ?? "warn";
+        if (guard is not ("warn" or "stop" or "off"))
+        {
+            throw new ArgumentException("memoryGuard must be warn, stop or off.");
+        }
+
+        _stopOnMemoryGuard = guard == "stop";
+        _memoryGuardHit = null;
+        _memoryGuard = null;
+        // A cpm program on the Apple II runs on the SoftCard's Z80, whose writes the guard does not see.
+        if (guard != "off"
+            && built?.Map is { } guardedMap
+            && ReferenceEquals(ProgramProcessor(built), Target.Processor)
+            && Target.Processor.InstructionSet.AddressMask <= 0xFFFF)
+        {
+            MemoryGuard made = new(guardedMap, built.Segments, stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502));
+            if (made.Watches) { _memoryGuard = made; }
+        }
 
         _hidden = 0;
         _exception = null;
@@ -2589,6 +2622,11 @@ internal sealed partial class DebugSession
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
             if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }
             if (_dataHits.Count != 0 && host is { IsInstructionBoundary: true } && !DataStop(host))
+            {
+                return false;
+            }
+
+            if (_memoryGuard is { } memoryGuard && IsMachineCpu(cpu) && !GuardWrite(memoryGuard, cpu))
             {
                 return false;
             }

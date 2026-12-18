@@ -5,7 +5,8 @@
     { "start": "$0100", "end": "$D3FF" }
   ],
   "reserved": [
-    { "start": "$0000", "end": "$00FF", "why": "CP/M's page zero: the warm boot's jump at $0000, the BDOS's at $0005, the default file control block at $005C and the default record buffer at $0080, which holds the command's tail" },
+    { "start": "$0000", "end": "$005B", "why": "CP/M's page zero: the warm boot's jump at $0000 and the BDOS's at $0005" },
+    { "start": "$005C", "end": "$00FF", "why": "CP/M's default file control block at $005C and default record buffer at $0080, which holds the command's tail", "writable": true },
     { "start": "$D400", "end": "$DBFF", "why": "the CCP, which a program may write over only when it ends with a warm boot, JP 0, rather than returning to the CCP" },
     { "start": "$DC00", "end": "$E9FF", "why": "the BDOS" },
     { "start": "$EA00", "end": "$FFFF", "why": "Montezuma Micro's BIOS, its disk buffers and its screen" }

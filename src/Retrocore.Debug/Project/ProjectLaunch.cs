@@ -30,9 +30,9 @@ namespace Retrocore.Debug.Project;
 ///   target or its build give an option that shapes the machine other than the file does, as a build that puts its
 ///   image in a drive does (<see cref="MachineFileStart"/>). The launch's response gives the machine it started, as <c>project</c>. The memory
 ///   marks and names Retrocore Memory keeps default to <c>&lt;name&gt;.&lt;target&gt;.hints.json</c> beside the
-///   project file. Breakpoints, <c>stopOnEntry</c> and <c>checkContracts</c> stay the launch's. On the Apple II the
-///   ROM runs for <c>bootSeconds</c> (a quarter of a second unless the launch says) as the machine is built,
-///   before the cards and a saved machine's media go in and before the program loads, so the Monitor has set up the
+///   project file. Breakpoints, <c>stopOnEntry</c>, <c>checkContracts</c> and <c>memoryGuard</c> stay the launch's. On
+///   the Apple II the ROM runs for <c>bootSeconds</c> (a quarter of a second unless the launch says) as the machine
+///   is built, before the cards and a saved machine's media go in and before the program loads, so the Monitor has set up the
 ///   routines a bare program calls, such as COUT. A target whose environment boots its image, such as <c>dos33</c>,
 ///   loads nothing and refuses <c>bootSeconds</c>: the machine boots the image from power-on to the program's entry.
 ///  </para>

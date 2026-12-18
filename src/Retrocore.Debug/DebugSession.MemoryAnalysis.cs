@@ -44,7 +44,9 @@ internal sealed partial class DebugSession
         IEnumerable<int> entries,
         HashSet<int> forced,
         Func<int, DebugPosition?> position,
-        IReadOnlyList<(int Start, int Length)> marked)
+        IReadOnlyList<(int Start, int Length)> marked,
+        uint? modeAddress,
+        IsaDecodeState mode)
     {
         // The image holds the window's bytes, from its origin; the runs, entries, starts and regions are addresses.
         int origin = (int)memory.Origin, end = (int)memory.End;
@@ -87,6 +89,8 @@ internal sealed partial class DebugSession
             && ReferenceEquals(last.Set, set)
             && last.Space == space
             && last.Origin == origin
+            && last.ModeAddress == modeAddress
+            && last.Mode == mode
             && last.Entries.AsSpan().SequenceEqual(ordered)
             && last.Starts.AsSpan().SequenceEqual(starts)
             && last.Data.AsSpan().SequenceEqual(data)
@@ -97,6 +101,17 @@ internal sealed partial class DebugSession
         }
 
         List<AnalysisRegion> regions = [.. startRegions, .. dataRegions];
+        (uint Address, IsaDecodeState Mode, bool Pin)? live = null;
+        if (modeAddress is uint pc && memory.Readable(pc) && !Inside(dataRegions, (int)pc))
+        {
+            int pcMask = (1 << set.PcWrapBits) - 1;
+            bool pin = DecodeWindow(memory, set, (int)pc, pcMask, mode, out DisassembledInstruction instruction)
+                && Enumerable.Range(0, instruction.Size)
+                    .All(index => !Inside(regions, origin + (((int)pc + index) & pcMask)));
+
+            live = (pc, mode, pin);
+        }
+
         GuessKind[] kinds = new GuessKind[ViewSize];
 
         // Targets one run's analysis finds in another start that one's, until no run gains any.
@@ -111,7 +126,7 @@ internal sealed partial class DebugSession
             {
                 int start = runs[index * 2], length = runs[(index * 2) + 1];
                 IEnumerable<int> inRun = ordered.Concat(found[index]);
-                DisassemblyResult result = AnalyzeRun(image, origin, start, length, set, bank, inRun, starts, regions, kinds);
+                DisassemblyResult result = AnalyzeRun(image, origin, start, length, set, bank, inRun, starts, regions, kinds, live);
                 referencesOf[index] = result.References;
                 foreach (DisassemblyReference reference in result.References)
                 {
@@ -171,7 +186,7 @@ internal sealed partial class DebugSession
         }
 
         ILookup<int, DisassemblyReference> references = all.ToLookup(reference => (int)reference.Target);
-        _guesses = new MemoryGuesses(Target, set, space, origin, image, [.. runs], ordered, starts, data, kinds, references);
+        _guesses = new MemoryGuesses(Target, set, space, origin, image, [.. runs], ordered, starts, data, modeAddress, mode, kinds, references);
         return _guesses;
     }
 
@@ -186,7 +201,8 @@ internal sealed partial class DebugSession
         IEnumerable<int> entries,
         int[] starts,
         List<AnalysisRegion> regions,
-        GuessKind[] kinds)
+        GuessKind[] kinds,
+        (uint Address, IsaDecodeState Mode, bool Pin)? live)
     {
         int end = start + length;
 
@@ -211,6 +227,12 @@ internal sealed partial class DebugSession
         foreach (AnalysisRegion region in regions)
         {
             if (region.Address >= start && region.Address + region.Length <= end) { project.Regions.Add(region); }
+        }
+
+        if (live is { } stop && stop.Address >= start && stop.Address < end)
+        {
+            if (stop.Mode != default) { project.DecodeModes[stop.Address] = stop.Mode; }
+            if (stop.Pin) { project.PinnedInstructions = [stop.Address]; }
         }
 
         DisassemblyResult result = Disassembler.Analyze(project);
@@ -281,11 +303,20 @@ internal sealed partial class DebugSession
         List<AnalysisRegion> regions = [];
         IEnumerable<int> candidates = _debug.Modules.SelectMany(module => module.DataStatements).Select(start => (int)start);
         int claimed = -1;
+        bool wrapped = false;
         foreach (int start in candidates.Distinct().Order())
         {
             // A statement starting below the window and running into it keeps the part inside.
             if (start >= last) { continue; }
             DebugPosition? statement = start < claimed ? null : position(start);
+            if (statement is { Data: true, WrappedRanges: { } ranges } && statement.Start == start)
+            {
+                wrapped = true;
+                AddWrappedRange(ranges.First);
+                AddWrappedRange(ranges.Second);
+                continue;
+            }
+
             int size = statement is not null && statement.Data && statement.Start == start ? statement.Size : 0;
             int end = Math.Min(last, start + size);
             int first = Math.Max(origin, start);
@@ -295,7 +326,9 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            bool overlapped = startRegions.Any(region => region.Address < end && region.Address + region.Length > first);
+            bool overlapped = startRegions.Any(region => Overlaps(region, first, end - first))
+                || (wrapped && regions.Any(region => Overlaps(region, first, end - first)));
+
             if (overlapped) { continue; }
             regions.Add(new AnalysisRegion(first, end - first, AnalysisRegionKind.Data));
             claimed = end;
@@ -329,6 +362,21 @@ internal sealed partial class DebugSession
         }
 
         return regions;
+
+        void AddWrappedRange(AssemblyAddressRange range)
+        {
+            int first = Math.Max(origin, range.Address);
+            int end = Math.Min(last, range.End);
+            int length = end - first;
+            if (length <= 0
+                || startRegions.Any(region => Overlaps(region, first, length))
+                || regions.Any(region => Overlaps(region, first, length)))
+            {
+                return;
+            }
+
+            regions.Add(new AnalysisRegion(first, length, AnalysisRegionKind.Data));
+        }
     }
 
     // The pointer of a plain indirect jump, such as JMP ($C100), when its bytes are readable but outside the jump's
@@ -383,13 +431,17 @@ internal sealed partial class DebugSession
     // Where the analysis starts inferring: the PC of the CPU that runs the space, the machine's for memory as it maps
     // it and a coprocessor's for its own, but none for a bank of RAM, which no CPU runs as it stands; and each label
     // the sources give for code, from which the analysis follows calls and jumps into memory no source describes.
-    private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels)
+    private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels, uint? modeAddress)
     {
         IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? SecondProcessor : null;
         InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
         uint mask = set.AddressMask;
-        if (runner is not null && IsBankedProgram(set, bank)) { yield return (int)(runner.ProgramCounter & mask); }
+        if (IsBankedProgram(set, bank))
+        {
+            if (modeAddress is uint address) { yield return (int)address; }
+        }
         else if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
+
         foreach (int label in codeLabels) { yield return label; }
     }
 }

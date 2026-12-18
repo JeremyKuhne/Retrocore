@@ -257,6 +257,7 @@ internal sealed partial class DebugSession
 
         long end = origin + ViewSize;
         uint? modeAddress = bankedProgram && !IsRunning && Target.IsInstructionBoundary ? Target.ProgramCounter : null;
+        if (modeAddress < origin || modeAddress >= end) { modeAddress = null; }
         IsaDecodeState decodeMode = modeAddress is not null ? ReadDecodeState(Target) : default;
         int pcMask = bankedProgram ? (1 << set.PcWrapBits) - 1 : -1;
         IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
@@ -307,10 +308,12 @@ internal sealed partial class DebugSession
             bank,
             memory,
             set,
-            GuessEntries(bank, codeLabels),
+            GuessEntries(bank, codeLabels, modeAddress),
             forced,
             Position,
-            markedData);
+            markedData,
+            modeAddress,
+            decodeMode);
 
         GuessKind Guessed(int address) => Position(address) is null ? guesses.Kind(address) : GuessKind.Unknown;
         bool Boundary(int address)

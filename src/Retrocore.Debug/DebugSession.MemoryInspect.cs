@@ -47,9 +47,8 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryInspect(JsonObject args)
     {
-        long origin = ViewOrigin(args, out DebugMemoryBank? bank, requireLinearProgramSpace: false);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank, allowBankedProgram: true);
         bool bankedProgram = IsBankedProgram(Target.InstructionSet, bank);
-        if (!bankedProgram) { RequireLinearDebugSpace(bank); }
         int inWindow = args.Int("address") ?? throw new ArgumentException("address is required.");
         if (inWindow is < 0 or >= ViewSize)
         {
@@ -73,7 +72,9 @@ internal sealed partial class DebugSession
         {
             label = named;
         }
-        else if (labels.Keys.LastOrDefault(start => start <= address, -1) is var start and >= 0 && address - start < LabelReach)
+        else if (labels.Keys.LastOrDefault(start => start <= address, -1) is var start and >= 0
+            && address - start < LabelReach
+            && SameProgramBank(analysis, start, address))
         {
             label = labels[start];
             offset = address - start;
@@ -296,7 +297,7 @@ internal sealed partial class DebugSession
 
             int start = analysis.Labels.Keys.LastOrDefault(label => label <= source, -1);
             string? label = null;
-            if (start >= 0 && source - start < LabelReach)
+            if (start >= 0 && source - start < LabelReach && SameProgramBank(analysis, start, source))
             {
                 label = source == start ? analysis.Labels[start] : $"{analysis.Labels[start]}+{source - start}";
             }
@@ -314,6 +315,9 @@ internal sealed partial class DebugSession
 
         return references;
     }
+
+    private static bool SameProgramBank(SpaceAnalysis analysis, int first, int second) =>
+        ((first ^ second) & ~analysis.PcMask) == 0;
 
     // The addresses an instruction refers to and how, as analysis records them (AnalysisEngine.AddReferences): a
     // jump's, call's or branch's target, and the memory its operand reads or writes, so BBR0 $10,LOOP both reads $10

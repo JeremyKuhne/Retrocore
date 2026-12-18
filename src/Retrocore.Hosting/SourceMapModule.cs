@@ -438,7 +438,10 @@ internal sealed partial class SourceMapModule : IDebugModule
             address == statement.Address ? statement.EntryDepth : 0,
             statement.Address,
             statement.Bytes.Length,
-            statement.Data);
+            statement.Data,
+            statement.FirstLength == statement.Bytes.Length ? null : (
+                new((int)statement.Address, 0, statement.FirstLength),
+                new((int)statement.SecondAddress, statement.FirstLength, statement.Bytes.Length - statement.FirstLength)));
     }
 
     // Whether memory holds the bytes a statement assembled to, where it runs; memory that does not change keeps

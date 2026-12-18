@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -20,9 +22,11 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="Size">The statement's size in bytes, or 0 when <paramref name="Start"/> is null.</param>
 /// <param name="Data">Whether the statement is data, such as <c>.byte</c>, rather than an instruction.</param>
+/// <param name="WrappedRanges">The two actual run ranges when the statement wraps, otherwise null.</param>
 internal sealed record DebugPosition(
     IReadOnlyList<SourceLine> Chain,
     int EntryDepth,
     uint? Start = null,
     int Size = 0,
-    bool Data = false);
+    bool Data = false,
+    (AssemblyAddressRange First, AssemblyAddressRange Second)? WrappedRanges = null);

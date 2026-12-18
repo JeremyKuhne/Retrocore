@@ -29,7 +29,7 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryMap(JsonObject args)
     {
-        long origin = ViewOrigin(args, out DebugMemoryBank? bank, requireLinearProgramSpace: false);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank, allowBankedProgram: true);
         long end = origin + ViewSize;
         JsonArray regions = [];
         JsonArray areas = [];

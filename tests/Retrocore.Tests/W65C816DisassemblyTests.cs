@@ -53,6 +53,7 @@ public sealed partial class W65C816DisassemblyTests
     /// <param name="atBoundary">Whether the stopped state can supply a width.</param>
     [TestMethod]
     [DataRow(0x12FFFF, true)]
+    [DataRow(0x00FFFF, true)]
     [DataRow(0xFFFFFF, true)]
     [DataRow(0x12FFFF, false)]
     public void InspectorUsesLiveWidthOnlyAtABankedInstructionBoundary(int pc, bool atBoundary)
@@ -85,6 +86,76 @@ public sealed partial class W65C816DisassemblyTests
         }
 
         target.Reads.Should().OnlyContain(address => (address & 0xFF0000) == bank);
+    }
+
+    /// <summary>
+    ///  The banked inspector's reference analysis uses the live width and drops it when the CPU is mid-instruction.
+    /// </summary>
+    [TestMethod]
+    public void InspectorReferencesUseTheStoppedModeWithoutStaleResults()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x128000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        ReadOnlySpan<byte> code = [0xA9, 0x34, 0xDB, 0x8F, 0x00, 0xA0, 0x12, 0xDB];
+        for (int offset = 0; offset < code.Length; offset++) { target.Bytes[0x128000u + (uint)offset] = code[offset]; }
+
+        JsonObject InspectWriteTarget() => client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x12A000",
+            ["address"] = 0xA000
+        });
+
+        JsonObject wide = InspectWriteTarget();
+        wide.Int("referenceCount").Should().Be(1);
+        JsonArray references = wide.Array("references") ?? throw new AssertFailedException("Expected write references.");
+        references.Should().ContainSingle().Which.Should().BeOfType<JsonObject>().Which.Int("address").Should().Be(0x8003);
+        target.State = target.State with { Status = 0x24 };
+        InspectWriteTarget().Int("referenceCount").Should().Be(0);
+
+        target.State = target.State with { Status = 0x04, ProgramCounter = 0x8003 };
+        target.AtBoundary = false;
+        InspectWriteTarget().Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Wrapped data and the preceding label belong to the source bank, not the next bank's live instruction.
+    /// </summary>
+    [TestMethod]
+    public void InspectorIgnoresWrappedDataAndNearbyLabelsFromThePreviousBank()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x130000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x02;
+        target.Bytes[0x120001] = 0x03;
+        target.Bytes[0x130000] = 0x80;
+        target.Bytes[0x130001] = 0x0E;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-data-seam.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("Tail:\n    .byte 1, 2, 3\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: null));
+        JsonObject Inspect(int address) => client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x130000",
+            ["address"] = address
+        });
+
+        JsonObject start = Inspect(0);
+        start["label"].Should().BeNull();
+        JsonObject instruction = start.Object("instruction") ?? throw new AssertFailedException("Expected a decoded branch.");
+        instruction.String("text").Should().Be("BRA $130010");
+        JsonArray references = Inspect(0x10).Array("references") ?? throw new AssertFailedException("Expected branch references.");
+        JsonObject branch = references.Should().ContainSingle().Which.Should().BeOfType<JsonObject>().Which;
+        branch.Int("address").Should().Be(0);
+        branch["label"].Should().BeNull();
     }
 
     /// <summary>

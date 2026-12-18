@@ -63,6 +63,7 @@ public sealed class MemoryListingTests
         };
 
         client.Fails("retro/memory/inspect", request).Should().Contain("banked W65C816");
+        client.Fails("retro/memory/map", (JsonObject)request.DeepClone()).Should().Contain("banked W65C816");
         client.Fails("disassemble", new JsonObject
         {
             ["memoryReference"] = "probe:0xFFFE",

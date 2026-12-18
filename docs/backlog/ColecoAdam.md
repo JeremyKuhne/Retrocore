@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 6 are built; in phase 7, OS7's, EOS's and SmartWriter's sources are built ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)), and of the 6801 firmware's the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)) and the disk drive's ([log](../conversions/Disk.md)); the master's is next. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8's items are later work. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -174,8 +174,8 @@ disk (its status is the oracle's limit), and how the master 6801's DMA holds the
 - **`coleco-media`** holds MAME 0.202's `adam_cart`, `adam_cass` and `coleco` lists and three `adam_flop` disks
   (CP/M 2.2, SmartBASIC, EOS utilities), each extract folder a ROM path; MAME 0.289 verifies every set they have.
 - **`docs/coleco`** holds the text of the Technical Reference Manual, the ColecoVision Programmer's Guide, the VDP
-  data manual and the MC6801 Reference Manual. The EOS Programmer's Manual, *The Hacker's Guide* and the WD279x data
-  sheet are still to fetch.
+  data manual, the MC6801 Reference Manual and the WD279X data sheet (for the disk drive's firmware). The EOS
+  Programmer's Manual and *The Hacker's Guide* are still to fetch.
 - **The master 6801's DMA:** the Technical Reference Manual (section 2) has the MIOC assert the Z80's BUSRQ for it,
   "generally" the only device that does. MAME doesn't model BUSRQ. Phase 4 adds BUSRQ and BUSAK to the Z80 core.
   Built 2026-12-16 in the core: `Z80Signals.BusRequest`, sampled at the end of each machine cycle, and

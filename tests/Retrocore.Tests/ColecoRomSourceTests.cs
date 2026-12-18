@@ -31,6 +31,8 @@ public sealed class ColecoRomSourceTests
 
     private const string SmartWriterHash = "4474B3BE5E759E926BDCD54148134559AF214C8DC267632710E0F96276A1F9E3";
 
+    private const string MasterHash = "79BC2380E05AFBFF9BB777E104BBABC6CAD5C24C0805CBE8E34394E6D5FC1FAD";
+
     private const string KeyboardHash = "679F1700D086ECD27C084B7615AEF4C7D7B7062FF23CC0C2F9C4709F421732BE";
 
     private const string PrinterHash = "D0A34BBF31A7C1C2E38CC94AACCEE9B4AFD703845A68A0C216C37943F40CCA5A";
@@ -143,6 +145,27 @@ public sealed class ColecoRomSourceTests
         built.CommonPrefixLength(chip).Should().Be(chip.Length, "the source should assemble to EOS's first half");
         built.Length.Should().Be(chip.Length);
     }
+
+    /// <summary>
+    ///  The ADAMnet master firmware's source assembles to 2K at $F800, the top of the 6801's memory.
+    /// </summary>
+    [TestMethod]
+    public void MasterSourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleMaster(Path.Join(Inputs, ColecoSdkModules.MasterSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.FirmwareOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(AdamRoms.MicrocontrollerSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(MasterHash);
+    }
+
+    /// <summary>
+    ///  With the dump present, the ADAMnet master firmware's source is byte for byte the master's ROM.
+    /// </summary>
+    [TestMethod]
+    public void MasterSourceMatchesTheDump() =>
+        FirmwareMatchesTheDump(
+            ColecoSdkModules.AssembleMaster(Path.Join(Inputs, ColecoSdkModules.MasterSource)),
+            Path.Join("adam", "master rev a 174b.u6"));
 
     /// <summary>
     ///  The keyboard firmware's source assembles to 2K at $F800, the top of the 6801's memory.

@@ -73,7 +73,7 @@ public sealed partial class W65C816DisassemblyTests
                 nameof(IDeviceService.Hardware) => Array.Empty<HardwareRow>(),
                 nameof(IDeviceService.Cards) => null,
                 nameof(IDebugMemory.ReadArea) when args is [uint address] => ReadArea(address),
-                nameof(IDebugTarget.KindAt) when args is [uint address] => (address & 0xFFFF) == 0xFFFF ? "rom" : "ram",
+                nameof(IDebugProcessor.KindAt) when args is [uint address] => (address & 0xFFFF) == 0xFFFF ? "rom" : "ram",
                 nameof(IDebugMemory.Peek) when args is [uint address] => Peek(address),
                 _ => throw new NotSupportedException($"The test target does not implement {targetMethod?.Name}.")
             };

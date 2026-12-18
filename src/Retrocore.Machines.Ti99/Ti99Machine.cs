@@ -221,7 +221,8 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
-    // The I/O port's spaces are unknown, as the console cannot say what a card holds there (Ti99Bus.Peek).
+    // The I/O port's spaces are unknown, as the console cannot say what a card holds there (Ti99Bus.Peek); the rest
+    // of >8400->9FFF is the console's devices.
     private static MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,

@@ -30,7 +30,7 @@ public class Ti99MachineTests
         return rom;
     }
 
-    // Each GROM's bytes are its number times >40 plus the offset and the offset's high byte, to tell them apart.
+    // Each GROM's bytes are its number times >40 plus the offset and the offset's high byte.
     private static byte[] Groms(int stride)
     {
         byte[] groms = new byte[Ti99Roms.ConsoleGroms * stride];
@@ -66,10 +66,16 @@ public class Ti99MachineTests
     {
         foreach (int stride in (int[])[Tmc0430.Size, 0x2000])
         {
-            Ti99Machine machine = new(new Ti99Roms(Rom(), Groms(stride)));
-            ReadGrom(machine, 0x0000).Should().Be(0x00);
-            ReadGrom(machine, 0x2005).Should().Be(0x45);
-            ReadGrom(machine, 0x57FF).Should().Be(unchecked((byte)(0x80 + 0x17FF + 0x17)));
+            byte[] groms = Groms(stride);
+            Ti99Machine machine = new(new Ti99Roms(Rom(), groms));
+            foreach (int number in (int[])[0, 1, 2])
+            {
+                foreach (int offset in (int[])[0x0000, 0x0005, 0x0123, 0x0A5A, 0x1600, 0x17FE, 0x17FF])
+                {
+                    ReadGrom(machine, (ushort)((number * 0x2000) + offset))
+                        .Should().Be(groms[(number * stride) + offset], $"GROM {number} offset >{offset:X4}");
+                }
+            }
         }
 
         Action shortRom = () => _ = new Ti99Roms(new byte[0x1000], Groms(Tmc0430.Size));
@@ -132,7 +138,10 @@ public class Ti99MachineTests
         memory.KindAt(0x2000).Should().Be(MemoryKind.None);
         memory.KindAt(0x83FF).Should().Be(MemoryKind.Ram);
 
-        machine.Console.Bus.IoPort = new Ti99RecordingPort();
+        Ti99RecordingPort port = new();
+        port.Memory[0xA000] = 0x42;
+        machine.Console.Bus.IoPort = port;
+        host.Peek(0xA000).Should().Be(0xFF);
         memory.KindAt(0xA000).Should().Be(MemoryKind.None);
     }
 
@@ -191,7 +200,7 @@ public class Ti99MachineTests
         warm.Should().Throw<NotSupportedException>();
 
         lifecycle.Reset(ResetKind.PowerOn);
-        machine.Console.Bus.Ram.ToArray().Should().AllBeEquivalentTo((byte)0);
+        machine.Console.Bus.Ram.ToArray().Should().HaveCount(Ti99Bus.RamSize).And.AllBeEquivalentTo((byte)0);
         machine.Console.Bus.Psi.InterruptLevel.Should().BeNull();
         ((IMachine)machine).StepInstruction(128).Stop.Should().Be(StepStop.ResetCompleted);
     }

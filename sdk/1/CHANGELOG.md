@@ -1,0 +1,25 @@
+# SDK 1 change log
+
+What changes in the SDK's major version 1: its `RC_` defines, its headers, the names they bring in from the ROM sources
+they include, and its memory maps. Within a major version the SDK only adds ([Versions of the
+SDK](../../docs/backlog/Sdk.md#versions-of-the-sdk)): a name keeps its value, and a map keeps its load and high
+addresses and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds` checks that against
+[`Baselines/Sdk1.txt`](../../tests/Retrocore.Tests/Baselines/Sdk1.txt): each value name a target's build defines but the
+linker's `__BSS_` names (macros are not checked yet), with its historical names, and each map's addresses, free memory
+and zero page. A change that adds updates the baseline; a fix that changes a value or takes memory back is listed here,
+under the version of the tool that carries it, with the reason.
+
+## Unreleased (previews from the local feed)
+
+SDK 1 is not yet published, so nothing here is a promise kept to a released project yet. The baseline was first
+recorded on 2026-12-18 with:
+
+- **CPUs:** `cpu.inc` for the 6502 family, the 6809 and the Z80.
+- **Machines:** `machine.inc` for the Apple-1, the Apple II family, the Apple III, the PET, the BBC Micro, the TRS-80
+  Models I, III and 4, and the Color Computer.
+- **Environments:** `bare`, `wozmon`, `dos33`, `prodos`, `sos`, `basic`, `dfs`, `level2`, `trsdos`, `cpm`,
+  `colorbasic` and `diskbasic`, each with its `environment.inc` and memory maps.
+
+### Fixes
+
+None yet.

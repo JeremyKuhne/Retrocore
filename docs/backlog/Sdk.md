@@ -730,7 +730,17 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 - **The tool and the extension ship the current and previous majors.** A project on the previous one builds, with a
   warning that names the next.
 - A bug fix that changes a header's value, such as a wrong soft-switch address, goes into the current major and is
-  listed in the SDK's change log.
+  listed in the SDK's change log, [`sdk/1/CHANGELOG.md`](../../sdk/1/CHANGELOG.md).
+- **A test holds the major to it.** `SdkCompatibilityTests.SdkOneOnlyAdds` compares, on each machine every
+  environment runs on (but `trsdos` on the Model I and the Model 4P and `cpm` on the Model 4P, which have no memory
+  map yet) and bare on each machine a `machine.inc` is for, every value a target's build names (but the linker's
+  `__BSS_` names): the tool's `RC_` defines and the equates and labels its headers define, those they include from the
+  ROM sources too, with the historical names their `;; Also:` sections give. It compares each map's load and high
+  addresses, free memory and zero page too, with `tests/Retrocore.Tests/Baselines/Sdk1.txt`. A removed or changed
+  name, a changed address or less free memory or zero page fails it; an addition fails it until the baseline records
+  it (`RETROCORE_UPDATE_SDK_BASELINE=1` rewrites it and fails the run, for review in the diff). So a renamed ROM label
+  that a header reaches is caught too, and keeps its old name with `;; Also:`. The headers' macros are not checked
+  yet.
 
 ## Tests
 
@@ -802,16 +812,16 @@ media writers can go alongside them, each in its own change.
 
 ### Order from here (2026-12-18)
 
-The tool is not published to NuGet.org, or any public feed, until the whole flow has been tried locally from end to
-end and works well; until then `tools/Publish-LocalFeed.ps1` packs it into a local folder feed. Done on 2026-12-17 and 18:
-the local feed, load errors that name their target, missing boot media failing the build (`--allow-missing-media`
-opts out), and `retrocore test`, which the template's workflow and the adventure's run. Proposed next, in order:
+The tool is not published to NuGet.org, or any public feed, until the whole flow has been tried locally from end to end
+and works well; until then `tools/Publish-LocalFeed.ps1` packs it into a local folder feed. Done on 2026-12-17 and 18:
+the local feed, load errors that name their target, missing boot media failing the build (`--allow-missing-media` opts
+out), `retrocore test`, which the template's workflow and the adventure's run, and the change log for `sdk/1/` with the
+test that holds it to adding only ([Versions of the SDK](#versions-of-the-sdk)). Proposed next, in order:
 
-1. Versioning: a change log for `sdk/1/` and a check that a change to it only adds.
-2. One machine descriptor, so a machine's header, map and environments come from one place, before more machines.
-3. The C64's and VIC-20's `basic` environments, with their headers and maps.
-4. The run-time memory guard, the rest of phase 10.
-5. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
+1. One machine descriptor, so a machine's header, map and environments come from one place, before more machines.
+2. The C64's and VIC-20's `basic` environments, with their headers and maps.
+3. The run-time memory guard, the rest of phase 10.
+4. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 

@@ -466,7 +466,7 @@ Steps, one PR each:
 
 1. **The 6801s as threads, while stopped.** A view per installed 6801 (`IDebugProcessor`: registers, its own
    address space of internal RAM, ports and ROM, the call stack, disassembly), named for its board ("ADAMnet
-   master", "Keyboard 6801" and so on), listed in the Adam's `Processors` after the Z80. The session gives every
+   master 6801", "Keyboard 6801" and so on), listed in the Adam's `Processors` after the Z80. The session gives every
    processor after the first a thread and a frame range of its own, not only the SoftCard's. The firmware's SDK
    modules map each 6801's ROM to its source, so a stopped 6801 shows its line and its routine's name. The run
    still checks breakpoints only on the Z80.

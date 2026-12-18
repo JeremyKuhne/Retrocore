@@ -99,7 +99,7 @@ internal sealed partial class DebugSession
     private bool HasBasicThread => _target is not null && BasicRuntime is { Dialect: not null, Rom: not null };
 
     // The threads: the CPU's, and BASIC's on a machine with a BASIC the debugger knows.
-    // Pascal's too once its interpreter is found, and the second processor's while the machine has one.
+    // Pascal's too once its interpreter is found, and each other processor's while the machine has it.
     private JsonArray Threads()
     {
         // As a JsonNode, so the array takes it with Add(JsonNode) rather than Add<T>, which Native AOT cannot compile.

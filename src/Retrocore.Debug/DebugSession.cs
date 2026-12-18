@@ -1830,8 +1830,11 @@ internal sealed partial class DebugSession
         IDebugTarget view = ThreadTarget(thread);
         DisplayFrame[] display = DisplayOf(thread);
         int frameBase = FrameBase(thread);
+
+        // A coprocessor thread shows only the frames its ids hold; a deeper stack's bottom is left out.
+        int total = thread == 1 ? display.Length : Math.Min(display.Length, CoprocessorFrames);
         List<JsonNode?> frames = [];
-        int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
+        int end = levels == 0 ? total : (int)Math.Min(total, (long)start + levels);
         // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step
         // can end with the CPU held partway through an instruction, as the 64's 6510 is by the VIC-II's RDY during an
         // RTS that has moved S past its caller's return address, a frame that ends only when the RTS does; there the
@@ -1860,7 +1863,7 @@ internal sealed partial class DebugSession
             });
         }
 
-        return new JsonObject { ["stackFrames"] = frames.ToJsonArray(), ["totalFrames"] = display.Length };
+        return new JsonObject { ["stackFrames"] = frames.ToJsonArray(), ["totalFrames"] = total };
     }
 
     private JsonObject Scopes(JsonObject args)

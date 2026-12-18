@@ -49,9 +49,9 @@ where `EXTFILEM.TEXT`, the interface of a system unit it uses, is too. One build
   dictionary's three records' `Number` is `NumberOfSegment`, a label's `Number` is `LabelNumber`, and `ScanString`'s
   buffer `Characters` is `ScannedChars`. The segment `NUMBER`, whose name the code file keeps, is `Number` to the
   Compiler, and Retrocore's model of the source read the fields as it. 1.3's `Characters` shares its first 8 letters
-  with `Character`, a name in `NextToken`, which holds it here. A name a used unit declares is in the program's scope
-  too, so EXTFILEM's are distinct from the Compiler's in 8 letters (`FirstDataWord`, not `UnitDataWord`, whose first 8
-  letters are `UnitDataSegment`'s); the lint can't see them, and the round trip checks.
+  with `Character`, a name that `NextToken`, which holds the buffer here, declares. A name a used unit declares is in
+  the program's scope too, so EXTFILEM's are distinct from the Compiler's in 8 letters (`FirstDataWord`, not
+  `UnitDataWord`, whose first 8 letters are `UnitDataSegment`'s); the lint can't see them, and the round trip checks.
   [PascalCompilerIII11Renames.md](PascalCompilerIII11Renames.md) has them; every other name is 1.3's.
 - **PCIII11-6. The docs.** A doc is 1.3's where the code is the same: 1,034 of the 1,224 declarations' doc comments,
   counted by Retrocore's model of the source, are word for word one of 1.3's. The others say what III 1.1's code does,

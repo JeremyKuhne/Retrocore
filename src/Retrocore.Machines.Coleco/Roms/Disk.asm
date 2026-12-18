@@ -3,9 +3,9 @@
 ;; The program of the disk drive's 6801 (adam disk u10 ad 31 rev a 09-27-84.u10), an MC6801 running without its ROM
 ;; (an MC6803) in the drive, with a WD2793 floppy disk controller and 1K of external RAM for a block. Its chip holds
 ;; 4K, but only the upper 2K, from $F800, is the program; the lower half is blank ($FF). It is ADAMnet device 4, or 5
-;; for a second drive (ADAMTRM's device numbers, FIRST_DISK_ID): NET_INTERRUPT takes the master's request for a block
-;; and its data, answers its status, and hands each read, write or reset to MAIN_LOOP, which runs a read or a write
-;; with interrupts off.
+;; for a second disk drive (ADAMTRM's device numbers, FIRST_DISK_ID): NET_INTERRUPT takes the master's request for a
+;; block and its data, answers its status, and hands each read, write or reset to MAIN_LOOP, which runs a read or a
+;; write with interrupts off.
 ;;
 ;; The WD2793's registers are on the external bus (FDC_STATUS to FDC_DATA, WD279X), and its INTRQ is the 6801's NMI:
 ;; each WD2793 command is started with NMI_RETURN set to where the work goes on, and NMI ends the command by
@@ -93,7 +93,7 @@ ENP = $02
 DRQ = $04
 ;; An output, _DDEN, low for double density (Retrocore's AdamDiskPins): the firmware never sets it.
 SINGLE_DENSITY = $08
-;; An output: the side select of the 320K drive's firmware (AdamDiskPins); this firmware keeps it high.
+;; An output: the 320K drive's side select (AdamDiskPins); this firmware keeps it high.
 SIDE_SELECT = $10
 ;; An output: the drive's select (AdamDiskPins), high while the drive is in use.
 DRIVE_SELECT = $20
@@ -200,7 +200,7 @@ MARK_ZEROS = 12
 MARK_SYNCS = 3
 
 ; ADAMnet's messages (ADAMTRM 3.3): the type in the high nibble, the device's address in the low.
-;; The first disk drive's address, ADAMTRM's device 4; a second drive (SECOND_DRIVE) is 5.
+;; The first disk drive's address, ADAMTRM's device 4; a second disk drive (SECOND_DRIVE) is 5.
 FIRST_DISK_ID = 4
 ;; The bits of a message's first byte that hold the address.
 ADDRESS_BITS = $0F
@@ -265,7 +265,7 @@ BAD_CRC = 1
 NOT_FOUND = 2
 ;; No disk in the drive.
 NO_DISK = 3
-;; No drive: always the status of the drive after the first (DRIVE_1_STATUS).
+;; No drive: always drive 1's status (DRIVE_1_STATUS).
 NO_DRIVE = 4
 ;; The disk is write-protected.
 WRITE_PROTECTED = 5
@@ -337,7 +337,7 @@ TRUE = 1
 ;; The block the master asked for: four bytes, low byte first; LOCATE uses only the low ten bits, so blocks 1024
 ;; apart are the same block.
 REQUESTED_BLOCK = $0080
-;; The drive it is on: 0, or anything else for a drive this one doesn't have.
+;; The drive it is on: 0, or anything else for drive 1, which this one doesn't have.
 REQUESTED_DRIVE = $0084
 ;; The block in BLOCK_BUFFER, as REQUESTED_BLOCK.
 BUFFER_BLOCK = $0085
@@ -357,11 +357,11 @@ STATUS_BUFFER = $008F
 DISK_STATUS = $0093
 ;; The drive's status (OK to WRITE_PROTECTED).
 DRIVE_0_STATUS = $0094
-;; A second drive's, which this one doesn't have: MAIN_LOOP keeps it NO_DRIVE.
+;; Drive 1's (REQUESTED_DRIVE nonzero), which no Adam disk drive has: MAIN_LOOP keeps it NO_DRIVE.
 DRIVE_1_STATUS = $0095
 ;; Set when a status has been sent; nothing reads it.
 STATUS_SENT = $0096
-;; This drive's ADAMnet address: FIRST_DISK_ID, plus 1 for the second drive.
+;; This drive's ADAMnet address: FIRST_DISK_ID, plus 1 for a second disk drive.
 NODE = $0098
 ;; NET_INTERRUPT's state: NET_STATES' entry.
 NET_STATE = $0099
@@ -459,8 +459,8 @@ NET_STATES:
     .dbyt NET_RECEIVE_CHECKSUM
 
 ;; Runs a command for this drive: RESET asks MAIN_LOOP to reset, STATUS sends the status, CLR sends the block or the
-;; status, RECEIVE answers whether the block asked for is in BLOCK_BUFFER, SEND receives a message, and type 13 is
-;; acknowledged; the rest are ignored.
+;; status, RECEIVE acknowledges when the block asked for is in BLOCK_BUFFER and else asks for a read, SEND receives a
+;; message, and type 13 is acknowledged; the rest are ignored.
 ;; In: A = the command
 NET_COMMAND:
     ANDA #TYPE_BITS
@@ -703,10 +703,11 @@ SEND_MESSAGE_DONE:
     RTS
 
 ;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off, drops
-;; what the receiver holds and calls DROP_ECHO. With nothing sent, DROP_ECHO gives up unless a byte comes in its
-;; time, and then its NET_ABORT turns the receive interrupt back on; if a byte does come, the interrupt stays off
-;; until the work ends (COMMAND_FINISHED). While REQUEST is set NET_INTERRUPT drops every byte, so the master's
-;; messages go unanswered.
+;; what the receiver holds and calls DROP_ECHO. With nothing sent, DROP_ECHO gives up if no byte comes in its time,
+;; and its NET_ABORT then turns the receive interrupt back on; if a byte does come, DROP_ECHO returns and the
+;; interrupt stays off until START_IDLE (after the work, or on RUN_COMMAND's no-disk exit) or RESET turns it on, and
+;; for good after a dropped read or write for drive 1 (RUN_WORK). While REQUEST is set NET_INTERRUPT drops every
+;; byte, so the master's messages go unanswered.
 NET_RETURN:
     TST REQUEST
     BEQ NET_RETURN_NOW
@@ -955,8 +956,8 @@ CHECK_REQUEST:
     BEQ MAIN_LOOP
 
 ;; Runs the work asked for: a reset recalibrates and restarts; a read or a write for a drive other than 0 is dropped,
-;; unanswered, with no status change; nothing here turns the receive interrupt back on, so if NET_RETURN left it off,
-;; the drive no longer hears the network.
+;; unanswered, with no status change; the drop turns nothing back on, so if NET_RETURN left the receive interrupt
+;; off, the drive no longer hears the network until it is powered on again.
 RUN_WORK:
     CMPA #RESET_WORK
     BEQ RUN_RESET

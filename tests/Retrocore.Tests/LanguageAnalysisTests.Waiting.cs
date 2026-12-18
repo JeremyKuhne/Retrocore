@@ -78,6 +78,35 @@ public sealed partial class LanguageAnalysisTests
     }
 
     /// <summary>
+    ///  The dialect that emitted a definition still supplies its symbol spelling.
+    /// </summary>
+    [TestMethod]
+    public void EmptyFirstIncludeDoesNotChangeLaterMerlinSymbolSpelling()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-symbol-dialect-").FullName;
+        try
+        {
+            string path = Path.Join(directory, "root.asm");
+            string include = Path.Join(directory, "shared.inc");
+            File.WriteAllText(path, """
+                .scope Outer
+                .include "shared.inc" dialect=native
+                .include "shared.inc" dialect=merlin
+                .endscope
+                """);
+
+            File.WriteAllText(include, ".out NOP\n");
+            SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
+            analysis.Result.Diagnostics.Should().BeEmpty();
+            analysis.Definitions.Should().Contain(site => site.Name == "Outer::.out");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A stock header's documentation links resolve with the shipped ROM index, even outside a target build.
     /// </summary>
     /// <param name="section">The kind of header.</param>

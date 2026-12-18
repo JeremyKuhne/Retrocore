@@ -143,20 +143,6 @@ internal sealed partial class SourceAnalysis
             if (linesOf(member) is { } split) { _lines[member] = split; }
         }
 
-        if (project.EffectiveDialects is { } dialects)
-        {
-            foreach ((string source, (AssemblyDialect dialect, bool widthAssertions)) in dialects)
-            {
-                string path = FullPath(source);
-                if (!_lines.ContainsKey(path)) { continue; }
-                _dialects.TryAdd(path, dialect);
-                if (!widthAssertions)
-                {
-                    (_sourcesWithoutWidthAssertions ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path);
-                }
-            }
-        }
-
         List<string> scopes = [];
         List<string?> opened = [];
         for (int index = 0; index < project.Statements.Count; index++)
@@ -236,6 +222,21 @@ internal sealed partial class SourceAnalysis
                 && scopes.Count != 0)
             {
                 scopes.RemoveAt(scopes.Count - 1);
+            }
+        }
+
+        if (project.EffectiveDialects is { } dialects)
+        {
+            foreach ((string source, (AssemblyDialect dialect, bool widthAssertions)) in dialects)
+            {
+                string path = FullPath(source);
+                if (!_lines.ContainsKey(path)) { continue; }
+                // Emitted statements determine spelling; the include metadata also describes empty sources.
+                _dialects.TryAdd(path, dialect);
+                if (!widthAssertions)
+                {
+                    (_sourcesWithoutWidthAssertions ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path);
+                }
             }
         }
 

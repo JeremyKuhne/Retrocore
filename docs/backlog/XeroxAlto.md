@@ -5,8 +5,9 @@ documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of
 `Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2
 oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
-assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions; the devices
-are next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
+display (3b) shows ROM0's picture; the other devices are next. The proposed decisions below go ahead as written
+unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
@@ -90,7 +91,7 @@ the plans repository. None may be committed.
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
 | Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
-| Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. |
+| Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. Built from the board's schematic and matching the dumps (phase 3b). |
 | ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
 
@@ -149,7 +150,8 @@ code.
    machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
    check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration (ROM0 and the RAM), and
    the 2K ROM becomes its default then. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
-   the display, memory and 3K RAM PROMs until phase 6, so no phase needs a dump to run.
+   the memory and 3K RAM PROMs until phase 6 (the display's are built from its schematic in phase 3b), so no phase
+   needs a dump to run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
@@ -197,8 +199,9 @@ constant ROM, the shifter, the memory reference's timing, and the emulator's own
 the dispatches, which sit on the processor's boards and change its R addressing, shifter and NEXT), `AltoAlu`,
 `AltoMicroinstruction` and `IAltoEngineHost` (memory, wakeups and each task's device); and a new machine project,
 `Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM bank registers, error checking and the I/O
-page), `AltoDisplay`, `AltoCursor`, `AltoKeyboard`, `AltoMouse` (with the keyset), `AltoMemoryRefresh`,
-`AltoDiskController`, `DiabloDrive`, `AltoEthernet`, and later `TridentController`, `AltoOrbit` and `AltoAudio`.
+page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
+`AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive`, `AltoEthernet`, and later `TridentController`,
+`AltoOrbit` and `AltoAudio`.
 
 What it reuses:
 
@@ -321,8 +324,8 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 
 ### 6. The rest of the PROMs and options
 
-- The 3K RAM control, memory and display PROMs as sources, replacing the logic modelled in code, so every PROM the
-  machine has is built from the SDK.
+- The 3K RAM control and memory PROMs as sources, replacing the logic modelled in code, so every PROM the machine
+  has is built from the SDK (the display's are built from its schematic in phase 3b).
 - The 3K RAM configuration.
 - The Trident controller and T-80 and T-300 packs from the TriCon documents; the Orbit and Dover, printing to PDF or
   PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the Alto I, in phase 7).
@@ -574,3 +577,19 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   `AltoEmulatorAssembler` on ROM0 and checks them against section 3.1: addressing, JSR, ISZ and DSZ, JSRII and JSRIS,
   2,000 random arithmetic instructions against figure 4's carry generator, function generator, shifter, skip sensor
   and no-load switch, MUL, DIV and CYCLE. The devices come next, each the hardware half of its task.
+- **Phase 3b, the display** (2026-12-18): `AltoDisplayProms` builds the display control board's three PROMs from its
+  schematic (drawing 216339G), byte-identical to the dumps: the horizontal sync generator A63 (a 32-state line of 1.19
+  microsecond states, 7 processor cycles each, 224 a line: horizontal blank 6 states, sync 3, SCANEND and the half
+  line count), the vertical one A66 (half lines 150-1899, 875 lines; each field blanks 33 or 34 lines and shows 404,
+  the second's sync half a line later) and the buffer control A38 (empty, and STOPWAKE at 12 words). `AltoDisplay`
+  runs from them on the processor's cycles, with the "Wakeups" sheet's logic: DVT and DHT woken at each field's
+  vertical blank and cleared when they run, DHT again when DWT blocks, DWT while it and DHT haven't blocked, the
+  buffer has room and the field is shown, CURT once a line, MRT at each horizontal sync; `DDR<-`, `SETMODE`,
+  `EVENFIELD` (H[1024] = 0, the field whose lines are higher), `XPREG<-` and `CSR<-`; and a 606 x 808 picture,
+  each line's words taken by the bit clock (50 or 100 ns) and the cursor ORed in before the polarity. The "Video Bit
+  Clock" sheet's names give SETMODE's resolution from bus bit 1 and polarity from bit 0; section 4.2 and ROM0's branch
+  on the resolution say bit 0 and bit 1, which this follows. Choices the documents leave open: the cursor starts at
+  point x, a word taken from an empty buffer shows as 0, and the buffer's 1-word stage and shift register, which delay
+  every word alike, aren't modeled. `AltoDisplayTests` runs ROM0 on `AltoMachine`: the fields' 874 and 876 half
+  lines, MRT every 224 cycles, a full-screen bitmap, low resolution, white on black, tabs and empty blocks, the cursor
+  and its x = -1, and the field interrupt reaching WW.

@@ -153,6 +153,26 @@ public class C128MachineTests
     }
 
     /// <summary>
+    ///  BASIC's <c>FAST</c> sets CLKRATE's bit 0 and turns the 40-column screen off, and <c>SLOW</c> clears it and
+    ///  turns it on (the System Guide's "The FAST and SLOW Commands", the guide's chapter 2, FAST, and
+    ///  <em>Mapping</em>'s <c>$D011</c>); BASIC still answers at 2 MHz.
+    /// </summary>
+    [TestMethod]
+    public void FastAndSlowSwitchTheClock()
+    {
+        C128Machine machine = ReadyMachine();
+        Type(machine, "FAST\r");
+        Assert.IsTrue(machine.RunUntil(static m => m.Bus.FastClock, 1_000_000), "FAST didn't set CLKRATE.");
+        Assert.AreEqual(0, machine.Bus.ReadIo(0x011, sideEffects: false) & 0x10, "FAST blanks the screen.");
+        Assert.IsTrue(machine.RunUntil(static m => m.Bus.Ram[0xD0] == 0 && ReadyCount(m) == 2, 1_000_000));
+
+        Type(machine, "SLOW\r");
+        Assert.IsTrue(machine.RunUntil(static m => !m.Bus.FastClock, 1_000_000), "SLOW didn't clear CLKRATE.");
+        Assert.IsTrue(machine.RunUntil(static m => ReadyCount(m) == 3, 1_000_000));
+        Assert.AreEqual(0x10, machine.Bus.ReadIo(0x011, sideEffects: false) & 0x10, "SLOW shows the screen.");
+    }
+
+    /// <summary>
     ///  With the 40/80 key down at power-on, the kernal starts on the 80-column screen (<em>Mapping</em>'s
     ///  <c>$D505</c>: bit 7 reads the key) and BASIC's banner and <c>READY.</c> appear in the VDC's RAM, drawn from the
     ///  character set the kernal copies there. Both ROM years.
@@ -252,6 +272,20 @@ public class C128MachineTests
             machine.Bus.Vdc.ReadTextScreen(),
             static line => line.StartsWith("READY.", StringComparison.Ordinal));
     }
+
+    // Puts text in the kernal's key buffer (Mapping's $034A, its count at $D0), at most ten characters.
+    private static void Type(C128Machine machine, string text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            machine.Bus.Ram[0x034A + index] = (byte)text[index];
+        }
+
+        machine.Bus.Ram[0xD0] = (byte)text.Length;
+    }
+
+    private static int ReadyCount(C128Machine machine) =>
+        machine.ReadTextScreen().Count(static line => line.StartsWith("READY.", StringComparison.Ordinal));
 
     private static bool Ready(C128Machine machine) =>
         Array.Exists(machine.ReadTextScreen(), static line => line.StartsWith("READY.", StringComparison.Ordinal));

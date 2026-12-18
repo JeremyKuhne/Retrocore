@@ -8,7 +8,7 @@ using Retrocore.Hosting;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01.
+///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, and the Z80 BIOS.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,6 +20,8 @@ namespace Retrocore.Tests;
 public sealed class C128RomSourceTests
 {
     private const string CharactersDigest = "F08D8F525B44F5CBB3F5776739FCDFF737886E1813F1EB7A20AEDB128DB1D4A8";
+
+    private const string Z80BiosDigest = "39C7656B326E4AD724FF4B50C995CB3B2B8FF9ED3BB2B4D277EB0ECD3CAC062F";
 
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
@@ -42,6 +44,49 @@ public sealed class C128RomSourceTests
         }
 
         hash.Should().Be(CharactersDigest, because);
+    }
+
+    /// <summary>
+    ///  The Z80 BIOS builds byte-identically to <c>$D000-$DFFF</c> of the kernal chip, the same in 318020-03 and -05.
+    /// </summary>
+    [TestMethod]
+    public void Z80BiosMatchesTheChip()
+    {
+        byte[] image = C128SdkModules.AssembleZ80Bios(Sources);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == Z80BiosDigest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        foreach (string revision in (string[])["318020-03.u35", "318020-05.u35"])
+        {
+            string chip = Path.Join(C128MachineTests.RomDirectory, revision);
+            if (File.Exists(chip))
+            {
+                because = $"the first difference is at ${image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0x1000, 0x1000)):X4}";
+                break;
+            }
+        }
+
+        hash.Should().Be(Z80BiosDigest, because);
+    }
+
+    /// <summary>
+    ///  Both revisions of the kernal chip carry the same Z80 BIOS.
+    /// </summary>
+    [TestMethod]
+    public void BothRevisionsShareTheZ80Bios()
+    {
+        string early = Path.Join(C128MachineTests.RomDirectory, "318020-03.u35");
+        string late = Path.Join(C128MachineTests.RomDirectory, "318020-05.u35");
+        if (!File.Exists(early) || !File.Exists(late))
+        {
+            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c128 set unzipped as c128.");
+        }
+
+        byte[] image = C128SdkModules.AssembleZ80Bios(Sources);
+        File.ReadAllBytes(early).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-03 carries it");
+        File.ReadAllBytes(late).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-05 carries it");
     }
 
     /// <summary>

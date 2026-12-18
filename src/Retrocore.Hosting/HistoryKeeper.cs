@@ -422,8 +422,7 @@ internal sealed class HistoryKeeper : DisposableBase
         _clearedKept.Clear();
         if (clearFailed)
         {
-            _retry.Clear();
-            _retryBytes = 0;
+            foreach (long token in _retry.Keys) { RemoveRetry(token); }
             _lastRuns.Clear();
             _unretainedFailures.Clear();
             ClearWriteFailures();
@@ -652,7 +651,6 @@ internal sealed class HistoryKeeper : DisposableBase
                     facts,
                     write.Captured,
                     allowPredecessorDedup,
-                    associationClaimed: () => write.AssociationClaimed = true,
                     associationOrder: write.AssociationOrder
                 );
 
@@ -681,6 +679,7 @@ internal sealed class HistoryKeeper : DisposableBase
             }
             finally
             {
+                if (!_retry.ContainsKey(token)) { ReleaseAssociation(write); }
                 Volatile.Write(ref write.Pending, 0);
             }
 
@@ -860,9 +859,6 @@ internal sealed class HistoryKeeper : DisposableBase
                 retry.Facts,
                 captured,
                 allowPredecessorDedup,
-                retrying: true,
-                claimAssociation: !retry.AssociationClaimed,
-                associationClaimed: () => retry.AssociationClaimed = true,
                 associationOrder: retry.AssociationOrder
             );
 
@@ -1029,6 +1025,8 @@ internal sealed class HistoryKeeper : DisposableBase
                 }
             }
         }
+
+        foreach (long token in _retry.Keys) { RemoveRetry(token); }
     }
 
     private void SetFailure(string failure) => SetWriteFailure(Interlocked.Increment(ref _nextFailure), failure);
@@ -1288,7 +1286,16 @@ internal sealed class HistoryKeeper : DisposableBase
     {
         if (!_retry.TryRemove(token, out FailedWrite? retry)) { return false; }
         Interlocked.Add(ref _retryBytes, -retry.Snapshot.Image.Length);
+        ReleaseAssociation(retry);
         return true;
+    }
+
+    private void ReleaseAssociation(FailedWrite write)
+    {
+        if (write.AssociationOrder != 0 && write.Facts.Image is { } image)
+        {
+            Store.ReleaseAssociation(write.History, image.Path, write.AssociationOrder);
+        }
     }
 
     private void CancelRetry(Guid history, string? id)

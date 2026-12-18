@@ -32,10 +32,6 @@ internal static partial class MediaActions
             case "record":
                 string path = Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required."));
                 string target = ImageWriter.Resolve(path);
-                FileRevision? expected = FileRevision.Read(target);
-                UnixFileMode? originalMode = !OperatingSystem.IsWindows() && expected is not null
-                    ? File.GetUnixFileMode(target)
-                    : null;
 
                 OutputDevice? owner = null;
                 if (devices is not null)
@@ -77,6 +73,13 @@ internal static partial class MediaActions
                 FileStream? file = null;
                 try
                 {
+                    // Refuse an overlapping publication even if it would replace the file with identical bytes.
+                    using FileStream held = ImageWriter.Lock(target, wait: false);
+                    FileRevision? expected = FileRevision.Read(target);
+                    UnixFileMode? originalMode = !OperatingSystem.IsWindows() && expected is not null
+                        ? File.GetUnixFileMode(target)
+                        : null;
+
                     file = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
                     if (originalMode is { } mode) { File.SetUnixFileMode(temporary, mode); }
                     file.Write(device.Held);

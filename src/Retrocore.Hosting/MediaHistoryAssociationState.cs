@@ -15,7 +15,7 @@ internal sealed class MediaHistoryAssociationState
     /// <param name="pathComparer">The path comparer for image paths.</param>
     internal MediaHistoryAssociationState(StringComparer pathComparer)
     {
-        Owners = new Dictionary<string, (Guid History, long Order)>(0, pathComparer);
+        Paths = new Dictionary<string, long>(0, pathComparer);
     }
 
     /// <summary>
@@ -24,17 +24,12 @@ internal sealed class MediaHistoryAssociationState
     internal object OrderGate { get; } = new();
 
     /// <summary>
-    ///  Maps captured writes to the order assigned to them.
+    ///  Maps image paths to their newest pending association order.
     /// </summary>
-    internal Dictionary<(Guid History, string Path, DateTime Captured), long> Orders { get; } = [];
+    internal Dictionary<string, long> Paths { get; }
 
     /// <summary>
-    ///  Maps image paths to the history and order that currently owns the association.
-    /// </summary>
-    internal Dictionary<string, (Guid History, long Order)> Owners { get; }
-
-    /// <summary>
-    ///  Maps each history to its newest accepted image association order.
+    ///  Maps each history to its newest pending association order.
     /// </summary>
     internal Dictionary<Guid, long> Latest { get; } = [];
 

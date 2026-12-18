@@ -569,6 +569,97 @@ public sealed class OutputDeviceTests
     }
 
     /// <summary>
+    ///  Record keeps the same lock as an image save through publication and releases it after attaching.
+    /// </summary>
+    [TestMethod]
+    public void OutputReplacementHoldsTheImageLockThroughPublication()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string destination = Path.Join(folder, "output.txt");
+        OutputDevice printer = Printer();
+        try
+        {
+            File.WriteAllText(destination, "original");
+            printer.Send((byte)'A');
+            bool published = false;
+            MediaActions.OutputReplacementPublished = target =>
+            {
+                string lockFile = LocalData.LockFor(target);
+                File.Exists(lockFile).Should().BeTrue();
+                FluentActions.Invoking(() =>
+                {
+                    using FileStream competing = new(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                }).Should().Throw<IOException>();
+
+                published = true;
+            };
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = destination });
+            published.Should().BeTrue();
+            ReadWhileOpen(destination).Should().Be("A");
+            string target = ImageWriter.Resolve(destination);
+            using FileStream held = ImageWriter.Lock(target);
+            using FileStream retried = ImageWriter.Retry(() =>
+            {
+                try
+                {
+                    return new FileStream(LocalData.LockFor(target), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                }
+                finally
+                {
+                    held.Dispose();
+                }
+            });
+        }
+        finally
+        {
+            MediaActions.OutputReplacementPublished = null;
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A recording cannot start while another device is replacing the same file, even when both files are empty.
+    /// </summary>
+    [TestMethod]
+    public void AnOverlappingEmptyRecordingKeepsItsOutput()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string destination = Path.Join(folder, "output.txt");
+        OutputDevice first = Printer();
+        OutputDevice second = Printer();
+        JsonObject record = new() { ["path"] = destination };
+        try
+        {
+            File.WriteAllBytes(destination, []);
+            second.Send((byte)'B');
+            MediaActions.OutputReplacementStaged = _ =>
+            {
+                MediaActions.OutputReplacementStaged = null;
+                FluentActions.Invoking(() => MediaActions.Device(second, "record", record))
+                    .Should().Throw<IOException>().WithMessage("*already being written*");
+            };
+
+            MediaActions.Device(first, "record", record);
+            second.Media.Should().BeNull();
+            second.Held.ToArray().Should().Equal((byte)'B');
+            first.Send((byte)'A');
+            first.Detach();
+            File.ReadAllText(destination).Should().Be("A");
+        }
+        finally
+        {
+            MediaActions.OutputReplacementStaged = null;
+            second.Detach();
+            first.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  On Windows, replacing output through the staged path keeps the selected file's attributes.
     /// </summary>
     [TestMethod]

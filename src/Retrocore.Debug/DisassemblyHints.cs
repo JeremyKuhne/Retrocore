@@ -136,6 +136,7 @@ internal sealed class DisassemblyHints
 
             foreach ((string key, JsonNode? value) in modes)
             {
+                if (key.Contains(':', StringComparison.Ordinal)) { continue; }
                 uint address = Address(key);
                 if (value is not JsonObject mode
                     || mode.Count == 0

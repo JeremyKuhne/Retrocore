@@ -119,7 +119,7 @@ public sealed class W65C816ToolingTests
         File.WriteAllText(Path.Join(_folder, "hints.json"), """
             {
                 "entries": ["$128000", "$128003"],
-                "modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }
+                "modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true }, "aux:$0400": { "e": true } }
             }
             """);
 

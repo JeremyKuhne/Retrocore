@@ -1110,8 +1110,9 @@ internal sealed partial class DebugSession
         return stops.Count == 0 ? null : new(stops[0].Kind, [.. stops.Select(state => state.Id)], hidden, description);
     }
 
-    // Whether a bank is the own address space of a processor that takes the bus, such as z80: for the SoftCard's Z80,
-    // by its areas, so a replaced card's space is still the Z80's.
+    // Whether a bank is the own address space of a processor that takes the bus, such as z80 for the SoftCard's Z80:
+    // by its areas, so a replaced card's space is still the Z80's. A watch keeps the answer from when it was made
+    // (DataWatch.Own), as the processor is among the coprocessors only while its card is installed.
     private bool IsTakersSpace(DebugMemoryBank bank)
     {
         foreach (IDebugTarget view in Coprocessors)

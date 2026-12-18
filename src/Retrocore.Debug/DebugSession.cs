@@ -1342,6 +1342,7 @@ internal sealed partial class DebugSession
                 ? null
                 : Coprocessors.FirstOrDefault(view => view is IBusTakingProcessor
                     && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Processor.Cpu, view.Processor.Cpu));
+            IBusTakingProcessor? takesBus = taker as IBusTakingProcessor;
 
             // The build preprocesses as the check did, starting on the machine's CPU; the first .cpu that remains, which
             // made the source the other processor's, selects its instructions.
@@ -1374,9 +1375,9 @@ internal sealed partial class DebugSession
                     first ??= address;
                 }
 
-                (taker as IBusTakingProcessor)?.TakeBus();
+                takesBus?.TakeBus();
                 loader.Processor.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.Program.DefaultLoadAddress);
-                (taker as IBusTakingProcessor)?.Begin();
+                takesBus?.Begin();
             }
 
             // MACRO-10 sources define instructions as macros, so a single-statement expansion debugs as its call. A

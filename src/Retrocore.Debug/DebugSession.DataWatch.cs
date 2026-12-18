@@ -23,7 +23,8 @@ internal sealed partial class DebugSession
     /// </param>
     /// <param name="Own">
     ///  Whether <paramref name="Bank"/> is the own address space of a processor that takes the bus, such as the
-    ///  SoftCard Z80's, so that processor's cycles in its own addresses match it rather than the machine's.
+    ///  SoftCard Z80's, so that processor's cycles in its own addresses match it rather than the machine's. Decided when
+    ///  the watch is made, and kept after the processor's card is replaced or removed.
     /// </param>
     private sealed record DataWatch(
         int Start,

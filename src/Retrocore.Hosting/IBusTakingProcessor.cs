@@ -25,8 +25,8 @@ internal interface IBusTakingProcessor
     ulong HeldCycles { get; }
 
     /// <summary>
-    ///  Gets the clock count at the instruction boundary it reached after giving the bus back, until it reads the next
-    ///  instruction's opcode; null while it has not reached one.
+    ///  Gets its own cycle count (<see cref="OwnCycles"/>) at the instruction boundary it reached after giving the bus
+    ///  back, until it reads the next instruction's opcode; null while it has not reached one.
     /// </summary>
     ulong? DrainedAt { get; }
 
@@ -37,7 +37,7 @@ internal interface IBusTakingProcessor
     ulong Instructions { get; }
 
     /// <summary>
-    ///  Gets how many times its card has started it from zero, abandoning the instruction it was in.
+    ///  Gets how many times it has been started from zero, abandoning the instruction it was in.
     /// </summary>
     int Restarts { get; }
 
@@ -65,7 +65,8 @@ internal interface IBusTakingProcessor
     bool Stepped { get; }
 
     /// <summary>
-    ///  Gets its last cycle in its own addresses, where <see cref="IDebugProcessor.LastCycle"/> gives the machine's.
+    ///  Gets its last cycle in its own addresses; <see cref="IDebugProcessor.LastCycle"/> gives the same cycle with a
+    ///  memory access's address in the machine's addresses, where the access reaches the machine's memory.
     /// </summary>
     ProcessorCycle OwnLastCycle { get; }
 

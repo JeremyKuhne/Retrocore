@@ -1,0 +1,214 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Alto;
+
+/// <summary>
+///  The Alto II's main memory: up to four 64K-word banks, the extended memory option's bank registers, the memory
+///  error registers, and the I/O page the devices answer.
+/// </summary>
+/// <remarks>
+///  <para>
+///   From the <i>Alto Hardware Manual</i> (May 1979), section 2.3 and appendix B. Addresses 177000B-177777B, the top
+///   512 words of every bank, are the I/O page, which the bank registers don't map: a device registered with
+///   <see cref="MapIo"/> answers there, whatever the bank. Each task has a bank register at 177740B plus its number:
+///   bits 12-13 (the manual numbers bits from the most significant, 0) are the bank of its normal references, bits
+///   14-15 of its extended ones (<c>XMAR&lt;-</c>). Booting clears them, so every task uses bank 0. Without the
+///   extended memory option there is one bank and no bank registers.
+///  </para>
+///  <para>
+///   Bits 0-11 of a bank register are undefined in the manual; they read as 0 here. An I/O address no device answers
+///   reads 177777B, as the processor bus's undriven bits read ones, and ignores stores; the manual doesn't say what
+///   the memory bus does there.
+///  </para>
+///  <para>
+///   The memory keeps no check bits: the error correction of section 5.5 never finds an error, so the parity task is
+///   never woken. MEAR (177024B) reports the address of the most recent reference to true memory, as it does when no
+///   error has occurred (<see cref="StartReference"/>). MESR (177025B) is low true, so with no error it reads 177777B;
+///   that its bank bits, 14-15, read ones too with the extended memory option is an assumption, as the manual gives
+///   them only for an error, or -1 without the option. A store into MESR, which resets the error logic, changes
+///   nothing. MECR (177026B) reads back what was stored, and booting sets it to all ones.
+///  </para>
+/// </remarks>
+public sealed class AltoMemory
+{
+    /// <summary>
+    ///  The words in a bank.
+    /// </summary>
+    public const int BankWords = 0x10000;
+
+    /// <summary>
+    ///  The first address of the I/O page, 177000B.
+    /// </summary>
+    public const ushort IoPage = 0xFE00;
+
+    /// <summary>
+    ///  The emulator's bank register, 177740B; task N's is at this plus N.
+    /// </summary>
+    public const ushort BankRegisters = 0xFFE0;
+
+    /// <summary>
+    ///  The memory error address register, 177024B.
+    /// </summary>
+    public const ushort ErrorAddress = 0xFE14;
+
+    /// <summary>
+    ///  The memory error status register, 177025B.
+    /// </summary>
+    public const ushort ErrorStatus = 0xFE15;
+
+    /// <summary>
+    ///  The memory error control register, 177026B.
+    /// </summary>
+    public const ushort ErrorControl = 0xFE16;
+
+    private const int IoWords = BankWords - IoPage;
+    private const int Tasks = 16;
+    private const ushort LastBankRegister = BankRegisters + Tasks - 1;
+
+    private readonly ushort[][] _banks;
+    private readonly byte[] _bankRegisters = new byte[Tasks];
+    private readonly Func<ushort>?[] _ioReads = new Func<ushort>?[IoWords];
+    private readonly Action<ushort>?[] _ioWrites = new Action<ushort>?[IoWords];
+    private ushort _errorAddress;
+    private ushort _errorControl = 0xFFFF;
+
+    /// <summary>
+    ///  Creates the memory, cleared.
+    /// </summary>
+    /// <param name="extended">Whether the extended memory option is fitted: four banks and the bank registers.</param>
+    public AltoMemory(bool extended)
+    {
+        Extended = extended;
+        _banks = new ushort[extended ? 4 : 1][];
+        for (int i = 0; i < _banks.Length; i++)
+        {
+            _banks[i] = new ushort[BankWords];
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the extended memory option is fitted.
+    /// </summary>
+    public bool Extended { get; }
+
+    /// <summary>
+    ///  Gets the number of 64K-word banks.
+    /// </summary>
+    public int BankCount => _banks.Length;
+
+    /// <summary>
+    ///  Gets a bank's words, the I/O page's included, which only references from the processor don't reach.
+    /// </summary>
+    /// <param name="bank">The bank, from 0.</param>
+    /// <returns>The bank's 65,536 words.</returns>
+    public Span<ushort> Bank(int bank) => _banks[bank];
+
+    /// <summary>
+    ///  Gets a task's bank register, its low four bits.
+    /// </summary>
+    /// <param name="task">The task, 0 to 15.</param>
+    /// <returns>The normal bank times 4 plus the extended bank.</returns>
+    public int GetBankRegister(int task) => _bankRegisters[task];
+
+    /// <summary>
+    ///  Answers reads and stores of an I/O page address with a device's register.
+    /// </summary>
+    /// <param name="address">The address, 177000B-177777B.</param>
+    /// <param name="read">Reads the register, or <see langword="null"/> to read 177777B.</param>
+    /// <param name="write">Stores into the register, or <see langword="null"/> to ignore stores.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  <paramref name="address"/> is not in the I/O page, or is one the memory answers itself.
+    /// </exception>
+    public void MapIo(ushort address, Func<ushort>? read, Action<ushort>? write)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(address, IoPage);
+        bool bankRegister = Extended && address is >= BankRegisters and <= LastBankRegister;
+        if (address is >= ErrorAddress and <= ErrorControl || bankRegister)
+        {
+            throw new ArgumentOutOfRangeException(nameof(address), "The memory answers this address itself.");
+        }
+
+        _ioReads[address - IoPage] = read;
+        _ioWrites[address - IoPage] = write;
+    }
+
+    /// <summary>
+    ///  Does what booting does to memory: clears the bank registers and sets MECR to all ones, disabling the error
+    ///  interrupts.
+    /// </summary>
+    public void Boot()
+    {
+        Array.Clear(_bankRegisters);
+        _errorControl = 0xFFFF;
+    }
+
+    /// <summary>
+    ///  Notes the start of a reference to true memory, whose address MEAR, a shadow of MAR, then reports.
+    /// </summary>
+    /// <param name="address">The reference's address.</param>
+    public void StartReference(ushort address) => _errorAddress = address;
+
+    /// <summary>
+    ///  Reads a word for a task's reference.
+    /// </summary>
+    /// <param name="task">The task that started the reference.</param>
+    /// <param name="address">The 16-bit address.</param>
+    /// <param name="extended">Whether the reference is to the task's alternate bank.</param>
+    /// <returns>The word.</returns>
+    public ushort Read(int task, ushort address, bool extended)
+    {
+        if (address < IoPage)
+        {
+            return _banks[BankOf(task, extended)][address];
+        }
+
+        return address switch
+        {
+            ErrorAddress => _errorAddress,
+            ErrorStatus => 0xFFFF,
+            ErrorControl => _errorControl,
+            >= BankRegisters and <= LastBankRegister when Extended => _bankRegisters[address - BankRegisters],
+            _ => _ioReads[address - IoPage]?.Invoke() ?? 0xFFFF,
+        };
+    }
+
+    /// <summary>
+    ///  Stores a word for a task's reference.
+    /// </summary>
+    /// <param name="task">The task that started the reference.</param>
+    /// <param name="address">The 16-bit address.</param>
+    /// <param name="extended">Whether the reference is to the task's alternate bank.</param>
+    /// <param name="value">The word.</param>
+    public void Write(int task, ushort address, bool extended, ushort value)
+    {
+        if (address < IoPage)
+        {
+            _banks[BankOf(task, extended)][address] = value;
+            return;
+        }
+
+        switch (address)
+        {
+            case ErrorAddress:
+            case ErrorStatus:
+                break;
+            case ErrorControl:
+                _errorControl = value;
+                break;
+            case >= BankRegisters and <= LastBankRegister when Extended:
+                _bankRegisters[address - BankRegisters] = (byte)(value & 0xF);
+                break;
+            default:
+                _ioWrites[address - IoPage]?.Invoke(value);
+                break;
+        }
+    }
+
+    private int BankOf(int task, bool extended)
+    {
+        int register = _bankRegisters[task];
+        return extended ? register & 3 : register >> 2;
+    }
+}

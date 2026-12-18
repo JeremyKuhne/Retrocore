@@ -5,9 +5,10 @@ documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of
 `Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2
 oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
-assembler. Phase 3, the machine, is next. The proposed decisions below go ahead as written unless Jeremy changes them;
-each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the
-TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
+assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions; the devices
+are next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
+Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
+them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a
 bitmapped portrait display, a mouse, a removable 2.5 MB disk pack and the Ethernet, with Bravo, Smalltalk, Mesa and
@@ -562,3 +563,14 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   from `.` is always relative, so the disassembler's `.+n` reads back as written. `.LOC` is this assembler's own:
   ASM's output is relocatable (its NREL, ZREL and SREL regions), and this one's absolute. `AltoEmulatorAssemblerTests`
   assembles the manual's examples and the disassembler's text for every word back to that word, at two addresses.
+- **Phase 3a, the machine's core and memory** (2026-12-18): a new project, `Retrocore.Machines.Alto`, with
+  `AltoMemory` (section 2.3 and appendix B: four 64K banks with the extended memory option, the bank registers at
+  177740B, normal references from bits 12-13 and extended ones from bits 14-15, cleared by booting; the I/O page
+  answered in every bank by the devices' registers; section 5.5's MEAR as a shadow of MAR, MESR reading no error, low
+  true, and MECR set to all ones by booting) and `AltoMachine`, the processor's host, running the SDK's ROM0 in the 1K
+  ROM configuration. Choices the manual leaves open: an I/O address no device answers reads 177777B, a bank register's
+  undefined bits read 0, MESR's bank bits read ones with no error, and MEAR follows references to true memory, not to
+  the I/O page or refreshes. `AltoMemoryTests` checks the bank rules; `AltoEmulatorProgramTests` runs programs from
+  `AltoEmulatorAssembler` on ROM0 and checks them against section 3.1: addressing, JSR, ISZ and DSZ, JSRII and JSRIS,
+  2,000 random arithmetic instructions against figure 4's carry generator, function generator, shifter, skip sensor
+  and no-load switch, MUL, DIV and CYCLE. The devices come next, each the hardware half of its task.

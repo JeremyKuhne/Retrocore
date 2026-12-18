@@ -118,7 +118,7 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
 | AMD's *Am2900 Family Data Book* (1978, 1979), Intel's 8085 manuals (Bitsavers `components`) | AMD's, Intel's | The 2901's behavior; the 8085 core already exists (`Retrocore.Cpu.I8080`). |
 | The EPROM dumps and disk images (Bitsavers) | Xerox's | Checked against and run, never committed. |
 | Xerox's CP microcode sources (`*.mc`) and IOP sources (`*.asm`), kept as RCS files in Darkstar's repository (`D/CP/Source`, `D/IOP/Source`) | Xerox's, not BSD | Names only, as the Alto's `.mu` sources: the historical names for the SDK source's labels, and test input that the microassembler must assemble to the boot files on the disks. Never imported or quoted. |
-| Darkstar (`github.com/livingcomputermuseum/Darkstar`, C#, v1.1.9) | BSD-2-Clause (Vulcan Inc. and Living Computer Museum + Labs); 60 of 61 C# files carry the header, the repository's LICENSE covers the rest. Its NuGet dependency SharpPcap 4.2 is LGPL and SDL2-CS zlib (neither is read) | The trace oracle, run as a program. Its code may be read to check a part after that part's design, and is credited for what it teaches beyond the documents. Its PROM, microcode, IOP source and disk image files are Xerox's. It targets .NET Framework 4.5 with WinForms and SDL2; running it headless is a phase 0 question. |
+| Darkstar (`github.com/livingcomputermuseum/Darkstar`, C#, v1.1.9) | BSD-2-Clause (Vulcan Inc. and Living Computer Museum + Labs); 60 of 61 C# files carry the header, the repository's LICENSE covers the rest. Its NuGet dependency SharpPcap 4.2 is LGPL and SDL2-CS is zlib (neither is read) | The trace oracle, run as a program. Its code may be read to check a part after that part's design and tests exist, and is credited for what it teaches beyond the documents. Its PROM, microcode, IOP source and disk image files are Xerox's. Its README asks for .NET Framework 4.5.3 or later (or Mono), with SDL2 for the display; running it headless is a phase 0 question. |
 | Dwarf (`github.com/devhawala/dwarf`, Java) | BSD-3-Clause (Dr. Hans-Walter Latz) | A Mesa-level emulator of the 6085 and GVWin, not the Dandelion's hardware: a second opinion on PrincOps semantics for the Mesa debug level. Read only after that level's design, credited as Darkstar is. |
 | Dodo (`github.com/devhawala/dodo`, Java) | BSD-3-Clause | XNS services (boot, file, print, mail, clearinghouse, time), run as servers for the Ethernet phase. Darkstar connects to its NetHub directly. |
 | Guam (`github.com/yokwe/mesa-emulator`) | No license found | Treated as copyleft: never read; may be run. |
@@ -131,8 +131,8 @@ Checked 2026-12-18. Nothing used may need a change to Retrocore's MIT license.
    8085 core (done) and the IMD and DMK codecs (done).
 2. **One machine first, in its own project.** `Retrocore.Machines.Dandelion`, named for the processor the 8010 and
    1108 share, with the machine id `xerox-8010`: the 8010 with 768K words (the most the memory boards hold [DHM 1],
-   and Darkstar's default), the level 3.1 EPROMs, an SA1000-interface rigid disk, the SA850 floppy drive and
-   the Ethernet. The 1108 (`xerox-1108`) is a variant once the 8010 runs (phase 7).
+   and Darkstar's default, by its README), the level 3.1 EPROMs, an SA1000-interface rigid disk, the SA850 floppy
+   drive and the Ethernet. The 1108 (`xerox-1108`) is a variant once the 8010 runs (phase 7).
 3. **A new processor project for the CP.** `Retrocore.Cpu.Dandelion`: the microinstruction format as data, the 2901
    slices (from AMD's data book, one 16-bit ALU of four slices with its carry and shift ends), the X and Y buses, the
    rotator, the U, RH, link and instruction buffer registers, stackP, pc16 and Mint, the branch and dispatch
@@ -230,12 +230,13 @@ sources and hashes:
 - **`star-roms`:** the Domino IOP PROM zip, extracted, with its MD5 list.
 - **`star-media`:** the rigid disk images and the floppy sets above.
 
-Then the questions: the rigid disk image's layout; which Xerox microcode source versions match the `*.db` files on
-the Star 5.2 floppies; the IOP's chips and I/O addresses from its schematic (DMA, floppy controller, timer, UARTs,
-keyboard and mouse ports); what the 8090 PROMs are; whether Darkstar, run unmodified as a program (on .NET Framework
-under Mono), can be driven and logged from outside (a runner that loads its classes waits for phase 1, as the
-Alto's did, since writing one means reading its code); and which questions the documents leave open
-(the Ethernet controller's and the IOP's missing chapters), to put to Jeremy before any code is read for them.
+Then the questions: the rigid disk image's layout; which Xerox microcode source versions match the `*.db` files on the
+Star 5.2 floppies (by their dates and names; assembling them waits for phase 2's assembler); the IOP's chips and I/O
+addresses from its schematic (DMA, floppy controller, timer, UARTs, keyboard and mouse ports); what the 8090 PROMs are;
+whether Darkstar, run unmodified as a program (on .NET Framework under Mono), can be driven and logged from outside (a
+runner that loads its classes waits for phase 1, as the Alto's did, since writing one means reading its code); and which
+questions the documents leave open (the Ethernet controller's and the IOP's missing chapters), to put to Jeremy before
+any code is read for them.
 
 ### 1. The CP engine
 

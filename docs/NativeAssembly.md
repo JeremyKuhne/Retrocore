@@ -532,8 +532,9 @@ saved status forgets its flags, a call return supplies no mode, and an opaque tr
 mode hints in effect. Indirect jumps remain opaque for mode inference, even when discovery follows an image pointer.
 A 16-bit `LDA` immediate followed by `TCD` establishes D. A native `PHK` followed by `PLB` or a completed
 block move with a destination outside PBR establishes DBR. Analysis uses those facts for unindexed memory
-and pointer references only where every modeled incoming path agrees and no code reservation has an
-unmodeled exit. A pointer reference names its cell, not a dereferenced target.
+and pointer references only where every modeled incoming path agrees. A truncated instruction at a code
+reservation, an unmodeled reservation exit, or a block move that can overwrite its own instruction
+withholds the inferred address facts. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
 default behavior and it does not generally track register values or infer call/return summaries.
 

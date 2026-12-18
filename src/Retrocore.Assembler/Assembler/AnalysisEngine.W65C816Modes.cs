@@ -45,6 +45,7 @@ internal sealed partial class AnalysisEngine
         int[]? linearPinBytes = null;
         SortedSet<int>? continuations = null;
         Dictionary<int, (ulong Modes, W65C816AddressFacts Addresses)>? reservationExits = null;
+        bool opaqueAddressExit = false;
         foreach (AnalysisRegion region in _project.Regions)
         {
             if (region.Kind != AnalysisRegionKind.Code) { continue; }
@@ -102,14 +103,18 @@ internal sealed partial class AnalysisEngine
                 IsaDecodeState state = new((mode & ModeE) != 0, (mode & ModeM) != 0, (mode & ModeX) != 0);
                 int pinRemaining = linearPinBytes?[start] ?? 0;
                 int maximum = pinRemaining != 0 ? pinRemaining : circular ? _length : _length - start;
-                if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _)
-                    || !CanFollowInstruction(start, instruction.Size))
+                if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _))
                 {
+                    // A reservation that ends inside an instruction is not proof that execution ends there.
+                    opaqueAddressExit |= pinRemaining != 0;
                     continue;
                 }
 
+                if (!CanFollowInstruction(start, instruction.Size)) { continue; }
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
+                // A move into PBR can replace the instruction it refetches, changing any register or successor.
+                opaqueAddressExit |= opcode is 0x44 or 0x54 && instruction.GetByte(1) == (byte)(instruction.Address >> 16);
                 bool fallsThrough = FallsThrough(flow);
                 bool? carryTaken = opcode switch
                 {
@@ -192,7 +197,7 @@ internal sealed partial class AnalysisEngine
         }
 
         // An unmodeled exit may rejoin known code after passing through a gap.
-        if (reservationExits is null or { Count: 0 }) { _inferredAddresses = addresses; }
+        if (!opaqueAddressExit && reservationExits is null or { Count: 0 }) { _inferredAddresses = addresses; }
         return reached;
 
         void Add(uint address, ulong modes, W65C816AddressFacts facts = default)

@@ -542,12 +542,13 @@ public sealed partial class W65C816AnalysisTests
     ///  A completed block move selects its destination bank, but conflicting joins must not guess one.
     /// </summary>
     /// <param name="agree">Whether both paths select the same destination bank.</param>
-    /// <param name="pin">Whether one path ends at the edge of a code reservation.</param>
+    /// <param name="pinLength">The length of a code reservation on one path, or zero without one.</param>
     [TestMethod]
-    [DataRow(true, false)]
-    [DataRow(false, false)]
-    [DataRow(false, true)]
-    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree, bool pin)
+    [DataRow(true, 0)]
+    [DataRow(false, 0)]
+    [DataRow(false, 3)]
+    [DataRow(false, 2)]
+    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree, int pinLength)
     {
         AnalysisProject project = new(
             [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x03, 0x44, agree ? (byte)0x34 : (byte)0x35, 0x56, 0xAD, 0x34, 0x12, 0xDB],
@@ -556,7 +557,7 @@ public sealed partial class W65C816AnalysisTests
             InferDecodeModes = true
         };
 
-        if (pin) { project.Regions.Add(new(0x128007, 3, AnalysisRegionKind.Code)); }
+        if (pinLength != 0) { project.Regions.Add(new(0x128007, pinLength, AnalysisRegionKind.Code)); }
         DisassemblyResult result = Disassembler.Analyze(project);
 
         IEnumerable<uint> loads = result.References
@@ -569,12 +570,14 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
-    ///  A block move into PBR can rewrite the destination bank its next iteration refetches.
+    ///  A block move into PBR can replace its next opcode, so not even other address registers are known afterward.
     /// </summary>
     [TestMethod]
     public void ModeFlowDoesNotAssumeTheBankOfASelfOverwritingMove()
     {
-        AnalysisProject project = new([0x54, 0x12, 0x12, 0xAD, 0x34, 0x12, 0xDB, 0xEA], 0x128000, W65C816Isa.Set)
+        AnalysisProject project = new(
+            [0xA9, 0x01, 0x00, 0x5B, 0x54, 0x12, 0x34, 0xA5, 0x30, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
         {
             InferDecodeModes = true
         };
@@ -583,7 +586,7 @@ public sealed partial class W65C816AnalysisTests
         DisassemblyResult result = Disassembler.Analyze(project);
 
         result.References.Should().NotContain(reference =>
-            reference.Source == 0x128003 && reference.Kind == DisassemblyReferenceKind.Read);
+            (reference.Source == 0x128007 || reference.Source == 0x128009) && reference.Kind == DisassemblyReferenceKind.Read);
 
         Reassemble(result);
     }

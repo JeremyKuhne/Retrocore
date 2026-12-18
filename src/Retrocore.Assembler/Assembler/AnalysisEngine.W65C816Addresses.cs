@@ -24,8 +24,7 @@ internal sealed partial class AnalysisEngine
 
         byte? dataBank = opcode switch
         {
-            // A move into PBR can overwrite the bank operand it refetches on the next iteration.
-            0x44 or 0x54 => instruction.GetByte(1) != (byte)(instruction.Address >> 16) ? instruction.GetByte(1) : null,
+            0x44 or 0x54 => instruction.GetByte(1),
             0xAB => native && before.PushedProgramBank ? (byte)(instruction.Address >> 16) : null,
             _ => before.DataBank
         };

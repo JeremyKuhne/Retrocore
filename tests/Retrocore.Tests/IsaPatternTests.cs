@@ -408,7 +408,25 @@ public class IsaPatternTests
     }
 
     /// <summary>
-    ///  A set's patterns are all one length.
+    ///  The disassembler reads a byte pattern's fields from its one opcode byte, not from the operand after it.
+    /// </summary>
+    [TestMethod]
+    public void BytePatternsDisassembleFromTheirOneByte()
+    {
+        InstructionSet set = ParseBytes();
+        bool decoded = Assembler.Disassembler.TryDecode([0xA7, 0xFF], 0x100, set, out Assembler.DisassembledInstruction trap);
+        decoded.Should().BeTrue();
+        trap.Size.Should().Be(1);
+        trap.ToString().Should().Be("TRAP #7");
+
+        decoded = Assembler.Disassembler.TryDecode([0x02, 0xBE, 0xEF], 0x100, set, out Assembler.DisassembledInstruction stop);
+        decoded.Should().BeTrue();
+        stop.ToString().Should().Be("STOP #$BEEF");
+    }
+
+    /// <summary>
+    ///  A set's patterns are all one length, and an 8-bit pattern never stands for a 16-bit one, even in a set
+    ///  derived from another.
     /// </summary>
     [TestMethod]
     public void PatternsOfTwoLengthsAreAnError()
@@ -418,6 +436,13 @@ public class IsaPatternTests
             extensions: _ => PatternTestCodec.Instance);
 
         parse.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+
+        // aaaaaaaa_0000_0001 and 0000_0001 fix the same bits, but the derived set's line adds a pattern.
+        Action derived = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n[Small : Cpu]\n0000_0001 RTN Implied\n",
+            extensions: _ => PatternTestCodec.Instance);
+
+        derived.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
     }
 
     private static InstructionSet ParseBytes() => IsaParser.Parse($"""

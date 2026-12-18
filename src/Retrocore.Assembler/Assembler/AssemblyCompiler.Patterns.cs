@@ -10,7 +10,6 @@ namespace Retrocore.Assembler;
 // into the opcode word's bits and into extension words the set's codec parses and encodes.
 internal static partial class AssemblyCompiler
 {
-
     /// <summary>
     ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
     /// </summary>
@@ -245,6 +244,7 @@ internal static partial class AssemblyCompiler
         IsaEncoding opcode = codes.Encodings[encoding];
         OperandForm form = codes.Forms[opcode.Form];
         bool big = codes.Endianness == Endianness.Big;
+        // The encoding's opcode bytes, of which the set reads its one or two.
         Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1)];
         codes.TryReadOpcodeWord(opcodeBytes, out uint word);
 

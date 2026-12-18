@@ -126,7 +126,8 @@ public static partial class IsaParser
             }
         }
 
-        ulong key = (1UL << 63) | ((ulong)mask << PatternBits) | value;
+        // An 8-bit pattern's key is marked apart, so it never stands for a 16-bit one with the same fixed bits.
+        ulong key = (1UL << 63) | (width == 8 ? 1UL << 62 : 0) | ((ulong)mask << PatternBits) | value;
         if (!listed.Add((section, key))) { throw Error(number, "The section lists this pattern twice."); }
         bindings.Sort((left, right) => left.Field.CompareTo(right.Field));
         // The set puts the word into bytes once the description's byte order is known.

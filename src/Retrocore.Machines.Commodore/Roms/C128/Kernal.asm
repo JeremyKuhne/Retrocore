@@ -16,21 +16,23 @@
 ;;   SAVE, the clock, the errors and the messages.
 ;; - $F731: the small calls (SETNAM to LKUPLA), the bank routines and CONFIG, and from $F800 the RAM code INSTALL
 ;;   copies to $02A2 and $03F0 (assembled for those addresses with .logicalorg).
-;; - $F867: PHOENIX and disk booting. $FA17: PRIMM and the NMI and IRQ routines. $FA80: the keyboard decode tables.
+;; - $F867: PHOENIX and disk booting. $FA17: PRIMM and the NMI and IRQ handlers (NNMI, NIRQ). $FA80: the keyboard
+;;   decode tables.
 ;; - $FC40 (-05 only): patches. $FF05: the interrupt entries, copied to every RAM bank. $FF47: the jump table (the
 ;;   128's calls, then from $FF81 the 64's), the soft reset vector at $FFF8 and the processor's vectors.
 ;;
 ;; REVISION picks the chip: 3 (318020-03) or 5 (318020-05). -05 fixes BASIN from the screen, slow loads for BOOT, the
-;; VDC's PAL set-up and RS-232's start-up and x-line open, routes DMA_CALL's jump table entry to a patch in the editor
-;; ROM, shifts CAPS LOCK's Q, and sets the version byte at $FF80 to 1; its patches are at $FC40.
+;; VDC's PAL set-up and RS-232's start-up, rewrites the x-line RS-232 open's DSR test (with the same results), routes
+;; DMA_CALL's jump table entry to a patch in the editor ROM, shifts CAPS LOCK's Q, and sets the version byte at $FF80
+;; to 1; its patches are at $FC40.
 ;;
-;; Names follow Commodore's kernal listing (K128), the decode tables' its editor listing (E128); the names Mapping the
-;; Commodore 128 (M128) gives that differ are kept with Also:, except where they would clash: M128 calls START RESET,
-;; and the routines the kernal's vectors reach (NOPEN, NBASIN, NIRQ, NNMI...) by their vectors' names (OPEN, BASIN,
-;; IRQ, NMI). The jump table's entries the listing leaves unnamed take M128's J names (JSPIN_SPOUT, JSETBNK...), or J
-;; and the listing's routine name where M128 has none; the entries the listing names (GET_CFG, OPEN to CLALL, CLOCK)
-;; keep its names, with M128's in Also:. The listing's numbered local
-;; labels are our own names, after what the code does.
+;; Names follow Commodore's kernal listing (K128), the decode tables' Commodore's editor listing (E128); the names
+;; Mapping the Commodore 128 (M128) gives that differ are kept with Also:, except where they would clash: M128 calls
+;; START RESET, and the routines the kernal's vectors reach (NOPEN, NBASIN, NIRQ, NNMI...) by their vectors' names
+;; (OPEN, BASIN, IRQ, NMI). The jump table's entries the listing leaves unnamed take M128's J names (JSPIN_SPOUT,
+;; JSETBNK...), or J and the listing's routine name where M128 has none; the entries the listing names (GET_CFG, OPEN
+;; to CLALL, CLOCK) keep its names, with M128's in Also:. The listing's numbered local labels are our own names, after
+;; what the code does.
 ;;
 ;; Maintained by hand. C128RomSourceTests check that each revision assembles byte-identically to its chip.
 
@@ -1592,8 +1594,8 @@ RSR060:
     LDA RIDATA
     BNE FRAMEE
     BEQ BREAKE
-;; Makes RS-232 the output channel: with x-line handshaking, waits for the receiver to finish, then raises RTS and
-;; waits for CTS; a missing DSR is an error.
+;; Makes RS-232 the output channel: with x-line handshaking and RTS low, waits for the receiver to finish and for CTS
+;; to drop, raises RTS and waits for CTS or a lost DSR; a missing DSR is an error.
 ;; Out: carry = clear
 CKO232:
     STA DFLTO
@@ -1657,8 +1659,10 @@ BSO100:
     STA D2CRA
 BSO100_DONE:
     RTS
-;; Makes RS-232 the input channel: in x-line half duplex, waits for the transmitter to finish, lowers RTS and tests
-;; DTR (port B bit 2, an output OPEN raised, so it doesn't wait); then enables the receiver unless it is running.
+;; Makes RS-232 the input channel. In x-line half duplex: a missing DSR is an error; with RTS (port B bit 1) already
+;; low it is done; otherwise it waits for the transmitter to finish, lowers RTS, waits for port B bit 2 (DTR, an
+;; output OPEN raised, so it doesn't wait) and enables the receiver. Otherwise it enables the receiver unless it is
+;; running.
 ;; Out: carry = clear
 CKI232:
     STA DFLTN
@@ -4050,7 +4054,7 @@ NSTOP:
 NSTOP_DONE:
     RTS
 ;; Kernal error 1, too many files. The errors from ERROR1 to ERROR16 restore the default channels, show I/O ERROR #
-;; and the number's digit (ORed with $30) when messages are on, and return it with carry set.
+;; and the number ORed with $30 (its digit, but 0 for 16) when messages are on, and return it with carry set.
 ERROR1:
     LDA #$01
     .byte $2C

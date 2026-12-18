@@ -26,7 +26,7 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   sees and bit 1 (HIRAM) the one the VIC-IIe sees; bit 2 (CHAREN), low, shows the VIC-IIe the character ROM; bits
 ///   3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is up; bit 7
 ///   has no line and reads 0. As inputs, bit 4 reads low while a Datasette key is down (<em>Mapping</em>'s
-///   <c>$01</c>), bit 6 while CAPS LOCK is down, and the others read high. A write to <c>$00</c> or <c>$01</c> also
+///   <c>$01</c>), bit 6 while CAPS LOCK is down, and lines 0-3 and 5 read high. A write to <c>$00</c> or <c>$01</c> also
 ///   writes the RAM there, as on the 64.
 ///  </para>
 ///  <para>

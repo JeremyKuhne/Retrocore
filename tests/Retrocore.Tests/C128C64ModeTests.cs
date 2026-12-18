@@ -239,7 +239,7 @@ public class C128C64ModeTests
     }
 
     /// <summary>
-    ///  A freezer's button pulls NMI; a read of the NMI vector at <c>$FFFA</c>, as the processor's fetch, maps the
+    ///  A freezer's button pulls NMI; a read of the NMI vector at <c>$FFFA</c>, as the processor's fetch does, maps the
     ///  cartridge in Ultimax, so <c>$E000-$FFFF</c> is its ROM, as on the 64 (<see cref="C64CartridgeTests"/>).
     /// </summary>
     [TestMethod]
@@ -266,7 +266,7 @@ public class C128C64ModeTests
         byte kernal = C128MachineTests.SixtyFourRoms().C64[0x3FFA];
         Assert.AreEqual(kernal, bus.Peek(0xFFFA), "The memory stays until the processor takes the NMI.");
         bus.Read(0xFFFA);
-        Assert.AreEqual(10, bus.Read(0xE000), "Its vector fetch maps the cartridge in Ultimax.");
+        Assert.AreEqual(10, bus.Read(0xE000), "The read of the vector maps the cartridge in Ultimax.");
     }
 
     private static void AssertSixtyFourReady(C128Machine machine)

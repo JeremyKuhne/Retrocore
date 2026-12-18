@@ -1,10 +1,10 @@
 # Backlog: choosing and starting a machine, next round
 
-Status: **ideas, not agreed.** The first round is done: an entry per machine in the Run and Debug dropdown, and
-**Retrocore: Start Machine…**, **Start Last Machine** and **Save Last Machine as Launch Configuration**, all built
-on one machine catalog ([machines.ts](../../extension/src/machines.ts)). The extension README's
-[Starting a machine](../../extension/README.md#starting-a-machine) describes them. These are the candidates for
-the next round:
+Status: **the agreed parts are done** (below); the other candidates are **ideas, not agreed.** The first round is done:
+an entry per machine in the Run and Debug dropdown, and **Retrocore: Start Machine…**, **Start Last Machine** and **Save
+Last Machine as Launch Configuration**, all built on one machine catalog
+([machines.ts](../../extension/src/machines.ts)). The extension README's [Starting a
+machine](../../extension/README.md#starting-a-machine) describes them. These are the candidates for the next round:
 
 - **Better starter configurations and snippets**, generated from the catalog: one per machine, without this
   repository's paths, so a new launch.json is useful. Today's `initialConfigurations` point at
@@ -35,8 +35,10 @@ so a folder holding some of a machine's sets and not others serves the ones it h
   `RETROCORE_ALTAIR_ROMS` and the cache's `altair-disk`; the Apple III and the Apple-1; the TRS-80 Model I, III, 4 and
   II families, on `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract`; the Model 100 and Tandy 102, on
   `RETROCORE_TRS80M100_ROMS` and the cache's `trs80m100-roms` (it took `roms` only as `dumps` until its ROM's source
-  built it, 2026-12-13); and the BBC Micro
-  and the Atari 400 and 800.
+  built it, 2026-12-13); the BBC Micro
+  and the Atari 400 and 800; the Lisa, whose every chip the SDK builds (2026-12-16); and the ColecoVision,
+  whose NTSC OS7 the SDK builds (PAL takes its dump). The Adam uses the rule for its dumps only, and refuses
+  `roms: sdk`: the SDK does not build its set yet.
 
 Each machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind; each
 machine keeps its own variable and folder.
@@ -80,10 +82,11 @@ changed while it ran, instead of going empty.
 the debug host and runs whenever the extension is active, answers two new requests:
 
 - `retrocore/machine/describe`: a launch configuration and its saved machine (the `machineState` the debug host
-  restores) in; the hardware rows and devices out, in `retro/devices`'s shape. It builds the machine as a launch
-  does, restores the saved machine and does not run it, so the rows are exactly a running session's. No ROM
-  dumps are needed: without them every machine's ROMs are assembled from the SDK's sources. If building the
-  machine for each change proves slow, the fallback is a description of the hardware that does not build it.
+  restores) in; the hardware rows and devices out, in `retro/devices`'s shape. It builds the machine as a launch does,
+  restores the saved machine and does not run it, so the rows are exactly a running session's. No ROM dumps are needed:
+  without them every machine's ROMs are assembled from the SDK's sources (the Adam and the PAL ColecoVision, added
+  since, still need theirs). If building the machine for each change proves slow, the fallback is a description of the
+  hardware that does not build it.
 - `retrocore/machine/change`: the same in, plus a `retro/hardware` or `retro/device` action; the new saved
   machine and rows out.
 

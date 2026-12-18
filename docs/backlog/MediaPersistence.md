@@ -7,8 +7,12 @@ without losing what the machine wrote.
 ([phases](#phases)); phase 2, every drive saving, is built: the Apple II's block drives and the TRS-80's and Color
 Computer's floppies save. Phase 3, the UI, is built: the Drives view's rows, Save in each state, Revert and Discard with
 Undo, the eject prompt, and the disks the machine ejects. Phase 4, the recovery journal, and phase 5, the history, are
-built. The [decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind. Where machines and
-their unsaved disks are kept is [machine files, data folders and libraries](MachineFiles.md).
+built. Phase 6, with machine files, is built (2026-12-15), and phase 7 in part: blank tapes to record on, and the Lisa's
+blank floppies and ProFiles (2026-12-16, #714), but not yet the ProDOS 800K disk its "done when" names. The
+[decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind, and [simplified on
+2026-12-16](#simplified-2026-12-16); of that simplification only the settings (item 5) are built, and item 4 held
+already. Where machines and their unsaved disks are kept is [machine files, data folders and
+libraries](MachineFiles.md).
 
 Today one drive saves: the Disk II's `save` ([Devices.md](../Devices.md#the-debug-protocol)), on the Apple II and
 the Apple III. Every other disk keeps its changes in memory until the session ends, and then they are gone, and so
@@ -786,6 +790,27 @@ After the reviews:
   settings, and VS Code has none of its own.
 - **Saves come first**, then the journal, then the history, then machine files; write-through is separate.
 - **A recording is a changed tape**, saved like a disk and kept in the journal.
+
+### Simplified 2026-12-16
+
+A review of where Retrocore is more guarded than a single-user app needs found most of the excess in this plan's
+code. The user decided, on 2026-12-16:
+
+1. **A smaller guarantee.** A crash loses at most one checkpoint interval, a save never corrupts an image, and an image
+   changed outside Retrocore is noticed. The promise of no loss under any interleaving of processes and PCs goes, and
+   with it the multi-PC and multi-process tests and the crash-at-every-step tests this plan's [Tests](#tests) table
+   asks for.
+2. **No `Unsaved\` mirror.** Unsaved media lives only in the recovery journal in local data, reversing the
+   2026-11-14 decision above and [machine files'](MachineFiles.md#the-unsaved-mirror) mirror, built 2026-12-15.
+3. **The history keeps its chunk store**, without its symlink, clock-skew and damage-repair guards; whether to replace
+   the store is looked at again after that.
+4. **One writer per machine's journal**, by `journal.lock`; the language server stays a writer.
+5. **`settings.json` alone owns the history's settings** (built 2026-12-16, #723).
+
+Built so far: 5; 4 held already (`RecoveryJournal`'s `journal.lock`). Also built: an absolute local-data folder when
+.NET gives an empty special folder (#726). Still to do, in order: the guidance (the `retrocore-media-lifecycle` skill,
+the Tests table, AGENTS.md), removing the mirror, removing the history's guards, then the versioned confirmations and
+the `supportsRetrocoreMedia` flag.
 
 ## Tests
 

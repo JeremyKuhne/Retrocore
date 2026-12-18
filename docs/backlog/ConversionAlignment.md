@@ -1,7 +1,11 @@
 # Aligning the two conversion branches
 
-Status: in progress. The owner accepted decisions D1 to D8 as recommended on 2026-11-23, except D5, decided the
-other way; the plan was revised after four independent reviews.
+Status: in progress. The owner accepted decisions D1 to D8 as recommended on 2026-11-23, except D5, decided the other
+way; the plan was revised after four independent reviews. Checked against main on 2026-12-17: phases A and B have landed
+(the BASIC modules are on main, every file under the strict style but the kept originals (`m6502.asm`, the `.mac`
+overlays) and `MsBasic.Switches.asm`, with the dependents updated: [Basic.md](../conversions/Basic.md)'s B7), as have C1
+and D-1, D-3 and D-4. Left: C2 and D-2 (the shared-ancestor rules are in ConvertingSources.md, not yet
+AssemblyStyle.md). The branch names and "now" in the status lines below are as they stood before the merge.
 
 A plan for bringing two bodies of source work to one approach, so that every converted source reads, builds and
 checks the same way:
@@ -142,7 +146,7 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
 
 ## Phase B: bring the BASIC modules to the method
 
-- [ ] **B1. Rebase onto main.** It can start now.
+- [x] **B1. Rebase onto main.** It can start now.
   - Conflicts in a test merge: `.claude/skills/retrocore-native-assembly/SKILL.md`, `extension/README.md`,
     `src/Retrocore.Debug/Language/SourceIncludes.cs`, `tests/Retrocore.Tests/Retrocore.Tests.csproj`.
   - Check these by hand, though they merge silently:
@@ -157,7 +161,7 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
     (D7 replaces it later). Taking main's side silently drops the search.
   - Exit: every ROM byte-identical; the full suite passes.
   - *Status:* pushed on `claude/basic-modules`; being integrated with B2 and B4 as `claude/basic-rename-ready`.
-- [ ] **B2. Meet main's lint, still unconverted.**
+- [x] **B2. Meet main's lint, still unconverted.**
   - Apply D3's form to the 17 prose `Also:` blocks: each vendor's names move to the vendor's own file as aliases
     with `Also:`, citing a key once B5 has the document in hand and checked.
   - Make the D2 (a) tool change, with its own tests and doc change.
@@ -166,9 +170,9 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
   - Exit: byte-identical; `EveryRepositorySourceIsCleanInTheEditor` passes; no `also` errors.
   - *Status:* pushed on `claude/basic-standard-also`, with D2 (a)'s tool change on `claude/also-in-macros`; being
     integrated as `claude/basic-rename-ready`.
-- [ ] **B3. Merge the BASIC modules to main**, unconverted, as their own PR. The conversion then goes module by
+- [x] **B3. Merge the BASIC modules to main**, unconverted, as their own PR. The conversion then goes module by
   module on main, as phase A did, rather than on one long branch of 32,000 lines.
-- [ ] **B4. Make the tests rename-proof.** This is a gate before any rename.
+- [x] **B4. Make the tests rename-proof.** This is a gate before any rename.
   - The BASIC tests add over 900 `Symbols[...]` lookups, most by Microsoft's names, and the module comparisons match
     the MACRO-10 build's labels to the native build's by name (`AssembleShared`, `CompareRegion`).
   - Add a shared helper that looks a name up as its definition or as a historical name
@@ -176,7 +180,7 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
   - Move every test to it.
   - Exit: renaming one label without changing the tests leaves the suite green.
   - *Status:* pushed on `claude/basic-rename-proof-tests`; being integrated as `claude/basic-rename-ready`.
-- [ ] **B5. Inventory, rename table and decisions** (ConvertingSources steps 1 to 3). It depends on nothing above,
+- [x] **B5. Inventory, rename table and decisions** (ConvertingSources steps 1 to 3). It depends on nothing above,
   so it can start now.
   - Every name per module and per build (the three AppleSoft and five PET builds), and the documents that give
     each.
@@ -185,13 +189,13 @@ Exit for each PR: `EveryRepositorySourceIsCleanInTheEditor`, `SdkDocumentationIs
     and FOR frame.
   - The owner settles them, and they are logged in `docs/conversions/Basic.md`.
   - *Status:* pushed on `claude/basic-rename-table`, with X1 to X16 settled by the owner.
-- [ ] **B6. Convert, one PR per module or family** (step 4): `.proc`s, scopes, structs, named constants,
+- [x] **B6. Convert, one PR per module or family** (step 4): `.proc`s, scopes, structs, named constants,
   `; retrocore: style=strict`, `Keeps:` worked out from the code. Shared modules first, then each vendor's. The
   alias files become `Also:`. The names [Basic.md](../conversions/Basic.md) still lists as open (SIZE and OLDOV,
   GRBTOP and GRBPNT, COUNT, INTEGR and CURTOL, LOWTR, LINWID and NCMWID) are decided here, as each module that uses
   them is converted.
-  - *Status:* X8 step 2, the workspace, converted.
-- [ ] **B7. Update the dependents:**
+  - *Status:* converted, X8 steps 2 to 7 ([Basic.md](../conversions/Basic.md)).
+- [x] **B7. Update the dependents:**
   - DOS: `docs/conversions/Dos.md` (which lands with A2's DOS PR) says "BASIC names wait for the BASICs' conversion";
     decision P2 is the BASIC vector.
   - the disassembler's names;
@@ -230,13 +234,13 @@ table, and routine tests for the routines listed.
 
 Each item lands with the PR it documents.
 
-- [ ] **D-1.** `DocComments.md`: the prose `Also:` paragraph removed (in B1). Sections 1.1 and 2.4 rewritten for
+- [x] **D-1.** `DocComments.md`: the prose `Also:` paragraph removed (in B1). Sections 1.1 and 2.4 rewritten for
   macro bodies (in B2, for D2 (a)). Old names per build (D3).
 - [ ] **D-2.** `AssemblyStyle.md`: the shared-ancestor rules (D1, D5).
-- [ ] **D-3.** The native-assembly skill: both branches' edits. Keep the BASIC branch's list of sources, its PET
+- [x] **D-3.** The native-assembly skill: both branches' edits. Keep the BASIC branch's list of sources, its PET
   digest filter and its Learnings: PET BASIC 1 and 2 spill into their editor ROMs, and BASIC 1 has a patch at
   `$E7F3`. Keep the style branch's pointers to ConvertingSources and the logs.
-- [ ] **D-4.** `docs/conversions/Basic.md` and its row in the conversions README.
+- [x] **D-4.** `docs/conversions/Basic.md` and its row in the conversions README.
 
 ## Order and ownership
 

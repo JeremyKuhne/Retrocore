@@ -1,7 +1,7 @@
 # Backlog: the Commodore PET 2001
 
 Status: **agreed 2026-11-16.** Phases 0-5 are built; phases 4 and 5 await review. Phase 6 is built and awaits review.
-Phase 7, the drives' ROM sources, is in progress: the 4040's is built.
+Phase 7, the drives' ROM sources, is built: the 4040's and the 2040's.
 
 For the planned Normal/Fast/Skip settings and the PET cassette's first Skip path, see [tape and disk speed](MediaSpeed.md).
 
@@ -561,7 +561,8 @@ The 8032's 80-column video and its 6545 CRTC would be phase 7, if you want it.
 
 ### 7. The drives' ROM sources
 
-**Built 2026-12-06.** The 4040's sources are merged (#507); the 2040's are built and await review.
+**Built 2026-12-06.** The 4040's sources are merged (#507), and the 2040's are on main too
+(`Ieee488/Dos2040.asm`, `Dos2040SourceTests`).
 
 Every drive's DOS becomes an SDK source (the Commodore plan's answered question 4), as the 1541's did in its phase V5:
 written from the dumps in the maintained style, byte-identical to each chip, and run by the debugger when the dumps

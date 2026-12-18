@@ -379,8 +379,14 @@ internal sealed class RetrocoreProject
 
         if (machine.Cpu is null)
         {
+            string reason = machine.Machine switch
+            {
+                "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
+                _ => "its only RAM is the scratchpad its ROM uses, until the memory expansion and cartridges"
+            };
+
             throw new ProjectException(
-                $"{file}: {where}: a project can't target {machine.Id}: its programs are its emulator's instructions and microcode, which a project doesn't build; launch it from a launch configuration, Start Machine or the Desktop.");
+                $"{file}: {where}: a project can't target {machine.Id}: {reason}; launch it from a launch configuration, Start Machine or the Desktop.");
         }
 
         string environment = json["environment"] is { } environmentNode

@@ -30,7 +30,9 @@ namespace Retrocore.Hosting.Project;
 /// </param>
 /// <param name="Cpu">
 ///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
-///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble.
+///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble,
+///  and the TI-99/4A, whose only RAM is the scratchpad its console ROM uses until the memory expansion and cartridges
+///  come.
 /// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
@@ -116,7 +118,8 @@ internal sealed record CatalogMachine(
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
         Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0)),
-        // The TI-99/4A's load address is its debug target's default, the scratchpad; no project targets it yet.
+        // The TI-99/4A's load address is its debug target's default, the scratchpad, and its RAM, 256 bytes, rounds to
+        // 0 KB; its screen is the TMS9918A's 32x24 names, as the ColecoVision's. No project targets it yet.
         Of("ti99-4a", "ti99-4a", "ti99", cpu: null, 0x8300, ram: 0, screen: (32, 24))
     ];
 

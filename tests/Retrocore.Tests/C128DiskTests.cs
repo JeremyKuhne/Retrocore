@@ -9,7 +9,7 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A 1541 on the 128's serial bus (<see cref="C128Machine.AddDisk"/>), which each mode's kernal drives as a slow
+///  A 1541 on the 128's serial bus (<see cref="C128Machine.AddDisk(Cbm1541Roms, int)"/>), which each mode's kernal drives as a slow
 ///  serial drive, as the 64's does (the guide's chapter 16).
 /// </summary>
 /// <remarks>
@@ -91,7 +91,12 @@ public class C128DiskTests
         Assert.IsTrue(pc >= vector && pc <= vector + 4, $"The drive is at 0x{pc:X4}, its vector 0x{vector:X4}.");
     }
 
-    private static void FormatSaveAndLoad(C128Machine machine, Cbm1541 drive)
+    /// <summary>
+    ///  Formats a blank disk in the drive, then saves a program, loads it back and runs it.
+    /// </summary>
+    /// <param name="machine">The machine, at READY.</param>
+    /// <param name="drive">The drive, device 8.</param>
+    internal static void FormatSaveAndLoad(C128Machine machine, ISerialDrive drive)
     {
         CommodoreDisk disk = CommodoreDisk.Blank();
         drive.Drive.Insert(disk, "blank", "G64", changed: true);
@@ -107,8 +112,13 @@ public class C128DiskTests
         StringAssert.Contains(C128TapeTests.Screen(machine), "DISK 42");
     }
 
-    // Sends a DOS command on channel 15 from a program that clears the screen and prints the drive's answer.
-    private static string Command(C128Machine machine, string command)
+    /// <summary>
+    ///  Sends a DOS command on channel 15 from a program that clears the screen and prints the drive's answer.
+    /// </summary>
+    /// <param name="machine">The machine, at READY.</param>
+    /// <param name="command">The command.</param>
+    /// <returns>The screen, with <c>RESULT</c>, the number and the message.</returns>
+    internal static string Command(C128Machine machine, string command)
     {
         string open = "OPEN15,8,15,\"" + command + "\"";
         C128TapeTests.Type(machine, "NEW\r5 PRINTCHR$(147)\r");

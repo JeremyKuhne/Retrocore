@@ -85,7 +85,7 @@ chips' data sheets. Each machine's first phase confirms its rows.
 
 | Part | What it is |
 | --- | --- |
-| Processors | 8502 (a 6510 that can run at 2 MHz) and a Z80 at 4 MHz, which runs with wait states at about 2 MHz. One runs at a time; the MMU switches them. |
+| Processors | 8502 (a 6510 that can run at 2 MHz) and a Z80 at 4 MHz, clocked only in half of each cycle, so about 2 MHz. One runs at a time; the MMU switches them. |
 | RAM | 128 KB in two 64 KB banks, with shared "common" RAM at either end and relocatable zero and stack pages. 122,365 BASIC bytes free. |
 | MMU 8722 | The configuration register and its four presets, the mode (C128, C64, Z80), the common RAM, the page pointers, and the 40/80 key and the GAME and EXROM lines. With the 8721 PLA, which MAME has only as a bad dump, so it is built from the reference guide's memory maps and chip-select descriptions (zimmers.net's equations file is unlicensed code, and not read). |
 | VIC-IIe | 8564 (NTSC) or 8566 (PAL): the VIC-II with two more keyboard lines and the 2 MHz bit. At 2 MHz the 40-column screen goes blank. |
@@ -1328,8 +1328,8 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   40/80 key down, and its RAM powers up as 64 bytes of `$00` and 64 of `$FF` in turn (the kernal's check for `CBM` at
   bank 1's `$FFF5`-`$FFF7` reads `$FFF7` before writing it). What it can't settle: MAME runs the Z80 at a flat 4 MHz
   with no wait states, and its 8502's FAST mode doesn't keep the chip's time (a 400-cycle loop reads about 21 counts on
-  CIA 1's timer at 2 MHz, where 200 are expected), so the Z80's wait states and which chips stretch at 2 MHz stay as D1b
-  and D1e inferred them.
+  CIA 1's timer at 2 MHz, where 200 are expected), so the Z80's clock and which chips stretch at 2 MHz stay as D1b
+  and D1e inferred them (for D4, schematic 310378 shows the Z80's WAIT pulled up, so no wait states).
 
 What D1 needs as a whole:
 
@@ -1443,8 +1443,14 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
 
 #### D4. CP/M mode
 
-- The Z80 on the 128's bus, its wait states, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.
+- The Z80 on the 128's bus, its timing, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.
 - **Done when** CP/M 3.0 from `c128_flop` boots on a 1571 and runs its utilities in 40 and 80 columns.
+- D4 (`C128CpmTests`): the Z80's INT is the system IRQ (schematic 310378, sheet 1), and the tests type into CP/M
+  through it; its WAIT is pulled up, so there are no wait states, only the 2 MHz clock of AEC's low halves. Its memory
+  cycles at `$1000-$13FF` reach the colour RAM while the configuration register selects I/O (inferred: the BIOS
+  writes the 40-column attributes there with `LD` under `$3E` and keeps its key tables in bank 0's RAM there under
+  `$3F`). The 8 DEC 85 system disk boots in 40 and 80 columns, `DIR` and `HELP` run, and `SHOW` runs from the
+  utilities disk. CP/M's 80-column screen is ASCII, its 40-column one the lower-case set.
 
 #### D5. ROM sources
 

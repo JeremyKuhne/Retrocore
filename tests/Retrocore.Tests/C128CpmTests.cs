@@ -1,0 +1,151 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.IO.Compression;
+using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media.Commodore;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  CP/M 3.0 from MAME's <c>c128_flop</c> list boots on a 1571 and runs its commands in 40 and 80 columns: the Z80
+///  on the 128's bus, its interrupt, its view of the colour RAM, and the BIOS in the kernal chip.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The disks are the list's <c>cpm</c> set (the 8 DEC 85 system disk and its utilities disk) from the plans
+///   repository's <c>c128-media</c> folder under <see cref="ExternalTestData.Root"/>; without them, or without the
+///   128's and the 1571's dumps, the tests are inconclusive. The kernal's boot finds the system disk's boot sector
+///   and hands the bus to the Z80, which loads <c>CPM+.SYS</c> over the fast serial bus.
+///  </para>
+/// </remarks>
+[TestClass]
+public class C128CpmTests
+{
+    private const ulong Second = 1_022_727;
+
+    /// <summary>
+    ///  CP/M boots in 40 columns, and the CCP's <c>DIR</c> lists the system disk.
+    /// </summary>
+    [TestMethod]
+    public void BootsAndListsTheSystemDisk()
+    {
+        C128Machine machine = CpmMachine(eightyColumns: false, out _);
+
+        Type(machine, "DIR\r");
+        Assert.IsTrue(
+            RunUntilShown(machine, eightyColumns: false, "A: CPM+     SYS : CCP      COM"),
+            Screen(machine, eightyColumns: false));
+    }
+
+    /// <summary>
+    ///  CP/M boots in 80 columns with the 40/80 key down, and <c>HELP.COM</c> runs on the VDC's screen.
+    /// </summary>
+    [TestMethod]
+    public void RunsHelpInEightyColumns()
+    {
+        C128Machine machine = CpmMachine(eightyColumns: true, out _);
+
+        Type(machine, "HELP\r");
+        // The prompt at the start of a line, after the topics (the help text quotes it first).
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "\nHELP>"), Screen(machine, eightyColumns: true));
+        string screen = Screen(machine, eightyColumns: true);
+        Assert.Contains("HELP UTILITY V1.1", screen);
+        Assert.Contains("PIP (COPY)", screen);
+    }
+
+    /// <summary>
+    ///  With the utilities disk swapped in, <c>SHOW.COM</c> loads from it and reports its free space.
+    /// </summary>
+    [TestMethod]
+    public void RunsAUtilityFromTheUtilitiesDisk()
+    {
+        C128Machine machine = CpmMachine(eightyColumns: false, out Cbm1571 drive);
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(Image("cpm.utilities.d64"));
+        drive.Drive.Insert(disk, "cpm.utilities", codec.Format);
+        machine.RunUntil(static _ => false, Second);
+
+        Type(machine, "SHOW\r");
+        Assert.IsTrue(
+            RunUntilShown(machine, eightyColumns: false, "A: RW, Space:        11k"),
+            Screen(machine, eightyColumns: false));
+    }
+
+    // A 128 with a 1571 holding the system disk, run until CP/M's prompt.
+    private static C128Machine CpmMachine(bool eightyColumns, out Cbm1571 drive)
+    {
+        byte[] image = Image("cpm.system.622-580745.d64");
+        C128Machine machine = C128MachineTests.Machine();
+        machine.Mmu.Key4080Down = eightyColumns;
+        drive = machine.AddDisk(Cbm1571Tests.Roms());
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
+        drive.Drive.Insert(disk, "cpm.system", codec.Format);
+
+        string banner = eightyColumns ? "80 column display" : "40 column display";
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns, banner), Screen(machine, eightyColumns));
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns, "A>"), Screen(machine, eightyColumns));
+        Assert.IsTrue(machine.Mmu.Z80Enabled, "the Z80 has the bus");
+
+        return machine;
+    }
+
+    // Types a line and runs until the keyboard queue drains.
+    private static void Type(C128Machine machine, string text)
+    {
+        foreach (char c in text)
+        {
+            Assert.IsTrue(machine.Bus.Keyboard.Main.Type((byte)c), $"No key for {c}.");
+        }
+
+        Assert.IsTrue(machine.RunUntil(static m => !m.Bus.Keyboard.Main.IsTyping, 30_000_000), "Typing never ended.");
+    }
+
+    // Runs, a tenth of a second at a time for up to a minute, until the screen shows the text.
+    private static bool RunUntilShown(C128Machine machine, bool eightyColumns, string text)
+    {
+        for (int tenth = 0; tenth < 600; tenth++)
+        {
+            if (Screen(machine, eightyColumns).Contains(text, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            machine.RunUntil(static _ => false, Second / 10);
+        }
+
+        return false;
+    }
+
+    // The 40-column screen in the lower-case set, or the VDC's in ASCII, as CP/M writes them.
+    private static string Screen(C128Machine machine, bool eightyColumns) => string.Join(
+        "\n",
+        eightyColumns ? machine.Bus.Vdc.ReadTextScreen(ascii: true) : machine.ReadTextScreen(lowerCase: true));
+
+    // A disk image from the list's cpm set.
+    private static byte[] Image(string entry)
+    {
+        string zip = Path.Join(ExternalTestData.Root, "c128-media", "extract", "c128_flop", "c128_flop", "cpm.zip");
+        if (!File.Exists(zip))
+        {
+            Assert.Inconclusive("MAME's c128_flop list is missing; see c128-media's README.");
+        }
+
+        using ZipArchive archive = ZipFile.OpenRead(zip);
+        ZipArchiveEntry? file = archive.GetEntry(entry);
+        if (file is null)
+        {
+            Assert.Inconclusive($"{entry} is missing from cpm.zip.");
+            return [];
+        }
+
+        using MemoryStream stream = new();
+        using (Stream data = file.Open())
+        {
+            data.CopyTo(stream);
+        }
+
+        return stream.ToArray();
+    }
+}

@@ -25,9 +25,11 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  </para>
 ///  <para>
 ///   The clock: a step is one 1 MHz cycle. The Z80 is clocked at 4 MHz only while the VIC-IIe's AEC is low, half of
-///   each cycle (chapter 16, "Control interface" and figure 16-6), so it runs two T-states a step, about 2 MHz, before
-///   the wait states its bus interface adds, which are not modelled: MAME's traces (<c>C128OracleTests</c>) match the
-///   Z80's start-up cycle for cycle, but MAME runs the Z80 at a flat 4 MHz with none, so they can't settle them.
+///   each cycle (chapter 16, "Control interface" and figure 16-6), so it runs two T-states a step, the guide's
+///   "effective speed of 2 MHz". Its WAIT pin is pulled up, so the bus interface adds no wait states; it latches the
+///   Z80's reads with the 1 MHz clock and gates its writes in AEC's high half ("Bus interface"), which changes no
+///   timing the Z80 sees. MAME's traces (<c>C128OracleTests</c>) match the Z80's start-up cycle for cycle, but MAME
+///   runs the Z80 at a flat 4 MHz, so they can't check the clock.
 ///  </para>
 ///  <para>
 ///   The 8502 runs one cycle a step at 1 MHz and two at 2 MHz, when CLKRATE's bit 0 asks for it (the guide's chapter
@@ -42,7 +44,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   Each cycle the VIC-IIe runs first, then the processor that has the bus, then the CIAs and the SID, and the 8502
 ///   sees IRQ and NMI as the devices drove them a cycle before, as <see cref="C64.C64Machine"/> does. The VIC-IIe's
 ///   BA is the 8502's RDY, and holds the Z80 off the bus too (the guide's chapter 16, "Processor switching": the Z80
-///   takes a bus request from the VIC chip's BA). The Z80's interrupt line is left for CP/M's phase.
+///   takes a bus request from the VIC chip's BA). The Z80's INT is the system's IRQ, as schematic 310378, sheet 1,
+///   draws the IRQ line to U10's pin 16 (its NMI and WAIT pins are pulled up).
 ///  </para>
 /// </remarks>
 internal sealed class C128Machine
@@ -258,6 +261,9 @@ internal sealed class C128Machine
             }
 
             Processor.Signals = signals;
+
+            // The Z80's INT is the same IRQ line; its NMI and WAIT are pulled up.
+            Z80.Signals = irq ? Z80.Signals | Z80Signals.InterruptRequest : Z80.Signals & ~Z80Signals.InterruptRequest;
             _irq = irq;
             _nmi = nmi;
             _stall = stall;
@@ -337,10 +343,12 @@ internal sealed class C128Machine
     /// <summary>
     ///  Reads the 40-column screen as text, in the upper-case set: screen codes <c>$00-$1F</c> as <c>@A-Z[£]↑←</c>
     ///  (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves, reversed characters
-    ///  as normal ones, and graphics as spaces.
+    ///  as normal ones, and graphics as spaces; or in the lower-case set, as CP/M uses, <c>$01-$1A</c> as
+    ///  <c>a-z</c> and <c>$41-$5A</c> as <c>A-Z</c>.
     /// </summary>
+    /// <param name="lowerCase">Whether to read the lower-case set.</param>
     /// <returns>The 25 rows of 40 columns from the video matrix.</returns>
-    public string[] ReadTextScreen()
+    public string[] ReadTextScreen(bool lowerCase = false)
     {
         string[] lines = new string[25];
         char[] line = new char[40];
@@ -350,12 +358,7 @@ internal sealed class C128Machine
             for (int column = 0; column < 40; column++)
             {
                 int code = memory.Fetch(Vic.ScreenAddress + (row * 40) + column) & 0x7F;
-                line[column] = code switch
-                {
-                    < 0x20 => (char)(code + 0x40),
-                    < 0x40 => (char)code,
-                    _ => ' '
-                };
+                line[column] = C128Vdc.Character(code, lowerCase);
             }
 
             lines[row] = new string(line);

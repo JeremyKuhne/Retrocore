@@ -31,6 +31,12 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   write operations)"). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there.
 ///  </para>
 ///  <para>
+///   While the configuration register selects I/O (bit 0 low), the Z80's memory cycles at <c>$1000-$13FF</c> reach
+///   the colour RAM, as its I/O cycles there do (inferred from CP/M's BIOS, which writes the 40-column screen's
+///   attributes there with <c>LD</c> under configuration <c>$3E</c> and keeps its keyboard tables in bank 0's RAM
+///   at <c>$1000</c> under <c>$3F</c>, the CP/M map's "Keyboard definition tables").
+///  </para>
+///  <para>
 ///   The I/O space (<c>C128CPM.txt</c> and the CP/M BIOS's equates in the guide's appendix K): the I/O block at
 ///   <c>$D000-$DFFF</c> and the colour RAM at <c>$1000-$13FF</c>, each at the full 16-bit port address an
 ///   <c>IN r,(C)</c> or <c>OUT (C),r</c> puts on the bus. Other ports read the open bus, <c>$FF</c> here.
@@ -47,7 +53,15 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     public C128Z80Bus(C128Bus bus) => _bus = bus;
 
     /// <inheritdoc/>
-    public byte Read(ushort address) => InBios(address) ? _bus.ReadBios(address) : _bus.ReadMemory(address);
+    public byte Read(ushort address)
+    {
+        if (InBios(address))
+        {
+            return _bus.ReadBios(address);
+        }
+
+        return InColourRam(address) ? _bus.ReadIo(0x800 | (address & 0x3FF)) : _bus.ReadMemory(address);
+    }
 
     /// <inheritdoc/>
     public void Write(ushort address, byte value)
@@ -55,6 +69,10 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
         if (InBios(address))
         {
             _bus.Ram[0xD000 | address] = value;
+        }
+        else if (InColourRam(address))
+        {
+            _bus.WriteIo(0x800 | (address & 0x3FF), value);
         }
         else
         {
@@ -64,6 +82,9 @@ internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
 
     // The BIOS is at $0000-$0FFF in bank 0.
     private bool InBios(ushort address) => address < 0x1000 && _bus.Mmu.ProcessorBank == 0;
+
+    // The colour RAM is at $1000-$13FF while the configuration register selects I/O (its bit 0 low).
+    private bool InColourRam(ushort address) => address is >= 0x1000 and < 0x1400 && (_bus.Mmu.Configuration & 1) == 0;
 
     /// <inheritdoc/>
     public byte In(ushort port) => port switch

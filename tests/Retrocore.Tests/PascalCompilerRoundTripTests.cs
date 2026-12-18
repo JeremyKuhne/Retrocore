@@ -23,7 +23,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   Apple Pascal 1.0's Compiler, from <c>UCSD Pascal 1.0_2.DSK</c>, compiles with itself on Apple III Pascal 1.1,
 ///   whose system disk, <c>Apple3Pascal1.1Disk1.dsk</c>, is in <c>RETROCORE_APPLE3_DISKS</c>. Apple Pascal 1.2's,
-///   from <c>UCSD Pascal 1.2_2.DSK</c>, compiles with itself to Apple's p-code but for one jump table's word.
+///   from <c>UCSD Pascal 1.2_2.DSK</c>, compiles with itself to Apple's p-code but for one jump table's word. Apple
+///   Pascal 1.1's, from <c>UCSD Pascal 1.1_2.dsk</c>, compiles with itself on 1.2's 128K system, marked as 1.2's.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -128,7 +129,7 @@ public class PascalCompilerRoundTripTests
         try
         {
             SosVolumeBuilder builder = new("PASCAL2");
-            builder.Add("SYSTEM.COMPILER", fileType: 0x02, auxType: 0, AsVersion4(original));
+            builder.Add("SYSTEM.COMPILER", fileType: 0x02, auxType: 0, AsVersion(original, 4));
             File.WriteAllBytes(tools, builder.Build(proDosOrder: false));
 
             string source = $"(*$S++*)\n{decompiled.Source}";
@@ -193,6 +194,53 @@ public class PascalCompilerRoundTripTests
         }
 
         RebuildsApple12ButForOneJumpTableEntry(original, compiled);
+    }
+
+    /// <summary>
+    ///  Apple Pascal 1.1's Compiler, decompiled and compiled with itself, has the same segments as Apple's.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   1.1's 64K system runs out of room (a stack overflow), and 1.1 has no 128K system, so it compiles with
+    ///   <c>(*$S++*)</c> on a 128K IIe booted from 1.2's APPLE1 (<c>UCSD Pascal 1.2_1.DSK</c>) with 1.2's APPLE3's 128K
+    ///   system (<c>1.2_3.DSK</c>), with 1.1's Compiler on a copy of 1.2's APPLE2 (<c>1.2_2.DSK</c>), its segments
+    ///   marked version 5, as 1.2's system runs only its own; the code it writes is its own, version 2. It takes a few
+    ///   minutes.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    public void ApplePascal11CompilerRebuildsItself()
+    {
+        string compiler = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.1_2.dsk");
+        string apple1 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_1.DSK");
+        string apple2 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_2.DSK");
+        string apple3 = Path.Join(PascalMediaTests.Apple2Disks, "UCSD Pascal 1.2_3.DSK");
+        if (!File.Exists(compiler) || !File.Exists(apple1) || !File.Exists(apple2) || !File.Exists(apple3))
+        {
+            Assert.Inconclusive("Set RETROCORE_APPLE2_PASCAL_DISKS to a folder with Apple Pascal 1.1's and 1.2's disks.");
+        }
+
+        byte[] original = PascalVolume.Read(Sectors(compiler), proDosOrder: false).ReadFile("SYSTEM.COMPILER");
+        PascalDecompilation decompiled = PascalDecompiler.Decompile(PascalCodeFile.Read(original));
+        decompiled.Warnings.Should().BeEmpty();
+
+        string boot = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE1-128K.dsk");
+        string tools = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}-APPLE2-11.dsk");
+        try
+        {
+            File.WriteAllBytes(boot, Boot128K(apple1, apple3));
+            File.WriteAllBytes(tools, Tools11(apple2, original));
+            string source = $"(*$S++*)\n{decompiled.Source}";
+            (byte[]? compiled, string screen, _) = EmulatedPascalCompiler.CompileWithListing(source, boot, tools, listing: null, s_inputs, files: null, Apple2Model.IIeEnhanced);
+            if (compiled is null) { Assert.Fail($"The Compiler stopped:\n{screen}"); }
+
+            PascalCodeComparison.Compare(PascalCodeFile.Read(original), PascalCodeFile.Read(compiled)).Should().BeEmpty();
+        }
+        finally
+        {
+            File.Delete(boot);
+            File.Delete(tools);
+        }
     }
 
     /// <summary>
@@ -269,8 +317,14 @@ public class PascalCompilerRoundTripTests
         return $"PASCALCO.6: entry ${procedure.Entry:X4}, exit ${procedure.Exit:X4}, attributes ${procedure.Attributes:X4}";
     }
 
-    // A code file with each segment's version, bits 13 to 15 of its information word, 4, Apple III Pascal's.
-    private static byte[] AsVersion4(byte[] code)
+    /// <summary>
+    ///  Gets a code file with each segment's version, bits 13 to 15 of its information word, set: 4 for Apple III
+    ///  Pascal's, 5 for Apple Pascal 1.2's.
+    /// </summary>
+    /// <param name="code">The code file.</param>
+    /// <param name="version">The version.</param>
+    /// <returns>A copy with its segments marked.</returns>
+    internal static byte[] AsVersion(byte[] code, int version)
     {
         byte[] marked = (byte[])code.Clone();
         for (int slot = 0; slot < 16; slot++)
@@ -279,12 +333,27 @@ public class PascalCompilerRoundTripTests
             int information = marked[at] | (marked[at + 1] << 8);
             if (information == 0) { continue; }
 
-            information = (information & 0x1FFF) | (4 << 13);
+            information = (information & 0x1FFF) | (version << 13);
             marked[at] = (byte)information;
             marked[at + 1] = (byte)(information >> 8);
         }
 
         return marked;
+    }
+
+    /// <summary>
+    ///  Gets Apple Pascal 1.2's APPLE2 with Apple Pascal 1.1's Compiler as its <c>SYSTEM.COMPILER</c>, its segments
+    ///  marked version 5, 1.2's: 1.2's system does not run 1.1's, version 2, and 1.1's 64K system runs out of room.
+    /// </summary>
+    /// <param name="apple2">1.2's APPLE2's image.</param>
+    /// <param name="compiler">1.1's <c>SYSTEM.COMPILER</c>.</param>
+    /// <returns>The tools disk's sectors.</returns>
+    internal static byte[] Tools11(string apple2, byte[] compiler)
+    {
+        byte[] tools = Sectors(apple2);
+        PascalVolume.DeleteFile(tools, proDosOrder: false, "SYSTEM.COMPILER");
+        PascalVolume.WriteFile(tools, proDosOrder: false, "SYSTEM.COMPILER", PascalFileKind.Code, AsVersion(compiler, 5));
+        return tools;
     }
 
     /// <summary>

@@ -264,7 +264,7 @@ public sealed class ProjectFileTests
         project.Target("cpm").Cpu.Should().BeSameAs(ProjectCpu.I8080);
         project.Target("cpm-z80").Cpu.Should().BeSameAs(ProjectCpu.Z80);
         Error(project.Target("cpm").RequireSupported).Should().EndWith(
-            "the 'cpm' environment builds only for the Kaypro II yet, whose CP/M system disk the SDK lists; apple2-iie needs one of its own.");
+            "the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet, whose CP/M system disks the SDK lists; apple2-iie needs its own.");
     }
 
     /// <summary>

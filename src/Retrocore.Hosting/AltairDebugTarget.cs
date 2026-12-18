@@ -132,6 +132,49 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <summary>
+    ///  Runs the machine until CP/M shows its prompt, <c>A&gt;</c> alone on the terminal's last line in use, and types
+    ///  a command and Return at it.
+    /// </summary>
+    /// <param name="command">The command, such as a program's name.</param>
+    /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
+    /// <param name="pace">
+    ///  Called after each fiftieth of a second of machine time with the cycles run so far, to pace the boot, or null.
+    /// </param>
+    /// <exception cref="TimeoutException">CP/M did not show its prompt in time.</exception>
+    internal void TypeAtPrompt(string command, double seconds, Action<long>? pace = null)
+    {
+        ulong begin = _machine.Processor.CycleCount;
+        ulong end = begin + (ulong)(seconds * AltairTiming.ClockHertz);
+        while (!AtPrompt())
+        {
+            if (_machine.Processor.CycleCount >= end)
+            {
+                throw new TimeoutException(
+                    $"CP/M did not show its prompt within {seconds} seconds to type {command}; is a system disk in drive 0?");
+            }
+
+            _machine.Run(AltairTiming.ClockHertz / 50);
+            pace?.Invoke((long)(_machine.Processor.CycleCount - begin));
+        }
+
+        foreach (char character in command) { _machine.Terminal.Type((byte)character); }
+        _machine.Terminal.Type(13);
+        while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
+    }
+
+    // Whether the terminal's last line with text on it is CP/M's prompt, A> and nothing after it.
+    private bool AtPrompt()
+    {
+        for (int row = AltairTerminal.Rows - 1; row >= 0; row--)
+        {
+            string line = _machine.Terminal.Line(row).TrimEnd();
+            if (line.Length != 0) { return line == "A>"; }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///  The 88-DCDD's drives, when it is there.
     /// </summary>
     internal const int DiskDrives = 4;

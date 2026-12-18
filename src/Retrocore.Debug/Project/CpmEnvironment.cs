@@ -5,24 +5,26 @@
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>cpm</c> environment: a CP/M 2.2 program as a <c>.COM</c> file, which the CCP loads at <c>$0100</c> and runs
-///  when its name is typed at the prompt; so far on the Kaypro II.
+///  when its name is typed at the prompt; so far on the Kaypro II, the TRS-80 Model 4 and the Altair.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Its file, <c>&lt;name&gt;.com</c>, is the program's bytes from <c>$0100</c>, where the CCP loads and starts every
 ///   command, so the program's entry is its first byte, or its first byte is a <c>JP</c> to it. CP/M is not an SDK
-///   source, so the disk, <c>&lt;name&gt;.img</c>, is the Kaypro II's CP/M 2.2 system disk, found by its hash
-///   (<see cref="BootMedia"/>), with the program added as <c>&lt;NAME&gt;.COM</c> and the target's <c>files</c> under
-///   their names (<see cref="CpmDisk"/>). Without the system disk the build writes the program alone and says what it
-///   needs, and a launch fails naming it. A launch puts the disk in drive A, and once CP/M shows <c>A&gt;</c>, types
-///   the program's name. The Apple II with a SoftCard, the TRS-80 Model 4 and the Altair need a CP/M system disk of
-///   their own, which the SDK does not list yet.
+///   source, so the disk is the machine's CP/M system disk, found by its hash (<see cref="BootMedia"/>), with the
+///   program added as <c>&lt;NAME&gt;.COM</c> and the target's <c>files</c> under their names (<see cref="CpmDisk"/>,
+///   in the machine's sector order, <see cref="CpmSectorOrder"/>): the Kaypro II's as <c>&lt;name&gt;.img</c>, the
+///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, and the Altair's (CP/M 2.2b, 56K) as
+///   <c>&lt;name&gt;.dsk</c>. Without the system disk the build writes the program alone and says what it needs, and a
+///   launch fails naming it. A launch puts the disk in the drive CP/M boots, and once CP/M shows <c>A&gt;</c>, types
+///   the program's name. The Apple II with a SoftCard and the Model 4P are not built yet.
 ///  </para>
 /// </remarks>
 internal sealed class CpmEnvironment : TargetEnvironment
@@ -31,6 +33,37 @@ internal sealed class CpmEnvironment : TargetEnvironment
     ///  The boot media set the Kaypro II's disk is built from.
     /// </summary>
     internal const string KayproSystem = "cpm22-kaypro2";
+
+    // Each machine's system disk: its boot media set, its geometry, the file the build writes and its kind, and how
+    // its image's records are read in CP/M's order and written back into a copy of it.
+    private static readonly Dictionary<string, CpmSystem> s_systems = new(StringComparer.Ordinal)
+    {
+        ["kaypro2"] = new(KayproSystem, CpmGeometry.KayproII, ".img", "Kaypro II CP/M disk", image => [.. image], (_, records) => records),
+        ["trs80-model4"] = new(
+            "cpm22-model4",
+            CpmGeometry.Model4,
+            ".dmk",
+            "Model 4 CP/M disk (DMK)",
+            image => CpmSectorOrder.Model4(Trs80DiskImage.Read(image, ".dsk").Disk),
+            (image, records) =>
+            {
+                FloppyDisk disk = Trs80DiskImage.Read(image, ".dsk").Disk;
+                CpmSectorOrder.Model4(disk, records);
+                return DmkFormat.Write(disk);
+            }),
+        ["altair"] = new(
+            "cpm22b-altair",
+            CpmGeometry.Altair,
+            ".dsk",
+            "Altair CP/M disk",
+            image => CpmSectorOrder.Altair(image),
+            (image, records) =>
+            {
+                byte[] copy = [.. image];
+                CpmSectorOrder.Altair(copy, records);
+                return copy;
+            })
+    };
 
     /// <summary>
     ///  Where the CCP loads a command and starts it.
@@ -68,21 +101,22 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Kaypro boots CP/M and the CCP loads the program, which the disk's 4K free keeps small, in a few of the
-    ///   machine's seconds; a launch that has not started it in 30 has failed, such as at a disk error.
+    ///   The machine boots CP/M and the CCP loads the program, which the disk's few K free keep small, in a few of the
+    ///   machine's seconds, the Model 4's after its CP/M lists the disk; a launch that has not started it in 30 has
+    ///   failed, such as at a disk error.
     ///  </para>
     /// </remarks>
     internal override int BootSeconds => 30;
 
     /// <inheritdoc/>
-    internal override IReadOnlyList<string> Extensions { get; } = [".com", ".img"];
+    internal override IReadOnlyList<string> Extensions { get; } = [".com", ".img", ".dmk", ".dsk"];
 
     /// <inheritdoc/>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
     {
-        if (target.Machine.Id != "kaypro2")
+        if (!s_systems.ContainsKey(target.Machine.Id))
         {
-            yield return $"the 'cpm' environment builds only for the Kaypro II yet, whose CP/M system disk the SDK lists; {target.Machine.Id} needs one of its own";
+            yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
         }
 
         // The CCP runs its own commands of these names rather than a file's.
@@ -93,21 +127,30 @@ internal sealed class CpmEnvironment : TargetEnvironment
 
         if (target.BootImage is { } folder && !Directory.Exists(folder))
         {
-            yield return $"its 'bootImage', {folder}, is not a folder of the Kaypro II's CP/M disk";
+            yield return $"its 'bootImage', {folder}, is not a folder of its CP/M disk";
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The launch puts its own disk in drive A and types the program's name, so a target cannot give <c>disks</c> or
-    ///   <c>command</c>; and it fails, naming the system disk, when the build found none.
+    ///   The launch puts its own disk in the drive CP/M boots and types the program's name, so a target cannot give
+    ///   <c>disks</c> or <c>command</c>, nor on the Model 4 and the Altair <c>diskController</c>, which the launch fits,
+    ///   nor on the Altair <c>proms</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
+    ///   2SIO; and it fails, naming the system disk, when the build found none.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
     {
         string where = $"{target.Project.File}: target {target.Name}";
-        foreach (string option in (string[])["disks", "command"])
+        string[] options = target.Machine.Id switch
+        {
+            "kaypro2" => ["disks", "command"],
+            "altair" => ["disks", "command", "diskController", "proms", "console"],
+            _ => ["disks", "command", "diskController"]
+        };
+
+        foreach (string option in options)
         {
             if (launch.ContainsKey(option))
             {
@@ -116,9 +159,10 @@ internal sealed class CpmEnvironment : TargetEnvironment
             }
         }
 
+        if (target.Machine.Id != "kaypro2") { launch["diskController"] = true; }
         if (target.BuildsImage && Find(target) is null)
         {
-            BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, KayproSystem);
+            BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, SystemOf(target).Set);
             throw new ProjectException($"{where}: it boots its CP/M disk, but {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}.");
         }
     }
@@ -136,18 +180,20 @@ internal sealed class CpmEnvironment : TargetEnvironment
             return new(file, "CP/M command (.COM)", Image: null, ImageKind: null, $"put it on a CP/M disk as {name}.COM, and type {name} at the prompt");
         }
 
+        CpmSystem machine = SystemOf(target);
         if (Find(target) is not { } system)
         {
-            BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, KayproSystem);
+            BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, machine.Set);
             return new(file, "CP/M command (.COM)", Image: null, ImageKind: null,
                 $"no disk: {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}");
         }
 
-        byte[] image = File.ReadAllBytes(system);
+        byte[] original = File.ReadAllBytes(system);
+        byte[] image = machine.Records(original);
         string where = $"{target.Project.File}: target {target.Name}";
         try
         {
-            CpmDisk.Add(image, CpmGeometry.KayproII, name, "COM", bytes);
+            CpmDisk.Add(image, machine.Geometry, name, "COM", bytes);
             foreach (TargetFile data in target.Files)
             {
                 string full = data.Name ?? Path.GetFileName(data.Path).ToUpperInvariant();
@@ -164,18 +210,18 @@ internal sealed class CpmEnvironment : TargetEnvironment
                         $"{where}: '{full}' is not a name the SDK puts on a CP/M disk, 1 to 8 capital letters and digits from a letter, then a type of up to 3, also from a letter; give its file a 'name'.");
                 }
 
-                CpmDisk.Add(image, CpmGeometry.KayproII, fileName, type, File.ReadAllBytes(data.Path));
+                CpmDisk.Add(image, machine.Geometry, fileName, type, File.ReadAllBytes(data.Path));
             }
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
-            // The system disk has 4K free, as its own files fill the rest.
+            // The system disks have a few K free, as their own files fill the rest: the Kaypro's 4K, the Model 4's 10K.
             throw new ProjectException($"{where}: on the CP/M disk: {exception.Message}");
         }
 
-        string disk = Beside(build, ".img");
-        File.WriteAllBytes(disk, image);
-        return new(file, "CP/M command (.COM)", disk, "Kaypro II CP/M disk", $"boot the disk in drive A, and type {name} at A>");
+        string disk = Beside(build, machine.Extension);
+        File.WriteAllBytes(disk, machine.Image(original, image));
+        return new(file, "CP/M command (.COM)", disk, machine.ImageKind, $"boot the disk in drive A, and type {name} at A>");
     }
 
     /// <summary>
@@ -216,10 +262,12 @@ internal sealed class CpmEnvironment : TargetEnvironment
         return name.Length == 0 ? "PROGRAM" : name[..Math.Min(name.Length, NameLength)];
     }
 
-    // The Kaypro II's CP/M disk, found by its hash, or null.
+    // The machine's CP/M disk, found by its hash, or null.
     private static string? Find(ProjectTarget target)
     {
-        BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, KayproSystem);
+        BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, SystemOf(target).Set);
         return BootMedia.Find(set, BootMedia.Roots(set, target.BootImage))?.Values.Single();
     }
+
+    private static CpmSystem SystemOf(ProjectTarget target) => s_systems[target.Machine.Id];
 }

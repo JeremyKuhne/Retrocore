@@ -86,6 +86,26 @@
       "files": [
         { "name": "LSDOS63J.dsk", "size": 193024, "sha1": "ed57e2a09ad0dce2b48391fc96885816a8fc71ae" }
       ]
+    },
+    {
+      "id": "cpm22-model4",
+      "title": "the TRS-80 Model 4's CP/M 2.2 system disk (Montezuma Micro, BIOS 2.32)",
+      "for": "a Model 4 cpm target's disk, which is that disk with the program added",
+      "source": "the Internet Archive's item cpm22_202207, its CP/M 2.2 disk for the Model 4, a JV3 image, which the Model 4's CP/M tests read as cpm22.dsk in model4-cpm",
+      "folder": "model4-cpm",
+      "files": [
+        { "name": "cpm22.dsk", "size": 193024, "sha1": "b6a1802ad64816e4f97e3e3ca38679fa22be304d" }
+      ]
+    },
+    {
+      "id": "cpm22b-altair",
+      "title": "the Altair 8800's CP/M 2.2b disk (56K, version 2.3)",
+      "for": "an Altair cpm target's disk, which is that disk with the program added",
+      "source": "deramp.com's Altair 8-inch floppy software, CP/M 2.2B's cpm22b23-56k.dsk, which the Altair's disk tests read as cpm22b-56k.dsk in altair-disk",
+      "folder": "altair-disk",
+      "files": [
+        { "name": "cpm22b-56k.dsk", "size": 337664, "sha1": "6851ed9d19a9295dae25c83d96b0cd5ca4d11a57" }
+      ]
     }
   ]
 }

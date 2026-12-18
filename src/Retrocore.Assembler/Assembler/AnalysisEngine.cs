@@ -494,7 +494,7 @@ internal sealed partial class AnalysisEngine
             if (tail < instruction.Size) { Array.Fill(_owners, offset, 0, instruction.Size - tail); }
             _decoded[offset] = instruction;
             _instructionCount++;
-            AddReferences(in instruction);
+            AddReferences(in instruction, offset);
             if (_project.Mode == DisassemblyMode.Flow && instruction.DirectTarget is { } target)
             {
                 Enqueue(target, entryPoint: false);
@@ -788,7 +788,8 @@ internal sealed partial class AnalysisEngine
     ///  Records static control targets and encoded memory bases without resolving live effective addresses.
     /// </summary>
     /// <param name="instruction">The newly accepted instruction.</param>
-    private void AddReferences(in DisassembledInstruction instruction)
+    /// <param name="offset">The instruction's offset in the image.</param>
+    private void AddReferences(in DisassembledInstruction instruction, int offset)
     {
         uint? directTarget = instruction.GetDirectTarget(out int targetField);
         if (directTarget is { } target)
@@ -841,7 +842,11 @@ internal sealed partial class AnalysisEngine
             return;
         }
 
-        if (targetField == 0 || instruction.MemoryOperandAddress() is not uint address) { return; }
+        if (targetField == 0 || (instruction.MemoryOperandAddress() ?? InferredMemoryAddress(offset, in instruction)) is not uint address)
+        {
+            return;
+        }
+
 
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {

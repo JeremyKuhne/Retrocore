@@ -107,15 +107,20 @@ internal static class ProjectSources
     }
 
     /// <summary>
-    ///  Gets why a target root's project file cannot be read.
+    ///  Gets why a target root's project file cannot be read, or why the file gets its target wrong.
     /// </summary>
     /// <param name="root">The target root.</param>
-    /// <returns>The error, or null when the file reads, or the path is not a target root.</returns>
+    /// <returns>
+    ///  The error, or the target's problem when the file reads but gets the target wrong; null when the target is
+    ///  valid, the file no longer has it, or the path is not a target root.
+    /// </returns>
     internal static string? ErrorOf(string root)
     {
-        if (FileOf(root) is not { } file) { return null; }
-        _ = Projects(file);
-        return s_projects.TryGetValue(file, out var known) ? known.Error : null;
+        if (!s_roots.TryGetValue(root, out var named)) { return null; }
+        IReadOnlyList<RetrocoreProject>? projects = Projects(named.File);
+        if (s_projects.TryGetValue(named.File, out var known) && known.Error is { } error) { return error; }
+        return projects?.FirstOrDefault(project => string.Equals(project.File, named.File, StringComparison.OrdinalIgnoreCase))
+            ?.InvalidTargets.FirstOrDefault(target => target.Name == named.Target)?.Problem;
     }
 
     /// <summary>
@@ -157,6 +162,12 @@ internal static class ProjectSources
     /// <summary>
     ///  Gets every target root of the projects in a folder and its subfolders, one for each target.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A target its file gets wrong has no root: the editor shows its problem only for a root it had while the
+    ///   target was valid (<see cref="ErrorOf"/>), and <c>retrocore build</c> reports it.
+    ///  </para>
+    /// </remarks>
     /// <param name="folder">The folder.</param>
     /// <returns>The target roots.</returns>
     internal static List<string> RootsIn(string folder)
@@ -179,7 +190,10 @@ internal static class ProjectSources
     ///  Gets the target a target root names.
     /// </summary>
     /// <param name="root">The target root.</param>
-    /// <returns>The target, or null when the root names none, or its project no longer has it.</returns>
+    /// <returns>
+    ///  The target, or null when the root names none, its project no longer has it, or its project gets it wrong
+    ///  (<see cref="ErrorOf"/>).
+    /// </returns>
     internal static ProjectTarget? Target(string root)
     {
         if (!root.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) || !s_roots.TryGetValue(root, out var named))

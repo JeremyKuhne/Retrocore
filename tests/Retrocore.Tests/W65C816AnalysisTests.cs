@@ -516,6 +516,173 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A wide accumulator transfer and a native program-bank push/pull establish direct and data-bank bases.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowUsesKnownDirectPageAndDataBankForReferences()
+    {
+        AnalysisProject project = new(
+            [0xA9, 0xF0, 0xFF, 0x5B, 0x4B, 0xAB, 0xA5, 0x30, 0xAD, 0x34, 0x12, 0xD4, 0x30, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: false, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.References.Should().Contain(new DisassemblyReference(0x128006, 0x000020, DisassemblyReferenceKind.Read))
+            .And.Contain(new DisassemblyReference(0x128008, 0x121234, DisassemblyReferenceKind.Read))
+            .And.Contain(new DisassemblyReference(0x12800B, 0x000020, DisassemblyReferenceKind.Read));
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A completed block move selects its destination bank, but conflicting joins must not guess one.
+    /// </summary>
+    /// <param name="agree">Whether both paths select the same destination bank.</param>
+    /// <param name="pinOffset">The reservation's start, as an image offset.</param>
+    /// <param name="pinLength">The length of a code reservation on one path, or zero without one.</param>
+    [TestMethod]
+    [DataRow(true, 0, 0)]
+    [DataRow(false, 0, 0)]
+    [DataRow(false, 7, 3)]
+    [DataRow(false, 7, 2)]
+    [DataRow(false, 9, 1)]
+    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree, int pinOffset, int pinLength)
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x03, 0x44, agree ? (byte)0x34 : (byte)0x35, 0xDB, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        if (pinLength != 0) { project.Regions.Add(new(0x128000 + pinOffset, pinLength, AnalysisRegionKind.Code)); }
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        IEnumerable<uint> loads = result.References
+            .Where(reference => reference.Source == 0x12800A && reference.Kind == DisassemblyReferenceKind.Read)
+            .Select(reference => reference.Target);
+
+        if (agree) { loads.Should().Equal(0x341234u); }
+        else { loads.Should().BeEmpty(); }
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A block move into PBR can replace its next opcode, so not even other address registers are known afterward.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDoesNotAssumeTheBankOfASelfOverwritingMove()
+    {
+        AnalysisProject project = new(
+            [0xA9, 0x01, 0x00, 0x5B, 0x54, 0x12, 0x34, 0xA5, 0x30, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: false, X: false);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.References.Should().NotContain(reference =>
+            (reference.Source == 0x128007 || reference.Source == 0x128009) && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  An unmodeled gap after a reservation can still carry a conflicting register value to a known block.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDoesNotAssumeAnUnmodeledReservationExitCannotRejoin()
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x04, 0x44, 0x35, 0x56, 0xEA, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128007, 3, AnalysisRegionKind.Code));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x12800B, out _).Should().BeTrue();
+        result.TryGetInstruction(0x12800A, out _).Should().BeFalse();
+        result.References.Should().NotContain(reference =>
+            reference.Source == 0x12800B && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A reachable path outside the available code can still return with a different data bank.
+    /// </summary>
+    /// <param name="blockedFallthrough">Whether the blocked edge is fallthrough rather than a branch.</param>
+    /// <param name="clip">Whether the missing code is beyond the image rather than marked as data.</param>
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    public void ModeFlowWithholdsBankFactsWhenAReachableSuccessorIsUnavailable(bool blockedFallthrough, bool clip)
+    {
+        byte[] image = blockedFallthrough
+            ? [0xD0, 0x05, 0x44, 0x35, 0x56, 0x80, 0x03, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB]
+            : [0xD0, 0x08, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB, 0xEA, 0x44, 0x35, 0x56, 0x80, 0xF6];
+
+        AnalysisProject project = new(image.AsSpan(0, clip ? 10 : image.Length), 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        if (!clip) { project.Regions.Add(new(blockedFallthrough ? 0x128002 : 0x12800A, 3, AnalysisRegionKind.Data)); }
+        uint load = blockedFallthrough ? 0x12800Au : 0x128005u;
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(load, out _).Should().BeTrue();
+        result.References.Should().NotContain(reference =>
+            reference.Source == load && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A reachable software trap can enter a handler outside the snapshot and rejoin with a different data bank.
+    /// </summary>
+    /// <param name="opcode">The explicit trap or wait on the alternate path.</param>
+    [TestMethod]
+    [DataRow(0x00)]
+    [DataRow(0x02)]
+    [DataRow(0xCB)]
+    public void ModeFlowWithholdsBankFactsAcrossUnmodeledInterruptPaths(int opcode)
+    {
+        byte[] image = new byte[0xE8];
+        Array.Fill(image, (byte)0xDB);
+        ReadOnlySpan<byte> prefix = [0xD0, 0x07, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB, (byte)opcode, 0xEA];
+        prefix.CopyTo(image);
+        image[0xE4] = image[0xE6] = 0;
+        image[0xE5] = image[0xE7] = 0x80;
+        AnalysisProject project = new(image, 0x00FF00, W65C816Isa.Set)
+        {
+            InferDecodeModes = true,
+            CpuVectors = true,
+            FollowVectors = true,
+            StopOnBreak = false
+        };
+
+        project.DecodeModes[0x00FF00] = new(E: false, M: false, X: false);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x00FF05, out _).Should().BeTrue();
+        result.References.Should().NotContain(reference =>
+            reference.Source == 0x00FF05 && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
     /// <param name="pinCall">Whether the call instruction has a code reservation.</param>

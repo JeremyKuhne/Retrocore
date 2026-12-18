@@ -542,8 +542,14 @@ With `"inferModes": true`, W65C816 flow analysis can infer widths along statical
 It tracks carry for `XCE` and the width changes from `REP` and `SEP`. Paths must agree at joins. An unknown
 saved status forgets its flags, a call return supplies no mode, and an opaque transfer leaves only explicit
 mode hints in effect. Indirect jumps remain opaque for mode inference, even when discovery follows an image pointer.
+A 16-bit `LDA` immediate followed by `TCD` establishes D. A native `PHK` followed by `PLB` or a completed
+block move with a destination outside PBR establishes DBR. Analysis uses those facts for unindexed memory
+and pointer references only where every modeled incoming path agrees. If a reachable successor leaves the
+image, hits a data or code-reservation boundary the analysis cannot follow, or can be rewritten by a block
+move in PBR, the analysis withholds those address facts. Software traps and waits likewise leave unmodeled
+handler edges. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
-default behavior and it does not model register values or call/return summaries.
+default behavior and it does not generally track register values or infer call/return summaries.
 
 For library callers, `Disassembler.AnalyzeBanks` can follow code references across disjoint program-bank images
 without allocating the unmapped addresses between them. Supply one flow project per bank, with explicit mode hints
@@ -570,6 +576,13 @@ No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, an
 reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
 and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
 disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
+
+In the Merlin dialect, a first `XC` selects 65C02 and a second selects 65816. `XC XC` also selects 65816
+from that line. `MX` changes the assembler's widths without emitting code: bit 1 selects an eight-bit
+accumulator and bit 0 selects eight-bit indexes when set. Both start set, including when the build
+starts with W65C816. `IF MX` sees width assertions in native includes, and `REP` and `SEP` with constant
+masks change only the bits they name. Use `MX` to assert widths after other status changes. An `L`
+suffix forces a long address, for example `LDAL $12`.
 
 ## Z80 operands
 

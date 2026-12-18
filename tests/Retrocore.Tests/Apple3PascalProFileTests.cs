@@ -56,7 +56,7 @@ public class Apple3PascalProFileTests
     ///  The system disk's <c>SOS.DRIVER</c> trades <c>.SILENTYPE</c> for the SDK's <c>.PROFILE</c>, keeping its other
     ///  drivers in order, its header, its boot blocks and every other file.
     /// </summary>
-    /// <param name="version">Apple III Pascal's version: 1.0 or 1.1, whose first disks hold the driver files.</param>
+    /// <param name="version">Apple III Pascal's version: 1.0 or 1.1; 1.2's /PASCAL1 has 1.1's.</param>
     [TestMethod]
     [DataRow("1.0")]
     [DataRow("1.1")]
@@ -169,13 +169,19 @@ public class Apple3PascalProFileTests
     }
 
     /// <summary>
-    ///  A file the main file includes but is not given is refused before the system starts.
+    ///  A file the main file includes but is not given, or one /WORK cannot hold by its name, is refused before the
+    ///  system starts.
     /// </summary>
     [TestMethod]
     public void MissingIncludeIsRefused()
     {
         Action compile = () => EmulatedApple3PascalTools.CompileFiles(Main, new Dictionary<string, string>(), "PASCAL1.dsk", "PASCAL2.dsk");
         compile.Should().Throw<IOException>().WithMessage("*PART.TEXT*");
+
+        // The main file is SOURCE.TEXT on /WORK, so no included file can be.
+        Dictionary<string, string> clash = new() { ["PART.TEXT"] = Part, ["SOURCE.TEXT"] = Part };
+        Action named = () => EmulatedApple3PascalTools.CompileFiles(Main, clash, "PASCAL1.dsk", "PASCAL2.dsk");
+        named.Should().Throw<IOException>().WithInnerException<ArgumentException>();
     }
 
     // A driver's device name, from its first DIB: the link and entry words, then the name's length and letters.

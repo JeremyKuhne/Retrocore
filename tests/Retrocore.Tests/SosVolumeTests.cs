@@ -251,7 +251,7 @@ public class SosVolumeTests
 
     /// <summary>
     ///  A volume of a hard disk's size reads back in ProDOS order, with one bitmap block for each 4,096 blocks, the
-    ///  last block free and the bitmap's own blocks used; DOS order, a floppy's, is refused.
+    ///  last block free and the bitmap's own blocks used; DOS order, which only a floppy's volume has, is refused.
     /// </summary>
     [TestMethod]
     public void HardDiskSizedVolumeReadsBack()

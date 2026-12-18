@@ -20,7 +20,7 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   A ProFile, when given, is in slot 4, and /PASCAL1's <c>SOS.DRIVER</c> has the SDK's <c>.PROFILE</c>, Apple's
-///   1.30 set for slot 4, in place of <c>.SILENTYPE</c>, whose room it takes; Apple's image is left as it was.
+///   1.30 set for slot 4, instead of <c>.SILENTYPE</c>, whose room it takes; Apple's image is left as it was.
 ///  </para>
 /// </remarks>
 internal sealed class EmulatedApple3PascalSystem
@@ -211,7 +211,7 @@ internal sealed class EmulatedApple3PascalSystem
     }
 
     /// <summary>
-    ///  Rebuilds a system disk with the SDK's <c>.PROFILE</c> in its <c>SOS.DRIVER</c>, in place of
+    ///  Rebuilds a system disk with the SDK's <c>.PROFILE</c> in its <c>SOS.DRIVER</c>, instead of
     ///  <c>.SILENTYPE</c>: the same boot blocks, and the same files in the same order.
     /// </summary>
     /// <param name="system">/PASCAL1's image, as a 140K <c>.dsk</c>.</param>

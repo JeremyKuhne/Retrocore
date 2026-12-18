@@ -577,8 +577,8 @@ internal static partial class PascalCommand
     }
 
     // Compiles a main file and the files folders hold, which it includes by name, the first folder's file of a name
-    // winning: each goes on a volume with room.
-    // On Apple III Pascal's disks, the files go on a ProFile, with the units' code files beside them.
+    // winning: each goes on a volume with room, or, on Apple III Pascal's disks, on a ProFile, with the units' code
+    // files beside them.
     private static int CompileFiles(
         string main,
         List<string> folders,
@@ -590,7 +590,7 @@ internal static partial class PascalCommand
         Dictionary<string, byte[]> units)
     {
         bool sos = EmulatedApple3PascalTools.IsSos(boot);
-        if (units.Count > 0 && !sos) { return Fail(Usage, code: 2); }
+        if ((units.Count > 0 && !sos) || (codeRoom is not null && sos)) { return Fail(Usage, code: 2); }
 
         Dictionary<string, string> included = [with(StringComparer.OrdinalIgnoreCase)];
         EnumerationOptions texts = new() { MatchCasing = MatchCasing.CaseInsensitive };

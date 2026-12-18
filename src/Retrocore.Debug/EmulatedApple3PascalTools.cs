@@ -122,7 +122,10 @@ internal static partial class EmulatedApple3PascalTools
     /// <param name="roms">The SDK's sources, or null for the copy beside the host.</param>
     /// <param name="files">Code files to put on /WORK beside the source, by name, such as the units it USES.</param>
     /// <returns>The code file, or null on an error; and the final screen.</returns>
-    /// <exception cref="IOException">A directive names a file not given, or the files do not fit on /WORK.</exception>
+    /// <exception cref="IOException">
+    ///  A directive names a file not given, a file's name is not a SOS name or is given twice (as <c>SOURCE.TEXT</c> is
+    ///  by the main file), or the files do not fit on /WORK.
+    /// </exception>
     /// <exception cref="TimeoutException">The system never booted, or the Compiler never finished.</exception>
     internal static (byte[]? Code, string Screen) CompileFiles(
         string main,
@@ -161,7 +164,11 @@ internal static partial class EmulatedApple3PascalTools
         }
         catch (InvalidOperationException full)
         {
-            throw new IOException($"The files do not fit on /WORK's {ProFileBlocks} blocks.", full);
+            throw new IOException($"The files do not fit on /WORK: {full.Message}", full);
+        }
+        catch (ArgumentException name)
+        {
+            throw new IOException($"/WORK cannot hold the files as named: {name.Message}", name);
         }
 
         // .D3 holds an empty volume: the work is on the ProFile.

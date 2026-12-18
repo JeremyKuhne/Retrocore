@@ -108,8 +108,9 @@ public class Ti99MachineTests
     }
 
     /// <summary>
-    ///  The memory map [3 A.3]: the ROM and the repeating scratchpad peek as they are, the devices and empty spaces
-    ///  peek as <c>&gt;FF</c>, and only the scratchpad can be poked.
+    ///  The memory map [3 A.3]: the ROM and the repeating scratchpad peek as they are, the rest peeks as
+    ///  <c>&gt;FF</c>, and only the scratchpad can be poked. A write in the speech or GROM read block reaches the
+    ///  write port, since only reads are decoded by A5 there [8, sheet 4].
     /// </summary>
     [TestMethod]
     public void MemoryMapAndPeeks()
@@ -137,6 +138,11 @@ public class Ti99MachineTests
         memory.KindAt(0x6000).Should().Be(MemoryKind.None);
         memory.KindAt(0x2000).Should().Be(MemoryKind.None);
         memory.KindAt(0x83FF).Should().Be(MemoryKind.Ram);
+        memory.KindAt(0x9000).Should().Be(MemoryKind.None);
+        memory.WriteArea(0x9000).Should().Be(Ti99MemoryArea.SpeechWrite);
+        memory.WriteArea(0x9800).Should().Be(Ti99MemoryArea.GromWrite);
+        memory.WriteArea(0x8800).Should().Be(Ti99MemoryArea.VideoRead);
+        memory.ReadArea(0x9800).Should().Be(Ti99MemoryArea.GromRead);
 
         Ti99RecordingPort port = new();
         port.Memory[0xA000] = 0x42;

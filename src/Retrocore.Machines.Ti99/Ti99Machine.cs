@@ -16,8 +16,9 @@ namespace Retrocore.Machines.Ti99;
 /// <remarks>
 ///  <para>
 ///   The chips run together as <see cref="Ti99Console"/>, designed from TI's documents (docs/backlog/Ti99.md). Each
-///   <see cref="StepCycle"/> is one processor step, an instruction or a sequence, of several clocks, which the
-///   chips then catch up on; <see cref="Run"/> and the machine's clock count processor clocks.
+///   <see cref="StepCycle"/> is one processor step, an instruction or a sequence of several clocks (one clock
+///   while HOLD keeps the processor off the bus), which the chips then catch up on; <see cref="Run"/> and the
+///   machine's clock count processor clocks.
 ///  </para>
 /// </remarks>
 public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IMemoryInspection
@@ -30,7 +31,7 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <param name="roms">The console ROM and GROMs.</param>
     /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL console.</param>
     /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="video"/> is the 9928A, which no 99/4A had.</exception>
+    /// <exception cref="ArgumentException"><paramref name="video"/> is not the 9918A or the 9929A.</exception>
     public Ti99Machine(Ti99Roms roms, Tms9918Model video = Tms9918Model.Tms9918A)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -187,19 +188,10 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     Enum IMemoryInspection.ReadArea(uint address) => Ti99Bus.AreaAt((ushort)address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.AreaAt((ushort)address);
+    Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.WriteAreaAt((ushort)address);
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The cartridge space reads nothing without a cartridge.
-    ///  </para>
-    /// </remarks>
-    MemoryKind IMemoryInspection.KindAt(uint address)
-    {
-        Ti99MemoryArea area = Ti99Bus.AreaAt((ushort)address);
-        return area == Ti99MemoryArea.Cartridge && Console.Bus.Cartridge is null ? MemoryKind.None : Kind(area);
-    }
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Ti99Bus.AreaAt((ushort)address));
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindOf(Enum area) => area is Ti99MemoryArea typed ? Kind(typed) : MemoryKind.None;
@@ -221,13 +213,16 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
-    // The I/O port's spaces are unknown, as the console cannot say what a card holds there (Ti99Bus.Peek); the rest
-    // of >8400->9FFF is the console's devices.
+    // The cartridge's and the I/O port's spaces, the speech module's included, are unknown: the console cannot say
+    // what a cartridge or card holds there, and a peek does not reach them (Ti99Bus.Peek). The sound chip, the video
+    // display processor and the GROMs are the console's devices.
     private static MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
-        Ti99MemoryArea.Rom or Ti99MemoryArea.Cartridge => MemoryKind.Rom,
-        Ti99MemoryArea.LowExpansion or Ti99MemoryArea.Dsr or Ti99MemoryArea.HighExpansion => MemoryKind.None,
-        _ => MemoryKind.Io
+        Ti99MemoryArea.Rom => MemoryKind.Rom,
+        Ti99MemoryArea.Sound => MemoryKind.Io,
+        Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,
+        Ti99MemoryArea.GromRead or Ti99MemoryArea.GromWrite => MemoryKind.Io,
+        _ => MemoryKind.None
     };
 }

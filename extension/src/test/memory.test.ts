@@ -946,19 +946,19 @@ test("the machine changing while stopped reads the bytes and labels again", asyn
 });
 
 test("an address resolves in the focused frame, else in the CPU's", async () => {
-    // As the SoftCard's debugger answers: the Z80's frame is 1001, where PC is z80:$0100; the 6502's is 1.
+    // As the SoftCard's debugger answers: the Z80's frame is 8193, where PC is z80:$0100; the 6502's is 1.
     const evaluate = async (expression: string, frameId?: number): Promise<string | undefined> => {
-        const z80 = frameId === 1001;
+        const z80 = frameId === 8193;
         if (expression === "z80:PC") return z80 ? "z80:0x0100" : "z80:0x6000";
         if (expression === "PC") return z80 ? "z80:0x0100" : "0x6000";
         if (expression === "$0400") return z80 ? "z80:0x0400" : "0x0400";
         if (expression === "HL") { if (z80) return "z80:0x1234"; throw new Error("HL is not a 6502 register."); }
         return undefined;
     };
-    assert.equal(await resolveIn(evaluate, "z80", "PC", 1001), 0x0100, "the Z80's PC in the Z80's view");
+    assert.equal(await resolveIn(evaluate, "z80", "PC", 8193), 0x0100, "the Z80's PC in the Z80's view");
     assert.equal(await resolveIn(evaluate, null, "PC", 1), 0x6000);
-    assert.equal(await resolveIn(evaluate, null, "$0400", 1001), 0x0400, "an address in the CPU's view is the CPU's");
-    assert.equal(await resolveIn(evaluate, null, "PC", 1001), 0x6000, "the CPU's PC in its view");
+    assert.equal(await resolveIn(evaluate, null, "$0400", 8193), 0x0400, "an address in the CPU's view is the CPU's");
+    assert.equal(await resolveIn(evaluate, null, "PC", 1), 0x6000, "the CPU's PC in its view");
     assert.equal(await resolveIn(evaluate, null, "z80:$0100", 1), undefined, "another bank's address is not this view's");
     await assert.rejects(resolveIn(evaluate, null, "HL"), /not a 6502 register/);
     await assert.rejects(resolveIn(evaluate, null, "HL", 1), /not a 6502 register/);

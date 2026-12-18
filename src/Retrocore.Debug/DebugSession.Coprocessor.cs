@@ -29,7 +29,7 @@ internal sealed partial class DebugSession
     private const int CoprocessorFrameBase = 8192;
 
     // The frame ids each coprocessor thread has, and so the most frames its stack trace shows: as many as a call stack
-    // holds (CallFrames.MaximumFrames).
+    // holds (CallFrames.MaximumFrames), though its macro levels can push a full stack's bottom out.
     private const int CoprocessorFrames = 4096;
 
     // The most coprocessor threads: as many as end below the Pascal thread's frame ids.
@@ -47,9 +47,8 @@ internal sealed partial class DebugSession
     private bool IsMachineCpu(IDebugTarget view) => ReferenceEquals(view, _target);
 
     // The coprocessors' threads, built from the list of processors they came from, which stays the same list while
-    // its processors do.
-    private IReadOnlyList<IDebugProcessor>? _threadsFrom;
-    private CoprocessorThread[] _coprocessorThreads = [];
+    // its processors do; one object, so a lookup on the run's thread sees a list and its threads together.
+    private Tuple<IReadOnlyList<IDebugProcessor>?, CoprocessorThread[]> _coprocessorThreads = new(item1: null, []);
 
     // The machine's other processors' threads, in the order of IDebugTarget.Processors from FirstCoprocessorThread.
     private CoprocessorThread[] CoprocessorThreads
@@ -57,9 +56,9 @@ internal sealed partial class DebugSession
         get
         {
             IReadOnlyList<IDebugProcessor>? processors = _target?.Processors;
-            if (!ReferenceEquals(processors, _threadsFrom))
+            Tuple<IReadOnlyList<IDebugProcessor>?, CoprocessorThread[]> built = _coprocessorThreads;
+            if (!ReferenceEquals(processors, built.Item1))
             {
-                _threadsFrom = processors;
                 List<CoprocessorThread> threads = [];
                 for (int index = 1; processors is not null && index < processors.Count && index <= MaximumCoprocessors; index++)
                 {
@@ -69,17 +68,18 @@ internal sealed partial class DebugSession
                     }
                 }
 
-                _coprocessorThreads = [.. threads];
+                built = new(processors, [.. threads]);
+                _coprocessorThreads = built;
             }
 
-            return _coprocessorThreads;
+            return built.Item2;
         }
     }
 
     // The thread a CPU's view runs as.
     private int ThreadOf(IDebugTarget view)
     {
-        if (IsMachineCpu(view)) { return 1; }
+        if (IsMachineCpu(view) || _target is null) { return 1; }
         foreach (CoprocessorThread thread in CoprocessorThreads)
         {
             if (ReferenceEquals(thread.View, view)) { return thread.Id; }

@@ -376,11 +376,11 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 
 ### 8. Later
 
-- SmartBASIC as a BASIC dialect (it is close to Applesoft), and the debugger at its level.
+- SmartBASIC as a BASIC dialect (it is close to Applesoft), and the debugger at its level. Done 2026-12-18 (below).
 - The ADAMlink modem, the third-party serial cards and hard disks, the 720 KB and 1.44 MB disk EPROMs.
 - The PAL ColecoVision and the TMS9929A's timing. Done 2026-12-18: oracle tests check the PAL machine against MAME's
   `colecop` (they matched with no change), and `Os7.asm` builds the PAL OS7 with `PAL` set to 1.
-- The 6801s in the debugger beside the Z80: their threads, registers and memory.
+- The 6801s in the debugger beside the Z80: their threads, registers and memory (below).
 - The Adam from the SDK's sources (added 2026-12-18 from the SDK review): `roms: sdk`, or no dumps, builds OS7, EOS,
   SmartWriter and the five 6801 firmware ROMs, and the Adam's tests take that build when the dumps are missing. Done.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
@@ -441,9 +441,39 @@ Steps, one PR each:
      subscript fastest), and FOR loops from the frames IY chains. Writing a real not yet used gives it five bytes as
      VARIABLE_NEW does; a string goes into string space as ALLOCATE_STRING puts it. New variables can't be made
      from the debugger: SmartBASIC adds a name only when a line naming it is typed. SmartBASIC reads `.25` a unit
-     low ($FF $FF $FF $7F $7E).
-   - 3c, the extension's `retrocore-smartbasic` language. In progress (2026-12-18): `.smartbasic.bas` files and a
+     low ($FF $FF $FF $7F $7E). Done (2026-12-18, PR #856).
+   - 3c, the extension's `retrocore-smartbasic` language. Done (2026-12-18, PR #858): `.smartbasic.bas` files and a
      grammar generated from SmartBASIC's reserved words (whole words only, as CLASSIFY_CHARACTER reads them, with `&`
      keeping the rest of its line as REM does); the language server and the debug host take the language id, a
      session on the Adam gives a plain `.bas` SmartBASIC, and Start Machine's BASIC file on the Adam asks for
      SmartBASIC's Data Pack, which goes in `dataPack1` (a machine file keeps it as its run's `basicTape`).
+
+#### The 6801s in the debugger
+
+The Adam has five 6801s beside the Z80: the ADAMnet master on the main board, and the keyboard's, the printer's,
+the Data Pack drive's and each disk drive's. Unlike the SoftCard's Z80, which runs only while it has the bus, they
+all run at once, each clocked in E cycles as the machine steps. The SDK assembles their firmware from
+`Master.asm`, `Keyboard.asm`, `Printer.asm`, `DataPack.asm` and `Disk.asm`, so their code can be shown and stepped
+as source.
+
+What there is to build on: `IDebugTarget.Processors` and `IDebugProcessor` (from the IDebugTarget break-up),
+`M6801Microcomputer` (cycle-stepped, with `StepInstruction`), and the 6800 family's debug pieces that the OSI
+Model 400's 6800 uses (`IM6800Core`, `M6800Frames`, `M6800CallStack`, `M6800Stepper`). What the session lacks:
+it shows one second processor (the SoftCard's, thread 4, frames from 1000) and assumes only the processor with the
+bus runs.
+
+Steps, one PR each:
+
+1. **The 6801s as threads, while stopped.** A view per installed 6801 (`IDebugProcessor`: registers, its own
+   address space of internal RAM, ports and ROM, the call stack, disassembly), named for its board ("ADAMnet
+   master", "Keyboard 6801" and so on), listed in the Adam's `Processors` after the Z80. The session gives every
+   processor after the first a thread and a frame range of its own, not only the SoftCard's. The firmware's SDK
+   modules map each 6801's ROM to its source, so a stopped 6801 shows its line and its routine's name. The run
+   still checks breakpoints only on the Z80.
+2. **Stopping on a 6801.** Breakpoints in a 6801's firmware source, and pausing, stepping and stepping over on a
+   6801 thread: the machine steps cycle by cycle while any 6801 has a breakpoint, and stops when that 6801 reaches
+   an instruction boundary at the address, leaving the Z80 where it is, mid-instruction if need be (as beam breaks
+   do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction.
+3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
+   a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
+

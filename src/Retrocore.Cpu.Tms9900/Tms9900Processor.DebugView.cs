@@ -22,7 +22,8 @@ public sealed partial class Tms9900Processor<TBus> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Always true: each <see cref="Step"/> runs a whole instruction or sequence.
+    ///   Always true: each <see cref="Step"/> runs a whole instruction or sequence, or a clock of the hold state
+    ///   between them.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.IsInstructionBoundary => true;

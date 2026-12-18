@@ -14,7 +14,8 @@ namespace Retrocore.Debug;
 /// </summary>
 internal sealed partial class ExpressionEvaluator
 {
-    private readonly IDebugTarget _target;
+    private readonly IDebugTarget _machine;
+    private readonly IDebugProcessor _processor;
     private readonly DebugInfo _symbols;
     private readonly DebugFrame _registers;
     private readonly string[] _tokens;
@@ -26,18 +27,20 @@ internal sealed partial class ExpressionEvaluator
     /// <summary>
     ///  Creates an evaluator.
     /// </summary>
-    /// <param name="target">The stopped machine.</param>
+    /// <param name="machine">The stopped machine, whose banks a prefix names and whose CPU <c>cpu:</c> names.</param>
+    /// <param name="processor">The processor whose registers, memory and labels the expression reads.</param>
     /// <param name="symbols">The session's debug modules, for labels.</param>
     /// <param name="expression">The expression.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
     internal ExpressionEvaluator(
-        IDebugTarget target,
+        IDebugTarget machine,
+        IDebugProcessor processor,
         DebugInfo symbols,
         string expression,
         DebugFrame? registers = null,
         DebugMemoryBank? bank = null)
-        : this(target, symbols, Tokenize(expression), registers, bank)
+        : this(machine, processor, symbols, Tokenize(expression), registers, bank)
     {
     }
 
@@ -45,22 +48,25 @@ internal sealed partial class ExpressionEvaluator
     ///  Creates an evaluator for an expression already split by <see cref="Tokenize(string)"/>, so an expression
     ///  evaluated again and again, such as a breakpoint's condition, is split once.
     /// </summary>
-    /// <param name="target">The stopped machine.</param>
+    /// <param name="machine">The stopped machine, whose banks a prefix names and whose CPU <c>cpu:</c> names.</param>
+    /// <param name="processor">The processor whose registers, memory and labels the expression reads.</param>
     /// <param name="symbols">The session's debug modules, for labels.</param>
     /// <param name="tokens">The expression's tokens, which the evaluator does not change.</param>
     /// <param name="registers">Optional suspended caller registers.</param>
     /// <param name="bank">The bank a reference named before the expression, whose hint names it reads first.</param>
     internal ExpressionEvaluator(
-        IDebugTarget target,
+        IDebugTarget machine,
+        IDebugProcessor processor,
         DebugInfo symbols,
         string[] tokens,
         DebugFrame? registers = null,
         DebugMemoryBank? bank = null)
     {
-        _target = target;
+        _machine = machine;
+        _processor = processor;
         _symbols = symbols;
-        _registers = registers ?? target.Processor.Frame;
-        _space = bank?.Name ?? OwnSpace(target);
+        _registers = registers ?? processor.Frame;
+        _space = bank?.Name ?? OwnSpace(processor);
         _tokens = tokens;
     }
 
@@ -129,19 +135,19 @@ internal sealed partial class ExpressionEvaluator
     }
 
     // A coprocessor's memory is its bank's space in the hints file; the machine CPU's is the empty one.
-    private static string OwnSpace(IDebugTarget target) => target.Processor.Memory is DebugMemoryBank bank ? bank.Name : "";
+    private static string OwnSpace(IDebugProcessor processor) => processor.Memory is DebugMemoryBank bank ? bank.Name : "";
 
     private static string Space(DebugMemoryBank? bank, bool cpu, string outer) => bank?.Name ?? (cpu ? "" : outer);
 
     /// <summary>
     ///  Splits a bank prefix from a memory reference, such as <c>aux</c> from <c>aux:$0400</c>.
     /// </summary>
-    /// <param name="target">The machine, whose banks the prefix names.</param>
+    /// <param name="machine">The machine, whose banks the prefix names.</param>
     /// <param name="reference">The reference.</param>
     /// <param name="bank">The bank, or null when the reference names none.</param>
     /// <returns>The rest of the reference.</returns>
     /// <exception cref="FormatException">The prefix names no bank of this machine.</exception>
-    internal static string SplitBank(IDebugTarget target, string reference, out DebugMemoryBank? bank)
+    internal static string SplitBank(IDebugTarget machine, string reference, out DebugMemoryBank? bank)
     {
         bank = null;
         Match match = BankReference().Match(reference);
@@ -149,7 +155,7 @@ internal sealed partial class ExpressionEvaluator
 
         // A memory reference with no bank is already the machine's CPU's.
         if (IsCpu(match.Groups[1].Value)) { return match.Groups[2].Value; }
-        bank = FindBank(target, match.Groups[1].Value);
+        bank = FindBank(machine, match.Groups[1].Value);
         return match.Groups[2].Value;
     }
 
@@ -166,17 +172,17 @@ internal sealed partial class ExpressionEvaluator
             return null;
         }
 
-        return FindBank(_target, name);
+        return FindBank(_machine, name);
     }
 
-    private static DebugMemoryBank FindBank(IDebugTarget target, string name) =>
-        target.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase))
-            ?? throw new FormatException(target.Banks.Count == 0
+    private static DebugMemoryBank FindBank(IDebugTarget machine, string name) =>
+        machine.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new FormatException(machine.Banks.Count == 0
                 ? $"This machine has no memory banks; '{name}:' names none."
-                : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", target.Banks.Select(bank => bank.Name))}.");
+                : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", machine.Banks.Select(bank => bank.Name))}.");
 
     private byte Peek(DebugMemoryBank? bank, bool cpu, uint address) => bank is null
-        ? (cpu ? _target.Machine : _target).Processor.Peek(address)
+        ? (cpu ? _machine.Processor : _processor).Peek(address)
         : bank.Peek((ushort)address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
 
     private long Parse(int minimum)
@@ -224,7 +230,7 @@ internal sealed partial class ExpressionEvaluator
             string outer = _space;
             _space = Space(bank, cpu, outer);
             // A bank's addresses are 16-bit; memory as a CPU maps it has as many as that CPU's.
-            InstructionSet isa = bank?.InstructionSet ?? (cpu ? _target.Machine : _target).Processor.InstructionSet;
+            InstructionSet isa = bank?.InstructionSet ?? (cpu ? _machine.Processor : _processor).InstructionSet;
             uint mask = bank is null ? isa.AddressMask : 0xFFFF;
             long at = Parse(minimum: 0);
             if (at < 0 || at > mask)
@@ -266,8 +272,7 @@ internal sealed partial class ExpressionEvaluator
         }
 
         if (char.IsDigit(token[0])) { return long.Parse(token, CultureInfo.InvariantCulture); }
-        IDebugProcessor processor = _target.Processor;
-        return processor.Registers.Value(_registers, token) ?? _symbols.Resolve(token, processor, _space);
+        return _processor.Registers.Value(_registers, token) ?? _symbols.Resolve(token, _processor, _space);
     }
 
     private void Expect(string token)

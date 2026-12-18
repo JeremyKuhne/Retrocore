@@ -443,7 +443,7 @@ internal sealed partial class DebugSession
                 try
                 {
                     string rest = ExpressionEvaluator.SplitBank(Target, name.Trim(), out bank);
-                    address = CheckedAddress(new ExpressionEvaluator(Target, _debug, rest, bank: bank).Evaluate(), bank);
+                    address = CheckedAddress(new ExpressionEvaluator(Target, Target.Processor, _debug, rest, bank: bank).Evaluate(), bank);
                     if (bank is not null && bank.Peek((ushort)address.Value) is null)
                     {
                         state.Problem = $"{bank.Label} has no byte at ${address:X4}.";
@@ -1280,7 +1280,7 @@ internal sealed partial class DebugSession
             try
             {
                 state.ConditionTokens ??= ExpressionEvaluator.Tokenize(condition);
-                ExpressionEvaluator evaluator = new(TriggeringCpu, _debug, state.ConditionTokens);
+                ExpressionEvaluator evaluator = new(Target, TriggeringCpu.Processor, _debug, state.ConditionTokens);
                 if (evaluator.Evaluate() == 0) { return false; }
             }
             catch (Exception exception) when (IsEvaluationError(exception))
@@ -1402,7 +1402,7 @@ internal sealed partial class DebugSession
         try
         {
             // The CPU that reached the logpoint, as its condition uses: a Z80 logpoint's {A} is the Z80's.
-            long value = new ExpressionEvaluator(TriggeringCpu, _debug, expression).Evaluate();
+            long value = new ExpressionEvaluator(Target, TriggeringCpu.Processor, _debug, expression).Evaluate();
             return format switch
             {
                 "d" => value.ToString(CultureInfo.InvariantCulture),
@@ -1418,7 +1418,7 @@ internal sealed partial class DebugSession
         }
     }
 
-    private long Evaluate(string expression) => new ExpressionEvaluator(Target, _debug, expression).Evaluate();
+    private long Evaluate(string expression) => new ExpressionEvaluator(Target, Target.Processor, _debug, expression).Evaluate();
 
     private static bool IsEvaluationError(Exception exception) =>
         exception is FormatException or OverflowException or DivideByZeroException or ArgumentException;

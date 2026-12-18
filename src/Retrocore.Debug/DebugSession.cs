@@ -323,7 +323,7 @@ internal sealed partial class DebugSession
             bool cpu;
             try
             {
-                value = new ExpressionEvaluator(FrameTarget(frameId), _debug, expression, FrameRegisters(frameId))
+                value = new ExpressionEvaluator(Target, FrameTarget(frameId).Processor, _debug, expression, FrameRegisters(frameId))
                     .EvaluateReference(out bank, out cpu);
             }
             catch (FormatException) when (HasBasicThread

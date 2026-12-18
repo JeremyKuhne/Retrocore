@@ -96,6 +96,16 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
 
     private IDisplay[]? _displays;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   One source, forwarding to this class's <see cref="TakeAudio()"/> members, which targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<IAudioOutput> Audio => _audio ??= [new TargetAudio(this)];
+
+    private IAudioOutput[]? _audio;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -545,10 +555,10 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
         return frame;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IAudioOutput.Take()"/>
     public virtual JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IAudioOutput.Take(out PcmBlock)"/>
     public virtual bool TakeAudio(out PcmBlock block)
     {
         block = default;

@@ -196,6 +196,25 @@ public sealed class DebugTargetServicesTests
             .Should().Be(((IDebugTarget)target).DisplayState(running: false).ToJsonString());
     }
 
+    /// <summary>
+    ///  The Apple IIe has one sound output, which the SoftCard's Z80 view shares.
+    /// </summary>
+    [TestMethod]
+    public void AudioHasOneOutputTheSoftCardShares()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        IReadOnlyList<IAudioOutput> audio = ((IDebugTarget)target).Audio;
+        audio.Should().ContainSingle();
+        audio.Should().BeSameAs(((IDebugTarget)target).Audio, "the list is made once");
+        audio[0].Id.Should().Be("main");
+        audio[0].Take().Should().BeNull("nothing has run");
+
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        ((IDebugTarget)softCard).Audio.Should().BeSameAs(audio);
+    }
+
     // An Apple IIe with blank ROMs.
     private static Apple2Machine Apple2() =>
         new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));

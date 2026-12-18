@@ -60,6 +60,11 @@ internal interface IDebugTarget : IDebugProcessor
     IReadOnlyList<IDisplay> Displays { get; }
 
     /// <summary>
+    ///  Gets the machine's sound outputs, the main one first.
+    /// </summary>
+    IReadOnlyList<IAudioOutput> Audio { get; }
+
+    /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
     ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>
@@ -225,22 +230,6 @@ internal interface IDebugTarget : IDebugProcessor
     /// <param name="running">Whether the machine is running.</param>
     /// <returns>The frame.</returns>
     JsonObject DisplayFrame(bool running);
-
-    /// <summary>
-    ///  Takes the audio the machine made since the last call, for the panel to play while running.
-    /// </summary>
-    /// <returns>
-    ///  The <c>rate</c>, <c>channels</c> and base64 16-bit PCM <c>samples</c>, or null when sound is off or nothing
-    ///  has collected.
-    /// </returns>
-    JsonObject? TakeAudio();
-
-    /// <summary>
-    ///  Takes the audio the machine made since the last call as 16-bit PCM, for a player in the same process.
-    /// </summary>
-    /// <param name="block">The samples, valid until the machine makes or takes more sound.</param>
-    /// <returns>Whether sound is on and any samples had collected.</returns>
-    bool TakeAudio(out PcmBlock block);
 
     /// <summary>
     ///  Presses the machine's reset: CONTROL-RESET on the IIe, the reset button on the Model I.

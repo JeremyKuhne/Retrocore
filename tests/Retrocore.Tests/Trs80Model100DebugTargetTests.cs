@@ -572,7 +572,7 @@ public sealed class Trs80Model100DebugTargetTests
             JsonObject options = new() { ["cassette"] = wave, ["sound"] = "off" };
             Trs80Model100DebugTarget loader = Launch(Path.Join(folder, "b.ram"), options);
             loader.Hardware().Single(row => row.Id == "sound").Value.Should().Be("off");
-            loader.TakeAudio().Should().BeNull();
+            loader.MainAudio.Take().Should().BeNull();
             Run(loader, 3);
             Type(loader, "BASIC\r");
             Run(loader, 1);

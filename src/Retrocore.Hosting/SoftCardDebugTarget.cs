@@ -328,6 +328,14 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// </remarks>
     public override IReadOnlyList<IDisplay> Displays => _host.Displays;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's sound, as its host gives it.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IAudioOutput> Audio => _host.Audio;
+
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
@@ -453,11 +461,11 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => _host.MainDisplay.Size;
 
-    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
-    public override JsonObject? TakeAudio() => _host.TakeAudio();
+    /// <inheritdoc cref="IAudioOutput.Take()"/>
+    public override JsonObject? TakeAudio() => _host.MainAudio.Take();
 
-    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
-    public override bool TakeAudio(out PcmBlock block) => _host.TakeAudio(out block);
+    /// <inheritdoc cref="IAudioOutput.Take(out PcmBlock)"/>
+    public override bool TakeAudio(out PcmBlock block) => _host.MainAudio.Take(out block);
 
     /// <inheritdoc cref="IInputService.Key"/>
     public override bool Key(int code) => _host.Input.Key(code);

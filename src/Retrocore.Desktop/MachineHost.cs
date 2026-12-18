@@ -1402,9 +1402,16 @@ internal sealed class MachineHost : DisposableBase
 
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
                 // batch from the old speed queued after its clear.
-                if (_target.TakeAudio(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
+                // The main output plays; any others are not mixed in yet, so what they make is dropped.
+                IReadOnlyList<IAudioOutput> sources = _target.Audio;
+                if (sources[0].Take(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
                 {
                     _audio.Queue(audio);
+                }
+
+                for (int index = 1; index < sources.Count; index++)
+                {
+                    sources[index].Take(out _);
                 }
 
                 Volatile.Write(ref _publishedCycles, _target.CycleCount);

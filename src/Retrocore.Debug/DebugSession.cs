@@ -2665,7 +2665,7 @@ internal sealed partial class DebugSession
                     if (token.IsCancellationRequested) { return; }
 
                     // Sound made while stopped would play as a burst; the panel hears only what runs from here.
-                    Target.TakeAudio(out _);
+                    DropAudio();
                     paceCycles = Target.MachineTicks;
                     StartMeasuring();
                     _running = token;
@@ -2748,12 +2748,12 @@ internal sealed partial class DebugSession
                             if (!_textOnly)
                             {
                                 NotifyFrame(running: true);
-                                if (Target.TakeAudio() is { } audio) { Notify("retro/audio", audio); }
+                                NotifyAudio();
                                 NotifySourceCycles();
                             }
                             else
                             {
-                                Target.TakeAudio(out _);
+                                DropAudio();
                             }
 
                             NotifyStatus();
@@ -3246,6 +3246,30 @@ internal sealed partial class DebugSession
 
         DapTransport transport = _transport ?? throw new InvalidOperationException("The session is not registered with a transport.");
         transport.SendFrame(state, changed ? _sentPixels : ReadOnlyMemory<byte>.Empty);
+    }
+
+    // Sends retro/audio for each sound output that made any, naming it as the body's source.
+    private void NotifyAudio()
+    {
+        IReadOnlyList<IAudioOutput> sources = Target.Audio;
+        for (int index = 0; index < sources.Count; index++)
+        {
+            if (sources[index].Take() is { } audio)
+            {
+                audio["source"] = sources[index].Id;
+                Notify("retro/audio", audio);
+            }
+        }
+    }
+
+    // Takes and drops the sound every output has made.
+    private void DropAudio()
+    {
+        IReadOnlyList<IAudioOutput> sources = Target.Audio;
+        for (int index = 0; index < sources.Count; index++)
+        {
+            sources[index].Take(out _);
+        }
     }
 
     private void Notify(string method, JsonObject body) =>

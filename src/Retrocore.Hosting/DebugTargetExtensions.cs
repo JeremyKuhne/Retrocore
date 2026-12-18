@@ -35,6 +35,11 @@ internal static class DebugTargetExtensions
         public IDisplay MainDisplay => target.Displays[0];
 
         /// <summary>
+        ///  Gets the target's main sound output, the first of its <see cref="IDebugTarget.Audio"/>.
+        /// </summary>
+        public IAudioOutput MainAudio => target.Audio[0];
+
+        /// <summary>
         ///  Adds the pixels of each display after the main one to its entry in a frame's <c>displays</c>, as base64
         ///  in its <c>video</c> object's <c>pixels</c>; the main display's go in the frame's own <c>video</c>.
         /// </summary>

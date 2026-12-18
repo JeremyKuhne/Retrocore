@@ -37,11 +37,12 @@ namespace Retrocore.Basic;
 ///  </para>
 ///  <para>
 ///   SAVE writes a program as text, each line as SmartBASIC lists it with LIST_SPACE 0, and LOAD types the file's
-///   lines in after a NEW (<see cref="FromImage"/>, <see cref="Image"/>). Writing a program into memory, clearing the
-///   variables and the running line are left for BASIC-level debugging, which needs SmartBASIC's run-time state.
+///   lines in after a NEW (<see cref="FromImage"/>, <see cref="Image"/>). <see cref="Write"/> puts a program into memory
+///   as typing it after a NEW would; the running line is in the Z80's alternate registers, which the debug target
+///   reads.
 ///  </para>
 /// </remarks>
-internal sealed class SmartBasicDialect : BasicDialect
+internal sealed partial class SmartBasicDialect : BasicDialect
 {
     /// <summary>
     ///  LINE_INDEX: the program's line index, its lowest byte (2 bytes).
@@ -505,43 +506,6 @@ internal sealed class SmartBasicDialect : BasicDialect
 
         return [.. bytes];
     }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   From the line index to the end of the highest line's tokens.
-    ///  </para>
-    /// </remarks>
-    internal override (int Start, int End) ProgramBounds(IBasicMemory memory)
-    {
-        int index = BasicProgram.Word(memory, LineIndex);
-        int count = Math.Min(BasicProgram.Word(memory, LineCount), MaximumLines);
-        int end = index + (count * IndexEntrySize);
-        for (int line = 0; line < count; line++)
-        {
-            int at = BasicProgram.Word(memory, index + (line * IndexEntrySize) + 2);
-            int limit = at + 0x10000;
-            while (at < 0xFFFF && at < limit && memory.Read(at) != 0) { at += memory.Read(at) + 1; }
-            end = Math.Max(end, Math.Min(at + 1, 0x10000));
-        }
-
-        return (index, end);
-    }
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
-    internal override byte[] MemoryImage(BasicProgram program, int start) =>
-        throw new NotSupportedException($"Laying out {DisplayName}'s program in memory is not supported yet.");
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
-    internal override int WriteLimit(IBasicMemory memory) =>
-        throw new NotSupportedException($"Writing {DisplayName}'s program into memory is not supported yet.");
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: clearing is left for BASIC-level debugging.</exception>
-    internal override void Clear(IBasicMemory memory) =>
-        throw new NotSupportedException($"Clearing {DisplayName}'s variables is not supported yet.");
 
     /// <inheritdoc/>
     internal override CrunchOutput Crunch(ReadOnlySpan<int> text)

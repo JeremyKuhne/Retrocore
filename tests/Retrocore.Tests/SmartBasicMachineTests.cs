@@ -194,6 +194,105 @@ public sealed class SmartBasicMachineTests
         ((SmartBasicDialect)loaded.Dialect).Symbols.Should().Equal(((SmartBasicDialect)read.Dialect).Symbols);
     }
 
+    private static readonly string[] s_running =
+    [
+        "10 DIM D(3):DEF FN SQ(X)=X*X",
+        "20 FOR I=1 TO 3:D(I)=FN SQ(I):NEXT I",
+        "30 READ A$,N:PRINT A$;N;D(3)",
+        "40 GOSUB 100:PRINT T%",
+        "50 END",
+        "100 T%=D(1)+D(2):RETURN",
+        "110 DATA HI,7"
+    ];
+
+    /// <summary>
+    ///  A program the dialect writes into memory after a NEW is laid out as typing its lines in order leaves it:
+    ///  the same line index, lines, symbols and pointers; and it runs as the typed program does.
+    /// </summary>
+    [TestMethod]
+    public void WrittenProgramIsTheTypedOne()
+    {
+        AdamMachine machine = Boot(out _);
+        DelegateBasicMemory memory = new(address => machine.Bus.Peek((ushort)address), (address, value) => machine.Bus.Write((ushort)address, value));
+
+        // After a NEW, which leaves the 29 built-in functions without the JF and JL that SmartBASIC starts with.
+        Type(machine, "NEW\r");
+        WaitForPrompt(machine, 10);
+        foreach (string line in s_running)
+        {
+            Type(machine, line + "\r");
+            WaitForPrompt(machine, 10);
+        }
+
+        byte[] typed = Snapshot(machine);
+        string typedRun = RunProgram(machine);
+
+        Type(machine, "NEW\r");
+        WaitForPrompt(machine, 10);
+        BasicProgram program = BasicProgram.Parse("REM retrocore smartbasic\n" + string.Join('\n', s_running) + "\n").Program
+            ?? throw new InvalidOperationException("No program.");
+
+        program.Write(memory);
+        byte[] written = Snapshot(machine);
+
+        // The pointers from LINE_INDEX to STRINGS_START, the symbol table's flags and values, the built-in functions'
+        // names, and the program; the second byte of a one-letter name is whatever followed it as it was typed.
+        int[] pointers =
+        [
+            SmartBasicDialect.LineIndex, SmartBasicDialect.LineCount, SmartBasicDialect.LineIndexSize,
+            SmartBasicDialect.SymbolTable, SmartBasicDialect.ArraysStart, SmartBasicDialect.ArraysEnd,
+            SmartBasicDialect.SymbolCount, SmartBasicDialect.VariablesBottom, SmartBasicDialect.StringsTop,
+            SmartBasicDialect.StringsStart
+        ];
+
+        foreach (int pointer in pointers)
+        {
+            Word(written, pointer).Should().Be(Word(typed, pointer), $"the word at ${pointer:X4}");
+        }
+
+        int table = Word(typed, SmartBasicDialect.SymbolTable);
+        int count = Word(typed, SmartBasicDialect.SymbolCount);
+        for (int number = 0; number < count; number++)
+        {
+            int entry = table + (number * SmartBasicDialect.SymbolSize);
+            bool shortName = (typed[entry] & SmartBasicSymbol.NameLength) == 1;
+            int compared = shortName ? 4 : 5;
+            Convert.ToHexString(written, entry, compared).Should().Be(Convert.ToHexString(typed, entry, compared), $"symbol {number}");
+        }
+
+        int arrays = Word(typed, SmartBasicDialect.ArraysStart);
+        int end = Word(typed, SmartBasicDialect.ArraysEnd);
+        Convert.ToHexString(written, arrays, end - arrays).Should().Be(Convert.ToHexString(typed, arrays, end - arrays));
+        int index = Word(typed, SmartBasicDialect.LineIndex);
+        Convert.ToHexString(written, index, SmartBasicDialect.ProgramTop - index)
+            .Should().Be(Convert.ToHexString(typed, index, SmartBasicDialect.ProgramTop - index));
+
+        RunProgram(machine).Should().Be(typedRun);
+        typedRun.Should().Be("HI79\n5", "PRINT A$;N;D(3) and PRINT T%");
+    }
+
+    // The 64K the Z80 sees.
+    private static byte[] Snapshot(AdamMachine machine)
+    {
+        byte[] bytes = new byte[0x10000];
+        for (int address = 0; address < bytes.Length; address++) { bytes[address] = machine.Bus.Peek((ushort)address); }
+        return bytes;
+    }
+
+    private static int Word(byte[] bytes, int address) => bytes[address] | (bytes[address + 1] << 8);
+
+    // Clears the screen, runs the program, and gives the window's rows after RUN.
+    private static string RunProgram(AdamMachine machine)
+    {
+        Type(machine, "HOME\r");
+        WaitForPrompt(machine, 10);
+        Type(machine, "RUN\r");
+        WaitForPrompt(machine, 30);
+        string[] rows = Window(machine.Bus.Video);
+        int run = Array.FindLastIndex(rows, row => row.StartsWith("]RUN", StringComparison.Ordinal));
+        return string.Join('\n', rows[(run + 1)..^1].Select(row => row.TrimEnd())).TrimEnd();
+    }
+
     private static string Hex(BasicLine line) => $"{line.Number}: {Convert.ToHexString(line.Tokens.Span)}";
 
     // Boots SmartBASIC from its data pack, to its prompt.

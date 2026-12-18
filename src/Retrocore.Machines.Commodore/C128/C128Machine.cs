@@ -240,8 +240,8 @@ internal sealed class C128Machine
         }
 
         // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At 2 MHz
-        // the 8502's two accesses both take this cycle's time (an approximation: the kernals' serial routines time the
-        // bus at 1 MHz, as C64 mode's always run there).
+        // the 8502's two accesses both take this cycle's time, an approximation: the 128 kernal's serial routines drop
+        // to 1 MHz while they run the bus (Mapping's $E38C and $E573), and C64 mode's run at 1 MHz.
         if (_disks.Length != 0)
         {
             StepDisks();

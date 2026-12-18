@@ -167,14 +167,14 @@ internal sealed partial class DebugSession
 
     // Whether a write can reach a byte now.
     private bool Writable(DebugMemoryBank? bank, uint address) => bank is null
-        ? Target.CanPoke(address)
+        ? Target.Processor.CanPoke(address)
         : bank.Writable((ushort)address);
 
     // Writes a byte, reporting whether the write reached it.
     private bool Write(DebugMemoryBank? bank, uint address, byte value)
     {
         if (bank is not null) { return bank.Poke?.Invoke((ushort)address, value) ?? false; }
-        Target.Poke(address, value);
+        Target.Processor.Poke(address, value);
         return true;
     }
 

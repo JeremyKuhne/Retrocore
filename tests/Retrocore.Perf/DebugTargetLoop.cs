@@ -74,7 +74,7 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
     internal override byte Peek(ushort address) => _target.Processor.Peek(address);
 
     /// <inheritdoc/>
-    internal override void Poke(ushort address, byte value) => _target.Poke(address, value);
+    internal override void Poke(ushort address, byte value) => _target.Processor.Poke(address, value);
 
     /// <inheritdoc/>
     internal override byte[] Picture() => _target.MainDisplay.Render().ToArray();

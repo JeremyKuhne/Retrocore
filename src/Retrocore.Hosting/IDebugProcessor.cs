@@ -193,4 +193,27 @@ internal interface IDebugProcessor : IDebugMemory
     /// </summary>
     /// <returns>The position, as a cycle within the video frame, or null.</returns>
     int? CycleBreak();
+
+    /// <summary>
+    ///  Gets what the CPU reads at an address now, as the machine's <see cref="IDebugTarget.MemoryInspection"/>
+    ///  says: the video's own memory, or its kind.
+    /// </summary>
+    /// <param name="address">The CPU address.</param>
+    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
+    string KindAt(uint address);
+
+    /// <summary>
+    ///  Writes memory for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The value.</param>
+    void Poke(uint address, byte value);
+
+    /// <summary>
+    ///  Gets whether <see cref="Poke"/> can write an address now: whether it reads RAM rather than ROM, I/O or
+    ///  nothing.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>Whether a write would succeed.</returns>
+    bool CanPoke(uint address);
 }

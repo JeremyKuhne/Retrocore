@@ -541,7 +541,7 @@ internal sealed partial class DebugSession
             {
                 try
                 {
-                    Target.Poke((uint)address, bytes[index]);
+                    Target.Processor.Poke((uint)address, bytes[index]);
                     written.Add(((uint)address, old));
                 }
                 catch (ArgumentException exception)
@@ -568,7 +568,7 @@ internal sealed partial class DebugSession
             // Put back what was written, so the write changes nothing.
             foreach ((uint address, byte old) in written)
             {
-                if (bank is null) { Target.Poke(address, old); }
+                if (bank is null) { Target.Processor.Poke(address, old); }
                 else { bank.Poke?.Invoke((ushort)address, old); }
             }
 

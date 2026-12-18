@@ -435,7 +435,7 @@ internal sealed partial class DebugSession
     private string? Mapping(DebugMemoryBank? bank, uint address)
     {
         if (Target.Banks.Count == 0) { return null; }
-        Enum read = Target.ReadArea(address), write = Target.WriteArea(address);
+        Enum read = Target.Processor.ReadArea(address), write = Target.Processor.WriteArea(address);
         if (bank is null)
         {
             return read.Equals(write) ? $"Reads and writes {AreaName(read)}" : $"Reads {AreaName(read)}, writes {AreaName(write)}";
@@ -443,7 +443,7 @@ internal sealed partial class DebugSession
 
         ushort inBank = (ushort)address;
         if (bank.AreaOf(inBank) is null) { return $"{bank.Label} has no byte here"; }
-        bool reads = bank.ReadBy(Target, inBank), writes = bank.WrittenBy(Target, inBank);
+        bool reads = bank.ReadBy(Target.Processor, inBank), writes = bank.WrittenBy(Target.Processor, inBank);
         // A read-only or protected bank's writes go nowhere, though a target that names no write area of its own
         // gives the bank's own area, so that is no write destination to name.
         bool elsewhere = !bank.Areas.Contains(write);

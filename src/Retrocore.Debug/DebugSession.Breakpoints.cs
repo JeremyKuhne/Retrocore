@@ -255,7 +255,7 @@ internal sealed partial class DebugSession
     {
         if (_target is null || !Target.HasBeam) { return; }
         IEnumerable<int> filter = BreaksOn(ScanlineFilter) ? _scanlinePositions : [];
-        Target.SetBeamBreaks([.. _beamBreakpoints.Select(beam => beam.Position).Concat(filter)]);
+        Target.Processor.SetBeamBreaks([.. _beamBreakpoints.Select(beam => beam.Position).Concat(filter)]);
     }
 
     private bool BreaksOn(string filter) => _exceptionFilters.Contains(filter);
@@ -700,7 +700,7 @@ internal sealed partial class DebugSession
                 int start = int.Parse(match.Groups["start"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 int length = int.Parse(match.Groups["length"].Value, NumberStyles.None, CultureInfo.InvariantCulture);
                 state.Location = $"{Describe(port, start, length, bank?.Name ?? name)} ({Access(access)})";
-                if (port && _target is { HasPorts: false })
+                if (port && _target?.Processor is { HasPorts: false })
                 {
                     state.Problem ??= "This CPU has no I/O ports.";
                 }
@@ -741,7 +741,7 @@ internal sealed partial class DebugSession
     {
         string prefix = port ? "port " : bank is null ? "" : $"{bank}:";
         // The CPU's own memory takes as many digits as its addresses do, six on the Lisa's 68000.
-        bool wide = !port && bank is null && (_target?.InstructionSet.AddressMask ?? 0xFFFF) > 0xFFFF;
+        bool wide = !port && bank is null && (_target?.Processor.InstructionSet.AddressMask ?? 0xFFFF) > 0xFFFF;
         string digits = port && start + length <= 0x100 ? "X2" : wide ? "X6" : "X4";
         string first = start.ToString(digits, CultureInfo.InvariantCulture);
         if (length == 1) { return $"{prefix}${first}"; }
@@ -863,7 +863,7 @@ internal sealed partial class DebugSession
         reason = null;
         if (PortExpression().Match(name) is { Success: true } port)
         {
-            if (!Target.HasPorts)
+            if (!Target.Processor.HasPorts)
             {
                 reason = "This CPU has no I/O ports.";
                 return null;
@@ -879,7 +879,7 @@ internal sealed partial class DebugSession
             return (false, bank, (int)CheckedAddress(address, bank), ReadLength(memory));
         }
 
-        if (Target.Registers.Value(Target.Frame, name) is not null)
+        if (Target.Processor.Registers.Value(Target.Processor.Frame, name) is not null)
         {
             reason = "Registers cannot be watched; watch memory, such as [$0400].";
             return null;
@@ -1061,12 +1061,12 @@ internal sealed partial class DebugSession
         string? description = null;
         foreach (BreakpointSite site in sites)
         {
-            if (site.Bank is { } bank && !bank.Areas.Contains(cpu.ReadArea(pc))) { continue; }
+            if (site.Bank is { } bank && !bank.Areas.Contains(cpu.Processor.ReadArea(pc))) { continue; }
             if (site.Bank is null && site.Module is null && !machineCpu) { continue; }
             int? levels = null;
             if (site.Module is { } module)
             {
-                if (!DebugInfo.Active(module, cpu, pc) || module.Position(cpu, pc) is not { } position)
+                if (!DebugInfo.Active(module, cpu.Processor, pc) || module.Position(cpu.Processor, pc) is not { } position)
                 {
                     continue;
                 }
@@ -1087,7 +1087,7 @@ internal sealed partial class DebugSession
             description ??= error;
         }
 
-        if (_systemCallBreakpoints.Count != 0 && machineCpu && Target.SystemCall(pc) is { } call)
+        if (_systemCallBreakpoints.Count != 0 && machineCpu && Target.Processor.SystemCall(pc) is { } call)
         {
             foreach ((byte? number, BreakpointState state) in _systemCallBreakpoints)
             {
@@ -1130,7 +1130,9 @@ internal sealed partial class DebugSession
             // only accesses to soft switches change it.
             if (!own
                 && watch.Bank is { } bank
-                && !bank.Areas.Contains(write ? Target.WriteArea(cycle.Address) : Target.ReadArea(cycle.Address)))
+                && !bank.Areas.Contains(write
+                    ? Target.Processor.WriteArea(cycle.Address)
+                    : Target.Processor.ReadArea(cycle.Address)))
             {
                 continue;
             }
@@ -1367,7 +1369,8 @@ internal sealed partial class DebugSession
     {
         if (placeholder.Trim().Equals("sos", StringComparison.OrdinalIgnoreCase))
         {
-            return Target.DescribeSystemCall(Target.ProgramCounter) ?? "{sos: no SOS call is made here}";
+            IDebugProcessor cpu = Target.Processor;
+            return cpu.DescribeSystemCall(cpu.ProgramCounter) ?? "{sos: no SOS call is made here}";
         }
 
         int comma = placeholder.LastIndexOf(',');

@@ -219,7 +219,7 @@ public sealed partial class W65C816DisassemblyTests
     private static BankedTarget Attach(DapTestClient client, uint pc, byte status, bool emulation)
     {
         client.Request("initialize", []).Bool("supportsDisassembleRequest").Should().BeTrue();
-        IDebugTarget target = DispatchProxy.Create<IDebugTarget, BankedTarget>();
+        IDebugTarget target = DispatchProxy.Create<IProcessorTarget, BankedTarget>();
         BankedTarget probe = (BankedTarget)target;
         probe.State = new(0, 0, 0, 0x01FF, 0, 0, (byte)(pc >> 16), unchecked((ushort)pc), status, emulation);
         SessionField("_target").SetValue(client.Session, target);

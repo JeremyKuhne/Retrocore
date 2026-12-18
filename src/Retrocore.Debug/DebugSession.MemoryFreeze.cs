@@ -38,13 +38,13 @@ internal sealed partial class DebugSession
     // frozen byte, so most instructions check none; a device's own writes go back at the next slice.
     private void FreezeCycle(IDebugTarget cpu)
     {
-        if (cpu.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
+        if (cpu.Processor.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
             || cpu is SoftCardDebugTarget { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite })
         {
             _freezeWritten = true;
         }
 
-        if (!_freezeWritten || !cpu.IsInstructionBoundary) { return; }
+        if (!_freezeWritten || !cpu.Processor.IsInstructionBoundary) { return; }
         _freezeWritten = false;
         ApplyFreezes();
     }
@@ -153,7 +153,7 @@ internal sealed partial class DebugSession
                 throw new ArgumentException($"{Reference(bank, address)} is not RAM now, so it cannot be frozen.");
             }
 
-            _frozen[(bank?.Name, address)] = (value, bank is null ? Target.WriteArea(address) : null);
+            _frozen[(bank?.Name, address)] = (value, bank is null ? Target.Processor.WriteArea(address) : null);
             done.Add((address, old, before));
         }
     }
@@ -190,7 +190,7 @@ internal sealed partial class DebugSession
     }
 
     // Whether a freeze holds now: a byte of the CPU's memory waits while another area is mapped where it was frozen.
-    private bool Holds(Enum? area, uint address) => area is null || Equals(Target.WriteArea(address), area);
+    private bool Holds(Enum? area, uint address) => area is null || Equals(Target.Processor.WriteArea(address), area);
 
     // Writes the frozen bytes back where the program changed them; one whose memory is mapped away waits, and one
     // whose bank is gone is thawed.
@@ -235,7 +235,7 @@ internal sealed partial class DebugSession
             IDebugTarget target = FrameTarget(frameId);
             ExpressionEvaluator evaluator = new(target, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
-            uint mask = bank is null ? (cpu ? target.Machine : target).InstructionSet.AddressMask : 0xFFFF;
+            uint mask = bank is null ? (cpu ? target.Machine : target).Processor.InstructionSet.AddressMask : 0xFFFF;
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }
             if (address < 0 || address > mask) { return false; }
             int length = ReadLength(read);

@@ -304,7 +304,7 @@ internal sealed partial class DebugSession
     // up to BASIC's stack, which runs down from HIMEM.
     private List<JsonNode?> BbcProgramVariables(string line, Func<int, int, string> span)
     {
-        int page = Target.Peek(BbcBasicDialect.PageHigh) << 8;
+        int page = Target.Processor.Peek(BbcBasicDialect.PageHigh) << 8;
         int top = Word(BbcBasicDialect.Top);
         int lomem = Word(BbcBasicDialect.Lomem);
         int heap = Word(BbcBasicDialect.Heap);
@@ -442,8 +442,8 @@ internal sealed partial class DebugSession
             {
                 bool between = BasicDirect
                     || (ActiveBasic is not null
-                        && Target.IsInstructionBoundary
-                        && Interpreter.StatementStart((ushort)Target.ProgramCounter) is not null);
+                        && Target.Processor.IsInstructionBoundary
+                        && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
 
                 if (!between) { throw new InvalidOperationException(NewVariableBetween); }
                 variable = variables.Create(name);

@@ -140,7 +140,7 @@ public class SuspendedFrameTests
                     ?? throw new AssertFailedException("No SoftCard.")
                 : machineTarget;
 
-            target.StackPointer.Should().Be(called);
+            target.Processor.StackPointer.Should().Be(called);
             Caller(client, thread).String("name").Should().NotEndWith("(suspended)");
 
             // No request writes the stack pointer while stopped today, so the test sets it on the CPU directly. It
@@ -203,14 +203,20 @@ public class SuspendedFrameTests
             bool held = false;
             for (int cycle = 0; cycle < 400_000 && !held; cycle++)
             {
-                target.StepCycle();
-                if (target.IsInstructionBoundary && target.CallStack.Depth() == 1) { called = target.StackPointer; }
-                bool partway = target.IsHeld && !target.IsInstructionBoundary;
-                held = partway && called >= 0 && target.CallStack.Depth() == 1 && target.StackPointer > called + 1;
+                target.Processor.StepCycle();
+                if (target.Processor.IsInstructionBoundary && target.Processor.CallStack.Depth() == 1)
+                {
+                    called = target.Processor.StackPointer;
+                }
+
+                IDebugProcessor cpu = target.Processor;
+                bool partway = cpu.IsHeld && !cpu.IsInstructionBoundary;
+                held = partway && called >= 0 && cpu.CallStack.Depth() == 1 && cpu.StackPointer > called + 1;
             }
 
             held.Should().BeTrue("a bad line holds the RTS after it has moved S");
-            target.CallStack.IsSuspended(1, target.StackPointer).Should().BeTrue("the shown S would mark the caller");
+            target.Processor.CallStack.IsSuspended(1, target.Processor.StackPointer)
+                .Should().BeTrue("the shown S would mark the caller");
 
             Invalidate(session);
             Caller(client, 1).String("name").Should().NotEndWith("(suspended)");
@@ -237,7 +243,7 @@ public class SuspendedFrameTests
             Z80Registers z80 = softCard.Card.Processor.Registers;
             z80.SP = (ushort)value;
             softCard.Card.Processor.Registers = z80;
-            target.StackPointer.Should().Be(value);
+            target.Processor.StackPointer.Should().Be(value);
             return;
         }
 
@@ -257,7 +263,7 @@ public class SuspendedFrameTests
 
         stack.SetValue(values, Convert.ChangeType(value, stack.PropertyType, provider: null));
         registers.SetValue(cpu, values);
-        target.StackPointer.Should().Be(value);
+        target.Processor.StackPointer.Should().Be(value);
     }
 
     private static void Invalidate(object session)

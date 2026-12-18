@@ -9,7 +9,7 @@ namespace Retrocore.Media.Floppy;
 ///  and the directory's entries and blocks.
 /// </summary>
 /// <param name="ReservedTracks">The system's tracks, before the first block (OFF).</param>
-/// <param name="TrackBytes">The bytes on a track.</param>
+/// <param name="TrackBytes">The bytes on a track, its 128-byte records (SPT) in CP/M's order.</param>
 /// <param name="BlockSize">The bytes in a block.</param>
 /// <param name="Blocks">The blocks the disk has (DSM + 1).</param>
 /// <param name="DirectoryEntries">The directory's entries (DRM + 1).</param>
@@ -20,9 +20,57 @@ namespace Retrocore.Media.Floppy;
 public sealed record CpmGeometry(int ReservedTracks, int TrackBytes, int BlockSize, int Blocks, int DirectoryEntries, int DirectoryBlocks)
 {
     /// <summary>
-    ///  Gets the Kaypro II's, as its ROM's disk table gives it: one reserved track of ten 512-byte sectors, 195 1K blocks,
-    ///  and 64 entries in blocks 0 and 1. AL0 (<c>$F0</c>) reserves blocks 0 to 3, as the system goes on in blocks 2 and
-    ///  3: the ROM's boot reads it from track 1's record 16 (<c>TRACK_1_FIRST_RECORD</c> in Kaypro2.asm).
+    ///  Gets the extent mask (EXM): how many 16K extents past the first a directory entry holds.
+    /// </summary>
+    public int ExtentMask { get; init; }
+
+    /// <summary>
+    ///  Gets the Apple II's with the Z-80 SoftCard, as its CP/M 2.2 disks lay it out: three reserved tracks of sixteen
+    ///  256-byte sectors, 128 1K blocks, and 64 entries in blocks 0 and 1. Its sectors are in the order
+    ///  <see cref="CpmSectorOrder.SoftCard(ReadOnlySpan{byte})"/> reads.
+    /// </summary>
+    public static CpmGeometry SoftCard { get; } = new(
+        ReservedTracks: 3,
+        TrackBytes: 16 * 256,
+        BlockSize: 1024,
+        Blocks: 128,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2);
+
+    /// <summary>
+    ///  Gets the TRS-80 Model 4's, as its CP/M 2.2 disk's BIOS gives it for a single-sided double-density disk: two
+    ///  reserved tracks of eighteen 256-byte sectors (SPT 36), 85 2K blocks, 128 entries in blocks 0 and 1, and two
+    ///  extents to an entry (EXM 1). Its sectors are in the order <see cref="CpmSectorOrder.Model4(FloppyDisk)"/>
+    ///  reads.
+    /// </summary>
+    public static CpmGeometry Model4 { get; } = new(
+        ReservedTracks: 2,
+        TrackBytes: 18 * 256,
+        BlockSize: 2048,
+        Blocks: 85,
+        DirectoryEntries: 128,
+        DirectoryBlocks: 2)
+    {
+        ExtentMask = 1
+    };
+
+    /// <summary>
+    ///  Gets the Altair's 8-inch disk's, as CP/M 2.2b's BIOS gives it: two reserved tracks of 32 128-byte records, 150
+    ///  2K blocks, 64 entries in blocks 0 and 1, and one extent to an entry (EXM 0). Its sectors are in the order
+    ///  <see cref="CpmSectorOrder.Altair(ReadOnlySpan{byte})"/> reads.
+    /// </summary>
+    public static CpmGeometry Altair { get; } = new(
+        ReservedTracks: 2,
+        TrackBytes: 32 * 128,
+        BlockSize: 2048,
+        Blocks: 150,
+        DirectoryEntries: 64,
+        DirectoryBlocks: 2);
+
+    /// <summary>
+    ///  Gets the Kaypro II's, as its ROM's disk table gives it: one reserved track of ten 512-byte sectors, 195 1K
+    ///  blocks, and 64 entries in blocks 0 and 1. AL0 (<c>$F0</c>) reserves blocks 0 to 3, as the system goes on in
+    ///  blocks 2 and 3: the ROM's boot reads it from track 1's record 16 (<c>TRACK_1_FIRST_RECORD</c> in Kaypro2.asm).
     /// </summary>
     public static CpmGeometry KayproII { get; } = new(
         ReservedTracks: 1,

@@ -7,20 +7,21 @@ using System.Text;
 namespace Retrocore.Media.Floppy;
 
 /// <summary>
-///  The CP/M 2.2 file system on a disk image whose sectors are in order with no skew, as the Kaypro II's are: its
-///  directory, and the files it lists in blocks.
+///  The CP/M 2.2 file system on a disk image whose sectors are in order with no skew, as the Kaypro II's are, or as
+///  <see cref="CpmSectorOrder"/> reads another machine's: its directory, and the files it lists in blocks.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The disk's first <see cref="CpmGeometry.ReservedTracks"/> tracks hold the system; the blocks follow from there,
-///   the directory from the first of them, and no file takes the blocks the allocation vector reserves
-///   (<see cref="CpmGeometry.DirectoryBlocks"/>). A name's and type's top bits are attributes (read-only, system),
-///   which a name is compared without. Each directory entry is 32 bytes: the user number (<c>$E5</c> for an unused
-///   entry), the name, padded with spaces to eight, the type to three, the extent's number, two bytes CP/M keeps (the
-///   second the extent's number over 32), the count of 128-byte records in the extent, and the extent's blocks, a byte
-///   each while the disk has no more than 256. An extent holds 16K, sixteen 1K blocks (the only block size this writes), so a larger file has an entry for
-///   each 16K. A file's last record is filled out with <c>$1A</c>, CP/M's end of text; an empty file is an entry with
-///   no records and no blocks.
+///   the directory from the first of them, and no file takes the blocks the allocation vector reserves (<see
+///   cref="CpmGeometry.DirectoryBlocks"/>). A name's and type's top bits are attributes (read-only, system), which a
+///   name is compared without. Each directory entry is 32 bytes: the user number (<c>$E5</c> for an unused entry), the
+///   name, padded with spaces to eight, the type to three, the extent's number, two bytes CP/M keeps (the second the
+///   extent's number over 32), the count of 128-byte records in the extent, and the extent's blocks, a byte each while
+///   the disk has no more than 256. An extent is 16K, and an entry holds <see cref="CpmGeometry.ExtentMask"/> more, in
+///   up to sixteen blocks of 1K or 2K, so a larger file has an entry for each; an entry's extent number is that of its
+///   last 16K, and its record count that 16K's records. A file's last record is filled out with
+///   <c>$1A</c>, CP/M's end of text; an empty file is an entry with no records and no blocks.
 ///  </para>
 /// </remarks>
 public static class CpmDisk
@@ -46,7 +47,8 @@ public static class CpmDisk
     /// </param>
     /// <param name="bytes">Its contents.</param>
     /// <exception cref="ArgumentException">
-    ///  The name or type is not one the SDK writes, or the disk has the file.
+    ///  The name or type is not one the SDK writes, the disk has the file, or the geometry is not one the SDK writes:
+    ///  blocks of 1K or 2K, no more than 256 of them, an entry holding no more than sixteen.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     ///  The file does not fit, in the free blocks or the directory.
@@ -55,9 +57,11 @@ public static class CpmDisk
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(geometry);
-        if (geometry.BlockSize != 1024 || geometry.Blocks > 256)
+        int entryBytes = ExtentBytes * (geometry.ExtentMask + 1);
+        if (geometry.BlockSize is not (1024 or 2048) || geometry.Blocks > 256 || entryBytes > 16 * geometry.BlockSize)
         {
-            throw new ArgumentException("The SDK writes CP/M disks of 1K blocks, no more than 256 of them.");
+            throw new ArgumentException(
+                "The SDK writes CP/M disks of 1K or 2K blocks, no more than 256 of them, an entry holding no more than its sixteen.");
         }
 
         if (!IsName(name, 8) || !(type.Length == 0 || IsName(type, 3)))
@@ -92,7 +96,7 @@ public static class CpmDisk
             }
         }
 
-        int extents = Math.Max(1, (padded.Length + ExtentBytes - 1) / ExtentBytes);
+        int extents = Math.Max(1, (padded.Length + entryBytes - 1) / entryBytes);
         if (extents > free.Count)
         {
             throw new InvalidOperationException($"The disk's directory has no room for {name}.{type}.");
@@ -111,17 +115,20 @@ public static class CpmDisk
             padded.AsSpan(offset, Math.Min(geometry.BlockSize, padded.Length - offset)).CopyTo(image.AsSpan(geometry.BlockOffset(blocks[index])));
         }
 
-        int blocksPerExtent = ExtentBytes / geometry.BlockSize;
+        int blocksPerExtent = entryBytes / geometry.BlockSize;
         for (int extent = 0; extent < extents; extent++)
         {
             Span<byte> entry = Entry(image, geometry, free[extent]);
             entry.Clear();
             Encoding.ASCII.GetBytes(name.PadRight(8)).CopyTo(entry[1..]);
             Encoding.ASCII.GetBytes(type.PadRight(3)).CopyTo(entry[9..]);
-            entry[12] = (byte)(extent % 32);
-            entry[14] = (byte)(extent / 32);
-            int records = Math.Min(ExtentBytes, padded.Length - (extent * ExtentBytes)) / RecordSize;
-            entry[15] = (byte)records;
+
+            // The entry's last 16K extent, and its records: an entry's whole 16K extents are 128 records each.
+            int held = Math.Min(entryBytes, padded.Length - (extent * entryBytes));
+            int last = (extent * (geometry.ExtentMask + 1)) + Math.Max(0, (held - 1) / ExtentBytes);
+            entry[12] = (byte)(last % 32);
+            entry[14] = (byte)(last / 32);
+            entry[15] = (byte)((held - ((last % (geometry.ExtentMask + 1)) * ExtentBytes)) / RecordSize);
             for (int slot = 0; slot < blocksPerExtent && (extent * blocksPerExtent) + slot < blocks.Count; slot++)
             {
                 entry[16 + slot] = (byte)blocks[(extent * blocksPerExtent) + slot];
@@ -148,8 +155,9 @@ public static class CpmDisk
             Span<byte> entry = Entry(image, geometry, index);
             if (entry[0] != 0 || !Matches(entry, name, type)) { continue; }
 
+            // The entry's whole 16K extents before its last, then the last's records.
             List<byte> bytes = [];
-            int records = entry[15];
+            int records = ((((entry[14] * 32) + entry[12]) & geometry.ExtentMask) * (ExtentBytes / RecordSize)) + entry[15];
             foreach (byte block in entry[16..32])
             {
                 if (block == 0 || records <= 0) { break; }
@@ -158,7 +166,7 @@ public static class CpmDisk
                 records -= take / RecordSize;
             }
 
-            extents.Add(((entry[14] * 32) + entry[12], [.. bytes]));
+            extents.Add((((entry[14] * 32) + entry[12]) / (geometry.ExtentMask + 1), [.. bytes]));
         }
 
         return extents.Count == 0
@@ -167,8 +175,8 @@ public static class CpmDisk
     }
 
     /// <summary>
-    ///  Gets whether a name is one the SDK puts on a disk: 1 to a length of capital letters and digits, from a letter, a
-    ///  narrower rule than CP/M's own, so that every name a disk holds is one a program and a launch can type.
+    ///  Gets whether a name is one the SDK puts on a disk: 1 to a length of capital letters and digits, from a letter,
+    ///  a narrower rule than CP/M's own, so that every name a disk holds is one a program and a launch can type.
     /// </summary>
     /// <param name="name">The name or type.</param>
     /// <param name="length">The most characters it may have: 8 for a name, 3 for a type.</param>

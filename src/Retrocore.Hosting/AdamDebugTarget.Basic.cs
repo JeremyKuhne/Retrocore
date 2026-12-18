@@ -172,7 +172,8 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   IY, the newest FOR loop's frame; GOSUB's frames are IX's (<see cref="BasicGosubs"/>).
+    ///   IY, the newest FOR loop's frame, or RESET_STACK's $D37E when no loop is running; GOSUB's frames are IX's
+    ///   (<see cref="BasicGosubs"/>).
     ///  </para>
     /// </remarks>
     public override int BasicStack => _machine.Processor.Registers.IY;

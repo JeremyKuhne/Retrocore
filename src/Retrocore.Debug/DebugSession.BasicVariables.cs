@@ -476,7 +476,12 @@ internal sealed partial class DebugSession
                         && Target.Processor.IsInstructionBoundary
                         && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
 
-                if (!between) { throw new InvalidOperationException(NewVariableBetween); }
+                // SmartBASIC makes no variable from here, between statements or not: Create says why.
+                if (!between && Basic is not SmartBasicDialect)
+                {
+                    throw new InvalidOperationException(NewVariableBetween);
+                }
+
                 variable = variables.Create(name);
             }
 

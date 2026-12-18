@@ -328,7 +328,8 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
-    ///  A value made into a number has the bytes SmartBASIC reads its text into, and reads back as itself.
+    ///  A value made into a number reads back as itself, and the bytes SmartBASIC reads a number's text into make the
+    ///  same bytes again; a value SmartBASIC reads exactly, such as 1.5, has the bytes it reads.
     /// </summary>
     /// <param name="text">The number's text.</param>
     /// <param name="value">Its value.</param>

@@ -98,13 +98,15 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
         _interrupted.Clear();
     }
 
-    // Whether the boundary the 6801 is at is one an interrupt was taken at, which its return has come back to; the
-    // interrupts a stack moved above has left are forgotten.
+    // Whether the boundary the 6801 is at is one an interrupt was taken at, which its return has come back to. An
+    // interrupt is forgotten once the stack has moved above it, or is back at it somewhere else: its handler went on
+    // elsewhere, as one that rewrites its return address does.
     private bool Returned()
     {
         ushort pc = _chip.Registers.PC;
         ushort s = _chip.Registers.S;
-        while (_interrupted.Count != 0 && _interrupted[^1].StackPointer < s)
+        while (_interrupted.Count != 0
+            && (_interrupted[^1].StackPointer < s || (_interrupted[^1].StackPointer == s && _interrupted[^1].ProgramCounter != pc)))
         {
             _interrupted.RemoveAt(_interrupted.Count - 1);
         }

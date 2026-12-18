@@ -2148,7 +2148,8 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
-        // A processor beside the one with the bus passes the boundary its step starts at too.
+        // A processor beside the one with the bus passes the boundary its step starts at too; the others' boundaries
+        // are met as the step runs, as their breakpoints stop it.
         if (boundary && !running) { MetBeside(cpu); }
 
         DebugPosition? position = _debug.Position(cpu.Processor, start);

@@ -287,7 +287,7 @@ public sealed class AdamDebugTargetTests
                 reached.Should().BeGreaterThan(1000, view.ThreadName);
                 if (view.Area == Adam6801Area.Keyboard)
                 {
-                    interrupted.Should().BePositive("the keyboard's TICK runs on its timer");
+                    interrupted.Should().BeGreaterThan(2, "the keyboard's TICK runs on its timer, more often than the margin");
                 }
             }
         }

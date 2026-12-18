@@ -476,7 +476,8 @@ Steps, one PR each:
    do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction. Built (2026-12-18): each
    6801's view counts the boundaries it reaches (`IBesideProcessor`), and the run checks a 6801's breakpoints
    between the Z80's cycles whenever there are breakpoints; each boundary is met once, a loop's every time round,
-   and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at.
+   and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at,
+   unless a stop in the middle of the Z80's cycles left them unchecked.
    A 6801 step goes through the session's existing step for a processor without the bus, which runs the machine
    until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before. Done
    (PR #865).

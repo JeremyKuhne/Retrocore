@@ -9,7 +9,7 @@
   "reserved": [
     { "start": "$0100", "end": "$01FF", "why": "the stack" },
     { "start": "$0200", "end": "$02FF", "why": "the Monitor's input buffer, which GETLN fills" },
-    { "start": "$03D0", "end": "$03FF", "why": "the vectors: BASIC.SYSTEM's from $03D0, for a program BASIC.SYSTEM runs, and the Monitor's BRK, reset, NMI and IRQ vectors from $03F0" },
+    { "start": "$03D0", "end": "$03FF", "why": "the vectors: kept back from $03D0, where a DOS keeps its vectors, and the Monitor's BRK, reset, NMI and IRQ vectors from $03F0" },
     { "start": "$0400", "end": "$07FF", "why": "text and lo-res page 1, the screen, with the screen holes the cards use" },
     { "start": "$BF00", "end": "$BFFF", "why": "ProDOS's global page: the MLI's entry at $BF00, and its system bitmap, device list and dates" },
     { "start": "$C000", "end": "$CFFF", "why": "the soft switches, the I/O and the slots' ROMs" },

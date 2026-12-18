@@ -1,0 +1,23 @@
+{
+  "description": "The Apple II Plus with its language card and the IIe, prodos with \"boot\": \"basic\": a BIN file that BASIC.SYSTEM's STARTUP runs from ProDOS 2.4.3's disk, which calls the Monitor's routines and the MLI. Its areas are as BASIC.SYSTEM sets them, read on the running machine: HIMEM at $9600, and ProDOS's system bitmap marking $9A00-$B9FF and $BE00-$BFFF. Its zero page is the system form's, which this map does not yet check against AppleSoft's.",
+  "load": "$2000",
+  "free": [
+    { "start": "$0300", "end": "$03CF" },
+    { "start": "$0900", "end": "$95FF" }
+  ],
+  "zeroPage": ["$06-$09", "$FA-$FD"],
+  "reserved": [
+    { "start": "$0100", "end": "$01FF", "why": "the stack" },
+    { "start": "$0200", "end": "$02FF", "why": "the input buffer, which GETLN and BASIC.SYSTEM's commands fill" },
+    { "start": "$03D0", "end": "$03FF", "why": "the vectors: BASIC.SYSTEM's from $03D0, and the Monitor's BRK, reset, NMI and IRQ vectors from $03F0" },
+    { "start": "$0400", "end": "$07FF", "why": "text and lo-res page 1, the screen, with the screen holes the cards use" },
+    { "start": "$0800", "end": "$08FF", "why": "STARTUP, the AppleSoft program at $0801 that runs the program and goes on running once it returns, and its variables" },
+    { "start": "$9600", "end": "$99FF", "why": "BASIC.SYSTEM's file buffer, at HIMEM, which BRUN and BLOAD read the program through" },
+    { "start": "$9A00", "end": "$B9FF", "why": "BASIC.SYSTEM itself, as ProDOS's system bitmap marks it" },
+    { "start": "$BA00", "end": "$BDFF", "why": "kept back: the bitmap leaves it free, but it lies between BASIC.SYSTEM and its global page, and what BASIC.SYSTEM keeps there is not yet checked against its documentation" },
+    { "start": "$BE00", "end": "$BEFF", "why": "BASIC.SYSTEM's global page, as the bitmap marks it" },
+    { "start": "$BF00", "end": "$BFFF", "why": "ProDOS's global page: the MLI's entry at $BF00, and its system bitmap, device list and dates" },
+    { "start": "$C000", "end": "$CFFF", "why": "the soft switches, the I/O and the slots' ROMs" },
+    { "start": "$D000", "end": "$FFFF", "why": "ProDOS itself, in the language card's RAM, and the ROMs: AppleSoft and the Monitor" }
+  ]
+}

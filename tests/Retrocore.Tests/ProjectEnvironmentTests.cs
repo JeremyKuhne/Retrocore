@@ -635,6 +635,83 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>prodos</c> target whose image boots <c>basic</c> is the BIN form: ProDOS's disk's boot blocks and
+    ///  <c>PRODOS</c>, then its <c>BASIC.SYSTEM</c>, the first system file, which ProDOS runs, then <c>STARTUP</c>, the
+    ///  AppleSoft program BASIC.SYSTEM runs, which <c>BRUN</c>s the program, a BIN file named for the project and cut
+    ///  to 15, whose aux type is its load address, then the target's files. Its map, BASIC.SYSTEM's, loads it at
+    ///  <c>$2000</c> and ends its free RAM below HIMEM, <c>$9600</c>; a program whose entry is not its first byte is
+    ///  <c>BLOAD</c>ed and called there, and may load elsewhere.
+    /// </summary>
+    [TestMethod]
+    public void ProdosBasicDiskHoldsBasicSystemStartupAndTheProgram()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "my-longer-adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": {
+                "bin": { "machine": "apple2-iiplus", "environment": "prodos", "image": { "boot": "basic" },
+                  "files": [{ "path": "data.bin", "name": "GAME.DAT", "address": "$4000" }] },
+                "called": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" }, "memoryMap": { "load": "$6000" } } } }
+            """);
+
+        Write("data.bin", "XYZ");
+        Write("main.s", "START:\n    rts\n");
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        TargetBuild build = ProjectBuild.Build(project.Target("bin"));
+        MemoryMap map = MemoryMap.Find(project.Target("bin"), Retrocore.Hosting.SdkModules.SdkDirectory) ?? throw new AssertFailedException("prodos has a map");
+        (map.Load, map.LoadArea.End).Should().Be((0x2000, 0x95FF), "BASIC.SYSTEM's map loads at $2000, below HIMEM");
+
+        SosVolume volume = SosVolume.Read(ProdosEnvironment.Disk(build, ProDosDisk()), proDosOrder: true);
+        volume.Block(0).Should().OnlyContain(value => value == 0xB0, "block 0 is ProDOS's boot loader");
+        volume.Files.Select(file => (file.Name, file.FileType, file.AuxType)).Should().Equal(
+            ("PRODOS", 0xFF, 0), ("BASIC.SYSTEM", 0xFF, 0x2000), ("STARTUP", 0xFC, 0x0801), ("MYLONGERADVENTU", 0x06, 0x2000),
+            ("GAME.DAT", 0x06, 0x4000));
+
+        volume.ReadFile("BASIC.SYSTEM").Should().Equal("BASIC"u8.ToArray());
+        volume.ReadFile("MYLONGERADVENTU").Should().Equal(0x60);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("STARTUP")).ToText().Should().Contain("BRUN MYLONGERADVENTU");
+
+        Write("main.s", "DATA:\n    .byte 1\nSTART:\n    rts\n");
+        build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("called"));
+        volume = SosVolume.Read(ProdosEnvironment.Disk(build, ProDosDisk()), proDosOrder: true);
+        volume.Files.Single(file => file.Name == "MYLONGERADVENTU").AuxType.Should().Be(0x6000);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("STARTUP")).ToText().Should().Contain("BLOAD MYLONGERADVENTU").And.Contain("CALL 24577");
+    }
+
+    /// <summary>
+    ///  A <c>prodos</c> target's image boots <c>system</c> or <c>basic</c>, and the BIN form's program cannot take the
+    ///  name of a file BASIC.SYSTEM needs.
+    /// </summary>
+    [TestMethod]
+    public void ProdosBasicRefusesWhatItCannotStart()
+    {
+        Write("main.s", "rts\n");
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "dos" } } } }
+            """);
+
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        build.Should().Throw<ProjectException>().Which.Message.Should().Contain("the 'prodos' environment boots 'system' or 'basic', not 'dos'");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "startup", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        build = () => ProdosEnvironment.Disk(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")), ProDosDisk());
+        build.Should().Throw<ProjectException>().Which.Message.Should().EndWith(
+            "the program would be STARTUP on the disk, a file ProDOS or BASIC.SYSTEM needs; give the project another 'name'.");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "prodos", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        build.Should().Throw<ProjectException>().Which.Message.Should().EndWith(
+            "the program would be PRODOS on the disk, a file ProDOS or BASIC.SYSTEM needs; give the project another 'name'.");
+    }
+
+    /// <summary>
     ///  A <c>prodos</c> target builds its disk when ProDOS 2.4.3's is found by its hash, and otherwise writes the binary
     ///  alone, its note naming the disk it needs and where it was looked for.
     /// </summary>
@@ -977,6 +1054,8 @@ public sealed class ProjectEnvironmentTests
         builder.BootFrom(boot);
         builder.Add("README", 0x04, 0, "R"u8);
         builder.Add("PRODOS", 0xFF, 0, "SYSTEM"u8);
+        builder.Add("BITSY.BOOT", 0xFF, 0x2000, "B"u8);
+        builder.Add("BASIC.SYSTEM", 0xFF, 0x2000, "BASIC"u8);
         return builder.Build(proDosOrder: true);
     }
 

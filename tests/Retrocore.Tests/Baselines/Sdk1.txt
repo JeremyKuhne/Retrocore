@@ -46,6 +46,7 @@ map level2/trs80-model1-level2-48k.map.json = load $4300 high - free $4300-$FFFF
 map level2/trs80-model3-16k.map.json = load $4400 high - free $4400-$7FFF zeroPage
 map level2/trs80-model3-32k.map.json = load $4400 high - free $4400-$BFFF zeroPage
 map level2/trs80-model3-48k.map.json = load $4400 high - free $4400-$FFFF zeroPage
+map prodos/apple2-48k-basic.map.json = load $2000 high - free $0300-$03CF $0900-$95FF zeroPage $06-$09 $FA-$FD
 map prodos/apple2-48k.map.json = load $2000 high - free $0300-$03CF $0800-$BEFF zeroPage $06-$09 $FA-$FD
 map sos/apple3.map.json = load $2000 high $9FFF free $2000-$B7FF zeroPage $00-$FF
 map trsdos/trs80-model3-48k.map.json = load $5200 high - free $5200-$FFFF zeroPage

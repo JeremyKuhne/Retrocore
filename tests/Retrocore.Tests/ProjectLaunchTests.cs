@@ -496,6 +496,54 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A <c>prodos</c> target whose image boots <c>basic</c> boots ProDOS, which runs BASIC.SYSTEM, which runs
+    ///  <c>STARTUP</c>, which <c>BRUN</c>s the program, on the II Plus and the enhanced IIe: the launch stops at its
+    ///  entry, the program's first byte, and once it returns BASIC.SYSTEM's prompt shows below what it wrote. Without
+    ///  ProDOS 2.4.3 the test is inconclusive.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    [TestMethod]
+    [DataRow("apple2-iiplus")]
+    [DataRow("apple2-iie-enhanced")]
+    public void ProdosBasicLaunchBrunsTheProgram(string machine)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "bin": { "machine": "{{machine}}", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        // The Monitor's COUT, which BASIC.SYSTEM's output hook passes on to the screen.
+        Write("src/main.s", "START:\n    lda #$C8\n    jsr $FDED\n    lda #$C9\n    jsr $FDED\n    rts\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Launch("bin");
+        launch["checkContracts"] = "stop";
+        JsonObject? launched = client.TryRequest("launch", launch, out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("ProDOS 2.4.3's disk").And.Contain("was not found by its hash");
+            Assert.Inconclusive($"ProDOS 2.4.3's disk was not found: {failure}");
+        }
+
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(0x2000);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith("$2000");
+
+        SosVolume volume = SosVolume.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "bin", "game.po")), proDosOrder: true);
+        volume.Files.Select(file => file.Name).Should().Equal("PRODOS", "BASIC.SYSTEM", "STARTUP", "GAME");
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        string Screen() => string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()?.TrimEnd() ?? ""));
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Screen().Contains("HI\n]", StringComparison.Ordinal); Thread.Sleep(100))
+        {
+            DateTime.UtcNow.Should().BeBefore(end, $"the program writes HI and BASIC.SYSTEM's prompt follows it:\n{Screen()}");
+        }
+    }
+
+    /// <summary>
     ///  A <c>prodos</c> target on the II Plus keeps its language card in slot 0, which ProDOS runs in, and no target or
     ///  launch gives the Disk II's options, as the launch boots its own disk.
     /// </summary>

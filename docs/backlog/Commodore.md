@@ -1258,11 +1258,17 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   and the page pointers, from the guide's chapters 13 and 16 and *Mapping*'s MMU entries; `C128MmuTests` checks
   them against the books' examples and the 16 standard banks. Open: whether common RAM at the top overrides a page
   pointer's bank byte as the bottom's does; the guide's "Common memory overrides the page pointers" doesn't settle it.
-- **D1b, the bus and the two processors**: `C128Bus` with both RAM banks, the ROMs, the 8502's port (the colour RAM
-  banks on LORAM and HIRAM, CHAREN for the VIC-IIe's character ROM, the cassette and CAPS LOCK), and the Z80, which
-  starts the machine (MCR bit 0 low at reset), runs the BIOS ROM's start-up at `$0000` (the kernal ROM's `$D000`),
-  and hands the bus to the 8502, which then takes its reset vector. Done when the kernal's RESET runs from the Z80's
-  hand-over, as MAME's `c128` does.
+- **D1b, the bus and the two processors** (built): `C128Bus` with both RAM banks, the ROMs, the 8502's port (the
+  colour RAM banks on LORAM and HIRAM, CHAREN for the VIC-IIe's character ROM, the cassette and CAPS LOCK), stub
+  registers for the VIC-IIe, SID, CIAs and VDC, and the Z80, which starts the machine (MCR bit 0 low at reset), runs
+  the BIOS ROM's start-up at `$0000` (the kernal ROM's `$D000`), and hands the bus to the 8502, which then takes its
+  reset vector. What the ROMs showed: the BIOS writes CR `$3F` (I/O off) and keeps running from `$0000`, so the Z80
+  sees the BIOS in bank 0 whatever the I/O bit; it copies its 8502 start-up to RAM `$1100`, points `$FFFA`-`$FFFF`
+  there, and switches with MCR `$B1` from `$FFE0`; the 8502 code at `$1100` sets CR `$00` and enters the kernal,
+  whose START sets the RCR to `$04`. The BIOS's MMU table (`$0FAA`) leaves the RCR at `$0B`. A CIA stub that
+  returned its power-on `$00` from `$DC01` made the BIOS see the Commodore key and pick C64 mode, so the stub's
+  ports read `$FF` (no key down). `C128MachineTests` runs this for both ROM
+  years.
 - **D1c, the 40-column screen**: the VIC-IIe, the SID, the CIAs and the keyboard, to `READY.` on the 40-column
   screen.
 - **D1d, the VDC**, the 80-column screen and the 40/80 key.

@@ -1,0 +1,100 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Commodore.C128;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The 128's start-up on its own ROMs: MAME's <c>c128</c> set, unzipped, in <c>RETROCORE_C128_ROMS</c> (a folder
+///  holding it as <c>c128</c>) or <c>c128-roms\extract</c> in the cache folder
+///  (<c>RETROCORE_CACHE</c>, or <c>%USERPROFILE%\Retrocore</c>). The SDK has no 128 ROM sources
+///  yet (phase D5), so without the dumps these tests are inconclusive.
+/// </summary>
+[TestClass]
+public class C128MachineTests
+{
+    /// <summary>
+    ///  Gets the folder holding each MAME set's chips in a folder named for the set.
+    /// </summary>
+    internal static string RomRoot => Environment.GetEnvironmentVariable("RETROCORE_C128_ROMS")
+        ?? Path.Join(ExternalTestData.Root, "c128-roms", "extract");
+
+    /// <summary>
+    ///  Gets the folder of MAME's <c>c128</c> set.
+    /// </summary>
+    internal static string RomDirectory => Path.Join(RomRoot, "c128");
+
+    /// <summary>
+    ///  Makes a machine at power-on on the dumps, or marks the test inconclusive without them.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    /// <returns>The machine.</returns>
+    internal static C128Machine Machine(int year = 1986)
+    {
+        if (!C128Roms.Files(year).All(file => File.Exists(Path.Join(RomDirectory, file))))
+        {
+            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c128 set unzipped as c128.");
+        }
+
+        return new(C128Roms.LoadFromDirectory(RomDirectory, year));
+    }
+
+    /// <summary>
+    ///  At power-on the Z80 has the bus and starts at <c>$0000</c>, where it reads the BIOS: the kernal chip's
+    ///  <c>$D000</c> (guide, chapter 13, "The Mode Configuration Register").
+    /// </summary>
+    [TestMethod]
+    public void TheZ80StartsTheMachineFromItsBios()
+    {
+        C128Machine machine = Machine();
+        Assert.IsTrue(machine.Mmu.Z80Enabled);
+        C128Roms roms = C128Roms.LoadFromDirectory(RomDirectory);
+        for (int address = 0; address < 0x1000; address += 0x101)
+        {
+            Assert.AreEqual(roms.Kernal[0x1000 + address], machine.Bus.Z80.Read((ushort)address));
+        }
+
+        // With the I/O switched out, bank 0 still has the BIOS there; bank 1 has RAM. (Pages 0 and 1 follow the
+        // page pointers, so the check uses a later page.)
+        machine.Mmu.WriteHigh(0, 0x3F);
+        Assert.AreEqual(roms.Kernal[0x1823], machine.Bus.Z80.Read(0x0823));
+        machine.Mmu.WriteHigh(0, 0x7F);
+        machine.Bus.Ram[0x10823] = 0x5A;
+        Assert.AreEqual(0x5A, machine.Bus.Z80.Read(0x0823));
+    }
+
+    /// <summary>
+    ///  The Z80 runs its start-up and hands the bus to the 8502, which takes the reset vector the BIOS left (its
+    ///  start-up copied to <c>$1100</c>) into the kernal, whose START (Mapping, <c>$D506</c>) leaves 1K of common
+    ///  RAM at the bottom; the BIOS's MMU table (<c>$0FAA</c>) leaves the RCR at <c>$0B</c>. Both ROM years.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void TheZ80HandsOverToTheKernal(int year)
+    {
+        C128Machine machine = Machine(year);
+        bool started = machine.RunUntil(static m => m.ProcessorStarted, 2_000_000);
+        ushort z80 = machine.Z80.Registers.PC;
+        Assert.IsTrue(started, $"The Z80 never started the 8502; it is at 0x{z80:X4}.");
+
+        // The BIOS points the 8502's reset vector at its start-up code, copied to RAM at $1100.
+        Assert.IsTrue(machine.RunUntil(static m => m.Processor.IsInstructionBoundary, 20));
+        ushort vector = (ushort)(machine.Bus.Read(0xFFFC) | (machine.Bus.Read(0xFFFD) << 8));
+        Assert.AreEqual((ushort)0x1100, vector);
+        Assert.AreEqual(vector, machine.Processor.Registers.ProgramCounter);
+
+        // That code switches to the system map and jumps into the kernal.
+        bool kernal = machine.RunUntil(static m => m.Processor.Registers.ProgramCounter >= 0xE000, 1_000);
+        ushort at = machine.Processor.Registers.ProgramCounter;
+        Assert.IsTrue(kernal, $"The 8502 never reached the kernal; it is at 0x{at:X4}.");
+
+        // START sets the RAM configuration (the BIOS's table left $0B).
+        bool initialized = machine.RunUntil(static m => m.Mmu.RamConfiguration == 0x04, 200_000);
+        ushort pc = machine.Processor.Registers.ProgramCounter;
+        Assert.IsTrue(initialized, $"RCR 0x{machine.Mmu.RamConfiguration:X2}, PC 0x{pc:X4}");
+    }
+}

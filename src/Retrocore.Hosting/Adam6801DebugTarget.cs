@@ -26,7 +26,7 @@ namespace Retrocore.Hosting;
 ///   writes only the internal RAM.
 ///  </para>
 /// </remarks>
-internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
+internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, IBesideProcessor
 {
     private static readonly DebugRegisters s_registers = new(M6800Isa.Description);
 
@@ -71,6 +71,9 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
 
     /// <inheritdoc/>
     public bool ScopesAreas => true;
+
+    /// <inheritdoc/>
+    public ulong Boundaries { get; private set; }
 
     /// <summary>
     ///  Gets the area that names the 6801's memory.
@@ -124,6 +127,7 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
 
         if (boundary)
         {
+            if (!_chip.IsWaiting) { Boundaries++; }
             _before = _chip.Registers;
             _instruction = true;
             _fromWait = _chip.IsWaiting;

@@ -434,7 +434,7 @@ Steps, one PR each:
      REPORT_DOS_ERROR (the file errors, $16 on, which ONERR can take too), GOSUBs from the frames
      IX chains, machine code from CALL, `&` and USR, and the prompt from COMMAND_LOOP. The Adam's Z80 counts as held
      while the master 6801 has its bus. Done (2026-12-18, PR #851).
-   - 3b, the variables from the symbol table, arrays and FOR loops. In progress (2026-12-18): `BasicVariables`
+   - 3b, the variables from the symbol table, arrays and FOR loops. `BasicVariables`
      reads the entries after the built-in functions (JF and JL are reals until a NEW), an integer's value in its
      word, a string's through it (a back pointer, the length, the characters), a real's five bytes where its word
      points (0 until first used), arrays from their headers (subscript count, sizes, elements with the last
@@ -469,11 +469,15 @@ Steps, one PR each:
    master 6801", "Keyboard 6801" and so on), listed in the Adam's `Processors` after the Z80. The session gives every
    processor after the first a thread and a frame range of its own, not only the SoftCard's. The firmware's SDK
    modules map each 6801's ROM to its source, so a stopped 6801 shows its line and its routine's name. The run
-   still checks breakpoints only on the Z80.
+   still checks breakpoints only on the Z80. Done (2026-12-18, PR #862).
 2. **Stopping on a 6801.** Breakpoints in a 6801's firmware source, and pausing, stepping and stepping over on a
    6801 thread: the machine steps cycle by cycle while any 6801 has a breakpoint, and stops when that 6801 reaches
    an instruction boundary at the address, leaving the Z80 where it is, mid-instruction if need be (as beam breaks
-   do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction.
+   do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction. Built (2026-12-18): each
+   6801's view counts the boundaries it reaches (`IBesideProcessor`), and the run checks a 6801's breakpoints
+   between the Z80's cycles whenever there are breakpoints; each boundary is met once, a loop's every time round.
+   A 6801 step goes through the session's existing step for a processor without the bus, which runs the machine
+   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before.
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
 

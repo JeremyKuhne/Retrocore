@@ -13,6 +13,10 @@ namespace Retrocore.Debug;
 // breakpoints, steps and observes calls on that CPU's view, and a stop is that CPU's thread's. Each thread keeps its
 // own frames, registers and disassembly; a coprocessor's memory references name its address space as a bank, such as
 // z80:0x0100 or keyboard:0x0080.
+//
+// Where the others run beside the machine's CPU, in its steps, as the Adam's 6801s do (IBesideProcessor), the run
+// steps the machine's CPU and checks each one's breakpoints as it reaches a boundary, stopping on its thread with the
+// machine's CPU wherever it is. Stepping one runs the machine until that one has finished its instruction.
 internal sealed partial class DebugSession
 {
     private const int SoftCardThread = 4;
@@ -50,6 +54,69 @@ internal sealed partial class DebugSession
 
     // The machine's second processor, such as the SoftCard's Z80, whose thread is SoftCardThread; null without one.
     private IDebugTarget? SecondProcessor => _target?.Processors is [_, IDebugTarget second, ..] ? second : null;
+
+    // The processors that run beside the machine's CPU in its steps, such as the Adam's 6801s, with the machine they
+    // are for and how many boundaries each had reached when its breakpoints were last checked.
+    private IDebugTarget? _besideOf;
+    private (IDebugTarget View, IBesideProcessor Processor)[] _beside = [];
+    private ulong[] _besideMet = [];
+
+    // The processors that run beside the machine's CPU, in thread order.
+    private (IDebugTarget View, IBesideProcessor Processor)[] Beside
+    {
+        get
+        {
+            if (!ReferenceEquals(_besideOf, _target))
+            {
+                _besideOf = _target;
+                _beside = [.. Coprocessors.OfType<IBesideProcessor>().Select(processor => ((IDebugTarget)processor, processor))];
+                _besideMet = [.. _beside.Select(beside => beside.Processor.Boundaries)];
+            }
+
+            return _beside;
+        }
+    }
+
+    // Stops at a breakpoint a processor beside the machine's CPU has reached since its breakpoints were last checked,
+    // between the CPU's cycles, mid-instruction if need be, as a beam break does. Each boundary is met once, even one
+    // at the address of the last, as a loop's is. Returns false when it stops.
+    private bool BesideStops()
+    {
+        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
+        for (int index = 0; index < beside.Length; index++)
+        {
+            ulong boundaries = beside[index].Processor.Boundaries;
+            if (boundaries == _besideMet[index]) { continue; }
+            _besideMet[index] = boundaries;
+            IDebugTarget view = beside[index].View;
+            if (!view.Processor.IsInstructionBoundary) { continue; }
+            LeftBoundary(view);
+            if (Hit(view.Processor.ProgramCounter, view) is { } hit)
+            {
+                Stopped(hit, ThreadOf(view));
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so
+    // the run does not meet it again; a new one, even at the address of the last.
+    private void MetBeside(IDebugTarget view)
+    {
+        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
+        for (int index = 0; index < beside.Length; index++)
+        {
+            if (!ReferenceEquals(beside[index].View, view) || _besideMet[index] == beside[index].Processor.Boundaries)
+            {
+                continue;
+            }
+
+            _besideMet[index] = beside[index].Processor.Boundaries;
+            LeftBoundary(view);
+        }
+    }
 
     // The machine's other processors' views, in thread order from SoftCardThread.
     private IEnumerable<IDebugTarget> Coprocessors => _target?.Processors.Skip(1).OfType<IDebugTarget>() ?? [];

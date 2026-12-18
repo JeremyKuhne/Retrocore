@@ -2284,6 +2284,7 @@ internal sealed partial class DebugSession
             // A stepped CPU that finished its instruction beside the one with the bus meets its own breakpoints there,
             // as at the end of a step on its own. Each is met once at that boundary, so it does not count again when
             // the CPU goes on from there with the bus.
+            if (beside && !ReferenceEquals(Cpu, cpu)) { MetBeside(cpu); }
             if (beside && !ReferenceEquals(Cpu, cpu) && Hit(cpu.Processor.ProgramCounter, cpu) is { } mine)
             {
                 Stopped(mine, ThreadOf(cpu));
@@ -2404,6 +2405,14 @@ internal sealed partial class DebugSession
             if (cpu.Processor.CycleBreak() is { } beam && BeamStop(beam) is { } stop)
             {
                 Stopped(stop);
+                _unchecked = cpu.Processor.IsInstructionBoundary;
+                return false;
+            }
+
+            // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
+            // is, as a beam break does; it reached them in the cycles stepped before.
+            if (_breakpoints.Count != 0 && Beside.Length != 0 && !BesideStops())
+            {
                 _unchecked = cpu.Processor.IsInstructionBoundary;
                 return false;
             }

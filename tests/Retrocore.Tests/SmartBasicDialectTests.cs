@@ -260,6 +260,102 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
+    ///  The FOR frame's mark and the stack's top are the program's: FOR_FRAME, and the SP that RESET_STACK sets.
+    /// </summary>
+    [TestMethod]
+    public void StackAddressesAreTheProgramsAddresses()
+    {
+        Symbol("FOR_FRAME").Should().Be(SmartBasicDialect.ForFrame);
+        byte[] memory = s_program.Value.Memory;
+        int reset = Symbol("RESET_STACK");
+        memory[reset + 1].Should().Be(0x31, "RESET_STACK's POP HL is followed by LD SP,nn");
+        (memory[reset + 2] | (memory[reset + 3] << 8)).Should().Be(SmartBasicDialect.StackTop);
+    }
+
+    /// <summary>
+    ///  Strings written from the debugger fill string space, and a write that finds none collects the garbage first,
+    ///  as CHECK_MEMORY does: the replaced strings go, the live one moves down with its word. An integer takes
+    ///  -32767 to 32767, as FAC_TO_INTEGER does.
+    /// </summary>
+    [TestMethod]
+    public void WritesCollectGarbageAndKeepIntegersInRange()
+    {
+        // The 29 built-in functions, each named by the counted "x" at ARRAYS_START, then S$ and N%.
+        byte[] memory = new byte[0x10000];
+        const int table = 0x1000;
+        int count = SmartBasicDialect.BuiltinCount + 2;
+        int names = table + (count * SmartBasicDialect.SymbolSize);
+        for (int number = 0; number < SmartBasicDialect.BuiltinCount; number++)
+        {
+            memory[table + (number * SmartBasicDialect.SymbolSize)] = 0x88;
+        }
+
+        int text = table + (SmartBasicDialect.BuiltinCount * SmartBasicDialect.SymbolSize);
+        memory[text] = 0x21;
+        memory[text + 3] = (byte)'s';
+        int integer = text + SmartBasicDialect.SymbolSize;
+        memory[integer] = 0x11;
+        memory[integer + 3] = (byte)'n';
+        memory[names] = 1;
+        memory[names + 1] = (byte)'x';
+        Word(memory, SmartBasicDialect.SymbolTable, table);
+        Word(memory, SmartBasicDialect.SymbolCount, count);
+        Word(memory, SmartBasicDialect.ArraysStart, names);
+        Word(memory, SmartBasicDialect.ArraysEnd, names + 2);
+        Word(memory, SmartBasicDialect.StringsStart, names + 2);
+        Word(memory, SmartBasicDialect.StringsTop, names + 2);
+        Word(memory, SmartBasicDialect.VariablesBottom, names + 2 + 40);
+
+        BasicVariables variables = new(SmartBasicDialect.Instance, DelegateBasicMemory.Of(memory));
+        BasicVariable s = variables.Find("S$") ?? throw new AssertFailedException("S$");
+        for (int round = 0; round < 10; round++)
+        {
+            variables.Write(s.Kind, s.ValueAddress, BasicValue.Of(Encoding.ASCII.GetBytes($"TEXT{round}")));
+        }
+
+        variables.Read(s.Kind, s.ValueAddress).Text.Should().Equal(Encoding.ASCII.GetBytes("TEXT9"));
+        (memory[SmartBasicDialect.StringsTop] | (memory[SmartBasicDialect.StringsTop + 1] << 8))
+            .Should().BeLessThan(names + 2 + 40);
+
+        FluentActions.Invoking(() => variables.Write(s.Kind, s.ValueAddress, BasicValue.Of(new byte[40])))
+            .Should().Throw<InvalidOperationException>();
+
+        BasicVariable n = variables.Find("N%") ?? throw new AssertFailedException("N%");
+        variables.Write(n.Kind, n.ValueAddress, new(-32767.9));
+        variables.Read(n.Kind, n.ValueAddress).Number.Should().Be(-32767);
+        FluentActions.Invoking(() => variables.Write(n.Kind, n.ValueAddress, new(-32768)))
+            .Should().Throw<OverflowException>();
+    }
+
+    /// <summary>
+    ///  A value made into a number reads back as itself, and the bytes SmartBASIC reads a number's text into make the
+    ///  same bytes again; a value SmartBASIC reads exactly, such as 1.5, has the bytes it reads.
+    /// </summary>
+    /// <param name="text">The number's text.</param>
+    /// <param name="value">Its value.</param>
+    [TestMethod]
+    [DataRow("1.5", 1.5)]
+    [DataRow("-2", -2.0)]
+    [DataRow(".25", 0.25)]
+    [DataRow("1000", 1000.0)]
+    [DataRow("-32767.5", -32767.5)]
+    [DataRow("1E-30", 1E-30)]
+    [DataRow("1.7014118E38", 1.7014118E38)]
+    public void NumbersAreMadeAsSmartBasicReadsThem(string text, double value)
+    {
+        byte[] number = SmartBasicNumbers.FromDouble(value);
+        SmartBasicNumbers.ToDouble(number).Should().BeApproximately(value, Math.Abs(value) * 1E-9);
+        byte[] parsed = new byte[SmartBasicNumbers.Size];
+        int index = text.StartsWith('-') ? 1 : 0;
+        SmartBasicNumbers.Parse(Encoding.ASCII.GetBytes(text), ref index, parsed).Should().BeTrue();
+        if (text.StartsWith('-')) { parsed[3] |= 0x80; }
+        SmartBasicNumbers.FromDouble(SmartBasicNumbers.ToDouble(parsed)).Should().Equal(parsed);
+        // SmartBASIC reads whole numbers and halves exactly; .25 it reads a unit low (FF FF FF 7F 7E).
+        if (Math.Abs(value) is 1.5 or 2 or 1000 or 32767.5) { number.Should().Equal(parsed); }
+        SmartBasicNumbers.FromDouble(0).Should().Equal(0, 0, 0, 0, 0);
+    }
+
+    /// <summary>
     ///  A statement calls machine code with CALL, <c>&amp;</c> or USR, after THEN too, and not where the words are text.
     /// </summary>
     /// <param name="text">The statement.</param>

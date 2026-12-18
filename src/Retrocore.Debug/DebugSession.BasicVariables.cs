@@ -234,6 +234,7 @@ internal sealed partial class DebugSession
         if (Basic == BasicDialect.BusinessBasic) { return BusinessProgramVariables(line); }
         if (Basic == BasicDialect.BbcBasic) { return BbcProgramVariables(line, Span); }
         if (Basic is AtariBasicDialect) { return AtariProgramVariables(line, Span); }
+        if (Basic is SmartBasicDialect) { return SmartBasicProgramVariables(line, Span); }
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
@@ -278,6 +279,36 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Free", ["value"] = span(memtop, top + 1), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "DATA line", ["value"] = data, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // SmartBASIC's memory, up from LOMEM: the symbol table, the names area after it (the built-in functions' names),
+    // string space up to STRINGS_TOP, free space, then the values (reals' and arrays') growing down from the line
+    // index to just above VARIABLES_BOTTOM (with any room a HIMEM: has set aside below the index), then the
+    // program, its line index first, up to $D180.
+    private List<JsonNode?> SmartBasicProgramVariables(string line, Func<int, int, string> span)
+    {
+        int table = Word(SmartBasicDialect.SymbolTable);
+        int names = Word(SmartBasicDialect.ArraysStart);
+        int namesEnd = Word(SmartBasicDialect.ArraysEnd);
+        int strings = Word(SmartBasicDialect.StringsStart);
+        int stringsTop = Word(SmartBasicDialect.StringsTop);
+        int values = Word(SmartBasicDialect.VariablesBottom) + 1;
+        int program = Word(SmartBasicDialect.LineIndex);
+        return
+        [
+            new JsonObject { ["name"] = "Symbol table", ["value"] = span(table, names), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Names", ["value"] = span(names, namesEnd), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Strings", ["value"] = span(strings, stringsTop), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Free", ["value"] = span(stringsTop, values), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Values", ["value"] = span(values, program), ["variablesReference"] = 0 },
+            new JsonObject
+            {
+                ["name"] = "Program",
+                ["value"] = span(program, SmartBasicDialect.ProgramTop),
+                ["variablesReference"] = 0
+            },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 }
         ];
     }
 
@@ -445,7 +476,12 @@ internal sealed partial class DebugSession
                         && Target.Processor.IsInstructionBoundary
                         && Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is not null);
 
-                if (!between) { throw new InvalidOperationException(NewVariableBetween); }
+                // SmartBASIC makes no variable from here, between statements or not: Create says why.
+                if (!between && Basic is not SmartBasicDialect)
+                {
+                    throw new InvalidOperationException(NewVariableBetween);
+                }
+
                 variable = variables.Create(name);
             }
 

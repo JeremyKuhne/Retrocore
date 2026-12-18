@@ -91,7 +91,7 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     internal const int StringsTop = 0x3EEF;
 
     /// <summary>
-    ///  STRINGS_START: the strings' start, just past the arrays (2 bytes).
+    ///  STRINGS_START: the strings' start, at ARRAYS_END, just past the names area (2 bytes).
     /// </summary>
     internal const int StringsStart = 0x3EF3;
 
@@ -115,6 +115,16 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     ///  it; it sets VARIABLES_BOTTOM.
     /// </summary>
     internal const int ProgramTop = 0xD180;
+
+    /// <summary>
+    ///  The top of SmartBASIC's stack, which RESET_STACK sets SP to.
+    /// </summary>
+    internal const int StackTop = 0xD380;
+
+    /// <summary>
+    ///  FOR_FRAME's address, the first word of each FOR loop's frame on the stack, which NEXT returns into.
+    /// </summary>
+    internal const int ForFrame = 0x2231;
 
     /// <summary>
     ///  The bytes of a symbol table entry.

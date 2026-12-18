@@ -2148,9 +2148,10 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
-        // A processor beside the one with the bus passes the boundary its step starts at too; the others' boundaries
-        // are met as the step runs, as their breakpoints stop it.
-        if (boundary && !running) { MetBeside(cpu); }
+        // A processor beside the one with the bus passes the boundary its step starts at too, unless a stop in the
+        // middle of the CPU's cycles left it unchecked; the others' boundaries are met as the step runs, as their
+        // breakpoints stop it.
+        if (!ResumeBeside() && boundary && !running) { MetBeside(cpu); }
 
         DebugPosition? position = _debug.Position(cpu.Processor, start);
         int hiddenNow = ThreadOf(cpu) == _stoppedThread ? _hidden : 0;
@@ -2410,6 +2411,7 @@ internal sealed partial class DebugSession
             {
                 Stopped(stop);
                 _unchecked = cpu.Processor.IsInstructionBoundary;
+                _besideUnchecked = true;
                 return false;
             }
 
@@ -2418,6 +2420,7 @@ internal sealed partial class DebugSession
             if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))
             {
                 _unchecked = cpu.Processor.IsInstructionBoundary;
+                _besideUnchecked = true;
                 return false;
             }
 
@@ -2711,8 +2714,9 @@ internal sealed partial class DebugSession
     {
         bool check = Resume(Cpu.Processor.IsInstructionBoundary && !Cpu.Processor.IsWaiting);
 
-        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's.
-        PassBeside();
+        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's, unless a stop
+        // in the middle of the CPU's cycles left some unchecked.
+        if (!ResumeBeside()) { PassBeside(); }
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();

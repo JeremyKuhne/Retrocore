@@ -103,6 +103,19 @@ internal sealed partial class DebugSession
         return true;
     }
 
+    // Whether a stop in the middle of the CPU's cycles, a beam break's or one beside it, may have left boundaries the
+    // processors beside it reached unchecked: another's in the same cycle, or any in the cycle a beam break stopped
+    // before. Resuming checks them rather than passing them.
+    private bool _besideUnchecked;
+
+    // Takes whether a stop left boundaries beside the CPU unchecked, for the run or step resuming.
+    private bool ResumeBeside()
+    {
+        bool result = _besideUnchecked;
+        _besideUnchecked = false;
+        return result;
+    }
+
     // Passes the boundaries the processors beside the machine's CPU are at, as continuing does.
     private void PassBeside()
     {

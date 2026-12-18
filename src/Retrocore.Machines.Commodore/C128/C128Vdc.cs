@@ -58,8 +58,23 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   R11(4-0) - 1, as R10(6-5) has it: solid, none, or blinking at 1/16 or 1/32 of the frame rate. In bitmap mode (R25
 ///   bit 7) each scan line takes R1 bytes from R12/R13 on, stepping R1 + R27, in the character cell's attribute's
 ///   colours, foreground bits 0-3 and background bits 4-7 (the guide's bitmap R12/R13 entry), or R26's. <see
-///   cref="Render"/> draws R22(3-0) + 1 of a character's 8 dots (all 8 when that is more), and leaves out pixel double
-///   width, smooth scrolling, semigraphics, interlace and the borders.
+///   cref="Render"/> draws a character's pixels, R22(7-4) + 1 (R22(7-4) in pixel double width, each pixel two dots): of
+///   those R22(3-0) shows, the first 8 come from its byte, reversed as the attribute, the cursor and R24 bit 6 have it;
+///   the rest, and the intercharacter space, are the background's, or in semigraphic mode (R25 bit 5) the last shown
+///   pixel's (reversing the space too is left out: the guide says only that it is "normally forced to the background
+///   color"). Vertical smooth scrolling starts R24(4-0) scan lines into the first row, and horizontal smooth scrolling
+///   starts each line some pixels in, from the row's R27 extra characters (the guide's R24(4-0) entry and its two
+///   accounts of horizontal scrolling). On the R8 and R9 it is R22(7-4) - R25(3-0) pixels, R25(3-0) = R22(7-4) being
+///   unscrolled, and R22(3-0) = (shown + R25(3-0)) modulo the character's pixels (the register reference's R25(3-0)
+///   entry, whose table this follows). On the 8563-R7A (version 0) it is R25(3-0) pixels, with R22(3-0) + 1 - R25(3-0)
+///   pixels shown (chapter 10's "Smooth horizontal scrolling", which has the program raise R22(3-0) with R25(3-0)).
+///   That chapter 10's account is the R7A's is inferred from the guide's table of R25 values, $40 for the R7A and $47
+///   for the R8 and R9, which these two readings make unscrolled; here the other chip's value moves every line 7
+///   pixels, more than the edge trouble the guide's note describes. On the R8 and R9, R22(3-0) at or above the
+///   character's pixels, the setting for no intercharacter space, shows the whole character at any scroll (the R22(3-0)
+///   entry); on the R7A the no-space setting follows chapter 10's arithmetic, R22(3-0) rising with the scroll. In pixel
+///   double width R22(3-0) is one more (the R22(3-0) entry), and the modulus is then R22(7-4) (inferred: the guide
+///   doesn't cover scrolling in double width). The picture leaves out interlace and the borders.
 ///  </para>
 /// </remarks>
 internal sealed class C128Vdc
@@ -125,9 +140,10 @@ internal sealed class C128Vdc
     public int CharacterHeight => (_registers[9] & 0x1F) + 1;
 
     /// <summary>
-    ///  Gets the width of <see cref="Render"/>'s picture: 8 dots for each displayed character.
+    ///  Gets the width of <see cref="Render"/>'s picture: each displayed character's pixels, two dots each in pixel
+    ///  double width.
     /// </summary>
-    public int Width => Columns * 8;
+    public int Width => Columns * CharacterPixels * PixelDots;
 
     /// <summary>
     ///  Gets the height of <see cref="Render"/>'s picture: the displayed rows' scan lines.
@@ -258,12 +274,17 @@ internal sealed class C128Vdc
         int stride = Columns + _registers[27];
         bool bitmap = (_registers[25] & 0x80) != 0;
         bool attributes = (_registers[25] & 0x40) != 0;
+        bool semigraphic = (_registers[25] & 0x20) != 0;
         bool reverseScreen = (_registers[24] & 0x40) != 0;
         int background = _registers[26] & 0x0F;
         int plainForeground = _registers[26] >> 4;
-        int displayed = (_registers[23] & 0x1F) + 1;
+        int displayedLines = (_registers[23] & 0x1F) + 1;
         int underline = _registers[29] & 0x1F;
-        int dots = Math.Min(8, (_registers[22] & 0x0F) + 1);
+        int characterPixels = CharacterPixels;
+        int pixelDots = PixelDots;
+        int horizontalScroll = Math.Min(HorizontalScroll, characterPixels - 1);
+        int verticalScroll = _registers[24] & 0x1F;
+        int shown = DisplayedPixels(characterPixels);
         bool blinkOn = (Frames & ((_registers[24] & 0x20) != 0 ? 16 : 8)) != 0;
         int cursorMode = (_registers[10] >> 5) & 3;
         bool cursorOn = cursorMode switch
@@ -277,62 +298,65 @@ internal sealed class C128Vdc
         bool tall = (_registers[9] & 0x1F) > 15;
         int characterSet = tall ? (_registers[28] & 0xC0) << 8 : (_registers[28] & 0xE0) << 8;
         int characterBytes = tall ? 32 : 16;
-        for (int row = 0; row < Rows; row++)
+        int screenPixels = Columns * characterPixels;
+        for (int y = 0; y < Height; y++)
         {
-            for (int column = 0; column < Columns; column++)
+            // Vertical smooth scrolling starts R24(4-0) scan lines into the first row, showing part of one more row.
+            int row = (y + verticalScroll) / height;
+            int scan = (y + verticalScroll) % height;
+
+            // Horizontal smooth scrolling starts each line HorizontalScroll pixels into its first character, showing
+            // part of the next character in the row's R27 beyond the displayed ones.
+            int last = (screenPixels + horizontalScroll - 1) / characterPixels;
+            for (int column = 0; column <= last; column++)
             {
                 int cell = (row * stride) + column;
                 int attribute = attributes ? _ram[(AttributeStart + cell) & AddressMask] : plainForeground;
                 int foreground = attribute & 0x0F;
                 int cellBackground = bitmap && attributes ? attribute >> 4 : background;
-                bool reverse = !bitmap && attributes && (attribute & 0x40) != 0;
-                bool hidden = attributes && (attribute & 0x10) != 0 && blinkOn;
-                int pointer = DisplayStart + cell;
-                bool cursor = cursorOn && !bitmap && (pointer & 0xFFFF) == CursorAddress;
-                int character = _ram[pointer & AddressMask];
-                if (attributes && (attribute & 0x80) != 0)
+                int bits;
+                bool invert = reverseScreen;
+                if (bitmap)
                 {
-                    character += 256;
+                    bits = _ram[(DisplayStart + (((y + verticalScroll) * stride) + column)) & AddressMask];
+                }
+                else
+                {
+                    int pointer = DisplayStart + cell;
+                    int character = _ram[pointer & AddressMask];
+                    if (attributes && (attribute & 0x80) != 0)
+                    {
+                        character += 256;
+                    }
+
+                    int glyph = characterSet + (character * characterBytes);
+                    bits = scan < displayedLines ? _ram[(glyph + scan) & AddressMask] : 0;
+                    if (attributes && (attribute & 0x20) != 0 && scan == underline)
+                    {
+                        bits = 0xFF;
+                    }
+
+                    if (attributes && (attribute & 0x10) != 0 && blinkOn)
+                    {
+                        bits = 0;
+                    }
+
+                    bool cursor = cursorOn && (pointer & 0xFFFF) == CursorAddress;
+                    invert ^= cursor && scan >= (_registers[10] & 0x1F) && scan < (_registers[11] & 0x1F);
+                    invert ^= attributes && (attribute & 0x40) != 0;
                 }
 
-                int glyph = characterSet + (character * characterBytes);
-                for (int scan = 0; scan < height; scan++)
+                for (int pixel = 0; pixel < characterPixels; pixel++)
                 {
-                    int bits;
-                    if (bitmap)
+                    int x = (column * characterPixels) + pixel - horizontalScroll;
+                    if (x < 0 || x >= screenPixels)
                     {
-                        bits = _ram[(DisplayStart + ((((row * height) + scan) * stride) + column)) & AddressMask];
-                    }
-                    else
-                    {
-                        bits = scan < displayed ? _ram[(glyph + scan) & AddressMask] : 0;
-                        if (attributes && (attribute & 0x20) != 0 && scan == underline)
-                        {
-                            bits = 0xFF;
-                        }
-
-                        if (hidden)
-                        {
-                            bits = 0;
-                        }
-
-                        if (cursor && scan >= (_registers[10] & 0x1F) && scan < (_registers[11] & 0x1F))
-                        {
-                            bits ^= 0xFF;
-                        }
+                        continue;
                     }
 
-                    if (reverse ^ reverseScreen)
-                    {
-                        bits ^= 0xFF;
-                    }
-
-                    int start = ((((row * height) + scan) * width) + (column * 8));
-                    for (int dot = 0; dot < 8; dot++)
-                    {
-                        bool on = dot < dots && (bits & (0x80 >> dot)) != 0;
-                        pixels[start + dot] = (byte)(on ? foreground : cellBackground);
-                    }
+                    bool on = PixelOn(bits, pixel, shown, semigraphic, invert);
+                    byte colour = (byte)(on ? foreground : cellBackground);
+                    pixels.Slice((y * width) + (x * pixelDots), pixelDots).Fill(colour);
                 }
             }
         }
@@ -410,12 +434,64 @@ internal sealed class C128Vdc
         Fetch();
     }
 
+    // Whether a character's pixel is the foreground's: the first 8 of its shown pixels are its byte's bits, MSB
+    // first, reversed by invert; the rest are the background's, or in semigraphic mode the last shown pixel's.
+    private static bool PixelOn(int bits, int pixel, int shown, bool semigraphic, bool invert)
+    {
+        int data = Math.Min(8, shown);
+        if (pixel < data)
+        {
+            return ((bits & (0x80 >> pixel)) != 0) ^ invert;
+        }
+
+        return semigraphic && data > 0 && (((bits & (0x80 >> (data - 1))) != 0) ^ invert);
+    }
+
+    // How many of a character's pixels are shown, as the class's remarks give it per version.
+    private int DisplayedPixels(int characterPixels)
+    {
+        int field = (_registers[22] & 0x0F) - ((_registers[25] & 0x10) != 0 ? 1 : 0);
+        int total = characterPixels;
+        // On the R7A chapter 10's arithmetic covers the no-space setting too (R22(3-0) rising with the scroll).
+        if (_version != 0 && field >= total)
+        {
+            return characterPixels;
+        }
+
+        int scroll = _registers[25] & 0x0F;
+        int shown;
+        if (_version == 0)
+        {
+            shown = field + 1 - scroll;
+        }
+        else
+        {
+            shown = (((field - scroll) % total) + total) % total;
+            if (shown == 0)
+            {
+                shown = total;
+            }
+        }
+
+        return Math.Clamp(shown, 0, characterPixels);
+    }
+
+    // The pixels horizontal smooth scrolling starts each line in, as the class's remarks give it per version.
+    private int HorizontalScroll => _version == 0
+        ? _registers[25] & 0x0F
+        : Math.Max(0, (_registers[22] >> 4) - (_registers[25] & 0x0F));
+
     private byte Status => (byte)(0x80 | (VerticalBlank ? 0x20 : 0) | _version);
 
-    // R22(7-4) is the character's dots minus 1, or in pixel double width its pixels, each two dots.
-    private int CharacterDots => (_registers[25] & 0x10) != 0
-        ? Math.Max(1, _registers[22] >> 4) * 2
-        : (_registers[22] >> 4) + 1;
+    // A character's pixels: R22(7-4) + 1, or in pixel double width R22(7-4) (the guide's R22(7-4) entry).
+    private int CharacterPixels =>
+        (_registers[25] & 0x10) != 0 ? Math.Max(1, _registers[22] >> 4) : (_registers[22] >> 4) + 1;
+
+    // A pixel's dots: two in pixel double width (the guide's R25(5) entry, whose text names bit 4).
+    private int PixelDots => (_registers[25] & 0x10) != 0 ? 2 : 1;
+
+    // A character's dots.
+    private int CharacterDots => CharacterPixels * PixelDots;
 
     // A scan line's dots; never less than one character's, so a chip not yet set up still scans.
     private int LineDots => Math.Max(1, (_registers[0] + 1) * CharacterDots);

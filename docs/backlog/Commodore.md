@@ -1283,11 +1283,12 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
     buffer and checks CAPS LOCK reaches `$D3`.
 - **D1d, the VDC** (built): `C128Vdc`'s frame timing from R0-R9 and R22/R25 (VBLANK and the version in the status
   register) and its display: text mode with attributes, the alternate set, underline, reverse, blink and the cursor, and
-  bitmap mode, drawn as RGBI by `Render`, without pixel double width, smooth scrolling, semigraphics, interlace or the
-  borders. The dot clock is taken as 16 MHz, which no document here states; with the kernal's NTSC registers it gives
-  about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is `C128Mmu.Key4080Down`: down at
-  power-on, both ROM years start on the 80-column screen to `READY.` (`BasicIsReadyOnTheEightyColumnScreen`).
-  `C128VdcDisplayTests` checks the renderer without dumps. Showing either screen in the desktop is phase D6's.
+  bitmap mode, drawn as RGBI by `Render`, without interlace or the borders (D1g added pixel double width, smooth
+  scrolling and semigraphics). The dot clock is taken as 16 MHz, which no document here states; with the kernal's NTSC
+  registers it gives about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is
+  `C128Mmu.Key4080Down`: down at power-on, both ROM years start on the 80-column screen to `READY.`
+  (`BasicIsReadyOnTheEightyColumnScreen`). `C128VdcDisplayTests` checks the renderer without dumps. Showing either
+  screen in the desktop is phase D6's.
 - **D1e, 2 MHz** (built): with CLKRATE's bit 0 set the 8502 runs two cycles in each 1 MHz cycle but the VIC-IIe's
   five refresh cycles a line, the VIC-IIe never takes the bus (`VicII.ReleasesBus`: BA stays high), and a first-half
   access to a chip the 1 MHz clock drives is stretched to the cycle's end (the guide's chapter 16, "2 MHz
@@ -1302,6 +1303,14 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   auto-starters that RTS") (`AnAutoStartFunctionRomRunsAtPowerOn`, `BasicCallsAFunctionRomThroughPhoenix`). The ROMs
   show the physical address table at `$0AC1-$0AC4` as internal high, internal low, external high, external low, unlike
   *Mapping*'s `$0AC1` entry. A 64 cartridge's EXROM and GAME lines are D2's.
+- **D1g, the VDC's scrolling and pixel modes** (built): `C128Vdc.Render` draws R24(4-0)'s vertical and R25(3-0)'s
+  horizontal smooth scrolling, pixel double width (R25 bit 4), semigraphics (R25 bit 5) and R22(3-0)'s shown pixels. The
+  guide gives horizontal scrolling twice: chapter 10's text counts R25(3-0) up from 0, and the register reference counts
+  it down from R22(7-4), with a table of R22(3-0) values. The guide's table of R25 values per chip ($40 for the
+  8563-R7A, $47 for the R8 and R9) suggests the first is the R7A's (version 0) and the second the later chips', so the
+  renderer follows the status register's version; that is inferred, and here the other chip's value moves every line 7
+  pixels, more than the edge trouble the guide's note on the two chips describes. `C128VdcDisplayTests` checks scrolling
+  on both versions, shown pixels, semigraphics and double width without dumps.
 
 What D1 needs as a whole:
 

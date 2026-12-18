@@ -568,8 +568,8 @@ multiple banks. It can verify a wrapped export internally, but `--assemble` cann
 
 No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
 reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
-but there is no W65C816 launch target. Named storage-bank disassembly and Retrocore Memory's banked inspection
-remain disabled for W65C816.
+and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
+disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
 
 ## Z80 operands
 

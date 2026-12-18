@@ -223,8 +223,8 @@ start that lands on the instructions already shown.
 For W65C816 mapped program memory, a byte offset first selects a program bank. An instruction's operand bytes can
 wrap within that bank, but the listing does not continue through the seam. The debugger uses live E, M and X only
 at a stopped instruction boundary at PC. It does not infer a start from an instruction of unknown width or guess
-earlier starts; unavailable rows are marked invalid. This does not enable W65C816 machine launch, named storage-bank
-disassembly, or banked inspection in Retrocore Memory.
+earlier starts; unavailable rows are marked invalid. This does not enable W65C816 machine launch or named storage-bank
+disassembly. See [Retrocore Memory](Memory.md) for what the banked inspector supports.
 
 ## The debug protocol
 

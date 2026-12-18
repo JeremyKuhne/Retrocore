@@ -47,7 +47,8 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryInspect(JsonObject args)
     {
-        long origin = ViewOrigin(args, out DebugMemoryBank? bank);
+        long origin = ViewOrigin(args, out DebugMemoryBank? bank, allowBankedProgram: true);
+        bool bankedProgram = IsBankedProgram(Target.Processor.InstructionSet, bank);
         int inWindow = args.Int("address") ?? throw new ArgumentException("address is required.");
         if (inWindow is < 0 or >= ViewSize)
         {
@@ -55,7 +56,7 @@ internal sealed partial class DebugSession
         }
 
         int address = (int)origin + inWindow;
-        SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin);
+        SpaceAnalysis analysis = AnalyzeSpace(bank, args, origin, bankedProgram);
         IDebugMemory memory = analysis.Memory;
         // A coprocessor's view, such as the SoftCard's Z80's, has addresses of its own, which the machine's regions
         // and memory map do not describe.
@@ -71,7 +72,9 @@ internal sealed partial class DebugSession
         {
             label = named;
         }
-        else if (labels.Keys.LastOrDefault(start => start <= address, -1) is var start and >= 0 && address - start < LabelReach)
+        else if (labels.Keys.LastOrDefault(start => start <= address, -1) is var start and >= 0
+            && address - start < LabelReach
+            && SameProgramBank(analysis, start, address))
         {
             label = labels[start];
             offset = address - start;
@@ -205,7 +208,7 @@ internal sealed partial class DebugSession
         {
             if (analysis.Marked(address)) { return null; }
             DebugPosition? position = analysis.Position(address);
-            bool known = analysis.Guesses.Kind(address) == GuessKind.Start;
+            bool known = analysis.ModeAddress == (uint)address || analysis.Guesses.Kind(address) == GuessKind.Start;
             if (position is not null) { known = position is { Data: false, Start: { } start } && start == address; }
             if (!known) { return null; }
         }
@@ -243,13 +246,14 @@ internal sealed partial class DebugSession
 
         foreach ((int code, int size) in analysis.MarkedCode)
         {
-            bool inside = code < address && code + size > address;
-            if (inside && !RunsOver(code, size, analysis.MarkedCodeBoundary)) { return false; }
+            int offset = (address - code) & analysis.PcMask;
+            bool inside = offset > 0 && offset < size;
+            if (inside && !RunsOver(code, size, analysis.MarkedCodeBoundary, analysis.PcMask)) { return false; }
         }
 
         if (!Decode(analysis, address, out instruction)) { return false; }
         Func<int, bool> boundary = analysis.MarkedCode.ContainsKey(address) ? analysis.MarkedCodeBoundary : analysis.Boundary;
-        return !RunsOver(address, instruction.Size, boundary);
+        return !RunsOver(address, instruction.Size, boundary, analysis.PcMask);
     }
 
     // The instructions in the code the session knows, from the sources and analysis, that read, write, call or jump
@@ -293,7 +297,7 @@ internal sealed partial class DebugSession
 
             int start = analysis.Labels.Keys.LastOrDefault(label => label <= source, -1);
             string? label = null;
-            if (start >= 0 && source - start < LabelReach)
+            if (start >= 0 && source - start < LabelReach && SameProgramBank(analysis, start, source))
             {
                 label = source == start ? analysis.Labels[start] : $"{analysis.Labels[start]}+{source - start}";
             }
@@ -311,6 +315,9 @@ internal sealed partial class DebugSession
 
         return references;
     }
+
+    private static bool SameProgramBank(SpaceAnalysis analysis, int first, int second) =>
+        ((first ^ second) & ~analysis.PcMask) == 0;
 
     // The addresses an instruction refers to and how, as analysis records them (AnalysisEngine.AddReferences): a
     // jump's, call's or branch's target, and the memory its operand reads or writes, so BBR0 $10,LOOP both reads $10
@@ -359,20 +366,22 @@ internal sealed partial class DebugSession
         }
 
         if (form.IsRegisterRelative) { return references; }
+        uint? operand = form.IsBankQualified ? instruction.MemoryOperandAddress() : instruction.Operand;
+        if (operand is not uint known) { return references; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             if (form.FieldCount != 0)
             {
-                references.Add(((int)instruction.Operand, DisassemblyReferenceKind.IndirectJump));
+                references.Add(((int)known, DisassemblyReferenceKind.IndirectJump));
             }
         }
         else if (form.Role == OperandRole.Pointer)
         {
-            references.Add(((int)instruction.Operand, DisassemblyReferenceKind.Read));
+            references.Add(((int)known, DisassemblyReferenceKind.Read));
         }
         else if (form.Role == OperandRole.Memory && (instruction.RelativeTarget is not null || instruction.DirectTarget is null))
         {
-            references.Add(((int)instruction.Operand, access));
+            references.Add(((int)known, access));
         }
 
         return references;
@@ -392,18 +401,36 @@ internal sealed partial class DebugSession
     };
 
     // Decodes the instruction at an address from the bytes that can be read there.
-    private static bool Decode(SpaceAnalysis analysis, int address, out DisassembledInstruction instruction)
+    private static bool Decode(SpaceAnalysis analysis, int address, out DisassembledInstruction instruction) =>
+        DecodeWindow(
+            analysis.Memory,
+            analysis.Set,
+            address,
+            analysis.PcMask,
+            analysis.ModeAddress == (uint)address ? analysis.DecodeMode : default,
+            out instruction);
+
+    private static bool DecodeWindow(
+        ListingMemory memory,
+        InstructionSet set,
+        int address,
+        int pcMask,
+        IsaDecodeState state,
+        out DisassembledInstruction instruction)
     {
         Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
-        int longest = LongestOf(analysis.Set);
+        int longest = LongestOf(set);
         int available = 0;
-        while (available < longest && analysis.Memory.Readable(address + available))
+        int high = address & ~pcMask;
+        while (available < longest)
         {
-            bytes[available] = analysis.Memory.Peek((uint)(address + available));
+            int at = high | ((address + available) & pcMask);
+            if (!memory.Readable(at)) { break; }
+            bytes[available] = memory.Peek((uint)at);
             available++;
         }
 
-        return Disassembler.TryDecode(bytes[..available], (uint)address, analysis.Set, out instruction);
+        return Disassembler.TryDecode(bytes[..available], (uint)address, set, state, out instruction);
     }
 
     // An instruction's text with its operand named, as the listing writes it.

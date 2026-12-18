@@ -23,13 +23,15 @@ build:
   2, the variant labels of the information word's record, have no names in either. The comments where its code differs
   were changed by hand. The named source compiles to the same segments as Apple's.
 - **PCIII10-2. What III 1.1 added.** III 1.0 has none of it: the listing file's prompt at the start, with EXTFILEM's
-  device names (so no `USES` and no unit); STRTONUM and NUMTOSTR; p-code version 4 (III 1.0 writes `TargetApple`);
-  room for 255 routines and 2,000 bytes of code in a segment (III 1.0: 150 and 1,300); error 277 for a string over 80
-  characters; `$E+` for a unit a used unit's interface uses; error 400 left out in source `$IFC` skips; and EscapeKey
-  to stop the Compiler at an error, where III 1.0 tests for CHR(27). A `$IFC` met in a part being skipped is tested in
-  III 1.0, its part compiled if true; III 1.1 skips it whole. The order of a few emitted words differs too: `EXIT`'s
-  Linker reference, the used units' and resident segments' starts in a unit's code, and `*SYSTEM.INFO[*]` for III
-  1.1's `%SYSTEM.INFO[*]`.
+  device names (so no `USES` and no unit); STRTONUM and NUMTOSTR; p-code version 4 (III 1.0 writes `TargetApple`); room
+  for 255 routines and 2,000 bytes of code in a segment (III 1.0: 150 and 1,300); error 277 for a string over 80
+  characters; `$E+` for a unit a used unit's interface uses; error 400 left out in source `$IFC` skips; and EscapeKey to
+  stop the Compiler at an error, where III 1.0 tests for CHR(27). A `$IFC` met in a part being skipped is tested in III
+  1.0, as in a part compiled; III 1.1 skips it whole. The code differs in a few places too. `EXIT` notes its Linker
+  reference after both its constants, at the same byte. A program's or unit's body that starts and ends its used units
+  and resident segments ends the used units first and starts them last, where III 1.1 does the resident segments first
+  and last, and the resident segments' Linker references are at the operand of their CSP, where III 1.1's are at their
+  segment's constant. The system's information file is `*SYSTEM.INFO[*]`, III 1.1's `%SYSTEM.INFO[*]`.
 - **PCIII10-3. The round trip.** As III 1.1's (PCIII11-2), with no unit: the files go on an emulated ProFile, as /WORK,
   and the source compiles with III 1.0's Compiler, booted from `Apple3Pascal1.0Disk1BadFiler.dsk`, to the same
   segments as Apple's, in about two minutes. `Apple3PascalCompilerRoundTripTests.CompilerRebuildsItself("1.0")` shows

@@ -12,9 +12,10 @@
           UCSD Pascal II.0 calls it BODY (UCSD20). *)
       SEGMENT PROCEDURE BODY3;
 
-        (** The code that ends the resident segments and the used units, which
-            the statements run into; then the code that starts them, which
-            the first jump goes to and which jumps back to the statements. *)
+        (** The code that ends the used units and the resident segments, which
+            the statements run into; then the code that starts them, the other
+            way round, which the first jump goes to and which jumps back to
+            the statements. *)
         PROCEDURE EmitUnitCode;
           VAR
             (** A segment. *)

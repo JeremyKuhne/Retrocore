@@ -14,7 +14,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Verifies the SDK's Pascal sources for Apple Pascal 1.3's, 1.2's, 1.1's and 1.0's Compilers,
 ///  <c>Pascal/Compiler/apple2-1.3</c>, <c>apple2-1.2</c>, <c>apple2-1.1</c> and <c>apple2-1.0</c>, and Apple III
-///  Pascal 1.1's and 1.0's, <c>apple3-1.1</c> and <c>apple3-1.0</c>, with the system's globals each includes from its <c>Pascal/System</c> folder.
+///  Pascal 1.1's and 1.0's, <c>apple3-1.1</c> and <c>apple3-1.0</c>, with the system's globals each includes from its
+///  <c>Pascal/System</c> folder.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -384,7 +385,7 @@ public sealed class PascalCompilerSourceTests
             PascalIncludeFolders.For(main));
     }
 
-    // A version's source's folders in the repository, apple2-1.3 or apple3-1.1.
+    // A version's source's folders in the repository, apple2-1.3 or apple3-1.1, say.
     private static (string Compiler, string System) Folders(string version, string machine = "apple2")
     {
         string? root = AppContext.BaseDirectory;

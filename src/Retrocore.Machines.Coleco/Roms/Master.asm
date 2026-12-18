@@ -1029,7 +1029,8 @@ IGNORE_INTERRUPT:
 ;; more. By the last read of the status, NET_RESULT is TRANSMITTER_BUSY if the transmitter isn't empty, LINE_BUSY if
 ;; a byte has come in, LINE_ERROR after an overrun or framing error. Else it runs the request from NET_REQUESTS, or
 ;; sets BAD_REQUEST.
-;; Out: NET_RESULT = the result, NET_ADDRESS = NET_DEVICE's address when the restart's checks pass
+;; Out: NET_RESULT = DONE or an error (as it was for IDLE_REQUEST), NET_ADDRESS = NET_DEVICE's address when the
+;; restart's checks pass
 NET_TRANSACTION:
     LDAA TRCS
     LDAA RX

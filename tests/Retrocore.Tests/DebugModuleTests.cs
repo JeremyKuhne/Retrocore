@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using NativeAssembler = Retrocore.Assembler.Assembler;
@@ -291,6 +292,40 @@ public sealed partial class DebugModuleTests
         module.Entries(path, 3).Should().Equal(Origin + 4);
         module.Label(Origin + 3).Should().Be("Start");
         debug.Resolve("Done", memory).Should().Be(Origin + 4);
+    }
+
+    /// <summary>
+    ///  The source map verifies wrapped bytes in the original bank and an explicit origin gap in linear order.
+    /// </summary>
+    /// <param name="wrap">Whether the statement uses the program bank's wrap instead of an origin gap.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void BankedSourceMapChecksTheStatementsRunRanges(bool wrap)
+    {
+        const uint Origin = 0x12FFFF;
+        uint second = wrap ? 0x120000u : 0x130000u;
+        uint wrongBank = wrap ? 0x130000u : 0x120000u;
+        string text = wrap ? "Seam:\n    .byte $80, $42\n" : ".org $130001\n    nop\n";
+        AssemblyOptions options = new(W65C816Isa.Name, (int)Origin, wrap ? 2 : 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource(text, Path.Join(AppContext.BaseDirectory, "banked.s")), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        SourceMapModule module = new(result, area: null);
+        WideTestMemory memory = new();
+        memory.Bytes[Origin] = wrap ? (byte)0x80 : (byte)0;
+        memory.Bytes[second] = wrap ? (byte)0x42 : (byte)0;
+        memory.Bytes[wrongBank] = 0xFF;
+
+        module.Covers(second).Should().BeTrue();
+        module.Covers(wrongBank).Should().BeFalse();
+        (module.Position(memory, Origin)?.Start).Should().Be(Origin);
+        (module.Position(memory, second)?.Start).Should().Be(Origin);
+
+        memory.Bytes[second] ^= 0xFF;
+        module.Position(memory, Origin).Should().BeNull();
+        module.Position(memory, second).Should().BeNull();
     }
 
     private static DebugPosition At(SourceMapModule module, Apple2Bus bus, ushort address) =>

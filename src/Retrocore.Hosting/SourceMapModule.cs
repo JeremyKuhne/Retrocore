@@ -15,7 +15,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   Each emitted statement keeps its full macro chain. A source line applies only while memory holds the bytes
 ///   that statement assembled to, so a module built from SDK sources can describe a ROM dump wherever the two
-///   agree, and RAM code that has since been overwritten shows no stale source.
+///   agree, and RAM code that has since been overwritten shows no stale source. Both indexing and comparison
+///   use the statement's run ranges, including operands that wrap within the program bank.
 ///  </para>
 /// </remarks>
 internal sealed partial class SourceMapModule : IDebugModule
@@ -85,7 +86,7 @@ internal sealed partial class SourceMapModule : IDebugModule
             if (entry.InstructionSet is { } set) { _addressMask = Math.Max(_addressMask, set.AddressMask); }
         }
 
-        List<(uint Address, byte[] Bytes, List<AssemblyLocation> Levels, bool Data, uint Mask)> emitted = [];
+        List<(uint Address, byte[] Bytes, List<AssemblyLocation> Levels, bool Data, uint Mask, int FirstLength, uint SecondAddress)> emitted = [];
         Dictionary<AssemblyLocation, int> invocationSizes = [with(ReferenceEqualityComparer.Instance)];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
@@ -99,11 +100,13 @@ internal sealed partial class SourceMapModule : IDebugModule
 
             byte[] bytes = result.Sections[entry.Section].Bytes.Slice(entry.Offset, entry.Size).ToArray();
             // A statement with no operand form, such as .byte, is data.
-            // Each statement's addresses wrap as its CPU's do; one with no CPU takes the widest.
+            // Explicit origin gaps are linear even on a CPU whose program counter wraps.
             uint mask = entry.InstructionSet?.AddressMask ?? _addressMask;
-            long at = entry.Address + relocation;
+            (AssemblyAddressRange first, AssemblyAddressRange second) = entry.RunRanges;
+            long at = (long)first.Address + relocation;
             if (at < 0 || at > mask) { throw new OverflowException($"${at:X} is beyond the CPU's addresses."); }
-            emitted.Add(((uint)at, bytes, levels, string.IsNullOrEmpty(entry.AddressMode), mask));
+            uint secondAddress = (uint)(((long)second.Address + relocation) & mask);
+            emitted.Add(((uint)at, bytes, levels, string.IsNullOrEmpty(entry.AddressMode), mask, first.Length, secondAddress));
         }
 
         HashSet<AssemblyLocation> started = [with(ReferenceEqualityComparer.Instance)];
@@ -114,7 +117,8 @@ internal sealed partial class SourceMapModule : IDebugModule
         _statements = new Statement[emitted.Count];
         for (int index = 0; index < emitted.Count; index++)
         {
-            (uint address, byte[] bytes, List<AssemblyLocation> levels, bool data, uint mask) = emitted[index];
+            (uint address, byte[] bytes, List<AssemblyLocation> levels, bool data, uint mask, int firstLength, uint secondAddress) =
+                emitted[index];
 
             // A single-statement invocation debugs as its call line when collapsing is requested.
             List<AssemblyLocation> kept = [];
@@ -149,10 +153,11 @@ internal sealed partial class SourceMapModule : IDebugModule
 
             previous.Clear();
             previous.UnionWith(kept);
-            _statements[index] = new(address, bytes, chain, entryDepth, data, mask);
+            Statement statement = new(address, bytes, chain, entryDepth, data, mask, firstLength, secondAddress);
+            _statements[index] = statement;
             for (int offset = 0; offset < bytes.Length; offset++)
             {
-                uint at = (address + (uint)offset) & mask;
+                uint at = statement.AddressOf(offset);
                 int[] page = Page(at);
                 ref int entry = ref page[at & 0xFF];
                 if (entry != 0)
@@ -451,13 +456,24 @@ internal sealed partial class SourceMapModule : IDebugModule
         return held;
     }
 
-    // Compares memory with a statement's bytes.
+    // Keep the contiguous case on a single byte-comparison loop.
     private static bool Compare(IDebugMemory memory, Statement statement)
     {
-        for (int offset = 0; offset < statement.Bytes.Length; offset++)
+        ReadOnlySpan<byte> bytes = statement.Bytes;
+        if (statement.FirstLength == bytes.Length)
         {
-            uint at = (statement.Address + (uint)offset) & statement.Mask;
-            if (memory.Peek(at) != statement.Bytes[offset]) { return false; }
+            return CompareRun(memory, statement.Address, statement.Mask, bytes);
+        }
+
+        return CompareRun(memory, statement.Address, statement.Mask, bytes[..statement.FirstLength])
+            && CompareRun(memory, statement.SecondAddress, statement.Mask, bytes[statement.FirstLength..]);
+    }
+
+    private static bool CompareRun(IDebugMemory memory, uint start, uint mask, ReadOnlySpan<byte> bytes)
+    {
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            if (memory.Peek((start + (uint)offset) & mask) != bytes[offset]) { return false; }
         }
 
         return true;

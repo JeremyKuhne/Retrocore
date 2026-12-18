@@ -67,8 +67,11 @@ clone of it builds every target with the .NET 11 SDK and a source for the tool's
 
 ```powershell
 dotnet tool restore
-dotnet retrocore build --all
+dotnet retrocore build --all --allow-missing-media
 ```
+
+`--allow-missing-media` lets `apple2-prodos` build its program alone where ProDOS 2.4.3's disk is not found (it is not
+the SDK's); without it, a target whose image cannot be built fails the build.
 
 `retrocore` is on no public feed yet. `tools/Publish-LocalFeed.ps1 -Update sample/adventure`, run in Retrocore, packs
 the tool into a folder feed on this machine, adds it as a NuGet source of your user, and pins the version it packed
@@ -80,7 +83,7 @@ the pin would have to name). `--add-source <folder>` gives one; a `nuget.config`
 stands in for it. Here, inside Retrocore, the Release build serves as well, from this folder:
 
 ```powershell
-dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
 ```
 
 Its own `.github/workflows/build.yml` builds every target and plays the transcripts once the sample is the root of a

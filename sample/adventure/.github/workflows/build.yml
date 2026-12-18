@@ -36,8 +36,10 @@ jobs:
       - name: Restore the retrocore tool
         run: dotnet tool restore
 
+      # ProDOS 2.4.3, which apple2-prodos's disk needs, is not the SDK's and not on the runner: that target builds its
+      # program alone.
       - name: Build every target
-        run: dotnet retrocore build --all
+        run: dotnet retrocore build --all --allow-missing-media
 
       - name: Play the transcripts
         run: |

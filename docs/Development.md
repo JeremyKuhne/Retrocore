@@ -27,8 +27,8 @@ dotnet test Retrocore.slnx -c Release --no-build
 New-Item -ItemType Directory -Path artifacts\iie-sample -Force | Out-Null
 dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll --assemble sample\iie\main.s artifacts\iie-sample\main.bin --dialect ca65 --config sample\iie\link.cfg
 
-# Build every target of the multi-machine adventure sample
-dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --project sample\adventure
+# Build every target of the multi-machine adventure sample (apple2-prodos's disk needs ProDOS 2.4.3, not the SDK's)
+dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --allow-missing-media --project sample\adventure
 
 # Debug-adapter integration scripts run in CI (need nothing external)
 node tools/Test-Trs80Dap.mjs

@@ -346,6 +346,40 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  A target whose environment's image needs boot media that is not found fails the build, naming what is
+    ///  missing, unless <c>--allow-missing-media</c> asks for the program alone; with the media found, the image is
+    ///  built either way.
+    /// </summary>
+    [TestMethod]
+    public void MissingMediaFailsUnlessAllowed()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "z80", "sources": ["main.s"], "entry": "START", "targets": {
+                "kaypro": { "machine": "kaypro2", "environment": "cpm" } } }
+            """);
+
+        Write("main.s", "START:\n    RET\n");
+        (int code, string output, string error) = Run("--project", _folder);
+        string disk = Path.Join(_folder, "artifacts", "kaypro", "game.img");
+        if (File.Exists(disk))
+        {
+            // The Kaypro II's CP/M disk was found.
+            code.Should().Be(0, error);
+            return;
+        }
+
+        code.Should().Be(1);
+        error.Should().StartWith("game/kaypro: failed, as the Kaypro II's CP/M 2.2 system disk, for a Kaypro II cpm target's disk,");
+        error.Should().EndWith(". Give --allow-missing-media to build the program alone.\n");
+        output.Should().Contain("game/kaypro: " + Path.Join(_folder, "artifacts", "kaypro", "game.com"));
+
+        (code, output, error) = Run("--project", _folder, "--allow-missing-media");
+        code.Should().Be(0, error);
+        error.Should().BeEmpty();
+        output.Should().Contain("game/kaypro: no image, as the Kaypro II's CP/M 2.2 system disk");
+    }
+
+    /// <summary>
     ///  A target that builds prints its warnings, the assembler's and the static analyses', each with its rule and
     ///  line; an <c>ignore=</c> exclusion turns one off, and one that turns nothing off is information. Warnings fail
     ///  the build only with <c>--warnings-as-errors</c>.

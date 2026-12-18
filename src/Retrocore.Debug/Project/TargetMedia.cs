@@ -15,7 +15,17 @@ namespace Retrocore.Debug.Project;
 /// </param>
 /// <param name="ImageKind">What the image is, such as <c>ACI tape</c>, or null with no image.</param>
 /// <param name="Note">How to load the file or image by hand, or null.</param>
-internal sealed record TargetMedia(string? File, string? FileKind, string? Image, string? ImageKind, string? Note = null)
+/// <param name="Missing">
+///  Why the image the target asks for was not built, the boot media it needs not being found, as a sentence without its
+///  full stop, or null when nothing is missing. The build fails for it unless it is given <c>--allow-missing-media</c>.
+/// </param>
+internal sealed record TargetMedia(
+    string? File,
+    string? FileKind,
+    string? Image,
+    string? ImageKind,
+    string? Note = null,
+    string? Missing = null)
 {
     /// <summary>
     ///  Gets the media of an environment that builds nothing beyond the binary, as <c>bare</c> does.

@@ -130,7 +130,7 @@ Pascal disks:
 
 ```powershell
 dotnet build Retrocore.slnx -c Release
-dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --project sample\adventure
+dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --allow-missing-media --project sample\adventure
 ```
 
 ## Supported Machines

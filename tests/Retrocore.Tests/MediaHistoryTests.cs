@@ -716,8 +716,11 @@ public sealed class MediaHistoryTests
     ///  A transient failure of Save As's explicit history write remains retryable after a later successful Save As
     ///  changes the medium's history and the failed baseline's medium is unmounted.
     /// </summary>
+    /// <param name="clear">Clear the failed history instead of retrying it.</param>
     [TestMethod]
-    public void AFailedSaveAsHistoryWriteKeepsItsSavedBaselineForRetry()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AFailedSaveAsHistoryWriteKeepsItsSavedBaselineForRetry(bool clear)
     {
         (Apple2Disk35Drive drive, _) = Drive("history-save-as-retry.po");
         int attempts = 0;
@@ -736,6 +739,7 @@ public sealed class MediaHistoryTests
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
         keeper.Look([drive]);
         keeper.Flush();
+        store.PendingAssociations.Should().Be((0, 0), "the successful insert releases its reservation");
         Write(drive, block: 7, 0x42);
         IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
         string saved = Path.Join(s_root, $"history-save-as-retry-{Guid.NewGuid():N}.po");
@@ -749,6 +753,7 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         keeper.Failure.Should().Contain("transient saved history write");
         store.Versions(failedHistory).Should().BeEmpty();
+        store.PendingAssociations.Should().Be((1, 1), "only the retry still needs its reservation");
 
         string later = Path.Join(s_root, $"history-save-as-later-{Guid.NewGuid():N}.po");
         JsonObject savedAgainArgs = new() { ["path"] = later, ["supportsRetrocoreMedia"] = 1 };
@@ -761,10 +766,20 @@ public sealed class MediaHistoryTests
         keeper.Failure.Should().Contain("transient saved history write",
             "a successful write does not resolve another history's failed baseline");
 
+        store.PendingAssociations.Should().Be((1, 1), "the later successful Save As releases its own reservation");
         drive.Unmount();
+        if (clear)
+        {
+            keeper.Clear(failedHistory);
+            store.PendingAssociations.Should().Be((0, 0), "explicit Clear abandons the failed reservation");
+            keeper.Failure.Should().BeNull();
+            return;
+        }
+
         keeper.Look([], why: "checkpoint");
         keeper.Flush();
 
+        store.PendingAssociations.Should().Be((0, 0), "a successful retry releases both keys");
         keeper.Failure.Should().BeNull();
         HistoryVersion version = store.Versions(failedHistory).Should().ContainSingle().Subject;
         version.Why.Should().Be("saved");
@@ -1280,10 +1295,14 @@ public sealed class MediaHistoryTests
         store.ClaimImage(b, path, at.AddMinutes(1), secondB).Should().BeTrue();
         long thirdA = store.ReserveAssociation(a, path);
         store.ClaimImage(a, path, at.AddMinutes(2), thirdA).Should().BeTrue();
+        store.ReleaseAssociation(a, path, thirdA);
 
+        store.TryClaimImage(a, path, at, thirdA).Should().BeFalse("the completed reservation was released");
         store.TryClaimImage(a, path, at, firstA).Should().BeFalse("the older A retry is below A's accepted order");
         bool bReclaimed = store.TryClaimImage(b, path, at.AddMinutes(1), secondB);
         bReclaimed.Should().BeFalse("the older A retry cannot lower the owner order so B can reclaim the path");
+        store.ReleaseAssociation(a, path, firstA);
+        store.ReleaseAssociation(b, path, secondB);
         store.Find(path).Should().Be(a);
     }
 
@@ -1304,9 +1323,11 @@ public sealed class MediaHistoryTests
         store.ClaimImage(history, firstPath, firstAt, firstOrder).Should().BeTrue();
         long secondOrder = store.ReserveAssociation(history, secondPath);
         store.ClaimImage(history, secondPath, firstAt.AddMinutes(1), secondOrder).Should().BeTrue();
+        store.ReleaseAssociation(history, secondPath, secondOrder);
 
         bool reclaimed = store.TryClaimImage(history, firstPath, firstAt, firstOrder);
         reclaimed.Should().BeFalse("the history accepted a newer Save As before this retry");
+        store.ReleaseAssociation(history, firstPath, firstOrder);
         store.Find(firstPath).Should().BeNull();
         store.Find(secondPath).Should().Be(history);
     }
@@ -1819,11 +1840,13 @@ public sealed class MediaHistoryTests
 #pragma warning restore TOUKI0027
 
         HistoryVersion newFacts = oldFacts with { Medium = newer, When = newerAt, Image = (path, "newer") };
-        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt);
+        long oldOrder = store.ReserveAssociation(older, path);
+        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt, associationOrder: oldOrder);
         store.Add(newer, "test", snapshot, "saved", newFacts, newerAt);
         store.Clear(newer);
 
-        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt, retrying: true);
+        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt, associationOrder: oldOrder);
+        store.ReleaseAssociation(older, path, oldOrder);
 
         store.Find(path).Should().Be(newer);
     }
@@ -1865,13 +1888,17 @@ public sealed class MediaHistoryTests
         }
 
         MediaHistory store = new(root) { AtomicStaged = AtomicStaged };
-        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future);
+        long oldOrder = store.ReserveAssociation(oldHistory, path);
+        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future, associationOrder: oldOrder);
+        long savedOrder = store.ReserveAssociation(savedHistory, path);
         Volatile.Write(ref failNew, value: true);
-        Action save = () => store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack);
+        Action save = () => store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack, associationOrder: savedOrder);
         save.Should().Throw<IOException>();
         Volatile.Write(ref failNew, value: false);
-        store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack, retrying: true);
-        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future, retrying: true);
+        store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack, associationOrder: savedOrder);
+        store.ReleaseAssociation(savedHistory, path, savedOrder);
+        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future, associationOrder: oldOrder);
+        store.ReleaseAssociation(oldHistory, path, oldOrder);
 
         MediaHistory reopened = new(root);
         reopened.Find(path).Should().Be(savedHistory);
@@ -2972,8 +2999,9 @@ public sealed class MediaHistoryTests
 
         HistoryVersion factsB = factsA with { Medium = second, Image = (path, "b") };
         store.Add(first, "test", Snapshot(Bytes(512, 60)), "checkpoint");
+        long order = store.ReserveAssociation(first, path);
         Volatile.Write(ref failRead, value: true);
-        Action failed = () => store.Add(first, "test", a, "saved", factsA, new DateTime(2026, 1, 1), retrying: false);
+        Action failed = () => store.Add(first, "test", a, "saved", factsA, new DateTime(2026, 1, 1), associationOrder: order);
         failed.Should().Throw<IOException>();
         Volatile.Write(ref failRead, value: false);
         store.Add(second, "test", b, "saved", factsB, new DateTime(2026, 1, 2));
@@ -2984,9 +3012,9 @@ public sealed class MediaHistoryTests
             "saved",
             factsA,
             new DateTime(2026, 1, 1),
-            retrying: true,
-            claimAssociation: true);
+            associationOrder: order);
 
+        store.ReleaseAssociation(first, path, order);
         store.Find(path).Should().Be(second);
         store.Read(store.Versions(first).Single(version => version.Why == "saved")).Image.ToArray().Should().Equal(a.Image.ToArray());
         store.Read(store.Versions(second)[0]).Image.ToArray().Should().Equal(b.Image.ToArray());
@@ -3025,8 +3053,9 @@ public sealed class MediaHistoryTests
         HistoryVersion savedFacts = oldFacts with { Medium = savedHistory, Image = (path, "new") };
         store.Add(oldHistory, "test", old, "saved", oldFacts);
 
+        long order = store.ReserveAssociation(savedHistory, path);
         Volatile.Write(ref failRead, value: true);
-        Action failed = () => store.Add(savedHistory, "test", saved, "saved", savedFacts, new DateTime(2026, 1, 2));
+        Action failed = () => store.Add(savedHistory, "test", saved, "saved", savedFacts, new DateTime(2026, 1, 2), associationOrder: order);
         failed.Should().Throw<IOException>().WithMessage("before accepted association");
         Volatile.Write(ref failRead, value: false);
         store.Find(path).Should().Be(oldHistory);
@@ -3038,9 +3067,9 @@ public sealed class MediaHistoryTests
             "saved",
             savedFacts,
             new DateTime(2026, 1, 2),
-            retrying: true,
-            claimAssociation: true);
+            associationOrder: order);
 
+        store.ReleaseAssociation(savedHistory, path, order);
         store.Find(path).Should().Be(savedHistory);
         store.Read(store.Versions(savedHistory).Single()).Image.ToArray().Should().Equal(saved.Image.ToArray());
     }

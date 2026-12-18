@@ -19,7 +19,6 @@ namespace Retrocore.Hosting;
 /// <param name="key">The kept-version key captured when it was taken.</param>
 /// <param name="isMedium">Whether a successful write describes the medium itself.</param>
 /// <param name="captured">When its write was accepted, for replay ordering.</param>
-/// <param name="associationOrder">The accepted image association order, or zero when it has no image.</param>
 internal sealed class FailedWrite(
     long token,
     Guid history,
@@ -30,8 +29,7 @@ internal sealed class FailedWrite(
     HistoryVersion facts,
     (Guid History, long Version) key,
     bool isMedium,
-    DateTime captured,
-    long associationOrder = 0)
+    DateTime captured)
 {
     /// <summary>
     ///  Gets the identity of its unresolved failure.
@@ -89,14 +87,9 @@ internal sealed class FailedWrite(
     internal bool CaptureResolved { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether this write's accepted image association was claimed.
-    /// </summary>
-    internal bool AssociationClaimed { get; set; }
-
-    /// <summary>
     ///  Gets the accepted image association order, reserved before fallible history I/O.
     /// </summary>
-    internal long AssociationOrder { get; set; } = associationOrder;
+    internal long AssociationOrder { get; set; }
 
     /// <summary>
     ///  Whether this failed write is queued or running.

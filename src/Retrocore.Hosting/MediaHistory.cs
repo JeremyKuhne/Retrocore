@@ -279,10 +279,7 @@ internal sealed partial class MediaHistory
     /// <param name="facts">The machine, drive, disk's label and image it matches.</param>
     /// <param name="captured">When an accepted keeper write was captured, or null to use the store's clock.</param>
     /// <param name="allowPredecessorDedup">Whether to deduplicate a captured write with its predecessor.</param>
-    /// <param name="retrying">Whether this is a delayed retry of an accepted write.</param>
-    /// <param name="claimAssociation">Whether a retry still needs to claim its accepted image association.</param>
-    /// <param name="associationClaimed">Called after an accepted image association has been claimed.</param>
-    /// <param name="associationOrder">A previously reserved image association order.</param>
+    /// <param name="associationOrder">An image association reserved and released by the caller, or zero.</param>
     /// <returns>
     ///  The version; or null when the medium's newest version is the same snapshot already, as it then needs no other.
     /// </returns>
@@ -296,36 +293,34 @@ internal sealed partial class MediaHistory
         HistoryVersion? facts = null,
         DateTime? captured = null,
         bool allowPredecessorDedup = true,
-        bool retrying = false,
-        bool claimAssociation = false,
-        Action? associationClaimed = null,
         long associationOrder = 0)
     {
-        long association = associationOrder;
-        if (association == 0 && facts?.Image is not null)
+        if (associationOrder != 0 || facts?.Image is not { } image)
         {
-            lock (_associations.OrderGate)
-            {
-                (Guid History, string Path, DateTime Captured) key = (medium, facts.Image.Value.Path, captured ?? Now);
-                if (!_associations.Orders.TryGetValue(key, out association))
-                {
-                    association = ++_associations.NextOrder;
-                    _associations.Orders[key] = association;
-                }
-
-                if (!_associations.Owners.TryGetValue(facts.Image.Value.Path, out (Guid History, long Order) accepted)
-                    || accepted.Order <= association)
-                {
-                    _associations.Owners[facts.Image.Value.Path] = (medium, association);
-                }
-
-                if (!_associations.Latest.TryGetValue(medium, out long latest) || latest < association)
-                {
-                    _associations.Latest[medium] = association;
-                }
-            }
+            return AddVersion(medium, type, snapshot, why, facts, captured, allowPredecessorDedup, associationOrder);
         }
 
+        long association = ReserveAssociation(medium, image.Path);
+        try
+        {
+            return AddVersion(medium, type, snapshot, why, facts, captured, allowPredecessorDedup, association);
+        }
+        finally
+        {
+            ReleaseAssociation(medium, image.Path, association);
+        }
+    }
+
+    private HistoryVersion? AddVersion(
+        Guid medium,
+        string type,
+        MediumSnapshot snapshot,
+        string why,
+        HistoryVersion? facts,
+        DateTime? captured,
+        bool allowPredecessorDedup,
+        long association)
+    {
         ReadOnlySpan<byte> image = snapshot.Image.Span;
         List<string> chunks = [with((image.Length + ChunkSize - 1) / ChunkSize)];
         for (int offset = 0; offset < image.Length; offset += ChunkSize)
@@ -386,10 +381,9 @@ internal sealed partial class MediaHistory
                 WriteAgain(chunks, image, unsure);
             }
 
-            if (facts?.Image is { } imageFacts
-                && TryClaimImage(medium, imageFacts.Path, now, association))
+            if (facts?.Image is { } imageFacts)
             {
-                associationClaimed?.Invoke();
+                TryClaimImage(medium, imageFacts.Path, now, association);
             }
 
             if (matching is not null) { RepairSuccessors(versions, matching); }
@@ -441,12 +435,8 @@ internal sealed partial class MediaHistory
             string folder = MediumFolder(medium);
             Directory.CreateDirectory(folder);
             WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
-            if (facts?.Image is { } matched
-                && TryClaimImageHeld(medium, matched.Path, now, association))
-            {
-                associationClaimed?.Invoke();
-            }
-            else if (ReadJson(MediumPath(medium)) is null)
+            bool associated = facts?.Image is { } matched && TryClaimImageHeld(medium, matched.Path, now, association);
+            if (!associated && ReadJson(MediumPath(medium)) is null)
             {
                 Directory.CreateDirectory(MediumFolder(medium));
                 WriteAtomically(MediumPath(medium), Utf8([]));
@@ -895,9 +885,35 @@ internal sealed partial class MediaHistory
             long order = ++_associations.NextOrder;
             if (!accept(order)) { return 0; }
 
-            _associations.Owners[path] = (medium, order);
+            _associations.Paths[path] = order;
             _associations.Latest[medium] = order;
             return order;
+        }
+    }
+
+    /// <summary>
+    ///  Releases a completed or abandoned reservation without restoring any order it superseded.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="path">The accepted image path.</param>
+    /// <param name="order">The order being released.</param>
+    internal void ReleaseAssociation(Guid medium, string path, long order)
+    {
+        lock (_associations.OrderGate)
+        {
+            if (_associations.Paths.GetValueOrDefault(path) == order) { _associations.Paths.Remove(path); }
+            if (_associations.Latest.GetValueOrDefault(medium) == order) { _associations.Latest.Remove(medium); }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the pending association entry counts for tests, not the associations persisted on disk.
+    /// </summary>
+    internal (int Paths, int Histories) PendingAssociations
+    {
+        get
+        {
+            lock (_associations.OrderGate) { return (_associations.Paths.Count, _associations.Latest.Count); }
         }
     }
 
@@ -1184,7 +1200,6 @@ internal sealed partial class MediaHistory
             {
                 if (!CanClaimAssociation(medium, imagePath, association)) { return false; }
                 File.Move(temporary, target, overwrite: true);
-                _associations.Owners[imagePath] = (medium, association);
                 return true;
             }
         }
@@ -1194,7 +1209,7 @@ internal sealed partial class MediaHistory
         }
     }
 
-    private bool AssociateImage(Guid medium, string path, DateTime captured, bool retrying, long association)
+    private bool AssociateImage(Guid medium, string path, DateTime captured, long association)
     {
         Directory.CreateDirectory(MediumFolder(medium));
         JsonObject? described = ReadJson(MediumPath(medium));
@@ -1211,26 +1226,23 @@ internal sealed partial class MediaHistory
 
         if (!associated) { return false; }
 
-        if (!retrying)
+        string media = Path.Join(Root, MediaFolder);
+        foreach (string folder in Directory.Exists(media) ? Directory.EnumerateDirectories(media) : [])
         {
-            string media = Path.Join(Root, MediaFolder);
-            foreach (string folder in Directory.Exists(media) ? Directory.EnumerateDirectories(media) : [])
+            if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out Guid other) || other == medium) { continue; }
+            string otherFile = Path.Join(folder, MediumFile);
+            JsonObject? otherDescription = TryReadJson(otherFile);
+            if (otherDescription is null
+                || Text(otherDescription, "path") is not { } owner
+                || !SamePath(owner, path))
             {
-                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out Guid other) || other == medium) { continue; }
-                string otherFile = Path.Join(folder, MediumFile);
-                JsonObject? otherDescription = TryReadJson(otherFile);
-                if (otherDescription is null
-                    || Text(otherDescription, "path") is not { } owner
-                    || !SamePath(owner, path))
-                {
-                    continue;
-                }
-
-                otherDescription.Remove("path");
-                otherDescription.Remove("associated");
-                otherDescription.Remove("association");
-                WriteAtomically(otherFile, Utf8(otherDescription));
+                continue;
             }
+
+            otherDescription.Remove("path");
+            otherDescription.Remove("associated");
+            otherDescription.Remove("association");
+            WriteAtomically(otherFile, Utf8(otherDescription));
         }
 
         return true;
@@ -1248,7 +1260,7 @@ internal sealed partial class MediaHistory
         TryClaimImage(medium, path, captured, association);
 
     /// <summary>
-    ///  Claims an accepted retry's image only when the path is still unclaimed, or is already this history's.
+    ///  Claims an image only while its reservation is still current for both the path and the history.
     /// </summary>
     /// <param name="medium">The history's id.</param>
     /// <param name="path">The image path.</param>
@@ -1268,14 +1280,15 @@ internal sealed partial class MediaHistory
             if (!CanClaimAssociation(medium, path, association)) { return false; }
         }
 
-        return AssociateImage(medium, path, captured, retrying: false, association);
+        return AssociateImage(medium, path, captured, association);
     }
 
     private bool CanClaimAssociation(Guid medium, string path, long association)
     {
-        return (!_associations.Latest.TryGetValue(medium, out long latest) || latest <= association)
-            && (!_associations.Owners.TryGetValue(path, out (Guid History, long Order) owner)
-                || owner.Order <= association);
+        // A missing reservation is stale too: releasing a newer write must not revive an older one.
+        return association != 0
+            && _associations.Latest.GetValueOrDefault(medium) == association
+            && _associations.Paths.GetValueOrDefault(path) == association;
     }
 
     private void RepairSuccessors(List<HistoryVersion> earlier, HistoryVersion inserted)

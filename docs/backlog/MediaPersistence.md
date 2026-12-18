@@ -30,8 +30,11 @@ an external writer racing the replacement.
 
 One process at a time writes a machine's journal, under `journal.lock`. The language server remains a writer for
 off-machine actions; the debug host and Desktop also write local data. Keep the per-image lock to serialize
-Retrocore saves to the same image, one backup per save, the sharing-violation retry, and a simple lock on the shared
-history store. Check one mount generation at the operation that uses a confirmation, not repeated checks after
+Retrocore saves to the same image and output replacements through publication or rollback. A Record request refuses
+an already-held lock; it is not held for the life of a printer or serial attachment. Keep one backup per image save,
+the sharing-violation retry for image saves, and a simple lock on the shared history store. Pending history writes
+and retries reserve association order in their own process only; completed and abandoned work releases those reservations.
+Check one mount generation at the operation that uses a confirmation, not repeated checks after
 awaits or in queues. This contract does not cover cross-PC adoption, arbitrary multi-writer interleavings on the
 same local data, hostile local storage, or mismatched extension and host versions. Media codecs still validate
 untrusted images.

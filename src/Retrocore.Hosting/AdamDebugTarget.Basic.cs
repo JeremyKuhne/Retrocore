@@ -170,10 +170,20 @@ internal sealed partial class AdamDebugTarget
     public override int BasicTextPointer => _machine.Processor.Registers.DE - 1;
 
     /// <inheritdoc/>
-    public override int BasicStack => _machine.Processor.Registers.SP;
+    /// <remarks>
+    ///  <para>
+    ///   IY, the newest FOR loop's frame; GOSUB's frames are IX's (<see cref="BasicGosubs"/>).
+    ///  </para>
+    /// </remarks>
+    public override int BasicStack => _machine.Processor.Registers.IY;
 
     /// <inheritdoc/>
-    public override int BasicLiveStack => _machine.Processor.Registers.SP;
+    /// <remarks>
+    ///  <para>
+    ///   IY, as <see cref="BasicStack"/>.
+    ///  </para>
+    /// </remarks>
+    public override int BasicLiveStack => _machine.Processor.Registers.IY;
 
     /// <inheritdoc/>
     /// <remarks>

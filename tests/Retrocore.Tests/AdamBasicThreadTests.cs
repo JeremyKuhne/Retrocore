@@ -242,6 +242,56 @@ public sealed class AdamBasicThreadTests
     }
 
     /// <summary>
+    ///  The variables, arrays and FOR loops read from SmartBASIC's symbol table and stack are the program's, and values
+    ///  written there are the ones the program then prints: a real not yet used gets its five bytes, a string goes
+    ///  into string space.
+    /// </summary>
+    [TestMethod]
+    public void VariablesAreTheSymbolTables()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        Type(machine, "10 A=1.5:B%=-7:C$=\"HI\":DIM D(3),E$(2,1):D(2)=9:E$(1,1)=\"X\"\r");
+        Type(machine, "20 FOR I=1 TO 5 STEP 2\r30 FOR J=10 TO 1 STEP -1\r40 PRINT X;C$;B%\r50 END\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (40, _));
+
+        BasicVariables variables = new(SmartBasicDialect.Instance, Memory(machine));
+        IReadOnlyList<BasicVariable> simple = variables.Simple();
+        // JF and JL, which only a NEW removes, are reals whose words point at 12 bytes in the program.
+        simple.Select(variable => variable.Name).Should().Equal("jf", "jl", "a", "b%", "c$", "i", "j", "x");
+        BasicVariable Named(string name) => variables.Find(name) ?? throw new AssertFailedException(name);
+        double Number(string name) => variables.Read(Named(name).Kind, Named(name).ValueAddress).Number;
+        Number("A").Should().Be(1.5);
+        Number("B%").Should().Be(-7);
+        Number("X").Should().Be(0, "X has no value yet");
+        BasicVariable text = Named("C$");
+        variables.Read(text.Kind, text.ValueAddress).Text.Should().Equal("HI"u8.ToArray());
+
+        BasicArray numbers = variables.FindArray("D(") ?? throw new AssertFailedException("D");
+        numbers.Dimensions.Should().Equal(4);
+        variables.Read(numbers.Kind, numbers.ElementAddress([2])).Number.Should().Be(9);
+        BasicArray texts = variables.FindArray("E$(") ?? throw new AssertFailedException("E$");
+        texts.Dimensions.Should().Equal(3, 2);
+        variables.Read(texts.Kind, texts.ElementAddress([1, 1])).Text.Should().Equal("X"u8.ToArray());
+        variables.Read(texts.Kind, texts.ElementAddress([2, 0])).Text.Should().BeEmpty();
+
+        IReadOnlyList<BasicLoop> loops = variables.Loops(target.BasicStack, 0, 0);
+        loops.Select(loop => (loop.Step, loop.Limit, loop.Line)).Should().Equal((-1.0, 1.0, 30), (2.0, 5.0, 20));
+        loops[0].VariableAddress.Should().Be(Named("J").ValueAddress);
+        loops[1].VariableAddress.Should().Be(Named("I").ValueAddress);
+
+        BasicVariable x = Named("X");
+        variables.Write(x.Kind, x.ValueAddress, new(2.5));
+        variables.Write(text.Kind, text.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        BasicVariable integer = Named("B%");
+        variables.Write(integer.Kind, integer.ValueAddress, new(123));
+        Number("X").Should().Be(2.5);
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (50, _));
+        string shown = Window(machine);
+        shown[shown.LastIndexOf("]RUN", StringComparison.Ordinal)..].Should().Contain("2.5WORLD123");
+    }
+
+    /// <summary>
     ///  A SmartBASIC file launched on the Adam, with SmartBASIC's pack in the first drive, stops at a breakpoint on
     ///  its line, with the BASIC thread's frame there, and at an error with SmartBASIC's message and line.
     /// </summary>
@@ -292,6 +342,18 @@ public sealed class AdamBasicThreadTests
             stop.String("reason").Should().Be("breakpoint", stop.ToJsonString());
             JsonNode? frames = client.Request("stackTrace", new() { ["threadId"] = 2 })["stackFrames"];
             ((int?)frames?[0]?["line"]).Should().Be(2);
+
+            // The BASIC frame's variables are SmartBASIC's: A is set, B not yet.
+            int frame = (int?)frames?[0]?["id"] ?? throw new AssertFailedException("No frame.");
+            JsonArray scopes = client.Request("scopes", new() { ["frameId"] = frame })["scopes"] as JsonArray ?? [];
+            JsonObject scope = scopes.OfType<JsonObject>().Single(found => found.String("name") == "Variables");
+            JsonArray variables = client.Request("variables", new()
+            {
+                ["variablesReference"] = scope.Int("variablesReference")
+            })["variables"] as JsonArray ?? [];
+
+            variables.OfType<JsonObject>().Select(variable => $"{variable.String("name")}={variable.String("value")}")
+                .Should().Contain(["a=1", "b=0"]);
 
             client.Request("continue", new() { ["threadId"] = 2 });
             stop = client.Event("stopped");

@@ -234,6 +234,7 @@ internal sealed partial class DebugSession
         if (Basic == BasicDialect.BusinessBasic) { return BusinessProgramVariables(line); }
         if (Basic == BasicDialect.BbcBasic) { return BbcProgramVariables(line, Span); }
         if (Basic is AtariBasicDialect) { return AtariProgramVariables(line, Span); }
+        if (Basic is SmartBasicDialect) { return SmartBasicProgramVariables(line, Span); }
         if (Basic is Level1Dialect) { return Level1ProgramVariables(line, Span); }
         BasicPointers pointers = Basic.Pointers;
         int start = Word(pointers.ProgramStart);
@@ -278,6 +279,35 @@ internal sealed partial class DebugSession
             new JsonObject { ["name"] = "Free", ["value"] = span(memtop, top + 1), ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 },
             new JsonObject { ["name"] = "DATA line", ["value"] = data, ["variablesReference"] = 0 }
+        ];
+    }
+
+    // SmartBASIC's memory, up from LOMEM: the symbol table, the built-in functions' names (Names), string space up to
+    // STRINGS_TOP, free space, the values (reals' and arrays') growing down to just above VARIABLES_BOTTOM, then the program,
+    // its line index first, up to HIMEM.
+    private List<JsonNode?> SmartBasicProgramVariables(string line, Func<int, int, string> span)
+    {
+        int table = Word(SmartBasicDialect.SymbolTable);
+        int names = Word(SmartBasicDialect.ArraysStart);
+        int namesEnd = Word(SmartBasicDialect.ArraysEnd);
+        int strings = Word(SmartBasicDialect.StringsStart);
+        int stringsTop = Word(SmartBasicDialect.StringsTop);
+        int values = Word(SmartBasicDialect.VariablesBottom) + 1;
+        int program = Word(SmartBasicDialect.LineIndex);
+        return
+        [
+            new JsonObject { ["name"] = "Symbol table", ["value"] = span(table, names), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Names", ["value"] = span(names, namesEnd), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Strings", ["value"] = span(strings, stringsTop), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Free", ["value"] = span(stringsTop, values), ["variablesReference"] = 0 },
+            new JsonObject { ["name"] = "Values", ["value"] = span(values, program), ["variablesReference"] = 0 },
+            new JsonObject
+            {
+                ["name"] = "Program",
+                ["value"] = span(program, SmartBasicDialect.ProgramTop),
+                ["variablesReference"] = 0
+            },
+            new JsonObject { ["name"] = "Current line", ["value"] = line, ["variablesReference"] = 0 }
         ];
     }
 

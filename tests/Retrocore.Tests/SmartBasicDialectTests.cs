@@ -260,6 +260,46 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
+    ///  The FOR frame's mark and the stack's top are the program's: FOR_FRAME, and the SP that RESET_STACK sets.
+    /// </summary>
+    [TestMethod]
+    public void StackAddressesAreTheProgramsAddresses()
+    {
+        Symbol("FOR_FRAME").Should().Be(SmartBasicDialect.ForFrame);
+        byte[] memory = s_program.Value.Memory;
+        int reset = Symbol("RESET_STACK");
+        memory[reset + 1].Should().Be(0x31, "RESET_STACK's POP HL is followed by LD SP,nn");
+        (memory[reset + 2] | (memory[reset + 3] << 8)).Should().Be(SmartBasicDialect.StackTop);
+    }
+
+    /// <summary>
+    ///  A value made into a number has the bytes SmartBASIC reads its text into, and reads back as itself.
+    /// </summary>
+    /// <param name="text">The number's text.</param>
+    /// <param name="value">Its value.</param>
+    [TestMethod]
+    [DataRow("1.5", 1.5)]
+    [DataRow("-2", -2.0)]
+    [DataRow(".25", 0.25)]
+    [DataRow("1000", 1000.0)]
+    [DataRow("-32767.5", -32767.5)]
+    [DataRow("1E-30", 1E-30)]
+    [DataRow("1.7014118E38", 1.7014118E38)]
+    public void NumbersAreMadeAsSmartBasicReadsThem(string text, double value)
+    {
+        byte[] number = SmartBasicNumbers.FromDouble(value);
+        SmartBasicNumbers.ToDouble(number).Should().BeApproximately(value, Math.Abs(value) * 1E-9);
+        byte[] parsed = new byte[SmartBasicNumbers.Size];
+        int index = text.StartsWith('-') ? 1 : 0;
+        SmartBasicNumbers.Parse(Encoding.ASCII.GetBytes(text), ref index, parsed).Should().BeTrue();
+        if (text.StartsWith('-')) { parsed[3] |= 0x80; }
+        SmartBasicNumbers.FromDouble(SmartBasicNumbers.ToDouble(parsed)).Should().Equal(parsed);
+        // SmartBASIC reads whole numbers and halves exactly; .25 it reads a unit low (FF FF FF 7F 7E).
+        if (Math.Abs(value) is 1.5 or 2 or 1000 or 32767.5) { number.Should().Equal(parsed); }
+        SmartBasicNumbers.FromDouble(0).Should().Equal(0, 0, 0, 0, 0);
+    }
+
+    /// <summary>
     ///  A statement calls machine code with CALL, <c>&amp;</c> or USR, after THEN too, and not where the words are text.
     /// </summary>
     /// <param name="text">The statement.</param>

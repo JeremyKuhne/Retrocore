@@ -67,9 +67,6 @@ public sealed partial class BasicVariables
     // string array's elements are five bytes.
     private bool ColorBasic => _dialect is ColorBasicDialect;
 
-    // SmartBASIC's variables are its symbol table's, which are not read yet.
-    private bool SmartBasic => _dialect is SmartBasicDialect;
-
     private BasicPointers Pointers => _dialect.Pointers;
 
     /// <summary>
@@ -78,7 +75,7 @@ public sealed partial class BasicVariables
     /// <returns>The variables.</returns>
     public IReadOnlyList<BasicVariable> Simple()
     {
-        if (SmartBasic) { return []; }
+        if (SmartBasic) { return SmartBasicSimple(); }
         if (IntegerBasic) { return IntegerSimple(); }
         if (AtariBasic) { return AtariSimple(); }
         if (BusinessBasic) { return BusinessSimple(); }
@@ -131,7 +128,7 @@ public sealed partial class BasicVariables
     /// <returns>The arrays.</returns>
     public IReadOnlyList<BasicArray> Arrays()
     {
-        if (SmartBasic) { return []; }
+        if (SmartBasic) { return SmartBasicArrays(); }
         if (IntegerBasic) { return IntegerArrays(); }
         if (AtariBasic) { return AtariArrays(); }
         if (BusinessBasic) { return BusinessArrays(); }
@@ -199,6 +196,7 @@ public sealed partial class BasicVariables
     /// <returns>The value; a function reads as zero.</returns>
     public BasicValue Read(BasicVariableKind kind, int address)
     {
+        if (SmartBasic) { return SmartBasicRead(kind, address); }
         if (IntegerBasic) { return IntegerRead(kind, address); }
         if (AtariBasic) { return AtariRead(kind, address); }
         if (BusinessBasic) { return BusinessRead(kind, address); }
@@ -250,6 +248,12 @@ public sealed partial class BasicVariables
         if (AtariBasic)
         {
             AtariWrite(kind, address, value);
+            return;
+        }
+
+        if (SmartBasic)
+        {
+            SmartBasicWrite(kind, address, value);
             return;
         }
 
@@ -316,6 +320,7 @@ public sealed partial class BasicVariables
         }
 
         if (AtariBasic) { return Simple().FirstOrDefault(variable => AtariNamed(variable.Name, name)); }
+        if (SmartBasic) { return Simple().FirstOrDefault(variable => SmartBasicNamed(variable.Name, name)); }
 
         if (BusinessBasic)
         {
@@ -346,6 +351,7 @@ public sealed partial class BasicVariables
         }
 
         if (AtariBasic) { return Arrays().FirstOrDefault(array => AtariNamed(array.Name, name.TrimEnd('('))); }
+        if (SmartBasic) { return Arrays().FirstOrDefault(array => SmartBasicNamed(array.Name, name.TrimEnd('('))); }
 
         if (BusinessBasic)
         {
@@ -371,7 +377,11 @@ public sealed partial class BasicVariables
     /// <exception cref="InvalidOperationException">There is no room for it.</exception>
     public BasicVariable Create(string name)
     {
-        if (SmartBasic) { throw new InvalidOperationException("SmartBASIC's variables cannot be read or made yet."); }
+        if (SmartBasic)
+        {
+            throw new InvalidOperationException("SmartBASIC adds a variable only when a line that names it is typed.");
+        }
+
         if (Find(name) is { } existing) { return existing; }
         if (IntegerBasic) { return IntegerCreate(name); }
         if (AtariBasic)
@@ -432,7 +442,7 @@ public sealed partial class BasicVariables
     /// <returns>The loops.</returns>
     public IReadOnlyList<BasicLoop> Loops(int stack, int forSize, int gosubSize)
     {
-        if (SmartBasic) { return []; }
+        if (SmartBasic) { return SmartBasicLoops(stack); }
         if (IntegerBasic) { return IntegerLoops(); }
         if (AtariBasic) { return AtariLoops(); }
         if (BusinessBasic) { return BusinessLoops(stack, forSize, gosubSize); }
@@ -474,6 +484,7 @@ public sealed partial class BasicVariables
     {
         BasicVariableKind.Integer or BasicVariableKind.String when Bbc => 4,
         BasicVariableKind.Real or BasicVariableKind.String when AtariBasic => AtariNumbers.Size,
+        BasicVariableKind.String when SmartBasic => SmartBasicIntegerSize,
         BasicVariableKind.Real when Level1Basic => Level1Dialect.NumberSize,
         BasicVariableKind.String when Level1Basic => Level1Dialect.StringSize,
         BasicVariableKind.Integer => 2,

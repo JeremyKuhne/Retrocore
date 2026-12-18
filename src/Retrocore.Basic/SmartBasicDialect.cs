@@ -117,6 +117,16 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     internal const int ProgramTop = 0xD180;
 
     /// <summary>
+    ///  The top of SmartBASIC's stack, which RESET_STACK sets SP to.
+    /// </summary>
+    internal const int StackTop = 0xD380;
+
+    /// <summary>
+    ///  FOR_FRAME's address, the first word of each FOR loop's frame on the stack, which NEXT returns into.
+    /// </summary>
+    internal const int ForFrame = 0x2231;
+
+    /// <summary>
     ///  The bytes of a symbol table entry.
     /// </summary>
     internal const int SymbolSize = 5;

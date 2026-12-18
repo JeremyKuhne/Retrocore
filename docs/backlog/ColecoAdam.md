@@ -478,7 +478,8 @@ Steps, one PR each:
    between the Z80's cycles whenever there are breakpoints; each boundary is met once, a loop's every time round,
    and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at.
    A 6801 step goes through the session's existing step for a processor without the bus, which runs the machine
-   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before.
+   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before. Done
+   (PR #865).
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
    Built (2026-12-18, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's

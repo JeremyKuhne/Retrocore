@@ -82,6 +82,8 @@ internal sealed class MachineHost : DisposableBase
     // Whether the last checkpoint could not write the target's own file (such as the Model 100's RAM image).
     private bool _recordingFailing;
     private readonly ConcurrentQueue<string> _journalNotes = new();
+    private string? _finalHistoryFailure;
+    private bool _recordingsPreparedForClose;
 
     // Measured on the run thread over the last second.
     private long _measureStart = Stopwatch.GetTimestamp();
@@ -434,6 +436,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 journal.Claim(_name, _machineFile);
                 _checkpoints = new(journal, UnderMachine, Kept);
+                _checkpoints.History.StatusChanged = HistoryStatus;
                 using (Gate()) { _checkpoints.History.Look(_target.Devices.Installed); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -457,7 +460,11 @@ internal sealed class MachineHost : DisposableBase
     /// <summary>
     ///  Lets the machine run on after <see cref="Pause"/>.
     /// </summary>
-    internal void Resume() => HoldAt(ulong.MaxValue);
+    internal void Resume()
+    {
+        _recordingsPreparedForClose = false;
+        HoldAt(ulong.MaxValue);
+    }
 
     /// <summary>
     ///  Gets whether the machine has been started; until then it is built and off, as the extension's off machine is.
@@ -807,6 +814,58 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Takes successful output cleanup notices since the last refresh.
+    /// </summary>
+    /// <returns>The cleanup notices to show.</returns>
+    internal List<string> TakeOutputNotices()
+    {
+        using (Gate()) { return MediaActions.TakeOutputNotices(_target.Devices.Installed); }
+    }
+
+    /// <summary>
+    ///  Finalizes recording and output files before the window decides whether it can close. Failures leave their
+    ///  state available for a retry and are returned for an authoritative close warning.
+    /// </summary>
+    /// <returns>The concrete write failures that require acknowledgement.</returns>
+    internal List<string> PrepareClose()
+    {
+        using (Gate())
+        {
+            List<string> notes = [];
+            if (Running && !_recordingsPreparedForClose && _target is IRecordingTarget recording)
+            {
+                try
+                {
+                    recording.SaveRecordings();
+                    _recordingsPreparedForClose = true;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    string failure = $"The machine's recording file could not be written before close: {recording.RecordingName}: {exception.Message}";
+                    notes.Add(failure);
+                }
+            }
+
+            notes.AddRange(MediaActions.PrepareCloseOutput(_target.Devices.Installed));
+            return notes;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether close preflight successfully finalized the target's recording file.
+    /// </summary>
+    internal bool RecordingsPreparedForClose => _recordingsPreparedForClose;
+
+    /// <summary>
+    ///  Lets go of printer and serial bindings after close preflight has succeeded and final close work has begun.
+    /// </summary>
+    /// <returns>Any output that could not be finalized.</returns>
+    internal List<string> CommitCloseOutput()
+    {
+        using (Gate()) { return MediaActions.CommitCloseOutput(_target.Devices.Installed); }
+    }
+
+    /// <summary>
     ///  Lets go of the recovery journal before another host takes it: a running machine's changed disks and tapes are
     ///  kept one last time and its session closed as cleanly ended; an off machine's journal, which every change to it
     ///  has committed, is let go as it is.
@@ -828,6 +887,7 @@ internal sealed class MachineHost : DisposableBase
             return null;
         }
 
+        string? failure = null;
         try
         {
             IReadOnlyList<IDevice> devices;
@@ -839,19 +899,29 @@ internal sealed class MachineHost : DisposableBase
                 checkpoints.Dispose();
                 journal.Commit(checkpoints.Last(devices), close: true);
             }
-
-            return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return $"The recovery journal could not be written as the machine stopped; it keeps the disks and tapes as of its last checkpoint: {exception.Message}";
+            failure = $"The recovery journal could not be written as the machine stopped; it keeps the disks and tapes as of its last checkpoint: {exception.Message}";
         }
         finally
         {
             // The versions the run took are written before the next machine takes the history.
             checkpoints.History.Finish(JournalCheckpoints.FinishTimeout);
+            _finalHistoryFailure = checkpoints.History.FinishOutcome?.Failure;
+            if (_finalHistoryFailure is { } historyFailure)
+            {
+                _journalNotes.Enqueue($"The media history could not be written as the machine stopped: {historyFailure}");
+            }
         }
+
+        return failure;
     }
+
+    /// <summary>
+    ///  Gets the unresolved media-history failure captured by the final finish boundary, or null.
+    /// </summary>
+    internal string? FinalHistoryFailure => _finalHistoryFailure;
 
     /// <summary>
     ///  Keeps the running machine's changed disks and tapes in its journal now, as its next checkpoint would, and
@@ -931,6 +1001,14 @@ internal sealed class MachineHost : DisposableBase
             : $"The recovery journal could not be written, so changes since its last checkpoint would be lost if Retrocore stopped unexpectedly: {failure}");
     }
 
+    private void HistoryStatus(string? failure)
+    {
+        string message;
+        if (failure is null) { message = "The media history can be written again."; }
+        else { message = $"The media history could not be written: {failure}"; }
+        _journalNotes.Enqueue(message);
+    }
+
     // An off machine's change, as a kept disk saved or let go, is committed to its journal at once, as the extension's
     // off machine commits each; a running machine's waits for its next checkpoint.
     private void CommitOff()
@@ -990,7 +1068,7 @@ internal sealed class MachineHost : DisposableBase
             bool commit = action != "createBlank";
             try
             {
-                answer = MediaActions.Device(device, action, args, Act);
+                answer = MediaActions.Device(device, action, args, Act, _target.Devices.Installed);
                 if (answer is null) { _target.Devices.DeviceAction(device, action, args); }
                 commit |= answer?.String("outcome") != "changed";
                 _checkpoints?.History.Look(_target.Devices.Installed);

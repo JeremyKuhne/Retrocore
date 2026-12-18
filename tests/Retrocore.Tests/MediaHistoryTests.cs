@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
@@ -62,6 +63,79 @@ public sealed class MediaHistoryTests
         store.Read(two).Image.ToArray().Should().Equal(second);
         two.Differences?.String("summary").Should().Be("bytes 5000");
         store.Versions(medium).Select(version => version.Id).Should().Equal(two.Id, one.Id);
+    }
+
+    /// <summary>
+    ///  A returns after B as a genuinely new captured version; content dedup may compare only with B, not an older A.
+    /// </summary>
+    [TestMethod]
+    public void AReturningSnapshotAfterBIsWrittenAsNewest()
+    {
+        Guid history = Guid.NewGuid();
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+        MediumSnapshot a = Snapshot(Bytes(512, 1));
+        MediumSnapshot b = Snapshot(Bytes(512, 2));
+        DateTime at = new(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        store.Add(history, "test", a, "checkpoint", captured: at);
+        store.Add(history, "test", b, "checkpoint", captured: at.AddMinutes(1));
+        store.Add(history, "test", a, "checkpoint", captured: at.AddMinutes(2));
+
+        HistoryVersion[] versions = store.Versions(history).ToArray();
+        versions.Should().HaveCount(3);
+        versions[0].Chunks.Should().Equal(versions[2].Chunks);
+        versions[0].When.Should().Be(at.AddMinutes(2));
+    }
+
+    /// <summary>
+    ///  A later snapshot equal to A is retained while an earlier B remains pending.
+    /// </summary>
+    [TestMethod]
+    public void APendingEarlierWritePreventsContentDedup()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-pending-earlier-dedup.po");
+        bool fail = false;
+        int attempts = 0;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail))
+            {
+                Interlocked.Increment(ref attempts);
+                throw new InvalidDataException("pending B");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        byte[] a = medium.Snapshot().Image.ToArray();
+        byte[] originalBlock = Block(drive, 7);
+        Write(drive, block: 7, 0x42);
+        byte[] b = medium.Snapshot().Image.ToArray();
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("pending B");
+
+        ((Disk35Disk)medium).WriteBlock(7, originalBlock);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        attempts.Should().BeGreaterThanOrEqualTo(2, "B fails both initially and when retried before C");
+        keeper.Failure.Should().Contain("pending B");
+        store.Versions(history).Should().HaveCount(2, "C is new while B is pending");
+        store.Read(store.Versions(history)[0]).Image.ToArray().Should().Equal(a);
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        HistoryVersion[] chronological = store.Versions(history).AsEnumerable().Reverse().ToArray();
+        chronological.Should().HaveCount(3);
+        store.Read(chronological[0]).Image.ToArray().Should().Equal(a);
+        store.Read(chronological[1]).Image.ToArray().Should().Equal(b);
+        store.Read(chronological[2]).Image.ToArray().Should().Equal(a);
+        store.Read(store.Versions(history)[0]).Image.ToArray().Should().Equal(a);
     }
 
     /// <summary>
@@ -380,7 +454,8 @@ public sealed class MediaHistoryTests
         {
             ["compare"] = new JsonObject
             {
-                ["version"] = second, ["with"] = "previous"
+                ["version"] = second,
+                ["with"] = "previous"
             }
         });
 
@@ -389,7 +464,8 @@ public sealed class MediaHistoryTests
         {
             ["compare"] = new JsonObject
             {
-                ["version"] = inserted, ["with"] = "disk"
+                ["version"] = inserted,
+                ["with"] = "disk"
             }
         });
 
@@ -421,6 +497,2650 @@ public sealed class MediaHistoryTests
         MediaActions.Device(drive, "deleteVersion", Args(second))?.String("outcome").Should().Be("deleted");
         MediaActions.History(drive, []).Array("versions")?.Select(version => version.String("id")).Should().NotContain(second);
         MediaActions.History(drive, []).Array("versions")?.Single(version => version.String("id") == first).Bool("pinned").Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A failed checkpoint is tried at the next checkpoint with its unchanged snapshot, rather than marked kept early.
+    /// </summary>
+    [TestMethod]
+    public void AFailedHistoryWriteIsTriedAtTheNextCheckpoint()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-retry.po");
+        int failures = 0;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Interlocked.Decrement(ref failures) >= 0)
+                {
+                    throw new InvalidDataException("transient history write");
+                }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        List<string?> statusChanges = [];
+        keeper.StatusChanged = statusChanges.Add;
+        keeper.Look([drive]);
+        keeper.Flush();
+
+        Interlocked.Exchange(ref failures, 1);
+        Write(drive, block: 7, 0x42);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        byte[] expected = medium.Snapshot().Image.ToArray();
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        failures.Should().Be(0, "the transient failure was injected");
+        keeper.Failure.Should().Contain("transient history write");
+        statusChanges.Should().Contain("transient history write");
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        statusChanges.Should().Equal("transient history write", null);
+        byte[][] images = store.Versions(history).Select(version => store.Read(version).Image.ToArray()).ToArray();
+        images.Count(image => image.SequenceEqual(expected)).Should().Be(1,
+            "the exact captured snapshot is persisted once without another guest write");
+    }
+
+    /// <summary>
+    ///  Checkpoint polling while a write is pending does not queue more full copies of the same medium version; when
+    ///  that write fails its pending marker is cleared, so the next checkpoint can retry it.
+    /// </summary>
+    [TestMethod]
+    public void APendingHistoryWriteIsTakenOnlyOnceAndRetriedAfterFailure()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-pending.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim retryStaged = new();
+        using ManualResetEventSlim retryRelease = new();
+        int attempts = 0;
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (!Volatile.Read(ref armed)) { return; }
+                if (Interlocked.Increment(ref attempts) != 1) { return; }
+                staged.Set();
+                release.Wait();
+                throw new InvalidDataException("pending history write");
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Volatile.Write(ref armed, value: true);
+        Write(drive, block: 7, 0x42);
+
+        keeper.Look([drive], why: "checkpoint");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Look([drive], why: "checkpoint");
+        release.Set();
+        keeper.Flush();
+
+        attempts.Should().Be(1, "polls while this exact version is pending do not enqueue it again");
+        keeper.Failure.Should().Contain("pending history write");
+        List<string> reported = [];
+        DebugSession.ReportStoppedHistoryFailure(new(Completed: true, keeper.Failure), reported.Add);
+        reported.Should().ContainSingle().Which.Should().Be(
+            "The media history could not be written as the machine stopped: pending history write");
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull("a failed in-flight version is eligible for the next checkpoint");
+        attempts.Should().BeGreaterThan(1, "the next checkpoint retries the version");
+    }
+
+    /// <summary>
+    ///  Deleting a published version whose post-write work failed cancels its staged retry, without cancelling another
+    ///  history's failed write or letting the same mounted snapshot be taken again.
+    /// </summary>
+    [TestMethod]
+    public void DeleteCancelsOnlyTheMatchingFailedHistoryRetry()
+    {
+        (Apple2Disk35Drive first, _) = Drive("history-delete-retry-a.po");
+        (Apple2Disk35Drive second, _) = Drive("history-delete-retry-b.po");
+        using ManualResetEventSlim retryStaged = new();
+        using ManualResetEventSlim releaseRetry = new();
+        bool failPublished = false;
+        int retries = 0;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            VersionPublished = version =>
+            {
+                if (Volatile.Read(ref failPublished) && version.Why == "checkpoint")
+                {
+                    throw new IOException("published checkpoint repair failed");
+                }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            RetryStaged = () =>
+            {
+                if (Interlocked.Increment(ref retries) == 1)
+                {
+                    retryStaged.Set();
+                    releaseRetry.Wait();
+                }
+            },
+        };
+
+        keeper.Look([first, second]);
+        keeper.Flush();
+        Write(first, block: 7, 0x42);
+        Write(second, block: 8, 0x43);
+        IMedium firstMedium = first.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        IMedium secondMedium = second.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid firstHistory = MediaActions.HistoryId(firstMedium, first, keeper.RecoveryId);
+        Guid secondHistory = MediaActions.HistoryId(secondMedium, second, keeper.RecoveryId);
+
+        Volatile.Write(ref failPublished, value: true);
+        keeper.Look([first, second], why: "checkpoint");
+        keeper.Flush();
+        string firstVersion = store.Versions(firstHistory).Single(version => version.Why == "checkpoint").Id;
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "checkpoint");
+        keeper.Failure.Should().Contain("published checkpoint repair failed");
+
+        Volatile.Write(ref failPublished, value: false);
+        Task retrying = Task.Run(() => keeper.Look([], why: "checkpoint"));
+        retryStaged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        Task deleting = Task.Run(() => MediaActions.Device(first, "deleteVersion", Args(firstVersion)));
+        deleting.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("delete runs after accepted work but before the staged retry");
+        releaseRetry.Set();
+        retrying.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Flush();
+
+        keeper.Look([first, second], why: "checkpoint");
+        keeper.Flush();
+        store.Versions(firstHistory).Should().ContainSingle().Which.Why.Should().Be("inserted");
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "checkpoint");
+        keeper.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A Save As while a checkpoint write of the same disk version is pending is still recorded in the new history:
+    ///  polling deduplication must not suppress the explicit saved baseline.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsIsKeptWhileTheSameCheckpointVersionIsInFlight()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-save-as.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (!Volatile.Read(ref armed)) { return; }
+                staged.Set();
+                release.Wait();
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid checkpointHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref armed, value: true);
+
+        keeper.Look([drive], why: "checkpoint");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        string saved = Path.Join(s_root, $"history-save-as-{Guid.NewGuid():N}.po");
+        JsonObject saveAs = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        MediaActions.Device(drive, "save", saveAs)?.String("outcome").Should().Be("saved");
+        Guid savedHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        savedHistory.Should().NotBe(checkpointHistory);
+
+        release.Set();
+        keeper.Flush();
+
+        store.Versions(checkpointHistory).Should().ContainSingle(version => version.Why == "checkpoint");
+        store.Versions(savedHistory).Should().ContainSingle(version => version.Why == "saved");
+    }
+
+    /// <summary>
+    ///  A transient failure of Save As's explicit history write remains retryable after a later successful Save As
+    ///  changes the medium's history and the failed baseline's medium is unmounted.
+    /// </summary>
+    /// <param name="clear">Clear the failed history instead of retrying it.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AFailedSaveAsHistoryWriteKeepsItsSavedBaselineForRetry(bool clear)
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-save-as-retry.po");
+        int attempts = 0;
+        bool fail = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Volatile.Read(ref fail) && Interlocked.Increment(ref attempts) == 1)
+                {
+                    throw new InvalidDataException("transient saved history write");
+                }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        store.PendingAssociations.Should().Be((0, 0), "the successful insert releases its reservation");
+        Write(drive, block: 7, 0x42);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        string saved = Path.Join(s_root, $"history-save-as-retry-{Guid.NewGuid():N}.po");
+        Volatile.Write(ref fail, value: true);
+
+        JsonObject failedArgs = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject? failed = MediaActions.Device(drive, "save", failedArgs);
+        failed?.String("outcome").Should().Be("saved");
+
+        Guid failedHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.Flush();
+        keeper.Failure.Should().Contain("transient saved history write");
+        store.Versions(failedHistory).Should().BeEmpty();
+        store.PendingAssociations.Should().Be((1, 1), "only the retry still needs its reservation");
+
+        string later = Path.Join(s_root, $"history-save-as-later-{Guid.NewGuid():N}.po");
+        JsonObject savedAgainArgs = new() { ["path"] = later, ["supportsRetrocoreMedia"] = 1 };
+        JsonObject? savedAgain = MediaActions.Device(drive, "save", savedAgainArgs);
+        savedAgain?.String("outcome").Should().Be("saved");
+        Guid laterHistory = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.Flush();
+        laterHistory.Should().NotBe(failedHistory);
+        store.Versions(laterHistory).Should().ContainSingle(version => version.Why == "saved");
+        keeper.Failure.Should().Contain("transient saved history write",
+            "a successful write does not resolve another history's failed baseline");
+
+        store.PendingAssociations.Should().Be((1, 1), "the later successful Save As releases its own reservation");
+        drive.Unmount();
+        if (clear)
+        {
+            keeper.Clear(failedHistory);
+            store.PendingAssociations.Should().Be((0, 0), "explicit Clear abandons the failed reservation");
+            keeper.Failure.Should().BeNull();
+            return;
+        }
+
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        store.PendingAssociations.Should().Be((0, 0), "a successful retry releases both keys");
+        keeper.Failure.Should().BeNull();
+        HistoryVersion version = store.Versions(failedHistory).Should().ContainSingle().Subject;
+        version.Why.Should().Be("saved");
+        version.Image?.Path.Should().Be(saved);
+        version.Image?.Sha256.Should().Be(FileRevision.Read(saved)?.Sha256);
+        store.Read(version).Image.ToArray().Should().Equal(medium.Snapshot().Image.ToArray());
+    }
+
+    /// <summary>
+    ///  Initial writes and retries use the same capture timestamp, so an insert captured first stays before a save that
+    ///  was captured later even when the save reaches the worker first and fails.
+    /// </summary>
+    [TestMethod]
+    public void InitialAndRetriedWritesKeepCaptureOrder()
+    {
+        (Apple2Disk35Drive drive, string image) = Drive("history-initial-capture-order.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool armed = false;
+        int writes = 0;
+        int failures = 0;
+        void WriteStaged()
+        {
+            if (!Volatile.Read(ref armed) || Interlocked.Increment(ref writes) != 1) { return; }
+            staged.Set();
+            release.Wait();
+        }
+
+        void AtomicStaged(string temporary)
+        {
+            JsonObject? manifest = JsonNode.Parse(File.ReadAllText(temporary)) as JsonObject;
+            if (manifest?.String("why") == "saved" && Interlocked.Increment(ref failures) == 1)
+            {
+                throw new InvalidDataException("captured save failure");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { AtomicStaged = AtomicStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { WriteStaged = WriteStaged };
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref armed, value: true);
+        Task inserting = Task.Run(() => keeper.Look([drive]));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        JsonObject save = new() { ["path"] = image, ["supportsRetrocoreMedia"] = 1 };
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+
+        release.Set();
+        inserting.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Flush();
+        keeper.Failure.Should().Contain("captured save failure");
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        store.Versions(history).Select(version => version.Why).Should().Equal("saved", "checkpoint");
+    }
+
+    /// <summary>
+    ///  A delayed older saved baseline is inserted in capture order, so the newer image remains the history's baseline.
+    /// </summary>
+    [TestMethod]
+    public void ADelayedFailedSaveDoesNotBecomeTheNewestBaseline()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-save-order.po");
+        int attempts = 0;
+        bool fail = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Volatile.Read(ref fail) && Interlocked.Increment(ref attempts) == 1)
+                {
+                    throw new InvalidDataException("delayed saved baseline");
+                }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        byte[] initial = medium.Snapshot().Image.ToArray();
+        Write(drive, block: 7, 0x42);
+        string saved = Path.Join(s_root, $"history-save-order-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        Volatile.Write(ref fail, value: true);
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        string? olderHash = FileRevision.Read(saved)?.Sha256;
+        keeper.Flush();
+
+        Write(drive, block: 8, 0x43);
+        JsonObject? newerResult = MediaActions.Device(drive, "save", save);
+        newerResult?.String("outcome").Should().Be("saved");
+        string? newerHash = FileRevision.Read(saved)?.Sha256;
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.Flush();
+        keeper.Failure.Should().Contain("delayed saved baseline");
+
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        HistoryVersion[] versions = store.Versions(history).ToArray();
+        versions.Should().HaveCount(2);
+        versions[0].Image?.Sha256.Should().Be(newerHash);
+        versions[1].Image?.Sha256.Should().Be(olderHash);
+        versions[0].Differences?.String("summary").Should().Be("block 8");
+        store.Find(saved).Should().Be(history);
+        store.Read(versions[1]).Image.ToArray().Should().NotEqual(initial);
+    }
+
+    /// <summary>
+    ///  Superseded periodic checkpoint retries coalesce to the latest snapshot, while an explicit saved retry is
+    ///  preferred when the retention count is reached and an eviction remains visible as a failure.
+    /// </summary>
+    [TestMethod]
+    public void RetryRetentionCoalescesCheckpointsAndPreservesSavedWork()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-retry-retention.po");
+        bool fail = false;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail)) { throw new InvalidDataException("persistent store outage"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { RetryCountLimit = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+
+        Volatile.Write(ref fail, value: true);
+        Write(drive, block: 7, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        Write(drive, block: 7, 0x43);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().BeNull("the newer periodic checkpoint superseded the older retry");
+
+        Volatile.Write(ref fail, value: true);
+        Write(drive, block: 7, 0x44);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        string saved = Path.Join(s_root, $"history-retry-retention-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        keeper.Flush();
+        Guid savedHistory = MediaActions.HistoryId(
+            drive.Medium ?? throw new InvalidOperationException("The drive is empty."),
+            drive,
+            keeper.RecoveryId);
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("retention limit", "a displaced retry remains visibly unresolved");
+        store.Versions(savedHistory).Should().ContainSingle(version => version.Why == "saved");
+    }
+
+    /// <summary>
+    ///  Replacing a failed checkpoint retry does not publish an intermediate recovery.
+    /// </summary>
+    [TestMethod]
+    public void RepeatedCheckpointFailuresNeverReportRecovery()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-repeated-failure.po");
+        bool fail = false;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail)) { throw new InvalidDataException("continuing outage"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        List<string?> statuses = [];
+        keeper.Look([drive]);
+        keeper.Flush();
+        keeper.StatusChanged = statuses.Add;
+        Volatile.Write(ref fail, value: true);
+
+        Write(drive, block: 7, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        Write(drive, block: 7, 0x43);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        statuses.Should().Equal("continuing outage");
+        keeper.Failure.Should().Contain("continuing outage");
+    }
+
+    /// <summary>
+    ///  A thinning failure after commit is maintenance failure, and Finish can clear it without retrying the commit.
+    /// </summary>
+    [TestMethod]
+    public void ACommittedWriteIsNotRetriedWhenThinningFails()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-thin-failure.po");
+        bool failThin = false;
+        bool finishing = false;
+        int thinStarting = 0;
+        int addStarting = 0;
+        int addAttempts = 0;
+        int thinAttempts = 0;
+        void VersionsRead(Guid _)
+        {
+            if (Interlocked.Exchange(ref addStarting, 0) == 1)
+            {
+                Interlocked.Increment(ref addAttempts);
+                return;
+            }
+
+            if (Volatile.Read(ref finishing) || Interlocked.Exchange(ref thinStarting, 0) == 1)
+            {
+                Interlocked.Increment(ref thinAttempts);
+                if (Volatile.Read(ref failThin)) { throw new IOException("thin failed after commit"); }
+                return;
+            }
+        }
+
+        void ThinStaged() => Volatile.Write(ref thinStarting, 1);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { VersionsRead = VersionsRead };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { ThinStaged = ThinStaged };
+        Volatile.Write(ref addStarting, 1);
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref failThin, value: true);
+        Volatile.Write(ref addStarting, 1);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        store.Versions(history).Should().HaveCount(2);
+        keeper.Failure.Should().Contain("thin failed after commit");
+        Volatile.Read(ref addAttempts).Should().Be(2);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        Volatile.Read(ref addAttempts).Should().Be(2, "the committed snapshot must not be retried");
+
+        Volatile.Write(ref failThin, value: false);
+        Volatile.Write(ref finishing, value: true);
+        keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        Volatile.Read(ref thinAttempts).Should().Be(3, "initial thinning, failed thinning, and final thinning run");
+        store.Versions(history).Should().HaveCount(2);
+        Volatile.Read(ref addAttempts).Should().Be(2);
+        keeper.Failure.Should().BeNull();
+        keeper.FinishOutcome.Should().NotBeNull();
+        keeper.FinishOutcome.Value.Completed.Should().BeTrue();
+        keeper.FinishOutcome.Value.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A capture-ordering read failure stays on the history worker after a save has committed and Undo is registered.
+    /// </summary>
+    [TestMethod]
+    public void CaptureReadFailureDoesNotFailCommittedSaveOrUndo()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-capture-read-failure.po");
+        bool failCapture = false;
+        void CaptureRead(Guid _)
+        {
+            if (Volatile.Read(ref failCapture)) { throw new IOException("capture ordering unavailable"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { CaptureRead = CaptureRead };
+        HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        string saved = Path.Join(s_root, $"history-capture-read-{Guid.NewGuid():N}.po");
+        Volatile.Write(ref failCapture, value: true);
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        Write(drive, block: 7, 0x42);
+        string undo = MediaActions.Device(drive, "revert", Speaking(), Machine(drive))?.String("undo") ?? "";
+        undo.Should().NotBeEmpty();
+        MediaActions.Undoable(drive).Should().NotBeNull();
+        keeper.Flush();
+        keeper.Failure.Should().Contain("capture ordering unavailable");
+
+        Volatile.Write(ref failCapture, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A CaptureRead failure does not let a later successful owner displace the earlier accepted Save As on retry.
+    /// </summary>
+    [TestMethod]
+    public void ACaptureReadFailureKeepsAcceptedAssociationAheadOfLaterSave()
+    {
+        (Apple2Disk35Drive firstDrive, _) = Drive("history-capture-association-a.po");
+        (Apple2Disk35Drive secondDrive, _) = Drive("history-capture-association-b.po");
+        bool failCapture = false;
+        Guid failedHistory = Guid.Empty;
+        int captureFailures = 0;
+        void CaptureRead(Guid history)
+        {
+            if (Volatile.Read(ref failCapture) && Interlocked.Exchange(ref captureFailures, 1) == 0)
+            {
+                failedHistory = history;
+                throw new IOException("accepted A capture unavailable");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { CaptureRead = CaptureRead };
+        HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([firstDrive, secondDrive]);
+        keeper.Flush();
+        _ = MediaActions.HistoryId(firstDrive.Medium ?? throw new InvalidOperationException(), firstDrive, keeper.RecoveryId);
+
+        string path = Path.Join(s_root, $"capture-association-{Guid.NewGuid():N}.po");
+
+        Volatile.Write(ref failCapture, value: true);
+        MediaActions.Device(firstDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        Guid firstHistory = failedHistory;
+        keeper.Failure.Should().Contain("accepted A capture unavailable");
+
+        MediumSnapshot b = secondDrive.Medium?.Snapshot() ?? throw new InvalidOperationException();
+        MediaActions.Device(secondDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+            ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        Guid secondHistory = store.Find(path) ?? throw new InvalidOperationException("B did not claim the path.");
+        secondHistory.Should().NotBe(firstHistory);
+        JsonObject bMetadata = JsonNode.Parse(File.ReadAllText(
+            Path.Join(store.Root, "Media", secondHistory.ToString("N"), "medium.json")))?.AsObject() ?? [];
+
+        bMetadata["association"].Should().NotBeNull();
+        byte[] bFile = File.ReadAllBytes(path);
+        Volatile.Write(ref failCapture, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        store.Find(path).Should().Be(secondHistory);
+        store.Versions(firstHistory).Should().ContainSingle(version => version.Why == "saved");
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "saved");
+        store.Read(store.Versions(secondHistory).Single()).Image.ToArray().Should().Equal(b.Image.ToArray());
+        File.ReadAllBytes(path).Should().Equal(bFile);
+        keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A failure immediately after local association reservation retains A's order while B succeeds, so delayed A
+    ///  cannot take B's path.
+    /// </summary>
+    [TestMethod]
+    public void AReservationFailureKeepsAcceptedAssociationAheadOfLaterSave()
+    {
+        (Apple2Disk35Drive firstDrive, _) = Drive("history-reservation-association-a.po");
+        (Apple2Disk35Drive secondDrive, _) = Drive("history-reservation-association-b.po");
+        bool failReservation = false;
+        int reservationFailures = 0;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            AssociationReservedStaged = () =>
+            {
+                if (Volatile.Read(ref failReservation)
+                    && Interlocked.Exchange(ref reservationFailures, 1) == 0)
+                {
+                    throw new IOException("association reservation failed");
+                }
+            },
+        };
+
+        HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([firstDrive, secondDrive]);
+        keeper.Flush();
+        string path = Path.Join(s_root, $"reservation-association-{Guid.NewGuid():N}.po");
+
+        Volatile.Write(ref failReservation, value: true);
+        MediaActions.Device(firstDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        Guid firstHistory = MediaActions.HistoryId(
+            firstDrive.Medium ?? throw new InvalidOperationException(),
+            firstDrive,
+            keeper.RecoveryId);
+
+        keeper.Failure.Should().Contain("association reservation failed");
+
+        MediumSnapshot b = secondDrive.Medium?.Snapshot() ?? throw new InvalidOperationException();
+        MediaActions.Device(secondDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+            ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        Guid secondHistory = store.Find(path) ?? throw new InvalidOperationException("B did not claim the path.");
+        byte[] destination = File.ReadAllBytes(path);
+
+        Volatile.Write(ref failReservation, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        store.Find(path).Should().Be(secondHistory);
+        store.Versions(firstHistory).Should().ContainSingle(version => version.Why == "saved");
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "saved");
+        store.Read(store.Versions(secondHistory).Single()).Image.ToArray().Should().Equal(b.Image.ToArray());
+        File.ReadAllBytes(path).Should().Equal(destination);
+        keeper.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A repeated Save As receives a fresh accepted order, so A's third-save retry supersedes B after a failure.
+    /// </summary>
+    [TestMethod]
+    public void ARepeatedSaveReceivesAFreshAssociationOrder()
+    {
+        (Apple2Disk35Drive firstDrive, _) = Drive("history-repeated-association-a.po");
+        (Apple2Disk35Drive secondDrive, _) = Drive("history-repeated-association-b.po");
+        bool failThird = false;
+        int saves = 0;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            AssociationReservedStaged = () =>
+            {
+                if (Volatile.Read(ref failThird) && Interlocked.Increment(ref saves) == 1)
+                {
+                    throw new IOException("third save reservation failed");
+                }
+            },
+        };
+
+        HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([firstDrive, secondDrive]);
+        keeper.Flush();
+        string path = Path.Join(s_root, $"repeated-association-{Guid.NewGuid():N}.po");
+
+        MediaActions.Device(firstDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        Guid firstHistory = store.Find(path) ?? throw new InvalidOperationException("A did not claim the path.");
+
+        MediaActions.Device(secondDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+            ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        store.Find(path).Should().NotBe(firstHistory);
+
+        Write(firstDrive, block: 7, 0x55);
+        MediumSnapshot latestA = firstDrive.Medium?.Snapshot() ?? throw new InvalidOperationException();
+        Volatile.Write(ref failThird, value: true);
+        MediaActions.Device(firstDrive, "save", new JsonObject
+        {
+            ["path"] = path,
+            ["supportsRetrocoreMedia"] = 1,
+            ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+        }).String("outcome").Should().Be("saved");
+
+        keeper.Flush();
+        keeper.Failure.Should().Contain("third save reservation failed");
+        byte[] destination = File.ReadAllBytes(path);
+
+        Volatile.Write(ref failThird, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        store.Find(path).Should().Be(firstHistory);
+        store.Read(store.Versions(firstHistory).First()).Image.ToArray().Should().Equal(latestA.Image.ToArray());
+        File.ReadAllBytes(path).Should().Equal(destination);
+        keeper.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A delayed retry cannot lower a history's newer accepted association and let an older competing retry reclaim it.
+    /// </summary>
+    [TestMethod]
+    public void AnOlderSameHistoryRetryCannotReopenThePreviousAssociation()
+    {
+        string root = Path.Join(s_root, $"association-retry-order-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"association-retry-order-{Guid.NewGuid():N}.po");
+        MediaHistory store = new(root);
+        Guid a = Guid.NewGuid();
+        Guid b = Guid.NewGuid();
+        DateTime at = new(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc);
+        long firstA = store.ReserveAssociation(a, path);
+        store.ClaimImage(a, path, at, firstA).Should().BeTrue();
+        long secondB = store.ReserveAssociation(b, path);
+        store.ClaimImage(b, path, at.AddMinutes(1), secondB).Should().BeTrue();
+        long thirdA = store.ReserveAssociation(a, path);
+        store.ClaimImage(a, path, at.AddMinutes(2), thirdA).Should().BeTrue();
+        store.ReleaseAssociation(a, path, thirdA);
+
+        store.TryClaimImage(a, path, at, thirdA).Should().BeFalse("the completed reservation was released");
+        store.TryClaimImage(a, path, at, firstA).Should().BeFalse("the older A retry is below A's accepted order");
+        bool bReclaimed = store.TryClaimImage(b, path, at.AddMinutes(1), secondB);
+        bReclaimed.Should().BeFalse("the older A retry cannot lower the owner order so B can reclaim the path");
+        store.ReleaseAssociation(a, path, firstA);
+        store.ReleaseAssociation(b, path, secondB);
+        store.Find(path).Should().Be(a);
+    }
+
+    /// <summary>
+    ///  Retrying an older Save As cannot replace the newer image association for the same history.
+    /// </summary>
+    [TestMethod]
+    public void AnOlderSameHistorySaveAsRetryCannotReplaceANewerImage()
+    {
+        string root = Path.Join(s_root, $"association-retry-save-as-{Guid.NewGuid():N}");
+        string firstPath = Path.Join(s_root, $"association-retry-save-as-a-{Guid.NewGuid():N}.po");
+        string secondPath = Path.Join(s_root, $"association-retry-save-as-b-{Guid.NewGuid():N}.po");
+        MediaHistory store = new(root);
+        Guid history = Guid.NewGuid();
+        DateTime firstAt = new(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        long firstOrder = store.ReserveAssociation(history, firstPath);
+        store.ClaimImage(history, firstPath, firstAt, firstOrder).Should().BeTrue();
+        long secondOrder = store.ReserveAssociation(history, secondPath);
+        store.ClaimImage(history, secondPath, firstAt.AddMinutes(1), secondOrder).Should().BeTrue();
+        store.ReleaseAssociation(history, secondPath, secondOrder);
+
+        bool reclaimed = store.TryClaimImage(history, firstPath, firstAt, firstOrder);
+        reclaimed.Should().BeFalse("the history accepted a newer Save As before this retry");
+        store.ReleaseAssociation(history, firstPath, firstOrder);
+        store.Find(firstPath).Should().BeNull();
+        store.Find(secondPath).Should().Be(history);
+    }
+
+    /// <summary>
+    ///  Reserving a later save does not wait for an older association's temporary file to finish.
+    /// </summary>
+    [TestMethod]
+    public void AssociationReservationDoesNotWaitForStalledPublication()
+    {
+        string root = Path.Join(s_root, $"association-stalled-publication-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"association-stalled-publication-{Guid.NewGuid():N}.po");
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        DateTime at = new(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc);
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        int blocks = 1;
+        MediaHistory firstStore = new(root)
+        {
+            AtomicStaged = _ =>
+            {
+                if (Interlocked.Exchange(ref blocks, 0) == 1)
+                {
+                    staged.Set();
+                    release.Wait();
+                }
+            },
+        };
+
+        MediaHistory secondStore = new(root);
+        long firstOrder = firstStore.ReserveAssociation(first, path);
+        Task<bool> claiming = Task.Run(() => firstStore.ClaimImage(first, path, at, firstOrder));
+
+        try
+        {
+            staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            Task<long> laterReservation = Task.Run(() => secondStore.ReserveAssociation(second, path));
+            bool reservationCompleted = laterReservation.Wait(TimeSpan.FromSeconds(10));
+            reservationCompleted.Should().BeTrue("reservation must not wait behind association file I/O");
+            long secondOrder = laterReservation.Result;
+            secondOrder.Should().BeGreaterThan(firstOrder);
+
+            release.Set();
+            claiming.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            claiming.Result.Should().BeFalse("the later accepted association makes the staged write stale");
+            secondStore.ClaimImage(second, path, at.AddMinutes(1), secondOrder).Should().BeTrue();
+            firstStore.Find(path).Should().Be(second);
+        }
+        finally
+        {
+            release.Set();
+            claiming.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        }
+    }
+
+    /// <summary>
+    ///  A delayed in-flight Save As cannot lower a path's accepted order while a newer Save As completes first.
+    /// </summary>
+    [TestMethod]
+    public void ADelayedSaveCannotMoveANewerAcceptedAssociation()
+    {
+        string root = Path.Join(s_root, $"delayed-save-association-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"delayed-save-association-{Guid.NewGuid():N}.po");
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        int blocks = 1;
+        MediaHistory store = new(root)
+        {
+            ChunkStaged = _ =>
+            {
+                if (Interlocked.Exchange(ref blocks, 0) == 1)
+                {
+                    staged.Set();
+                    release.Wait();
+                }
+            },
+        };
+
+        DateTime at = new(2026, 9, 2, 12, 0, 0, DateTimeKind.Utc);
+        HistoryVersion firstFacts = new("", first, at, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "first"),
+        };
+
+        HistoryVersion secondFacts = firstFacts with
+        {
+            Medium = second,
+            When = at.AddMinutes(1),
+            Image = (path, "second"),
+        };
+
+        MediumSnapshot firstSnapshot = Snapshot(Bytes(512, 81));
+        Task firstSave = Task.Run(() => store.Add(first, "test", firstSnapshot, "saved", firstFacts, at));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        store.Add(second, "test", Snapshot(Bytes(512, 82)), "saved", secondFacts, at.AddMinutes(1));
+        release.Set();
+        firstSave.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        store.Find(path).Should().Be(second);
+        store.Versions(first).Should().ContainSingle(version => version.Why == "saved");
+        store.Versions(second).Should().ContainSingle(version => version.Why == "saved");
+    }
+
+    /// <summary>
+    ///  A delayed writer from a finished host cannot reclaim an image path from a newer store instance in this process.
+    /// </summary>
+    [TestMethod]
+    public void ADelayedSaveAcrossStoreInstancesCannotMoveANewerAssociation()
+    {
+        string root = Path.Join(s_root, $"delayed-save-store-association-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"delayed-save-store-association-{Guid.NewGuid():N}.po");
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        int blocks = 1;
+        MediaHistory firstStore = new(root)
+        {
+            ChunkStaged = _ =>
+            {
+                if (Interlocked.Exchange(ref blocks, 0) == 1)
+                {
+                    staged.Set();
+                    release.Wait();
+                }
+            },
+        };
+
+        MediaHistory secondStore = new(root);
+
+        DateTime at = new(2026, 9, 2, 12, 0, 0, DateTimeKind.Utc);
+        HistoryVersion firstFacts = new("", first, at, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "first"),
+        };
+
+        HistoryVersion secondFacts = firstFacts with
+        {
+            Medium = second,
+            When = at.AddMinutes(1),
+            Image = (path, "second"),
+        };
+
+        Task firstSave = Task.Run(() => firstStore.Add(first, "test", Snapshot(Bytes(512, 81)), "saved", firstFacts, at));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        secondStore.Add(second, "test", Snapshot(Bytes(512, 82)), "saved", secondFacts, at.AddMinutes(1));
+        release.Set();
+        firstSave.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        firstStore.Find(path).Should().Be(second);
+        firstStore.Versions(first).Should().ContainSingle(version => version.Why == "saved");
+        firstStore.Versions(second).Should().ContainSingle(version => version.Why == "saved");
+    }
+
+    /// <summary>
+    ///  A save queued behind another write keeps its accepted order when another host publishes a later save first.
+    /// </summary>
+    [TestMethod]
+    public void AnOlderQueuedSaveCannotTakeAPathFromALaterHostSave()
+    {
+        (Apple2Disk35Drive firstDrive, _) = Drive("history-queued-association-a.po");
+        (Apple2Disk35Drive secondDrive, _) = Drive("history-queued-association-b.po");
+        string root = Path.Join(s_root, $"queued-save-association-store-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"queued-save-association-{Guid.NewGuid():N}.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        int blocks = 1;
+        MediaHistory firstStore = new(root)
+        {
+            ChunkStaged = _ =>
+            {
+                if (Interlocked.Exchange(ref blocks, 0) == 1)
+                {
+                    staged.Set();
+                    release.Wait();
+                }
+            },
+        };
+
+        MediaHistory secondStore = new(root);
+        HistoryKeeper firstKeeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", firstStore);
+        HistoryKeeper secondKeeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", secondStore);
+
+        try
+        {
+            firstKeeper.Look([firstDrive]);
+            staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            secondKeeper.Look([secondDrive]);
+            secondKeeper.Flush();
+
+            MediaActions.Device(firstDrive, "save", new JsonObject
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+            }).String("outcome").Should().Be("saved");
+
+            MediaActions.Device(secondDrive, "save", new JsonObject
+            {
+                ["path"] = path,
+                ["supportsRetrocoreMedia"] = 1,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(path)?.Sha256 },
+            }).String("outcome").Should().Be("saved");
+
+            secondKeeper.Flush();
+            Guid secondHistory = secondStore.Find(path) ?? throw new InvalidOperationException("The later save did not claim the path.");
+            Guid firstHistory = MediaActions.HistoryId(
+                firstDrive.Medium ?? throw new InvalidOperationException("The first drive is empty."),
+                firstDrive,
+                firstKeeper.RecoveryId);
+
+            release.Set();
+            firstKeeper.Flush();
+            firstStore.Find(path).Should().Be(secondHistory);
+            firstStore.Versions(firstHistory).Should().ContainSingle(version => version.Why == "saved");
+            firstStore.Versions(secondHistory).Should().ContainSingle(version => version.Why == "saved");
+        }
+        finally
+        {
+            release.Set();
+            firstKeeper.Finish(TimeSpan.FromSeconds(10));
+            secondKeeper.Finish(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    /// <summary>
+    ///  Association state follows the host path-comparison rules, including case-distinct names off Windows/macOS.
+    /// </summary>
+    [TestMethod]
+    public void AssociationOwnerPathComparisonMatchesTheFileSystem()
+    {
+        string root = Path.Join(s_root, $"association-path-case-{Guid.NewGuid():N}");
+        string upper = Path.Join(s_root, $"Case-{Guid.NewGuid():N}.po");
+        string lower = Path.Join(Path.GetDirectoryName(upper) ?? "", Path.GetFileName(upper).ToLowerInvariant());
+        MediaHistory store = new(root);
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        long firstOrder = store.ReserveAssociation(first, upper);
+        long secondOrder = store.ReserveAssociation(second, lower);
+        secondOrder.Should().BeGreaterThan(firstOrder);
+        store.ClaimImage(second, lower, DateTime.UtcNow, secondOrder).Should().BeTrue();
+        bool claimed = store.TryClaimImage(first, upper, DateTime.UtcNow, firstOrder);
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            claimed.Should().BeFalse("the case variants name the same path");
+            store.Find(upper).Should().Be(second);
+        }
+        else
+        {
+            claimed.Should().BeTrue("the case variants name distinct paths");
+            store.Find(upper).Should().Be(first);
+            store.Find(lower).Should().Be(second);
+        }
+    }
+
+    /// <summary>
+    ///  A manifest read failure on the keeper thread does not mutate image association before the save decision.
+    /// </summary>
+    [TestMethod]
+    public void AKeeperManifestReadFailureDoesNotClaimSavedImage()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-keeper-manifest-failure.po");
+        bool failManifest = false;
+        bool prepare = false;
+        Guid history = Guid.Empty;
+        string mediumPath = "";
+        string before = "";
+        IMedium? retained = null;
+        void ManifestRead(string path)
+        {
+            if (Volatile.Read(ref failManifest))
+            {
+                throw new IOException("keeper manifest read failure");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ManifestRead = ManifestRead };
+        string recovery = $"test-{Guid.NewGuid():N}";
+        using HistoryKeeper keeper = new(recovery, "Apple IIe", store)
+        {
+            WriteStaged = () =>
+            {
+                if (!Volatile.Read(ref prepare)) { return; }
+                retained = drive.Medium;
+                history = MediaActions.HistoryId(retained ?? throw new InvalidOperationException(), drive, recovery);
+                store.Add(history, retained.GetType().Name, Snapshot(Bytes(8192, 91)), "checkpoint");
+                mediumPath = Path.Join(store.Root, "Media", history.ToString("N"), "medium.json");
+                before = File.ReadAllText(mediumPath);
+                Volatile.Write(ref failManifest, value: true);
+            },
+        };
+
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        string saved = Path.Join(s_root, $"keeper-manifest-failure-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        Volatile.Write(ref prepare, value: true);
+
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("keeper manifest read failure");
+        File.ReadAllText(mediumPath).Should().Be(before);
+
+        Volatile.Write(ref failManifest, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        store.Find(saved).Should().Be(history);
+    }
+
+    /// <summary>
+    ///  An unchanged checkpoint retries failed maintenance without re-adding its committed snapshot.
+    /// </summary>
+    [TestMethod]
+    public void AnIdleCheckpointRetriesFailedMaintenanceOnce()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-idle-thin-retry.po");
+        int addAttempts = 0;
+        int startingAdd = 0;
+        int maintenanceAttempts = 0;
+        bool failThin = false;
+        bool observeMaintenance = false;
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        void VersionsRead(Guid _)
+        {
+            if (Interlocked.Exchange(ref startingAdd, 0) == 1) { Interlocked.Increment(ref addAttempts); }
+            if (Volatile.Read(ref observeMaintenance))
+            {
+                Interlocked.Increment(ref maintenanceAttempts);
+                staged.Set();
+                release.Wait();
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { VersionsRead = VersionsRead };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            ThinStaged = () =>
+            {
+                if (Volatile.Read(ref failThin)) { throw new IOException("idle maintenance failure"); }
+            },
+            WriteStaged = () => Interlocked.Increment(ref startingAdd),
+        };
+
+        keeper.Look([drive]);
+        keeper.Flush();
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref failThin, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("idle maintenance failure");
+        Volatile.Read(ref addAttempts).Should().Be(2);
+
+        Volatile.Write(ref failThin, value: false);
+        Volatile.Write(ref observeMaintenance, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Look([drive], why: "checkpoint");
+        Volatile.Write(ref observeMaintenance, value: false);
+        release.Set();
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        Volatile.Read(ref maintenanceAttempts).Should().Be(1);
+        Volatile.Read(ref addAttempts).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  A launch stop while its initial built snapshot is pending does not add a duplicate stop entry.
+    /// </summary>
+    [TestMethod]
+    public void AStopDoesNotDuplicateAnInFlightBuiltSnapshot()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-built-stop.po");
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 19)), "built", "PO");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        void ChunkStaged(string _)
+        {
+            staged.Set();
+            release.Wait();
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.LaunchBuilt(medium);
+        keeper.Look([drive]);
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Look([drive], why: "stopped");
+        release.Set();
+        keeper.Flush();
+
+        store.Versions(history).Should().ContainSingle().Which.Why.Should().Be("built");
+    }
+
+    /// <summary>
+    ///  Refreshing a same-path save association updates the latest medium's timestamp so reinsertion chooses it.
+    /// </summary>
+    [TestMethod]
+    public void TheLatestSamePathSaveRefreshesItsHistoryAssociation()
+    {
+        string root = Path.Join(s_root, $"association-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"same-path-{Guid.NewGuid():N}.po");
+        MediaHistory store = new(root);
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        MediumSnapshot snapshot = Snapshot(Bytes(512, 7));
+        (string Path, string Sha256) image = (path, "hash");
+        HistoryVersion facts = new("", first, DateTime.UtcNow, "saved", "test", "test", WriteProtected: false, 0, []);
+        facts = facts with { Image = image };
+        store.Add(first, "test", snapshot, "saved", facts);
+        HistoryVersion secondFacts = facts with { Medium = second, Image = (path, "other") };
+        store.Add(second, "test", snapshot, "saved", secondFacts);
+        Thread.Sleep(20);
+        store.Add(first, "test", snapshot, "saved", facts);
+
+        store.Find(path).Should().Be(first);
+    }
+
+    /// <summary>
+    ///  A new history publishes its first manifest before the old history loses an image association; a failed
+    ///  manifest leaves the old history as the path's owner.
+    /// </summary>
+    [TestMethod]
+    public void ANewAssociationFailureLeavesThePreviousHistoryDiscoverable()
+    {
+        string root = Path.Join(s_root, $"association-publish-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"association-publish-{Guid.NewGuid():N}.po");
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        string secondFolder = Path.Join(root, "Media", second.ToString("N"));
+        bool failSecond = false;
+        MediaHistory store = new(root)
+        {
+            AtomicStaged = temporary =>
+            {
+                if (Volatile.Read(ref failSecond)
+                    && Path.GetDirectoryName(temporary) == secondFolder
+                    && !Path.GetFileName(temporary).StartsWith("medium.json.", StringComparison.Ordinal))
+                {
+                    throw new IOException("new history manifest");
+                }
+            },
+        };
+
+        DateTime firstAt = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        HistoryVersion firstFacts = new("", first, firstAt, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "first"),
+        };
+
+        store.Add(first, "test", Snapshot(Bytes(512, 11)), "saved", firstFacts, firstAt);
+        store.Find(path).Should().Be(first);
+
+        DateTime secondAt = firstAt.AddMinutes(1);
+        HistoryVersion secondFacts = firstFacts with
+        {
+            Medium = second,
+            When = secondAt,
+            Image = (path, "second"),
+        };
+
+        MediumSnapshot secondSnapshot = Snapshot(Bytes(512, 12));
+        Volatile.Write(ref failSecond, value: true);
+        Action save = () => store.Add(second, "test", secondSnapshot, "saved", secondFacts, secondAt);
+        save.Should().Throw<IOException>().WithMessage("new history manifest");
+        store.Find(path).Should().Be(first, "the previous association remains until the new manifest is published");
+
+        Volatile.Write(ref failSecond, value: false);
+        store.Versions(second).Should().BeEmpty("the first manifest was not published");
+        store.Add(second, "test", secondSnapshot, "saved", secondFacts, secondAt);
+        store.Find(path).Should().Be(second);
+    }
+
+    /// <summary>
+    ///  A delayed older association cannot reclaim a path from a newer history.
+    /// </summary>
+    [TestMethod]
+    public void ADelayedSaveCannotReclaimAnotherHistorysPath()
+    {
+        MediaHistory store = new(Path.Join(s_root, $"association-delay-{Guid.NewGuid():N}"));
+        string path = Path.Join(s_root, $"delayed-owner-{Guid.NewGuid():N}.po");
+        Guid older = Guid.NewGuid();
+        Guid newer = Guid.NewGuid();
+        MediumSnapshot snapshot = Snapshot(Bytes(512, 11));
+        DateTime olderAt = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime newerAt = olderAt.AddMinutes(1);
+#pragma warning disable TOUKI0027
+        HistoryVersion oldFacts = new(
+            "",
+            older,
+            olderAt,
+            "saved",
+            "test",
+            "test",
+            WriteProtected: false,
+            0,
+            [])
+        {
+            Image = (path, "older")
+        };
+#pragma warning restore TOUKI0027
+
+        HistoryVersion newFacts = oldFacts with { Medium = newer, When = newerAt, Image = (path, "newer") };
+        long oldOrder = store.ReserveAssociation(older, path);
+        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt, associationOrder: oldOrder);
+        store.Add(newer, "test", snapshot, "saved", newFacts, newerAt);
+        store.Clear(newer);
+
+        store.Add(older, "test", snapshot, "saved", oldFacts, olderAt, associationOrder: oldOrder);
+        store.ReleaseAssociation(older, path, oldOrder);
+
+        store.Find(path).Should().Be(newer);
+    }
+
+    /// <summary>
+    ///  A new Save As association wins after clock rollback, and an old delayed retry cannot reclaim it.
+    /// </summary>
+    [TestMethod]
+    public void SaveAsAssociationWinsWhenTheClockGoesBack()
+    {
+        string root = Path.Join(s_root, $"association-rollback-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"rollback-owner-{Guid.NewGuid():N}.po");
+        Guid oldHistory = Guid.NewGuid();
+        Guid savedHistory = Guid.NewGuid();
+        MediumSnapshot oldSnapshot = Snapshot(Bytes(512, 11));
+        MediumSnapshot savedSnapshot = Snapshot(Bytes(512, 12));
+        DateTime future = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+        DateTime rolledBack = future.AddHours(-1);
+        HistoryVersion oldFacts = new("", oldHistory, future, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "old"),
+        };
+
+        HistoryVersion savedFacts = oldFacts with
+        {
+            Medium = savedHistory,
+            When = rolledBack,
+            Image = (path, "saved"),
+        };
+
+        bool failNew = false;
+        void AtomicStaged(string temporary)
+        {
+            JsonObject manifest = JsonNode.Parse(File.ReadAllText(temporary))?.AsObject() ?? [];
+            if (Volatile.Read(ref failNew) && manifest.String("id") is not null)
+            {
+                throw new IOException("new Save As before manifest");
+            }
+        }
+
+        MediaHistory store = new(root) { AtomicStaged = AtomicStaged };
+        long oldOrder = store.ReserveAssociation(oldHistory, path);
+        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future, associationOrder: oldOrder);
+        long savedOrder = store.ReserveAssociation(savedHistory, path);
+        Volatile.Write(ref failNew, value: true);
+        Action save = () => store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack, associationOrder: savedOrder);
+        save.Should().Throw<IOException>();
+        Volatile.Write(ref failNew, value: false);
+        store.Add(savedHistory, "test", savedSnapshot, "saved", savedFacts, rolledBack, associationOrder: savedOrder);
+        store.ReleaseAssociation(savedHistory, path, savedOrder);
+        store.Add(oldHistory, "test", oldSnapshot, "saved", oldFacts, future, associationOrder: oldOrder);
+        store.ReleaseAssociation(oldHistory, path, oldOrder);
+
+        MediaHistory reopened = new(root);
+        reopened.Find(path).Should().Be(savedHistory);
+        HistoryVersion saved = reopened.Versions(savedHistory).Should().ContainSingle().Which;
+        reopened.Read(saved).Image.ToArray().Should().Equal(savedSnapshot.Image.ToArray());
+    }
+
+    /// <summary>
+    ///  Retrying an inserted manifest completes successor repair, and repairs the nearest successor rather than a later one.
+    /// </summary>
+    [TestMethod]
+    public void RetryingManifestCompletesImmediateSuccessorRepair()
+    {
+        Guid history = Guid.NewGuid();
+        bool failRepair = false;
+        int repairs = 0;
+        string? cId = null;
+        DateTime at = new(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        void AtomicStaged(string temporary)
+        {
+            JsonObject? manifest = JsonNode.Parse(File.ReadAllText(temporary)) as JsonObject;
+            if (Volatile.Read(ref failRepair)
+                && manifest?.String("id") == cId
+                && Interlocked.Increment(ref repairs) == 1)
+            {
+                throw new InvalidDataException("successor repair failure");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"successor-repair-{Guid.NewGuid():N}"))
+        { AtomicStaged = AtomicStaged };
+
+        byte[] bytesC = Bytes(512, 1);
+        bytesC[0] = 2;
+        byte[] bytesB = Bytes(512, 1);
+        bytesB[0] = 5;
+        bytesB[64] = 6;
+        byte[] bytesD = Bytes(512, 1);
+        bytesD[0] = 3;
+        bytesD[128] = 4;
+        MediumSnapshot a = Snapshot(Bytes(512, 1));
+        MediumSnapshot c = Snapshot(bytesC);
+        MediumSnapshot d = Snapshot(bytesD);
+        store.Add(history, "test", a, "checkpoint", captured: at);
+        HistoryVersion cVersion = store.Add(history, "test", c, "checkpoint", captured: at.AddMinutes(2))
+            ?? throw new InvalidOperationException("C was not added.");
+
+        cId = cVersion.Id;
+        HistoryVersion dVersion = store.Add(history, "test", d, "checkpoint", captured: at.AddMinutes(3))
+            ?? throw new InvalidOperationException("D was not added.");
+
+        store.Pin(history, dVersion.Id, pinned: true, "kept");
+
+        MediumSnapshot b = Snapshot(bytesB);
+        Volatile.Write(ref failRepair, value: true);
+        Action first = () =>
+        {
+            store.Add(history, "test", b, "checkpoint", captured: at.AddMinutes(1));
+        };
+
+        first.Should().Throw<InvalidDataException>();
+
+        Volatile.Write(ref failRepair, value: false);
+        store.Add(history, "test", b, "checkpoint", captured: at.AddMinutes(1));
+        HistoryVersion[] versions = store.Versions(history).ToArray();
+        versions.Single(version => version.When == at.AddMinutes(2)).Differences?.String("summary")
+            .Should().Be("bytes 0, 64");
+
+        versions.Single(version => version.When == at.AddMinutes(3)).Differences?.String("summary")
+            .Should().Be("bytes 0, 128");
+
+        versions.Single(version => version.When == at.AddMinutes(3)).Pinned.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  If C is deleted while B is staged, repair selects D as the current successor and preserves D's metadata.
+    /// </summary>
+    [TestMethod]
+    public void RepairReselectsTheSuccessorAfterDeletion()
+    {
+        Guid history = Guid.NewGuid();
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool block = false;
+        void ChunkStaged(string temporary)
+        {
+            if (Volatile.Read(ref block))
+            {
+                staged.Set();
+                release.Wait();
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"successor-delete-{Guid.NewGuid():N}"))
+        { ChunkStaged = ChunkStaged };
+
+        DateTime at = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        byte[] bytesB = Bytes(512, 1);
+        bytesB[0] = 2;
+        bytesB[64] = 3;
+        byte[] bytesD = Bytes(512, 1);
+        bytesD[128] = 4;
+        store.Add(history, "test", Snapshot(Bytes(512, 1)), "checkpoint", captured: at);
+        HistoryVersion c = store.Add(
+            history,
+            "test",
+            Snapshot(Bytes(512, 2)),
+            "checkpoint",
+            captured: at.AddMinutes(2)) ?? throw new InvalidOperationException("C was not added.");
+
+        HistoryVersion d = store.Add(history, "test", Snapshot(bytesD), "checkpoint", captured: at.AddMinutes(3))
+            ?? throw new InvalidOperationException("D was not added.");
+
+        store.Pin(history, d.Id, pinned: true, "kept");
+
+        Volatile.Write(ref block, value: true);
+        Task adding = Task.Run(() => store.Add(
+            history,
+            "test",
+            Snapshot(bytesB),
+            "checkpoint",
+            captured: at.AddMinutes(1)));
+
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        store.Delete(history, c.Id);
+        release.Set();
+        adding.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        HistoryVersion repaired = store.Versions(history).Single(version => version.Id == d.Id);
+        repaired.Differences?.String("summary").Should().Be("bytes 0, 64, 128");
+        repaired.Pinned.Should().BeTrue();
+        repaired.Label.Should().Be("kept");
+    }
+
+    /// <summary>
+    ///  If B is deleted after publication but before repair, no successor is rewritten against the missing version.
+    /// </summary>
+    [TestMethod]
+    public void RepairSkipsWhenInsertedVersionWasDeleted()
+    {
+        Guid history = Guid.NewGuid();
+        using ManualResetEventSlim published = new();
+        using ManualResetEventSlim release = new();
+        bool arm = false;
+        void VersionPublished(HistoryVersion version)
+        {
+            if (!Volatile.Read(ref arm)) { return; }
+            published.Set();
+            release.Wait();
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"repair-deleted-{Guid.NewGuid():N}"))
+        { VersionPublished = VersionPublished };
+
+        DateTime at = new(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc);
+        store.Add(history, "test", Snapshot(Bytes(512, 1)), "checkpoint", captured: at);
+        store.Add(history, "test", Snapshot(Bytes(512, 2)), "checkpoint", captured: at.AddMinutes(2));
+        string? cBefore = store.Versions(history)[0].Differences?.String("summary");
+        Volatile.Write(ref arm, value: true);
+        Task adding = Task.Run(() => store.Add(
+            history,
+            "test",
+            Snapshot(Bytes(512, 3)),
+            "checkpoint",
+            captured: at.AddMinutes(1)));
+
+        published.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        HistoryVersion b = store.Versions(history).Single(version => version.When == at.AddMinutes(1));
+        store.Delete(history, b.Id);
+        release.Set();
+        adding.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        store.Versions(history)[0].Differences?.String("summary").Should().Be(cBefore);
+    }
+
+    /// <summary>
+    ///  When the currently failing snapshot itself exceeds the retry budget, its explicit retention failure is not
+    ///  overwritten by the worker's ordinary I/O message.
+    /// </summary>
+    [TestMethod]
+    public void AnOverBudgetFailedSnapshotRemainsExplicitlyUnresolved()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-over-budget-retry.po");
+        void ChunkStaged(string _) => throw new InvalidDataException("store outage");
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { RetryByteLimit = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+
+        Write(drive, block: 7, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().Contain("exceeded the retry retention limit");
+        keeper.Failure.Should().NotContain("store outage",
+            "the catch must not replace the explicit unrecoverable-retry status");
+    }
+
+    /// <summary>
+    ///  Once an unchanged snapshot is persisted, a prior retention-limit warning for that exact version is resolved.
+    /// </summary>
+    [TestMethod]
+    public void PersistingAnEvictedSnapshotClearsItsUnretainedFailure()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-evicted-version-retry.po");
+        bool fail = false;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail)) { throw new InvalidDataException("store outage"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { RetryByteLimit = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+        Write(drive, block: 7, 0x42);
+        long version = drive.Medium?.Version ?? throw new InvalidOperationException("The drive is empty.");
+
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("exceeded the retry retention limit");
+
+        Volatile.Write(ref fail, value: false);
+        drive.Medium?.Version.Should().Be(version);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+#pragma warning disable TOUKI0027 // Keep the exact medium and keeper recovery identity together.
+        Guid history = MediaActions.HistoryId(
+            drive.Medium ?? throw new InvalidOperationException("The drive is empty."), drive, keeper.RecoveryId);
+#pragma warning restore TOUKI0027
+        store.Versions(history).Should().Contain(version => version.Why == "checkpoint");
+    }
+
+    /// <summary>
+    ///  A checkpoint without an image association cannot clear an evicted saved-image history write.
+    /// </summary>
+    [TestMethod]
+    public void CheckpointCannotClearAnUnretainedImageAssociation()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-evicted-save-as.po");
+        bool fail = false;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail)) { throw new InvalidDataException("store outage"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { RetryByteLimit = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Write(drive, block: 7, 0x42);
+        DiskSource savedImage = new(
+            Guid.NewGuid(),
+            "saved-as.po",
+            Codec: null,
+            new FileRevision(1, DateTime.UtcNow, "saved-image-hash"));
+
+        Volatile.Write(ref fail, value: true);
+        keeper.Saved(drive, medium, "test", medium.Snapshot(), savedImage);
+        keeper.Flush();
+        keeper.Failure.Should().Contain("exceeded the retry retention limit");
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("exceeded the retry retention limit");
+
+        keeper.Saved(drive, medium, "test", medium.Snapshot(), savedImage);
+        keeper.Flush();
+        keeper.Failure.Should().BeNull("only a successful history write with the accepted image facts resolves the loss");
+    }
+
+    /// <summary>
+    ///  A different medium instance at the same history and local version cannot clear an evicted failure.
+    /// </summary>
+    [TestMethod]
+    public void AnotherMediumInstanceCannotClearAnUnretainedFailure()
+    {
+        (Apple2Disk35Drive drive, string image) = Drive("history-evicted-instance.po");
+        bool fail = false;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail)) { throw new InvalidDataException("store outage"); }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        string id = $"test-{Guid.NewGuid():N}";
+        using HistoryKeeper keeper = new(id, "Apple IIe", store) { RetryByteLimit = 1 };
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium failed = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(failed, drive, id);
+        Write(drive, block: 7, 0x42);
+        long failedVersion = failed.Version;
+
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("retention limit");
+
+        drive.Unmount();
+        Apple2Loader.Insert(drive, image);
+        Write(drive, block: 7, 0x42);
+        IMedium replacement = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        replacement.Should().NotBeSameAs(failed);
+        MediaActions.KeepHistoryId(replacement, history);
+        MediaActions.HistoryId(replacement, drive, id).Should().Be(history);
+        replacement.Version.Should().Be(failedVersion);
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().Contain("retention limit", "the new medium cannot resolve the old instance's warning");
+    }
+
+    /// <summary>
+    ///  Retry suppression is scoped to the medium instance, not just matching history and local version numbers.
+    /// </summary>
+    [TestMethod]
+    public void AFailedRetryDoesNotSuppressAnotherMountedMediumInstance()
+    {
+        (Apple2Disk35Drive first, string image) = Drive("history-retry-instance.po");
+        (Apple2Disk35Drive second, _) = Drive("history-retry-instance-other.po");
+        second.Unmount();
+        Apple2Loader.Insert(second, image);
+        bool fail = false;
+        int attempts = 0;
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        void ChunkStaged(string _)
+        {
+            if (!Volatile.Read(ref fail)) { return; }
+            int attempt = Interlocked.Increment(ref attempts);
+            if (attempt == 1)
+            {
+                throw new InvalidDataException("first medium retry");
+            }
+
+            if (attempt == 2)
+            {
+                staged.Set();
+                release.Wait();
+                throw new InvalidDataException("first medium retry");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([first, second]);
+        keeper.Flush();
+        IMedium firstMedium = first.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        IMedium secondMedium = second.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(firstMedium, first, keeper.RecoveryId);
+        MediaActions.KeepHistoryId(secondMedium, history);
+        MediaActions.HistoryId(secondMedium, second, keeper.RecoveryId).Should().Be(history);
+
+        Write(first, block: 7, 0x42);
+        Write(second, block: 7, 0x43);
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([first], why: "checkpoint");
+        keeper.Flush();
+        keeper.Look([], why: "checkpoint");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Look([second], why: "checkpoint");
+        release.Set();
+        keeper.Flush();
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        store.Versions(history).Should().HaveCount(3, "a different mount with the same local version is not suppressed");
+        IMedium secondNow = second.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        store.Read(store.Versions(history)[0]).Image.ToArray().Should().Equal(secondNow.Snapshot().Image.ToArray());
+    }
+
+    /// <summary>
+    ///  A retry remains in flight from stored manifest through kept/retry removal, so a checkpoint cannot duplicate it.
+    /// </summary>
+    [TestMethod]
+    public void ARetryCannotBeDuplicatedDuringCompletion()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-retry-completion.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool fail = false;
+        int attempts = 0;
+        void ChunkStaged(string _)
+        {
+            if (Volatile.Read(ref fail) && Interlocked.Increment(ref attempts) == 1)
+            {
+                throw new InvalidDataException("retry completion failure");
+            }
+        }
+
+        void RetryCompleting()
+        {
+            staged.Set();
+            release.Wait();
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ChunkStaged = ChunkStaged };
+        using ManualResetEventSlim decision = new();
+        using ManualResetEventSlim decisionRelease = new();
+        using ManualResetEventSlim handoff = new();
+        bool checkpointOnce = false;
+        void DecisionStaged()
+        {
+            if (!Volatile.Read(ref checkpointOnce)) { return; }
+            decision.Set();
+            decisionRelease.Wait();
+        }
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            RetryCompleting = RetryCompleting,
+            RetryHandoffStaged = handoff.Set,
+            DecisionStaged = DecisionStaged,
+        };
+
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        Task retrying = Task.Run(() => keeper.Look([], why: "checkpoint"));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        Volatile.Write(ref checkpointOnce, value: true);
+        Task checkpoint = Task.Run(() => keeper.Look([drive], why: "checkpoint"));
+        decision.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        release.Set();
+        handoff.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the retry stored its manifest and is waiting for handoff");
+        retrying.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        decisionRelease.Set();
+        checkpoint.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Flush();
+
+        store.Versions(history).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  Clearing one history does not forget another history's unchanged-version bookkeeping.
+    /// </summary>
+    [TestMethod]
+    public void ClearingOneHistoryKeepsOtherHistoriesDeduplicated()
+    {
+        (Apple2Disk35Drive first, _) = Drive("history-clear-dedup-a.po");
+        (Apple2Disk35Drive second, _) = Drive("history-clear-dedup-b.po");
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([first, second]);
+        keeper.Flush();
+        IMedium firstMedium = first.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid firstHistory = MediaActions.HistoryId(firstMedium, first, keeper.RecoveryId);
+
+        keeper.Clear(firstHistory);
+        keeper.Look([second], why: "checkpoint");
+        keeper.Flush();
+
+        IMedium secondMedium = second.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid secondHistory = MediaActions.HistoryId(secondMedium, second, keeper.RecoveryId);
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "inserted");
+
+        keeper.ForgetKept(firstHistory);
+        keeper.Look([first, second], why: "checkpoint");
+        keeper.Flush();
+        store.Versions(secondHistory).Should().ContainSingle(version => version.Why == "inserted",
+            "preference invalidation of first does not re-add unchanged second");
+    }
+
+    /// <summary>
+    ///  Changing a history preference after accepting a save cannot cancel the queued write.
+    /// </summary>
+    [TestMethod]
+    public void ChangingHistoryPreferenceDoesNotCancelAnAcceptedWrite()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-preference-race.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool stage = false;
+        void WriteStaged()
+        {
+            if (!Volatile.Read(ref stage)) { return; }
+            staged.Set();
+            release.Wait();
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store) { WriteStaged = WriteStaged };
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref stage, value: true);
+        string saved = Path.Join(s_root, $"history-preference-race-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+
+        Task saving = Task.Run(() => MediaActions.Device(drive, "save", save));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.Chose(history, own: false);
+        keeper.ForgetKept(history);
+        release.Set();
+        saving.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Flush();
+
+        store.Versions(history).Should().ContainSingle(version => version.Why == "saved",
+            "accepted work is not cancelled by a later preference choice");
+    }
+
+    /// <summary>
+    ///  A manifest committed before medium metadata repairs that metadata when the retry deduplicates the manifest.
+    /// </summary>
+    [TestMethod]
+    public void AFailedMediumMetadataWriteIsRepairedByRetry()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-metadata-repair.po");
+        int attempts = 0;
+        bool fail = false;
+        void AtomicStaged(string temporary)
+        {
+            if (Volatile.Read(ref fail)
+                && Path.GetFileName(temporary).StartsWith("medium.json.", StringComparison.Ordinal)
+                && Interlocked.Increment(ref attempts) == 1)
+            {
+                throw new InvalidDataException("medium metadata failure");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { AtomicStaged = AtomicStaged };
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Write(drive, block: 7, 0x42);
+        string saved = Path.Join(s_root, $"history-metadata-repair-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        Volatile.Write(ref fail, value: true);
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+        keeper.Flush();
+        keeper.Failure.Should().Contain("medium metadata failure");
+        store.Find(saved).Should().BeNull();
+        store.Describe(history, path: null, own: true);
+
+        Write(drive, block: 7, 0x43);
+        MediumSnapshot later = medium.Snapshot();
+        store.Add(history, medium.GetType().Name, later, "checkpoint");
+
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        store.Find(saved).Should().Be(history);
+        store.OwnChoice(history).Should().BeTrue("metadata repair keeps preference fields");
+        List<HistoryVersion> versions = store.Versions(history);
+        HistoryVersion savedVersion = versions.Single(version => version.Image is not null && version.Image.Value.Path == saved);
+        savedVersion.Why.Should().Be("saved");
+        store.Versions(history)[0].Why.Should().Be("checkpoint");
+    }
+
+    /// <summary>
+    ///  Clearing one history explicitly resolves only its failed work and leaves another history's exact retry and
+    ///  unresolved failure intact.
+    /// </summary>
+    [TestMethod]
+    public void ClearingOneHistoryPreservesAnotherHistorysFailedWrite()
+    {
+        (Apple2Disk35Drive clearedDrive, _) = Drive("history-clear-one.po");
+        (Apple2Disk35Drive keptDrive, _) = Drive("history-keep-one.po");
+        int attempts = 0;
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Volatile.Read(ref armed) && Interlocked.Increment(ref attempts) <= 2)
+                {
+                    throw new InvalidDataException("transient selected history write");
+                }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([clearedDrive, keptDrive]);
+        keeper.Flush();
+        Write(clearedDrive, block: 7, 0x42);
+        Write(keptDrive, block: 8, 0x43);
+        IMedium clearedMedium = clearedDrive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        IMedium keptMedium = keptDrive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid cleared = MediaActions.HistoryId(clearedMedium, clearedDrive, keeper.RecoveryId);
+        Guid kept = MediaActions.HistoryId(keptMedium, keptDrive, keeper.RecoveryId);
+        Volatile.Write(ref armed, value: true);
+
+        keeper.Look([clearedDrive, keptDrive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("transient selected history write");
+
+        keeper.Clear(cleared);
+        keeper.Failure.Should().Contain("transient selected history write",
+            "clearing one history does not resolve another history's failed write");
+
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        store.Versions(cleared).Should().BeEmpty();
+        store.Versions(kept).Should().ContainSingle(version => version.Why == "checkpoint");
+    }
+
+    /// <summary>
+    ///  A failed clear is returned to its caller without leaving a warning after a successful per-history retry.
+    /// </summary>
+    [TestMethod]
+    public void AFailedClearDoesNotLeaveAWorkerWarningAfterRecovery()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-clear-retry.po");
+        bool failDelete = false;
+        void ClearDeleteStaged(string _)
+        {
+            if (Volatile.Read(ref failDelete))
+            {
+                throw new IOException("clear delete failed");
+            }
+        }
+
+        string root = Path.Join(s_root, $"store-{Guid.NewGuid():N}");
+        MediaHistory store = new(root) { ClearDeleteStaged = ClearDeleteStaged };
+        HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history = MediaActions.HistoryId(medium, drive, keeper.RecoveryId);
+
+        Volatile.Write(ref failDelete, value: true);
+        Action clear = () => keeper.Clear(history);
+        clear.Should().Throw<IOException>().WithMessage("clear delete failed");
+        Volatile.Write(ref failDelete, value: false);
+
+        keeper.Failure.Should().BeNull();
+        keeper.Clear(history).Should().Be(1);
+        keeper.Finish(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.FinishOutcome.Should().NotBeNull();
+        keeper.FinishOutcome.Value.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A clear that deleted manifests invalidates kept state even if collection then fails, without dropping retries.
+    /// </summary>
+    [TestMethod]
+    public void APartiallyFailedClearRecreatesAnUnchangedSnapshot()
+    {
+        (Apple2Disk35Drive clearedDrive, _) = Drive("history-partial-clear.po");
+        (Apple2Disk35Drive retryDrive, _) = Drive("history-partial-clear-retry.po");
+        string retryImagePath = Path.Join(s_root, $"history-partial-clear-retry-{Guid.NewGuid():N}.po");
+        MediaActions.Device(retryDrive, "save", new JsonObject
+        {
+            ["path"] = retryImagePath,
+            ["supportsRetrocoreMedia"] = 1,
+        });
+
+        bool failSnapshot = false;
+        bool failCollection = false;
+        int freshAdds = 0;
+        byte[] retryImage = [];
+        void CollectionStaged()
+        {
+            if (Volatile.Read(ref failCollection))
+            {
+                throw new IOException("clear collection failed");
+            }
+        }
+
+        void ChunkStaged(string temporary)
+        {
+            if (!Volatile.Read(ref failSnapshot)) { return; }
+            byte[] chunk = File.ReadAllBytes(temporary);
+            for (int offset = 0; offset < retryImage.Length; offset += MediaHistory.ChunkSize)
+            {
+                int length = Math.Min(MediaHistory.ChunkSize, retryImage.Length - offset);
+                if (chunk.AsSpan().SequenceEqual(retryImage.AsSpan(offset, length)))
+                {
+                    throw new IOException("unrelated retry");
+                }
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = ChunkStaged,
+            CollectionStaged = CollectionStaged,
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store)
+        {
+            WriteStaged = () => Interlocked.Increment(ref freshAdds),
+        };
+
+        keeper.Look([clearedDrive, retryDrive]);
+        keeper.Flush();
+        IMedium clearedMedium = clearedDrive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        IMedium retryMedium = retryDrive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid first = MediaActions.HistoryId(clearedMedium, clearedDrive, keeper.RecoveryId);
+        Guid second = MediaActions.HistoryId(retryMedium, retryDrive, keeper.RecoveryId);
+
+        Write(retryDrive, block: 7, 0x42);
+        retryImage = retryDrive.Medium?.Snapshot().Image.ToArray() ?? throw new InvalidOperationException();
+        Volatile.Write(ref failSnapshot, value: true);
+        keeper.Look([retryDrive], why: "checkpoint");
+        keeper.Flush();
+        keeper.Failure.Should().Contain("unrelated retry");
+
+        Volatile.Write(ref failCollection, value: true);
+        Action clear = () => keeper.Clear(first);
+        clear.Should().Throw<IOException>().WithMessage("clear collection failed");
+        Volatile.Write(ref failCollection, value: false);
+
+        Volatile.Write(ref freshAdds, 0);
+        keeper.Look([clearedDrive, retryDrive], why: "checkpoint");
+        keeper.Flush();
+        store.Versions(first).Should().ContainSingle("the unchanged snapshot is recreated");
+        Volatile.Read(ref freshAdds).Should().Be(1, "only the affected history queues a snapshot");
+        keeper.Failure.Should().Contain("unrelated retry");
+        store.Versions(second).Should().ContainSingle(version => version.Why == "inserted");
+    }
+
+    /// <summary>
+    ///  Each active-keeper clear path waits for a write already queued, so that write cannot put its manifest back
+    ///  after the clear or mark the deleted snapshot kept.
+    /// </summary>
+    /// <param name="clear">The clear action to coordinate.</param>
+    [TestMethod]
+    [DataRow("clearHistory")]
+    [DataRow("history")]
+    [DataRow("clearAll")]
+    public void ClearHistoryWinsOverAQueuedWrite(string clear)
+    {
+        (Apple2Disk35Drive drive, _) = Drive($"history-clear-race-{clear}.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool armed = false;
+        int blocks = 0;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Volatile.Read(ref armed) && Interlocked.Exchange(ref blocks, 1) == 0)
+                {
+                    staged.Set();
+                    release.Wait();
+                }
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        keeper.Look([drive]);
+        keeper.Flush();
+        Write(drive, block: 7, 0x42);
+        Guid history = MediaActions.HistoryId(drive.Medium ?? throw new InvalidOperationException("The drive is empty."), drive, keeper.RecoveryId);
+        Volatile.Write(ref armed, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        Task clearing = Task.Run(() =>
+        {
+            if (clear == "clearAll")
+            {
+                MediaActions.HistoryRequest([drive], new JsonObject { ["clearAll"] = true });
+            }
+            else if (clear == "history")
+            {
+                MediaActions.Device(drive, "history", new JsonObject
+                {
+                    ["clear"] = true,
+                    ["supportsRetrocoreMedia"] = 1,
+                });
+            }
+            else
+            {
+                MediaActions.Device(drive, clear, Speaking());
+            }
+        });
+
+        clearing.Wait(50).Should().BeFalse("clear waits behind the write already using the keeper");
+        release.Set();
+        clearing.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        store.Versions(history).Should().BeEmpty("the queued write finishes before, not after, the clear");
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        store.Versions(history).Should().ContainSingle().Which.Why.Should().Be("checkpoint");
+    }
+
+    /// <summary>
+    ///  A synchronous lookup failure uses the history status path, and recovering the lookup does not hide a history
+    ///  write that failed on the worker at the same time.
+    /// </summary>
+    [TestMethod]
+    public void AFailedHistoryLookupReportsAndDoesNotHideAWriteFailure()
+    {
+        ThrowingMedium medium = new();
+        ThrowingSlot slot = new(medium);
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim retryStaged = new();
+        using ManualResetEventSlim retryRelease = new();
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (!Volatile.Read(ref armed)) { return; }
+                staged.Set();
+                release.Wait();
+                throw new InvalidDataException("worker history failure");
+            }
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Test", store)
+        {
+            RetryStaged = () =>
+            {
+                retryStaged.Set();
+                retryRelease.Wait();
+            },
+        };
+
+        List<string?> statuses = [];
+        keeper.StatusChanged = statuses.Add;
+        Volatile.Write(ref armed, value: true);
+        keeper.Look([slot]);
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        medium.Throw = true;
+        keeper.Look([slot], why: "stopped");
+        keeper.Failure.Should().Contain("lookup history failure");
+        statuses.Should().Contain("lookup history failure");
+
+        release.Set();
+        keeper.Flush();
+        keeper.Failure.Should().Contain("worker history failure");
+
+        medium.Throw = false;
+        Volatile.Write(ref armed, value: false);
+        Task retrying = Task.Run(() => keeper.Look([slot], why: "stopped"));
+        retryStaged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Failure.Should().Contain("worker history failure",
+            "a successful lookup does not clear the outstanding worker failure");
+
+        retryRelease.Set();
+        retrying.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        keeper.Flush();
+        keeper.Failure.Should().BeNull();
+        statuses[^1].Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A first Look whose snapshot fails is still the medium's first accepted look when the next Look succeeds.
+    /// </summary>
+    [TestMethod]
+    public void AFailedFirstSnapshotDoesNotConsumeFirstSeen()
+    {
+        ThrowingMedium medium = new() { Throw = true };
+        ThrowingSlot slot = new(medium);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Test", store);
+
+        keeper.Look([slot]);
+        keeper.Failure.Should().Contain("lookup history failure");
+        store.Versions(MediaActions.HistoryId(medium, slot, keeper.RecoveryId)).Should().BeEmpty();
+
+        medium.Throw = false;
+        keeper.Look([slot]);
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        store.Versions(MediaActions.HistoryId(medium, slot, keeper.RecoveryId))
+            .Should().ContainSingle().Which.Why.Should().Be("built");
+    }
+
+    /// <summary>
+    ///  Decision paths propagate a transient manifest I/O failure, while tolerant listing records it.
+    /// </summary>
+    [TestMethod]
+    public void AManifestReadFailurePropagatesFromWriteDecisions()
+    {
+        Guid history = Guid.NewGuid();
+        bool fail = false;
+        string? manifest = null;
+        void ManifestRead(string path)
+        {
+            if (Volatile.Read(ref fail) && path == manifest)
+            {
+                throw new IOException("transient manifest read failure");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { ManifestRead = ManifestRead };
+        (string Path, string Sha256) image = (Path.Join(s_root, "strict-image.po"), "hash");
+        store.Add(
+            history,
+            "test",
+            Snapshot(Bytes(512, 1)),
+            "checkpoint",
+            new("", history, DateTime.UtcNow, "checkpoint", "test", "test", WriteProtected: false, 0, [])
+            { Image = image });
+
+        manifest = Directory.EnumerateFiles(store.Root, "*" + ".json", SearchOption.AllDirectories)
+            .Single(path => Path.GetFileNameWithoutExtension(path) != "medium");
+
+        string mediumPath = Directory.EnumerateFiles(store.Root, "medium.json", SearchOption.AllDirectories).Single();
+        string metadata = File.ReadAllText(mediumPath);
+        string manifestFolder = Path.GetDirectoryName(manifest) ?? throw new InvalidOperationException("No manifest folder.");
+        int before = Directory.EnumerateFiles(manifestFolder, "*.json").Count();
+        Volatile.Write(ref fail, value: true);
+
+        Action decision = () => store.Add(
+            history,
+            "test",
+            Snapshot(Bytes(512, 2)),
+            "saved",
+            new("", history, DateTime.UtcNow, "saved", "test", "test", WriteProtected: false, 0, [])
+            { Image = (Path.Join(s_root, "changed-image.po"), "changed") });
+
+        decision.Should().Throw<IOException>().WithMessage("transient manifest read failure");
+        Directory.EnumerateFiles(manifestFolder, "*.json").Count().Should().Be(before);
+        File.ReadAllText(mediumPath).Should().Be(metadata);
+
+        List<string> unreadable = [];
+        store.Versions(history, unreadable);
+        unreadable.Should().ContainSingle();
+        Volatile.Write(ref fail, value: false);
+        store.Versions(history).Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  A later failure-state transition cannot report through a status callback before an earlier transition's
+    ///  callback has finished.
+    /// </summary>
+    [TestMethod]
+    public void ConcurrentHistoryStatusTransitionsStayInStateOrder()
+    {
+        ThrowingMedium medium = new();
+        ThrowingSlot slot = new(medium);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Test", store);
+        using ManualResetEventSlim first = new();
+        using ManualResetEventSlim release = new();
+        List<string?> statuses = [];
+        int callbacks = 0;
+        keeper.StatusChanged = failure =>
+        {
+            if (Interlocked.Increment(ref callbacks) == 1)
+            {
+                first.Set();
+                release.Wait();
+            }
+
+            lock (statuses) { statuses.Add(failure); }
+        };
+
+        medium.Throw = true;
+        Task failed = Task.Run(() => keeper.Look([slot], why: "stopped"));
+        first.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        medium.Throw = false;
+        Task recovered = Task.Run(() => keeper.Look([slot], why: "stopped"));
+        recovered.Wait(50).Should().BeFalse("the later callback cannot pass the earlier transition");
+        release.Set();
+        Task.WhenAll(failed, recovered).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        keeper.Flush();
+
+        statuses.Should().Equal("lookup history failure", null);
+    }
+
+    /// <summary>
+    ///  A write still pending when shutdown times out is reported immediately, even though its worker callback can no
+    ///  longer answer a stopped session.
+    /// </summary>
+    [TestMethod]
+    public void AHistoryWriteThatOutlastsShutdownIsReportedIncomplete()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-shutdown.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (!Volatile.Read(ref armed)) { return; }
+                staged.Set();
+                release.Wait();
+            }
+        };
+
+        string recovery = $"test-{Guid.NewGuid():N}";
+        using (HistoryKeeper first = new(recovery, "Apple IIe", store))
+        {
+            first.Look([drive]);
+            first.Flush();
+        }
+
+        Write(drive, block: 7, 0x42);
+        HistoryKeeper keeper = new(recovery, "Apple IIe", store);
+        Volatile.Write(ref armed, value: true);
+        keeper.Look([drive], why: "stopped");
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        keeper.Finish(TimeSpan.FromMilliseconds(20)).Should().BeFalse();
+        release.Set();
+        SpinWait.SpinUntil(() => keeper.Failure is null, TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        List<string> reported = [];
+        DebugSession.ReportStoppedHistoryFailure(keeper.FinishOutcome, reported.Add);
+        reported.Should().ContainSingle().Which.Should().Contain("history writes did not finish within 0.02 seconds");
+    }
+
+    /// <summary>
+    ///  A capture read blocked in the store does not hold the failure-state lock needed to report Finish timeout.
+    /// </summary>
+    [TestMethod]
+    public void ABlockedCaptureReadDoesNotBlockFinishOutcome()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-capture-timeout.po");
+        using ManualResetEventSlim staged = new();
+        using ManualResetEventSlim release = new();
+        bool armed = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            CaptureRead = _ =>
+            {
+                if (!Volatile.Read(ref armed)) { return; }
+                staged.Set();
+                release.Wait();
+            },
+        };
+
+        string recovery = $"test-{Guid.NewGuid():N}";
+        using (HistoryKeeper first = new(recovery, "Apple IIe", store))
+        {
+            first.Look([drive]);
+            first.Flush();
+        }
+
+        Write(drive, block: 7, 0x42);
+        HistoryKeeper keeper = new(recovery, "Apple IIe", store);
+        Volatile.Write(ref armed, value: true);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        keeper.Saved(drive, medium, "test", medium.Snapshot(), MediaActions.Source(medium));
+        staged.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+
+        Task<bool> finishing = Task.Run(() => keeper.Finish(TimeSpan.FromMilliseconds(20)));
+        finishing.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+        finishing.Result.Should().BeFalse();
+        keeper.FinishOutcome?.Failure.Should().Contain("did not finish");
+        release.Set();
+        keeper.Flush();
+    }
+
+    /// <summary>
+    ///  A retry that never claimed a path cannot remove a newer history's accepted association.
+    /// </summary>
+    [TestMethod]
+    public void AnUnclaimedSaveRetryCannotReclaimANewerPathOwner()
+    {
+        string root = Path.Join(s_root, $"retry-owner-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"retry-owner-{Guid.NewGuid():N}.po");
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        MediumSnapshot a = Snapshot(Bytes(512, 61));
+        MediumSnapshot b = Snapshot(Bytes(512, 62));
+        File.WriteAllBytes(path, b.Image.ToArray());
+        bool failRead = false;
+        MediaHistory store = new(root)
+        {
+            ManifestRead = _ =>
+            {
+                if (Volatile.Read(ref failRead)) { throw new IOException("before association"); }
+            },
+        };
+
+        HistoryVersion factsA = new("", first, When: default, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "a"),
+        };
+
+        HistoryVersion factsB = factsA with { Medium = second, Image = (path, "b") };
+        store.Add(first, "test", Snapshot(Bytes(512, 60)), "checkpoint");
+        long order = store.ReserveAssociation(first, path);
+        Volatile.Write(ref failRead, value: true);
+        Action failed = () => store.Add(first, "test", a, "saved", factsA, new DateTime(2026, 1, 1), associationOrder: order);
+        failed.Should().Throw<IOException>();
+        Volatile.Write(ref failRead, value: false);
+        store.Add(second, "test", b, "saved", factsB, new DateTime(2026, 1, 2));
+        store.Add(
+            first,
+            "test",
+            a,
+            "saved",
+            factsA,
+            new DateTime(2026, 1, 1),
+            associationOrder: order);
+
+        store.ReleaseAssociation(first, path, order);
+        store.Find(path).Should().Be(second);
+        store.Read(store.Versions(first).Single(version => version.Why == "saved")).Image.ToArray().Should().Equal(a.Image.ToArray());
+        store.Read(store.Versions(second)[0]).Image.ToArray().Should().Equal(b.Image.ToArray());
+        File.ReadAllBytes(path).Should().Equal(b.Image.ToArray());
+    }
+
+    /// <summary>
+    ///  A new accepted Save As whose strict read failed before claim still supersedes the old path owner on retry.
+    /// </summary>
+    [TestMethod]
+    public void AnUnclaimedSaveRetrySupersedesThePreviousPathOwner()
+    {
+        string root = Path.Join(s_root, $"retry-previous-owner-{Guid.NewGuid():N}");
+        string path = Path.Join(s_root, $"retry-previous-owner-{Guid.NewGuid():N}.po");
+        Guid oldHistory = Guid.NewGuid();
+        Guid savedHistory = Guid.NewGuid();
+        MediumSnapshot old = Snapshot(Bytes(512, 71));
+        MediumSnapshot saved = Snapshot(Bytes(512, 72));
+        bool failRead = false;
+        MediaHistory store = new(root)
+        {
+            VersionsRead = history =>
+            {
+                if (Volatile.Read(ref failRead) && history == savedHistory)
+                {
+                    throw new IOException("before accepted association");
+                }
+            },
+        };
+
+        HistoryVersion oldFacts = new("", oldHistory, When: default, "saved", "test", "test", WriteProtected: false, 0, [])
+        {
+            Image = (path, "old"),
+        };
+
+        HistoryVersion savedFacts = oldFacts with { Medium = savedHistory, Image = (path, "new") };
+        store.Add(oldHistory, "test", old, "saved", oldFacts);
+
+        long order = store.ReserveAssociation(savedHistory, path);
+        Volatile.Write(ref failRead, value: true);
+        Action failed = () => store.Add(savedHistory, "test", saved, "saved", savedFacts, new DateTime(2026, 1, 2), associationOrder: order);
+        failed.Should().Throw<IOException>().WithMessage("before accepted association");
+        Volatile.Write(ref failRead, value: false);
+        store.Find(path).Should().Be(oldHistory);
+        store.Versions(savedHistory).Should().BeEmpty("the failing save has not published a manifest");
+        store.Add(
+            savedHistory,
+            "test",
+            saved,
+            "saved",
+            savedFacts,
+            new DateTime(2026, 1, 2),
+            associationOrder: order);
+
+        store.ReleaseAssociation(savedHistory, path, order);
+        store.Find(path).Should().Be(savedHistory);
+        store.Read(store.Versions(savedHistory).Single()).Image.ToArray().Should().Equal(saved.Image.ToArray());
+    }
+
+    /// <summary>
+    ///  History status callbacks are drained in the order their failures and recoveries occurred even if the first
+    ///  callback waits.
+    /// </summary>
+    [TestMethod]
+    public void HistoryStatusTransitionsAreSerialized()
+    {
+        SerialActionQueue queue = new();
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim release = new();
+        using ManualResetEventSlim done = new();
+        List<string> seen = [];
+
+        void Failure()
+        {
+            entered.Set();
+            release.Wait();
+            seen.Add("failure");
+        }
+
+        void Recovered()
+        {
+            seen.Add("recovered");
+            done.Set();
+        }
+
+        queue.Enqueue(Failure);
+        entered.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        queue.Enqueue(Recovered);
+
+        Thread.Sleep(50);
+        lock (seen) { seen.Should().BeEmpty("the recovery callback cannot pass the queued failure"); }
+        release.Set();
+        done.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        seen.Should().Equal("failure", "recovered");
+    }
+
+    /// <summary>
+    ///  A concrete history write failure is reported once, and its successful retry reports one recovery.
+    /// </summary>
+    [TestMethod]
+    public void AHistoryWriteReportsOneFailureAndOneRecovery()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-status-once.po");
+        bool fail = false;
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            ChunkStaged = _ =>
+            {
+                if (Volatile.Read(ref fail)) { throw new IOException("one concrete failure"); }
+            },
+        };
+
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe", store);
+        List<string?> statuses = [];
+        keeper.Look([drive]);
+        keeper.Flush();
+        keeper.StatusChanged = statuses.Add;
+        Write(drive, block: 7, 0x42);
+        Volatile.Write(ref fail, value: true);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        Volatile.Write(ref fail, value: false);
+        keeper.Look([], why: "checkpoint");
+        keeper.Flush();
+
+        statuses.Should().Equal("one concrete failure", null);
     }
 
     /// <summary>
@@ -680,7 +3400,9 @@ public sealed class MediaHistoryTests
         File.WriteAllBytes(image, DmkFormat.Write(blank));
         JsonObject configuration = new()
         {
-            ["machine"] = "trs80-model1", ["disks"] = new JsonArray(image), ["recoveryId"] = id
+            ["machine"] = "trs80-model1",
+            ["disks"] = new JsonArray(image),
+            ["recoveryId"] = id
         };
 
         using (Trs80DebugTarget running = Trs80DebugTarget.Launch((JsonObject)configuration.DeepClone()))
@@ -695,7 +3417,8 @@ public sealed class MediaHistoryTests
 
         JsonObject listed = OffMachine.History(new JsonObject
         {
-            ["configuration"] = configuration.DeepClone(), ["arguments"] = new JsonObject
+            ["configuration"] = configuration.DeepClone(),
+            ["arguments"] = new JsonObject
             {
                 ["id"] = "disk0"
             }
@@ -738,7 +3461,8 @@ public sealed class MediaHistoryTests
 
         OffMachine.History(new JsonObject
         {
-            ["configuration"] = configuration.DeepClone(), ["arguments"] = new JsonObject
+            ["configuration"] = configuration.DeepClone(),
+            ["arguments"] = new JsonObject
             {
                 ["id"] = "disk0"
             }
@@ -929,6 +3653,531 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  A newer successful save before a rebuild means the newest pre-launch version is saved, so no older checkpoint
+    ///  is selected as rebuilt.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchDoesNotRebuildAnOlderCheckpointAfterASave()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"));
+
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 21)), "built", "PO");
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x77);
+            last.Look([drive], why: "checkpoint");
+            last.Flush();
+            IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+            Guid lastHistory = MediaActions.HistoryId(medium, drive, last.RecoveryId);
+            DateTime savedAt = store.Versions(lastHistory)[0].When.AddMilliseconds(1);
+#pragma warning disable TOUKI0027 // A deliberately complete HistoryVersion setup.
+            HistoryVersion saved = new(
+                "",
+                lastHistory,
+                savedAt,
+                "saved",
+                medium.GetType().Name,
+                "po",
+                WriteProtected: false,
+                0,
+                [])
+            {
+                Image = (Path.Join(s_root, $"newer-save-{Guid.NewGuid():N}.po"), "saved-hash")
+            };
+#pragma warning restore TOUKI0027
+
+            store.Add(lastHistory, saved.Type, medium.Snapshot(), saved.Why, saved, savedAt);
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 22)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store);
+        List<HistoryVersion> told = [];
+        next.Rebuilt = (_, _, version) => told.Add(version);
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        next.Look([drive]);
+        next.Flush();
+
+        told.Should().BeEmpty();
+        store.Versions(history).Should().NotContain(version => version.Why == "rebuilt");
+    }
+
+    /// <summary>
+    ///  A transient store failure while reading the previous run's version is retained and retried before the failed
+    ///  rebuilt notification is forgotten.
+    /// </summary>
+    [TestMethod]
+    public void AFailedLastRunReadIsRetriedAndReported()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        bool fail = false;
+        bool failSaved = false;
+        bool observe = false;
+        int attempts = 0;
+        List<string> retryOrder = [];
+        void VersionsRead(Guid _)
+        {
+            if (Volatile.Read(ref fail))
+            {
+                Interlocked.Increment(ref attempts);
+                throw new InvalidDataException("transient previous-run read");
+            }
+        }
+
+        void AtomicStaged(string temporary)
+        {
+            JsonObject? manifest = JsonNode.Parse(File.ReadAllText(temporary)) as JsonObject;
+            string? why = manifest?.String("why");
+            if (Volatile.Read(ref failSaved) && why == "saved")
+            {
+                throw new InvalidDataException("transient saved write");
+            }
+
+            if (!Volatile.Read(ref observe)) { return; }
+            if (why is "rebuilt" or "saved")
+            {
+                lock (retryOrder) { retryOrder.Add(why); }
+            }
+        }
+
+#pragma warning disable TOUKI0027 // Three test hooks are clearer on one initializer line.
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"))
+        {
+            VersionsRead = VersionsRead,
+            AtomicStaged = AtomicStaged
+        };
+#pragma warning restore TOUKI0027
+
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 11)), "built", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x77);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 12)), "rebuilt", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store);
+        List<HistoryVersion> told = [];
+        next.Rebuilt = (_, _, version) => told.Add(version);
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        Volatile.Write(ref fail, value: true);
+        next.Look([drive]);
+        next.Flush();
+        next.Failure.Should().Contain("transient previous-run read");
+        told.Should().BeEmpty();
+
+        Write(drive, block: 3, 0x79);
+        next.Look([drive], why: "checkpoint");
+        next.Flush();
+        byte[] laterImage = drive.Medium?.Snapshot().Image.ToArray()
+            ?? throw new InvalidOperationException("The drive is empty.");
+
+        Volatile.Write(ref failSaved, value: true);
+        string saved = Path.Join(s_root, $"history-last-run-order-{Guid.NewGuid():N}.po");
+        JsonObject save = new() { ["path"] = saved, ["supportsRetrocoreMedia"] = 1 };
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        next.Flush();
+        Volatile.Write(ref failSaved, value: false);
+        Volatile.Write(ref fail, value: false);
+        Volatile.Write(ref observe, value: true);
+
+        next.Look([], why: "checkpoint");
+        next.Flush();
+
+        next.Failure.Should().BeNull();
+        HistoryVersion rebuilt = told.Should().ContainSingle().Which;
+        rebuilt.Why.Should().Be("rebuilt");
+        HistoryVersion stopped = store.Versions(history).Single(version => version.Why == "stopped");
+        rebuilt.Chunks.Should().Equal(stopped.Chunks);
+        store.Read(rebuilt).Image.ToArray().Should().NotEqual(laterImage);
+        retryOrder.Should().Equal(["rebuilt", "saved"], "mixed retries preserve capture order");
+    }
+
+    /// <summary>
+    ///  A rebuild whose source chunk is gone remains a failed retry until the chunk returns, then keeps the exact old
+    ///  run once and reports recovery once.
+    /// </summary>
+    [TestMethod]
+    public void ALastRunRebuildWithAMissingChunkRemainsPending()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        bool failRead = false;
+        int readFailures = 0;
+        void VersionsRead(Guid history)
+        {
+            if (!Volatile.Read(ref failRead)) { return; }
+            if (history == Guid.Empty) { return; }
+            if (Interlocked.Increment(ref readFailures) != 1) { return; }
+            throw new IOException("last-run read failed");
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { VersionsRead = VersionsRead };
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 41)), "built", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x77);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid historyId = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        HistoryVersion stopped = store.Versions(historyId).Single(version => version.Why == "stopped");
+        byte[] oldBytes = store.Read(stopped).Image.ToArray();
+        string chunk = Path.Join(store.Root, "Chunks", stopped.Chunks[0][..2], stopped.Chunks[0]);
+        byte[] chunkBytes = File.ReadAllBytes(chunk);
+
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 42)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store);
+        List<HistoryVersion> rebuilt = [];
+        List<string?> statuses = [];
+        next.Rebuilt = (_, _, version) => rebuilt.Add(version);
+        next.StatusChanged = statuses.Add;
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        Volatile.Write(ref failRead, value: true);
+        next.Look([drive]);
+        next.Flush();
+        next.Failure.Should().Contain("last-run read failed");
+        rebuilt.Should().BeEmpty();
+
+        File.Delete(chunk);
+        Volatile.Write(ref failRead, value: false);
+        next.Look([], why: "checkpoint");
+        next.Flush();
+        rebuilt.Should().BeEmpty("a missing source chunk is not a successful rebuilt version");
+        next.Failure.Should().NotBeNull();
+
+        File.WriteAllBytes(chunk, chunkBytes);
+        next.Look([], why: "checkpoint");
+        next.Flush();
+        HistoryVersion copy = rebuilt.Should().ContainSingle().Which;
+        store.Read(copy).Image.ToArray().Should().Equal(oldBytes);
+        next.Failure.Should().BeNull();
+        statuses.Should().Equal("last-run read failed", null);
+    }
+
+    /// <summary>
+    ///  A retry never substitutes an older snapshot when the exact source selected for the last-run rebuild is deleted.
+    /// </summary>
+    [TestMethod]
+    public void ADeletedLastRunSourceCancelsItsRebuild()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        bool failRebuilt = false;
+        void AtomicStaged(string temporary)
+        {
+            JsonObject? manifest = JsonNode.Parse(File.ReadAllText(temporary)) as JsonObject;
+            if (Volatile.Read(ref failRebuilt) && manifest?.String("why") == "rebuilt")
+            {
+                throw new IOException("rebuilt unavailable");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}")) { AtomicStaged = AtomicStaged };
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 61)), "built", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x71);
+            last.Look([drive], why: "checkpoint");
+            Write(drive, block: 3, 0x72);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        HistoryVersion stopped = store.Versions(history).Single(version => version.Why == "stopped");
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 62)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store);
+        List<HistoryVersion> rebuilt = [];
+        next.Rebuilt = (_, _, version) => rebuilt.Add(version);
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        Volatile.Write(ref failRebuilt, value: true);
+        next.Look([drive]);
+        next.Flush();
+        next.Failure.Should().Contain("rebuilt unavailable");
+
+        store.Delete(history, stopped.Id);
+        Volatile.Write(ref failRebuilt, value: false);
+        next.Look([], why: "checkpoint");
+        next.Flush();
+
+        rebuilt.Should().BeEmpty("the deleted selected source cannot be replaced by an older snapshot");
+        next.Failure.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Thinning at 12:30 does not remove a 10:29 stopped snapshot while its 10:30 rebuilt retry is unresolved; the
+    ///  successful retry keeps the exact old bytes, and maintenance resumes on the following look.
+    /// </summary>
+    [TestMethod]
+    public void ThinWaitsForAPendingLastRunRebuild()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        DateTime now = new(2026, 9, 1, 10, 28, 0, DateTimeKind.Utc);
+        bool failRebuilt = false;
+        int maintenance = 0;
+        int thinAttempts = 0;
+        void AtomicStaged(string temporary)
+        {
+            JsonObject? manifest = JsonNode.Parse(File.ReadAllText(temporary)) as JsonObject;
+            if (Volatile.Read(ref failRebuilt) && manifest?.String("why") == "rebuilt")
+            {
+                throw new IOException("rebuilt manifest unavailable");
+            }
+        }
+
+#pragma warning disable TOUKI0027 // Both test hooks are clearer together.
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now)
+        {
+            AtomicStaged = AtomicStaged,
+            CollectionStaged = () => Interlocked.Increment(ref maintenance),
+        };
+#pragma warning restore TOUKI0027
+        Guid unrelated = Guid.NewGuid();
+        now = new(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+        HistoryVersion thinned = store.Add(unrelated, "Test", Snapshot(Bytes(128, seed: 71)), "checkpoint")
+            ?? throw new InvalidOperationException("No old unrelated version.");
+        now = new(2026, 9, 1, 8, 10, 0, DateTimeKind.Utc);
+        HistoryVersion retained = store.Add(unrelated, "Test", Snapshot(Bytes(128, seed: 72)), "checkpoint")
+            ?? throw new InvalidOperationException("No unrelated version.");
+        now = new(2026, 9, 1, 10, 28, 0, DateTimeKind.Utc);
+
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 31)), "first build", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x77);
+            now = new(2026, 9, 1, 10, 29, 0, DateTimeKind.Utc);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        HistoryVersion stopped = store.Versions(history).Single(version => version.Why == "stopped");
+        byte[] oldBytes = store.Read(stopped).Image.ToArray();
+
+        now = new(2026, 9, 1, 10, 30, 0, DateTimeKind.Utc);
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 32)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store)
+        {
+            ThinStaged = () => Interlocked.Increment(ref thinAttempts),
+        };
+
+        List<HistoryVersion> rebuilt = [];
+        next.Rebuilt = (_, _, version) => rebuilt.Add(version);
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        Volatile.Write(ref failRebuilt, value: true);
+        next.Look([drive]);
+        next.Flush();
+        next.Failure.Should().Contain("rebuilt manifest unavailable");
+        thinAttempts.Should().BeGreaterThan(0);
+        maintenance.Should().BeGreaterThan(0, "only the rebuild source is protected from maintenance");
+
+        now = new(2026, 9, 1, 12, 30, 0, DateTimeKind.Utc);
+        Write(drive, block: 3, 0x78);
+        next.Look([drive], why: "checkpoint");
+        next.Flush();
+        store.Versions(history).Should().Contain(version => version.Id == stopped.Id,
+            "the 12:30 thin cannot remove the unresolved 10:29 source");
+        store.Versions(unrelated).Should().ContainSingle()
+            .Which.Id.Should().Be(retained.Id, "the failed rebuild does not block thinning another history");
+        store.Versions(unrelated).Should().NotContain(version => version.Id == thinned.Id);
+
+        Volatile.Write(ref failRebuilt, value: false);
+        next.Look([], why: "checkpoint");
+        next.Flush();
+        HistoryVersion copy = rebuilt.Should().ContainSingle().Which;
+        store.Read(copy).Image.ToArray().Should().Equal(oldBytes, "the rebuilt version is the exact stopped snapshot");
+
+        next.Look([], why: "checkpoint");
+        next.Flush();
+        maintenance.Should().BeGreaterThan(0, "maintenance resumes after the rebuild retry succeeds");
+    }
+
+    /// <summary>
+    ///  A capture-order failure after clock rollback protects the whole unresolved history from quota thinning until
+    ///  the exact last-run source can be resolved.
+    /// </summary>
+    [TestMethod]
+    public void UnresolvedLastRunOrderingProtectsItsHistoryFromThin()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        DateTime now = new(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
+        int captureReads = 0;
+        bool failCaptureRead = false;
+        void CaptureRead(Guid _)
+        {
+            if (Volatile.Read(ref failCaptureRead) && Interlocked.Increment(ref captureReads) == 1)
+            {
+                throw new IOException("capture order unavailable");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now)
+        {
+            CaptureRead = CaptureRead,
+        };
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 81)), "built", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x71);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        HistoryVersion stopped = store.Versions(history).Single(version => version.Why == "stopped");
+        Volatile.Write(ref captureReads, 0);
+        Volatile.Write(ref failCaptureRead, value: true);
+        now = new(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 82)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store)
+        {
+            ThinTarget = 1,
+            ThinStaged = () => now = new(2026, 9, 1, 14, 0, 0, DateTimeKind.Utc),
+        };
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        next.Look([drive]);
+        next.Flush();
+
+        next.Failure.Should().Contain("capture order unavailable");
+        store.Versions(history).Should().Contain(version => version.Id == stopped.Id,
+            "quota thinning must wait for the exact prior-run source");
+    }
+
+    /// <summary>
+    ///  A resolved cutoff with a transient version-list failure protects that eligible source from quota thinning.
+    /// </summary>
+    [TestMethod]
+    public void FailedLastRunSourceSelectionProtectsResolvedCutoff()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        DateTime now = new(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
+        bool failVersions = false;
+        int failures = 0;
+        void VersionsRead(Guid _)
+        {
+            if (Volatile.Read(ref failVersions) && Interlocked.Increment(ref failures) == 1)
+            {
+                throw new IOException("version list unavailable");
+            }
+        }
+
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now)
+        {
+            VersionsRead = VersionsRead,
+        };
+        using (HistoryKeeper last = new(id, "Apple IIe", store))
+        {
+            drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 83)), "built", "PO");
+            last.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x71);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        HistoryVersion stopped = store.Versions(history).Single(version => version.Why == "stopped");
+        now = new(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+        Volatile.Write(ref failVersions, value: true);
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 84)), "fresh build", "PO");
+        using HistoryKeeper next = new(id, "Apple IIe", store)
+        {
+            ThinTarget = 1,
+            ThinStaged = () => now = new(2026, 9, 1, 14, 0, 0, DateTimeKind.Utc),
+        };
+        next.LaunchBuilt(drive.Medium ?? throw new InvalidOperationException("The drive is empty."));
+        next.Look([drive]);
+        next.Flush();
+
+        next.Failure.Should().Contain("version list unavailable");
+        store.Versions(history).Should().Contain(version => version.Id == stopped.Id,
+            "the resolved cutoff's eligible source remains protected");
+    }
+
+    /// <summary>
+    ///  A maximum-time damaged manifest cannot make the history worker overflow while taking another version.
+    /// </summary>
+    [TestMethod]
+    public void MaximumDamagedHistoryTimestampDoesNotStopCapture()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("history-maximum-timestamp.po");
+        DateTime now = new(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
+        string id = $"test-{Guid.NewGuid():N}";
+        MediaHistory store = Store(out _, () => now);
+        IMedium medium = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        Guid history;
+        using (HistoryKeeper first = new(id, "Apple IIe", store))
+        {
+            first.Look([drive]);
+            first.Flush();
+            history = MediaActions.HistoryId(medium, drive, first.RecoveryId);
+        }
+
+        string damaged = Path.Join(store.Root, "Media", $"{history:N}", "99991231T235959999-ffffffff.json");
+        File.WriteAllText(damaged, "{}");
+        DateTime latest = new(9998, 12, 31, 23, 59, 59, 999, DateTimeKind.Utc);
+        byte[] maximumBytes = medium.Snapshot().Image.ToArray();
+        maximumBytes[0] ^= 0xFF;
+        store.Add(history, medium.GetType().Name, Snapshot(maximumBytes), "checkpoint", captured: latest)
+            .Should().NotBeNull("a valid but un-followable maximum-time version is still listed");
+        store.Versions(history).Should().Contain(version => version.When == latest);
+        now = now.AddSeconds(1);
+        Write(drive, block: 2, 0x71);
+        using HistoryKeeper keeper = new(id, "Apple IIe", store);
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        keeper.Failure.Should().BeNull();
+        List<string> unreadable = [];
+        store.Versions(history, unreadable).Should().HaveCount(3);
+        unreadable.Should().ContainSingle().Which.Should().StartWith("99991231T235959999-ffffffff");
+    }
+
+    /// <summary>
     ///  Versions list in the order they were taken: one taken in the newest's millisecond, or after the clock went back,
     ///  still sorts after it, as the last run's disk kept again as <c>rebuilt</c> and the fresh build after it do.
     /// </summary>
@@ -948,6 +4197,77 @@ public sealed class MediaHistoryTests
         store.Versions(medium).Select(version => version.Id).Should().Equal(again.Id, built.Id, rebuilt.Id, stopped.Id);
         rebuilt.Chunks.Should().Equal(stopped.Chunks);
         store.Read(rebuilt).Image.ToArray().Should().Equal(Bytes(8192, 1));
+    }
+
+    /// <summary>
+    ///  A new keeper seeds captures from persisted history when the clock moves back, while a retry keeps its
+    ///  originally accepted capture.
+    /// </summary>
+    [TestMethod]
+    public void ANewKeeperCapturesAfterPersistedHistoryWhenTheClockGoesBack()
+    {
+        DateTime now = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now);
+        (Apple2Disk35Drive drive, _) = Drive("history-clock-rollback.po");
+        string recovery = $"test-{Guid.NewGuid():N}";
+
+        using (HistoryKeeper first = new(recovery, "Apple IIe", store))
+        {
+            first.Look([drive]);
+            first.Flush();
+        }
+
+        Guid history = MediaActions.HistoryId(
+            drive.Medium ?? throw new InvalidOperationException("The drive is empty."),
+            drive,
+            recovery);
+
+        DateTime persisted = store.Versions(history).Single().When;
+        now -= TimeSpan.FromHours(1);
+        using HistoryKeeper second = new(recovery, "Apple IIe", store);
+        second.Look([drive]);
+        second.Flush();
+        Write(drive, block: 7, 0x42);
+        second.Look([drive], why: "checkpoint");
+        second.Flush();
+
+        HistoryVersion newest = store.Versions(history).First();
+        newest.Why.Should().Be("checkpoint");
+        newest.When.Should().BeAfter(persisted);
+        store.Read(newest).Image.ToArray().Should().Equal(drive.Medium?.Snapshot().Image.ToArray());
+    }
+
+    /// <summary>
+    ///  Future history does not advance captures in an unrelated history.
+    /// </summary>
+    [TestMethod]
+    public void CaptureOrderingIsPerHistory()
+    {
+        DateTime now = new(2026, 12, 17, 12, 0, 0, DateTimeKind.Utc);
+        MediaHistory store = new(Path.Join(s_root, $"store-{Guid.NewGuid():N}"), () => now);
+        (Apple2Disk35Drive futureDrive, _) = Drive("history-capture-future.po");
+        (Apple2Disk35Drive rollbackDrive, _) = Drive("history-capture-rollback.po");
+        string recovery = $"test-{Guid.NewGuid():N}";
+        using HistoryKeeper keeper = new(recovery, "Apple IIe", store);
+
+        keeper.Look([futureDrive]);
+        keeper.Flush();
+        DateTime futureAt = now;
+        now -= TimeSpan.FromHours(1);
+        keeper.Look([rollbackDrive]);
+        keeper.Flush();
+        Guid future = MediaActions.HistoryId(
+            futureDrive.Medium ?? throw new InvalidOperationException(),
+            futureDrive,
+            recovery);
+
+        Guid rollback = MediaActions.HistoryId(
+            rollbackDrive.Medium ?? throw new InvalidOperationException(),
+            rollbackDrive,
+            recovery);
+
+        store.Versions(future).Single().When.Should().Be(futureAt);
+        store.Versions(rollback).Single().When.Should().Be(now);
     }
 
     // Reads the machine's memory until it holds the bytes, as the program running there writes them.
@@ -981,7 +4301,7 @@ public sealed class MediaHistoryTests
             ["action"] = action,
             ["version"] = version,
             ["supportsRetrocoreMedia"] = 1,
-        },
+        }
     };
 
     private static JsonObject Device(JsonObject machine, string id) =>

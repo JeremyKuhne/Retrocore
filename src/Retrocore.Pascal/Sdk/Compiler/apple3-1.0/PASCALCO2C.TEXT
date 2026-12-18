@@ -1,0 +1,191 @@
+(** PASCALCO2C.TEXT: part 3 of 3 of PASCALCO2: PASCALCO's procedures and body.
+
+    Included by COMPILER.TEXT after PASCALCO2B.TEXT, last.
+
+    Procedures here, nested ones indented:
+          ForwardUndefined
+        CompileProgram
+        KeepPartsResident
+          KeepRoutineResident
+            KeepOptionsResident *)
+
+    (** Whether a scope's tree has a procedure declared FORWARD and never
+        defined, writing its name (II.0: BLOCK's check). *)
+    FUNCTION ForwardUndefined(Root: Identifier): BOOLEAN;
+    BEGIN
+      ForwardUndefined := FALSE;
+      IF Root <> NIL THEN
+        WITH Root^ DO
+        BEGIN
+          IF Class IN [ProperProcedureClass, ValueFunctionClass] THEN
+            IF StaticLevel = 1 THEN
+              IF RoutineKind = 0 THEN
+                IF IsForward THEN
+                BEGIN
+                  ForwardUndefined := TRUE;
+                  WRITELN(OUTPUT);
+                  WRITE(Name, ' undefined')
+                END;
+          IF ForwardUndefined(Right.Entry) OR ForwardUndefined(Left.Entry) THEN
+            ForwardUndefined := TRUE
+        END
+    END;
+
+  BEGIN
+    IF (Token = UnitToken) AND NOT InUnit THEN
+    BEGIN
+      UNITPART(Followers + [EndToken, UnitToken..UnitImplementationToken]);
+      IF Token = PeriodToken THEN
+        EXIT(CompileBlock)
+    END;
+    IsProgram := NOT InUnit;
+    NewBlock := TRUE;
+    REPEAT
+      IF NOT NewBlock THEN
+      BEGIN
+        InDeclarations := FALSE;
+        NestingDepth := 0;
+        CodeCounter := 0;
+        ListedCounter := 0;
+        IF NOT CompilingSystem OR (Level > 1) THEN
+          IF ForwardUndefined(Display[DisplayTop].Tree.Entry) THEN
+            Error(117);
+        IF InUnit THEN
+          IF LexicalStack^.OuterLevel^.RoutineEntry.Entry =
+              ProgramIdentifier.Entry THEN
+            IF Token IN [EndToken, BeginToken] THEN
+              EXIT(CompileBlock);
+        SegmentsMadeResident.Entry := NIL;
+        IF Token = BeginToken THEN
+          NextToken
+        ELSE
+          Error(17);
+        REPEAT
+          BODYPART(Followers + [CaseToken], LexicalStack^.RoutineAsView);
+          BlockDone := (Token = LexicalStack^.EndingToken) OR InUnit AND (Token
+              = EndToken);
+          IF NOT BlockDone THEN
+          BEGIN
+            IF LexicalStack^.EndingToken = SemicolonToken THEN
+              Error(14)
+            ELSE
+              Error(6);
+            SkipTokens(Followers + [LexicalStack^.EndingToken]);
+            BlockDone := (Token = LexicalStack^.EndingToken) OR InUnit AND
+                (Token = EndToken)
+          END
+        UNTIL BlockDone OR (Token IN BlockStarters);
+        IF NOT BlockDone THEN
+        BEGIN
+          IF LexicalStack^.EndingToken = SemicolonToken THEN
+            Error(14)
+          ELSE
+            Error(6);
+          DECLARAT(Followers)
+        END
+        ELSE
+        BEGIN
+          IF Token = SemicolonToken THEN
+            NextToken;
+          IF NOT (Token IN [BeginToken, KeywordProcedureToken..ProgramToken])
+              AND (LexicalStack^.EndingToken = SemicolonToken) THEN
+            IF NOT (InUnit AND (Token = EndToken)) THEN
+            BEGIN
+              Error(6);
+              SkipTokens(Followers);
+              DECLARAT(Followers)
+            END
+            ELSE
+              GOTO 1
+          ELSE
+          BEGIN
+            1:
+            WITH LexicalStack^ DO
+            BEGIN
+              IF RoutineEntry.Entry <> NIL THEN
+                RoutineEntry.Entry^.IsOpen := FALSE;
+              IF IsSegment THEN
+              BEGIN
+                IF SegmentHasCode THEN
+                  FinishSegment;
+                IF NeedsLinker AND (Level = 1) THEN
+                BEGIN
+                  SegmentDictionary[SlotOfSegment[CurrentSegment]].Kind :=
+                      HostSegment;
+                  WRITELIN
+                END;
+                NextRoutine := SavedNextRoutine;
+                CurrentSegment := SavedSegment
+              END;
+              Level := SavedLevel;
+              DisplayTop := SavedTop;
+              DataCounter := SavedDataCounter;
+              CurrentRoutine := SavedRoutine
+            END;
+            IF LexicalStack^.RoutineEntry.Entry <> ProgramIdentifier.Entry THEN
+              RELEASE(LexicalStack^.ReleaseMark);
+            LexicalStack := LexicalStack^.OuterLevel;
+            NewBlock := Token IN [KeywordProcedureToken..ProgramToken]
+          END
+        END
+      END
+      ELSE
+      BEGIN
+        DECLARAT(Followers);
+        IF Level = 0 THEN
+          IF Token = UnitToken THEN
+          BEGIN
+            UNITPART(Followers + [EndToken,
+                UnitToken..UnitImplementationToken]);
+            IF Token IN [KeywordProcedureToken..ProgramToken] THEN
+              DECLARAT(Followers)
+          END
+      END
+    UNTIL LexicalStack = NIL;
+    FinishSegment
+  END;
+
+  (** Takes the time, and compiles the program: CompileBlock(BlockStarters +
+      StartersOfStatement - [CaseToken]) (II.0: PASCALCOMPILER's body). *)
+  PROCEDURE CompileProgram;
+  BEGIN
+    TIME(TokenLength, StartTime);
+    CompileBlock(BlockStarters + StartersOfStatement - [CaseToken])
+  END;
+
+  (** Compiles with DECLARAT, BODYPART, NUMBER and others resident, for speed
+      without $S+. *)
+  PROCEDURE KeepPartsResident;
+
+    (** And ROUTINE too, without $S++. *)
+    PROCEDURE KeepRoutineResident;
+
+      (** And COMPOPTI too, with $S-. *)
+      PROCEDURE KeepOptionsResident;
+      BEGIN (*$R COMPOPTI*)
+        CompileProgram
+      END;
+
+    BEGIN (*$R 10*)
+      IF SwapLess THEN
+        KeepOptionsResident
+      ELSE
+        CompileProgram
+    END;
+
+  BEGIN (*$R DECLARAT*)(*$R BODYPART*)(*$R NUMBER*)(*$R 11*)(*$R 12*)(*$R
+      13*)(*$R 14*)(*$R 15*)
+    IF SwapMore THEN
+      CompileProgram
+    ELSE
+      KeepRoutineResident
+  END;
+
+BEGIN
+  COMPINIT;
+  IF NOT Swapping THEN
+    KeepPartsResident
+  ELSE
+    CompileProgram;
+  FINISHUP
+END;

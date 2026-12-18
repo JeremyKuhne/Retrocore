@@ -196,9 +196,10 @@ internal static partial class MediaActions
 
     /// <summary>
     ///  Acts on a device's media where the host has a part: saves a disk, answers <c>changed</c> before a changed disk
-    ///  is ejected or another inserted over it, reverts a disk to its image, puts back what a revert or discard
-    ///  dropped, and saves, puts back or lets go of a disk the machine ejected. A printer's or serial port's output it
-    ///  sends to the file <c>record</c> names, replacing it, until <c>eject</c>.
+    ///  is ejected or another inserted over it, asks before a recording replaces an occupied destination, reverts a
+    ///  disk to its image, puts back what a revert or discard dropped, and saves, puts back or lets go of a disk the
+    ///  machine ejected. A printer's or serial port's output it sends to the file <c>record</c> names, replacing it,
+    ///  until <c>eject</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -214,15 +215,22 @@ internal static partial class MediaActions
     /// </param>
     /// <param name="args">
     ///  Its arguments: <c>generation</c>, the mount an answer was about; <c>discards</c> or <c>discard</c>, which let
-    ///  changed disks go; <c>medium</c>, the kept disk <c>undo</c> puts back; and <c>ejected</c>, an ejected disk.
+    ///  changed disks go; <c>medium</c>, the kept disk <c>undo</c> puts back; <c>ejected</c>, an ejected disk; and
+    ///  <c>overwrite</c>'s <c>sha256</c>, the revision of a selected recording destination the person agreed to replace.
     /// </param>
     /// <param name="machine">The machine's own action on the device, as a revert's insert of the image.</param>
+    /// <param name="devices">The machine's devices, so output paths are owned by only one output device.</param>
     /// <returns>The answer when the host acted or the machine must not, or null for the machine to act.</returns>
     /// <exception cref="InvalidOperationException">
     ///  A changed disk would leave its drive and the client does not speak the answers, the drive holds another disk
     ///  than the <c>generation</c> answered about, or the disk undone or ejected is no longer kept.
     /// </exception>
-    internal static JsonObject? Device(IDevice device, string action, JsonObject args, Action<string, JsonObject>? machine = null)
+    internal static JsonObject? Device(
+        IDevice device,
+        string action,
+        JsonObject args,
+        Action<string, JsonObject>? machine = null,
+        IReadOnlyList<IDevice>? devices = null)
     {
         // Nothing at all is written into a read-only library, a recording or a printer's output among it.
         if (action == "record" && args.String("path") is { } recording && MediaLibraries.WritesIntoReadOnly(recording))
@@ -230,7 +238,7 @@ internal static partial class MediaActions
             throw new ArgumentException($"{recording} is in a read-only library, into which nothing is written; record somewhere else.");
         }
 
-        if (device is OutputDevice output) { return Output(output, action, args); }
+        if (device is OutputDevice output) { return Output(output, action, args, devices); }
         if (device is ICartridgeSlot cartridge) { return Cartridge(device, cartridge, action, args, machine); }
         if (args.Int("mountGeneration") is { } mountGeneration
             && device is IMediumSlot mounted
@@ -249,6 +257,14 @@ internal static partial class MediaActions
         if (args.String("ejected") is { } ejected)
         {
             return Unspoken(device, Kept(device, ejected, action, args), args);
+        }
+
+        if (action == "record"
+            && args.String("path") is { } recordingPath
+            && RecordsANewTape(device)
+            && RecordingConflict(device, recordingPath, args) is { } conflict)
+        {
+            return RecordingConflictAnswer(recordingPath, conflict, args);
         }
 
         if (action is "restoreVersion" or "saveVersion" or "pinVersion" or "deleteVersion" or "history" or "clearHistory")
@@ -584,7 +600,7 @@ internal static partial class MediaActions
 
         // 3. The commit, over the revision the disk matches (for a new image, no file at all) or the one the user agreed
         // to replace.
-        Overwrite? authorized = args.Object("overwrite") is { } overwrite ? new(overwrite.String("sha256")) : null;
+        Overwrite? authorized = Authorized(args);
         ImageWrite written = ImageWriter.Write(path, encoded.Bytes, mine?.Baseline, authorized, args.Bool("makeWritable") == true);
         switch (written.Outcome)
         {
@@ -662,6 +678,53 @@ internal static partial class MediaActions
     // Whether a drive's RECORD to a file takes the tape in it out, as its blank-media creation strategy declares.
     private static bool RecordsANewTape(IDevice device) =>
         device.Info.Blanks.Any(blank => blank.Creation == BlankCreation.Record);
+
+    // Checks a selected recording path before a changed tape can be detached. The write checks the same accepted hash
+    // under the image lock, so a file that appears or changes before the actual write is never silently authorized.
+    private static JsonObject? RecordingConflict(IDevice device, string path, JsonObject args)
+    {
+        string full = Path.GetFullPath(path);
+        if (args.Bool("new") == true)
+        {
+            if (File.Exists(full))
+            {
+                throw new IOException($"{Path.GetFileName(full)} already exists; the blank image was not written.");
+            }
+
+            return null;
+        }
+
+        FileRevision? current = File.Exists(full) ? FileRevision.Read(full) : null;
+        Overwrite? authorized = Authorized(args);
+        bool accepted = current is null ? authorized?.Sha256 is null : authorized?.Sha256 == current.Sha256;
+        if (accepted) { return null; }
+
+        DiskSource? source = device is IMediumSlot { Medium: { } medium } ? Source(medium) : null;
+        JsonObject conflict = Answer(device, "conflict", source);
+        conflict["path"] = full;
+        conflict["baseline"] = null;
+        conflict["current"] = current?.ToJson();
+        return conflict;
+    }
+
+    private static JsonObject RecordingConflictAnswer(string path, JsonObject conflict, JsonObject args)
+    {
+        if (args["supportsRetrocoreMedia"] is not null) { return conflict; }
+
+        throw new InvalidOperationException(string.Concat(
+            $"The recording was not started because {Path.GetFileName(path)} is not the version chosen. ",
+            "Use a client that supports Retrocore media conflicts to confirm the current version, or choose another path."));
+    }
+
+    /// <summary>
+    ///  Gets the exact revision the person agreed to replace, or null until one was explicitly accepted.
+    /// </summary>
+    /// <param name="args">The media action's arguments.</param>
+    /// <returns>The accepted revision, or null.</returns>
+    internal static Overwrite? Authorized(JsonObject args)
+    {
+        return args.Object("overwrite") is { } overwrite ? new(overwrite.String("sha256")) : null;
+    }
 
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer, Kaypro or Adam floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro or Adam image, a

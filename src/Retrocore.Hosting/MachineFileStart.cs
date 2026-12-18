@@ -47,7 +47,7 @@ internal sealed record MachineFileStart(
     private static readonly HashSet<string> s_debugger =
     [
         "type", "request", "name", "stopOnEntry", "noDebug", "logpointLimit", "debugHost", "hints", "checkContracts",
-        "checkUses", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
+        "checkUses", "memoryGuard", "breakpoints", "sdkRoms", "project", "target", "recoveryId", "source", "program", "debugFile",
         "basic", "basicSource", "executable", "run", "dialect", "linkerConfiguration", "loadAddress", "entryAddress",
         "preLaunchTask", "postDebugTask", "presentation", "internalConsoleOptions", "debugServer",
         "suppressMultipleSessionWarning", "retrocoreTarget", "retrocoreOrigin", "mediaSpeedDefaults",

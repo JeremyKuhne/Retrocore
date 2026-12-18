@@ -57,6 +57,8 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
 | M64 | COMPUTE!'s Mapping the Commodore 64, by Sheldon Leemon, the first edition | 1984 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_Commodore_64> |
+| C128PRG | Commodore 128 Programmer's Reference Guide | 1986 | Bantam Books / Commodore | <http://www.zimmers.net/anonftp/pub/cbm/manuals/c128/C128_Programmers_Reference_Guide.pdf> |
+| M128 | COMPUTE!'s Mapping the Commodore 128, by Ottis R. Cowper | 1986 | COMPUTE! Books | <https://archive.org/details/Compute_s_Mapping_the_Commodore_128> |
 | M64C | COMPUTE!'s Mapping the Commodore 64 & 64C, by Sheldon Leemon, the revised edition | 1987 | COMPUTE! Publications | <https://archive.org/details/Compute_s_Mapping_the_64_and_64C> |
 | C64PRG | Commodore 64 Programmer's Reference Guide, third printing | 1983 | Commodore | <https://archive.org/details/Commodore_64_Programmers_Reference_Guide_1983_Commodore> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |

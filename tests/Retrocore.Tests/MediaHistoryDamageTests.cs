@@ -744,8 +744,15 @@ public sealed class MediaHistoryDamageTests
         manifest["when"] = when;
         File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", id + ".json"), Text(manifest));
         store.Versions(medium).Should().HaveCount(2);
+        store.Missing(store.Version(medium, id)).Should().Be(1, "the future successor has an incomplete snapshot");
 
-        HistoryVersion newer = store.Add(medium, "Test", Snapshot(bytes), "checkpoint") ?? throw new InvalidOperationException("No version.");
+        HistoryVersion? added = store.Add(medium, "Test", Snapshot(bytes), "checkpoint");
+        if (added is null)
+        {
+            throw new InvalidOperationException("A damaged successor must not prevent a new version.");
+        }
+
+        HistoryVersion newer = added;
         HistoryVersion again = store.AddAgain(newer, "rebuilt") ?? throw new InvalidOperationException("No version.");
         List<string> unreadable = [];
         store.Versions(medium, unreadable).Select(version => version.Id).Should().Contain([newer.Id, again.Id]).And.HaveCount(4);

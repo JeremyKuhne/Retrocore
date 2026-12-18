@@ -20,7 +20,8 @@
       "properties": {
         "start": { "$ref": "#/definitions/address", "description": "The first address." },
         "end": { "$ref": "#/definitions/address", "description": "The last address." },
-        "why": { "type": "string", "pattern": "\\S", "description": "What the machine keeps there, for a reserved area." }
+        "why": { "type": "string", "pattern": "\\S", "description": "What the machine keeps there, for a reserved area." },
+        "writable": { "type": "boolean", "description": "For a reserved area: whether a program may write it, as it writes the screen, the I/O chips and the stack, so the debugger's memory guard leaves its writes alone." }
       }
     },
     "step": {
@@ -141,10 +142,10 @@
         },
         "options": {
           "type": "object",
-          "description": "The machine's launch options, such as ramKilobytes, as a launch configuration gives them. They cannot give what the project and its targets decide: type, request, name, project, target, machine, model, rom, source, program, basic, debugFile, dialect, linkerConfiguration, machineState, dos, loadAddress, entryAddress, executable or basicSource; stopOnEntry and checkContracts stay the launch's.",
+          "description": "The machine's launch options, such as ramKilobytes, as a launch configuration gives them. They cannot give what the project and its targets decide: type, request, name, project, target, machine, model, rom, source, program, basic, debugFile, dialect, linkerConfiguration, machineState, dos, loadAddress, entryAddress, executable or basicSource; stopOnEntry, checkContracts and memoryGuard stay the launch's.",
           "propertyNames": {
             "not": {
-              "enum": ["type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic", "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress", "executable", "basicSource", "stopOnEntry", "checkContracts"]
+              "enum": ["type", "request", "name", "project", "target", "machine", "model", "rom", "source", "program", "basic", "debugFile", "dialect", "linkerConfiguration", "machineState", "dos", "loadAddress", "entryAddress", "executable", "basicSource", "stopOnEntry", "checkContracts", "memoryGuard"]
             }
           }
         },
@@ -182,7 +183,10 @@
             "free": {
               "type": "array",
               "description": "Areas to use as free RAM, taken out of the reserved areas they overlap, such as hi-res page 1 for a game that draws there.",
-              "items": { "$ref": "#/definitions/memoryArea" }
+              "items": {
+                "allOf": [{ "$ref": "#/definitions/memoryArea" }],
+                "not": { "required": ["writable"] }
+              }
             },
             "reserved": {
               "type": "array",

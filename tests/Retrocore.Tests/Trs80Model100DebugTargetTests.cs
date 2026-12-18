@@ -604,7 +604,12 @@ public sealed class Trs80Model100DebugTargetTests
             File.WriteAllText(wave, "was here");
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"), rom: new byte[32 * 1024]);
             IDevice drive = target.Devices.Installed.Single(device => device.Id == "cassette");
-            JsonObject recording = new() { ["path"] = wave };
+            JsonObject recording = new()
+            {
+                ["path"] = wave,
+                ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(wave)?.Sha256 }
+            };
+
             target.DeviceAction(drive, "record", recording);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().BeEmpty("the file is written blank at once");
             (drive.Media?.Changed).Should().BeFalse();
@@ -613,6 +618,7 @@ public sealed class Trs80Model100DebugTargetTests
             drive.Media.Should().BeNull();
 
             // A recording with changes on it: SOD toggled while the motor runs.
+            recording["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(wave)?.Sha256 };
             target.DeviceAction(drive, "record", recording);
             Record(target, changes: 4);
             (drive.Media?.Changed).Should().BeTrue();

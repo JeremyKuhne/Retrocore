@@ -1,0 +1,95 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS,
+///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), and the monitor, <c>$B000-$BFFF</c> of 318019.
+/// </summary>
+internal static class C128SdkModules
+{
+    /// <summary>
+    ///  The size of the character ROM: the 64's sets, then the 128's.
+    /// </summary>
+    internal const int CharacterRomSize = 0x2000;
+
+    /// <summary>
+    ///  The size of the Z80 BIOS, which the Z80 sees at <c>$0000</c>.
+    /// </summary>
+    internal const int Z80BiosSize = 0x1000;
+
+    /// <summary>
+    ///  Where the monitor starts, the last 4K of 318019.
+    /// </summary>
+    internal const int MonitorOrigin = 0xB000;
+
+    /// <summary>
+    ///  The size of the monitor.
+    /// </summary>
+    internal const int MonitorSize = 0x1000;
+
+    /// <summary>
+    ///  Gets the 128's sources' directory beside the host.
+    /// </summary>
+    internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "C128");
+
+    /// <summary>
+    ///  Assembles the character ROM, 390059-01.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <returns>The ROM's bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] AssembleCharacters(string directory) => C64SdkModules.Assemble(
+        Path.Join(directory, "CharacterGenerator.asm"),
+        0,
+        CharacterRomSize,
+        []).Sections[0].Bytes.ToArray();
+
+    /// <summary>
+    ///  Assembles the Z80 BIOS, <c>$D000-$DFFF</c> of the kernal chip, 318020.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <returns>The ROM's bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$0000-$0FFF</c>.</exception>
+    internal static byte[] AssembleZ80Bios(string directory)
+    {
+        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, "Z80Bios.asm"), 0, Z80BiosSize, []);
+        return result.Sections is [{ Origin: 0, Size: Z80BiosSize } section]
+            ? section.Bytes.ToArray()
+            : throw new InvalidDataException("The Z80 BIOS's source must fill $0000-$0FFF.");
+    }
+
+    /// <summary>
+    ///  Assembles the monitor, <c>$B000-$BFFF</c> of 318019.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 2 or 4.</param>
+    /// <returns>The ROM's bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$B000-$BFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 2 or 4.</exception>
+    internal static byte[] AssembleMonitor(string directory, int revision)
+    {
+        if (revision is not (2 or 4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The monitor's revision is 2 or 4.");
+        }
+
+        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
+        AssemblyResult result = C64SdkModules.Assemble(
+            Path.Join(directory, "MachineLanguageMonitor.asm"),
+            MonitorOrigin,
+            MonitorSize,
+            symbols);
+
+        if (result.Sections is not [AssemblySection section] || section.Origin != MonitorOrigin || section.Size != MonitorSize)
+        {
+            throw new InvalidDataException("The monitor's source must fill $B000-$BFFF.");
+        }
+
+        return section.Bytes.ToArray();
+    }
+}

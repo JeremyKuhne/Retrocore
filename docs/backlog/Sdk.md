@@ -357,8 +357,9 @@ program may use, and the reserved areas with the reason for each. (The design; t
   buffers ($9600-$BFFF) on target apple2-dos*.
 - **When a build doesn't fit**, the error gives each section's size and the free space left, so the Apple-1 target
   shows how far over it is.
-- **At run time**, a later phase lets the debugger warn on writes into reserved areas, as the `;; Keeps:` contracts
-  warn today.
+- **At run time**, the debugger warns on the program's writes into reserved areas, as the `;; Keeps:` contracts warn
+  (built 2026-12-18, the memory guard: [the SDK's README](../../sdk/1/README.md)). A map marks the areas a program
+  writes, the stack, the screen and the I/O, `writable`; the launch option `memoryGuard` is `warn`, `stop` or `off`.
 
 **The Apple-1's expansion RAM.** Retrocore's Apple-1 takes `ramKilobytes` 16 and 32 as well as 4 and 8, for the
 expansion RAM period owners added and modern replicas ship with: RAM contiguous from `$0000`, with the 4K bank at
@@ -622,7 +623,7 @@ failure), and exits 1 when anything failed.
 
 Each of `retrocore new`'s templates has `tests/hello.transcript`, which its workflow plays, and the adventure has its
 games' openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
-console (only the Apple-1 has a console sink), and the memory guard.
+console (only the Apple-1 has a console sink). A play does not fail on the memory guard's warnings.
 
 ## Debugging in VS Code
 
@@ -650,7 +651,7 @@ console (only the Apple-1 has a console sink), and the memory guard.
   ```
 
   `project` replaces `source`, `program` and `debugFile`. The target supplies `machine`, its options and its cards.
-  Breakpoints, `stopOnEntry` and `checkContracts` stay launch options.
+  Breakpoints, `stopOnEntry`, `checkContracts` and `memoryGuard` stay launch options.
 - **Stopping on entry** stops at the program's entry point, not at the boot, even when F5 boots a disk.
 - **The language server follows the active target.** It uses that target's SDK paths, defines, CPU and platform
   folders for completion, hover and diagnostics. Changing the target re-checks the open files. Today the server's only
@@ -834,7 +835,8 @@ media writers can go alongside them, each in its own change.
 9. **BASIC sources**, which load routines the same project assembles.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
-    ([Testing under emulation](#testing-under-emulation)); the memory guard is not started.
+    ([Testing under emulation](#testing-under-emulation)); the memory guard reports the program's writes into what its
+    map keeps (launch option `memoryGuard`).
 
 ### Order from here (2026-12-18)
 
@@ -847,11 +849,9 @@ catalog machine carries its RAM, screen, environments and whether the SDK has it
 before. The maps stay in their environments' folders, since each is for a machine in one environment. Then the
 Commodore 64's `basic` target: its `<machine.inc>`, the `c64` map, and its PRG at `$0801` on a tape and a 1541 disk,
 which a launch boots, and the VIC-20's: its `<machine.inc>`, whose screen follows its RAM, and a map for each RAM
-expansion, with BASIC at `$1001`, `$0401` or `$1201`; and the 6502 template's `c64` and `vic20` families, whose
-consoles write with the kernal's CHROUT. Proposed next, in order:
-
-1. The run-time memory guard, the rest of phase 10.
-2. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
+expansion, with BASIC at `$1001`, `$0401` or `$1201`; the 6502 template's `c64` and `vic20` families, whose consoles
+write with the kernal's CHROUT; and the run-time memory guard, the rest of phase 10, with the maps marking the areas a
+program writes. Proposed next: phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 

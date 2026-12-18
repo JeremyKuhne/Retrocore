@@ -16,24 +16,25 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A checkpoint waits for a drive that is writing, for up to five seconds while the machine runs, looking every 50
-///   milliseconds and letting the machine run between looks; then, or at once when the machine is stopped, it takes the
-///   disk as it is, marked as caught mid-write. The disks that can be kept meanwhile are committed without waiting, so
-///   a disk the machine ejected waits for no other drive.
+///   A timer checkpoint takes a writing drive as it is, marked as caught mid-write. Other requests can wait for the
+///   drive to stop writing for up to five seconds while the machine runs, looking every 50 milliseconds. A tick
+///   ends that wait at the next look. Disks that can be kept meanwhile, including ejected disks, do not wait.
 ///  </para>
 /// </remarks>
 internal sealed class JournalCheckpoints : DisposableBase
 {
-    // How long a checkpoint waits for a drive that is writing to stop, and how often it looks meanwhile.
+    // How long a non-periodic request can wait for a writing drive to stop, and how often it looks meanwhile.
     private const int IdleWaitMilliseconds = 5000;
     private const int IdleLookMilliseconds = 50;
+    private const int Requested = 1;
+    private const int Periodic = 2;
 
     private readonly Timer _timer;
     private readonly CheckpointLook _underMachine;
     private readonly Action<RecoveryJournal> _kept;
     private readonly Lock _checkpointing = new();
 
-    // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it.
+    // Pending requests coalesce; a regular request must not overwrite a timer tick.
     private int _wanted;
     private volatile bool _disposed;
 
@@ -46,13 +47,14 @@ internal sealed class JournalCheckpoints : DisposableBase
     ///  Called after each commit, whether or not it went through, off the machine's thread: the host tells its client
     ///  how its drives are kept, and says when the journal cannot be written (<see cref="RecoveryJournal.Failure"/>).
     /// </param>
-    internal JournalCheckpoints(RecoveryJournal journal, CheckpointLook underMachine, Action<RecoveryJournal> kept)
+    /// <param name="startTimer">Whether to schedule ticks, as opposed to driving them explicitly in tests.</param>
+    internal JournalCheckpoints(RecoveryJournal journal, CheckpointLook underMachine, Action<RecoveryJournal> kept, bool startTimer = true)
     {
         Journal = journal;
         History = new(journal.Id, journal.Name);
         _underMachine = underMachine;
         _kept = kept;
-        _timer = new(_ => Checkpoint(), state: null, IntervalMilliseconds, IntervalMilliseconds);
+        _timer = new(_ => PeriodicCheckpoint(), state: null, startTimer ? IntervalMilliseconds : Timeout.Infinite, IntervalMilliseconds);
     }
 
     /// <summary>
@@ -111,25 +113,37 @@ internal sealed class JournalCheckpoints : DisposableBase
 
     /// <summary>
     ///  Keeps the machine's changed disks in its journal now, on this thread. One checkpoint runs at a time, from taking
-    ///  its snapshots to committing them, so an older one never commits after a newer; one asked for while another runs
-    ///  follows it, on the thread running that one.
+    ///  its snapshots to committing them, so an older one never commits after a newer; requests that arrive while
+    ///  another runs are handled at its next look or by a follow-up checkpoint.
     /// </summary>
-    internal void Checkpoint()
+    internal void Checkpoint() => Request(Requested);
+
+    /// <summary>
+    ///  Handles a timer tick without waiting for writing drives to become idle.
+    /// </summary>
+    internal void PeriodicCheckpoint() => Request(Periodic);
+
+    private void Request(int request)
     {
-        Volatile.Write(ref _wanted, 1);
-        do
+        Interlocked.Or(ref _wanted, request);
+        Drain();
+    }
+
+    private void Drain()
+    {
+        while (Volatile.Read(ref _wanted) != 0)
         {
             if (!_checkpointing.TryEnter()) { return; }
             try
             {
-                while (Interlocked.Exchange(ref _wanted, 0) == 1) { Once(); }
+                int wanted;
+                while ((wanted = Interlocked.Exchange(ref _wanted, 0)) != 0) { Once(wanted); }
             }
             finally
             {
                 _checkpointing.Exit();
             }
         }
-        while (Volatile.Read(ref _wanted) == 1);
     }
 
     /// <summary>
@@ -142,15 +156,14 @@ internal sealed class JournalCheckpoints : DisposableBase
         try
         {
             // Any checkpoint asked for until now is this one.
-            Volatile.Write(ref _wanted, 0);
-            Once();
+            Once(Interlocked.Exchange(ref _wanted, 0));
         }
         finally
         {
             _checkpointing.Exit();
         }
 
-        if (Volatile.Read(ref _wanted) == 1) { Checkpoint(); }
+        Drain();
     }
 
     /// <summary>
@@ -195,26 +208,29 @@ internal sealed class JournalCheckpoints : DisposableBase
         if (disposing) { _timer.Dispose(); }
     }
 
-    // One checkpoint. A disk whose drive is writing waits for it to stop, while the machine runs, for up to five
-    // seconds; then, or at once when the machine is stopped, it is taken as it is, marked as caught mid-write.
-    private void Once()
+    private void Once(int wanted)
     {
         long deadline = Environment.TickCount64 + IdleWaitMilliseconds;
         for (bool first = true; ; first = false)
         {
             if (_disposed) { return; }
+            int absorbed = 0;
             try
             {
                 List<JournalDisk>? disks = _underMachine((devices, running) =>
                 {
-                    List<JournalDisk> taken = MediaActions.Journal(devices, Journal, idle: running && Environment.TickCount64 < deadline);
+                    // A tick can arrive while a manual checkpoint is between looks or waiting for the machine lock.
+                    absorbed = Interlocked.Exchange(ref _wanted, 0);
+                    wanted |= absorbed;
+                    bool idle = (wanted & Periodic) == 0 && running && Environment.TickCount64 < deadline;
+                    List<JournalDisk> taken = MediaActions.Journal(devices, Journal, idle: idle);
                     History.Look(devices, taken, "checkpoint");
                     return taken;
                 });
 
                 if (disks is null) { return; }
                 bool waiting = disks.Any(disk => disk.Waiting);
-                if (first || disks.Any(disk => disk.Snapshot is not null))
+                if (first || wanted != 0 || disks.Any(disk => disk.Snapshot is not null))
                 {
                     try
                     {
@@ -230,7 +246,14 @@ internal sealed class JournalCheckpoints : DisposableBase
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // The previous commit stands; the next checkpoint tries again, and the drives say they are behind.
+                // The previous commit stands. Restore only requests that would otherwise have followed this attempt.
+                if (Journal.Failure != exception.Message)
+                {
+                    Journal.FailedCheckpoint(exception.Message);
+                    _kept(Journal);
+                }
+
+                if (absorbed != 0) { Interlocked.Or(ref _wanted, absorbed); }
                 return;
             }
             catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
@@ -239,6 +262,7 @@ internal sealed class JournalCheckpoints : DisposableBase
                 return;
             }
 
+            wanted = 0;
             Thread.Sleep(IdleLookMilliseconds);
         }
     }

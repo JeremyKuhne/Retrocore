@@ -46,6 +46,14 @@ internal static partial class MediaActions
     }
 
     /// <summary>
+    ///  Gives a medium an existing history identity, as a restore or focused local recovery path already resolved it.
+    /// </summary>
+    /// <param name="medium">The medium.</param>
+    /// <param name="history">The history identity.</param>
+    internal static void KeepHistoryId(IMedium medium, Guid history) =>
+        s_histories.AddOrUpdate(medium, new StrongBox<Guid>(history));
+
+    /// <summary>
     ///  Records the recovery id of a machine's launch, whether or not the machine has a keeper (the off machine has
     ///  none), so a disk its launch built has the history of its drive in that machine.
     /// </summary>
@@ -120,8 +128,10 @@ internal static partial class MediaActions
         JsonObject answer = [];
         if (args.Bool("clearAll") == true)
         {
-            answer["cleared"] = store.Clear(medium: null);
-            ForgetHistory(devices);
+            HashSet<HistoryKeeper> keepers = [.. devices.Select(KeeperOf).OfType<HistoryKeeper>()];
+            answer["cleared"] = keepers.Count == 0
+                ? store.Clear(medium: null)
+                : keepers.Sum(keeper => keeper.Clear(history: null));
         }
 
         if (args.String("id") is not { } id)
@@ -213,7 +223,9 @@ internal static partial class MediaActions
                 answer["version"] = store.Pin(history, args.String("version"), args.Bool("pinned"), args.String("label")).Describe();
                 break;
             case "deleteVersion":
-                store.Delete(history, args.String("version"));
+                HistoryKeeper? deleting = KeeperOf(device);
+                if (deleting is null) { store.Delete(history, args.String("version")); }
+                else { deleting.Delete(history, args.String("version")); }
                 answer["outcome"] = "deleted";
                 answer["version"] = args.String("version");
                 break;
@@ -223,16 +235,24 @@ internal static partial class MediaActions
                 store.Describe(history, Source(disk)?.Path, own, follow: own is null);
                 KeeperOf(device)?.Chose(history, own);
                 s_ownChoices.TryRemove(history, out _);
-                if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
-                KeeperOf(device)?.Forget();
+                if (args.Bool("clear") == true)
+                {
+                    HistoryKeeper? historyKeeper = KeeperOf(device);
+                    answer["cleared"] = historyKeeper is not null ? historyKeeper.Clear(history) : store.Clear(history);
+                }
+                else
+                {
+                    KeeperOf(device)?.ForgetKept(history);
+                }
+
                 answer["outcome"] = "history";
                 answer["enabled"] = own ?? MediaHistory.Enabled;
                 answer["own"] = own;
                 break;
             case "clearHistory":
                 answer["outcome"] = "cleared";
-                answer["cleared"] = store.Clear(history);
-                KeeperOf(device)?.Forget();
+                HistoryKeeper? clearing = KeeperOf(device);
+                answer["cleared"] = clearing is not null ? clearing.Clear(history) : store.Clear(history);
                 break;
             default:
                 return null;
@@ -299,7 +319,7 @@ internal static partial class MediaActions
         s_restored.AddOrUpdate(restored, new StrongBox<long>(restored.Version));
 
         // The restored disk is that version already, so the keeper's next look does not take it again.
-        keeper?.Seen(restored);
+        keeper?.Seen(restored, history);
         JsonObject answer = Answer(device, "restored", Source(restored));
         answer["version"] = version.Id;
         answer["undo"] = outgoing?.Id;

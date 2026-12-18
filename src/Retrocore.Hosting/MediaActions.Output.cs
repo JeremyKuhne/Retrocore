@@ -9,25 +9,201 @@ namespace Retrocore.Hosting;
 
 internal static partial class MediaActions
 {
+    [ThreadStatic]
+    private static Action<string>? s_outputReplacementStaged;
+    [ThreadStatic]
+    private static Action<string>? s_outputReplacementPublished;
+    [ThreadStatic]
+    private static Action<string, string>? s_outputReplacementPublishing;
+    [ThreadStatic]
+    private static Action<string>? s_outputBackupDeleting;
+
     // A printer's or serial port's file: record sends what is held, and from then on what the machine sends, to the
     // file at path, replacing it, as recording a tape does; eject closes it, and what comes after is held. The answer
     // has no outcome, so the machine's own DeviceAction is not asked.
-    private static JsonObject Output(OutputDevice device, string action, JsonObject args)
+    private static JsonObject Output(
+        OutputDevice device,
+        string action,
+        JsonObject args,
+        IReadOnlyList<IDevice>? devices)
     {
         switch (action)
         {
             case "record":
                 string path = Path.GetFullPath(args.String("path") ?? throw new ArgumentException("path is required."));
-                device.Detach();
-                FileStream file = new(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+                string target = ImageWriter.Resolve(path);
+
+                OutputDevice? owner = null;
+                if (devices is not null)
+                {
+                    foreach (OutputDevice other in devices.OfType<OutputDevice>())
+                    {
+                        if (ReferenceEquals(other, device)) { continue; }
+                        if (other.Media is not { } media) { continue; }
+                        if (!SameOutputFile(path, media.Label)) { continue; }
+                        owner = other;
+                        break;
+                    }
+                }
+
+                if (owner is not null)
+                {
+                    throw new InvalidOperationException(
+                        $"{owner.Info.Name} already sends to {path}. Choose a different file.");
+                }
+
+                if (device.Media is { } current)
+                {
+                    if (SameOutputFile(path, current.Label))
+                    {
+                        throw new InvalidOperationException($"{device.Info.Name} already sends to {path}. Choose a different file.");
+                    }
+
+                    if (current.Warning is null)
+                    {
+                        // Report a new write failure before touching the destination, without detaching on an open failure.
+                        device.Flush();
+                        if (device.Media?.Warning is { } failure) { throw new IOException(failure); }
+                    }
+                }
+
+                string folder = Path.GetDirectoryName(target) ?? throw new ArgumentException($"{target} is not a file.");
+                string temporary = Path.Join(folder, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.output");
+                string? backup = null;
+                FileStream? file = null;
                 try
                 {
-                    device.Attach(file, path, OutputFormat(path));
+                    // Refuse an overlapping publication even if it would replace the file with identical bytes.
+                    using FileStream held = ImageWriter.Lock(target, wait: false);
+                    FileRevision? expected = FileRevision.Read(target);
+                    UnixFileMode? originalMode = !OperatingSystem.IsWindows() && expected is not null
+                        ? File.GetUnixFileMode(target)
+                        : null;
+
+                    file = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete);
+                    if (originalMode is { } mode) { File.SetUnixFileMode(temporary, mode); }
+                    file.Write(device.Held);
+                    file.Flush(flushToDisk: true);
+                    OutputReplacementStaged?.Invoke(temporary);
+                    FileRevision? currentRevision = FileRevision.Read(target);
+                    bool unchanged = expected is null ? currentRevision is null : expected.SameAs(currentRevision);
+                    if (!unchanged)
+                    {
+                        throw new IOException(
+                            $"{Path.GetFileName(path)} changed after recording to it was requested; the replacement was not written.");
+                    }
+
+                    if (currentRevision is not null)
+                    {
+                        backup = $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.output-backup";
+                        backup = Path.Join(folder, backup);
+                        file.Dispose();
+                        file = null;
+                        if (OperatingSystem.IsWindows())
+                        {
+                            File.Replace(temporary, target, backup, ignoreMetadataErrors: true);
+                        }
+                        else
+                        {
+                            CopyForBackup(target, backup);
+                            OutputReplacementPublishing?.Invoke(target, backup);
+                            try
+                            {
+                                File.Move(temporary, target, overwrite: true);
+                            }
+                            catch (Exception installation) when (
+                                installation is IOException or UnauthorizedAccessException)
+                            {
+                                try
+                                {
+                                    File.Delete(backup);
+                                }
+                                catch (Exception cleanup) when (
+                                    cleanup is IOException or UnauthorizedAccessException)
+                                {
+                                    string failure = $"The output replacement could not be installed: {installation.Message}. The original output remains at {target}; its backup remains at {backup}.";
+                                    throw new IOException(
+                                        failure,
+                                        new AggregateException(installation, cleanup));
+                                }
+
+                                backup = null;
+                                throw;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        File.Move(temporary, target);
+                    }
+
+                    try
+                    {
+                        OutputReplacementPublished?.Invoke(target);
+                        file?.Dispose();
+                        file = null;
+                        file = new(target, FileMode.Open, FileAccess.Write, FileShare.Read);
+                    }
+                    catch (Exception publication)
+                    {
+                        if (backup is not null)
+                        {
+                            try
+                            {
+                                if (OperatingSystem.IsWindows())
+                                {
+                                    File.Replace(
+                                        backup,
+                                        target,
+                                        destinationBackupFileName: null,
+                                        ignoreMetadataErrors: true);
+                                }
+                                else
+                                {
+                                    File.Move(backup, target, overwrite: true);
+                                }
+
+                                backup = null;
+                            }
+                            catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException)
+                            {
+                                string failure = $"The output replacement could not be reopened or rolled back: {publication.Message}; rollback failed: {rollback.Message}. The original output remains at {backup}.";
+                                throw new IOException(
+                                    failure,
+                                    new AggregateException(publication, rollback));
+                            }
+                        }
+                        else if (expected is null)
+                        {
+                            File.Delete(target);
+                        }
+
+                        throw;
+                    }
+
+                    file.Seek(0, SeekOrigin.End);
+                    device.Detach();
+                    device.AttachStaged(file, path, OutputFormat(path));
+                    file = null;
+                    if (backup is not null)
+                    {
+                        try
+                        {
+                            OutputBackupDeleting?.Invoke(backup);
+                            File.Delete(backup);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            device.Notice($"The output was attached, but its backup could not be removed ({exception.Message.TrimEnd('.')}). The original remains at {backup}.");
+                        }
+                    }
                 }
-                catch
+                finally
                 {
-                    file.Dispose();
-                    throw;
+                    file?.Dispose();
+                    File.Delete(temporary);
+                    // A backup left here is the only recoverable original. A successful binding or rollback removes it
+                    // above; do not turn a failed rollback into data loss.
                 }
 
                 break;
@@ -47,6 +223,55 @@ internal static partial class MediaActions
         }
 
         return [];
+    }
+
+    private static bool SameOutputFile(string path, string own)
+    {
+        if (SameFile(path, own)) { return true; }
+        try
+        {
+            return SameFile(ImageWriter.Resolve(path), ImageWriter.Resolve(own));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets what is called after a replacement output is staged and before it is published, for tests.
+    /// </summary>
+    internal static Action<string>? OutputReplacementStaged
+    {
+        get => s_outputReplacementStaged;
+        set => s_outputReplacementStaged = value;
+    }
+
+    /// <summary>
+    ///  Gets or sets what is called after an output replacement is published and before it is attached, for tests.
+    /// </summary>
+    internal static Action<string>? OutputReplacementPublished
+    {
+        get => s_outputReplacementPublished;
+        set => s_outputReplacementPublished = value;
+    }
+
+    /// <summary>
+    ///  Gets or sets what is called after a recoverable backup exists and before existing output is published.
+    /// </summary>
+    internal static Action<string, string>? OutputReplacementPublishing
+    {
+        get => s_outputReplacementPublishing;
+        set => s_outputReplacementPublishing = value;
+    }
+
+    /// <summary>
+    ///  Gets or sets what is called before a committed output backup is removed, for tests.
+    /// </summary>
+    internal static Action<string>? OutputBackupDeleting
+    {
+        get => s_outputBackupDeleting;
+        set => s_outputBackupDeleting = value;
     }
 
     /// <summary>
@@ -154,6 +379,61 @@ internal static partial class MediaActions
     }
 
     /// <summary>
+    ///  Finalizes printer and serial output before the window decides to close. Files are detached only when every
+    ///  output is writable, so a failure leaves each binding and held bytes available for another attempt.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <returns>Concrete warnings that require acknowledgement before close.</returns>
+    internal static List<string> PrepareCloseOutput(IEnumerable<IDevice> devices)
+    {
+        List<OutputDevice> outputs = [.. devices.OfType<OutputDevice>()];
+        foreach (OutputDevice output in outputs) { output.Flush(); }
+
+        List<string> notes = [];
+        foreach (OutputDevice output in outputs)
+        {
+            if (output.Media is { Warning: { } warning } media)
+            {
+                string file = Path.GetFileName(media.Label);
+                notes.Add(
+                    $"The machine's output could not be finalized before close: {output.Info.Name} ({file}): {warning}");
+            }
+            else if (output.Media is null && output.Held.Length != 0)
+            {
+                int held = output.Held.Length;
+                string amount = $"{held} {(held == 1 ? "byte" : "bytes")}";
+                notes.Add(
+                    $"The machine's output could not be finalized before close: {output.Info.Name} has {amount} held with no file.");
+            }
+        }
+
+        return notes;
+    }
+
+    /// <summary>
+    ///  Takes non-failing output cleanup notices for the existing user-visible notification path.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <returns>The cleanup notices to show.</returns>
+    internal static List<string> TakeOutputNotices(IEnumerable<IDevice> devices)
+    {
+        List<string> notices = [];
+        foreach (OutputDevice device in devices.OfType<OutputDevice>())
+        {
+            if (device.TakeNotice() is { } notice) { notices.Add(notice); }
+        }
+
+        return notices;
+    }
+
+    /// <summary>
+    ///  Detaches printer and serial output after all close preflight has succeeded.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <returns>Any concrete write failure encountered while detaching.</returns>
+    internal static List<string> CommitCloseOutput(IEnumerable<IDevice> devices) => CloseOutput(devices);
+
+    /// <summary>
     ///  Closes the files the machine's printers and serial ports send to, as the machine goes away.
     /// </summary>
     /// <param name="devices">The machine's devices.</param>
@@ -196,5 +476,12 @@ internal static partial class MediaActions
     {
         string extension = Path.GetExtension(path).TrimStart('.');
         return extension.Length == 0 ? "RAW" : extension.ToUpperInvariant();
+    }
+
+    private static void CopyForBackup(string source, string destination)
+    {
+        File.Copy(source, destination);
+        using FileStream copy = new(destination, FileMode.Open, FileAccess.Write, FileShare.None);
+        copy.Flush(flushToDisk: true);
     }
 }

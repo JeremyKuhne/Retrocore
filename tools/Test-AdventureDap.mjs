@@ -16,7 +16,7 @@
 // records each character the engine sends, and one on ReadLine marks where it reads a command, so the commands can be
 // put back where the screen shows them. Each logs once a call, though the PET's and BBC's IRQs come in as they run. The
 // Apple II's, PET's and BBC's screens are checked for the game's end as well. The launches check Keeps: contracts and
-// fail on a broken one. A false Keeps: on the top-level LocateTables stops the run, but one on Numbers::NextRandom,
+// fail on a broken one, and stop on the memory guard, so the engine writes nothing its maps keep. A false Keeps: on the top-level LocateTables stops the run, but one on Numbers::NextRandom,
 // inside a .scope, did not, so the engine's scoped contracts are checked by reading rather than here. On the SDK's
 // ROMs, so it needs no dumps, only ProDOS 2.4.3 for apple2-prodos. Give target names to play only those, such as
 // `node tools/Test-AdventureDap.mjs pet`.
@@ -206,7 +206,7 @@ try {
             events.length = 0;
             const launchArgs = { project: sample, target, stopOnEntry: true, speed: "max", sound: "off", textOnly: true,
                 ioMode: ioModeFor(), tapeSpeed, diskSpeed,
-                logpointLimit: 0, checkContracts: "stop" };
+                logpointLimit: 0, checkContracts: "stop", memoryGuard: "stop" };
 
             // A target that needs media the SDK does not build, such as ProDOS 2.4.3's disk, is skipped, and reported
             // as skipped, when the launch does not find it.

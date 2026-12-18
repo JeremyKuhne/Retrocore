@@ -186,11 +186,18 @@ internal sealed partial class DebugSession
 
     // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
+    private readonly SerialActionQueue _historyStatuses = new();
 
     // The run whose worker is running the machine now, under the lock: a stop the worker makes itself, at a
     // breakpoint or an exception, ends it without cancelling the run.
     private CancellationToken _running;
     private bool _stopOnContracts;
+
+    // The project program's memory guard, whether its first write to an area stops, and that write's warning, which
+    // stops at the instruction's end.
+    private MemoryGuard? _memoryGuard;
+    private bool _stopOnMemoryGuard;
+    private string? _memoryGuardHit;
     private uint _instructionStart;
 
     // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
@@ -485,8 +492,9 @@ internal sealed partial class DebugSession
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
-            JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.Devices.DeviceAction(device, what, with));
+            JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.Devices.DeviceAction(device, what, with), Target.Devices.Installed);
             if (answer is null) { Target.Devices.DeviceAction(device, action, args); }
+            ReportOutputNotices(Target.Devices.Installed, Say);
 
             // A disk or tape that went in is kept in the history as it went in.
             _checkpoints?.History.Look(Target.Devices.Installed);
@@ -618,9 +626,16 @@ internal sealed partial class DebugSession
             else { Target.Reset(); }
             NotifyDevices();
 
-            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
-            // NMI that a reset is, as the Model I's, waits for the instruction to finish.
-            if (!Target.Processor.InInstruction) { _dataHits.Clear(); }
+            // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints and the
+            // memory guard's stop it hit; an NMI that a reset is, as the Model I's, waits for the instruction to finish.
+            if (!Target.Processor.InInstruction)
+            {
+                _dataHits.Clear();
+                _memoryGuardHit = null;
+            }
+
+            // The program runs again from a reset, so the memory guard reports each area again.
+            _memoryGuard?.Reset();
             Target.Processor.CallStack.Reset();
             Pascal?.Reset();
             _pascalFrames = null;
@@ -759,6 +774,7 @@ internal sealed partial class DebugSession
                 RecoveryJournal journal = _journal;
                 _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
                 _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
+                _checkpoints.History.StatusChanged = failure => HistoryStatus(journal, failure);
                 foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
 
                 // The disks and tapes as the launch put them in, the first versions of their history this session.
@@ -890,6 +906,30 @@ internal sealed partial class DebugSession
             }
         });
 
+    // Says when media history cannot be written, or can be again, in the debug console.
+    private void HistoryStatus(RecoveryJournal journal, string? failure)
+    {
+        _historyStatuses.Enqueue(() =>
+        {
+            try
+            {
+                Reply(() =>
+                {
+                    if (!ReferenceEquals(journal, _journal) || _target is null || _ended) { return []; }
+                    string message;
+                    if (failure is null) { message = "The media history can be written again."; }
+                    else { message = $"The media history could not be written: {failure}"; }
+                    Say(message);
+                    return [];
+                });
+            }
+            catch (Exception gone) when (gone is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The client has gone.
+            }
+        });
+    }
+
     // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
     private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices.Installed);
 
@@ -921,7 +961,28 @@ internal sealed partial class DebugSession
             // The client hears that the session's disks were not kept, so its stop notice does not say they were.
             if (_target is not null) { Notify("retro/devices", DevicesBody()); }
         }
+        finally
+        {
+            // HistoryStatus normally reports failures on the keeper's thread. At shutdown _journal has already been
+            // cleared, so that callback deliberately drops its late reply; report the final state directly here.
+            ReportStoppedHistoryFailure(checkpoints?.History.FinishOutcome, Say);
+        }
     }
+
+#pragma warning disable TOUKI0024 // The formatter disagrees with the nullable outcome parameter's long XML text.
+    /// <summary>
+    ///  Reports a history failure captured when the journal closed.
+    /// </summary>
+    /// <param name="outcome">The immutable outcome captured when the stopped session finished its history keeper.</param>
+    /// <param name="report">The established debug-console reporting path.</param>
+    internal static void ReportStoppedHistoryFailure(HistoryFinishOutcome? outcome, Action<string> report)
+    {
+        if (outcome?.Failure is { } failure)
+        {
+            report($"The media history could not be written as the machine stopped: {failure}");
+        }
+    }
+#pragma warning restore TOUKI0024
 
     // Says something in the debug console.
     private void Say(string text) => Notify("output", new JsonObject
@@ -929,6 +990,16 @@ internal sealed partial class DebugSession
         ["category"] = "console",
         ["output"] = text + "\n"
     });
+
+    /// <summary>
+    ///  Reports successful output cleanup notices through the established debug-console path.
+    /// </summary>
+    /// <param name="devices">The devices whose notices to take.</param>
+    /// <param name="report">The debug-console reporter.</param>
+    internal static void ReportOutputNotices(IEnumerable<IDevice> devices, Action<string> report)
+    {
+        foreach (string notice in MediaActions.TakeOutputNotices(devices)) { report(notice); }
+    }
 
     // Saves what the target keeps in a file of its own (such as the Model 100's RAM image), then disposes it. The save
     // comes first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
@@ -1492,6 +1563,26 @@ internal sealed partial class DebugSession
         _stopOnContracts = contracts == "stop";
 
         _contracts = contracts == "off" ? null : Contracts(Target.Program.ContractModel, args.Bool("checkUses") ?? false);
+
+        // A project program's writes into the memory its map keeps warn, or stop, from its entry on.
+        string guard = args.String("memoryGuard") ?? "warn";
+        if (guard is not ("warn" or "stop" or "off"))
+        {
+            throw new ArgumentException("memoryGuard must be warn, stop or off.");
+        }
+
+        _stopOnMemoryGuard = guard == "stop";
+        _memoryGuardHit = null;
+        _memoryGuard = null;
+        // A cpm program on the Apple II runs on the SoftCard's Z80, whose writes the guard does not see.
+        if (guard != "off"
+            && built?.Map is { } guardedMap
+            && ReferenceEquals(ProgramProcessor(built), Target.Processor)
+            && Target.Processor.InstructionSet.AddressMask <= 0xFFFF)
+        {
+            MemoryGuard made = new(guardedMap, built.Segments, stackPage: built.Target.Cpu.Runs(ProjectCpu.Mos6502));
+            if (made.Watches) { _memoryGuard = made; }
+        }
 
         _hidden = 0;
         _exception = null;
@@ -2531,6 +2622,11 @@ internal sealed partial class DebugSession
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
             if (_coprocessorDataHits.Count != 0 && !CoprocessorDataStop()) { return false; }
             if (_dataHits.Count != 0 && host is { IsInstructionBoundary: true } && !DataStop(host))
+            {
+                return false;
+            }
+
+            if (_memoryGuard is { } memoryGuard && IsMachineCpu(cpu) && !GuardWrite(memoryGuard, cpu))
             {
                 return false;
             }

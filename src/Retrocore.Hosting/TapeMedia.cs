@@ -15,7 +15,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   A recording is a changed tape. Its file is written blank when the recording starts, so it is the tape's image:
 ///   saving the recording replaces it, as a disk's save replaces its image, and a file written there meanwhile is a
-///   conflict. The file the blank replaces is kept as the image's one backup, as a save keeps it.
+///   conflict unless the person explicitly accepts its current revision. The file the blank replaces is kept as the
+///   image's one backup, as a save keeps it.
 ///  </para>
 /// </remarks>
 internal static class TapeMedia
@@ -29,10 +30,13 @@ internal static class TapeMedia
     /// <param name="isNew">
     ///  Whether the file must be new, as a blank image's is: one there is a conflict rather than replaced.
     /// </param>
+    /// <param name="authorized">The revision the person explicitly agreed to replace, or null.</param>
     /// <returns>The file's full path.</returns>
     /// <exception cref="ArgumentException">There is no path, its folder does not exist, or it is a folder.</exception>
-    /// <exception cref="IOException">The file could not be written, or is there and must be new.</exception>
-    internal static string Record(string? path, IMedium tape, IImageCodec codec, bool isNew = false)
+    /// <exception cref="IOException">
+    ///  The file could not be written, or is there without explicit replacement consent.
+    /// </exception>
+    internal static string Record(string? path, IMedium tape, IImageCodec codec, bool isNew = false, Overwrite? authorized = null)
     {
         string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required, for saving the recording."));
         if (Directory.Exists(full) || Path.GetFileName(full).Length == 0)
@@ -46,24 +50,33 @@ internal static class TapeMedia
         }
 
         byte[] blank = codec.Encode(tape.Snapshot()).Bytes;
-        Write(full, blank, isNew);
+        Write(full, blank, isNew, authorized);
         MediaActions.Register(tape, full, codec, blank);
         return full;
     }
 
     /// <summary>
-    ///  Writes a blank tape's image, over what is there or, for a blank image, only as a new file.
+    ///  Writes a blank tape's image where none is there or over the exact revision the person agreed to replace; a
+    ///  blank image is written only as a new file.
     /// </summary>
     /// <param name="full">The file's full path.</param>
     /// <param name="blank">The image.</param>
     /// <param name="isNew">Whether the file must be new.</param>
-    /// <exception cref="IOException">The file could not be written, or is there and must be new.</exception>
-    internal static void Write(string full, byte[] blank, bool isNew)
+    /// <param name="authorized">The revision the person explicitly agreed to replace, or null.</param>
+    /// <exception cref="IOException">
+    ///  The file could not be written, is there and must be new, or lacks replacement consent.
+    /// </exception>
+    internal static void Write(string full, byte[] blank, bool isNew, Overwrite? authorized = null)
     {
-        ImageWrite written = ImageWriter.Write(full, blank, isNew ? null : FileRevision.Read(full));
+        ImageWrite written = ImageWriter.Write(full, blank, expected: null, authorized: isNew ? null : authorized);
         if (written.Outcome == "conflict" && isNew)
         {
             throw new IOException($"{Path.GetFileName(full)} already exists; the blank image was not written.");
+        }
+
+        if (written.Outcome == "conflict")
+        {
+            throw new IOException($"{Path.GetFileName(full)} already exists or changed; the recording was not written.");
         }
 
         if (written.Outcome != "written")

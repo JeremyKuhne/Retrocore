@@ -23,10 +23,22 @@
 ;; One byte is not the reverse of its character: the sixth row of the reversed @ in each set ($405 and $C05) is
 ;; $99, the reverse of ".##..##.", where the @'s own row, ".##...#.", reversed would be $9D. <AtSign> draws it.
 ;;
-;; Maintained by hand; C64RomSourceTests checks that it assembles byte-identically.
+;; The 128's character ROM, 390059-01, is twice as long: this ROM for C64 mode, then the 128's own 4K, which is the same
+;; but for sixteen lowercase letters drawn again, b c d e f h i j k l m s t u w y (the Redrawn branches of LOWERCASE);
+;; and in its second set's reversed copy the @'s sixth row is the true reverse, $9D at $1C05 (the first set's, $1405, is
+;; still $99). C128 = 1 builds it (the root in ../C128/CharacterGenerator.asm); 0, the default, builds 901225-01.
+;;
+;; Maintained by hand; C64RomSourceTests and C128RomSourceTests check that it assembles byte-identically.
+
+.ifndef C128
+C128 = 0
+.endif
 
 ; 1 while ROW draws a set's reversed copy, with each dot lit and dark the other way round.
 Reversed .set 0
+
+; 1 while LOWERCASE draws the 128's letters, in the second half of 390059-01.
+Redrawn .set 0
 
 ;; Starts a character: checks that it lands in its place in the set.
 ;;
@@ -50,15 +62,17 @@ Reversed .set 0
 .endmacro
 
 ;; The @, the first character of each set. In the reversed copies its sixth row is drawn as ".##..##." would be,
-;; reversed: the ROM's one byte that is not the reverse of its character.
-.macro AtSign
+;; reversed: the ROM's one byte that is not the reverse of its character; but not in the 128's second set.
+;;
+;; Parameters: second = 1 in the second set, 0 in the first
+.macro AtSign second
     GLYPH $00    ; @
     ROW "..####.."
     ROW ".##..##."
     ROW ".##.###."
     ROW ".##.###."
     ROW ".##....."
-.if Reversed
+.if Reversed && (Redrawn = 0 || (second) = 0)
     ROW ".##..##."
 .else
     ROW ".##...#."
@@ -332,7 +346,7 @@ Reversed .set 0
     ROW "........"
 .endmacro
 
-;; The lowercase letters a-z.
+;; The lowercase letters a-z, with the 128's sixteen redrawn ones while Redrawn is 1.
 ;;
 ;; Parameters: first = the code of a
 .macro LOWERCASE first
@@ -347,6 +361,16 @@ Reversed .set 0
     ROW "........"
 
     GLYPH first + 1    ; b
+.if Redrawn
+    ROW ".##....."
+    ROW ".##....."
+    ROW ".#####.."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".#####.."
+    ROW "........"
+.else
     ROW "........"
     ROW ".##....."
     ROW ".##....."
@@ -355,8 +379,19 @@ Reversed .set 0
     ROW ".##..##."
     ROW ".#####.."
     ROW "........"
+.endif
 
     GLYPH first + 2    ; c
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW "..####.."
+    ROW ".##..##."
+    ROW ".##....."
+    ROW ".##..##."
+    ROW "..####.."
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW "..####.."
@@ -365,8 +400,19 @@ Reversed .set 0
     ROW ".##....."
     ROW "..####.."
     ROW "........"
+.endif
 
     GLYPH first + 3    ; d
+.if Redrawn
+    ROW ".....##."
+    ROW ".....##."
+    ROW "..#####."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW "..#####."
+    ROW "........"
+.else
     ROW "........"
     ROW ".....##."
     ROW ".....##."
@@ -375,8 +421,19 @@ Reversed .set 0
     ROW ".##..##."
     ROW "..#####."
     ROW "........"
+.endif
 
     GLYPH first + 4    ; e
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW "..####.."
+    ROW ".##..##."
+    ROW ".######."
+    ROW ".##....."
+    ROW "..#####."
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW "..####.."
@@ -385,8 +442,19 @@ Reversed .set 0
     ROW ".##....."
     ROW "..####.."
     ROW "........"
+.endif
 
     GLYPH first + 5    ; f
+.if Redrawn
+    ROW "...###.."
+    ROW "..##.##."
+    ROW "..##...."
+    ROW ".####..."
+    ROW "..##...."
+    ROW "..##...."
+    ROW "..##...."
+    ROW "........"
+.else
     ROW "........"
     ROW "....###."
     ROW "...##..."
@@ -395,6 +463,7 @@ Reversed .set 0
     ROW "...##..."
     ROW "...##..."
     ROW "........"
+.endif
 
     GLYPH first + 6    ; g
     ROW "........"
@@ -407,6 +476,16 @@ Reversed .set 0
     ROW ".#####.."
 
     GLYPH first + 7    ; h
+.if Redrawn
+    ROW ".##....."
+    ROW ".##....."
+    ROW ".#####.."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW "........"
+.else
     ROW "........"
     ROW ".##....."
     ROW ".##....."
@@ -415,8 +494,19 @@ Reversed .set 0
     ROW ".##..##."
     ROW ".##..##."
     ROW "........"
+.endif
 
     GLYPH first + 8    ; i
+.if Redrawn
+    ROW "...##..."
+    ROW "........"
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "........"
+.else
     ROW "........"
     ROW "...##..."
     ROW "........"
@@ -425,8 +515,19 @@ Reversed .set 0
     ROW "...##..."
     ROW "..####.."
     ROW "........"
+.endif
 
     GLYPH first + 9    ; j
+.if Redrawn
+    ROW ".....##."
+    ROW "........"
+    ROW ".....##."
+    ROW ".....##."
+    ROW ".....##."
+    ROW ".....##."
+    ROW ".##..##."
+    ROW "..####.."
+.else
     ROW "........"
     ROW ".....##."
     ROW "........"
@@ -435,8 +536,19 @@ Reversed .set 0
     ROW ".....##."
     ROW ".....##."
     ROW "..####.."
+.endif
 
     GLYPH first + 10    ; k
+.if Redrawn
+    ROW ".##....."
+    ROW ".##....."
+    ROW ".##..##."
+    ROW ".##.##.."
+    ROW ".####..."
+    ROW ".#####.."
+    ROW ".##..##."
+    ROW "........"
+.else
     ROW "........"
     ROW ".##....."
     ROW ".##....."
@@ -445,8 +557,19 @@ Reversed .set 0
     ROW ".##.##.."
     ROW ".##..##."
     ROW "........"
+.endif
 
     GLYPH first + 11    ; l
+.if Redrawn
+    ROW "..###..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "...##..."
+    ROW "..####.."
+    ROW "........"
+.else
     ROW "........"
     ROW "..###..."
     ROW "...##..."
@@ -455,8 +578,19 @@ Reversed .set 0
     ROW "...##..."
     ROW "..####.."
     ROW "........"
+.endif
 
     GLYPH first + 12    ; m
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW ".##...##"
+    ROW ".###.###"
+    ROW ".#######"
+    ROW ".##.#.##"
+    ROW ".##...##"
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW ".##..##."
@@ -465,6 +599,7 @@ Reversed .set 0
     ROW ".##.#.##"
     ROW ".##...##"
     ROW "........"
+.endif
 
     GLYPH first + 13    ; n
     ROW "........"
@@ -517,6 +652,16 @@ Reversed .set 0
     ROW "........"
 
     GLYPH first + 18    ; s
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW "..####.."
+    ROW ".##....."
+    ROW "..####.."
+    ROW ".....##."
+    ROW ".#####.."
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW "..#####."
@@ -525,8 +670,19 @@ Reversed .set 0
     ROW ".....##."
     ROW ".#####.."
     ROW "........"
+.endif
 
     GLYPH first + 19    ; t
+.if Redrawn
+    ROW "..##...."
+    ROW "..##...."
+    ROW "######.."
+    ROW "..##...."
+    ROW "..##...."
+    ROW "..##.##."
+    ROW "...###.."
+    ROW "........"
+.else
     ROW "........"
     ROW "...##..."
     ROW ".######."
@@ -535,8 +691,19 @@ Reversed .set 0
     ROW "...##..."
     ROW "....###."
     ROW "........"
+.endif
 
     GLYPH first + 20    ; u
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW "..####.."
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW ".##..##."
@@ -545,6 +712,7 @@ Reversed .set 0
     ROW ".##..##."
     ROW "..#####."
     ROW "........"
+.endif
 
     GLYPH first + 21    ; v
     ROW "........"
@@ -557,6 +725,16 @@ Reversed .set 0
     ROW "........"
 
     GLYPH first + 22    ; w
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW ".##...##"
+    ROW ".##.#.##"
+    ROW ".#######"
+    ROW "..##.##."
+    ROW "..#...#."
+    ROW "........"
+.else
     ROW "........"
     ROW "........"
     ROW ".##...##"
@@ -565,6 +743,7 @@ Reversed .set 0
     ROW "..#####."
     ROW "..##.##."
     ROW "........"
+.endif
 
     GLYPH first + 23    ; x
     ROW "........"
@@ -577,6 +756,16 @@ Reversed .set 0
     ROW "........"
 
     GLYPH first + 24    ; y
+.if Redrawn
+    ROW "........"
+    ROW "........"
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW ".##..##."
+    ROW "..#####."
+    ROW ".....##."
+    ROW ".#####.."
+.else
     ROW "........"
     ROW "........"
     ROW ".##..##."
@@ -585,6 +774,7 @@ Reversed .set 0
     ROW "..#####."
     ROW "....##.."
     ROW ".####..."
+.endif
 
     GLYPH first + 25    ; z
     ROW "........"
@@ -1673,7 +1863,7 @@ Reversed .set 0
 
 ;; The first set, capitals and graphics.
 .macro FirstSet
-    AtSign
+    AtSign 0
     UPPERCASE $01
     SIGNS
     GRAPHICS 0
@@ -1681,13 +1871,14 @@ Reversed .set 0
 
 ;; The second set, with lowercase.
 .macro SecondSet
-    AtSign
+    AtSign 1
     LOWERCASE $01
     SIGNS
     GRAPHICS 1
 .endmacro
 
-; $000-$7FF: the first set and its reversed copy; $800-$FFF: the second set and its copy.
+;; The 64's four sets: $000-$7FF the first set and its reversed copy, $800-$FFF the second set and its copy.
+.macro FourSets
     FirstSet
 Reversed .set 1
     FirstSet
@@ -1696,5 +1887,17 @@ Reversed .set 0
 Reversed .set 1
     SecondSet
 Reversed .set 0
+.endmacro
 
+    FourSets
+
+.if C128
+; $1000-$1FFF: the 128's own sets, with the letters drawn again.
+Redrawn .set 1
+    FourSets
+Redrawn .set 0
+
+.assert * = $2000, "The 128's character ROM is 8K."
+.else
 .assert * = $1000, "The 64's character ROM is 4K."
+.endif

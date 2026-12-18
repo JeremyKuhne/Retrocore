@@ -1,0 +1,162 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Hosting;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS and the
+///  monitor.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Digests pin each build, so no ROM is needed. With the dumps (see <see cref="C128MachineTests"/>), a build that
+///   differs names its first different byte.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class C128RomSourceTests
+{
+    private const string CharactersDigest = "F08D8F525B44F5CBB3F5776739FCDFF737886E1813F1EB7A20AEDB128DB1D4A8";
+
+    private const string Z80BiosDigest = "39C7656B326E4AD724FF4B50C995CB3B2B8FF9ED3BB2B4D277EB0ECD3CAC062F";
+
+    private const string Monitor02Digest = "F3CDD1B3C5C7D81C4978AAD988D2DAD7CAFE87032F7DB7DF3BD81A2128415895";
+
+    private const string Monitor04Digest = "8C377DA290F9BC30ECA9F2451A6EBA582E8E6271AF52DFB0EF85B38B5EB8DC75";
+
+    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
+
+    /// <summary>
+    ///  The character ROM builds byte-identically to 390059-01.
+    /// </summary>
+    [TestMethod]
+    public void CharactersMatchTheChip()
+    {
+        byte[] image = C128SdkModules.AssembleCharacters(Sources);
+        image.Length.Should().Be(0x2000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == CharactersDigest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, "390059-01.u18");
+        if (File.Exists(chip))
+        {
+            because = $"the first difference is at ${image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X4}";
+        }
+
+        hash.Should().Be(CharactersDigest, because);
+    }
+
+    /// <summary>
+    ///  The Z80 BIOS builds byte-identically to <c>$D000-$DFFF</c> of the kernal chip, the same in 318020-03 and -05.
+    /// </summary>
+    [TestMethod]
+    public void Z80BiosMatchesTheChip()
+    {
+        byte[] image = C128SdkModules.AssembleZ80Bios(Sources);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == Z80BiosDigest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        foreach (string revision in (string[])["318020-03.u35", "318020-05.u35"])
+        {
+            string chip = Path.Join(C128MachineTests.RomDirectory, revision);
+            if (File.Exists(chip))
+            {
+                because = $"the first difference is at ${image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0x1000, 0x1000)):X4}";
+                break;
+            }
+        }
+
+        hash.Should().Be(Z80BiosDigest, because);
+    }
+
+    /// <summary>
+    ///  Both revisions of the kernal chip carry the same Z80 BIOS.
+    /// </summary>
+    [TestMethod]
+    public void BothRevisionsShareTheZ80Bios()
+    {
+        string early = Path.Join(C128MachineTests.RomDirectory, "318020-03.u35");
+        string late = Path.Join(C128MachineTests.RomDirectory, "318020-05.u35");
+        if (!File.Exists(early) || !File.Exists(late))
+        {
+            Assert.Inconclusive("Set RETROCORE_C128_ROMS to a folder with MAME's c128 set unzipped as c128.");
+        }
+
+        byte[] image = C128SdkModules.AssembleZ80Bios(Sources);
+        File.ReadAllBytes(early).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-03 carries it");
+        File.ReadAllBytes(late).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-05 carries it");
+    }
+
+    /// <summary>
+    ///  Each revision of the monitor builds byte-identically to the last 4K of its chip, 318019-02 or -04.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(2, Monitor02Digest)]
+    [DataRow(4, Monitor04Digest)]
+    public void MonitorMatchesTheChip(int revision, string digest)
+    {
+        byte[] image = C128SdkModules.AssembleMonitor(Sources, revision);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, $"318019-0{revision}.u34");
+        if (File.Exists(chip))
+        {
+            int first = image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0x3000, 0x1000));
+            because = $"the first difference is at ${0xB000 + first:X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  The two revisions differ only in the unused space from <c>$BFC0</c> on.
+    /// </summary>
+    [TestMethod]
+    public void MonitorRevisionsDifferOnlyAtTheEnd()
+    {
+        byte[] early = C128SdkModules.AssembleMonitor(Sources, 2);
+        byte[] late = C128SdkModules.AssembleMonitor(Sources, 4);
+        early.AsSpan(0, 0xFC0).SequenceEqual(late.AsSpan(0, 0xFC0)).Should().BeTrue("the monitor's code is the same");
+        early.AsSpan(0xFC0).SequenceEqual(late.AsSpan(0xFC0)).Should().BeFalse("-04 adds a copyright notice");
+    }
+
+    /// <summary>
+    ///  The first half is the 64's 901225-01, and the second differs from it only in the sixteen redrawn lowercase
+    ///  letters of its second set and their reversed copies, and in that set's reversed @, whose sixth row,
+    ///  <c>$1C05</c>, is the true reverse, <c>$9D</c>.
+    /// </summary>
+    [TestMethod]
+    public void TheSecondHalfRedrawsOnlySixteenLetters()
+    {
+        byte[] image = C128SdkModules.AssembleCharacters(Sources);
+        byte[] sixtyFour = C64SdkModules.AssembleCharacters(Path.Join(BasicNames.Inputs, "Pet", "C64"));
+        image.AsSpan(0, 0x1000).SequenceEqual(sixtyFour).Should().BeTrue("C64 mode's half is 901225-01");
+
+        int[] redrawn = [.. "bcdefhijklmstuwy".Select(static letter => letter - 0x60)];
+        for (int i = 0; i < 0x1000; i++)
+        {
+            int code = (i >> 3) & 0x7F;
+            bool letter = (i & 0x800) != 0 && redrawn.Contains(code);
+            if (i == 0xC05)
+            {
+                image[0x1000 + i].Should().Be((byte)~image[0x1805], "the second set's reversed @ is a true reverse");
+            }
+            else if (!letter)
+            {
+                image[0x1000 + i].Should().Be(sixtyFour[i], $"${0x1000 + i:X4} is the 64's");
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 
 namespace Retrocore.Tests;
@@ -340,6 +341,128 @@ public class IsaPatternTests
         Action parse = () => IsaParser.Parse($"{Header}\n[Cpu]\n{lines}\n", extensions: _ => PatternTestCodec.Instance);
         parse.Should().Throw<FormatException>().WithMessage(message);
     }
+
+    /// <summary>
+    ///  A set whose opcodes are bytes gives them as 8-bit patterns: a one-byte opcode word, its fields in its bits,
+    ///  and operand bytes and extension words after it.
+    /// </summary>
+    [TestMethod]
+    public void BytePatternsDecodeOneByteWords()
+    {
+        InstructionSet set = ParseBytes();
+        set.HasOpcodePatterns.Should().BeTrue();
+        set.OpcodeWordSize.Should().Be(1);
+
+        set.TryDecode([0x01], out int rtn, out int size).Should().BeTrue();
+        Name(set, rtn).Should().Be("RTN");
+        size.Should().Be(1);
+
+        set.TryDecode([0xA5], out int trap, out size).Should().BeTrue();
+        Name(set, trap).Should().Be("TRAP");
+        size.Should().Be(1);
+        set.OpcodeFieldValue(trap, 0, 0xA5).Should().Be(5);
+        set.TryPutOpcodeField(trap, 0, 0xA5, 9, out uint word).Should().BeTrue();
+        word.Should().Be(0xA9);
+        set.TryDecodeOpcodeWord(0xA9, out int decoded).Should().BeTrue();
+        decoded.Should().Be(trap);
+
+        // STOP's word follows its opcode byte.
+        set.TryDecode([0x02, 0x12, 0x34], out int stop, out size).Should().BeTrue();
+        Name(set, stop).Should().Be("STOP");
+        size.Should().Be(3);
+        set.TryGetFieldBytes(stop, 0, [0x02, 0x12, 0x34], out int offset, out int length).Should().BeTrue();
+        offset.Should().Be(1);
+        length.Should().Be(2);
+
+        // BRA's ext field takes an extension word when its bits are clear.
+        set.TryDecode([0x60, 0x00, 0x10], out int bra, out size).Should().BeTrue();
+        Name(set, bra).Should().Be("BRA");
+        size.Should().Be(3);
+        set.TryDecode([0x61], out _, out size).Should().BeTrue();
+        size.Should().Be(1);
+
+        set.TryDecode([0xFF], out _, out _).Should().BeFalse();
+        set.TryReadOpcodeWord([0xA5, 0x00], out word).Should().BeTrue();
+        word.Should().Be(0xA5);
+    }
+
+    /// <summary>
+    ///  The assembler writes a byte pattern's opcode as one byte, its fields in its bits and its operands after it.
+    /// </summary>
+    [TestMethod]
+    public void BytePatternsAssembleToOneByteOpcodes()
+    {
+        Assembler.Assembler assembler = new(new Dictionary<string, InstructionSet>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Bytes"] = ParseBytes()
+        });
+
+        Assembler.AssemblyResult result = assembler.Assemble(
+            new Assembler.AssemblySource("rtn\ntrap #12\nstop #$1234\nrtn"),
+            new("Bytes", origin: 0x100, imageSize: 6));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.ToArray().Should().Equal(0x01, 0xAC, 0x02, 0x12, 0x34, 0x01);
+
+        result = assembler.Assemble(new Assembler.AssemblySource("trap #16"), new("Bytes", origin: 0, imageSize: 1));
+        result.Diagnostics.Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  The disassembler reads a byte pattern's fields from its one opcode byte, not from the operand after it.
+    /// </summary>
+    [TestMethod]
+    public void BytePatternsDisassembleFromTheirOneByte()
+    {
+        InstructionSet set = ParseBytes();
+        byte[] trapBytes = [0xA7, 0xFF];
+        bool decoded = Disassembler.TryDecode(trapBytes, 0x100, set, out DisassembledInstruction trap);
+        decoded.Should().BeTrue();
+        trap.Size.Should().Be(1);
+        trap.ToString().Should().Be("TRAP #7");
+
+        byte[] stopBytes = [0x02, 0xBE, 0xEF];
+        decoded = Disassembler.TryDecode(stopBytes, 0x100, set, out DisassembledInstruction stop);
+        decoded.Should().BeTrue();
+        stop.ToString().Should().Be("STOP #$BEEF");
+    }
+
+    /// <summary>
+    ///  A set's patterns are all one length, and an 8-bit pattern never stands for a 16-bit one, even in a set
+    ///  derived from another.
+    /// </summary>
+    [TestMethod]
+    public void PatternsOfTwoLengthsAreAnError()
+    {
+        Action parse = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\n0100_1110_0111_0001 NOP Implied\n0000_0001 RTN Implied\n",
+            extensions: _ => PatternTestCodec.Instance);
+
+        parse.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+
+        // vvvvvvvv_0000_0001 and 0000_0001 fix the same bits, but the 8-bit line adds a pattern rather than
+        // standing for the 16-bit one, in the same section or a derived set's.
+        Action same = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n0000_0001 RTN Implied\n",
+            extensions: _ => PatternTestCodec.Instance);
+
+        same.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+
+        Action derived = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n[Small : Cpu]\n0000_0001 RTN Implied\n",
+            extensions: _ => PatternTestCodec.Instance);
+
+        derived.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+    }
+
+    private static InstructionSet ParseBytes() => IsaParser.Parse($"""
+        {Header}
+        [Bytes]
+        0000_0001  RTN   Implied
+        0000_0010  STOP  Immediate
+        1010_vvvv  TRAP  Trap $1=v
+        0110_dddd  BRA   Branch $1=d:branch
+        """, extensions: _ => PatternTestCodec.Instance).InstructionSets["Bytes"];
 
     private static InstructionSet Parse() =>
         IsaParser.Parse($"{Header}\n{Cpu}\n", extensions: _ => PatternTestCodec.Instance).InstructionSets["Cpu"];

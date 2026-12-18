@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
+
 namespace Retrocore.Isa;
 
 public sealed partial class InstructionSet
 {
-    private const int WordCount = 1 << 16;
-
     // For a set whose opcodes are bit patterns: each encoding's pattern and its ext fields' classes by field, while
     // building and then for decoding, and the encoding of every opcode word, -1 for none.
     private List<(OpcodePattern Pattern, byte[]? Classes)>? _patterns;
@@ -20,9 +20,69 @@ public sealed partial class InstructionSet
     public ExtensionWordCodec? Extensions { get; private init; }
 
     /// <summary>
-    ///  Gets whether the set's opcodes are 16-bit words given as bit patterns, with operand fields in their bits.
+    ///  Gets whether the set's opcodes are 8- or 16-bit words given as bit patterns, with operand fields in their bits.
     /// </summary>
     public bool HasOpcodePatterns => _patterns is not null;
+
+    /// <summary>
+    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 or 2, the same for
+    ///  every pattern of the set; 0 for a set without bit patterns.
+    /// </summary>
+    public int OpcodeWordSize { get; private set; }
+
+    /// <summary>
+    ///  Reads an opcode word of <see cref="OpcodeWordSize"/> bytes in the set's byte order.
+    /// </summary>
+    /// <param name="bytes">The bytes, opcode word first.</param>
+    /// <param name="word">Receives the word.</param>
+    /// <returns>Whether the set has bit patterns and there are bytes enough.</returns>
+    public bool TryReadOpcodeWord(ReadOnlySpan<byte> bytes, out uint word)
+    {
+        word = 0;
+        int size = OpcodeWordSize;
+        if (size == 0 || bytes.Length < size)
+        {
+            return false;
+        }
+
+        if (size == 1)
+        {
+            word = bytes[0];
+        }
+        else if (Endianness == Endianness.Big)
+        {
+            word = (uint)(bytes[0] << 8 | bytes[1]);
+        }
+        else
+        {
+            word = (uint)(bytes[0] | bytes[1] << 8);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Writes an opcode word as <see cref="OpcodeWordSize"/> bytes in the set's byte order.
+    /// </summary>
+    /// <param name="destination">Where the word goes.</param>
+    /// <param name="word">The word.</param>
+    /// <exception cref="InvalidOperationException">The set's opcodes are not bit patterns.</exception>
+    public void WriteOpcodeWord(Span<byte> destination, uint word)
+    {
+        switch (OpcodeWordSize)
+        {
+            case 1:
+                destination[0] = (byte)word;
+                break;
+            case 2:
+                bool big = Endianness == Endianness.Big;
+                destination[big ? 0 : 1] = (byte)(word >> 8);
+                destination[big ? 1 : 0] = (byte)word;
+                break;
+            default:
+                throw new InvalidOperationException("The set's opcodes are not bit patterns.");
+        }
+    }
 
     /// <summary>
     ///  Gets an operand field held in an opcode word's bits: an unsigned number, a signed one, a quick count with
@@ -93,7 +153,7 @@ public sealed partial class InstructionSet
     /// <returns>Whether the word decodes as an encoding of this set; never for a set without bit patterns.</returns>
     public bool TryDecodeOpcodeWord(uint word, out int encoding)
     {
-        encoding = _wordDecode is { } words && word < WordCount ? words[word] : -1;
+        encoding = _wordDecode is { } words && word < (uint)words.Length ? words[word] : -1;
         return encoding >= 0;
     }
 
@@ -143,9 +203,8 @@ public sealed partial class InstructionSet
 
         offset = 0;
         size = 0;
-        if (bytes.Length < 2) { return false; }
-        uint word = Endianness == Endianness.Big ? (uint)(bytes[0] << 8 | bytes[1]) : (uint)(bytes[0] | bytes[1] << 8);
-        return TryWalkFields(patterns[encoding], encoding, word, bytes, field, out offset, out size, out _);
+        return TryReadOpcodeWord(bytes, out uint word)
+            && TryWalkFields(patterns[encoding], encoding, word, bytes, field, out offset, out size, out _);
     }
 
     // Walks a pattern's fields from the opcode word: fixed-size fields' bytes, and between them ext fields' words, in
@@ -167,7 +226,7 @@ public sealed partial class InstructionSet
         (OpcodePattern pattern, byte[]? classes) = entry;
         OperandForm form = _formArray[_encodingArray[encoding].Form];
         ExtensionWordCodec? codec = classes is null ? null : Extensions;
-        int position = 2;
+        int position = OpcodeWordSize;
         for (int index = 0; index < form.FieldCount; index++)
         {
             int field = form.EncodedFieldIndex(index);
@@ -212,6 +271,12 @@ public sealed partial class InstructionSet
             }
         }
 
+        if (OpcodeWordSize != 0 && OpcodeWordSize != pattern.Size)
+        {
+            throw new FormatException($"Instruction set '{Name}': its bit patterns must all be 8 or all be 16 bits.");
+        }
+
+        OpcodeWordSize = pattern.Size;
         (_patterns ??= []).Add((pattern, classes));
     }
 
@@ -220,7 +285,8 @@ public sealed partial class InstructionSet
     // match a word that no more specific pattern takes are an error.
     private void BuildWordDecode(List<(OpcodePattern Pattern, byte[]? Classes)> patterns)
     {
-        int[] words = new int[WordCount];
+        int wordCount = 1 << (OpcodeWordSize * 8);
+        int[] words = new int[wordCount];
         for (int index = 0; index < words.Length; index++) { words[index] = -1; }
         int[] order = new int[patterns.Count];
         int[] fixedBits = new int[patterns.Count];
@@ -240,7 +306,7 @@ public sealed partial class InstructionSet
             (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
             OperandForm form = Forms[_encodings[encoding].Form];
             if (HasExtendedField(form) && classes is null) { continue; }
-            uint free = ~(uint)pattern.Mask & (WordCount - 1);
+            uint free = ~(uint)pattern.Mask & (uint)(wordCount - 1);
             for (uint bits = free; ; bits = (bits - 1) & free)
             {
                 uint word = pattern.Value | bits;
@@ -255,7 +321,8 @@ public sealed partial class InstructionSet
                     {
                         string first = $"{_mnemonics[_encodings[other].Mnemonic]} {Forms[_encodings[other].Form].Name}";
                         string second = $"{_mnemonics[_encodings[encoding].Mnemonic]} {form.Name}";
-                        throw new FormatException($"Instruction set '{Name}': {first} and {second} both decode ${word:X4}.");
+                        string hex = word.ToString(OpcodeWordSize == 1 ? "X2" : "X4", CultureInfo.InvariantCulture);
+                        throw new FormatException($"Instruction set '{Name}': {first} and {second} both decode ${hex}.");
                     }
                 }
 
@@ -302,8 +369,7 @@ public sealed partial class InstructionSet
     {
         size = 0;
         encoding = -1;
-        if (bytes.Length < 2) { return false; }
-        uint word = Endianness == Endianness.Big ? (uint)(bytes[0] << 8 | bytes[1]) : (uint)(bytes[0] | bytes[1] << 8);
+        if (!TryReadOpcodeWord(bytes, out uint word)) { return false; }
         encoding = words[word];
         if (encoding < 0) { return false; }
         if (!TryWalkFields(patterns[encoding], encoding, word, bytes, -1, out _, out _, out int extra))

@@ -448,7 +448,7 @@ internal sealed partial class AssemblyNameResolver
                 && node.Label is null
                 && AssemblyCompiler.TryCpu(node.Operand.Text, sets, out InstructionSet? first))
             {
-                codes = first;
+                if (AssemblyCompiler.SelectsInitialInstructionSet(node.Dialect)) { codes = first; }
                 break;
             }
         }

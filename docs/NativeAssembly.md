@@ -577,6 +577,13 @@ reject W65C816 source. The debugger can [disassemble mapped program banks](Break
 and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
 disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
 
+In the Merlin dialect, a first `XC` selects 65C02 and a second selects 65816. `XC XC` also selects 65816
+from that line. `MX` changes the assembler's widths without emitting code: bit 1 selects an eight-bit
+accumulator and bit 0 selects eight-bit indexes when set. Both start set, including when the build
+starts with W65C816. `IF MX` sees width assertions in native includes, and `REP` and `SEP` with constant
+masks change only the bits they name. Use `MX` to assert widths after other status changes. An `L`
+suffix forces a long address, for example `LDAL $12`.
+
 ## Z80 operands
 
 Mnemonics, registers and operand order are Zilog's. Memory and port operands are written in **brackets**, and

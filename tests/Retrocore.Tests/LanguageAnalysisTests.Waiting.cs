@@ -15,6 +15,23 @@ namespace Retrocore.Tests;
 public sealed partial class LanguageAnalysisTests
 {
     /// <summary>
+    ///  Native width directives resolve in documentation lint, not just hover.
+    /// </summary>
+    [TestMethod]
+    public void NativeWidthDirectiveLinksResolveInDocumentationLint()
+    {
+        string path = Path.GetFullPath("width-directive-link.asm");
+        const string Text = ".cpu W65C816\n.a8\n;; Uses <.a8> for a one-byte operand.\nExample:\n    lda #$12\n";
+        SourceAnalysis analysis = SourceAnalysis.Assemble(path, member => member == path ? Text : null);
+        analysis.Result.Diagnostics.Should().BeEmpty();
+
+        LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        workspace.ResolverFor(analysis).Lint()
+            .Where(diagnostic => diagnostic.Path == path && diagnostic.Rule == DocumentationRules.Link)
+            .Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  A stock header's documentation links resolve with the shipped ROM index, even outside a target build.
     /// </summary>
     /// <param name="section">The kind of header.</param>

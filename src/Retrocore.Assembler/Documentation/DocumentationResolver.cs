@@ -66,6 +66,11 @@ public sealed partial class DocumentationResolver
     public Func<string, string, bool>? IgnoreUnlinkedName { get; init; }
 
     /// <summary>
+    ///  Gets a predicate for directives that depend on the comment's source path and directive name.
+    /// </summary>
+    internal Func<string, string, bool>? IsDirectiveAt { get; init; }
+
+    /// <summary>
     ///  Maps a condition such as <c>ENHANCED</c> or <c>not ENHNCD</c> to the IIe model it selects.
     /// </summary>
     /// <param name="condition">The condition, or null.</param>
@@ -183,6 +188,13 @@ public sealed partial class DocumentationResolver
         return section is null ? result : result with { Section = section };
     }
 
+    private bool IsDirective(DocumentationTopic from, string name, DocumentationComment? comment)
+    {
+        if (_isDirective(name)) { return true; }
+        DocumentationComment? source = comment ?? from.Comments.FirstOrDefault();
+        return source is not null && IsDirectiveAt?.Invoke(source.Path, name) == true;
+    }
+
     private DocumentationTarget Lookup(DocumentationTopic from, string name, string? module, string? model, DocumentationComment? comment)
     {
         if (name.Length == 0) { return new(DocumentationTargetKind.Unresolved, name); }
@@ -198,7 +210,7 @@ public sealed partial class DocumentationResolver
             return new(DocumentationTargetKind.Unresolved, name);
         }
 
-        if (name[0] == '.' && _isDirective(name)) { return new(DocumentationTargetKind.Directive, name); }
+        if (name[0] == '.' && IsDirective(from, name, comment)) { return new(DocumentationTargetKind.Directive, name); }
         foreach (DocumentationSet set in sets)
         {
             if (set.FindFile(name) is { } file) { return Found(file); }

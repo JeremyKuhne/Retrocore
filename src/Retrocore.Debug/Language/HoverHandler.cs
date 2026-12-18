@@ -190,7 +190,7 @@ internal sealed class HoverHandler
         {
             if (from is not null && scopes.Scope == localScope)
             {
-                return ResolveLink(analysis, resolver, from, original, scopes, link.Target, widthAssertions);
+                return ResolveLink(analysis, resolver, from, original, scopes, link.Target);
             }
 
             string outer = localScope.Length == 0 ? scopes.Scope
@@ -212,7 +212,7 @@ internal sealed class HoverHandler
                 Name = name, Kind = DocumentationKind.Topic, Set = analysis.Documentation, Comments = [context]
             };
 
-            return ResolveLink(analysis, resolver, topic, context, scopes, link.Target, widthAssertions);
+            return ResolveLink(analysis, resolver, topic, context, scopes, link.Target);
         }).Distinct()];
 
         if (targets.Length != 1) { return null; }
@@ -294,14 +294,8 @@ internal sealed class HoverHandler
         DocumentationTopic from,
         DocumentationComment? context,
         DocumentationScopes scopes,
-        string name,
-        bool widthAssertions)
+        string name)
     {
-        if (widthAssertions && DirectiveDocs.DescribeWidthAssertion(name) is not null)
-        {
-            return new(DocumentationTargetKind.Directive, name);
-        }
-
         bool absolute = name.StartsWith("::", StringComparison.Ordinal);
         string target = absolute ? name[2..] : name;
         string path = context?.Path ?? from.Path;

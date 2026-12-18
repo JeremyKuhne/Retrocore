@@ -238,6 +238,19 @@ public class M6800CallStackTests
     }
 
     /// <summary>
+    ///  <c>JSR</c> direct, <c>$9D</c>, is a call on the 6801, which adds it, and not on the 6800, which has no
+    ///  instruction there.
+    /// </summary>
+    [TestMethod]
+    public void JsrDirectIsACallOnlyOnThe6801()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x1000, [0x9D, 0x80]);
+        M6800CallStack.CallAt(memory, 0x1000, m6801: true).Should().Be(((ushort)0x0080, 2));
+        M6800CallStack.CallAt(memory, 0x1000).Should().BeNull();
+    }
+
+    /// <summary>
     ///  <see cref="IDebugCallStack.InInterrupt"/> counts an interrupt's response, including one that ends a
     ///  <c>WAI</c>, not a <c>JSR</c> or <c>SWI</c>: it stays true through a call the handler makes, is false while
     ///  <c>TXS</c> has moved S above the frame, and ends with the <c>RTI</c> that pops it.

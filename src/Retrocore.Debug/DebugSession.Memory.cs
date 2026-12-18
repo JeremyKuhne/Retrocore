@@ -137,7 +137,11 @@ internal sealed partial class DebugSession
     private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank, bool allowBankedProgram = false)
     {
         long address = MemoryReference(Required(args, "memoryReference"), out bank);
-        if (!allowBankedProgram || !IsBankedProgram(Target.InstructionSet, bank)) { RequireLinearDebugSpace(bank); }
+        if (!allowBankedProgram || !IsBankedProgram(Target.Processor.InstructionSet, bank))
+        {
+            RequireLinearDebugSpace(bank);
+        }
+
         return CheckedAddress(address, bank) & ~(long)(ViewSize - 1);
     }
 
@@ -145,7 +149,7 @@ internal sealed partial class DebugSession
     // decoded bytes or references elsewhere, before the run or in a different window.
     private void RequireLinearDebugSpace(DebugMemoryBank? bank)
     {
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         if (set.PcWrapBits < set.AddressBits)
         {
             throw new NotSupportedException($"Linear debugger windows do not support banked {set.Name} address spaces.");
@@ -172,7 +176,7 @@ internal sealed partial class DebugSession
     private byte? MemoryByte(DebugMemoryBank? bank, long address)
     {
         if (address < 0 || address > AddressMask(bank)) { return null; }
-        return bank is null ? Target.Peek((uint)address) : bank.Peek((ushort)address);
+        return bank is null ? Target.Processor.Peek((uint)address) : bank.Peek((ushort)address);
     }
 
     /// <summary>
@@ -276,7 +280,7 @@ internal sealed partial class DebugSession
     {
         long origin = ViewOrigin(args, out DebugMemoryBank? bank);
         long end = origin + ViewSize;
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory memory = bank is null ? Target.Processor : new BankMemory(bank);
         (SortedDictionary<int, string> labels, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         IReadOnlyList<(int Start, int Length)> marked = MarkHints.Data(HintSpace(bank));
         bool Marked(int address) => marked.Any(range => address >= range.Start && address < range.Start + range.Length);
@@ -353,7 +357,7 @@ internal sealed partial class DebugSession
     // card in its slot has no bank and is not.
     private bool Installed(IDebugModule module)
     {
-        if (module.Area is not { } area) { return module.InMemory(Target); }
+        if (module.Area is not { } area) { return module.InMemory(Target.Processor); }
         foreach (DebugMemoryBank bank in Target.Banks)
         {
             foreach ((ushort start, int _) in bank.Ranges)
@@ -362,14 +366,14 @@ internal sealed partial class DebugSession
             }
         }
 
-        return module.InMemory(Target);
+        return module.InMemory(Target.Processor);
     }
 
     // The labels in a space, by address, from the debug modules that apply at each address now, and with constants
     // the equates its CPU's instructions address memory through.
     private SortedDictionary<int, string> LabelsIn(DebugMemoryBank? bank, bool constants)
     {
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory memory = bank is null ? Target.Processor : new BankMemory(bank);
         (SortedDictionary<int, string> Labels, SortedDictionary<int, string> Names) found = LabelsAndNames(bank, memory, constants);
         return constants ? found.Names : found.Labels;
     }
@@ -407,7 +411,7 @@ internal sealed partial class DebugSession
             // bank's byte only where the CPU reads the bank there now: the Monitor's BreakVector is main RAM's $03F0,
             // not auxiliary RAM's, unless the machine reads auxiliary RAM there. A coprocessor's space is its own CPU's
             // view.
-            if (bank is { InstructionSet: null } && !bank.ReadBy(Target, (ushort)address)) { continue; }
+            if (bank is { InstructionSet: null } && !bank.ReadBy(Target.Processor, (ushort)address)) { continue; }
             names[address] = name;
         }
 
@@ -439,7 +443,7 @@ internal sealed partial class DebugSession
         }
 
         if (!kinds.HasFlag(SourceNameKinds.Constants)) { yield break; }
-        IsaDescription cpu = (bank?.InstructionSet ?? Target.InstructionSet).Description;
+        IsaDescription cpu = (bank?.InstructionSet ?? Target.Processor.InstructionSet).Description;
 
         List<(string Name, long Value, string? Path, bool Ranked)> constants = [];
         for (int index = 0; index < _debug.Modules.Count; index++)
@@ -671,8 +675,8 @@ internal sealed partial class DebugSession
     /// </summary>
     private IEnumerable<(string? Name, string Label, string Reference, bool ReadOnly, string Reads, string Writes, bool Coprocessor, bool BigEndian)> MemoryBanks()
     {
-        bool big = Target.InstructionSet.Endianness == Endianness.Big;
-        string all = $"${Hex(0)}-${Hex(Target.InstructionSet.AddressMask)}";
+        bool big = Target.Processor.InstructionSet.Endianness == Endianness.Big;
+        string all = $"${Hex(0)}-${Hex(Target.Processor.InstructionSet.AddressMask)}";
         yield return (null, "Memory as the CPU maps it now", Reference(bank: null, 0), false, all, all, false, big);
         foreach (DebugMemoryBank bank in Target.Banks)
         {
@@ -698,7 +702,7 @@ internal sealed partial class DebugSession
             for (int address = start; address <= start + length; address++)
             {
                 bool mapped = address < start + length
-                    && (write ? bank.Areas.Contains(Target.WriteArea((ushort)address)) : bank.ReadBy(Target, (ushort)address));
+                    && (write ? bank.Areas.Contains(Target.Processor.WriteArea((ushort)address)) : bank.ReadBy(Target.Processor, (ushort)address));
 
                 if (mapped)
                 {
@@ -728,7 +732,7 @@ internal sealed partial class DebugSession
             ["writes"] = bank.ReadOnly ? null : bank.Writes,
             ["coprocessor"] = bank.Coprocessor,
             ["bigEndian"] = bank.BigEndian,
-            ["addressDigits"] = bank.Name is null ? Target.InstructionSet.Description.AddressDigits : 4
+            ["addressDigits"] = bank.Name is null ? Target.Processor.InstructionSet.Description.AddressDigits : 4
 }).ToJsonArray()
     };
 

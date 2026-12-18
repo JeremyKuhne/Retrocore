@@ -377,7 +377,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <summary>
     ///  Gets the 6502's cycle in the last step, when it ran one beside the Z80; null when it was held.
     /// </summary>
-    internal ProcessorCycle? HostCycle => _host.Stepped ? _host.LastCycle : null;
+    internal ProcessorCycle? HostCycle => _host.Stepped ? _host.Processor.LastCycle : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)
@@ -429,10 +429,10 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override bool HasBeam => _host.HasBeam;
 
     /// <inheritdoc/>
-    public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.SetBeamBreaks(positions);
+    public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.Processor.SetBeamBreaks(positions);
 
     /// <inheritdoc/>
-    public override int? CycleBreak() => _host.CycleBreak();
+    public override int? CycleBreak() => _host.Processor.CycleBreak();
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();

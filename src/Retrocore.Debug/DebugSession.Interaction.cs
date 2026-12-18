@@ -297,7 +297,8 @@ internal sealed partial class DebugSession
     private GuestInputPath? InputDemand()
     {
         IDebugTarget target = Target;
-        if (!ReferenceEquals(target.ActiveProcessor, target) || !target.IsInstructionBoundary || target.IsHeld)
+        IDebugProcessor cpu = target.Processor;
+        if (!ReferenceEquals(target.ActiveProcessor, cpu) || !cpu.IsInstructionBoundary || cpu.IsHeld)
         {
             return null;
         }
@@ -424,7 +425,7 @@ internal sealed partial class DebugSession
     {
         ulong cycles = Target.CycleCount;
         // Execute can yield during a device hold, before the instruction or interrupt response has finished.
-        bool deadline = cycles >= run.Deadline && (boundary || cpu is { IsIdle: true, InInstruction: false });
+        bool deadline = cycles >= run.Deadline && (boundary || cpu.Processor is { IsIdle: true, InInstruction: false });
         InputBatch? batch = run.Input;
         GuestInputPath? demand = null;
         DebugTextSurface? captured = null;
@@ -436,7 +437,7 @@ internal sealed partial class DebugSession
         else if (run.Condition == "instruction"
             && ReferenceEquals(cpu, Target)
             && boundary
-            && Target.ProgramCounter == run.Address)
+            && Target.Processor.ProgramCounter == run.Address)
         {
             reason = "matched";
         }
@@ -471,7 +472,7 @@ internal sealed partial class DebugSession
             CompleteInteraction(reason, captured, demand);
             if (run.Policy == "live") { return false; }
             Stopped("pause", description: $"Automation run: {reason}.");
-            _unchecked = Cpu.IsInstructionBoundary;
+            _unchecked = Cpu.Processor.IsInstructionBoundary;
             return true;
         }
 

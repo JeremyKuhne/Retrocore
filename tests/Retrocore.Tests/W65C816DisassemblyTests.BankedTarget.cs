@@ -57,6 +57,7 @@ public sealed partial class W65C816DisassemblyTests
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
             targetMethod?.Name switch
             {
+                "get_Processor" => this,
                 "get_InstructionSet" => W65C816Isa.Set,
                 "get_Registers" => _registers,
                 "get_Frame" => W65C816Frames.Of(State),

@@ -17,15 +17,16 @@ internal sealed record ProcessorAddressSpace(IDebugTarget View, string Name, str
     public int UnitBits => 8;
 
     /// <inheritdoc/>
-    public int AddressBits => View.InstructionSet.AddressBits;
+    public int AddressBits => View.Processor.InstructionSet.AddressBits;
 
     /// <inheritdoc/>
-    public uint? Read(uint address) => address <= View.InstructionSet.AddressMask ? View.Peek(address) : null;
+    public uint? Read(uint address) =>
+        address <= View.Processor.InstructionSet.AddressMask ? View.Processor.Peek(address) : null;
 
     /// <inheritdoc/>
     public bool Write(uint address, uint value)
     {
-        if (address > View.InstructionSet.AddressMask || value > byte.MaxValue || !View.CanPoke(address))
+        if (address > View.Processor.InstructionSet.AddressMask || value > byte.MaxValue || !View.CanPoke(address))
         {
             return false;
         }

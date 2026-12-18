@@ -45,7 +45,7 @@ internal static class Benchmark
         {
             for (int count = 0; count < 256; count++)
             {
-                target.StepCycle();
+                target.Processor.StepCycle();
             }
         }), clock);
 
@@ -111,8 +111,8 @@ internal static class Benchmark
                 while (stepped.CycleCount < end)
                 {
                     ulong previous = stepped.CycleCount;
-                    stepped.StepCycle();
-                    again.StepCycle();
+                    stepped.Processor.StepCycle();
+                    again.Processor.StepCycle();
                     if (stepped.CycleCount <= previous) { return "NO, stepping did not advance the clock"; }
                 }
 
@@ -122,16 +122,21 @@ internal static class Benchmark
                 }
             }
 
-            if (run.ProgramCounter != stepped.ProgramCounter)
+            if (run.Processor.ProgramCounter != stepped.Processor.ProgramCounter)
             {
-                return $"NO, PC ${run.ProgramCounter:X4} against ${stepped.ProgramCounter:X4}";
+                return $"NO, PC ${run.Processor.ProgramCounter:X4} against ${stepped.Processor.ProgramCounter:X4}";
             }
 
             for (int address = 0; address <= 0xFFFF; address++)
             {
-                byte expected = stepped.Peek((ushort)address);
-                byte got = run.Peek((ushort)address);
-                if (stepped.Peek((ushort)address) != expected || again.Peek((ushort)address) != expected) { continue; }
+                byte expected = stepped.Processor.Peek((ushort)address);
+                byte got = run.Processor.Peek((ushort)address);
+                if (stepped.Processor.Peek((ushort)address) != expected
+                    || again.Processor.Peek((ushort)address) != expected)
+                {
+                    continue;
+                }
+
                 if (got != expected) { return $"NO, ${address:X4} holds ${got:X2} against ${expected:X2}"; }
             }
 

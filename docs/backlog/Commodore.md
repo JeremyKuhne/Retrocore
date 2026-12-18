@@ -1283,11 +1283,12 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
     buffer and checks CAPS LOCK reaches `$D3`.
 - **D1d, the VDC** (built): `C128Vdc`'s frame timing from R0-R9 and R22/R25 (VBLANK and the version in the status
   register) and its display: text mode with attributes, the alternate set, underline, reverse, blink and the cursor, and
-  bitmap mode, drawn as RGBI by `Render`, without pixel double width, smooth scrolling, semigraphics, interlace or the
-  borders. The dot clock is taken as 16 MHz, which no document here states; with the kernal's NTSC registers it gives
-  about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is `C128Mmu.Key4080Down`: down at
-  power-on, both ROM years start on the 80-column screen to `READY.` (`BasicIsReadyOnTheEightyColumnScreen`).
-  `C128VdcDisplayTests` checks the renderer without dumps. Showing either screen in the desktop is phase D6's.
+  bitmap mode, drawn as RGBI by `Render`, without interlace or the borders (D1g added pixel double width, smooth
+  scrolling and semigraphics). The dot clock is taken as 16 MHz, which no document here states; with the kernal's NTSC
+  registers it gives about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is
+  `C128Mmu.Key4080Down`: down at power-on, both ROM years start on the 80-column screen to `READY.`
+  (`BasicIsReadyOnTheEightyColumnScreen`). `C128VdcDisplayTests` checks the renderer without dumps. Showing either
+  screen in the desktop is phase D6's.
 - **D1e, 2 MHz** (built): with CLKRATE's bit 0 set the 8502 runs two cycles in each 1 MHz cycle but the VIC-IIe's
   five refresh cycles a line, the VIC-IIe never takes the bus (`VicII.ReleasesBus`: BA stays high), and a first-half
   access to a chip the 1 MHz clock drives is stretched to the cycle's end (the guide's chapter 16, "2 MHz
@@ -1302,6 +1303,14 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   auto-starters that RTS") (`AnAutoStartFunctionRomRunsAtPowerOn`, `BasicCallsAFunctionRomThroughPhoenix`). The ROMs
   show the physical address table at `$0AC1-$0AC4` as internal high, internal low, external high, external low, unlike
   *Mapping*'s `$0AC1` entry. A 64 cartridge's EXROM and GAME lines are D2's.
+- **D1g, the VDC's scrolling and pixel modes** (built): `C128Vdc.Render` draws R24(4-0)'s vertical and R25(3-0)'s
+  horizontal smooth scrolling, pixel double width (R25 bit 4), semigraphics (R25 bit 5) and R22(3-0)'s shown pixels. The
+  guide gives horizontal scrolling twice: chapter 10's text counts R25(3-0) up from 0, and the register reference counts
+  it down from R22(7-4), with a table of R22(3-0) values. The guide's table of R25 values per chip ($40 for the
+  8563-R7A, $47 for the R8 and R9) suggests the first is the R7A's (version 0) and the second the later chips', so the
+  renderer follows the status register's version; that is inferred, and here the other chip's value moves every line 7
+  pixels, more than the edge trouble the guide's note on the two chips describes. `C128VdcDisplayTests` checks scrolling
+  on both versions, shown pixels, semigraphics and double width without dumps.
 
 What D1 needs as a whole:
 
@@ -1318,6 +1327,22 @@ What D1 needs as a whole:
 
 - `GO 64`, and the Commodore key held at reset, through the MMU into the 64's map and the 251913-01 ROMs.
 - **Done when** C64 mode runs what C2 ran.
+
+Built in steps:
+
+- **D2a, the map and the ways in** (built): while the MCR's bit 6 is set, `C128Bus` decodes the 8502's map with the
+  64's PLA rules (`C64Pla`) from the port's LORAM, HIRAM and CHAREN and the expansion port's GAME and EXROM, with
+  251913-01 as BASIC (`$A000`) and the kernal (`$E000`) and the character ROM's 64 set (the guide's chapter 16, "C64
+  mode"). The MMU leaves `$D500` and `$FF00` (chapter 13, figure 13-7); the VDC and the VIC-IIe's `$D02F` and `$D030`
+  stay (*Mapping*'s appendix E). The VIC-IIe sees the character ROM only in its banks at `$0000` and `$8000`, and the
+  colour RAM has one bank (chapter 8). RAM is bank 0's with no common RAM (chapter 13, the RCR) and no page
+  relocation; that the CR's bank bit is ignored too is inferred, for the oracle to check. A 64 cartridge
+  (`C128Bus.InsertCartridge`, the 64's `C64Cartridge`) drives GAME and EXROM into the MCR, maps at ROML and ROMH in
+  C64 mode, and answers at I/O 1 and 2 in both modes. `C128C64ModeTests`: `GO 64`, the Commodore key at reset (both
+  ROM years) and an 8K cartridge each reach the 64's BASIC or the cartridge; 251913-01 is byte for byte the 64's
+  901226-01 and 901227-03, so the tests that start in C64 mode run on the SDK's build without the dumps.
+- **Left for D2**: the Datasette on the port and CIA 1, the freeze button, and the 1541 and fast loaders, which wait
+  on D3's serial drives, before C64 mode can run all of what C2 ran.
 
 #### D3. The 1571 and the fast serial bus
 

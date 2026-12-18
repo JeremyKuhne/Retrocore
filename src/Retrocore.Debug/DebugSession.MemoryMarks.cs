@@ -140,7 +140,7 @@ internal sealed partial class DebugSession
     private void NameUnused(DebugMemoryBank? bank, int address, string name)
     {
         if (name.Length == 0) { return; }
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory memory = bank is null ? Target.Processor : new BankMemory(bank);
         foreach ((int other, string taken, bool _) in SourceNames(bank, memory, SourceNameKinds.All, _ => false))
         {
             if (other != address && string.Equals(taken, name, StringComparison.Ordinal))
@@ -191,7 +191,7 @@ internal sealed partial class DebugSession
     // The bytes of the instruction at an address of a space, or 1 where none decodes.
     private int InstructionSize(DebugMemoryBank? bank, int address)
     {
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
         int longest = LongestOf(set);
         int available = 0;

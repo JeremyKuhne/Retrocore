@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 ///   cycle counts and contracts; a target holds what depends on the CPU or the machine.
 ///  </para>
 /// </remarks>
-internal interface IDebugTarget : IDebugProcessor
+internal interface IDebugTarget
 {
     /// <summary>
     ///  Gets the processors that run code on the machine, each shown as its own thread: the machine's own CPU first,
@@ -49,8 +49,9 @@ internal interface IDebugTarget : IDebugProcessor
     IDeviceService Devices { get; }
 
     /// <summary>
-    ///  Gets how a launched program goes into this processor's memory and how the debugger maps it: where it loads,
-    ///  the SDK's ROM sources and the code the machine loads itself, and how its source and memory read.
+    ///  Gets how a launched program goes into the memory of this target's <see cref="Processor"/> and how the
+    ///  debugger maps it: where it loads, the SDK's ROM sources and the code the machine loads itself, and how its
+    ///  source and memory read.
     /// </summary>
     IProgramService Program { get; }
 
@@ -63,6 +64,18 @@ internal interface IDebugTarget : IDebugProcessor
     ///  Gets the machine's sound outputs, the main one first.
     /// </summary>
     IReadOnlyList<IAudioOutput> Audio { get; }
+
+    /// <summary>
+    ///  Gets the machine's model, as its state's <c>model</c> gives it: a name, such as <c>Apple II Plus</c>, or a
+    ///  launch id, such as the PET's <c>pet2001-basic2</c>; null when the state names none.
+    /// </summary>
+    string? MachineModel { get; }
+
+    /// <summary>
+    ///  Gets the processor this target debugs, the same one for the target's lifetime: the machine's CPU, or, for
+    ///  another processor's view, such as the SoftCard's Z80, that processor.
+    /// </summary>
+    IDebugProcessor Processor { get; }
 
     /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another

@@ -5,8 +5,10 @@
 #   .\tools\Install-Extension.ps1                   # build, package and install in your VS Code
 #   .\tools\Install-Extension.ps1 -PackageOnly      # just write artifacts\vsix\retrocore-<version>.vsix
 #   .\tools\Install-Extension.ps1 -UserDataDir <dir> -ExtensionsDir <dir>   # install in another profile
+#   .\tools\Install-Extension.ps1 -VersionSuffix local.<n>   # a host of the tool's version 0.1.0-local.<n>
 param(
     [switch] $PackageOnly,
+    [string] $VersionSuffix,
     [string] $UserDataDir,
     [string] $ExtensionsDir
 )
@@ -25,13 +27,16 @@ try {
     npm --prefix .\extension run compile
     if ($LASTEXITCODE -ne 0) { throw 'The extension did not compile.' }
 
-    # The host the installed extension runs, framework-dependent: it needs the .NET 11 runtime.
+    # The host the installed extension runs, framework-dependent: it needs the .NET 11 runtime. With -VersionSuffix it
+    # is the version Publish-LocalFeed.ps1 packed, so a repository pinning that tool and the extension agree.
+    $publish = @('-c', 'Release', '-o', $server, '-warnaserror')
+    if ($VersionSuffix) { $publish += "-p:VersionSuffix=$VersionSuffix" }
     if (Test-Path -LiteralPath $server) { Remove-Item -LiteralPath $server -Recurse -Force }
-    dotnet publish .\src\Retrocore.Debug\Retrocore.Debug.csproj -c Release -o $server -warnaserror
+    dotnet publish .\src\Retrocore.Debug\Retrocore.Debug.csproj @publish
     if ($LASTEXITCODE -ne 0) {
         # A stale MSBuild server can fail to load projects that exist; one retry after shutting it down.
         dotnet build-server shutdown | Out-Null
-        dotnet publish .\src\Retrocore.Debug\Retrocore.Debug.csproj -c Release -o $server -warnaserror
+        dotnet publish .\src\Retrocore.Debug\Retrocore.Debug.csproj @publish
         if ($LASTEXITCODE -ne 0) { throw 'The debug host did not publish.' }
     }
 

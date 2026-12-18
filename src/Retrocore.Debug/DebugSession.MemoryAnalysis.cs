@@ -485,13 +485,16 @@ internal sealed partial class DebugSession
     private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels, uint? modeAddress)
     {
         IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? SecondProcessor : null;
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         uint mask = set.AddressMask;
         if (IsBankedProgram(set, bank))
         {
             if (modeAddress is uint address) { yield return (int)address; }
         }
-        else if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
+        else if (runner?.Processor is { } processor && processor.Registers.Value(processor.Frame, ProgramCounter) is { } pc)
+        {
+            yield return (int)(pc & mask);
+        }
 
         foreach (int label in codeLabels) { yield return label; }
     }

@@ -23,6 +23,12 @@ internal interface IAudioOutput
     string Name { get; }
 
     /// <summary>
+    ///  Gets the machine's sound mode, set at launch or by its sound request, such as <c>speaker</c> or <c>off</c>;
+    ///  null for a machine without sound.
+    /// </summary>
+    string? Mode { get; }
+
+    /// <summary>
     ///  Takes the audio the output made since the last call, for the panel to play while running.
     /// </summary>
     /// <returns>

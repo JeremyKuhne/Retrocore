@@ -126,21 +126,21 @@ internal sealed partial class DebugSession
 
             // A BASIC loaded from disk is looked for each tenth of a second of the machine's time, as the check reads
             // memory.
-            if (rom is null && Target.IsInstructionBoundary && Target.MachineTicks >= look)
+            if (rom is null && Target.Processor.IsInstructionBoundary && Target.MachineTicks >= look)
             {
                 rom = Interpreter.Rom;
                 look += (ulong)(Target.MachineHertz / 10);
             }
 
-            if (rom is not null && Target.IsInstructionBoundary && Target.ProgramCounter == rom.Prompt && Interpreter.PagedIn)
+            if (rom is not null && Target.Processor.IsInstructionBoundary && Target.Processor.ProgramCounter == rom.Prompt && Interpreter.PagedIn)
             {
                 // The prompt's own code sets up the line BASIC waits on; a little more and BASIC is waiting.
                 ulong settle = Target.MachineTicks + (ulong)(Target.MachineHertz / 10);
-                while (Target.MachineTicks < settle) { Target.StepCycle(); }
+                while (Target.MachineTicks < settle) { Target.Processor.StepCycle(); }
                 return;
             }
 
-            Target.StepCycle();
+            Target.Processor.StepCycle();
         }
 
         throw new InvalidOperationException(

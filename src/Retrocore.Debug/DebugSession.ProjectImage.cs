@@ -299,7 +299,7 @@ internal sealed partial class DebugSession
             char[] characters = new char[Columns];
             for (int column = 0; column < Columns; column++)
             {
-                int value = Target.Peek((ushort)(Video + (row * Columns) + column)) & 0x3F;
+                int value = Target.Processor.Peek((ushort)(Video + (row * Columns) + column)) & 0x3F;
                 characters[column] = (char)(value < 0x20 ? value + 0x40 : value);
             }
 
@@ -324,7 +324,7 @@ internal sealed partial class DebugSession
             bool starts = true;
             for (int column = 0; column < text.Length && starts; column++)
             {
-                int value = Target.Peek((ushort)(Video + (row * Columns) + column)) & 0x3F;
+                int value = Target.Processor.Peek((ushort)(Video + (row * Columns) + column)) & 0x3F;
                 starts = (char)(value < 0x20 ? value + 0x40 : value) == text[column];
             }
 
@@ -448,7 +448,7 @@ internal sealed partial class DebugSession
         char[] screen = new char[Size];
         for (int index = 0; index < Size; index++)
         {
-            int value = Target.Peek((ushort)(Video + index)) & 0x7F;
+            int value = Target.Processor.Peek((ushort)(Video + index)) & 0x7F;
             screen[index] = (char)(value < 0x20 ? value + 0x40 : value);
         }
 
@@ -476,7 +476,7 @@ internal sealed partial class DebugSession
         long nextPoll = used;
         for (long tested = used - Interval; ;)
         {
-            if (used - tested >= Interval && Target.IsInstructionBoundary)
+            if (used - tested >= Interval && Target.Processor.IsInstructionBoundary)
             {
                 tested = used;
                 if (done()) { return skipped; }
@@ -521,7 +521,9 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            if (skip is not null && Target.ProgramCounter == skip.Boundary && Target.IsInstructionBoundary)
+            if (skip is not null
+                && Target.Processor.ProgramCounter == skip.Boundary
+                && Target.Processor.IsInstructionBoundary)
             {
                 _transport?.ThrowIfLaunchCancelled();
                 // A transient refusal, such as an interrupt due on this instruction, changes nothing; the ROM's next
@@ -545,7 +547,12 @@ internal sealed partial class DebugSession
         long nextPoll = 0;
         for (long cycle = 0; ;)
         {
-            if (Target.IsInstructionBoundary && Target.ProgramCounter == build.Entry && Loaded(start, bytes)) { break; }
+            IDebugProcessor processor = Target.Processor;
+            if (processor.IsInstructionBoundary && processor.ProgramCounter == build.Entry && Loaded(start, bytes))
+            {
+                break;
+            }
+
             if (cycle >= limit)
             {
                 ProjectTarget target = build.Target;
@@ -562,7 +569,7 @@ internal sealed partial class DebugSession
             cycle += StepMachineTime();
         }
 
-        Target.CallStack.Reset();
+        Target.Processor.CallStack.Reset();
     }
 
     private void RecordImageLoad(bool tape, MediaSpeed mode, string device, bool skipped, ulong before, long began)
@@ -583,11 +590,11 @@ internal sealed partial class DebugSession
         {
             for (int at = address; at < address + bytes.Length; at += 0x100)
             {
-                Enum area = Target.ReadArea((ushort)at);
+                Enum area = Target.Processor.ReadArea((ushort)at);
                 if (!areas.Contains(area)) { areas.Add(area); }
             }
 
-            Enum last = Target.ReadArea((ushort)(address + bytes.Length - 1));
+            Enum last = Target.Processor.ReadArea((ushort)(address + bytes.Length - 1));
             if (!areas.Contains(last)) { areas.Add(last); }
         }
 
@@ -599,7 +606,7 @@ internal sealed partial class DebugSession
     {
         for (int index = 0; index < bytes.Length; index++)
         {
-            if (Target.Peek((ushort)(start + index)) != bytes[index]) { return false; }
+            if (Target.Processor.Peek((ushort)(start + index)) != bytes[index]) { return false; }
         }
 
         return true;

@@ -95,6 +95,15 @@ Reload VS Code afterwards; pass `-PackageOnly` to build `artifacts\vsix\retrocor
 the extension directly from source in an isolated development profile, see
 [Installing and self-hosting](extension/README.md#installing-and-self-hosting).
 
+The `retrocore` .NET tool, which builds and creates [SDK projects](sdk/1/README.md), is on no public feed yet. To use
+it outside this repository, publish it to a private folder feed on this machine, which becomes a NuGet source of your
+user, so `dotnet tool restore` finds it in a repository that pins a version the feed holds:
+
+```powershell
+.\tools\Publish-LocalFeed.ps1                     # pack 0.1.0-local.<n> into <cache>/feed (or RETROCORE_FEED)
+.\tools\Publish-LocalFeed.ps1 -Update <repo>      # and pin it there; -Extension installs the extension to match
+```
+
 ### Retrocore Desktop
 
 [`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window

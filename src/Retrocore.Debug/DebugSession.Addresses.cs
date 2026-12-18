@@ -15,7 +15,8 @@ internal sealed partial class DebugSession
     /// </summary>
     /// <param name="bank">The bank, or null for memory as the CPU maps it.</param>
     /// <returns>The mask of its addresses.</returns>
-    private uint AddressMask(DebugMemoryBank? bank) => bank is null ? Target.InstructionSet.AddressMask : 0xFFFF;
+    private uint AddressMask(DebugMemoryBank? bank) =>
+        bank is null ? Target.Processor.InstructionSet.AddressMask : 0xFFFF;
 
     /// <summary>
     ///  Checks that a value is an address in a bank, or in the machine CPU's memory.
@@ -43,7 +44,7 @@ internal sealed partial class DebugSession
     /// <returns>The hex digits, without a prefix.</returns>
     private string Hex(long address)
     {
-        int digits = _target?.InstructionSet.Description.AddressDigits ?? 4;
+        int digits = _target?.Processor.InstructionSet.Description.AddressDigits ?? 4;
         return address.ToString("X" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
     }
 }

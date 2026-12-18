@@ -245,7 +245,8 @@ internal sealed partial class DebugSession
     // the window) and the hints file's marks.
     private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args, long origin, bool bankedProgram = false)
     {
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        IDebugProcessor cpu = Target.Processor;
+        InstructionSet set = bank?.InstructionSet ?? cpu.InstructionSet;
         HashSet<int> forced = [];
         if (args["starts"] is JsonArray starts)
         {
@@ -256,11 +257,11 @@ internal sealed partial class DebugSession
         }
 
         long end = origin + ViewSize;
-        uint? modeAddress = bankedProgram && !IsRunning && Target.IsInstructionBoundary ? Target.ProgramCounter : null;
+        uint? modeAddress = bankedProgram && !IsRunning && cpu.IsInstructionBoundary ? cpu.ProgramCounter : null;
         if (modeAddress < origin || modeAddress >= end) { modeAddress = null; }
-        IsaDecodeState decodeMode = modeAddress is not null ? ReadDecodeState(Target) : default;
+        IsaDecodeState decodeMode = modeAddress is not null ? ReadDecodeState(cpu) : default;
         int pcMask = bankedProgram ? (1 << set.PcWrapBits) - 1 : -1;
-        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory modules = bank is null ? cpu : new BankMemory(bank);
         ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
 
         // Code marked in the hints file starts instructions, as Decode from here's starts do, unless the bytes have
@@ -409,8 +410,8 @@ internal sealed partial class DebugSession
     private int? DirectPage(InstructionSet set)
     {
         if (!set.Description.Registers.Any(register => register.Name == DirectPageRegister)) { return null; }
-        bool own = ReferenceEquals(set.Description, Target.InstructionSet.Description);
-        long? page = own ? Target.Registers.Value(Target.Frame, DirectPageRegister) : null;
+        bool own = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
+        long? page = own ? Target.Processor.Registers.Value(Target.Processor.Frame, DirectPageRegister) : null;
         return page is { } value ? (int)(value & 0xFF) : -1;
     }
 
@@ -421,7 +422,7 @@ internal sealed partial class DebugSession
     private JsonArray? BreakpointsAt(DebugMemoryBank? bank, IDebugMemory memory, InstructionSet set, int address)
     {
         if (!_breakpoints.TryGetValue((uint)address, out List<BreakpointSite>? sites)) { return null; }
-        bool machineCode = ReferenceEquals(set.Description, Target.InstructionSet.Description);
+        bool machineCode = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
         bool Stops(BreakpointSite site) => site switch
         {
             { Bank: { } banked } => bank is not null && string.Equals(banked.Name, bank.Name, StringComparison.Ordinal),

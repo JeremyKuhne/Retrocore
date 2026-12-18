@@ -232,10 +232,10 @@ internal sealed partial class DebugSession
 
         try
         {
-            IDebugTarget target = FrameTarget(frameId);
-            ExpressionEvaluator evaluator = new(target, _debug, read.Groups[1].Value, FrameRegisters(frameId));
+            IDebugProcessor processor = FrameTarget(frameId).Processor;
+            ExpressionEvaluator evaluator = new(Target, processor, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
-            uint mask = bank is null ? (cpu ? target.Machine : target).Processor.InstructionSet.AddressMask : 0xFFFF;
+            uint mask = bank is null ? (cpu ? Target.Processor : processor).InstructionSet.AddressMask : 0xFFFF;
             if (!cpu) { bank ??= ThreadBank(FrameIndex(frameId).Thread); }
             if (address < 0 || address > mask) { return false; }
             int length = ReadLength(read);

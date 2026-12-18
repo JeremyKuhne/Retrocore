@@ -111,7 +111,7 @@ internal sealed partial class DebugSession
             return long.Parse(hex.Groups["digits"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
 
-        return new ExpressionEvaluator(Target, _debug, address, bank: bank).Evaluate();
+        return new ExpressionEvaluator(Target, Target.Processor, _debug, address, bank: bank).Evaluate();
     }
 
     /// <summary>

@@ -68,8 +68,8 @@
         part to compile, 4 one to skip. At 3 or more the source is skipped:
         COMPOPTI reads on with NextToken, which still reports a bad character
         (error 400), and WriteListingLine marks the lines S. A $IFC met at 4
-        or more is skipped whole; one met at 3, in a part skipped, is tested
-        as in a part compiled. *)
+        or more is skipped whole; one met at 3, in a part skipped, is tested,
+        and its part or its $ELSEC part compiled by the result. *)
     CondStates: NestedConds;
     (** The compile-time variables, which $SETC sets and $IFC's expressions
         read, a tree by name for TREESEARCH; COMPINIT enters APPLE = 3, FALSE

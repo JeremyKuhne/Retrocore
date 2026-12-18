@@ -385,7 +385,7 @@ public sealed class PascalCompilerSourceTests
             PascalIncludeFolders.For(main));
     }
 
-    // A version's source's folders in the repository, apple2-1.3 or apple3-1.1, say.
+    // A version's source's folders in the repository, apple2-1.3 or apple3-1.0.
     private static (string Compiler, string System) Folders(string version, string machine = "apple2")
     {
         string? root = AppContext.BaseDirectory;

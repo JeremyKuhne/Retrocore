@@ -14,8 +14,8 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   The service manual's address decode map: RAM at <c>$0000-$07FF</c>, VIA 1 at <c>$1800-$1BFF</c>, VIA 2 at
 ///   <c>$1C00-$1FFF</c>, the WD1770 (CS1) at <c>$2000-$3FFF</c> and the CIA (CS2) at <c>$4000-$7FFF</c>. The manual
-///   gives ROME as <c>$C000-$FFFF</c>, the 1541B's 16K; the 1571's 32K ROM is at <c>$8000-$FFFF</c> (<em>1571
-///   Internals</em>, 5.2.1). A11 is not decoded, so the 2K of RAM answers again at <c>$0800</c> and the VIAs at
+///   gives ROME as <c>$C000-$FFFF</c>, which disagrees with its own 32K ROM; <em>1571 Internals</em> (5.2.1) puts
+///   the ROM at <c>$8000-$FFFF</c>. A11 is not decoded, so the 2K of RAM answers again at <c>$0800</c> and the VIAs at
 ///   <c>$1000</c> and <c>$1400</c> (inferred from the decoded lines); within its range each chip repeats its
 ///   registers.
 ///  </para>

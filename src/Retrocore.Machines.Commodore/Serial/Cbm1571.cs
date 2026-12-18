@@ -101,8 +101,8 @@ public sealed class Cbm1571 : ISerialDrive
         GateArray = new(Drive);
 
         // The WD1770's stepper lines are not wired: the DOS steps the head through VIA 2 (1571 Internals, 5.2.3). Its
-        // track 0, write protect and index inputs are, but the controller's model takes all its drive lines or none,
-        // so it has none until it has a disk to read (D3d).
+        // track 0 and write protect inputs are; the controller's model reads write protect from the disk either way,
+        // but wires track 0 (with READY and the index) only with its stepper, so it goes without until D3d.
         Controller = new(clockHertz: 1_000_000, wd179x: true, sensorsWired: false);
         Bus = new(this);
         Processor = new(Bus, ProcessorVariant.Mos6502);

@@ -84,7 +84,9 @@ public class Cbm1571Tests
 
     /// <summary>
     ///  In C128 mode the 128's kernal, finding no fast serial reply while the fast bus is unwired, does the same over
-    ///  the slow serial bus.
+    ///  the slow serial bus. The drive stays in the 1541 mode for now: <em>1571 Internals</em> (5.2.5) has the 128
+    ///  send <c>U0&gt;M1</c> at reset, which the kernal here does not reach for a drive that never answered its fast
+    ///  byte (inferred), so D3b, which wires the fast bus, changes this.
     /// </summary>
     [TestMethod]
     public void C128ModeFormatsSavesAndLoads()

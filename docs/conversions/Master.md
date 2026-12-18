@@ -25,7 +25,7 @@ for the owner to review, is a later step.
   drive's.
 - The DMA lines come from Retrocore's own `AdamMasterPins` (ports 1 and 4 the address, port 3 the data, port 2's
   line 0 _DMA and line 2 _BWR, port 3's output strobe the access, a read latched by the input strobe), which phase 4
-  derived from MAME's `adam.cpp` (BSD-3-Clause, copyright holder Curt Coder, credited in `AdamMasterPins` and
+  derived from MAME's `adam.cpp` (BSD-3-Clause, copyright holder Curt Coder, credited in `AdamMachine` and
   THIRD-PARTY-NOTICES); the source's header names that. The firmware's own use of each line fits that wiring. No
   firmware listing or emulator source was read for this source itself.
 
@@ -67,7 +67,8 @@ The IDs are MST.
   taking back the bytes' echoes (only `COMMAND_13`'s and the checksum's are), and a timeout there leaves the byte on
   the stack, so `NET_SEND`'s return goes astray; a length of 0 sends or receives 65,536 bytes; `READ_CHARACTERS`
   takes the device's message whatever its length, so it can run past the buffer; an error status counts down the
-  DCB's retries and leaves the DCB to run again (`SET_DCB_STATUS`), `LENGTH_MISMATCH` included; a block device's
+  DCB's retries and leaves the DCB to run again (`SET_DCB_STATUS`), `LENGTH_MISMATCH` included, though
+  `BAD_COMMAND` is set at once; a block device's
   read or write needs `DCB_BUF_LEN_LO` to be exactly `DCB_MAXL_LO`; `PCB_WAIT` repeated without `DONE` isn't answered
-  again; and `IDLE_REQUEST` leaves `NET_RESULT` as it was.
+  again; and `IDLE_REQUEST` leaves `NET_RESULT` as the transaction's restart left it.
 - MST-7. As for the keyboard (KB-5), the Adam runs the master's dump; this source is for reading and for the tests.

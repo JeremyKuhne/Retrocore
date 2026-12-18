@@ -1,18 +1,19 @@
 ;; COLECO ADAM ADAMNET MASTER FIRMWARE ($F800-$FFFF)
 ;;
 ;; The program of the master 6801 on the Adam's memory and I/O board (master rev a 174b.u6), an MC6801 in single-chip
-;; mode with its 2K ROM and 128 bytes of RAM (ADAMTRM 2.1.2). It is ADAMnet's master: the Z80 leaves it work in its
-;; own RAM, in the PCB (processor control block) and the DCBs (device control blocks) after it (ADAMTRM 3.8), and the
-;; master reads and writes that RAM by DMA through the MIOC (DMA_READ, DMA_WRITE). MAIN_LOOP looks at the PCB's
-;; command (RUN_PCB_COMMAND), then at each DCB's (RUN_DCB), and runs each command it finds as one or two network
-;; transactions (NET_TRANSACTION), then sets the DCB's status. It uses no interrupts.
+;; mode with its 2K ROM and 128 bytes of RAM (ADAMTRM 2.1.2). It is ADAMnet's master: the Z80 leaves work for it in
+;; its own RAM, in the PCB (processor control block) and the DCBs (device communication blocks, ADAMTRM 3.8; 3.9 says
+;; device control blocks) after it, and the master reads and writes that RAM by DMA through the MIOC (DMA_READ,
+;; DMA_WRITE). MAIN_LOOP looks at the PCB's command (RUN_PCB_COMMAND), then at each DCB's (RUN_DCB), and runs each: a
+;; DCB's command as network transactions (NET_TRANSACTION), after which it sets the DCB's status. It uses no
+;; interrupts.
 ;;
 ;; Port 1 gives the Z80's address lines BA8-BA15 and port 4 BA0-BA7, port 3 the data; port 2's line 0 is _DMA, which
 ;; asks the MIOC for the Z80's bus, and line 2 _BWR, low to write the Z80's RAM. Port 3's output strobe moves a byte
 ;; while _DMA is low, and a read's byte comes back latched by the input strobe. ADAMTRM says that the MIOC sets up
 ;; and runs the master's DMA, asking the Z80 for its bus (BUSRQ), but not how the master's ports drive it, so these
 ;; lines are from Retrocore's own AdamMasterPins, which follows MAME's adam.cpp (BSD-3-Clause, copyright holder Curt
-;; Coder; credited in AdamMasterPins and THIRD-PARTY-NOTICES); the firmware's use of each fits them.
+;; Coder; credited in AdamMachine and THIRD-PARTY-NOTICES); the firmware's use of each fits them.
 ;;
 ;; The PCB's and DCBs' fields and commands have the names of ADAMTRM's section 3.8 and its EOS listing's equates; the
 ;; network's messages are ADAMTRM's section 3.3. Coleco documented none of the firmware's own names, so they are the
@@ -121,13 +122,14 @@ DCB_BUF_LEN_LO = 3
 DCB_SEC_NUM_0 = 5
 ;; The device's drive or unit, sent after the block's number.
 DCB_DEV_NUM = 9
-;; How many more times a failed command is tried; $FFFF tries it until it works.
+;; The tries a failed command has: each error counts it down, and the error is set when it reaches 0 (so 0 and 1 both
+;; set the first error); $FFFF tries until it works.
 DCB_RETRY_LO = 14
 ;; The device's ADAMnet address.
 DCB_ADD_CODE = 16
 ;; The device's longest message, the first of the status's four bytes, which GET_STATUS puts here.
 DCB_MAXL_LO = 17
-;; The device's type, the status's third byte: BLOCK_MODE for a block device.
+;; The device's type, the status's third byte: with BLOCK_MODE (bit 0) set, a block device.
 DCB_DEV_TYPE = 19
 ;; The status's fourth byte.
 DCB_NODE_TYPE = 20
@@ -152,7 +154,8 @@ DONE = $80
 ; A DCB's other statuses, the firmware's own.
 ;; A block device's DCB_BUF_LEN_LO isn't its DCB_MAXL_LO.
 LENGTH_MISMATCH = $E0
-;; A character device's DCB_BUF_LEN_LO is more than its DCB_MAXL_LO.
+;; A character device's DCB_BUF_LEN_LO is more than its DCB_MAXL_LO: DCB_MAXL_LO minus DCB_BUF_LEN_LO is negative as
+;; a signed word, so lengths $8000 or more apart compare wrongly.
 BUFFER_TOO_LONG = $E1
 ;; The command isn't one the firmware knows.
 BAD_COMMAND = $E2
@@ -190,7 +193,7 @@ SEND_TYPE = 11
 NACK_TYPE = 12
 ;; The status's transmit code for a device that sends blocks (ADAMTRM 3.3i).
 BLOCK_MODE = 1
-;; The status's bytes after its first.
+;; The status message's bytes after its first, the four GET_STATUS puts in the DCB.
 STATUS_LENGTH = 4
 ;; A block request's bytes: DCB_SEC_NUM_0's four and DCB_DEV_NUM.
 BLOCK_NUMBER_LENGTH = 5
@@ -198,7 +201,7 @@ BLOCK_NUMBER_LENGTH = 5
 ADDRESS_FLAG = $80
 
 ; NET_REQUEST's values: the entries of NET_REQUESTS.
-;; Nothing: NET_RESULT is left as it was.
+;; Nothing: NET_RESULT is left as NET_TRANSACTION's restart left it.
 IDLE_REQUEST = 0
 ;; Reset the device (NET_RESET).
 RESET_REQUEST = 1
@@ -262,7 +265,7 @@ TRANSMITTER_BUSY = $9D
 LINE_ERROR = $9E
 
 ; Waits, as passes of a loop.
-;; WAIT_PCB_COMMAND's and NEXT_DCB's pause before each read: 6 cycles a pass.
+;; WAIT_PCB_COMMAND's pause before each read and NEXT_DCB's before each DCB: 6 cycles a pass.
 DCB_PAUSE = $0053
 ;; SYNC's pause before each read of the PCB: 6 cycles a pass.
 SYNC_PAUSE = $067C
@@ -274,7 +277,7 @@ NET_PAUSE_PASSES = $0021
 READ_TRIES = $0021
 ;; How long SEND_BYTE and NET_SEND_DATA wait for the transmitter: 14 cycles a pass.
 SEND_TRIES = $0660
-;; How long DROP_ECHO waits, for each of its two steps: 14 cycles a pass.
+;; How long DROP_ECHO waits, for each of its two steps: 14 cycles a pass for the first, 12 for the second.
 ECHO_TRIES = $0294
 
 ; The RAM (from $80).
@@ -575,9 +578,10 @@ HOLD_NEXT:
     BSR RUN_PCB_COMMAND
     RTS
 
-;; Runs a DCB's command, unless it is done (DONE) or 0 (idle): DCB_RESET resets the device (RESET_DEVICE), DCB_STATUS
-;; gets its status (GET_STATUS); any other command goes by DCB_DEV_TYPE: to RUN_BLOCK_COMMAND for a block device
-;; (BLOCK_MODE), else to RUN_CHARACTER_COMMAND.
+;; Runs a DCB's command, unless it is done (DONE) or its low nibble (COMMAND_BITS) is 0 (idle): DCB_RESET resets the
+;; device (RESET_DEVICE), DCB_STATUS gets its status (GET_STATUS); any other command goes by DCB_DEV_TYPE: to
+;; RUN_BLOCK_COMMAND for a block device (BLOCK_MODE), else to RUN_CHARACTER_COMMAND. Only the low nibble counts: $13
+;; runs as DCB_WR.
 ;; In: X = the DCB
 RUN_DCB:
     PSHX
@@ -857,9 +861,9 @@ WRITE_BLOCK_DONE:
     PULX
     RTS
 
-;; Reads from a character device: unless DCB_BUF_LEN_LO is more than DCB_MAXL_LO (BUFFER_TOO_LONG), receives the
-;; device's message into the buffer (RECEIVE_REQUEST) and, when that worked, puts its length in DCB_BUF_LEN_LO. The
-;; message's length isn't checked against the buffer's. Then sets the DCB's status (FINISH_DCB).
+;; Reads from a character device: unless DCB_BUF_LEN_LO is more than DCB_MAXL_LO (BUFFER_TOO_LONG, a signed compare),
+;; receives the device's message into the buffer (RECEIVE_REQUEST) and, when that worked, puts its length in
+;; DCB_BUF_LEN_LO. The message's length isn't checked against the buffer's. Then sets the DCB's status (FINISH_DCB).
 ;; In: X = the DCB
 READ_CHARACTERS:
     PSHX
@@ -918,8 +922,8 @@ READ_CHARACTERS_DONE:
     PULX
     RTS
 
-;; Writes to a character device: unless DCB_BUF_LEN_LO is more than DCB_MAXL_LO (BUFFER_TOO_LONG), sends it
-;; DCB_BUF_LEN_LO bytes of the buffer (SEND_REQUEST), then sets the DCB's status (FINISH_DCB).
+;; Writes to a character device: unless DCB_BUF_LEN_LO is more than DCB_MAXL_LO (BUFFER_TOO_LONG, a signed compare),
+;; sends it DCB_BUF_LEN_LO bytes of the buffer (SEND_REQUEST), then sets the DCB's status (FINISH_DCB).
 ;; In: X = the DCB
 WRITE_CHARACTERS:
     PSHX
@@ -1021,7 +1025,7 @@ IGNORE_INTERRUPT:
 ;; more. By the last read of the status, NET_RESULT is TRANSMITTER_BUSY if the transmitter isn't empty, LINE_BUSY if
 ;; a byte has come in, LINE_ERROR after an overrun or framing error. Else it runs the request from NET_REQUESTS, or
 ;; sets BAD_REQUEST.
-;; Out: NET_RESULT
+;; Out: NET_RESULT, NET_ADDRESS = NET_DEVICE's address
 NET_TRANSACTION:
     LDAA TRCS
     LDAA RX

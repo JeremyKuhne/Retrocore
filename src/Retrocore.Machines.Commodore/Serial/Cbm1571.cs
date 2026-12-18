@@ -251,6 +251,12 @@ public sealed class Cbm1571 : ISerialDrive
         Controller.Tick();
     }
 
+    /// <summary>
+    ///  Gets or sets what runs after each of the processor's cycles, two a microsecond in the 1571 mode, as a trace
+    ///  needs.
+    /// </summary>
+    internal Action? ProcessorCycled { get; set; }
+
     // Runs the processor, the VIAs and the CIA one cycle, and the gate array the ticks of the 16 MHz clock it takes.
     private void StepProcessor(int ticks)
     {
@@ -266,6 +272,7 @@ public sealed class Cbm1571 : ISerialDrive
         }
 
         Processor.StepCycle();
+        ProcessorCycled?.Invoke();
         if (_releaseOverflow)
         {
             _releaseOverflow = false;

@@ -1389,7 +1389,7 @@ Built in steps:
 
 References: the plans repository's `RetroCore/assets/docs/c1571` (the 1571 service manual 314002-04 with the 310420
 board's schematic, Abacus's *1571 Internals*, the 1571 User's Guide and the WD177X-00 data sheet), with the 128
-guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps:
+guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps (D3d in two parts):
 
 - **D3a, the board in the 1541 mode** (built): `Cbm1571` and `Cbm1571Roms` (310654-03 or -05) on the map the 64H157
   decodes (`Cbm1571Bus`): RAM, VIA 1 and 2, the WD1770 (the shared `WesternDigitalFloppyDiskController`, with no disk
@@ -1417,7 +1417,16 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   Windows build; VICE's code not read). Single-sided images list a written second side as a loss. The 1571 takes D64,
   D71, G64 and G71 and saves G71 first. `Cbm1571Tests`: the 1571 mode formats both sides of a blank disk (BAM byte 3
   `$80`, track 53's map), saves it as a D71 and loads it in another 128.
-- **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
+- **D3d, MFM and the traces**, in two parts:
+  - **D3d-1, the traces** (built): `C128DiskOracleTests.PowerOnMatchesMame` traces the 1571's 6502 against MAME's
+    `c1571` on its `c128` from power-on for three seconds, through the DOS's tests, the 128's start-up and its fast
+    byte into the 1571 mode, compared as `Vic20DiskOracleTests` compares the 1541's; it matches. `Cbm1571` calls
+    `ProcessorCycled` after each of its processor's cycles, two a microsecond in the 1571 mode, for the trace. A
+    directory read is not compared: on MAME the DOS's first jobs after the motor starts end with `$03` (no sync) and
+    are retried, where ours succeed at once after the same instructions, MAME's mechanism not yet giving flux; no
+    document here gives the 1571 motor's start time.
+  - **D3d-2, MFM**: the WD1770 on the mechanism and MFM disks for CP/M's foreign formats. The 128's own CP/M disks
+    (MAME's `c128_flop` `cpm` set) are GCR D64 and D71 images, which D3c reads.
 
 #### D4. CP/M mode
 

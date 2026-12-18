@@ -6,6 +6,7 @@ using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -126,7 +127,9 @@ public sealed class AdamBasicThreadTests
         Type(machine, "10 GOSUB 100\r20 END\r100 GOSUB 200:RETURN\r200 A=1:RETURN\r");
         Press(machine, "RUN\r");
         Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (200, _));
-        IReadOnlyList<(int Line, int TextPointer)> gosubs = target.BasicGosubs ?? throw new AssertFailedException("frames");
+        IReadOnlyList<(int Line, int TextPointer)> gosubs =
+            target.BasicGosubs ?? throw new AssertFailedException("frames");
+
         gosubs.Select(gosub => gosub.Line).Should().Equal(100, 10);
         Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (20, _));
         target.BasicGosubs.Should().BeEmpty();
@@ -161,6 +164,66 @@ public sealed class AdamBasicThreadTests
         Window(machine).Should().Contain("42");
     }
 
+    /// <summary>
+    ///  A SmartBASIC file launched on the Adam, with SmartBASIC's pack in the first drive, stops at a breakpoint on
+    ///  its line, with the BASIC thread's frame there, and at an error with SmartBASIC's message and line.
+    /// </summary>
+    [TestMethod]
+    [Timeout(300000)]
+    public void LaunchedFileStopsAtItsBreakpointsAndErrors()
+    {
+        string pack = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
+        string program = Path.Join(
+            Path.GetTempPath(),
+            $"retrocore-adam-{Environment.ProcessId}-{Guid.NewGuid():N}.smartbasic.bas");
+
+        File.WriteAllText(program, "10 A=1\n20 B=A+1:C=2\n30 D=B/0\n");
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "adam",
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Inputs,
+                ["dataPack1"] = pack,
+                ["basic"] = program,
+                ["stopOnEntry"] = false,
+                ["speed"] = "max",
+                ["sound"] = "off"
+            });
+
+            JsonArray lines = [new JsonObject { ["line"] = 2 }];
+            client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = program },
+                ["breakpoints"] = lines
+            });
+
+            JsonArray filters = ["basicErrors"];
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = filters });
+            client.Request("configurationDone", []);
+
+            JsonObject stop = client.Event("stopped", TimeSpan.FromMinutes(4));
+            stop.String("reason").Should().Be("breakpoint", stop.ToJsonString());
+            JsonNode? frames = client.Request("stackTrace", new() { ["threadId"] = 2 })["stackFrames"];
+            ((int?)frames?[0]?["line"]).Should().Be(2);
+
+            client.Request("continue", new() { ["threadId"] = 2 });
+            stop = client.Event("stopped");
+            stop.String("reason").Should().Be("exception");
+            stop.String("description").Should().Be("?Divide by Zero Error in 30 (code 133).");
+            client.Request("retro/basic/program", []).String("text")
+                .Should().Be("10 a = 1\n20 b = a+1: c = 2\n30 d = b/0\n");
+        }
+        finally
+        {
+            File.Delete(program);
+            File.Delete(pack);
+        }
+    }
+
     private static (AdamMachine Machine, AdamDebugTarget Target) Boot()
     {
         AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true);
@@ -176,18 +239,25 @@ public sealed class AdamBasicThreadTests
         }
 
         AdamMachine machine = new(roms);
-        (machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.")).Drives[0].Insert(new AdamDataPack(image));
+        AdamDataPackController drive = machine.Bus.DataPack ?? throw new InvalidOperationException("No drive.");
+        drive.Drives[0].Insert(new AdamDataPack(image));
         AdamDebugTarget target = new(machine);
         target.AddSdkModules(new DebugInfo(), Inputs);
         target.HasBasicSource.Should().BeTrue("the SDK's SmartBASIC source is beside the tests");
         target.Basic.Should().BeNull("SmartBASIC is not in memory before EOS loads it");
-        Until(machine, () => target.BasicRom is { } loaded && machine.Processor.Registers.PC == loaded.Prompt, seconds: 200);
+        Until(
+            machine,
+            () => target.BasicRom is { } loaded && machine.Processor.Registers.PC == loaded.Prompt,
+            seconds: 200);
+
         Run(machine, 1);
         return (machine, target);
     }
 
     private static DelegateBasicMemory Memory(AdamMachine machine) =>
-        new(address => machine.Bus.Peek((ushort)address), (address, value) => machine.Bus.Write((ushort)address, value));
+        new(
+            address => machine.Bus.Peek((ushort)address),
+            (address, value) => machine.Bus.Write((ushort)address, value));
 
     // Types lines and lets SmartBASIC take each.
     private static void Type(AdamMachine machine, string text)

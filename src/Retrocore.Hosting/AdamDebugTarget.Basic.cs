@@ -251,7 +251,7 @@ internal sealed partial class AdamDebugTarget
     /// </remarks>
     public override bool InRom(uint address) =>
         SmartBasicActive
-            && (address is >= ColecoSdkModules.SmartBasicOrigin and < ColecoSdkModules.SmartBasicOrigin + ColecoSdkModules.SmartBasicSize
+            && (address - (uint)ColecoSdkModules.SmartBasicOrigin < ColecoSdkModules.SmartBasicSize
                 || address >= ColecoSdkModules.EosOrigin);
 
     // Whether SmartBASIC is in RAM: EXECUTE_STATEMENT's bytes are its own.

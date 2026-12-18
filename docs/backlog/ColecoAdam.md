@@ -422,5 +422,14 @@ Steps, one PR each:
    program into memory, the dialect's memory image and clearing the variables wait for step 3, which needs
    SmartBASIC's run-time state.
 3. **Debugging at BASIC's level**: the BASIC thread (breakpoints on lines, from the source's interpreter loop),
-   variables, the extension's language for `.smart.bas` files, and a `basic` launch that loads SmartBASIC from its
-   tape and then the program.
+   variables, the extension's language for `.smartbasic.bas` files, and a `basic` launch that loads SmartBASIC from
+   its tape and then the program. In three PRs:
+   - 3a, the BASIC thread and the launch. In progress (2026-12-18): `SmartBasicDialect.Write` lays a program into
+     memory as typing it would (the line index sorted below HIMEM, each line's tokens above it, new names added to
+     the symbol table, then CLEAR's and RESTORE's work), checked byte for byte against typed lines on the Adam.
+     `AdamDebugTarget.Basic.cs` finds the statements at EXECUTE_STATEMENT (DE at the statement's length byte, the
+     line from the index entry before HL'), errors at REPORT_TRAPPABLE_ERROR (codes below $14 are the ones ONERR
+     can take), GOSUBs from the frames IX chains, and the prompt from COMMAND_LOOP. The Adam's Z80 counts as held
+     while the master 6801 has its bus. The variables view says SmartBASIC's variables can't be read yet.
+   - 3b, the variables from the symbol table, arrays and FOR loops.
+   - 3c, the extension's `retrocore-smartbasic` language.

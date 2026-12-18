@@ -55,6 +55,42 @@ public sealed class CallFramesTests
     }
 
     /// <summary>
+    ///  Only writing a released return byte makes a later call's reuse of that slot displace the older frame.
+    /// </summary>
+    /// <param name="writesReleasedByte">Whether the data push writes the low return byte.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void PhysicalPushRestoresOnlyTheReturnBytesItWrites(bool writesReleasedByte)
+    {
+        CallFrames frames = new(pageStack: false, pointsAtLastByte: false, intact: _ => true) { AccessiblePage = 1 };
+        ulong far = frames.Next;
+        frames.Push(caller: default, 0x128004, stack: 0, slot: 0x01FF, interrupt: false, returnBytes: 3,
+            stackedReturn: 0x128003, returnsLinearly: true);
+
+        frames.Watch(far);
+        frames.MovedBy(0x01FE, 0x01FF, movement: 1, stack: 0, wrapsPage: true, pushesFrame: false);
+        if (writesReleasedByte)
+        {
+            frames.MovedBy(0x01FF, 0x01FE, movement: -1, stack: 0, wrapsPage: true, pushesFrame: false);
+        }
+        else
+        {
+            frames.MovedBy(0x01FF, 0x0100, movement: 1, stack: 0, wrapsPage: true, pushesFrame: false);
+            // A linear push writes $0100 and $00FF, then normalizes S to the same $01FE.
+            frames.MovedBy(0x0100, 0x01FE, movement: -2, stack: 0, wrapsPage: false, pushesFrame: false);
+        }
+
+        frames.Ending(far).Should().BeNull();
+        frames.Loaded(0x01FE, 0x01FF, stack: 0, accessiblePage: 1);
+        frames.MovedBy(0x01FF, 0x01FD, movement: -2, stack: 0, wrapsPage: true, pushesFrame: true);
+        frames.Push(caller: default, 0x9003, stack: 0, slot: 0x01FE, interrupt: false);
+
+        frames.Ending(far).Should().Be(writesReleasedByte ? FrameEnding.Lost : (FrameEnding?)null);
+        frames.All.Should().HaveCount(writesReleasedByte ? 1 : 2);
+    }
+
+    /// <summary>
     ///  Near and far slots displace one another only if their saved bytes overlap.
     /// </summary>
     /// <param name="farFirst">Whether the existing frame uses the larger return slot.</param>

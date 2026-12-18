@@ -232,8 +232,8 @@ public sealed class W65C816ToolingTests
         var export = await Run("--disassemble", "flow.bin", "flow.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
         export.Code.Should().Be(0, export.Error);
         export.Output.Should().Contain("It assembles to the same bytes.");
-        File.ReadAllText(Path.Join(_folder, "flow.asm")).Should().Contain(".byte $A9, $34, $12")
-            .And.Contain(".byte $A2, $56").And.Contain("    STP");
+        File.ReadAllText(Path.Join(_folder, "flow.asm")).Should().Contain(".a16\n    LDA #$1234\n")
+            .And.Contain(".i8\n    LDX #$56\n").And.Contain("    STP");
     }
 
     /// <summary>

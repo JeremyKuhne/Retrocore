@@ -6,7 +6,8 @@ documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of
 oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
 assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
-display (3b) shows ROM0's picture, and the keyboard, mouse and keyset (3c) answer; the disk is next. The proposed
+display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
+drive (3d) boot the Executive from a Bitsavers pack. The proposed
 decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -97,7 +98,8 @@ the plans repository. None may be committed.
 
 Software is on disk packs, not in ROM. Bitsavers has a collection of Diablo images (`bits/Xerox/Alto/disk_images`):
 the Alto OS and Executive, BCPL, Bravo and BravoX, Laurel, Smalltalk-72 and Smalltalk-76, the games and the
-diagnostics. The image format, sector after sector, is phase 0's to pin from the images and the disk chapter.
+diagnostics. The image format, sector after sector, is pinned in phase 3d (`DiabloPack`): 267 little-endian words a
+sector, the sector's index first, then the header, label and data in memory order.
 
 ## The sources and their licenses
 
@@ -200,7 +202,8 @@ the dispatches, which sit on the processor's boards and change its R addressing,
 `AltoMicroinstruction` and `IAltoEngineHost` (memory, wakeups and each task's device); and a new machine project,
 `Retrocore.Machines.Alto`, with `AltoMachine`, `AltoMemory` (banks, XM bank registers, error checking and the I/O
 page), `AltoDisplay` (with the cursor and the memory refresh task's wakeup, built in phase 3b), `AltoKeyboard`,
-`AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive`, `AltoEthernet`, and later `TridentController`,
+`AltoMouse` (with the keyset), `AltoDiskController`, `DiabloDrive` (with `DiabloPack` and `DiabloTrack`, built in
+phase 3d), `AltoEthernet`, and later `TridentController`,
 `AltoOrbit` and `AltoAudio`.
 
 What it reuses:
@@ -258,7 +261,9 @@ In Jeremy's private `plans` repository under `RetroCore/assets`, as the Coleco a
 - **`alto-roms`:** **fetched 2026-12-16**: Bitsavers' `Alto_II_XM_Firmware.zip`, `Alto_II_firmware.zip` and
   `Alto_I_Firmware.zip`, extracted, with the dumpers' checksum files; a `mame` ROM path for MAME's `alto2`.
 - **`alto-media`:** the Bitsavers packs (the OS and Executive, the diagnostics, BCPL, Bravo and Laurel, Smalltalk-72
-  and -76, the games, BravoX), each also as a CHD for MAME.
+  and -76, the games, BravoX), each also as a CHD for MAME. **Fetched 2026-12-18** (plans PR 17): the CHM folder's
+  XM Executive (`xmsmall`), diagnostics, games, BCPL and BravoX packs and `allgames.dsk`, with the Diablo Series 30
+  maintenance manual and product description in `docs/alto`; the CHDs and the other packs wait for their phases.
 - ContrAlto 2 and MAME run unmodified, as programs, where a question below needs a running Alto. Running them is
   allowed at any time; the scripted ContrAlto 2 runner waits for phase 1 only because writing it means reading its
   engine's code, which comes after the engine's own design.
@@ -606,3 +611,24 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   bits read 1 with nothing connected, and the memory configuration switch stays normal. `AltoInputTests` checks A32
   against the dump, its codes for every step pair, KBDAD through memory and an emulator program, UTILIN, and ROM0 moving
   MOUSEX and MOUSEY.
+- **Phase 3d, the disk controller and the Diablo drive** (2026-12-18): `AltoDiskController` is the disk control board
+  (drawing 216389H) under ROM0's KSEC and KWD, from section 6.1's tables and sheets 10-18; `DiabloDrive` the Model 31's
+  File Ready, Ready to Seek, Read or Write and seeks (the Diablo maintenance manual's interface lines, figure 7's seek
+  time); `DiabloPack` the `.dsk` image; and `DiabloTrack` a sector's 5,550 bit cells (the board's 3,330 kHz crystal
+  halved, 40 ms a turn, 12 sectors). Time is exact: a 170 ns cycle and a 600.6 ns bit cell in units of 1/33,300 µs. Each
+  sector mark wakes KSEC; the bit counter is held clear for the sector's first 86 µs (a one-shot, sheet 16) and, with
+  WFFO 0, at 15 until a 1 bit; each word wakes KWD until it blocks, and a word or sector not serviced in time sets the
+  late latch. Records are read and written bit by bit, so a pack's sectors are laid out where ROM0's own write puts them
+  (header 1 bit at cell 670, label 878, data 1182), which `AltoDiskTests` pins by writing a sector with ROM0. Found on
+  the way: RESET wakes KSEC (sheet 16), so its reset code runs before the boot's command block is set; WDINIT ORs 37B
+  into NEXT at every one of the board's F2s in KWD, not only INIT (sheet 15), which ROM0 needs because KWD's reset
+  address starts a record; and KSTAT<- sets the checksum flip-flop when BUS[13] is 0, so ROM0's `KSTAT<- 0` after a
+  mismatch is S[13] and its `KSTAT<- 4` at the end is not, which settles the bit 13 puzzle of phases 2c-2e and 2c-2f.
+  Those last two readings were checked against MAME's BSD-3 `a2disk.cpp` (THIRD-PARTY-NOTICES entry 24). Choices the
+  documents leave open: both drives share one rotation, the strobe lasts 133 cycles (the Diablo's 22.5 µs Address
+  Acknowledge), an empty drive wakes KSEC 2 ms after each CLRSTAT (ERRWAKE), and a write's first word, the disk address
+  KSEC left in KDATA, lands in the preamble ahead of the header's zeros, as on the board. The section 3.3 boot reads
+  sector 0 of the Bitsavers XM pack word for word, and the Executive's banner and prompt are on the screen after 10
+  seconds of machine time; `AltoDiskTests` checks the boot sector and that the display then has over 1,000 black
+  points (with `RETROCORE_ALTO_MEDIA`), the image round trip, the format, a write and read back across a seek and head,
+  a header check, a checksum error, a failed seek and an empty drive.

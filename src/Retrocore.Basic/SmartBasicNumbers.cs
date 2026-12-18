@@ -241,6 +241,9 @@ internal static class SmartBasicNumbers
                 {
                     foreach (long candidate in (ReadOnlySpan<long>)[digitsValue - step, digitsValue + step])
                     {
+                        // A candidate whose zeros a long can't hold isn't tried.
+                        if (Math.Abs(candidate) > long.MaxValue / power) { continue; }
+
                         string near = Scaled(candidate * power, exponent - zeros);
                         if (ReadsAs(near, value)) { return near; }
                     }

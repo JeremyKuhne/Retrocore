@@ -323,7 +323,8 @@ internal sealed class SmartBasicDialect : BasicDialect
     /// <remarks>
     ///  <para>
     ///   The line as LIST spells it, but in text that reads back to the same bytes: see
-    ///   <see cref="SmartBasicListing.Source"/>.
+    ///   <see cref="SmartBasicListing.Source"/>. Bytes that aren't a line SmartBASIC could store, or that name a
+    ///   variable missing from <see cref="Symbols"/>, come back as escaped bytes instead.
     ///  </para>
     /// </remarks>
     public override string Detokenize(ReadOnlySpan<byte> line)

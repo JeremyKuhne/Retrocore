@@ -118,7 +118,8 @@ internal sealed class SmartBasicSyntax
     private const int WordKind = 0;
     private const int NumberKind = 1;
 
-    // The most variables new to the program a line may name: a 43rd is Statement Too Complex.
+    // The most uses a line may make of variables the program doesn't have yet, each use counted, of one name or
+    // many (NOTE_REFERENCE): a 43rd is Statement Too Complex.
     private const int MaximumReferences = 42;
 
     // One more than the most symbols: SYMBOL_COUNT's top six bits must stay clear, so $3FF is the most.

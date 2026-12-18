@@ -87,6 +87,14 @@ public sealed class SmartBasicMachineTests
         "438 A$=\"X\"+1*2",
         "439 X=3E38",
         "440 X=1.7014118E38",
+
+        // 42 references to names not yet known are the most a line can make (L), and a 43rd is too many (M).
+        "441 L=L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L+L",
+        "442 M=M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M",
+        "443 PRINT ()",
+        "444 X=A(())",
+        "445 HTAB ()",
+        "446 ON () GOTO 1",
     ];
 
     /// <summary>
@@ -130,6 +138,7 @@ public sealed class SmartBasicMachineTests
                 // A run-time error, such as an overflow reading a number: its message alone.
                 string[] rows = Window(machine.Bus.Video);
                 int typed = Array.FindLastIndex(rows, row => row.StartsWith("]" + line, StringComparison.Ordinal));
+                typed.Should().BeGreaterThanOrEqualTo(0, $"'{line}' is echoed:\n{string.Join('\n', rows)}");
                 rows[(typed + 1)..^1].Select(row => row.TrimEnd())
                     .Should().Contain(refusal, $"'{line}' stops with SmartBASIC's error:\n{string.Join('\n', rows)}");
             }

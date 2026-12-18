@@ -247,6 +247,9 @@ public sealed class SmartBasicDialectTests
     [DataRow("436 A=()", "Numeric Equation Expected", 8)]
     [DataRow("437 PRINT 1+\"X\"+2", "Type Mismatch", 15)]
     [DataRow("438 A$=\"X\"+1*2", "Type Mismatch", 12)]
+    [DataRow("442 M=M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M+M", "Statement Too Complex", 88)]
+    [DataRow("445 HTAB ()", "Numeric Equation Expected", 11)]
+    [DataRow("446 ON () GOTO 1", "Numeric Equation Expected", 10)]
     public void RefusedLinesAreRefused(string line, string message, int column)
     {
         SmartBasicDialect dialect = SmartBasicDialect.Fresh();
@@ -267,6 +270,9 @@ public sealed class SmartBasicDialectTests
         dialect.Tokenize("A$=()").Should().NotBeEmpty();
         Assert.ThrowsExactly<BasicSyntaxException>(() => dialect.Tokenize("X=3E38")).Message.Should().Be("?Overflow Error");
         dialect.Tokenize("X=1.7014118E38").Should().NotBeEmpty();
+        dialect.Tokenize("PRINT ()").Should().NotBeEmpty();
+        dialect.Tokenize("X=A(())").Should().NotBeEmpty();
+        dialect.Tokenize("L=" + string.Join("+", Enumerable.Repeat("L", 41))).Should().NotBeEmpty();
     }
 
     /// <summary>
@@ -278,9 +284,8 @@ public sealed class SmartBasicDialectTests
         CrunchOutput output = SmartBasicDialect.Fresh().Crunch(BasicText.Parse("X=1 : E=2"));
         byte[] bytes = output.ToArray();
         int colon = Array.IndexOf(bytes, (byte)':');
-        colon.Should().BeGreaterThan(0);
+        Convert.ToHexString(bytes).Should().Be("58CD313A45CD32", "X, =, 1, the colon, E, =, 2");
         output.Positions[colon].Should().Be(4);
-        Encoding.ASCII.GetString(bytes[(colon + 1)..]).Should().Contain("E");
     }
 
     /// <summary>

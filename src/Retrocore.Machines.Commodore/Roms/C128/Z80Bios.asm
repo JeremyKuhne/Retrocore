@@ -1,6 +1,6 @@
 ;; COMMODORE 128 Z80 BIOS ROM ($0000-$0FFF)
 ;;
-;; The Z80's 4K, the upper half of the 128's kernal chip (318020-03 and -05 are the same here, from $D000). The
+;; The Z80's 4K, $D000-$DFFF of the 128's kernal chip, 318020 (the same in -03 and -05). The
 ;; Z80 starts the 128: at power-up and reset it runs this ROM, which gives the 8502 the bus to start the kernal,
 ;; or to start C64 mode when a cartridge is in or the Commodore key is held down. When the kernal finds a CP/M
 ;; boot sector it gives the bus back, and RST 8 loads CPM+.SYS from the disk, with the 8502 reading the sectors
@@ -40,14 +40,15 @@ LOAD_COUNT = $3C00
 LD_BLK_PTR = $3C02
 ;; The next record COPY_RECORD takes from BLOCK_BUFFER.
 BLK_UNLD_PTR = $3C04
-;; The records in a block: 32 for 1K blocks, 64 for 2K.
+;; The 32-byte directory entries in a block: 32 for 1K blocks, 64 for 2K (an eighth of it is the block's sectors).
 BLOCK_SIZE = $3C06
 ;; The end of a block in BLOCK_BUFFER.
 BLOCK_END = $3C07
 ;; The block numbers of CPM+.SYS's two extents, 16 each.
 BLOCK_PTRS = $3C09
-;; CPM+.SYS's header, its first 12 bytes: for each part, the page above its top and its length in pages
-;; (common code, banked code), the entry, then the 8502's code and the data tables, and the keyboard table.
+;; CPM+.SYS's header, its first 12 bytes: the common and banked code's top page + 1 and length in pages (+0 to +3),
+;; the entry (+4), the 8502's code's top page + 1 and length (+6, +7), the data tables' first page and length (+8,
+;; +9), and the keyboard table's address (+10).
 INFO_BUFFER = $3C29
 ;; The extent number of the directory entry MATCH_NAME found.
 EXT_NUM = $3C35
@@ -94,15 +95,15 @@ CHAR_COLOR_80 = $2417
 VIC_CMD = $FD01
 VIC_TRK = $FD03
 VIC_SECT = $FD04
-;; The sectors a read takes.
+;; The sectors a read still has to take (the Z80's count; BIOS02 reads BURST_COUNT).
 VIC_COUNT = $FD05
-;; The 8502's result: 0, or an error ($0D a drive error, $0F no drive, $FF the command channel failed).
+;; The 8502's result: 0, or an error ($0D a drive error, $0F no drive, $FF the data channel failed).
 VIC_DATA = $FD06
 ;; Nonzero when the drive is a fast one (a 1571), which BIOS02 reads in bursts.
 FAST = $FD08
-;; Points at the keyboard's tables, from CPM+.SYS's data tables.
+;; Points at the keyboard's tables, from CPM+.SYS's header.
 KEY_TBL = $FD09
-;; Points at the function keys' table, from CPM+.SYS's data tables.
+;; Points at the function keys' table: the start of CPM+.SYS's data tables.
 FUN_TBL = $FD0B
 ;; Points at the logical colour table.
 COLOR_TBL_PTR = $FD0D
@@ -123,7 +124,8 @@ AT_BUFFER = $FE00
 ; The interprocessor code in common memory (C128PRG, Appendix K).
 ;; 8502 code: gives the Z80 the bus.
 ENABLE_Z80 = $FFD0
-;; 8502 code: where the 8502 resumes when the Z80 gives it the bus back, a JMP to BIOS02.
+;; 8502 code: where the 8502 resumes when the Z80 gives it the bus back, a JMP to BIOS02 as copied; START points
+;; it at START_8502, and LOAD_FILE at CP/M's 8502 code.
 RETURN_Z80 = $FFDC
 ;; Z80 code: gives the 8502 the bus.
 ENABLE_6502 = $FFE0
@@ -178,7 +180,7 @@ CALL_FUNCTION:
     LD L,A
     JP [HL]
     .byte 0
-;; The ROM's date, 12 May 1985 (written month first).
+;; The ROM's date, as it is written.
 ROM_DATE:
     .byte "05/12/85"
 ;; Interrupt mode 1's entry: jumps through INT_VECTOR, which CP/M's BIOS fills in.
@@ -272,7 +274,7 @@ SEARCH_ENTRY:
     RET
 ;; Compares a directory entry's user number, name and type with CPM_FILE_NAME, ignoring the attribute bits,
 ;; and on a match keeps the entry's extent number in EXT_NUM.
-;; In: DE = the entry
+;; In: HL = the entry; DE = CPM_FILE_NAME
 ;; Out: zero = set on a match
 MATCH_NAME:
     LD B,$0C
@@ -451,8 +453,8 @@ LOAD_MMU_AGAIN:
     OR L
     JP Z,NO_FILE
 ;; Loads CPM+.SYS from the blocks in BLOCK_PTRS: its first record's header (INFO_BUFFER) and message, then the
-;; data tables, the common and banked code and the 8502's code, each loaded from the top down, and jumps to
-;; its entry with the 8502's return jump pointed at its code.
+;; data tables (from their first page up), the common and banked code and the 8502's code (each from the top down),
+;; and jumps to its entry with the 8502's return jump pointed at its code.
 LOAD_FILE:
     LD HL,BLOCK_PTRS
     LD [LD_BLK_PTR],HL
@@ -739,7 +741,7 @@ SKEW_FOUND:
     LD [VIC_SECT],A
     INC A
     RET
-;; Has the 8502 read sectors (BIOS02's command 1), showing the track and sector, and retries 3 times.
+;; Has the 8502 read sectors (BIOS02's command 1), showing the track and sector, with up to 3 tries.
 READ_SECTORS:
     LD A,$03
     LD [RETRY],A
@@ -778,7 +780,8 @@ TOO_BIG:
     .byte $93, 5, "32K MAX CPM+.SYS SIZE", 0
 RESTART:
     RST $08
-;; A failed read: starts again with no disk ($FF), retries, and after 3 tries reports a read error.
+;; A failed read: starts again when the data channel failed ($FF), retries, and after 3 tries reports a read
+;; error.
 READ_FAILED:
     INC A
     JR Z,RESTART
@@ -824,8 +827,8 @@ PRT_MSG_BOTH:
     EX [SP],HL
     RET
 ;; Prints the message at DE on both screens, each byte decoded by XOR with the decoded byte before it ($FF
-;; before the first), as the message at CREDITS is. Setting PRT_FLG to $FF turns the decoding on; the message's
-;; zero end turns it off.
+;; before the first), as the message at CREDITS is. Storing $FFFF at OLD_OFFSET sets PRT_FLG, the byte after it, to $FF,
+;; which turns the decoding on; the message's zero end turns it off.
 UPDATE_IT:
     LD HL,$FFFF
     LD [OLD_OFFSET],HL
@@ -1115,8 +1118,8 @@ ATTR:
     OR C
     LD [CURRENT_ATR],A
     RET
-;; Sets the 80-column colour: B = a colour code, $00-$0F the characters', $10-$1F the background's, or
-;; $30 and up one of the logical colour table's (LOOK_UP_COLOR).
+;; Sets the 80-column colour: B = a colour code, $20-$2F the characters', $30-$3F the background's, or $50-$6F
+;; one of the logical colour table's (LOOK_UP_COLOR); other codes do nothing.
 COLOR:
     LD A,B
     SUB $20
@@ -1311,7 +1314,8 @@ FILL_SPACES:
     LD A,[CURRENT_ATR]
     LD E,A
     LD D,$20
-;; Fills B pages and C bytes of the VDC's RAM from HL with D, and below $2000 their attributes with E.
+;; Fills B pages and C bytes of the VDC's RAM from HL with D, and their attributes, $0800 on, with E where those
+;; are below $2000 (CHECK_ATTRIBUTES).
 FILL:
     LD A,B
     AND A
@@ -1389,7 +1393,8 @@ FINISH_FILL:
 BLK_MOVE:
     POP HL
     EX [SP],HL
-;; Copies B pages and C bytes of the VDC's RAM from HL to DE, and below $2000 their attributes.
+;; Copies B pages and C bytes of the VDC's RAM from HL to DE, and their attributes, $0800 on, where those are
+;; below $2000 (CHECK_ATTRIBUTES).
 MOVE:
     LD A,B
     AND A
@@ -1444,7 +1449,8 @@ COPY_VDC:
     POP AF
     OUT [C],A
     RET
-;; Returns from the caller's caller when HL is at $2000 or above, where the VDC holds no attributes.
+;; Makes its caller return, dropping the caller's saved AF, when HL, an attribute address, is at $2000 or above,
+;; past the attributes.
 CHECK_ATTRIBUTES:
     LD A,H
     CP $20
@@ -1866,8 +1872,8 @@ SET_ATTR_40:
     AND $80
     LD [REV_40],A
     RET
-;; The 40-column color: $00-$0F the characters', $10-$1F the background's ($D021), $20-$2F the border's
-;; ($D020), $30 and up through the logical colour table.
+;; The 40-column color: B = a colour code, $20-$2F the characters', $30-$3F the background's ($D021), $40-$4F
+;; the border's ($D020), or $50-$7F one of the logical colour table's; other codes do nothing.
 COLOR_40:
     LD A,B
     SUB $20
@@ -2047,48 +2053,48 @@ ASCII_TO_PET:
     RET C
     SUB $40
     CP $20
-    JR Z,PET_BACKSLASH
-    JR C,PET_LOWER
+    JR Z,PET_GRAVE
+    JR C,PET_PUNCTUATION
     SUB $20
     CP $1B
     RET C
     CP $1B
-    JR Z,PET_CARET
+    JR Z,PET_LEFT_BRACE
     CP $1C
-    JR Z,PET_UNDERSCORE
+    JR Z,PET_BAR
     CP $1D
-    JR Z,PET_GRAVE
+    JR Z,PET_RIGHT_BRACE
     CP $1E
     RET NZ
     LD A,$40
     RET
-PET_BACKSLASH:
+PET_GRAVE:
     LD A,$7E
     RET
-PET_CARET:
+PET_LEFT_BRACE:
     LD A,$73
     RET
-PET_UNDERSCORE:
+PET_BAR:
     LD A,$5D
     RET
-PET_GRAVE:
+PET_RIGHT_BRACE:
     LD A,$6B
     RET
-PET_LOWER:
+PET_PUNCTUATION:
     CP $1C
-    JR Z,PET_DEL
+    JR Z,PET_BACKSLASH
     CP $1F
     RET NZ
     LD A,$64
     RET
-PET_DEL:
+PET_BACKSLASH:
     LD A,$7F
     RET
 PET_AT:
     XOR A
     RET
 ;; The 40-column cursor's offset in the virtual screen.
-;; Out: DE = row * 80 + column; C = 79 - column; A = 80 - column
+;; Out: HL = row * 80 + column; DE = row * 80, the row's start; BC = 79 - column; A = 80 - column
 CUR_ADR_40:
     LD HL,[CHAR_COL_40]
     JR CUR_ADR
@@ -2099,7 +2105,7 @@ CUR_ADR:
     LD A,$4F
     SUB L
     LD C,A
-;; Out: DE = H * 80 + L
+;; Out: HL = H * 80 + L; DE = H * 80; B = 0
 ROW_COLUMN:
     LD B,L
     LD L,H
@@ -2121,7 +2127,7 @@ ROW_COLUMN:
     INC A
     RET
 ;; Looks up colour code B, $30 to $30 + C - 1, in the logical colour table COLOR_TBL_PTR points at.
-;; Out: carry = set when out of range; HL = its entry; B = the code's bits 4-5
+;; Out: carry = set when out of range; HL = the table + ((B - $30) AND $0F); B = (B - $30) AND $30, the kind
 LOOK_COLOR:
     LD A,B
 LOOK_UP_COLOR:
@@ -2215,8 +2221,8 @@ RETURN_TO_Z80:
     STA MMU_CR
     JMP ENABLE_Z80
 ;; VIC_CMD 0 sets up: the system map, the VIC-IIe's interrupts off, every RAM vector at IGNORE_INTERRUPT, and the
-;; drive's channels opened (OPEN_DRIVE). 1 reads VIC_COUNT sectors from VIC_TRK and VIC_SECT to AT_DMA: in bursts
-;; from a fast drive, otherwise one with a block read command.
+;; drive's channels opened (OPEN_DRIVE). 1 reads from VIC_TRK and VIC_SECT to AT_DMA: BURST_COUNT sectors in a
+;; burst from a fast drive, otherwise one sector with a block read command.
 DO_COMMAND:
     CLD
     LDA VIC_CMD
@@ -2267,7 +2273,7 @@ READ_BYTE:
 CHANNEL_FAILED:
     LDA #$FF
     .byte $2C                       ; BIT abs: skips the LDA
-;; Returns a drive error ($0D) to the Z80.
+;; Returns a drive error ($0D) to the Z80; CHANNEL_FAILED returns $FF, the data channel failed.
 DRIVE_ERROR:
     LDA #$0D
     STA VIC_DATA
@@ -2443,7 +2449,7 @@ CHKOUT_COMMAND:
     JSR CKOUT
     BCS REOPEN_COMMAND
     RTS
-;; The block read command, "U1:8 0 " and the track and sector in two digits each, then a return, stored backwards:
+;; The block read command, "U1:8 0 tt ss" with the track and sector in two digits each, then a return, stored backwards:
 ;; SEND_COMMAND_BYTE sends it from its end. Its U is also LOG_IN_COMMAND's first byte.
 BLOCK_READ_COMMAND:
     .byte $0D
@@ -2455,8 +2461,8 @@ TRACK_ONES:
     .byte "t"
 TRACK_TENS:
     .byte "t 0 8:1"
-;; The command channel's name: the 1571's burst command to log in the disk, "U0" and $4C (inquire status, bit 6
-;; set to log in), then 0.
+;; The command channel's name, "U0", $4C and 0: the 1571's burst INQUIRE STATUS with C, bit 6, set to log in the
+;; disk (the 1571 User's Guide, chapter 10).
 LOG_IN_COMMAND:
 BLOCK_READ_COMMAND_END = LOG_IN_COMMAND + 1
     .byte "U0", $4C, 0
@@ -2533,9 +2539,10 @@ CREDITS:
     .byte $17, $13, $45, $68, $29, $18, $17, $07, $0C, $68, $4B, $34, $13, $0F, $05, $4B
     .byte $70, $31, $0D, $0D, $08, $08, $6C, $0D
 
-;; The MMU's registers, $D500 to $D50A, as START loads them: the configuration register and preconfigurations A
-;; to D, the mode configuration register (the Z80 running, 128 mode), the RAM configuration register (16K common
-;; at the top), and the zero page and stack page pointers (pages 0 and 1, bank 0).
+;; The MMU's registers, $D500 to $D50A, as START and LOAD_CPM load them: the configuration register and
+;; preconfigurations A to D, the mode configuration register (the Z80 running, 128 mode), the RAM configuration
+;; register (16K common at the top), and the zero page and stack page pointers (pages 0 and 1, bank 0), the last
+;; three bytes being DIRECTORY_BLOCKS's.
 MMU_TABLE:
     .byte $3F, $3F, $7F, $3E, $7E, $B0, $0B, $00
 ;; The directory's blocks, 0 and 1, which LOAD_CPM reads (the MMU_TABLE's last bytes).

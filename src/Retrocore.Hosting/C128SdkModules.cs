@@ -44,7 +44,7 @@ internal static class C128SdkModules
     /// </summary>
     /// <param name="directory">The 128's sources' directory.</param>
     /// <returns>The ROM's bytes.</returns>
-    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$0000-$0FFF</c>.</exception>
     internal static byte[] AssembleZ80Bios(string directory)
     {
         AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, "Z80Bios.asm"), 0, Z80BiosSize, []);

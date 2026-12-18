@@ -25,8 +25,16 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The clock: a step is one 1 MHz cycle. The Z80 is clocked at 4 MHz only while the VIC-IIe's AEC is low, half of
 ///   each cycle (chapter 16, "Control interface" and figure 16-6), so it runs two T-states a step, about 2 MHz, before
-///   the wait states its bus interface adds, which are left for the oracle traces to settle. The 8502 runs at 1 MHz
-///   whatever CLKRATE asks for, until a later step of D1 adds 2 MHz.
+///   the wait states its bus interface adds, which are left for the oracle traces to settle.
+///  </para>
+///  <para>
+///   The 8502 runs one cycle a step at 1 MHz and two at 2 MHz, when CLKRATE's bit 0 asks for it (the guide's chapter
+///   16, "2 MHz operation", "System clock control" and "Clock stretching"): the VIC-IIe then leaves the bus (<see
+///   cref="VicII.ReleasesBus"/>) but for its DRAM refresh, which forces the clock to 1 MHz, so a step in cycles 11-15
+///   of the line runs one cycle; and a cycle in the first half that reaches an I/O chip the 1 MHz clock drives (<see
+///   cref="C128Bus.ClockedIoAccessed"/>) is stretched to the end of the second half, so that step runs one cycle too,
+///   while one in the second half needs no stretching ("half the I/O access given will occur at an effective speed of
+///   1MHz"). Both of a step's cycles see IRQ, NMI and RDY as they stood at its start.
 ///  </para>
 ///  <para>
 ///   Each cycle the VIC-IIe runs first, then the processor that has the bus, then the CIAs and the SID, and the 8502
@@ -112,8 +120,8 @@ internal sealed class C128Machine
     public VicII Vic => Bus.Vic;
 
     /// <summary>
-    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus or one of the 8502's
-    ///  cycles, then the other devices'.
+    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus or one or two of the
+    ///  8502's cycles, then the other devices'.
     /// </summary>
     public void Step()
     {
@@ -160,7 +168,15 @@ internal sealed class C128Machine
         else
         {
             ProcessorStarted = true;
+            Bus.ClockedIoAccessed = false;
             Processor.StepCycle();
+
+            // At 2 MHz the 8502 has both halves of the cycle, but for the VIC-IIe's refresh cycles, and an access to a
+            // 1 MHz chip in the first half is stretched to the end of the second. Only the first half's access counts.
+            if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed)
+            {
+                Processor.StepCycle();
+            }
         }
 
         Bus.Tick();

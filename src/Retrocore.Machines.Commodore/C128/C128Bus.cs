@@ -159,6 +159,17 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public bool FastClock => (_clockRate & 1) != 0;
 
     /// <summary>
+    ///  Gets or sets whether an access has reached one of the I/O chips the 1 MHz clock drives since the machine last
+    ///  cleared it: the PLA's /IOACC, which has the VIC-IIe stretch a 2 MHz cycle (the guide's chapter 16, "Clock
+    ///  stretching"). The chips are the VIC-IIe, the SID, the CIAs and I/O 1 and 2. The VDC is left out, as
+    ///  <em>Mapping</em>'s <c>$D030</c> says it keeps up at 2 MHz, though the guide's chapter 16 ("The programmed
+    ///  logic array") lists it in the PLA's I/O group with the others; the MMU and the colour RAM are left out too
+    ///  (inferred: the guide lists neither in the group, and the colour RAM is static RAM). The oracle traces are to
+    ///  settle all three.
+    /// </summary>
+    public bool ClockedIoAccessed { get; set; }
+
+    /// <summary>
     ///  Gets the VIC-IIe's 16K within its RAM bank: <c>$0000</c>, <c>$4000</c>, <c>$8000</c> or <c>$C000</c>, as CIA
     ///  2's PA0 and PA1 choose, inverted.
     /// </summary>
@@ -332,6 +343,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <returns>The byte.</returns>
     internal byte ReadIo(int offset, bool sideEffects = true)
     {
+        ClockedIoAccessed |= sideEffects && IsClocked(offset);
         switch (offset >> 8)
         {
             case < 4:
@@ -362,6 +374,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <param name="value">The byte.</param>
     internal void WriteIo(int offset, byte value)
     {
+        ClockedIoAccessed |= IsClocked(offset);
         switch (offset >> 8)
         {
             case < 4 when (offset & 0x3F) == 0x2F:
@@ -370,6 +383,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
                 break;
             case < 4 when (offset & 0x3F) == 0x30:
                 _clockRate = (byte)(value & 3);
+                Vic.ReleasesBus = FastClock;
                 break;
             case < 4:
                 Vic.Write(offset, value);
@@ -396,6 +410,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
                 break;
         }
     }
+
+    // Whether an offset into the I/O block is one of the chips the 1 MHz clock drives (see ClockedIoAccessed).
+    private static bool IsClocked(int offset) => (offset >> 8) is < 5 or >= 0xC;
 
     /// <inheritdoc/>
     byte IVicIIMemory.Fetch(int address)

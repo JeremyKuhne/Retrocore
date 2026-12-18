@@ -1276,7 +1276,7 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
     with block write and copy: the kernal clears the 80-column screen at start-up, block-writing (its loop at
     `$C53C`) until R18/R19 reach the screen's end, so the boot needs them before the VDC's display (D1d).
     `C128MachineTests.BasicIsReadyOnTheFortyColumnScreen` boots both ROM years to the banner and `READY.`. The 8502
-    stays at 1 MHz whatever CLKRATE says, for now.
+    ran at 1 MHz whatever CLKRATE said until D1e.
   - **D1c-2** (built): `C128Keyboard`, the 64's matrix plus `C128Key`'s 24 keys on XSCAN's K0-K2 lines (the
     guide's chapter 16 keyboard table and the kernal's key table, from `$FAC0`), and CAPS LOCK on the port's bit 6.
     `C128KeyboardTests` checks the matrix; `C128MachineTests` presses keypad, TAB and cursor keys into the kernal's
@@ -1288,6 +1288,13 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is `C128Mmu.Key4080Down`: down at
   power-on, both ROM years start on the 80-column screen to `READY.` (`BasicIsReadyOnTheEightyColumnScreen`).
   `C128VdcDisplayTests` checks the renderer without dumps. Showing either screen in the desktop is phase D6's.
+- **D1e, 2 MHz** (built): with CLKRATE's bit 0 set the 8502 runs two cycles in each 1 MHz cycle but the VIC-IIe's
+  five refresh cycles a line, the VIC-IIe never takes the bus (`VicII.ReleasesBus`: BA stays high), and a first-half
+  access to a chip the 1 MHz clock drives is stretched to the cycle's end (the guide's chapter 16, "2 MHz
+  operation", "System clock control" and "Clock stretching"). The chips that stretch are the VIC-IIe, the SID, the
+  CIAs and I/O 1 and 2. The VDC doesn't, as *Mapping*'s `$D030` says it keeps up at 2 MHz, though the guide lists it
+  in the PLA's I/O group; leaving out the MMU and the colour RAM is inferred. The oracle traces settle all three.
+  `C128ClockTests` checks the cycle counts on a test kernal; `FastAndSlowSwitchTheClock` types `FAST` and `SLOW`.
 
 What D1 needs as a whole:
 

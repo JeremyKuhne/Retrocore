@@ -531,6 +531,15 @@ public sealed class VicII : IVideoSource
     internal bool DrawsSpans { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the chip leaves the bus to the processor, as the 128's VIC-IIe does in 2 MHz mode (the
+    ///  guide's chapter 16, "2 MHz operation": the VIC is disabled as a video processor and only refreshes the DRAM):
+    ///  BA stays high and the chip never takes the bus, so a bad line's c-accesses read as they do before the chip has
+    ///  the bus: <c>$FF</c>, and the colour from the processor's byte. On the real chip the screen "becomes a colorful
+    ///  pattern of rapidly flashing squares" (<em>Mapping</em>'s <c>$D030</c>), so programs blank it first.
+    /// </summary>
+    internal bool ReleasesBus { get; set; }
+
+    /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
     ///  eight dots. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
     ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle, but for the
@@ -577,7 +586,7 @@ public sealed class VicII : IVideoSource
         // BA falls for the processor at once; the chip takes the bus once BA has been low for three cycles, on a bad
         // line and for a sprite's s-accesses.
         bool spriteBus = (_spriteDma & _spriteBusMask[cycle]) != 0;
-        BusUnavailable = (badLine && cycle is >= 12 and <= 54) || spriteBus;
+        BusUnavailable = !ReleasesBus && ((badLine && cycle is >= 12 and <= 54) || spriteBus);
         _busUnavailableCycles = BusUnavailable ? _busUnavailableCycles + 1 : 0;
         ProcessorOffBus = _busUnavailableCycles > 3
             && ((badLine && cycle is >= 15 and <= 54) || (_spriteDma & _spriteDataMask[cycle]) != 0);

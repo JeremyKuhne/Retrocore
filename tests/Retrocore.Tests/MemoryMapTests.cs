@@ -268,8 +268,8 @@ public sealed class MemoryMapTests
             // The BBC Micro model B, and the model A with the disk interface.
             ["dfs"] = 2,
 
-            // The PET at 4 sizes.
-            ["basic"] = 4,
+            // The PET at 4 sizes, and the 64.
+            ["basic"] = 5,
 
             // The Apple III.
             ["sos"] = 1,

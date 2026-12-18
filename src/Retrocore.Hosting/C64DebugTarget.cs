@@ -521,6 +521,19 @@ internal sealed partial class C64DebugTarget
     internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
 
     /// <summary>
+    ///  Gets the Datasette, which a <c>basic</c> target's tape plays in.
+    /// </summary>
+    internal CommodoreDatasette BootDeck => _machine.Cassette;
+
+    /// <summary>
+    ///  Gets device 8's drive, which a <c>basic</c> target's disk boots from.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No drive is connected as device 8.</exception>
+    internal CommodoreFloppyDrive BootDiskDrive =>
+        _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive
+            ?? throw new InvalidOperationException("No disk drive is connected as device 8.");
+
+    /// <summary>
     ///  Lets go of the key held down once it has been held long enough.
     /// </summary>
     internal void ReleaseWhenDue()

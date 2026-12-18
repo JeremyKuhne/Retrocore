@@ -752,8 +752,8 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
   addresses, free memory and zero page too, with `tests/Retrocore.Tests/Baselines/Sdk1.txt`. A removed or changed
   name, a changed address or less free memory or zero page fails it; an addition fails it until the baseline records
   it (`RETROCORE_UPDATE_SDK_BASELINE=1` rewrites it and fails the run, for review in the diff). So a renamed ROM label
-  that a header reaches is caught too, and keeps its old name with `;; Also:`. The headers' macros are not checked
-  yet.
+  that a header reaches is caught too, and keeps its old name with `;; Also:`. Each macro a target's headers define
+  (`MliCall`, `SosCall`, `Svc`) is recorded with its parameters, which it keeps; its body may change.
 
 ## Tests
 

@@ -62,7 +62,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
             address => host.InstalledZ80Card is { } current ? current.Peek(address) : null,
             (address, value) => host.InstalledZ80Card is { } current && PokeHost(host, current.Translate(address), value),
             Z80Isa.InstructionSet,
-            address => host.InstalledZ80Card is { } current && host.CanPoke(current.Translate(address)));
+            address => host.InstalledZ80Card is { } current && host.Processor.CanPoke(current.Translate(address)));
     }
 
     // Writes a byte the Z80 reaches, or reports that ROM or I/O is there, so a write can roll back or stop part way.
@@ -70,7 +70,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     {
         try
         {
-            host.Poke(address, value);
+            host.Processor.Poke(address, value);
             return true;
         }
         catch (ArgumentException)
@@ -377,7 +377,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <summary>
     ///  Gets the 6502's cycle in the last step, when it ran one beside the Z80; null when it was held.
     /// </summary>
-    internal ProcessorCycle? HostCycle => _host.Stepped ? _host.LastCycle : null;
+    internal ProcessorCycle? HostCycle => _host.Stepped ? _host.Processor.LastCycle : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)
@@ -395,13 +395,13 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override string? Trap(uint address) => null;
 
     /// <inheritdoc/>
-    public override void Poke(uint address, byte value) => _host.Poke(Card.Translate((ushort)address), value);
+    public override void Poke(uint address, byte value) => _host.Processor.Poke(Card.Translate((ushort)address), value);
 
     /// <inheritdoc/>
-    public override bool CanPoke(uint address) => _host.CanPoke(Card.Translate((ushort)address));
+    public override bool CanPoke(uint address) => _host.Processor.CanPoke(Card.Translate((ushort)address));
 
     /// <inheritdoc/>
-    public override string KindAt(uint address) => _host.KindAt(Card.Translate((ushort)address));
+    public override string KindAt(uint address) => _host.Processor.KindAt(Card.Translate((ushort)address));
 
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _host.Program.CharacterSet;
@@ -416,7 +416,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
 
         for (int index = 0; index < bytes.Length; index++)
         {
-            _host.Poke(Card.Translate((ushort)(address + index)), bytes[index]);
+            _host.Processor.Poke(Card.Translate((ushort)(address + index)), bytes[index]);
         }
     }
 
@@ -429,10 +429,10 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override bool HasBeam => _host.HasBeam;
 
     /// <inheritdoc/>
-    public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.SetBeamBreaks(positions);
+    public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.Processor.SetBeamBreaks(positions);
 
     /// <inheritdoc/>
-    public override int? CycleBreak() => _host.CycleBreak();
+    public override int? CycleBreak() => _host.Processor.CycleBreak();
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();

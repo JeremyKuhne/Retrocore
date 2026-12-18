@@ -179,7 +179,7 @@ internal sealed partial class DebugSession
 
             // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
             prompt = Interpreter.Rom is { } rom
-                && (Interpreter.RomInMemory || _debug.Position(Target, rom.StatementStart) is not null)
+                && (Interpreter.RomInMemory || _debug.Position(Target.Processor, rom.StatementStart) is not null)
                     ? rom
                     : throw new InvalidOperationException(Interpreter.AwayMessage ?? NoPromptMessage);
 
@@ -194,22 +194,22 @@ internal sealed partial class DebugSession
                 {
                     // In the ROM, BASIC is between statements, but only if it is the ROM paged in, as a BBC Micro may
                     // be running the DFS in BASIC's place, and not in an interrupt's handler (ReachStatement).
-                    if (!Interpreter.InRom(Target.ProgramCounter))
+                    if (!Interpreter.InRom(Target.Processor.ProgramCounter))
                     {
                         throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and the CPU is at ${Target.ProgramCounter:X4}, outside the ROM. {StopFirst}");
+                            $"BASIC did not reach a statement, and the CPU is at ${Target.Processor.ProgramCounter:X4}, outside the ROM. {StopFirst}");
                     }
 
                     if (!Interpreter.PagedIn)
                     {
                         throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and another ROM is paged in at ${Target.ProgramCounter:X4}. {StopFirst}");
+                            $"BASIC did not reach a statement, and another ROM is paged in at ${Target.Processor.ProgramCounter:X4}. {StopFirst}");
                     }
 
-                    if (Target.CallStack.InInterrupt())
+                    if (Target.Processor.CallStack.InInterrupt())
                     {
                         throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and the CPU is in an interrupt's handler at ${Target.ProgramCounter:X4}. {StopFirst}");
+                            $"BASIC did not reach a statement, and the CPU is in an interrupt's handler at ${Target.Processor.ProgramCounter:X4}. {StopFirst}");
                     }
                 }
             }
@@ -261,9 +261,9 @@ internal sealed partial class DebugSession
         ulong settled = end + (ulong)(Target.MachineHertz * SettleSeconds);
         while (true)
         {
-            if (Target.IsInstructionBoundary)
+            if (Target.Processor.IsInstructionBoundary)
             {
-                if (Target.ProgramCounter == rom.StatementStart && Interpreter.PagedIn && !Target.CallStack.InInterrupt())
+                if (Target.Processor.ProgramCounter == rom.StatementStart && Interpreter.PagedIn && !Target.Processor.CallStack.InInterrupt())
                 {
                     return true;
                 }
@@ -271,13 +271,15 @@ internal sealed partial class DebugSession
                 if (Target.MachineTicks >= end && (Target.MachineTicks >= settled || InBasicCode)) { return false; }
             }
 
-            Target.StepCycle();
+            Target.Processor.StepCycle();
         }
     }
 
     // Whether the CPU is in BASIC's code, between instructions, rather than in another ROM, RAM or a handler.
     private bool InBasicCode =>
-        Interpreter.InRom(Target.ProgramCounter) && Interpreter.PagedIn && !Target.CallStack.InInterrupt();
+        Interpreter.InRom(Target.Processor.ProgramCounter)
+            && Interpreter.PagedIn
+            && !Target.Processor.CallStack.InInterrupt();
 
     private JsonObject Unsaved(IReadOnlyList<BasicDiagnostic> diagnostics) =>
         new JsonObject

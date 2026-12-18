@@ -243,9 +243,10 @@ internal sealed partial class DebugSession
 
     // Reads a memory view's window and analyzes it, from the request's Decode from here starts (starts, offsets in
     // the window) and the hints file's marks.
-    private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args, long origin)
+    private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args, long origin, bool bankedProgram = false)
     {
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        IDebugProcessor cpu = Target.Processor;
+        InstructionSet set = bank?.InstructionSet ?? cpu.InstructionSet;
         HashSet<int> forced = [];
         if (args["starts"] is JsonArray starts)
         {
@@ -256,6 +257,12 @@ internal sealed partial class DebugSession
         }
 
         long end = origin + ViewSize;
+        uint? modeAddress = bankedProgram && !IsRunning && cpu.IsInstructionBoundary ? cpu.ProgramCounter : null;
+        if (modeAddress < origin || modeAddress >= end) { modeAddress = null; }
+        IsaDecodeState decodeMode = modeAddress is not null ? ReadDecodeState(cpu) : default;
+        int pcMask = bankedProgram ? (1 << set.PcWrapBits) - 1 : -1;
+        IDebugMemory modules = bank is null ? cpu : new BankMemory(bank);
+        ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
 
         // Code marked in the hints file starts instructions, as Decode from here's starts do, unless the bytes have
         // changed since so that its instruction now runs into data marked: the data, also marked, stays data.
@@ -267,8 +274,14 @@ internal sealed partial class DebugSession
         foreach (int code in MarkHints.Code(space))
         {
             if (code < origin || code >= end) { continue; }
-            int size = InstructionSize(bank, code);
-            if (!Enumerable.Range(code, (int)Math.Min(size, end - code)).Any(Marked))
+            int size = bankedProgram
+                ? DecodeWindow(memory, set, code, pcMask, modeAddress == (uint)code ? decodeMode : default, out DisassembledInstruction instruction)
+                    ? instruction.Size : 1
+                : InstructionSize(bank, code);
+
+            int high = code & ~pcMask;
+            int count = bankedProgram ? size : (int)Math.Min(size, end - code);
+            if (!Enumerable.Range(0, count).Any(index => Marked(high | ((code + index) & pcMask))))
             {
                 forced.Add(code);
                 markedCode[code] = size;
@@ -277,8 +290,6 @@ internal sealed partial class DebugSession
 
         // Each byte is read once, and each address's position found once, as a long data statement's would otherwise
         // be checked against memory again at every byte of it.
-        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
-        ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
         Dictionary<int, DebugPosition?> positions = [];
         DebugPosition? Position(int address)
         {
@@ -298,10 +309,12 @@ internal sealed partial class DebugSession
             bank,
             memory,
             set,
-            GuessEntries(bank, codeLabels),
+            GuessEntries(bank, codeLabels, modeAddress),
             forced,
             Position,
-            markedData);
+            markedData,
+            modeAddress,
+            decodeMode);
 
         GuessKind Guessed(int address) => Position(address) is null ? guesses.Kind(address) : GuessKind.Unknown;
         bool Boundary(int address)
@@ -335,7 +348,10 @@ internal sealed partial class DebugSession
             Position,
             Marked,
             Boundary,
-            MarkedCodeBoundary);
+            MarkedCodeBoundary,
+            pcMask,
+            modeAddress,
+            decodeMode);
     }
 
     // The comments on a line's bytes, in order, or null where it has none.
@@ -374,11 +390,12 @@ internal sealed partial class DebugSession
     }
 
     // Whether an instruction would run over a later boundary, which must start a line of its own.
-    private static bool RunsOver(int address, int size, Func<int, bool> boundary)
+    private static bool RunsOver(int address, int size, Func<int, bool> boundary, int pcMask = -1)
     {
+        int high = address & ~pcMask;
         for (int index = 1; index < size; index++)
         {
-            if (boundary(address + index)) { return true; }
+            if (boundary(high | ((address + index) & pcMask))) { return true; }
         }
 
         return false;
@@ -393,8 +410,8 @@ internal sealed partial class DebugSession
     private int? DirectPage(InstructionSet set)
     {
         if (!set.Description.Registers.Any(register => register.Name == DirectPageRegister)) { return null; }
-        bool own = ReferenceEquals(set.Description, Target.InstructionSet.Description);
-        long? page = own ? Target.Registers.Value(Target.Frame, DirectPageRegister) : null;
+        bool own = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
+        long? page = own ? Target.Processor.Registers.Value(Target.Processor.Frame, DirectPageRegister) : null;
         return page is { } value ? (int)(value & 0xFF) : -1;
     }
 
@@ -405,7 +422,7 @@ internal sealed partial class DebugSession
     private JsonArray? BreakpointsAt(DebugMemoryBank? bank, IDebugMemory memory, InstructionSet set, int address)
     {
         if (!_breakpoints.TryGetValue((uint)address, out List<BreakpointSite>? sites)) { return null; }
-        bool machineCode = ReferenceEquals(set.Description, Target.InstructionSet.Description);
+        bool machineCode = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
         bool Stops(BreakpointSite site) => site switch
         {
             { Bank: { } banked } => bank is not null && string.Equals(banked.Name, bank.Name, StringComparison.Ordinal),

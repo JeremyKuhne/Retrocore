@@ -359,7 +359,10 @@ steps, assembles each target, and writes its output. It is the .NET tool's comma
 `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines. The debugger builds
 through the same code, so CI and F5 always produce the same bytes. The command also prints each target's warnings, the
 assembler's and the static analyses' ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation
-warnings are still the editor's alone.
+warnings are still the editor's alone. A target the file gets wrong, such as one naming an environment its machine
+does not run, fails alone: the project's other targets still load, build with `--all`, and build or debug when named.
+A target whose machine the SDK has no memory map or machine header for yet builds with a `note:` line saying so, as it
+links at the machine's load address with no check against the memory the machine keeps.
 
 The debug host packs as the tool (`dotnet pack src/Retrocore.Debug`, package `retrocore`, command `retrocore`), which
 CI installs from its own package folder and builds and debugs the project sample with. Its `Sdk/` and `Schemas/`
@@ -481,8 +484,8 @@ the 6809 sample has `diskbasic` targets for the CoCo 2 and 3.
 `cpm` writes `<name>.com` from `$0100` and, on the Kaypro II, `<name>.img`: the Kaypro's CP/M 2.2 system disk, the
 user's own, found by hash in `RETROCORE_KAYPRO` and the cache, with the program added (`CpmDisk`, the CP/M 2.2 file
 system of a disk with no skew: 1K blocks from track 1, a 64-entry directory, an entry for each 16K). A launch boots it
-in drive A and types the program's name at `A>`. The Apple II with a SoftCard, the Model 4 and the Altair are refused
-until the SDK lists a CP/M system disk for each, which needs the user's yes to fetch. The Z80 sample has a
+in drive A and types the program's name at `A>`. The Model 4 and the Altair followed once their disks were in the cache
+(below); the Apple II with a SoftCard and the Model 4P do not build yet. The Z80 sample has a
 `kaypro-cpm` target, with its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk,
 so there the boot tests (`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build
 writes the `.COM` alone; they passed locally with the disk.
@@ -497,6 +500,15 @@ reads each machine's CP/M disk into CP/M's record order and writes the sectors t
 - the Altair's CP/M 2.2b 8-inch disk, as its BIOS listing gives it: its translate table, the data tracks' swap of odd
   sectors, the record at offset 3 or 7 of the 137-byte sector, and a written sector made as the BIOS makes one
   (`CpmGeometry.Altair`: two reserved tracks, 150 2K blocks, 64 entries, EXM 0).
+
+The environment then builds on the Model 4 and the Altair: `CpmEnvironment` keeps each machine's system disk (its
+boot media set, geometry, the disk it writes and how), writing the Model 4's as DMK. Their maps were read from the BDOS's
+and warm boot's jumps once each had booted (the Model 4's CCP at `$D400`, the Altair's at `$B100`). A launch fits the
+disk controller and boots drive 0: on the Model 4 it waits for `A>` as it waits for a DOS's `Ready`, in the machine's
+time, and on the Altair, which the launch starts at DBL, for `A>` on the terminal's last line. The Z80 sample has a
+`trs80-model4-cpm` target. `CpmLaunchBootsItsDiskOnTheModel4AndAltair` and `Z80SampleRunsUnderCpm` are inconclusive in
+CI, which has neither disk, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
+disk the build writes; with the disks they passed locally.
 
 The orders were read off the user's own disks, in the cache since the user's yes (`softcard-disks`, `model4-cpm`,
 `altair-disk`), where they make every directory entry CP/M's and one text file on each disk read clean, which the tests check.
@@ -667,7 +679,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | Hardware equates | Each one matches the emulator's device map for its machine. |
 | CPU checks | A 65C02 opcode fails the 6502 targets and builds for the enhanced IIe; a Z80 opcode fails an 8080 project. |
 | Memory maps | A section in a reserved area fails with the target's name; a `memoryMap` override frees it; the generated linker configuration places a sample in free RAM on every target. As built in phase 7: the `level2`, `colorbasic`, `diskbasic` and `cpm` maps have no zero page and check a section from `$0000`. |
-| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target without the 4040's dumps builds its tape and no disk. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk builds its binary and no disk, saying what it needs, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models. A `cpm` target does the same with the Kaypro II's CP/M disk. |
+| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target without the 4040's dumps builds its tape and no disk. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk builds its binary and no disk, saying what it needs, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models. A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
 | Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks). |
 | The Apple-1's RAM | 16K and 32K boot the Woz Monitor and run a program above `$1FFF`; other sizes are still rejected. |
 | Dialects | ca65 and Merlin samples include the native headers and build byte-identically to their native twin. |
@@ -707,7 +719,7 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
-   Model III and 4 (as built under [media writers](#media-writers)).
+   Model III and 4, and `cpm` on the Model 4 and the Altair (as built under [media writers](#media-writers)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory

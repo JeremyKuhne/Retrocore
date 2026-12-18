@@ -89,8 +89,8 @@ internal static class InputFirmware
     /// <returns>The saved return address.</returns>
     internal static ushort ReturnAddress(IDebugTarget target)
     {
-        int stack = target.StackPointer;
-        return (ushort)(target.Peek((ushort)(0x100 | ((stack + 1) & 0xFF)))
-                | (target.Peek((ushort)(0x100 | ((stack + 2) & 0xFF))) << 8));
+        int stack = target.Processor.StackPointer;
+        return (ushort)(target.Processor.Peek((ushort)(0x100 | ((stack + 1) & 0xFF)))
+                | (target.Processor.Peek((ushort)(0x100 | ((stack + 2) & 0xFF))) << 8));
     }
 }

@@ -59,7 +59,7 @@ internal sealed partial class ExpressionEvaluator
     {
         _target = target;
         _symbols = symbols;
-        _registers = registers ?? target.Frame;
+        _registers = registers ?? target.Processor.Frame;
         _space = bank?.Name ?? OwnSpace(target);
         _tokens = tokens;
     }
@@ -176,7 +176,7 @@ internal sealed partial class ExpressionEvaluator
                 : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", target.Banks.Select(bank => bank.Name))}.");
 
     private byte Peek(DebugMemoryBank? bank, bool cpu, uint address) => bank is null
-        ? (cpu ? _target.Machine : _target).Peek(address)
+        ? (cpu ? _target.Machine : _target).Processor.Peek(address)
         : bank.Peek((ushort)address) ?? throw new FormatException($"{bank.Label} has no byte at ${address:X4}.");
 
     private long Parse(int minimum)
@@ -224,7 +224,7 @@ internal sealed partial class ExpressionEvaluator
             string outer = _space;
             _space = Space(bank, cpu, outer);
             // A bank's addresses are 16-bit; memory as a CPU maps it has as many as that CPU's.
-            InstructionSet isa = bank?.InstructionSet ?? (cpu ? _target.Machine : _target).InstructionSet;
+            InstructionSet isa = bank?.InstructionSet ?? (cpu ? _target.Machine : _target).Processor.InstructionSet;
             uint mask = bank is null ? isa.AddressMask : 0xFFFF;
             long at = Parse(minimum: 0);
             if (at < 0 || at > mask)
@@ -266,7 +266,8 @@ internal sealed partial class ExpressionEvaluator
         }
 
         if (char.IsDigit(token[0])) { return long.Parse(token, CultureInfo.InvariantCulture); }
-        return _target.Registers.Value(_registers, token) ?? _symbols.Resolve(token, _target, _space);
+        IDebugProcessor processor = _target.Processor;
+        return processor.Registers.Value(_registers, token) ?? _symbols.Resolve(token, processor, _space);
     }
 
     private void Expect(string token)

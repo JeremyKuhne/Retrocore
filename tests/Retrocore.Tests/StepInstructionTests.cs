@@ -253,7 +253,7 @@ public class StepInstructionTests
         card.Processor.Signals = Z80Signals.NonMaskableInterrupt;
         for (int step = 0; step < 100 && target.CallStack.Depth() == 0; step++)
         {
-            if (hostSteps) { host.StepCycle(); }
+            if (hostSteps) { host.Processor.StepCycle(); }
             else { target.StepCycle(); }
         }
 
@@ -262,7 +262,7 @@ public class StepInstructionTests
         card.Processor.Signals = Z80Signals.None;
         for (int step = 0; step < 100 && target.CallStack.Depth() != 0; step++)
         {
-            if (hostSteps) { host.StepCycle(); }
+            if (hostSteps) { host.Processor.StepCycle(); }
             else { target.StepCycle(); }
         }
 
@@ -615,7 +615,7 @@ public class StepInstructionTests
         target.Begin();
         for (int step = 0; step < 200 && !card.Processor.IsWaiting; step++)
         {
-            if (hostSteps) { host.StepCycle(); }
+            if (hostSteps) { host.Processor.StepCycle(); }
             else { target.StepCycle(); }
         }
 

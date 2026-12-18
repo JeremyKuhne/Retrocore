@@ -403,7 +403,7 @@ The native dialect, Retrocore's own, is specified in
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `M68000`,
   `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
-  [fixed-width assembly and disassembly](../docs/NativeAssembly.md#w65c816-fixed-width-tooling) and mnemonic
+  [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions, but no machine launch. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.

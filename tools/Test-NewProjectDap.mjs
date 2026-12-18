@@ -49,7 +49,7 @@ assert.equal(made.status, 0, `retrocore new failed:\n${made.stdout}${made.stderr
 const built = retrocore(project, "build", "--all");
 assert.equal(built.status, 0, `retrocore build --all failed:\n${built.stdout}${built.stderr}`);
 for (const target of Object.keys(greetings)) {
-    assert.match(built.stdout, new RegExp(`^greeting/${target}: `, "m"), `${target} built`);
+    assert.match(built.stdout, new RegExp(`^greeting/${target}: (?!note: )`, "m"), `${target} built`);
 }
 
 const { request, event, fail, close, failure } = startDap(root);

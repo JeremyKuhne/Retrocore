@@ -82,6 +82,11 @@ Additional debug-adapter scripts exercise optional external media when present, 
 `node tools/Test-ProDosBasicDap.mjs` (uses ProDOS 2.4.3 from `tools\Fetch-M1Dependencies.ps1`), and
 `node tools/Test-PascalDap.mjs`.
 
+`tools\Publish-LocalFeed.ps1` packs the `retrocore` tool into a folder feed on this machine and adds it as a NuGet
+source of the user, so SDK projects in other repositories restore it with a plain `dotnet tool restore` while it is on
+no public feed; `-Update <repository>` pins the packed version there, which a project made by another build of the tool
+needs.
+
 For working on the VS Code extension itself, `tools\Install-Extension.ps1` packages and installs a VSIX, and
 `tools\Start-SelfHost.ps1` launches the in-repo extension in an isolated VS Code profile
 ([extension README](../extension/README.md#installing-and-self-hosting)).
@@ -106,7 +111,7 @@ execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf
 
 ### W65C816 encoding contract
 
-The [fixed-width native tooling](NativeAssembly.md#w65c816-fixed-width-tooling) is available in the runtime
+The [native tooling](NativeAssembly.md#w65c816-tooling) is available in the runtime
 CPU catalog, CLI and language server. [`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs)
 checks encoding and layout. Internal callers can use [banked load ranges](NativeAssembly.md#layout-and-sections);
 the public assembler and raw-file output still require linear loads. W65C816 is not a machine target or a
@@ -135,9 +140,9 @@ offsets are scalars.
 
 `JSR` stays a near call with the two-byte `RTS` frame in either layout policy. `JSL` always uses the
 three-byte `RTL` frame, even for a same-bank callee. A near call or jump cannot silently become `JSL` or
-`JML`. The encoder diagnoses immediates that depend on the unknown M or X flag instead of guessing their
-width. `MVN` and `MVP` take source and destination bank expressions in source order but encode the
-destination byte first.
+`JML`. The encoder uses `.a8`/`.a16` and `.i8`/`.i16` to size immediates, rejecting an unknown width
+instead of guessing from the operand or CPU instructions. `MVN` and `MVP` take source and destination bank
+expressions in source order but encode the destination byte first.
 
 ## Frameworks, Native AOT and PGO
 
@@ -216,6 +221,7 @@ Code, and normal terminals.
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
 | `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the comparisons with the dumps. The 64's machine tests take the SDK's build without them, as do the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_C128_ROMS` | MAME's `c128` set unzipped as `c128` (default `<cache>\c128-roms\extract`; the plans repository's `RetroCore/assets/c128-roms/extract`), for the 128's machine tests, which are inconclusive without it, as the SDK has no 128 sources yet; with MAME, `C128OracleTests` also needs MAME's `c128.zip` in the `mame` folder beside it. |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20,c64}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart) (default `<cache>\vice-t64`). The tests check each file's pinned Git blob ID, then load the tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800` for tests; the debug host looks in `<cache>\atari8-roms\extract` and its `a800` or `a800pal` folder), with the 810's firmware in an `atari810` folder beside it (a PAL launch finds `a800pal` beside it, or takes the folder holding `a800` and `a800pal`); optional for the Atari, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |
@@ -227,7 +233,7 @@ Code, and normal terminals.
 | `RETROCORE_COLECO_MEDIA` | MAME's Coleco software lists unzipped by list (the plans repository's `RetroCore/assets/coleco-media/extract`), for the cartridge oracle tests and the Adam's Data Pack and disk tests (`adam_cass`'s SmartBASIC, `adam_flop`'s CP/M 2.2). |
 | `RETROCORE_KAYPRO` | Kaypro II dumps and disks for tests and `tools\Test-KayproDap.mjs`: `81-149c.rom`, `81-146a.bin`, `cpm22-rom149.img` (CP/M 2.2), and `MBasic.img` (default `<cache>\kaypro`). |
 | `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above; default `<cache>\kaypro`, where the debug host also looks); optional (`roms` chooses). |
-| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, SoftCard, ColecoVision, Adam, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
+| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, 128, BBC Micro, Atari, SoftCard, ColecoVision, Adam, and Lisa COP, floppy disk controller and boot ROM oracle tests (default `<cache>\mame\mame.exe`). |
 | `RETROCORE_TEST_CACHE` | Processor test suites: those fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, `tools\Fetch-I8080Tests.ps1`, and `tools\Fetch-M68000Tests.ps1` (~132 MiB), all requiring `gh` and `git`, and the W65C816 fixtures you supply (below); default `<cache>\processor-tests`. |
 | `RETROCORE_ZEXDOC` | Set to any value to run ZEXDOC in addition to ZEXALL. Skipped by default because ZEXALL runs the same instructions and checks all flags; ZEXDOC only isolates whether a ZEXALL failure is in undocumented flags. |
 | `RETROCORE_CC65`, `RETROCORE_CA65_CORPUS`, `RETROCORE_CA65_ASMINC` | Directory containing `ca65` and `ld65`, optional `rom4x` ca65 source corpus, and `cc65`'s `asminc` header directory for the ca65 differential and SDK tests. |
@@ -350,7 +356,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
 | [`Retrocore.Cpu.M68000`](../src/Retrocore.Cpu.M68000) | The Motorola MC68000: its bus sideband ([`M68000BusAccess`](../src/Retrocore.Cpu.M68000/M68000BusAccess.cs)), instruction-set description ([`M68000Isa.txt`](../src/Retrocore.Cpu.M68000/M68000Isa.txt)), which the disassembler formats and the native assembler assembles in bracket syntax, and a cycle-exact core ([`M68000Processor`](../src/Retrocore.Cpu.M68000/M68000Processor.cs)) that runs the whole instruction set with its exceptions, address and bus errors, trace, interrupts and reset; the rest is planned in the [68000 backlog](backlog/M68000-Lisa.md). |
 | [`Retrocore.Cpu.Tms9900`](../src/Retrocore.Cpu.Tms9900) | Caller-clocked Texas Instruments TMS 9900 ([`Tms9900Processor`](../src/Retrocore.Cpu.Tms9900/Tms9900Processor.cs)), designed from TI's data manual: one instruction or RESET, LOAD or interrupt sequence per step, the whole instruction set with Table 3's clocks plus the bus's wait states, the CRU ([`ITms9900CruBus`](../src/Retrocore.Cpu.Tms9900/ITms9900CruBus.cs)) and the idle state. The instruction-set description, disassembler, assembler and debug view are next in the [TI-99/4A backlog](backlog/Ti99.md). |
-| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal clocked core. The runtime catalog exposes fixed-width assembly and disassembly; no machine executes W65C816 code yet. |
+| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal clocked core. The runtime catalog exposes assembly and disassembly; no machine executes W65C816 code yet. |
 | [`Retrocore.Cpu.Z80`](../src/Retrocore.Cpu.Z80) | T-state-exact Z80 with undocumented flags and MEMPTR ([instruction set](../src/Retrocore.Cpu.Z80/Z80Isa.txt)). |
 | [`Retrocore.Assembler`](../src/Retrocore.Assembler) | Multi-dialect assembler (native, ca65, Merlin, MACRO-10), ld65-style linker, disassembler, flow analysis, and `;;` documentation parser. |
 | [`Retrocore.Basic`](../src/Retrocore.Basic) | Apple, TRS-80, Color Computer, PET, BBC Micro, Atari, Model 100, and CP/M BASICs, plus shared Microsoft 6502 BASIC modules: tokenizers, listings, label-based source compilation, diagnostics, expression evaluation, renumbering, tokenized files, and tapes. |

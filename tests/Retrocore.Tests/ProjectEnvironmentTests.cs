@@ -814,7 +814,8 @@ public sealed class ProjectEnvironmentTests
     ///  A <c>cpm</c> target links at <c>$0100</c>, where the CCP loads a command, and writes its <c>.COM</c> file; with
     ///  the Kaypro II's CP/M disk found by its hash, it writes that disk with the program and its files added, and
     ///  without it, the command alone with a note naming the disk. A program starts at its entry or with a JP to it,
-    ///  its name is not a CCP command's, and only the Kaypro II builds yet.
+    ///  its name is not a CCP command's; the Model 4's and the Altair's go on their own CP/M disks, and the Model 4P does
+    ///  not build yet.
     /// </summary>
     [TestMethod]
     public void CpmWritesItsCommandAndDisk()
@@ -822,7 +823,8 @@ public sealed class ProjectEnvironmentTests
         Write("retrocore.json", """
             { "sdk": "1", "name": "space-adventure", "cpu": "z80", "sources": ["main.s"], "entry": "START",
               "targets": { "cpm": { "machine": "kaypro2", "environment": "cpm", "files": [{ "path": "data.bin", "name": "GAME.DAT" }] },
-                           "model4": { "machine": "trs80-model4", "environment": "cpm" } } }
+                           "model4": { "machine": "trs80-model4", "environment": "cpm", "files": [{ "path": "data.bin", "name": "GAME.DAT" }] },
+                           "model4p": { "machine": "trs80-model4p", "environment": "cpm" } } }
             """);
 
         Write("data.bin", "XYZ");
@@ -848,8 +850,40 @@ public sealed class ProjectEnvironmentTests
         late.Should().Throw<ProjectException>().WithMessage(
             "*the CCP starts a command at its first byte, $0100, but the entry is $0101; start the program at its entry, or with JP to it.");
 
-        Action model4 = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4"));
-        model4.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II yet*");
+        Action model4p = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4p"));
+        model4p.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet*");
+
+        // The Model 4's program goes on Montezuma Micro's CP/M disk, written as DMK, and the Altair's on CP/M 2.2b's.
+        Write("main.s", "    .byte $C3\n    .word START\nDATA:\n    .byte 1\nSTART:\n    .byte $C9\n");
+        TargetBuild onModel4 = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4"));
+        if (onModel4.Media.Image is { } model4Image)
+        {
+            byte[] records = CpmSectorOrder.Model4(DmkFormat.Read(File.ReadAllBytes(model4Image)));
+            CpmDisk.Read(records, CpmGeometry.Model4, "SPACEADV", "COM")[..5].Should().Equal(0xC3, 0x04, 0x01, 1, 0xC9);
+            CpmDisk.Read(records, CpmGeometry.Model4, "GAME", "DAT")[..3].Should().Equal("XYZ"u8.ToArray());
+            CpmDisk.Read(records, CpmGeometry.Model4, "PIP", "COM").Should().NotBeEmpty("the system disk's own files stay");
+        }
+        else
+        {
+            (onModel4.Media.Note ?? "").Should().StartWith("no disk: the TRS-80 Model 4's CP/M 2.2 system disk (Montezuma Micro, BIOS 2.32),");
+        }
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "space-adventure", "cpu": "8080", "sources": ["main.s"], "entry": "START",
+              "targets": { "altair": { "machine": "altair", "environment": "cpm" } } }
+            """);
+
+        TargetBuild onAltair = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("altair"));
+        if (onAltair.Media.Image is { } altairImage)
+        {
+            byte[] records = CpmSectorOrder.Altair(File.ReadAllBytes(altairImage));
+            CpmDisk.Read(records, CpmGeometry.Altair, "SPACEADV", "COM")[..5].Should().Equal(0xC3, 0x04, 0x01, 1, 0xC9);
+            CpmDisk.Read(records, CpmGeometry.Altair, "PIP", "COM").Should().NotBeEmpty("the system disk's own files stay");
+        }
+        else
+        {
+            (onAltair.Media.Note ?? "").Should().StartWith("no disk: the Altair 8800's CP/M 2.2b disk (56K, version 2.3),");
+        }
 
         Write("main.s", "START:\n    RET\n");
         Write("retrocore.json", """

@@ -14,8 +14,10 @@ namespace Retrocore.Machines.Alto;
 ///   This is the machine's core, which the devices join as they are built: the processor's host, answering its memory
 ///   references from <see cref="AltoMemory"/>. The display (<see cref="AltoDisplay"/>) wakes the memory refresh,
 ///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset
-///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk and Ethernet tasks'
-///   devices are not fitted yet, so their functions read all ones onto the bus and change nothing.
+///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk controller
+///   (<see cref="AltoDiskController"/>) wakes the disk sector and word tasks and answers their functions, for two
+///   Diablo drives. The Ethernet task's device is not fitted yet, so its functions read all ones onto the bus and
+///   change nothing.
 ///  </para>
 ///  <para>
 ///   The control store is the 1K ROM configuration, ROM0 and 1K of RAM, until ROM1 has a source (decision 5 of the
@@ -74,8 +76,13 @@ public sealed class AltoMachine : IAltoEngineHost
     /// </summary>
     public AltoMouse Mouse { get; } = new();
 
+    /// <summary>
+    ///  Gets the disk controller, with its two Diablo drives.
+    /// </summary>
+    public AltoDiskController Disk { get; } = new();
+
     /// <inheritdoc/>
-    public ushort WakeupRequests => Display.Wakeups;
+    public ushort WakeupRequests => (ushort)(Display.Wakeups | Disk.Wakeups);
 
     /// <inheritdoc/>
     public int MouseBits => Mouse.Read();
@@ -88,6 +95,7 @@ public sealed class AltoMachine : IAltoEngineHost
     {
         Memory.Boot();
         _expectSecondWord = false;
+        Disk.Reset();
         Engine.Reset();
     }
 
@@ -99,6 +107,7 @@ public sealed class AltoMachine : IAltoEngineHost
         Display.BeginCycle(Engine.InstructionTask);
         Engine.Step();
         Display.EndCycle();
+        Disk.Step();
     }
 
     /// <inheritdoc/>
@@ -128,13 +137,27 @@ public sealed class AltoMachine : IAltoEngineHost
         Memory.Write(task, address, extended, value);
 
     /// <inheritdoc/>
-    public ushort ReadTaskBus(in AltoTaskFunctions functions) => 0xFFFF;
+    public ushort ReadTaskBus(in AltoTaskFunctions functions) =>
+        IsDiskTask(functions.Task) ? Disk.ReadBus(functions) : (ushort)0xFFFF;
 
     /// <inheritdoc/>
-    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) => Display.NextModifier(functions, bus);
+    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) =>
+        IsDiskTask(functions.Task) ? Disk.NextModifier(functions) : Display.NextModifier(functions, bus);
 
     /// <inheritdoc/>
-    public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus) => Display.Execute(functions, bus);
+    public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus)
+    {
+        if (IsDiskTask(functions.Task))
+        {
+            Disk.Execute(functions, bus);
+        }
+        else
+        {
+            Display.Execute(functions, bus);
+        }
+    }
+
+    private static bool IsDiskTask(int task) => task is AltoTasks.DiskSector or AltoTasks.DiskWord;
 
     private static (uint[] Rom0, ushort[] Constants) AssembleSdkMicrocode()
     {

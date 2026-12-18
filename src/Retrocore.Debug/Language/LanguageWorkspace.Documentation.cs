@@ -35,7 +35,9 @@ internal sealed partial class LanguageWorkspace
         root: RepositoryRoot(analysis.Root))
     {
         Bibliography = SourceBibliography.For(analysis.Root, analysis.Members),
-        IgnoreUnlinkedName = IgnoreUnlinkedName
+        IgnoreUnlinkedName = IgnoreUnlinkedName,
+        IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
+            && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
     };
 
     /// <summary>

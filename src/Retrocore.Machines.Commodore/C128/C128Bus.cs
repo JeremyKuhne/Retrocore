@@ -10,8 +10,8 @@ using Retrocore.Machines.Commodore.Serial;
 namespace Retrocore.Machines.Commodore.C128;
 
 /// <summary>
-///  The 128's bus in C128 mode as the 8502 sees it: the MMU's banking over 128K of RAM and the ROMs, the 8502's port,
-///  the colour RAM and the I/O. <see cref="Z80"/> is the same bus as the Z80 sees it.
+///  The 128's bus as the 8502 sees it, in C128 mode and C64 mode: the MMU's banking over 128K of RAM and the ROMs,
+///  the 8502's port, the colour RAM and the I/O. <see cref="Z80"/> is the same bus as the Z80 sees it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -44,7 +44,27 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   <c>$01</c>), and it reads the colour RAM bank HIRAM picks.
 ///  </para>
 ///  <para>
-///   C64 mode (MCR bit 6) is phase D2's; until then the bus keeps C128 mode's map.
+///   C64 mode, while the MCR's bit 6 is set (<see cref="C128Mmu.C64Mode"/>): the guide's chapter 16 ("C64 mode":
+///   "the C128 basically becomes a C64", its ROMs "look like Commodore 64 ROMs", cartridges "obey the Commodore 64
+///   rules for mapping") and chapter 13 (the MCR: "MMU disappears from memory map"). The 8721 PLA then decodes as the
+///   64's PLA does (<see cref="C64Pla"/>), from the port's LORAM, HIRAM and CHAREN and the expansion port's GAME and
+///   EXROM, with C64 mode's ROM (251913-01) as BASIC and the kernal, the character ROM's 64 set (its first 4K, the
+///   64's 901225) at <c>$D000</c> and, for the VIC-IIe, at <c>$1000-$1FFF</c> of its banks at <c>$0000</c> and
+///   <c>$8000</c> (chapter 8: "In C64 mode the character ROM is available only in banks 0 and 2"). The MMU's
+///   registers are gone from <c>$D500</c> and <c>$FF00</c>; the rest of the I/O stays, the VDC and the VIC-IIe's two
+///   registers with it (<em>Mapping</em>'s appendix E). The colour RAM has one bank (chapter 8, "Color RAM banking":
+///   the second "is not available in C64 mode"), here bank 0, as LORAM and HIRAM are the PLA's then. RAM is bank 0's
+///   64K with no common RAM (chapter 13, the RCR: "These bits have no effect in Commodore 64 mode") and no page
+///   relocation, for the processor and the VIC-IIe both; the guide says the MMU "is still used by the hardware to
+///   manage memory" but not that its bank bits are ignored, so bank 0 is inferred, for the oracle traces to check
+///   (the kernal's C64_MODE is called in the system map, whose bank is 0, so the readings differ only for a program
+///   that sets the MCR from another configuration).
+///  </para>
+///  <para>
+///   A 64 cartridge (<see cref="C64Cartridge"/>) drives the expansion port's GAME and EXROM, which the MMU reads in its
+///   MCR (<see cref="C128Mmu.GameLow"/>) and the kernal's reset tests to enter C64 mode (<em>Mapping</em>'s
+///   <c>$E242</c>), and answers at ROML and ROMH in C64 mode and at I/O 1 and I/O 2 in either mode. Its freeze button
+///   is not wired here yet.
 ///  </para>
 /// </remarks>
 internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
@@ -61,6 +81,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     private readonly byte[] _basicHigh;
     private readonly byte[] _kernal;
     private readonly byte[] _characters;
+    private readonly byte[] _c64;
 
     // The function ROM sockets' ROMs, the internal one's and the expansion port's: each its $8000-$BFFF and, for a 32K
     // ROM, its $C000-$FFFF; empty when the socket is.
@@ -96,6 +117,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         _basicHigh = roms.BasicHigh.ToArray();
         _kernal = roms.Kernal.ToArray();
         _characters = roms.Characters.ToArray();
+        _c64 = roms.C64.ToArray();
         Cia1 = new(_ciaClock, Cia6526Revision.Mos6526);
         Cia2 = new(_ciaClock, Cia6526Revision.Mos6526);
         Vic = new(this, model);
@@ -169,8 +191,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///  stretching"). The chips are the VIC-IIe, the SID, the CIAs and I/O 1 and 2. The VDC is left out, as
     ///  <em>Mapping</em>'s <c>$D030</c> says it keeps up at 2 MHz, though the guide's chapter 16 ("The programmed
     ///  logic array") lists it in the PLA's I/O group with the others; the MMU and the colour RAM are left out too
-    ///  (inferred: the guide lists neither in the group, and the colour RAM is static RAM). The oracle traces are to
-    ///  settle all three.
+    ///  (inferred: the guide lists neither in the group, and the colour RAM is static RAM). MAME's traces can't settle
+    ///  the three, as MAME doesn't model the stretching.
     /// </summary>
     public bool ClockedIoAccessed { get; set; }
 
@@ -193,14 +215,14 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
-    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    ///  Gets whether CIA 2, RESTORE or a cartridge asserts NMI.
     /// </summary>
     public bool NonMaskableInterruptRequested
     {
         get
         {
             LookAtCias();
-            return _cia2Interrupt || _restorePulse > 0;
+            return _cia2Interrupt || _restorePulse > 0 || Cartridge?.Nmi == true;
         }
     }
 
@@ -229,8 +251,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///   follows chapter 16. An empty socket reads as an open bus.
     ///  </para>
     ///  <para>
-    ///   A cartridge's ROM is only its function ROM in C128 mode; a 64 cartridge's EXROM and GAME lines are phase
-    ///   D2's.
+    ///   This is a 128 cartridge's function ROM, which only C128 mode maps; a 64 cartridge, which drives EXROM and GAME
+    ///   and answers in C64 mode, goes in with <see cref="InsertCartridge"/>.
     ///  </para>
     /// </remarks>
     /// <param name="external">Whether the socket is the expansion port's, rather than the internal one.</param>
@@ -253,6 +275,23 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
+    ///  Gets the 64 cartridge in the expansion port, or null.
+    /// </summary>
+    public C64Cartridge? Cartridge { get; private set; }
+
+    /// <summary>
+    ///  Puts a 64 cartridge in the expansion port, or takes it out, as with the power off: the machine should be reset
+    ///  after. Its GAME and EXROM lines reach the MMU, so the kernal's reset finds it and enters C64 mode.
+    /// </summary>
+    /// <param name="cartridge">The cartridge, or null for none.</param>
+    public void InsertCartridge(C64Cartridge? cartridge)
+    {
+        Cartridge = cartridge;
+        cartridge?.Reset();
+        FollowCartridge();
+    }
+
+    /// <summary>
     ///  Gets the 128K of RAM, bank 1's from <c>$10000</c>.
     /// </summary>
     public Span<byte> Ram => _ram;
@@ -271,14 +310,20 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
-    ///  Gets the colour RAM bank the processor sees: LORAM, the port's bit 0.
+    ///  Gets the colour RAM bank the processor sees: LORAM, the port's bit 0, in C128 mode; bank 0 in C64 mode.
     /// </summary>
-    public int ProcessorColourBank => PortLines & 1;
+    public int ProcessorColourBank => Mmu.C64Mode ? 0 : PortLines & 1;
 
     /// <summary>
-    ///  Resets what the system's RESET line resets here: the MMU, the port, the CIAs and the SID. The VIC-IIe keeps its
-    ///  state, as the VIC-II has no reset line (the kernal's IOINIT sets CLKRATE, <em>Mapping</em>'s <c>$D030</c>),
-    ///  and so does the VDC until D1d looks at its reset.
+    ///  Gets the lines the PLA decodes C64 mode's map from: LORAM, HIRAM and CHAREN from the port, and the expansion
+    ///  port's GAME and EXROM as the MMU's MCR reads them, each bit set where the line is high (<see cref="C64Pla"/>).
+    /// </summary>
+    public int C64Lines => (PortLines & 7) | (Mmu.GameLine ? C64Pla.Game : 0) | (Mmu.ExRomLine ? C64Pla.ExRom : 0);
+
+    /// <summary>
+    ///  Resets what the system's RESET line resets here: the MMU, which leaves C64 mode, the port, the CIAs, the SID
+    ///  and a cartridge. The VIC-IIe keeps its state, as the VIC-II has no reset line (the kernal's IOINIT sets
+    ///  CLKRATE, <em>Mapping</em>'s <c>$D030</c>), and so does the VDC until D1d looks at its reset.
     /// </summary>
     public void Reset()
     {
@@ -288,6 +333,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Cia1.Reset();
         Cia2.Reset();
         Sid.Reset();
+        Cartridge?.Reset();
+        FollowCartridge();
         UpdateInputs();
     }
 
@@ -339,6 +386,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <returns>The byte.</returns>
     internal byte ReadMemory(int address, bool sideEffects = true)
     {
+        if (Mmu.C64Mode)
+        {
+            return ReadC64(address, sideEffects);
+        }
+
         int configuration = Mmu.Configuration;
         return C128Pla.Processor(address, configuration, write: false) switch
         {
@@ -362,6 +414,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <param name="value">The byte.</param>
     internal void WriteMemory(int address, byte value)
     {
+        if (Mmu.C64Mode)
+        {
+            WriteC64(address, value);
+            return;
+        }
+
         int configuration = Mmu.Configuration;
         switch (C128Pla.Processor(address, configuration, write: true))
         {
@@ -396,7 +454,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             case 4:
                 return sideEffects ? Sid.Read(offset) : Sid.Peek(offset);
             case 5:
-                return Mmu.ReadIo(offset);
+                return Mmu.C64Mode ? OpenBus : Mmu.ReadIo(offset);
             case 6:
                 return sideEffects ? Vdc.Read(offset) : Vdc.Peek(offset);
             case >= 8 and < 0xC:
@@ -407,6 +465,14 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             case 0xD:
                 UpdateInputs(lightPen: sideEffects);
                 return sideEffects ? Cia2.Read((byte)offset) : Cia2.Peek((byte)offset);
+            case 0xE when Cartridge is not null:
+                byte? io1 = Cartridge.ReadIo1(0xD000 | offset, sideEffects);
+                FollowCartridge();
+                return io1 ?? OpenBus;
+            case 0xF when Cartridge is not null:
+                byte? io2 = Cartridge.ReadIo2(0xD000 | offset, sideEffects);
+                FollowCartridge();
+                return io2 ?? OpenBus;
             default:
                 return OpenBus;
         }
@@ -436,7 +502,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             case 4:
                 Sid.Write(offset, value);
                 break;
-            case 5:
+            case 5 when !Mmu.C64Mode:
                 Mmu.WriteIo(offset, value);
                 break;
             case 6:
@@ -453,7 +519,54 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
                 Cia2.Write((byte)offset, value);
                 UpdateInputs();
                 break;
+            case 0xE:
+                Cartridge?.WriteIo1(0xD000 | offset, value);
+                FollowCartridge();
+                break;
+            case 0xF:
+                Cartridge?.WriteIo2(0xD000 | offset, value);
+                FollowCartridge();
+                break;
         }
+    }
+
+    // C64 mode's map, as the 64's PLA decodes it; RAM is bank 0's, untranslated.
+    private byte ReadC64(int address, bool sideEffects) => C64Pla.Processor(address, C64Lines, write: false) switch
+    {
+        C64Bank.Ram => _ram[address],
+        C64Bank.Basic => C64Rom(address & 0x1FFF),
+        C64Bank.Kernal => C64Rom(0x2000 | (address & 0x1FFF)),
+        C64Bank.CharacterRom => _characters[address & 0x0FFF],
+        C64Bank.Io => ReadIo(address & 0xFFF, sideEffects),
+        C64Bank.RomL => Cartridge?.ReadRomL(address) ?? OpenBus,
+        C64Bank.RomH => Cartridge?.ReadRomH(address) ?? OpenBus,
+        _ => OpenBus
+    };
+
+    private void WriteC64(int address, byte value)
+    {
+        switch (C64Pla.Processor(address, C64Lines, write: true))
+        {
+            case C64Bank.Ram:
+                _ram[address] = value;
+                break;
+            case C64Bank.Io:
+                WriteIo(address & 0xFFF, value);
+                break;
+            case C64Bank.RomL or C64Bank.RomH:
+                // Only in Ultimax: the cartridge's RAM may take it.
+                Cartridge?.WriteRom(address, value);
+                break;
+        }
+    }
+
+    private byte C64Rom(int offset) => offset < _c64.Length ? _c64[offset] : OpenBus;
+
+    // Has the MMU read the cartridge's GAME and EXROM again, as they may have moved.
+    private void FollowCartridge()
+    {
+        Mmu.GameLow = Cartridge is { Game: false };
+        Mmu.ExRomLow = Cartridge is { ExRom: false };
     }
 
     // A function ROM's byte at an address from $8000, or an open bus past its end.
@@ -467,6 +580,18 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     byte IVicIIMemory.Fetch(int address)
     {
         address &= 0x3FFF;
+        if (Mmu.C64Mode)
+        {
+            return C64Pla.Video(address, (Cia2.PortAOutput & 1) != 0, C64Lines) switch
+            {
+                C64Bank.CharacterRom => _characters[address & 0x0FFF],
+
+                // In Ultimax the VIC-IIe's $3000-$3FFF, in each bank, is ROMH's last 4K, as on the 64.
+                C64Bank.RomH => Cartridge?.ReadRomH(0x1000 | (address & 0x0FFF)) ?? OpenBus,
+                _ => _ram[VideoBank | address]
+            };
+        }
+
         return IsCharacterRom(address)
             ? _characters[0x1000 | (address & 0x0FFF)]
             : _ram[(Mmu.VideoBank << 16) | VideoBank | address];
@@ -476,16 +601,19 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     byte IVicIIMemory.FetchColour(int index) => _colourRam[(VideoColourBank << 10) | (index & 0x3FF)];
 
     /// <inheritdoc/>
-    byte IVicIIMemory.ProcessorByte() =>
-        ProgramCounter is { } counter ? _ram[Mmu.Translate(counter())] : (byte)0xFF;
+    byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter
+        ? _ram[Mmu.C64Mode ? counter() : Mmu.Translate(counter())]
+        : (byte)0xFF;
 
     /// <inheritdoc/>
-    bool IVicIIMemory.IsCharacterRom(int address) => IsCharacterRom(address & 0x3FFF);
+    bool IVicIIMemory.IsCharacterRom(int address) => Mmu.C64Mode
+        ? C64Pla.Video(address & 0x3FFF, (Cia2.PortAOutput & 1) != 0, C64Lines) == C64Bank.CharacterRom
+        : IsCharacterRom(address & 0x3FFF);
 
     /// <summary>
-    ///  Gets the colour RAM bank the VIC-IIe sees: HIRAM, the port's bit 1.
+    ///  Gets the colour RAM bank the VIC-IIe sees: HIRAM, the port's bit 1, in C128 mode; bank 0 in C64 mode.
     /// </summary>
-    public int VideoColourBank => (PortLines >> 1) & 1;
+    public int VideoColourBank => Mmu.C64Mode ? 0 : (PortLines >> 1) & 1;
 
     /// <summary>
     ///  Runs the VIC-IIe's cycle, which comes before the processor's access in it.

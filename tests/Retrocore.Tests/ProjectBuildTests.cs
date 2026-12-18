@@ -304,11 +304,17 @@ public sealed class ProjectBuildTests
 
         (code, output, _) = Run("--project", _folder, "--all");
         code.Should().Be(0);
-        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line[..line.IndexOf(':')])
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.Contains(": note: ")).Select(line => line[..line.IndexOf(':')])
             .Should().Equal("game/apple2", "game/pet", "tool/pet");
 
+        // The SDK has no memory map or machine header for the Kaypro's bare target yet, which the build notes.
+        output.Should().Contain("tool/pet: note: the SDK has no memory map for kaypro2 in the 'bare' environment yet, so it links at $0100")
+            .And.Contain("tool/pet: note: the SDK has no machine header, <machine.inc>, for kaypro2 yet.")
+            .And.NotContain("game/pet: note:");
+
         Run("--project", Path.Join(_folder, "tool")).Code.Should().Be(0);
-        Run("--project", _folder, "--target", "tool/pet").Output.Should().StartWith("tool/pet: ");
+        string toolBuilt = $"tool/pet: {Path.Join(_folder, "tool", "artifacts", "pet", "tool.bin")} ($0100-$0100, 1 byte, entry $0100)\n";
+        Run("--project", _folder, "--target", "tool/pet").Output.Should().EndWith(toolBuilt);
         Run("--project", Path.Join(_folder, "missing")).Error.Should().Contain("does not exist");
         BuildCommand.Find(Path.Join(_folder, "game", "artifacts")).Should().Be(Path.Join(_folder, "game", "retrocore.json"));
 
@@ -317,7 +323,26 @@ public sealed class ProjectBuildTests
         (code, output, error) = Run("--project", _folder, "--all");
         code.Should().Be(1);
         error.Should().Contain("target apple2:").And.Contain("target pet:");
-        output.Should().StartWith("tool/pet: ");
+        output.Should().EndWith(toolBuilt);
+
+        // A target the file gets wrong fails alone, with --all and when named; the others still build.
+        Write("game/main.s", "rts");
+        Write("game/retrocore.json", """
+            { "sdk": "1", "cpu": "6502", "sources": ["main.s"], "targets": {
+                "apple2": { "machine": "apple2-iiplus", "environment": "bare" },
+                "wrong": { "machine": "pet4032", "environment": "wozmon" },
+                "pet": { "machine": "pet4032", "environment": "bare" } } }
+            """);
+
+        (code, output, error) = Run("--project", _folder, "--all");
+        code.Should().Be(1);
+        error.Should().EndWith("target wrong: pet4032 does not run the 'wozmon' environment.\n");
+        output.Should().Contain("game/apple2: ").And.Contain("game/pet: ").And.Contain(toolBuilt);
+        Run("--project", _folder, "--target", "game/pet").Code.Should().Be(0);
+        (code, _, error) = Run("--project", _folder, "--target", "wrong");
+        code.Should().Be(1);
+        error.Should().EndWith("target wrong: pet4032 does not run the 'wozmon' environment.\n");
+        Run("--project", _folder).Error.Should().Contain("the targets are game/apple2, game/wrong, game/pet, tool/pet.");
     }
 
     /// <summary>

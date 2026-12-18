@@ -110,20 +110,21 @@ public class ResetInstructionTests
         bool reached = false;
         for (int cycle = 0; cycle < 200 && !reached; cycle++)
         {
-            target.StepCycle();
+            target.Processor.StepCycle();
             reached = target.TakeResetStop();
         }
 
         reached.Should().BeTrue("the NMI is taken once the instruction finishes");
-        target.ProgramCounter.Should().Be(0x0066, "the Z80's NMI handler");
+        target.Processor.ProgramCounter.Should().Be(0x0066, "the Z80's NMI handler");
     }
 
     // Steps to a boundary, then into the instruction there.
     private static void StepIntoAnInstruction(IDebugTarget target)
     {
-        for (int cycle = 0; cycle < 100 && !target.IsInstructionBoundary; cycle++) { target.StepCycle(); }
-        target.IsInstructionBoundary.Should().BeTrue();
-        target.StepCycle();
-        target.InInstruction.Should().BeTrue();
+        IDebugProcessor cpu = target.Processor;
+        for (int cycle = 0; cycle < 100 && !cpu.IsInstructionBoundary; cycle++) { cpu.StepCycle(); }
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.StepCycle();
+        cpu.InInstruction.Should().BeTrue();
     }
 }

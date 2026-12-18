@@ -141,7 +141,8 @@ internal sealed class HoverHandler
                 ? $"`{word.Word}` is a historical name of `{name}`.\n\n{Describe(sites[0])}"
                 : Describe(sites[0]));
         }
-        else if (word.Word.StartsWith('.') && DirectiveDocs.Describe(word.Word) is { } directive)
+        else if (word.Word.StartsWith('.')
+            && DirectiveDocs.Describe(word.Word, SourceText.SupportsWidthAssertions(path, lines, analysis)) is { } directive)
         {
             parts.Add($"**{word.Word}**: {directive}");
         }
@@ -177,6 +178,7 @@ internal sealed class HoverHandler
                 && line <= comment.TargetLine;
 
         DocumentationResolver resolver = _workspace.ResolverFor(analysis);
+        bool widthAssertions = SourceText.SupportsWidthAssertions(path, lines, analysis);
         DocumentationTopic? from = text.AsSpan(commentStart).StartsWith(";;")
             ? analysis.Documentation.Topics.FirstOrDefault(topic => topic.Comments.Any(ContainsCursor))
             : null;
@@ -218,7 +220,7 @@ internal sealed class HoverHandler
         string? description;
         if (target.Kind == DocumentationTargetKind.Directive)
         {
-            description = DirectiveDocs.Describe(target.Name) is { } directive ? $"**{target.Name}**: {directive}" : null;
+            description = DirectiveDocs.Describe(target.Name, widthAssertions) is { } directive ? $"**{target.Name}**: {directive}" : null;
         }
         else if (target.Kind == DocumentationTargetKind.Instruction)
         {

@@ -111,10 +111,10 @@ internal abstract class MachineDebugTarget<TStepper> : DebugTargetBase where TSt
     /// <inheritdoc cref="IDebugMemory.ReadArea"/>
     public override Enum ReadArea(uint address) => _memory.ReadArea(address);
 
-    /// <inheritdoc cref="IDebugTarget.CanPoke"/>
+    /// <inheritdoc cref="IDebugProcessor.CanPoke"/>
     public override bool CanPoke(uint address) => _memory.CanPoke(address);
 
-    /// <inheritdoc cref="IDebugTarget.Poke"/>
+    /// <inheritdoc cref="IDebugProcessor.Poke"/>
     public override void Poke(uint address, byte value) => _memory.Poke(address, value);
 
     /// <inheritdoc cref="IDebugProcessor.StepCycle"/>

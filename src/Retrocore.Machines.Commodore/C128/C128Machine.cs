@@ -25,7 +25,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The clock: a step is one 1 MHz cycle. The Z80 is clocked at 4 MHz only while the VIC-IIe's AEC is low, half of
 ///   each cycle (chapter 16, "Control interface" and figure 16-6), so it runs two T-states a step, about 2 MHz, before
-///   the wait states its bus interface adds, which are left for the oracle traces to settle.
+///   the wait states its bus interface adds, which are not modelled: MAME's traces (<c>C128OracleTests</c>) match the
+///   Z80's start-up cycle for cycle, but MAME runs the Z80 at a flat 4 MHz with none, so they can't settle them.
 ///  </para>
 ///  <para>
 ///   The 8502 runs one cycle a step at 1 MHz and two at 2 MHz, when CLKRATE's bit 0 asks for it (the guide's chapter
@@ -115,6 +116,11 @@ internal sealed class C128Machine
     }
 
     /// <summary>
+    ///  Gets or sets what is called after each cycle of the processor that has the bus, for tracing.
+    /// </summary>
+    internal Action? ProcessorCycled { get; set; }
+
+    /// <summary>
     ///  Gets the VIC-IIe.
     /// </summary>
     public VicII Vic => Bus.Vic;
@@ -162,7 +168,9 @@ internal sealed class C128Machine
             if (!stall)
             {
                 Z80.StepCycle();
+                ProcessorCycled?.Invoke();
                 Z80.StepCycle();
+                ProcessorCycled?.Invoke();
             }
         }
         else
@@ -170,12 +178,14 @@ internal sealed class C128Machine
             ProcessorStarted = true;
             Bus.ClockedIoAccessed = false;
             Processor.StepCycle();
+            ProcessorCycled?.Invoke();
 
             // At 2 MHz the 8502 has both halves of the cycle, but for the VIC-IIe's refresh cycles, and an access to a
             // 1 MHz chip in the first half is stretched to the end of the second. Only the first half's access counts.
             if (Bus.FastClock && (Vic.Cycle is < 11 or > 15) && !Bus.ClockedIoAccessed)
             {
                 Processor.StepCycle();
+                ProcessorCycled?.Invoke();
             }
         }
 

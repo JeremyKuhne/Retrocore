@@ -44,14 +44,14 @@ public sealed class Osi400DebugTargetTests
         int modules)
     {
         IDebugTarget target = Launch(new() { ["model"] = model, ["monitor"] = monitor, ["bootProm"] = boot });
-        target.IsInstructionBoundary.Should().BeTrue();
-        target.ProgramCounter.Should().Be((ushort)entry);
+        target.Processor.IsInstructionBoundary.Should().BeTrue();
+        target.Processor.ProgramCounter.Should().Be((ushort)entry);
         target.TakeResetStop().Should().BeFalse("the launch is not a reset");
 
         DebugInfo debug = new();
         target.Program.AddSdkModules(debug, s_sources);
         debug.Modules.Should().HaveCount(modules);
-        (debug.Position(target, (ushort)entry)?.Chain[0].Path).Should().EndWith(source);
+        (debug.Position(target.Processor, (ushort)entry)?.Chain[0].Path).Should().EndWith(source);
     }
 
     /// <summary>
@@ -121,9 +121,10 @@ public sealed class Osi400DebugTargetTests
             }
 
             IDebugTarget target = Target(client);
-            target.IsIdle.Should().BeTrue();
-            target.IsWaiting.Should().BeTrue();
-            target.IsInstructionBoundary.Should().BeFalse("an idle CPU is not at a boundary the debugger stops at");
+            target.Processor.IsIdle.Should().BeTrue();
+            target.Processor.IsWaiting.Should().BeTrue();
+            target.Processor.IsInstructionBoundary.Should()
+                .BeFalse("an idle CPU is not at a boundary the debugger stops at");
         }
         finally
         {
@@ -305,12 +306,12 @@ public sealed class Osi400DebugTargetTests
         IDebugTarget target = Launch(new() { ["model"] = "6502" });
         target.Program.DefaultLoadAddress.Should().Be(0x0200);
         target.Program.Load(0x0200, [0xA9, 0x5A]);
-        target.Peek(0x0201).Should().Be(0x5A);
-        target.Peek(0x0600).Should().Be(0xA9, "the RAM answers every 1 KB");
+        target.Processor.Peek(0x0201).Should().Be(0x5A);
+        target.Processor.Peek(0x0600).Should().Be(0xA9, "the RAM answers every 1 KB");
         target.Program.Load(0x0601, [0x3C]);
-        target.Peek(0x0201).Should().Be(0x3C, "a load through a mirror writes the RAM");
+        target.Processor.Peek(0x0201).Should().Be(0x3C, "a load through a mirror writes the RAM");
         target.Program.Load(0x03FF, [0x77]);
-        target.Peek(0x03FF).Should().Be(0x77, "a program may end at the last byte");
+        target.Processor.Peek(0x03FF).Should().Be(0x77, "a program may end at the last byte");
 
         Action past = () => target.Program.Load(0xF000, [0xEA]);
         past.Should().Throw<ArgumentException>().WithMessage("*$F000 is not RAM*");
@@ -326,7 +327,7 @@ public sealed class Osi400DebugTargetTests
     {
         IDebugTarget m6502 = Launch(new() { ["model"] = "6502" });
         m6502.Program.Load(0x0200, [0x00]);
-        m6502.Trap(0x0200).Should().Be("BRK at $0200.");
+        m6502.Processor.Trap(0x0200).Should().Be("BRK at $0200.");
 
         Osi400M6800DebugTarget m6800 = Launch6800();
         m6800.Load(0x0200, [0x3F]);

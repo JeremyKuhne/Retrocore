@@ -40,6 +40,11 @@ such as `$FE0000-$FEFFFF`, with six-digit addresses; **Go to** an address in ano
 place, and a followed expression that points outside the window says so and stays. A bank's gaps show as `··`. The
 design for what comes next is in [MemoryViewer.md](backlog/MemoryViewer.md).
 
+The adapter can report the physical memory map and inspect a cursor address in a mapped W65C816 bank.
+The inspector fetches instruction bytes within that program bank, using live E/M/X only at the stopped
+instruction boundary. This does not enable W65C816 machine launch, named storage-bank inspection, or
+the memory editor's banked listing and export.
+
 - **Labels** from the program and the SDK's ROM sources name the bytes: the first label in each row shows in a
   gutter beside the address (dimmed when it starts partway along the row, with **+N** where more start in the row,
   which its tooltip lists with each one's kind: a routine or code, data, or a named address), and a small corner

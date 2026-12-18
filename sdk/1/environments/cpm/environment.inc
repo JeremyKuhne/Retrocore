@@ -2,8 +2,8 @@
 ;; The cpm environment: a CP/M 2.2 program as a .COM file, which the CCP loads at $0100 and runs
 ;;
 ;; A project includes it as <environment.inc>. The build writes the program as a .COM file, the project's name in
-;; capitals cut to eight, and puts it on a copy of the machine's CP/M system disk, which has 4K free; a launch boots
-;; the disk and types the name at CP/M's prompt. The CCP loads the program at $0100 and calls it there, with its return
+;; capitals cut to eight, and puts it on a copy of the machine's CP/M system disk, which has a few K free; a launch
+;; boots the disk and types the name at CP/M's prompt. The CCP loads the program at $0100 and calls it there, with its return
 ;; on the stack. The program goes back with RET if it leaves the CCP alone, or with a warm boot, JP <WarmBoot>,
 ;; which reloads the CCP from the disk. To call CP/M through the BDOS, put the function's number in C and its
 ;; argument in E or DE, then CALL <BdosEntry>. A byte comes back in A, a word in HL. The BDOS preserves no registers.

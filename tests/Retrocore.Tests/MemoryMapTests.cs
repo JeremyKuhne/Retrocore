@@ -289,8 +289,8 @@ public sealed class MemoryMapTests
             // The same machines and sizes, with Disk BASIC.
             ["diskbasic"] = 5,
 
-            // The Kaypro II.
-            ["cpm"] = 1
+            // The Kaypro II, the Model 4 and the Altair with 64K.
+            ["cpm"] = 3
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");

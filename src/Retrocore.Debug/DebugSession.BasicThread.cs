@@ -90,7 +90,7 @@ internal sealed partial class DebugSession
 
     // The BASIC ROM's addresses, when its source applies to the ROM mapped now.
     private BasicRom? ActiveBasic => BasicRuntime is { Rom: { } rom } basic
-        && (basic.RomInMemory || _debug.Position(Target, rom.Gone) is not null) ? rom : null;
+        && (basic.RomInMemory || _debug.Position(Target.Processor, rom.Gone) is not null) ? rom : null;
 
     private bool BasicDirect => BasicRuntime?.InDirectMode ?? true;
 
@@ -103,7 +103,8 @@ internal sealed partial class DebugSession
     private JsonArray Threads()
     {
         // As a JsonNode, so the array takes it with Add(JsonNode) rather than Add<T>, which Native AOT cannot compile.
-        JsonArray threads = [(JsonNode)new JsonObject { ["id"] = 1, ["name"] = _target?.ThreadName ?? "CPU" }];
+        string name = _target?.Processor.ThreadName ?? "CPU";
+        JsonArray threads = [(JsonNode)new JsonObject { ["id"] = 1, ["name"] = name }];
         if (_target is not null && HasBasicThread)
         {
             threads.Add((JsonNode)new JsonObject
@@ -124,7 +125,7 @@ internal sealed partial class DebugSession
         {
             threads.Add((JsonNode)new JsonObject
             {
-                ["id"] = SoftCardThread, ["name"] = second.ThreadName
+                ["id"] = SoftCardThread, ["name"] = second.Processor.ThreadName
             });
         }
 
@@ -560,7 +561,7 @@ internal sealed partial class DebugSession
                 ? last.Address
                 : view?.Addresses.GetValueOrDefault(line) + Basic.LineHeader ?? 0;
 
-            string note = Interpreter.InRom(Target.ProgramCounter) ? "" : $" (in machine code at ${Target.ProgramCounter:X4})";
+            string note = Interpreter.InRom(Target.Processor.ProgramCounter) ? "" : $" (in machine code at ${Target.Processor.ProgramCounter:X4})";
             frames.Add(BasicFrame(view, file, frames.Count, line, address, note));
             foreach ((int caller, int pointer, string kind) in BasicCallEntries())
             {
@@ -835,8 +836,8 @@ internal sealed partial class DebugSession
     private JsonObject GotoStatement(int target)
     {
         if (ActiveBasic is null
-            || !Target.IsInstructionBoundary
-            || Interpreter.StatementStart((ushort)Target.ProgramCounter) is null
+            || !Target.Processor.IsInstructionBoundary
+            || Interpreter.StatementStart((ushort)Target.Processor.ProgramCounter) is null
             || BasicDirect)
         {
             throw new InvalidOperationException(NotAtStatement);

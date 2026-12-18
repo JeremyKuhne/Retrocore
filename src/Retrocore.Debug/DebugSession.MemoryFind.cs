@@ -36,8 +36,8 @@ internal sealed partial class DebugSession
         int from = args.Int("from") ?? 0;
         bool backward = args.Bool("backward") ?? false;
 
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
-        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
+        IDebugMemory modules = bank is null ? Target.Processor : new BankMemory(bank);
         ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
         (_, SortedDictionary<int, string> names) = LabelsAndNames(bank, memory);
         int? directPage = DirectPage(set);

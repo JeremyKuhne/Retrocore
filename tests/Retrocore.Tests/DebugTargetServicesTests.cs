@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Apple2;
 using System.Text.Json.Nodes;
 
@@ -213,6 +214,37 @@ public sealed class DebugTargetServicesTests
         machine.Bus.InstallSoftCard(slot: 4);
         SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         ((IDebugTarget)softCard).Audio.Should().BeSameAs(audio);
+    }
+
+    /// <summary>
+    ///  The machine's model is its state's, and its sound mode follows the sound request, on the SoftCard's view
+    ///  too.
+    /// </summary>
+    [TestMethod]
+    public void ModelAndSoundModeComeFromTheMachineState()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        target.MachineModel.Should().Be(target.MachineState()["model"]?.GetValue<string>()).And.NotBeNullOrEmpty();
+        target.MainAudio.Mode.Should().Be("speaker");
+        target.Devices.Requests["apple2/sound"](new JsonObject { ["mode"] = "off" });
+        target.MainAudio.Mode.Should().Be("off");
+
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        ((IDebugTarget)softCard).MachineModel.Should().Be(target.MachineModel, "the SoftCard is in the same machine");
+        softCard.MainAudio.Mode.Should().Be("off");
+    }
+
+    /// <summary>
+    ///  The Apple-1, with no sound and one model, has neither a sound mode nor a model name.
+    /// </summary>
+    [TestMethod]
+    public void MachineWithoutSoundOrModelsHasNeither()
+    {
+        using Apple1DebugTarget target = new(new Apple1Machine(new(), Apple1MachineTests.Roms));
+        ((IDebugTarget)target).MainAudio.Mode.Should().BeNull();
+        ((IDebugTarget)target).MachineModel.Should().BeNull("the Apple-1 has one model");
     }
 
     // An Apple IIe with blank ROMs.

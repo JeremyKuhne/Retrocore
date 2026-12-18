@@ -921,11 +921,92 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  The Z80 sample's <c>kaypro-cpm</c> target boots CP/M on the Kaypro II, and the program shows its greeting through
-    ///  the BDOS and warm boots back to <c>A&gt;</c>. Without the Kaypro II's CP/M disk the test is inconclusive.
+    ///  A <c>cpm</c> target's launch on the Model 4 and the Altair fits the disk controller, puts its disk, the machine's
+    ///  CP/M disk with the program added, in drive 0, types the program's name at <c>A&gt;</c>, and stops at
+    ///  <c>$0100</c>; the program then writes its line through the BDOS. Its target cannot give the disk controller, nor
+    ///  on the Altair its PROMs or its console.
+    ///  Without the machine's CP/M disk the test is inconclusive.
     /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="cpu">The project's CPU.</param>
     [TestMethod]
-    public void Z80SampleRunsUnderCpm()
+    [DataRow("trs80-model4", "z80")]
+    [DataRow("altair", "8080")]
+    public void CpmLaunchBootsItsDiskOnTheModel4AndAltair(string machine, string cpu)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "hello", "cpu": "{{cpu}}", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "cpm": { "machine": "{{machine}}", "environment": "cpm" },
+                           "own": { "machine": "{{machine}}", "environment": "cpm", "options": { "diskController": true } } } }
+            """);
+
+        // The 8080's MVI, LXI, CALL and JMP: bytes both CPUs take.
+        string main = Write("src/main.s", """
+            START:
+                .byte $11
+                .word MESSAGE
+                .byte $0E, 9
+                .byte $CD
+                .word 5
+            LOOP:
+                .byte $C3
+                .word LOOP
+            MESSAGE:
+                .byte "LOADED FROM CP/M", 13, 10, "$"
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", Launch("own")).Should().EndWith(
+            "a cpm target boots its own disk in drive A and types its program's name, so its options and its launch cannot give 'diskController'.");
+
+        if (machine == "altair")
+        {
+            // The Altair's boots through DBL, on CP/M 2.2b's 2SIO console.
+            JsonObject proms = Launch("cpm");
+            proms["proms"] = new JsonArray("mbl");
+            client.Fails("launch", proms).Should().EndWith("so its options and its launch cannot give 'proms'.");
+            JsonObject console = Launch("cpm");
+            console["console"] = "sio";
+            client.Fails("launch", console).Should().EndWith("so its options and its launch cannot give 'console'.");
+        }
+
+        JsonObject cpm = Launch("cpm");
+        cpm["diskSpeed"] = "skip";
+        JsonObject? launched = client.TryRequest("launch", cpm, out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The machine's CP/M disk was not found: {failure}");
+        }
+
+        (launched["project"]?["entry"]?.GetValue<int>()).Should().Be(0x0100);
+        launched["mediaSpeedResult"]?.String("kind").Should().Be("disk", "CP/M's boot and load report their speed");
+        JsonObject set = client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 8 })
+        });
+
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program runs to its loop once it has written its line");
+        string screen = string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
+        screen.Should().Contain("A>HELLO").And.Contain("LOADED FROM CP/M");
+    }
+
+    /// <summary>
+    ///  The Z80 sample's <c>cpm</c> targets boot CP/M, on the Kaypro II and the Model 4, and the program shows its
+    ///  greeting through the BDOS and warm boots back to <c>A&gt;</c>. Without the machine's CP/M disk the test is
+    ///  inconclusive.
+    /// </summary>
+    /// <param name="target">The sample's target.</param>
+    [TestMethod]
+    [DataRow("kaypro-cpm")]
+    [DataRow("trs80-model4-cpm")]
+    public void Z80SampleRunsUnderCpm(string target)
     {
         string sample = Path.Join(RepositoryRoot(), "sample", "z80");
         using DapTestClient client = new();
@@ -933,7 +1014,7 @@ public sealed class ProjectLaunchTests
         JsonObject launch = new()
         {
             ["project"] = sample,
-            ["target"] = "kaypro-cpm",
+            ["target"] = target,
             ["stopOnEntry"] = false,
             ["speed"] = "max"
         };
@@ -941,7 +1022,7 @@ public sealed class ProjectLaunchTests
         if (client.TryRequest("launch", launch, out string? failure) is null)
         {
             failure.Should().Contain("was not found by its hash");
-            Assert.Inconclusive($"The Kaypro II's CP/M disk was not found: {failure}");
+            Assert.Inconclusive($"The machine's CP/M disk was not found: {failure}");
         }
 
         client.Request("configurationDone", []);

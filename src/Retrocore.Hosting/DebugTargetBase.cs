@@ -14,11 +14,12 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The base of every debug target: it implements <see cref="IDebugTarget"/>, with abstract members for what each
+///  The base of every debug target: it implements <see cref="IDebugTarget"/>, and is also the
+///  <see cref="IDebugProcessor"/> its <see cref="Processor"/> returns, with abstract members for what each
 ///  target must give and virtual members holding the defaults, so a target overrides them and the compiler checks
 ///  every override's name and signature.
 /// </summary>
-internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
+internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugProcessor
 {
     /// <inheritdoc/>
     public abstract byte Peek(uint address);
@@ -482,6 +483,18 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// </summary>
     /// <returns>A new object.</returns>
     public abstract JsonObject MachineState();
+
+    /// <inheritdoc/>
+    public IDebugProcessor Processor => this;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The <c>model</c> of <see cref="MachineState"/>.
+    ///  </para>
+    /// </remarks>
+    public virtual string? MachineModel =>
+        MachineState()["model"] is JsonValue model && model.TryGetValue(out string? text) ? text : null;
 
     /// <inheritdoc cref="IDisplay.State"/>
     public abstract JsonObject ScreenState();

@@ -40,9 +40,12 @@ internal sealed partial class AnalysisEngine
     {
         ulong[] reached = new ulong[_length];
         ulong[] processed = new ulong[_length];
+        W65C816AddressFacts[] addresses = new W65C816AddressFacts[_length];
         Stack<int> pending = new();
         int[]? linearPinBytes = null;
         SortedSet<int>? continuations = null;
+        Dictionary<int, (ulong Modes, W65C816AddressFacts Addresses)>? reservationExits = null;
+        bool opaqueAddressExit = false;
         foreach (AnalysisRegion region in _project.Regions)
         {
             if (region.Kind != AnalysisRegionKind.Code) { continue; }
@@ -91,6 +94,7 @@ internal sealed partial class AnalysisEngine
 
             ulong remaining = reached[start] & ~processed[start];
             processed[start] = reached[start];
+            W65C816AddressFacts beforeAddresses = addresses[start];
             for (; remaining != 0; remaining &= remaining - 1)
             {
                 int incoming = BitOperations.TrailingZeroCount(remaining);
@@ -102,11 +106,17 @@ internal sealed partial class AnalysisEngine
                 if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _)
                     || !CanFollowInstruction(start, instruction.Size))
                 {
+                    // A reachable path abandoned at a storage or reservation boundary may rejoin elsewhere.
+                    opaqueAddressExit = true;
                     continue;
                 }
 
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
+                // Vector seeds are not modeled edges from a trap or wait to the handler it runs.
+                opaqueAddressExit |= flow is DisassemblyFlow.Break or DisassemblyFlow.Wait;
+                // A move into PBR can replace the instruction it refetches, changing any register or successor.
+                opaqueAddressExit |= opcode is 0x44 or 0x54 && instruction.GetByte(1) == (byte)(instruction.Address >> 16);
                 bool fallsThrough = FallsThrough(flow);
                 bool? carryTaken = opcode switch
                 {
@@ -131,10 +141,11 @@ internal sealed partial class AnalysisEngine
                     : frame != 0 && PreservesReturnFrame(in instruction, state) ? frame : 0;
 
                 ulong after = (ulong)TransferMode(in instruction, mode) << outgoingFrame;
+                W65C816AddressFacts afterAddresses = TransferAddresses(in instruction, mode, beforeAddresses);
                 uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
-                    if (carryTaken != false) { Add(destination, after); }
+                    if (carryTaken != false) { Add(destination, after, afterAddresses, successor: true); }
                 }
                 else if (flow is DisassemblyFlow.IndirectJump or DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
                 {
@@ -156,37 +167,78 @@ internal sealed partial class AnalysisEngine
 
                         int inline = InlineLength(call, _map.StorageOffset(start + distance));
                         if (inline != 0) { AddLinearContinuation(start, instruction.Size); }
-                        if (inline < 0) { continue; }
+                        if (inline < 0)
+                        {
+                            opaqueAddressExit = true;
+                            continue;
+                        }
+
                         distance += inline;
                     }
 
                     // The callee can return in a different mode; do not infer a calling convention from its opcode.
                     after = AllModes;
+                    afterAddresses = default;
                 }
                 else if (flow is DisassemblyFlow.Break or DisassemblyFlow.Wait)
                 {
                     after = AllModes;
+                    afterAddresses = default;
                 }
 
-                if (pinRemaining == 0 || distance < pinRemaining)
+                int next = _map.StorageOffset(start + distance);
+                if (next >= _length || _pins[next] == AnalysisRegionKind.Data)
                 {
-                    int next = _map.StorageOffset(start + distance);
-                    if (next < _length) { Add(_map.AddressAtOffset(next), after); }
+                    opaqueAddressExit = true;
+                    continue;
+                }
+
+                if (pinRemaining == 0 || distance < pinRemaining || reached[next] != 0)
+                {
+                    Add(_map.AddressAtOffset(next), after, afterAddresses);
+                }
+                else
+                {
+                    // A reservation does not discover code beyond its bounds, but can contribute to an existing join.
+                    reservationExits ??= [];
+                    reservationExits[next] = reservationExits.TryGetValue(next, out var previous)
+                        ? (previous.Modes | after, previous.Addresses.Join(afterAddresses))
+                        : (after, afterAddresses);
                 }
             }
         }
 
+        // An unmodeled exit may rejoin known code after passing through a gap.
+        if (!opaqueAddressExit && reservationExits is null or { Count: 0 }) { _inferredAddresses = addresses; }
         return reached;
 
-        void Add(uint address, ulong modes)
+        void Add(uint address, ulong modes, W65C816AddressFacts facts = default, bool successor = false)
         {
-            if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data) { return; }
+            if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data)
+            {
+                opaqueAddressExit |= successor;
+                return;
+            }
+
+            if (reservationExits?.Remove(offset, out var exit) == true)
+            {
+                modes |= exit.Modes;
+                facts = facts.Join(exit.Addresses);
+            }
+
             if (_project.DecodeModeHints?.TryGetValue(address, out IsaDecodeState hint) == true)
             {
                 modes = ApplyHint(modes, hint);
             }
 
-            if ((reached[offset] | modes) == reached[offset]) { return; }
+            W65C816AddressFacts joined = reached[offset] == 0 ? facts : addresses[offset].Join(facts);
+            if ((reached[offset] | modes) == reached[offset] && joined == addresses[offset]) { return; }
+            if (joined != addresses[offset])
+            {
+                addresses[offset] = joined;
+                processed[offset] = 0;
+            }
+
             reached[offset] |= modes;
             pending.Push(offset);
         }

@@ -18,7 +18,7 @@ checks them.
 - [Layout and sections](#layout-and-sections)
 - [CPUs and instructions](#cpus-and-instructions)
 - [6502 operands](#6502-operands)
-- [W65C816 fixed-width tooling](#w65c816-fixed-width-tooling)
+- [W65C816 tooling](#w65c816-tooling)
 - [Z80 operands](#z80-operands)
 - [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
@@ -452,7 +452,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `Wdc65C02` | The WDC 65C02, with `BRA`, `PHX`/`PHY`/`PLX`/`PLY`, `STZ`, `TRB`, `TSB`, `WAI`, `STP`, and the bit instructions `BBR0`-`BBR7`, `BBS0`-`BBS7`, `RMB0`-`RMB7`, `SMB0`-`SMB7`. |
 | `Rockwell65C02` | The Rockwell 65C02: the WDC set without `WAI` and `STP`. |
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
-| `W65C816` | The WDC 65C816's [fixed-width forms](#w65c816-fixed-width-tooling), with 24-bit addresses and a 16-bit program counter within each bank. Tooling only. |
+| `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. Tooling only. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
@@ -507,17 +507,29 @@ Message: .byte 0
 
 A branch target must be within -128 to +127 bytes.
 
-## W65C816 fixed-width tooling
+## W65C816 tooling
 
 Use `.cpu W65C816` for native assembly and language-server completions. A near branch, `JMP` or `JSR` stays in
 the program bank; use `JML` or `JSL` for a long jump or call. `l:` selects a long address where a form supports it.
 `a:` can choose a 16-bit encoded offset, but does not establish a data bank. See the
 [bank and operand rules](Development.md#w65c816-encoding-contract) for address qualification and width selection.
 
-The assembler does not track the processor mode, M or X flags, direct-page register or data bank. For example,
-`SEP #$20` is a fixed-width instruction, but it does not make `LDA #$12` assemble: the width of that immediate
-requires M. Encode such instructions explicitly with `.byte` if you know their width. Disassembly preserves bytes
-where an unknown width prevents decoding; it does not guess where the next instruction begins.
+Use `.a8` or `.a16` for accumulator immediates and `.i8` or `.i16` for index immediates. These directives take
+no label or operand and emit no bytes. Each controls only its own class of immediates; both start unknown
+and reset to unknown on every `.cpu` directive.
+
+```asm
+.cpu W65C816
+.a16
+.i8
+        lda #$1234
+        ldx #$56
+```
+
+The directives describe the encoding, not the running CPU. They do not execute `REP` or `SEP`. The assembler
+does not track E, M, X, the direct-page register, or the data bank, so `SEP #$20` alone does not establish a width
+for `LDA #$12`. The assembler rejects an immediate whose required width has not been declared. Disassembly
+preserves bytes where the width is unknown; it does not guess where the next instruction begins.
 
 For disassembly, `--hints` can give the known mode at exact instruction addresses, for example
 `"modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }`. The flags are CPU bits:
@@ -530,8 +542,14 @@ With `"inferModes": true`, W65C816 flow analysis can infer widths along statical
 It tracks carry for `XCE` and the width changes from `REP` and `SEP`. Paths must agree at joins. An unknown
 saved status forgets its flags, a call return supplies no mode, and an opaque transfer leaves only explicit
 mode hints in effect. Indirect jumps remain opaque for mode inference, even when discovery follows an image pointer.
+A 16-bit `LDA` immediate followed by `TCD` establishes D. A native `PHK` followed by `PLB` or a completed
+block move with a destination outside PBR establishes DBR. Analysis uses those facts for unindexed memory
+and pointer references only where every modeled incoming path agrees. If a reachable successor leaves the
+image, hits a data or code-reservation boundary the analysis cannot follow, or can be rewritten by a block
+move in PBR, the analysis withholds those address facts. Software traps and waits likewise leave unmodeled
+handler edges. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
-default behavior and it does not model register values or call/return summaries.
+default behavior and it does not generally track register values or infer call/return summaries.
 
 For library callers, `Disassembler.AnalyzeBanks` can follow code references across disjoint program-bank images
 without allocating the unmapped addresses between them. Supply one flow project per bank, with explicit mode hints
@@ -556,8 +574,8 @@ multiple banks. It can verify a wrapped export internally, but `--assemble` cann
 
 No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
 reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
-but there is no W65C816 launch target. Named storage-bank disassembly and Retrocore Memory's banked inspection
-remain disabled for W65C816.
+and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
+disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
 
 ## Z80 operands
 

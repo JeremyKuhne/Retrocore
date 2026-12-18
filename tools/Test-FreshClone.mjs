@@ -68,7 +68,7 @@ function build(clone, name, check = () => {}) {
     const project = JSON.parse(readFileSync(join(clone, "retrocore.json"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
     const targets = Object.keys(project.targets);
     for (const target of targets) {
-        assert.match(output, new RegExp(`^${project.name}/${target}: `, "m"), `${name}: ${target} built`);
+        assert.match(output, new RegExp(`^${project.name}/${target}: (?!note: )`, "m"), `${name}: ${target} built`);
         const folder = join(clone, "artifacts", target);
         assert.ok(existsSync(folder) && readdirSync(folder).length > 0, `${name}: ${target} wrote its files to artifacts/${target}/`);
     }

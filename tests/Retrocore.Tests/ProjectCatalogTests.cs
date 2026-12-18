@@ -65,6 +65,42 @@ public sealed partial class ProjectCatalogTests
     }
 
     /// <summary>
+    ///  Each machine's SDK facts agree with the SDK's files: a machine the catalog says has a header finds a
+    ///  <c>machine.inc</c> in its own folder or its family's, every environment it lists is one a target can name, and
+    ///  every environment but bare runs on some machine.
+    /// </summary>
+    [TestMethod]
+    public void MachinesDescribeTheSdk()
+    {
+        string machines = Path.Join(s_repository, "sdk", "1", "machines");
+        foreach (CatalogMachine machine in CatalogMachine.All)
+        {
+            if (machine.Header)
+            {
+                (File.Exists(Path.Join(machines, machine.Id, "machine.inc")) || File.Exists(Path.Join(machines, machine.Family, "machine.inc")))
+                    .Should().BeTrue($"{machine.Id} has a header");
+            }
+
+            machine.Environments.Should().BeSubsetOf(ProjectTarget.Environments, machine.Id);
+            machine.Environments.Should().NotContain(ProjectTarget.Bare, $"{machine.Id}: every targeted machine runs bare");
+            if (machine.Cpu is not null)
+            {
+                machine.RamKilobytes.Should().BePositive(machine.Id);
+                machine.Columns.Should().BePositive(machine.Id);
+                machine.Rows.Should().BePositive(machine.Id);
+            }
+        }
+
+        foreach (string family in Directory.EnumerateDirectories(machines).Select(folder => Path.GetFileName(folder)))
+        {
+            CatalogMachine.All.Should().Contain(machine => machine.Header && (machine.Id == family || machine.Family == family), $"{family}'s header is for some machine");
+        }
+
+        ProjectTarget.Environments.Where(environment => environment != ProjectTarget.Bare)
+            .Should().OnlyContain(environment => CatalogMachine.All.Any(machine => machine.Environments.Contains(environment)));
+    }
+
+    /// <summary>
     ///  The schema lists the catalog's machines a project targets, the CPUs, the environments and each object's fields
     ///  as the loader takes them.
     /// </summary>

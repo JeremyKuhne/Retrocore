@@ -6,12 +6,19 @@ namespace Retrocore.Hosting.Project;
 
 /// <summary>
 ///  A machine as the extension's catalog names it, the names Start Machine and machine files use: the launch options
-///  that make it that machine, its family's platform folder, and its CPU.
+///  that make it that machine, its family's platform folder, and its CPU; and what the SDK knows of it, its RAM and
+///  text screen, the environments a project builds for it and whether it has a <c>machine.inc</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The ids and launch options are the extension's (<c>extension/src/machines.ts</c>), which
 ///   <c>launchConfiguration</c> there spreads into the launch configuration that <c>startFlow.ts</c> starts; a test keeps the two tables the same.
+///  </para>
+///  <para>
+///   It gives a machine's SDK facts: the <c>RC_RAM_KB</c> and <c>RC_SCREEN_*</c> defines (<c>TargetDefines</c>, which
+///   still sizes the Model I's and VIC-20's RAM from their options), the environments a target may pair it with
+///   (<c>ProjectTarget.Runs</c>), and which machines have a header. Tests keep the schema's machine list, the
+///   extension's catalog and the SDK's headers in step with it.
 ///  </para>
 /// </remarks>
 /// <param name="Id">The catalog's id, such as <c>apple2-iiplus</c>; it also names the model's platform folder.</param>
@@ -29,52 +36,86 @@ namespace Retrocore.Hosting.Project;
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
 ///  address for the machine, such as <c>$6000</c> on the Apple II.
 /// </param>
-internal sealed record CatalogMachine(string Id, string Machine, string? Model, string? Rom, string Family, ProjectCpu? Cpu, int LoadAddress)
+/// <param name="RamKilobytes">
+///  The machine's RAM in kilobytes when its target gives no <c>ramKilobytes</c>: the launch's own default, counted as
+///  the option counts it, so the Apple II's is the RAM on its board, 48K, without a language card or auxiliary memory.
+///  The Model I's and the VIC-20's follow their options instead (<c>TargetDefines.RamKilobytes</c>).
+/// </param>
+/// <param name="Columns">
+///  The text screen's columns as the machine's ROM starts it: the Model 4 and 4P start in the Model III's 64 by 16, the
+///  Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24, and the Model
+///  100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30 rows of 12 of its
+///  720 by 364 bitmap's lines. The ColecoVision's is the video chip's 32 by 24 pattern names.
+/// </param>
+/// <param name="Rows">The text screen's rows, as <paramref name="Columns"/> gives them.</param>
+/// <param name="Environments">
+///  The environments besides <c>bare</c> a target may pair the machine with, as the SDK plan's targets table pairs
+///  them; every machine a project targets runs <c>bare</c>. An environment may still refuse to build for one it does
+///  not support yet, naming those it does: <c>trsdos</c> the Model I and 4P, and <c>cpm</c> the Model 4P and the
+///  Apple II without its Plus.
+/// </param>
+/// <param name="Header">
+///  Whether the SDK has a <c>machine.inc</c> for the machine: its own folder's, or its family's that asserts it is
+///  for it (the TRS-80's is for the Level II models, not Level I, the Model II family or the 4P).
+/// </param>
+internal sealed record CatalogMachine(
+    string Id,
+    string Machine,
+    string? Model,
+    string? Rom,
+    string Family,
+    ProjectCpu? Cpu,
+    int LoadAddress,
+    int RamKilobytes,
+    int Columns,
+    int Rows,
+    IReadOnlyList<string> Environments,
+    bool Header)
 {
     /// <summary>
     ///  Gets every machine in the catalog, in its order.
     /// </summary>
     internal static IReadOnlyList<CatalogMachine> All { get; } =
     [
-        Of("apple2-iie-enhanced", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iie-enhanced"),
-        Of("apple2-iie", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iie"),
-        Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus"),
-        Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii"),
-        Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000),
-        Of("trs80-model1-level2", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000),
-        Of("trs80-model1-level1", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, rom: "level1"),
-        Of("trs80-model3", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3"),
-        Of("trs80-model3-level1", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3", rom: "level1"),
-        Of("trs80-model4", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "4"),
-        Of("trs80-model4p", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "4p"),
-        Of("trs80-model2", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "2"),
-        Of("trs80-model12", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "12"),
-        Of("trs80-model16", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "16"),
-        Of("trs80-model100", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "100"),
-        Of("tandy102", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "102"),
-        Of("apple1", "apple1", "apple1", ProjectCpu.Mos6502, 0x0300),
-        Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1"),
-        Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2"),
-        Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3"),
-        Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2"),
-        Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001"),
-        Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032"),
-        Of("pet4032-business", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032-business"),
-        Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400),
-        Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000),
-        Of("bbcb", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbcb"),
-        Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca"),
-        Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800"),
-        Of("atari400", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari400"),
-        Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100),
-        Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502"),
-        Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800"),
-        Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100),
-        Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000),
-        Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000),
-        Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000),
+        Of("apple2-iie-enhanced", "apple2", "apple2", ProjectCpu.Rockwell65C02, 0x6000, model: "iie-enhanced", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
+        Of("apple2-iie", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iie", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
+        Of("apple2-iiplus", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "iiplus", ram: 48, screen: (40, 24), environments: ["dos33", "prodos", "cpm"], header: true),
+        Of("apple2-ii", "apple2", "apple2", ProjectCpu.Mos6502, 0x6000, model: "ii", ram: 48, screen: (40, 24), environments: ["dos33", "cpm"], header: true),
+        Of("apple3", "apple3", "apple3", ProjectCpu.Mos6502, 0x2000, ram: 256, screen: (40, 24), environments: ["sos"], header: true),
+        Of("trs80-model1-level2", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),
+        Of("trs80-model1-level1", "trs80-model1", "trs80", ProjectCpu.Z80, 0x7000, rom: "level1", ram: 4, screen: (64, 16)),
+        Of("trs80-model3", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3", ram: 48, screen: (64, 16), environments: ["level2", "trsdos"], header: true),
+        Of("trs80-model3-level1", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "3", rom: "level1", ram: 48, screen: (64, 16)),
+        Of("trs80-model4", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "4", ram: 128, screen: (64, 16), environments: ["trsdos", "cpm"], header: true),
+        Of("trs80-model4p", "trs80-model3", "trs80", ProjectCpu.Z80, 0x7000, model: "4p", ram: 128, screen: (64, 16), environments: ["trsdos", "cpm"]),
+        Of("trs80-model2", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "2", ram: 64, screen: (80, 24)),
+        Of("trs80-model12", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "12", ram: 64, screen: (80, 24)),
+        Of("trs80-model16", "trs80-model2", "trs80", ProjectCpu.Z80, 0x7000, model: "16", ram: 64, screen: (80, 24)),
+        Of("trs80-model100", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "100", ram: 32, screen: (40, 8)),
+        Of("tandy102", "trs80-model100", "trs80-model100", ProjectCpu.I8085, 0xE000, model: "102", ram: 32, screen: (40, 8)),
+        Of("apple1", "apple1", "apple1", ProjectCpu.Mos6502, 0x0300, ram: 4, screen: (40, 24), environments: ["wozmon"], header: true),
+        Of("coco1", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco1", ram: 16, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
+        Of("coco2", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco2", ram: 64, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
+        Of("coco3", "coco", "coco", ProjectCpu.M6809, 0x3000, model: "coco3", ram: 128, screen: (32, 16), environments: ["colorbasic", "diskbasic"], header: true),
+        Of("pet2001-basic2", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001-basic2", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
+        Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
+        Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
+        Of("pet4032-business", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032-business", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
+        Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400, ram: 5, screen: (22, 23)),
+        Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000, ram: 64, screen: (40, 25)),
+        Of("bbcb", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbcb", ram: 32, screen: (40, 25), environments: ["dfs"], header: true),
+        Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca", ram: 16, screen: (40, 25), environments: ["dfs"], header: true),
+        Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800", ram: 48, screen: (40, 24)),
+        Of("atari400", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari400", ram: 16, screen: (40, 24)),
+        Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
+        Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
+        Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000, ram: 1024, screen: (90, 30)),
+        Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000, ram: 1, screen: (32, 24)),
+        Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
-        Of("alto", "alto", "alto", cpu: null, 0x400)
+        Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0))
     ];
 
     /// <summary>
@@ -118,6 +159,10 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
         string family,
         ProjectCpu? cpu,
         int loadAddress,
+        int ram,
+        (int Columns, int Rows) screen,
         string? model = null,
-        string? rom = null) => new(id, machine, model, rom, family, cpu, loadAddress);
+        string? rom = null,
+        string[]? environments = null,
+        bool header = false) => new(id, machine, model, rom, family, cpu, loadAddress, ram, screen.Columns, screen.Rows, environments ?? [], header);
 }

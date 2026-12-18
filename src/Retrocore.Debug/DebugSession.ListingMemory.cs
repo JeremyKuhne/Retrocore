@@ -15,10 +15,13 @@ internal sealed partial class DebugSession
     /// <param name="memory">The memory debug modules read, for its areas.</param>
     /// <param name="read">Reads a byte of the listing's space, or null where it cannot be read.</param>
     /// <param name="origin">Where the window starts: $0000 in a 16-bit space.</param>
-    private sealed class ListingMemory(IDebugMemory memory, Func<long, byte?> read, long origin) : IDebugMemory
+    private sealed class ListingMemory(IDebugMemory memory, Func<long, byte?> read, long origin) : IDebugMemory, IAreaScopedMemory
     {
         // Each window address's byte plus one, -1 where it cannot be read, or 0 where it is not read yet.
         private readonly short[] _bytes = new short[ViewSize];
+
+        /// <inheritdoc/>
+        public bool ScopesAreas => memory is IAreaScopedMemory { ScopesAreas: true };
 
         /// <summary>
         ///  Gets where the window starts.

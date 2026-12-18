@@ -450,7 +450,7 @@ Steps, one PR each:
 
 #### The 6801s in the debugger
 
-The Adam has five 6801s beside the Z80: the ADAMnet master on the main board, and the keyboard's, the printer's,
+The Adam has six 6801s beside the Z80: the ADAMnet master on the main board, and the keyboard's, the printer's,
 the Data Pack drive's and each disk drive's. Unlike the SoftCard's Z80, which runs only while it has the bus, they
 all run at once, each clocked in E cycles as the machine steps. The SDK assembles their firmware from
 `Master.asm`, `Keyboard.asm`, `Printer.asm`, `DataPack.asm` and `Disk.asm`, so their code can be shown and stepped

@@ -54,7 +54,7 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
         _chip = chip;
         Area = area;
         ThreadName = threadName;
-        _calls = new(this);
+        _calls = new(this, m6801: true);
         Bank = new(
             bank,
             threadName,
@@ -63,10 +63,14 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
             PeekByte,
             chip.PokeRam,
             M6800Isa.M6801InstructionSet,
-            InRam);
+            InRam,
+            ScopesAreas: true);
 
         chip.Stepped = Observe;
     }
+
+    /// <inheritdoc/>
+    public bool ScopesAreas => true;
 
     /// <summary>
     ///  Gets the area that names the 6801's memory.
@@ -256,20 +260,21 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   One E cycle of this 6801: the Adam's Z80 T-states until the 6801 has run its next cycle.
+    ///   One E cycle of this 6801: the Adam's Z80 cycles until the 6801 has run its next one.
     ///  </para>
     /// </remarks>
     public override bool StepCycle()
     {
         ulong before = _chip.CycleCount;
 
-        // The 6801s run an E cycle every few T-states; the bound only guards against a chip held in reset.
+        // The 6801s run an E cycle every few Z80 cycles, even in reset; the bound only guards against a machine that
+        // stops stepping its 6801s.
         for (int count = 0; count < 64 && _chip.CycleCount == before; count++) { _host.Processor.StepCycle(); }
         return _chip.CycleCount != before && _chip.LastCycle.IsOpcodeFetch;
     }
 
     /// <inheritdoc/>
-    public override (uint Target, int Length)? CallAt(uint address) => M6800CallStack.CallAt(this, (ushort)address);
+    public override (uint Target, int Length)? CallAt(uint address) => M6800CallStack.CallAt(this, (ushort)address, m6801: true);
 
     /// <inheritdoc/>
     public override string? Trap(uint address) =>

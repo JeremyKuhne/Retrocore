@@ -13,8 +13,11 @@ internal sealed partial class DebugSession
     ///  module whose code lives in the bank finds its lines and labels there, whatever the memory map maps now.
     /// </summary>
     /// <param name="Bank">The bank.</param>
-    private sealed record BankMemory(DebugMemoryBank Bank) : IDebugMemory
+    private sealed record BankMemory(DebugMemoryBank Bank) : IDebugMemory, IAreaScopedMemory
     {
+        /// <inheritdoc/>
+        public bool ScopesAreas => Bank.ScopesAreas;
+
         /// <inheritdoc/>
         public byte Peek(uint address) => Bank.Peek((ushort)address) ?? 0xFF;
 

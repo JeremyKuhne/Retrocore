@@ -17,9 +17,12 @@ internal sealed partial class DebugSession
 {
     private const int SoftCardThread = 4;
 
-    // The first coprocessor thread's frame ids start after this, each next one's this much later; the machine CPU's
-    // are 1 up to it.
+    // The first coprocessor thread's frame ids start after this; the machine CPU's are 1 up to it.
     private const int SoftCardFrameBase = 1000;
+
+    // The frame ids each coprocessor thread has: more than a call stack's most frames (CallFrames.MaximumFrames) with
+    // its macro levels, and few enough that six threads end below the Pascal thread's (PascalFrameBase).
+    private const int CoprocessorFrames = 5000;
 
     // The thread of the last stop, whose top frame hides the macro levels the stop hides.
     private int _stoppedThread = 1;
@@ -68,15 +71,15 @@ internal sealed partial class DebugSession
 
     // The frame ids of a thread's frames start after this.
     private static int FrameBase(int thread) =>
-        thread >= SoftCardThread ? SoftCardFrameBase * (thread - SoftCardThread + 1) : 0;
+        thread >= SoftCardThread ? SoftCardFrameBase + (CoprocessorFrames * (thread - SoftCardThread)) : 0;
 
     // A frame id's thread and its index in that thread's frames. The coprocessors' frames run from SoftCardFrameBase
-    // up to the Pascal thread's, SoftCardFrameBase ids to a thread.
+    // up to the Pascal thread's, CoprocessorFrames ids to a thread.
     private static (int Thread, int Index) FrameIndex(int frameId)
     {
         if (frameId <= SoftCardFrameBase || frameId >= PascalFrameBase) { return (1, frameId - 1); }
-        int coprocessor = frameId / SoftCardFrameBase;
-        return (SoftCardThread + coprocessor - 1, frameId - (coprocessor * SoftCardFrameBase) - 1);
+        int coprocessor = (frameId - SoftCardFrameBase - 1) / CoprocessorFrames;
+        return (SoftCardThread + coprocessor, frameId - FrameBase(SoftCardThread + coprocessor) - 1);
     }
 
     // The view whose registers and memory a frame shows.

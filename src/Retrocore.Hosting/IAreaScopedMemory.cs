@@ -5,9 +5,13 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The memory of a processor beside the machine's own whose code only the modules naming its area describe, such as
-///  one of the Adam's 6801s: a module with no area is the machine CPU's, wherever its addresses fall.
+///  Memory that can be a processor's beside the machine's own, whose code only the modules naming its area describe,
+///  such as one of the Adam's 6801s: a module with no area is the machine CPU's, wherever its addresses fall.
 /// </summary>
 internal interface IAreaScopedMemory
 {
+    /// <summary>
+    ///  Gets whether only the modules naming its area describe this memory.
+    /// </summary>
+    bool ScopesAreas { get; }
 }

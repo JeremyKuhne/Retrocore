@@ -196,19 +196,34 @@ public sealed class AdamDebugTargetTests
 
             DebugInfo debug = new();
             target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
-            target.Machine.Run(ColecoTiming.ClockHertz / 10);
+            // Each 6801's firmware calls its routines from its main loop; the deepest stack seen while running shows
+            // that the calls are followed.
+            int[] deepest = new int[target.Network.Count];
+            for (int slice = 0; slice < 10_000; slice++)
+            {
+                target.Machine.Run(ColecoTiming.ClockHertz / 100_000);
+                for (int index = 0; index < target.Network.Count; index++)
+                {
+                    Adam6801DebugTarget running = target.Network[index];
+                    deepest[index] = Math.Max(deepest[index], running.CallStack.Frames(running.Frame).Length);
+                }
+            }
+
             string[] sources = ["Master.asm", "Keyboard.asm", "DataPack.asm", "Printer.asm", "Disk.asm", "Disk.asm"];
             for (int index = 0; index < target.Network.Count; index++)
             {
                 Adam6801DebugTarget view = target.Network[index];
                 view.Cpu.Should().Be("M6801");
                 view.ProgramCounter.Should().BeGreaterThanOrEqualTo(0xF000u, view.ThreadName);
-                debug.Position(view, view.ProgramCounter)?.Chain[0].Path.Should().EndWith(sources[index], view.ThreadName);
+                (debug.Position(view, view.ProgramCounter)?.Chain[0].Path ?? "").Should().EndWith(
+                    sources[index],
+                    view.ThreadName);
+
                 (debug.Position(target, view.ProgramCounter)?.Chain[0].Path ?? "").Should().NotEndWith(
                     sources[index],
                     "the Z80's memory there is its own, not the firmware");
 
-                view.CallStack.Frames(view.Frame).Should().NotBeEmpty(view.ThreadName);
+                deepest[index].Should().BeGreaterThan(1, view.ThreadName);
             }
 
             // The internal RAM is the debugger's to write, the registers and ROM are not.

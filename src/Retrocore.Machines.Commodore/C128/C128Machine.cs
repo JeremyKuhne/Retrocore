@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6502;
+using Retrocore.Machines.Commodore.C64;
 using Retrocore.Cpu.Z80;
 
 namespace Retrocore.Machines.Commodore.C128;
@@ -24,12 +25,29 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The clock: a step is one 1 MHz cycle. The Z80 is clocked at 4 MHz only while the VIC-IIe's AEC is low, half of
 ///   each cycle (chapter 16, "Control interface" and figure 16-6), so it runs two T-states a step, about 2 MHz, before
-///   the wait states its bus interface adds, which are left for the oracle traces to settle. The 8502's 2 MHz mode is
-///   step D1c's, with the VIC-IIe's register that selects it.
+///   the wait states its bus interface adds, which are left for the oracle traces to settle. The 8502 runs at 1 MHz
+///   whatever CLKRATE asks for, until a later step of D1 adds 2 MHz.
+///  </para>
+///  <para>
+///   Each cycle the VIC-IIe runs first, then the processor that has the bus, then the CIAs and the SID, and the 8502
+///   sees IRQ and NMI as the devices drove them a cycle before, as <see cref="C64.C64Machine"/> does. The VIC-IIe's
+///   BA is the 8502's RDY, and holds the Z80 off the bus too (the guide's chapter 16, "Processor switching": the Z80
+///   takes a bus request from the VIC chip's BA). The Z80's interrupt line is left for CP/M's phase.
 ///  </para>
 /// </remarks>
 internal sealed class C128Machine
 {
+    // The lines the machine drives: IRQ, NMI and RDY.
+    private const ProcessorSignals DrivenSignals = ProcessorSignals.InterruptRequest
+        | ProcessorSignals.NonMaskableInterrupt
+        | ProcessorSignals.ReadStall;
+
+    private bool _irqBefore;
+    private bool _nmiBefore;
+    private bool _irq;
+    private bool _nmi;
+    private bool _stall;
+
     /// <summary>
     ///  Creates the machine at power-on.
     /// </summary>
@@ -39,6 +57,7 @@ internal sealed class C128Machine
         Bus = new(roms);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Z80 = new(Bus.Z80);
+        Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Reset();
     }
 
@@ -81,17 +100,62 @@ internal sealed class C128Machine
         Processor.Reset();
         Z80.Reset();
         ProcessorStarted = false;
+
+        // The lines as the devices now drive them, so a reset makes no edge on a line still held.
+        _irqBefore = Bus.InterruptRequested;
+        _nmiBefore = Bus.NonMaskableInterruptRequested;
     }
 
     /// <summary>
-    ///  Runs one 1 MHz cycle: two of the Z80's T-states while it has the bus, or one of the 8502's cycles.
+    ///  Gets the VIC-IIe.
+    /// </summary>
+    public VicII Vic => Bus.Vic;
+
+    /// <summary>
+    ///  Runs one 1 MHz cycle: the VIC-IIe's, then two of the Z80's T-states while it has the bus or one of the 8502's
+    ///  cycles, then the other devices'.
     /// </summary>
     public void Step()
     {
+        Bus.TickVideo();
+        bool irq = _irqBefore;
+        bool nmi = _nmiBefore;
+        _irqBefore = Bus.InterruptRequested;
+        _nmiBefore = Bus.NonMaskableInterruptRequested;
+        bool stall = Bus.Vic.BusUnavailable;
+        if (irq != _irq || nmi != _nmi || stall != _stall)
+        {
+            ProcessorSignals signals = Processor.Signals & ~DrivenSignals;
+            if (irq)
+            {
+                signals |= ProcessorSignals.InterruptRequest;
+            }
+
+            if (nmi)
+            {
+                signals |= ProcessorSignals.NonMaskableInterrupt;
+            }
+
+            if (stall)
+            {
+                signals |= ProcessorSignals.ReadStall;
+            }
+
+            Processor.Signals = signals;
+            _irq = irq;
+            _nmi = nmi;
+            _stall = stall;
+        }
+
         if (Mmu.Z80Enabled)
         {
-            Z80.StepCycle();
-            Z80.StepCycle();
+            // The Z80 stops in the cycle BA falls (inferred: a Z80 takes a bus request at the end of its machine
+            // cycle, which the T-state stepping doesn't model yet).
+            if (!stall)
+            {
+                Z80.StepCycle();
+                Z80.StepCycle();
+            }
         }
         else
         {
@@ -99,7 +163,38 @@ internal sealed class C128Machine
             Processor.StepCycle();
         }
 
+        Bus.Tick();
         Cycles++;
+    }
+
+    /// <summary>
+    ///  Reads the 40-column screen as text, in the upper-case set: screen codes <c>$00-$1F</c> as <c>@A-Z[£]↑←</c>
+    ///  (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves, reversed characters
+    ///  as normal ones, and graphics as spaces.
+    /// </summary>
+    /// <returns>The 25 rows of 40 columns from the video matrix.</returns>
+    public string[] ReadTextScreen()
+    {
+        string[] lines = new string[25];
+        char[] line = new char[40];
+        IVicIIMemory memory = Bus;
+        for (int row = 0; row < 25; row++)
+        {
+            for (int column = 0; column < 40; column++)
+            {
+                int code = memory.Fetch(Vic.ScreenAddress + (row * 40) + column) & 0x7F;
+                line[column] = code switch
+                {
+                    < 0x20 => (char)(code + 0x40),
+                    < 0x40 => (char)code,
+                    _ => ' '
+                };
+            }
+
+            lines[row] = new string(line);
+        }
+
+        return lines;
     }
 
     /// <summary>

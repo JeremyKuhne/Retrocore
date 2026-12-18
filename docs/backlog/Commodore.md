@@ -1277,8 +1277,10 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
     `$C53C`) until R18/R19 reach the screen's end, so the boot needs them before the VDC's display (D1d).
     `C128MachineTests.BasicIsReadyOnTheFortyColumnScreen` boots both ROM years to the banner and `READY.`. The 8502
     stays at 1 MHz whatever CLKRATE says, for now.
-  - **D1c-2**: the 128's keyboard: the extra keys on XSCAN's K0-K2 lines and CAPS LOCK on the port's bit 6, with
-    typing tests.
+  - **D1c-2** (built): `C128Keyboard`, the 64's matrix plus `C128Key`'s 24 keys on XSCAN's K0-K2 lines (the
+    guide's chapter 16 keyboard table and the kernal's key table, from `$FAC0`), and CAPS LOCK on the port's bit 6.
+    `C128KeyboardTests` checks the matrix; `C128MachineTests` presses keypad, TAB and cursor keys into the kernal's
+    buffer and checks CAPS LOCK reaches `$D3`.
 - **D1d, the VDC**, the 80-column screen and the 40/80 key.
 
 What D1 needs as a whole:

@@ -108,6 +108,49 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
+    ///  Exact mode hints let flow find both immediate boundaries, while export continues to use byte-exact directives.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task ModeHintsFindImmediateBoundariesWithoutChangingTheBytes()
+    {
+        byte[] image = [0xA9, 0x34, 0x12, 0xA2, 0x07, 0xDB];
+        File.WriteAllBytes(Path.Join(_folder, "mode.bin"), image);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), """
+            {
+                "entries": ["$128000", "$128003"],
+                "modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true }, "aux:$0400": { "e": true } }
+            }
+            """);
+
+        var export = await Run("--disassemble", "mode.bin", "mode.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        string source = File.ReadAllText(Path.Join(_folder, "mode.asm"));
+        source.Should().Contain(".byte $A9, $34, $12").And.Contain(".byte $A2, $07").And.Contain("    STP");
+        source.Should().NotContain("    LDA ").And.NotContain("    LDX ");
+    }
+
+    /// <summary>
+    ///  An invalid width assertion does not silently become the default unknown state.
+    /// </summary>
+    /// <param name="hint">The malformed assertion.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("""{"modes":{"$128000":{"m":"16"}}}""")]
+    [DataRow("""{"modes":{"$128000":{"mx":true}}}""")]
+    [DataRow("""{"modes":{"$138000":{"e":true}}}""")]
+    public async Task InvalidModeHintsRefuseExport(string hint)
+    {
+        File.WriteAllBytes(Path.Join(_folder, "bad.bin"), [0xA9, 0x42, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), hint);
+        var export = await Run("--disassemble", "bad.bin", "bad.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
+        export.Code.Should().Be(1);
+        export.Error.Should().Contain("mode");
+        File.Exists(Path.Join(_folder, "bad.asm")).Should().BeFalse();
+    }
+
+    /// <summary>
     ///  An explicit linear origin gap keeps its load addresses even at a bank boundary.
     /// </summary>
     /// <param name="origin">The start address passed to the command.</param>

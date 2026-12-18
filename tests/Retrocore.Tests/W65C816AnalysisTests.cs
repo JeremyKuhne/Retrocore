@@ -379,18 +379,60 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
-    ///  Neither crossing the PC seam nor having an unknown immediate width loses bytes on export.
+    ///  A mode hint at the wrapped target can decode its immediate without changing the bytes on export.
     /// </summary>
+    /// <param name="knownWidth">Whether a hint specifies the index width at the branch target.</param>
     [TestMethod]
-    public void StraddlingInstructionsAndUnknownModeWidthsExportAsBytes()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void StraddlingInstructionsAndModeDependentWidthsExportAsBytes(bool knownWidth)
     {
         // BRA from $12FFFF takes its operand at $120000. LDX at the target requires X (or E).
-        DisassemblyResult result = Disassembler.Analyze(new([0x80, 0, 0xA2, 0xEA, 0xDB], 0x12FFFF, W65C816Isa.Set));
+        AnalysisProject project = new([0x80, 0, 0xA2, 0xEA, 0xDB], 0x12FFFF, W65C816Isa.Set);
+        if (knownWidth) { project.DecodeModes[0x120001] = new(E: null, M: null, X: true); }
+        DisassemblyResult result = Disassembler.Analyze(project);
 
-        result.Instructions.Should().ContainSingle().Which.DirectTarget.Should().Be(0x120001);
-        result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
+        result.TryGetInstruction(0x12FFFF, out DisassembledInstruction branch).Should().BeTrue();
+        branch.DirectTarget.Should().Be(0x120001);
         string source = result.ExportSource();
-        source.Should().NotContain("    BRA ").And.NotContain("    LDX ").And.NotContain("    STP");
+        source.Should().NotContain("    BRA ").And.NotContain("    LDX ");
+        if (knownWidth)
+        {
+            result.Diagnostics.Should().BeEmpty();
+            result.TryGetInstruction(0x120001, out DisassembledInstruction load).Should().BeTrue();
+            load.Size.Should().Be(2);
+            source.Should().Contain("    STP");
+        }
+        else
+        {
+            result.Instructions.Should().ContainSingle();
+            result.Diagnostics.Should().ContainSingle().Which.Code.Should().Be("RCDIS012");
+            source.Should().NotContain("    STP");
+        }
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A known width can be truncated, and one instruction's mode hint does not establish the next width.
+    /// </summary>
+    /// <param name="knownWide">Whether the last instruction is known to need a 16-bit operand.</param>
+    /// <param name="diagnostic">The reason the last instruction is unavailable.</param>
+    [TestMethod]
+    [DataRow(false, "RCDIS012")]
+    [DataRow(true, "RCDIS006")]
+    public void ModeHintsDistinguishUnknownFromTruncated(bool knownWide, string diagnostic)
+    {
+        AnalysisProject project = new([0xA9, 0xEA, 0xA2, 0xEA], 0x12FFFE, W65C816Isa.Set);
+        project.DecodeModes[0x12FFFE] = new(E: true, M: null, X: null);
+        if (knownWide) { project.DecodeModes[0x120000] = new(E: false, M: null, X: false); }
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Should().ContainSingle().Which.Address.Should().Be(0x12FFFE);
+        DisassemblyDiagnostic warning = result.Diagnostics.Should().ContainSingle().Which;
+        warning.Address.Should().Be(0x120000);
+        warning.Code.Should().Be(diagnostic);
         Reassemble(result);
     }
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6502;
+using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
@@ -11,11 +12,13 @@ namespace Retrocore.Assembler;
 /// </summary>
 /// <remarks>
 ///  Image bytes are in sequential CPU order, wrapping within the program bank on a set with a narrower PC
-///  than its address bus. An image represents at most one bank on such a set. Analysis does not infer CPU
-///  mode; an instruction that needs mode information to determine its width is preserved as data.
+///  than its address bus. An image represents at most one bank on such a set. Analysis uses explicit CPU mode
+///  hints at their exact addresses; it does not infer mode. An instruction of unknown width is preserved as data.
 /// </remarks>
 public sealed class AnalysisProject
 {
+    private Dictionary<uint, IsaDecodeState>? _decodeModes;
+
     /// <summary>
     ///  Creates a project with an owned image and an initial entry point at its origin.
     /// </summary>
@@ -76,6 +79,19 @@ public sealed class AnalysisProject
     ///  Gets or sets exact instruction pins, which can own bytes across the PC seam.
     /// </summary>
     internal List<uint>? PinnedInstructions { get; set; }
+
+    /// <summary>
+    ///  Gets the mode bits supplied for individual instruction starts in a mode-dependent instruction set.
+    /// </summary>
+    /// <remarks>
+    ///  A hint is not an entry point and applies only at its mapped code address. Unspecified bits remain unknown.
+    /// </remarks>
+    public IDictionary<uint, IsaDecodeState> DecodeModes => _decodeModes ??= [];
+
+    /// <summary>
+    ///  Gets the configured hints without allocating a collection for a project that has none.
+    /// </summary>
+    internal IReadOnlyDictionary<uint, IsaDecodeState>? DecodeModeHints => _decodeModes;
 
     /// <summary>
     ///  Gets the owned bytes; callers must not mutate their backing storage.

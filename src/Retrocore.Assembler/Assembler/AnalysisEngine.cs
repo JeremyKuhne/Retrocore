@@ -270,13 +270,31 @@ internal sealed class AnalysisEngine
             Reserve(region.Address, start, region.Length, region.Kind);
         }
 
+        if (_project.DecodeModeHints is { Count: > 0 } modes)
+        {
+            bool supportsMode = _set.Encodings.Any(encoding => _set.Forms[encoding.Form].StateWidth != IsaStateWidth.Fixed);
+            foreach ((uint address, IsaDecodeState state) in modes)
+            {
+                _cancellationToken.ThrowIfCancellationRequested();
+                if (!supportsMode)
+                {
+                    Error("RCDIS013", address, $"CPU mode hints are not supported for {_set.Name}.");
+                }
+                else if (state == default || !_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data)
+                {
+                    Error("RCDIS013", address, "A mode hint must specify a bit at an image address outside pinned data.");
+                }
+            }
+        }
+
         if (_project.PinnedInstructions is { } pins)
         {
             foreach (uint address in pins)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
+                IsaDecodeState state = _project.DecodeModeHints?.GetValueOrDefault(address) ?? default;
                 if (!_map.TryOffset(address, out int start)
-                    || !_map.TryDecode(_project.Image.Span, start, _length, circular: true, _set, out DisassembledInstruction instruction, out _))
+                    || !_map.TryDecode(_project.Image.Span, start, _length, circular: true, _set, state, out DisassembledInstruction instruction, out _))
                 {
                     Error("RCDIS004", address, "A complete, decodable pinned instruction must fit inside the image.");
                     continue;
@@ -371,7 +389,8 @@ internal sealed class AnalysisEngine
             }
 
             int maximum = !linear && !pinned && circular ? _length : end - cursor;
-            if (!_map.TryDecode(_project.Image.Span, offset, maximum, circular, _set, out DisassembledInstruction instruction, out bool needsMode))
+            IsaDecodeState state = _project.DecodeModeHints?.GetValueOrDefault(_map.AddressAtOffset(offset)) ?? default;
+            if (!_map.TryDecode(_project.Image.Span, offset, maximum, circular, _set, state, out DisassembledInstruction instruction, out bool needsMode))
             {
                 uint address = _map.AddressAtOffset(offset);
                 _diagnostics.Add(needsMode

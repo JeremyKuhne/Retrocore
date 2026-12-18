@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -33,6 +34,8 @@ namespace Retrocore.Debug;
 ///   <c>comments</c> go above their address. <c>noReturn</c> subroutines never return to their caller, and
 ///   <c>inline</c> ones are followed by that many bytes, or by a zero-terminated string, before execution goes on.
 ///   <c>vectors</c> false leaves out the CPU's vectors and restarts as entry points.
+///   <c>modes</c> maps 65C816 instruction addresses to one or more boolean bits <c>e</c>, <c>m</c>, and <c>x</c>.
+///   A mode hint applies only at its own address.
 ///  </para>
 ///  <para>
 ///   An address with a bank's name before it, such as <c>"aux:$0400"</c>, which Retrocore Memory writes for marks
@@ -65,6 +68,11 @@ internal sealed class DisassemblyHints
     ///  Gets the subroutines that do not return, or take bytes after their JSR.
     /// </summary>
     internal Dictionary<uint, AnalysisCall> Calls { get; } = [];
+
+    /// <summary>
+    ///  Gets explicit mode bits for individual instruction addresses.
+    /// </summary>
+    internal Dictionary<uint, IsaDecodeState> Modes { get; } = [];
 
     /// <summary>
     ///  Gets whether the CPU's own vectors are entry points, such as the 6502's reset vector or the Z80's restarts;
@@ -120,6 +128,30 @@ internal sealed class DisassemblyHints
         }
 
         if (root["vectors"] is JsonValue vectors) { hints.CpuVectors = vectors.GetValue<bool>(); }
+
+        if (root.TryGetPropertyValue("modes", out JsonNode? modeHints))
+        {
+            JsonObject modes = modeHints as JsonObject
+                ?? throw new InvalidDataException("The mode hints must be an object keyed by instruction address.");
+
+            foreach ((string key, JsonNode? value) in modes)
+            {
+                if (key.Contains(':', StringComparison.Ordinal)) { continue; }
+                uint address = Address(key);
+                if (value is not JsonObject mode
+                    || mode.Count == 0
+                    || mode.Any(bit => bit.Key is not ("e" or "m" or "x") || bit.Value is not JsonValue flag || !flag.TryGetValue<bool>(out _)))
+                {
+                    throw new InvalidDataException($"The mode hint at ${address:X} must contain boolean e, m, or x bits.");
+                }
+
+                IsaDecodeState state = new(mode["e"]?.GetValue<bool>(), mode["m"]?.GetValue<bool>(), mode["x"]?.GetValue<bool>());
+                if (!hints.Modes.TryAdd(address, state))
+                {
+                    throw new InvalidDataException($"More than one mode hint names address ${address:X}.");
+                }
+            }
+        }
 
         return hints;
     }

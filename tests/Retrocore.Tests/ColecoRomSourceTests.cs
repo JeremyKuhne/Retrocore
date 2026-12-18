@@ -35,6 +35,8 @@ public sealed class ColecoRomSourceTests
 
     private const string PrinterHash = "D0A34BBF31A7C1C2E38CC94AACCEE9B4AFD703845A68A0C216C37943F40CCA5A";
 
+    private const string DataPackHash = "EBE5543871078B8ABFFC8DB93E139744648EABCAAEC93E17B04F2DBAA9764DE4";
+
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
 
     /// <summary>
@@ -181,6 +183,27 @@ public sealed class ColecoRomSourceTests
         FirmwareMatchesTheDump(
             ColecoSdkModules.AssemblePrinter(Path.Join(Inputs, ColecoSdkModules.PrinterSource)),
             Path.Join("adam_prn", "printer.u2"));
+
+    /// <summary>
+    ///  The Digital Data Pack firmware's source assembles to 2K at $F800, the top of the 6801's memory.
+    /// </summary>
+    [TestMethod]
+    public void DataPackSourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleDataPack(Path.Join(Inputs, ColecoSdkModules.DataPackSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.FirmwareOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(AdamRoms.MicrocontrollerSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(DataPackHash);
+    }
+
+    /// <summary>
+    ///  With the dump present, the Digital Data Pack firmware's source is byte for byte the data drives' ROM.
+    /// </summary>
+    [TestMethod]
+    public void DataPackSourceMatchesTheDump() =>
+        FirmwareMatchesTheDump(
+            ColecoSdkModules.AssembleDataPack(Path.Join(Inputs, ColecoSdkModules.DataPackSource)),
+            Path.Join("adam_ddp", "tape rev a 8865.u24"));
 
     /// <summary>
     ///  With <c>roms: sdk</c> the ColecoVision runs the SDK's build of OS7, says so, and the debugger shows its source.

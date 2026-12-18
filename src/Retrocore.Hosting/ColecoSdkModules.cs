@@ -10,7 +10,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
 ///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip, and for the firmware of the Adam's keyboard and printer 6801s, each byte-identical to its ROM.
+///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer and Digital Data Pack
+///  6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -38,6 +39,11 @@ internal static class ColecoSdkModules
     ///  Gets the printer firmware's source file name.
     /// </summary>
     internal const string PrinterSource = "Printer.asm";
+
+    /// <summary>
+    ///  Gets the Digital Data Pack firmware's source file name.
+    /// </summary>
+    internal const string DataPackSource = "DataPack.asm";
 
     /// <summary>
     ///  Gets where a 2K 6801 firmware ROM is: the top of the 6801's memory.
@@ -116,6 +122,15 @@ internal static class ColecoSdkModules
     /// <returns>The 2K assembly at <see cref="FirmwareOrigin"/>, byte-identical to the printer's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssemblePrinter(string path) =>
+        Assemble(path, FirmwareOrigin, AdamRoms.MicrocontrollerSize, "M6801");
+
+    /// <summary>
+    ///  Assembles the Digital Data Pack drives' 6801 firmware.
+    /// </summary>
+    /// <param name="path">The <c>DataPack.asm</c> source.</param>
+    /// <returns>The 2K assembly at <see cref="FirmwareOrigin"/>, byte-identical to the data drives' ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDataPack(string path) =>
         Assemble(path, FirmwareOrigin, AdamRoms.MicrocontrollerSize, "M6801");
 
     private static AssemblyResult Assemble(string path, int origin, int size, string cpu = "Z80")

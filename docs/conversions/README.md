@@ -37,6 +37,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | SmartWriter revision 57, the Adam's word processor (`src/Retrocore.Machines.Coleco/Roms/SmartWriter.asm`), with the SDK's names | Named, not converted | [SmartWriter.md](SmartWriter.md) |
 | The Adam keyboard's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Keyboard.asm`), with the SDK's names | Named, not converted | [Keyboard.md](Keyboard.md) |
 | The Adam printer's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Printer.asm`), with the SDK's names | Named, not converted | [Printer.md](Printer.md) |
+| The Adam Digital Data Pack drives' 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/DataPack.asm`), with the SDK's names | Named, not converted | [DataPack.md](DataPack.md) |
 
 Each decision has an ID, which commit messages and comments may cite.
 

@@ -66,7 +66,7 @@ SavedY:
 LineRoom:
     .res 1
 
-;; The characters <Keep> has put in the line buffer.
+;; The characters the line buffer holds: those <Keep> has put there, or on the BBC Micro those the MOS read.
 LineCount:
     .res 1
 

@@ -70,9 +70,10 @@ a test checks that each is at its label's address.
 
 `<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes
 the target's `<machine.inc>` and `<environment.inc>`, and assembles the routines its macros call once a build, however
-many of the project's sources include it, into the program's CODE, RODATA and BSS sections. Each target's routines use its
-ROM's or its system's own console, so a line is edited as the machine edits one. Characters are ASCII, and
-`RC_NEWLINE` ends a line.
+many of the project's sources include it, into the program's CODE, RODATA and BSS sections. Each target's routines
+use its ROM's or its system's own console, so a line is edited as the machine edits one. Characters are ASCII, and
+`RC_NEWLINE` ends a line. Only letters are converted: on the Commodores, the Apple-1 and the Apple II Plus, some of
+ASCII's other characters from `\` up show as the machine's own characters for those codes.
 
 | Macro | What it does |
 | --- | --- |

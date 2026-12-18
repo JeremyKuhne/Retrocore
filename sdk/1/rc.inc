@@ -8,7 +8,9 @@
 ;; is edited as the machine edits a line.
 ;;
 ;; Characters are ASCII. <RC_NEWLINE> ends a line, as the machine ends one. A machine that shows no lowercase letters
-;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals.
+;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals. Only letters are
+;; converted: on the Commodores, the Apple-1 and the Apple II Plus, some of ASCII's other characters from `\`
+;; up show as the machine's own characters for those codes.
 ;;
 ;; | Macro | What it does |
 ;; | --- | --- |

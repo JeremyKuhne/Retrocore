@@ -338,6 +338,7 @@ public sealed partial class MachineFileTests
     [DataRow("apple1", """{ "kind": "source", "path": "a.asm" }""", """{ "machine": "apple1", "stopOnEntry": true, "source": "a.asm" }""")]
     [DataRow("altair", """{ "kind": "program", "path": "a.com" }""", """{ "machine": "altair", "stopOnEntry": true, "program": "a.com" }""")]
     [DataRow("altair", """{ "kind": "basic", "path": "a.bas", "basicDisk": "basic.dsk" }""", """{ "machine": "altair", "stopOnEntry": true, "basic": "a.bas", "disks": ["basic.dsk"] }""")]
+    [DataRow("adam", """{ "kind": "basic", "path": "a.smartbasic.bas", "basicTape": "smartbas.ddp" }""", """{ "machine": "adam", "stopOnEntry": true, "basic": "a.smartbasic.bas", "dataPack1": "smartbas.ddp" }""")]
     [DataRow("apple2-iie", """{ "kind": "dosSource", "path": "a.s" }""", """{ "machine": "apple2", "model": "iie", "stopOnEntry": false, "source": "a.s", "dos": "3.3" }""")]
     [DataRow("apple2-iie", """{ "kind": "dosSource", "path": "a.s", "dos": "3.2" }""", """{ "machine": "apple2", "model": "iie", "stopOnEntry": false, "source": "a.s", "dos": "3.2" }""")]
     public void LaunchesAsStartMachineDoes(string machine, string? run, string expected)
@@ -462,6 +463,7 @@ public sealed partial class MachineFileTests
         startFlow.Should().Contain("Object.assign(configuration, { program: path, stopOnEntry: true });");
         startFlow.Should().Contain("Object.assign(configuration, { basic: path, stopOnEntry: true });");
         startFlow.Should().Contain("if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];");
+        startFlow.Should().Contain("""if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;""");
         startFlow.Should().Contain("""const diskOption = machine.diskOption ?? "disks";""");
         startFlow.Should().Contain("""configuration[diskOption] = diskOption === "disks" ? [path] : path;""");
         startFlow.Should().Contain("""if (machine.configuration.machine === "bbc") configuration.boot = true;""");

@@ -21,7 +21,8 @@ const dialects: Record<string, string> = {
     // The dialect's name before the VIC-20 shared it, which a pragma or a setting may still give.
     petbasic: "retrocore-cbmbasic",
     bbcbasic: "retrocore-bbcbasic",
-    atari: "retrocore-atari"
+    atari: "retrocore-atari",
+    smartbasic: "retrocore-smartbasic"
 };
 
 interface Diagnostic { line: number; severity: "error" | "warning"; message: string; start: number; end: number; }
@@ -59,6 +60,7 @@ function sessionDialect(): string | undefined {
     if (commodore.includes(String(session.configuration.machine))) return "cbmbasic";
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
+    if (session.configuration.machine === "adam") return "smartbasic";
     return undefined;
 }
 

@@ -4,6 +4,7 @@
 
 using System.Text;
 using Retrocore.Basic;
+using Retrocore.Debug.Language;
 using Retrocore.Hosting;
 
 namespace Retrocore.Tests;
@@ -257,6 +258,17 @@ public sealed class SmartBasicDialectTests
         BasicSyntaxException exception = Assert.ThrowsExactly<BasicSyntaxException>(() => dialect.Tokenize(text));
         exception.Message.Should().Be(message);
         (line.Length - text.Length + exception.Column).Should().Be(column);
+    }
+
+    /// <summary>
+    ///  The language server reads a <c>retrocore-smartbasic</c> document as SmartBASIC.
+    /// </summary>
+    [TestMethod]
+    public void LanguageIdNamesSmartBasic()
+    {
+        LanguageHost.SmartBasicId.Should().Be("retrocore-smartbasic");
+        LanguageHost.IsBasic(LanguageHost.SmartBasicId).Should().BeTrue();
+        BasicDocuments.DialectOf(LanguageHost.SmartBasicId).Should().BeSameAs(SmartBasicDialect.Instance);
     }
 
     /// <summary>

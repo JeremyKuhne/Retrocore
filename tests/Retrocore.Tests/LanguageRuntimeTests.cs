@@ -12,19 +12,18 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  A machine lists the languages it can host in <see cref="IDebugTarget.Runtimes"/>: its BASIC, read from what the
-///  target says about it, with no dialect while none is in memory.
+///  target says about it, with no dialect while none is in memory, and on the Apple II and III, Apple Pascal.
 /// </summary>
 [TestClass]
 public sealed class LanguageRuntimeTests
 {
     /// <summary>
-    ///  The Apple IIe's BASIC is its runtime, hosted by the target's own processor, whose memory it reads.
+    ///  The Apple IIe's BASIC is its first runtime, hosted by the target's own processor, whose memory it reads.
     /// </summary>
     [TestMethod]
     public void BasicRuntimeReadsTheTargetsBasic()
     {
         using Apple2DebugTarget target = new(Apple2(), Apple2Model.IIeEnhanced);
-        target.Runtimes.Should().ContainSingle();
         IBasicRuntime basic = target.Runtimes[0].Should().BeAssignableTo<IBasicRuntime>().Subject;
         basic.Language.Should().Be("basic");
         basic.Dialect.Should().BeSameAs(target.Basic);
@@ -39,6 +38,26 @@ public sealed class LanguageRuntimeTests
     }
 
     /// <summary>
+    ///  The Apple IIe lists Apple Pascal after its BASIC, hosted by the 6502 and not active until a look for its
+    ///  interpreter has found it.
+    /// </summary>
+    [TestMethod]
+    public void ApplePascalFollowsTheBasic()
+    {
+        using Apple2DebugTarget target = new(Apple2(), Apple2Model.IIeEnhanced);
+        target.Runtimes.Should().HaveCount(2);
+        target.Runtimes[0].Should().BeAssignableTo<IBasicRuntime>();
+        PascalRuntime pascal = target.Runtimes[1].Should().BeOfType<PascalRuntime>().Subject;
+        pascal.Should().BeSameAs(target.Pascal);
+        pascal.Language.Should().Be("pascal");
+        pascal.Name.Should().Be("Apple Pascal");
+        pascal.Host.Should().BeSameAs(target);
+        pascal.Reads.Should().ContainSingle().Which.Should().BeSameAs(target.Memory);
+        pascal.Active.Should().BeFalse("nothing has looked for the interpreter");
+        target.Runtimes.Should().BeSameAs(target.Runtimes, "the list is made once");
+    }
+
+    /// <summary>
     ///  The SoftCard's Z80 view lists the machine's languages, as its host gives them, each still hosted by the 6502.
     /// </summary>
     [TestMethod]
@@ -49,7 +68,8 @@ public sealed class LanguageRuntimeTests
         machine.Bus.InstallSoftCard(slot: 4);
         SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         ((IDebugTarget)softCard).Runtimes.Should().BeSameAs(target.Runtimes);
-        softCard.Runtimes[0].Host.Should().BeSameAs(target);
+        softCard.Runtimes.Should().HaveCount(2);
+        softCard.Runtimes.Should().AllSatisfy(runtime => runtime.Host.Should().BeSameAs(target));
     }
 
     /// <summary>

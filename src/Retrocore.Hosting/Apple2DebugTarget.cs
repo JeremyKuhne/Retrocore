@@ -26,6 +26,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
     private readonly Apple2Machine _machine;
     private PascalRuntime? _pascal;
+    private ILanguageRuntime[]? _runtimes;
     private readonly Apple2Model _model;
     private readonly DebugCallStack _calls;
     private readonly byte[] _pixels = new byte[Apple2Video.Width * Apple2Video.Height * 4];
@@ -110,12 +111,23 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   Its BASIC, then Apple Pascal.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<ILanguageRuntime> Runtimes => _runtimes ??= [.. base.Runtimes, Pascal];
+
+    /// <summary>
+    ///  Gets Apple Pascal's p-machine on this machine, which <see cref="Runtimes"/> lists after its BASIC.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
     ///   <c>SYSTEM.APPLE</c> runs from the language card's RAM at <c>$D000-$FFFF</c>, so Pascal needs 64K. It uses both
     ///   of the card's banks at <c>$D000</c>, and is looked for in each. 1.3 on a 128K IIe fetches its code from the
     ///   auxiliary 64K, which the interpreter's code bank follows at each fetch.
     ///  </para>
     /// </remarks>
-    public override PascalRuntime? Pascal => _pascal ??= new PascalRuntime(
+    internal PascalRuntime Pascal => _pascal ??= new PascalRuntime(
+        this,
         "Apple Pascal",
         new Apple2PascalMemory(_machine.Bus),
         _machine.Bus.Peek,

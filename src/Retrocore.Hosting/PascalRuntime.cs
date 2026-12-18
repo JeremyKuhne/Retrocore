@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Apple Pascal on a machine: finds the p-machine's interpreter in memory, notes its registers at each fetch, and
-///  names the segments it runs from the code files on the disks in the drives.
+///  names the segments it runs from the code files on the disks in the drives. It is a debug level (see
+///  <see cref="ILanguageRuntime"/>): the p-machine's registers are its own, shown as a thread of their own.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,7 +18,7 @@ namespace Retrocore.Hosting;
 ///   pays only for an occasional look for it.
 ///  </para>
 /// </remarks>
-internal sealed class PascalRuntime
+internal sealed class PascalRuntime : ILanguageRuntime
 {
     private readonly Func<ushort, byte> _peek;
     private readonly IReadOnlyList<Func<ushort, byte>> _views;
@@ -36,10 +37,12 @@ internal sealed class PascalRuntime
 
     // The disks the library was read from, each with its version, to read them again once one changes.
     private List<(WozDisk Disk, long Version)>? _libraryDisks;
+    private IAddressSpace[]? _reads;
 
     /// <summary>
     ///  Constructs one.
     /// </summary>
+    /// <param name="host">The processor the interpreter runs on.</param>
     /// <param name="name">The interpreter's name, such as <c>Apple III Pascal</c>.</param>
     /// <param name="memory">The memory the interpreter sees.</param>
     /// <param name="peek">Reads the memory the CPU sees.</param>
@@ -57,6 +60,7 @@ internal sealed class PascalRuntime
     ///  Apple Pascal 1.3 does in the IIe's auxiliary 64K.
     /// </param>
     internal PascalRuntime(
+        IDebugProcessor host,
         string name,
         IPascalMemory memory,
         Func<ushort, byte> peek,
@@ -68,6 +72,7 @@ internal sealed class PascalRuntime
         Func<ulong> cycles,
         Func<byte>? codeBank = null)
     {
+        Host = host;
         Name = name;
         Memory = memory;
         _peek = peek;
@@ -86,10 +91,35 @@ internal sealed class PascalRuntime
     /// </summary>
     internal const ulong LostCycles = 4_000_000;
 
+    /// <inheritdoc/>
+    public string Language => "pascal";
+
     /// <summary>
     ///  Gets what the interpreter is, such as <c>Apple III Pascal</c>.
     /// </summary>
-    internal string Name { get; }
+    public string Name { get; }
+
+    /// <inheritdoc/>
+    public IDebugProcessor Host { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The host's memory; <see cref="Memory"/> reads as the interpreter does, past the banks the CPU has switched
+    ///   in now.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<IAddressSpace> Reads => _reads ??= [Host.Memory];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Once <see cref="Scan"/> has found the interpreter's fetch, and until it lets it go, which it does only after
+    ///   the fetch has been missing, and no p-code run, for <see cref="LostCycles"/>, so a bank switched out for a
+    ///   while does not count. It changes only when <see cref="Scan"/> runs.
+    ///  </para>
+    /// </remarks>
+    public bool Active => Interpreter is not null;
 
     /// <summary>
     ///  Gets the memory the interpreter sees.
@@ -107,8 +137,8 @@ internal sealed class PascalRuntime
     internal PascalRegisters? Registers { get; private set; }
 
     /// <summary>
-    ///  Looks for the interpreter's fetch, if it has not been found where it still is, and lets it go once something
-    ///  else has replaced it.
+    ///  Looks for the interpreter's fetch, if it has not been found where it still is, and lets it go once its fetch
+    ///  has been missing, with no p-code run, for <see cref="LostCycles"/>.
     /// </summary>
     /// <returns>Whether the interpreter is known.</returns>
     internal bool Scan()

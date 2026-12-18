@@ -242,11 +242,6 @@ internal interface IDebugTarget : IDebugProcessor
     bool AddLoadedModules(DebugInfo debug);
 
     /// <summary>
-    ///  Gets Apple Pascal's p-machine on a machine that can run it, or null.
-    /// </summary>
-    PascalRuntime? Pascal { get; }
-
-    /// <summary>
     ///  Gets whether a launched source's single-statement macros debug as their call line.
     /// </summary>
     /// <param name="dialect">The source's dialect.</param>

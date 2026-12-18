@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 public class Tms9901Tests
 {
     /// <summary>
-    ///  After RST1 nothing interrupts, every port is an input that reads its pin, the chip is in interrupt mode and
-    ///  the clock is disabled (§2.6).
+    ///  A new chip is as RST1 leaves it: nothing interrupts, every port is an input that reads its pin, the chip is in
+    ///  interrupt mode and the clock is disabled (§2.6).
     /// </summary>
     [TestMethod]
     public void ResetLeavesAKnownState()
@@ -77,7 +77,6 @@ public class Tms9901Tests
 
         chip.WriteBit(15, value: false);
         chip.OutputPorts.Should().Be((ushort)0);
-        chip.WriteBit(0, value: true);
         chip.ReadBit(19).Should().BeTrue("the port reads its pin again");
     }
 
@@ -138,6 +137,32 @@ public class Tms9901Tests
         chip.Advance(3 * Tms9901.ClocksPerDecrement);
         chip.Decrementer.Should().Be(0);
         chip.InterruptLevel.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Clocks short of a decrement carry over to the next <see cref="Tms9901.Advance"/>, a register of 1 interrupts
+    ///  at every decrement, and writing a clock bit restarts the count of clocks too.
+    /// </summary>
+    [TestMethod]
+    public void ClocksCarryOverAndRestart()
+    {
+        Tms9901 chip = new();
+        WriteClock(chip, 1);
+        chip.WriteBit(0, value: false);
+        chip.WriteBit(Tms9901.ClockLevel, value: true);
+        chip.Advance(40);
+        chip.Advance(23);
+        chip.InterruptLevel.Should().BeNull();
+        chip.Advance(1);
+        chip.InterruptLevel.Should().Be((byte)Tms9901.ClockLevel);
+        chip.WriteBit(Tms9901.ClockLevel, value: true);
+        chip.Advance(Tms9901.ClocksPerDecrement);
+        chip.InterruptLevel.Should().Be((byte)Tms9901.ClockLevel, "a register of 1 counts one state, zero");
+
+        chip.Advance(40);
+        WriteClock(chip, 2);
+        chip.Advance(Tms9901.ClocksPerDecrement - 1);
+        chip.Decrementer.Should().Be(2, "the write restarted the count of clocks");
     }
 
     /// <summary>
@@ -223,9 +248,13 @@ public class Tms9901Tests
         chip.SetInterruptPin(1, high: false);
         chip.InterruptLevel.Should().Be((byte)1, "RST2 keeps the masks");
 
+        chip.WriteBit(17, value: true);
+        chip.WriteBit(0, value: true);
         chip.Reset();
         chip.ClockRegister.Should().Be(0);
         chip.InterruptLevel.Should().BeNull();
+        chip.OutputPorts.Should().Be((ushort)0);
+        chip.IsClockMode.Should().BeFalse();
     }
 
     /// <summary>
@@ -243,6 +272,12 @@ public class Tms9901Tests
         interrupt.Should().Throw<ArgumentOutOfRangeException>();
         Action port = () => chip.SetPortPin(16, high: true);
         port.Should().Throw<ArgumentOutOfRangeException>();
+        Action highInterrupt = () => chip.SetInterruptPin(16, high: true);
+        highInterrupt.Should().Throw<ArgumentOutOfRangeException>();
+        Action negativePort = () => chip.SetPortPin(-1, high: true);
+        negativePort.Should().Throw<ArgumentOutOfRangeException>();
+        Action select = () => chip.Select(32);
+        select.Should().Throw<ArgumentOutOfRangeException>();
         Action advance = () => chip.Advance(-1);
         advance.Should().Throw<ArgumentOutOfRangeException>();
     }

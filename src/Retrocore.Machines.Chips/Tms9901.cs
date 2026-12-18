@@ -32,9 +32,10 @@ namespace Retrocore.Machines.Chips;
 ///   register is not zero, and then takes level 3 in place of the INT3 pin. Reaching zero latches the level 3
 ///   request, which a write of either value to mask bit 3 in interrupt mode clears. The next decrement from zero
 ///   reloads the register's value and counts it at once, so the decrementer passes through as many states as the
-///   register's value, zero included (§2.5's zero state "counted as any other"), and interrupts once each that many
-///   decrements, as §3.3's example of 15,625 periods between interrupts has it. The clock read register follows the decrementer at each decrement while not in clock mode, and holds still
-///   in clock mode.
+///   register's value, zero included, and interrupts once each that many decrements. §3.3's example of 15,625
+///   periods between interrupts for a register of 15,625 is the basis; §2.5's "the zero state is counted as any
+///   other decrementer state" could also be read as one more. The clock read register follows the decrementer at
+///   each decrement while not in clock mode, and holds still in clock mode.
 ///  </para>
 ///  <para>
 ///   Clock mode ends when bit 0 is written 0 or any select line value above 15 is accessed. On the chip the select
@@ -185,7 +186,8 @@ public sealed class Tms9901
             case 15 when _clockMode:
                 if (!value)
                 {
-                    // RST2: every port back to an input; the clock and the masks stay (§2.3, §2.5).
+                    // RST2: every port back to an input (§2.3); the clock stays (§2.5). The manual names only the I/O
+                    // pins as RST2's, so the masks stay too.
                     _outputs = 0;
                 }
 
@@ -238,7 +240,9 @@ public sealed class Tms9901
     }
 
     /// <summary>
-    ///  Applies RST1, the power-up reset: masks cleared, the clock disabled, every port an input, interrupt mode.
+    ///  Applies RST1, the power-up reset: masks cleared, the clock disabled and every port an input (§2.6). This also
+    ///  puts the chip in interrupt mode and clears the output latches, the decrementer and the read register, which
+    ///  the manual leaves unstated.
     /// </summary>
     public void Reset()
     {

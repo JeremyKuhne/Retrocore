@@ -225,7 +225,7 @@ internal sealed partial class DebugSession
     private long Before(IDebugMemory memory, long address, long end, int count, out int missing)
     {
         InstructionSet set = SetOf(memory);
-        int alignment = AlignmentOf(set);
+        int alignment = OwnDisassembly(memory)?.InstructionAlignment ?? AlignmentOf(set);
         long earliest = Math.Max(0, address - count * LongestOf(set));
         for (long from = earliest + ((address - earliest) % alignment); from < address; from += alignment)
         {
@@ -246,6 +246,10 @@ internal sealed partial class DebugSession
         return address;
     }
 
+    // The processor's own disassembly, for the CPU's memory of a processor that writes its instructions itself.
+    private IDebugDisassembly? OwnDisassembly(IDebugMemory memory) =>
+        memory is BankMemory ? null : Target.Processor as IDebugDisassembly;
+
     // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
     private InstructionSet SetOf(IDebugMemory memory) =>
         memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.Processor.InstructionSet;
@@ -254,6 +258,11 @@ internal sealed partial class DebugSession
     // are words; it reads no further than the end.
     private (int Size, string Text) Decode(IDebugMemory memory, long address, long end)
     {
+        if (OwnDisassembly(memory) is { } own)
+        {
+            return own.Disassemble((uint)address, (int)Math.Min(int.MaxValue, end - address));
+        }
+
         InstructionSet set = SetOf(memory);
         Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
         int available = (int)Math.Min(LongestOf(set), end - address);

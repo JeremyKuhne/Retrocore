@@ -653,3 +653,15 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   "keytest" to the Executive among them. Next, 3f-2: a debug target, with the emulator's instructions disassembled in
   octal from main memory (the debugger is byte-addressed and decodes from ISA encodings, which the emulator's macro-only
   ISA has none of), then 3f-3: Start Machine, the Desktop and the extension.
+- **Phase 3f-2, the debug target** (2026-12-18): `AltoDebugTarget` debugs the emulated instruction set. An instruction
+  starts where ROM0's emulator starts each one, `EmuStart` (`AltoMachine.EmulatorStart`), so the emulator is between
+  instructions while that is its next microinstruction, whichever task has the processor; the program counter is the
+  byte address of the word fetched next, R6 (+1 with SKIP), and the registers show the word addresses. Where the
+  microcode takes an interrupt from `EmuStart` instead (NWW has channels waiting, bit 0 clear), the step is an
+  interrupt's response. A reset stops at the boot's first instruction: on a disk boot, location 1, which holds `JMP 1`
+  while the disk reads the boot record over it. The debugger decodes through a new `IDebugDisassembly`, which a
+  processor implements to write its own instructions: the Alto's are words, written in ASM notation in octal, and an
+  odd address is a byte. `AltoEmulatorIsa`'s address width is now 17 bits, the 64K words as bytes. The emulator's
+  calls leave nothing on a stack, so none are followed. `AltoDebugTargetTests` checks stepping, the registers,
+  disassembly and the reset stop. Next, 3f-3: Start Machine (launching `DebugMachines.Alto`, "alto"), the Desktop and
+  the extension.

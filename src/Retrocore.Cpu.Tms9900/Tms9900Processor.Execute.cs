@@ -116,7 +116,7 @@ public sealed partial class Tms9900Processor<TBus>
     }
 
     // §3.5.2, §3.5.3 and §3.5.5: COC, CZC, XOR, XOP, LDCR, STCR, MPY and DIV, each with a general source and a
-    // workspace register (or a count) in bits 6-9.
+    // workspace register, a count or (for XOP) the operation's number in bits 6-9.
     private void ExecuteFormatThree(ushort opcode)
     {
         int field = (opcode >> 6) & 0xF;
@@ -281,7 +281,7 @@ public sealed partial class Tms9900Processor<TBus>
     // §2.4, §3.2.8: the CRU base is R12's bits 3-14.
     private static ushort CruBase(ushort r12) => (ushort)((r12 >> 1) & 0xFFF);
 
-    // §3.5.6 and §3.5.7: the jumps, then SBO, SBZ and TB.
+    // The jumps (§3.5.7), then SBO, SBZ and TB (§3.5.6).
     private void ExecuteJumpOrCruBit(ushort opcode)
     {
         int displacement = (sbyte)(byte)opcode;
@@ -640,7 +640,9 @@ public sealed partial class Tms9900Processor<TBus>
     }
 
     // §3.2, §3.5.1 and tables A and B (§3.6): an operand's effective address, with the clocks its mode adds; the
-    // memory cycles are counted by the bus. Auto-increment adds 1 for a byte and 2 for a word, and takes 6 clocks
+    // memory cycles are counted by the bus. The data manual does not give the order of an address's cycles: an
+    // indexed address's word is read here before its register, and an auto-increment register is written back
+    // before its operand is read. Auto-increment adds 1 for a byte and 2 for a word, and takes 6 clocks
     // for a byte (table B) and 8 for a word (table A).
     private ushort Address(int mode, int register, bool isByte)
     {
@@ -671,7 +673,7 @@ public sealed partial class Tms9900Processor<TBus>
     private ushort ReadOperand(ushort address, bool isByte) => Operand(ReadWord(address), address, isByte);
 
     // A byte operand is the even (most significant) or odd byte of its word; a workspace register's is its even
-    // byte, as its address is even (§3.5.1 note 1).
+    // byte, as its address is always even (§3.5.1 note 1).
     private static ushort Operand(ushort word, ushort address, bool isByte) =>
         !isByte ? word : (address & 1) == 0 ? (ushort)(word >> 8) : (byte)word;
 

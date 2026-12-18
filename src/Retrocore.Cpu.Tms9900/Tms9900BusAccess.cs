@@ -31,9 +31,11 @@ public enum Tms9900BusAccess : byte
     InstructionAcquisition = 1 << 0,
 
     /// <summary>
-    ///  The read is of a destination the instruction then writes, which the TMS 9900 does for byte and word
-    ///  instructions alike (TI-99/4A Console and Peripheral Expansion System Technical Data, B.1.2.1). Memory-mapped
-    ///  devices see it as an ordinary read, so it is marked for buses that want to tell it apart.
+    ///  The read is of an instruction's destination, before the instruction writes it, which the TMS 9900 does for
+    ///  byte and word instructions alike (TI-99/4A Console and Peripheral Expansion System Technical Data, B.1.2.1).
+    ///  Memory-mapped devices see it as an ordinary read, so it is marked for buses that want to tell it apart.
+    ///  <c>ABS</c> of a value that is not negative and <c>DIV</c> that overflows read the destination this way and
+    ///  then write nothing.
     /// </summary>
     ReadBeforeWrite = 1 << 1
 }

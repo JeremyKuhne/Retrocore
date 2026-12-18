@@ -13,14 +13,15 @@ namespace Retrocore.Cpu.Tms9900;
 ///   Designed from the <i>TMS 9900 Microprocessor Data Manual</i> (May 1976), cited by section. Each
 ///   <see cref="Step"/> runs one instruction, or one RESET, LOAD or interrupt sequence, or one pass of the idle
 ///   state, in the order of the data manual's flow chart (Figure 8): after an instruction, LOAD is taken first; after
-///   <c>BLWP</c> and <c>XOP</c> interrupts are not tested; after any context switch the next instruction runs before
-///   anything else is tested.
+///   RESET, <c>BLWP</c> and <c>XOP</c> only LOAD is tested, not interrupts; after the LOAD and interrupt sequences
+///   the next instruction runs before anything else is tested.
 ///  </para>
 ///  <para>
 ///   Clocks follow Table 3 and address modification tables A and B (§3.6): an instruction takes its C clocks plus
 ///   the wait clocks the bus adds to each of its M memory cycles, T = tc(C + W·M). The memory cycles are the ones
 ///   the table counts, in the order the instruction descriptions (§3.5) name their operands: the instruction word,
-///   then the source's address words and operand, then the destination's, then the writes. The data manual gives
+///   then the source's address words and operand, then the destination's, then the writes, except that an
+///   auto-increment register is written back as soon as its address is taken. The data manual gives
 ///   no order within an instruction beyond that, nor where the clocks between the cycles fall, so a bus sees each
 ///   instruction's cycles in order but not their spacing.
 ///  </para>
@@ -75,11 +76,18 @@ public sealed partial class Tms9900Processor<TBus>
 
     /// <summary>
     ///  Gets or sets the registers. Setting them drops a pending RESET or LOAD and ends the idle state; what is tested
-    ///  before the next instruction stays as it was, so after a context switch the next instruction still runs first.
+    ///  before the next instruction stays as it was, so after the LOAD or an interrupt sequence the next instruction
+    ///  still runs first.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The status register's unused bits, ST7-ST11, read as zero (§3.4).
+    ///  </para>
+    ///  <para>
+    ///   PC and WP keep the least significant bit they are given (TI's bit 15, which A15 would carry), although the
+    ///   bus has no A15 to drive it: the data manual does not say whether the registers have it. Memory cycles use
+    ///   the even address, and a workspace register is always the word at WP + 2R with that bit clear, so a byte
+    ///   instruction's register operand is its left byte.
     ///  </para>
     /// </remarks>
     public Tms9900Registers Registers
@@ -152,7 +160,9 @@ public sealed partial class Tms9900Processor<TBus>
     /// <summary>
     ///  Runs one instruction, or one RESET, LOAD or interrupt sequence, or one pass of the idle state.
     /// </summary>
-    /// <returns>What the step reached.</returns>
+    /// <returns>
+    ///  What the step reached: <see cref="StepStop.Waiting"/> for <c>IDLE</c> and each pass of the idle state.
+    /// </returns>
     public StepStop Step()
     {
         if (_resetPending)
@@ -195,7 +205,7 @@ public sealed partial class Tms9900Processor<TBus>
         ushort opcode = ReadWord(_pc, Tms9900BusAccess.InstructionAcquisition);
         _pc += 2;
         Execute(opcode);
-        return StepStop.InstructionRetired;
+        return ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired);
     }
 
     /// <summary>
@@ -203,7 +213,9 @@ public sealed partial class Tms9900Processor<TBus>
     /// </summary>
     /// <param name="clockBudget">The clocks to run.</param>
     /// <returns>
-    ///  The clocks run, which can pass the budget by part of an instruction, and why the run returned.
+    ///  The clocks run, which can pass the budget by part of an instruction, and why the run returned:
+    ///  <see cref="StepStop.Waiting"/> if it ended in the idle state, otherwise
+    ///  <see cref="StepStop.BudgetExhausted"/>.
     /// </returns>
     public ProcessorExecutionResult Run(ulong clockBudget)
     {
@@ -213,7 +225,8 @@ public sealed partial class Tms9900Processor<TBus>
             Step();
         }
 
-        return new ProcessorExecutionResult { Stop = StepStop.BudgetExhausted, Cycles = _clocks - start };
+        StepStop stop = ProcessorExecutionResult.StopFor(Status, StepStop.BudgetExhausted);
+        return new ProcessorExecutionResult { Stop = stop, Cycles = _clocks - start };
     }
 
     private void ResetSequence()
@@ -258,7 +271,7 @@ public sealed partial class Tms9900Processor<TBus>
         _clocks += response.WaitClocks;
     }
 
-    private ushort RegisterAddress(int register) => (ushort)(_wp + (register * 2));
+    private ushort RegisterAddress(int register) => (ushort)((_wp + (register * 2)) & 0xFFFE);
 
     private ushort ReadRegister(int register, Tms9900BusAccess access = Tms9900BusAccess.None) =>
         ReadWord(RegisterAddress(register), access);

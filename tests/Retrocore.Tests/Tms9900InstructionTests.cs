@@ -14,8 +14,6 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Tms9900InstructionTests
 {
-    private const ushort Compared = LogicalGreater | ArithmeticGreater | Equal;
-
     /// <summary>
     ///  A adds and sets ST0-ST4: >7FFF + 1 overflows to a negative, >FFFF + 1 carries to zero.
     /// </summary>
@@ -117,6 +115,23 @@ public class Tms9900InstructionTests
 
         core[2].Should().Be(0x8022);
         core.Status.Should().Be(LogicalGreater | Overflow | OddParity);
+    }
+
+    /// <summary>
+    ///  A workspace register's byte is its left byte even when WP is odd: the bus has no A15.
+    /// </summary>
+    [TestMethod]
+    public void OddWorkspacePointerStillUsesTheLeftByte()
+    {
+        Tms9900TestCore core = new(0x02E0, 0x8301, 0xD081);
+        core[1] = 0x1234;
+        core[2] = 0x5678;
+
+        core.Step();
+        core.Step();
+
+        core[2].Should().Be(0x1278);
+        core.Processor.Registers.WorkspacePointer.Should().Be(0x8301);
     }
 
     /// <summary>

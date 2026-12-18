@@ -12,8 +12,8 @@ namespace Retrocore.Tests;
 public class Tms9900TimingTests
 {
     /// <summary>
-    ///  Each instruction with its operands in workspace registers takes Table 3's clocks (C) and memory cycles (M).
-    ///  R1 holds the value given, R2 >0010 and the other registers zero.
+    ///  Each instruction in its simplest form, with any general operands in workspace registers, takes Table 3's
+    ///  clocks (C) and memory cycles (M). R1 holds the value given, R2 >0010 and the other registers zero.
     /// </summary>
     /// <param name="opcode">The instruction word.</param>
     /// <param name="operand">The word after it, or -1 for none.</param>
@@ -166,10 +166,10 @@ public class Tms9900TimingTests
     }
 
     /// <summary>
-    ///  A byte instruction's auto-increment takes table B's 6 clocks, not table A's 8.
+    ///  A byte instruction's auto-increment takes table B's 6 clocks, not table A's 8, which a word-sized LDCR keeps.
     /// </summary>
     /// <param name="opcode">A <c>MOVB</c> or <c>LDCR</c> with an auto-increment source.</param>
-    /// <param name="clocks">The instruction's clocks plus 6.</param>
+    /// <param name="clocks">The instruction's clocks plus 6 (8 for a count above 8, table A).</param>
     /// <param name="cycles">Its cycles plus 2.</param>
     [TestMethod]
     [DataRow(0xD0B1, 20, 6, DisplayName = "MOVB *R1+,R2")]

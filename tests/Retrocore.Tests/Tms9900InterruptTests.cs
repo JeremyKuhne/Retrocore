@@ -73,8 +73,8 @@ public class Tms9900InterruptTests
     }
 
     /// <summary>
-    ///  An interrupt at or above the mask's priority is taken after the instruction: the level's vector, the previous
-    ///  context in R13-R15, and the mask lowered to one less than the level.
+    ///  An interrupt at or above the mask's priority is taken before the next instruction: the level's vector, the
+    ///  previous context in R13-R15, and the mask lowered to one less than the level.
     /// </summary>
     [TestMethod]
     public void InterruptTakesItsVectorAndLowersTheMask()
@@ -184,7 +184,7 @@ public class Tms9900InterruptTests
         core.Status = 0x0001;
         core.Processor.InterruptLevel = 2;
 
-        core.Processor.Step().Should().Be(StepStop.InstructionRetired);
+        core.Processor.Step().Should().Be(StepStop.Waiting);
         core.Processor.IsIdle.Should().BeTrue();
         core.Processor.Status.Should().Be(ProcessorExecutionStatus.Waiting);
 
@@ -232,7 +232,7 @@ public class Tms9900InterruptTests
     }
 
     /// <summary>
-    ///  Run steps until the budget is spent, including the idle state's passes.
+    ///  Run steps until the budget is spent, including the idle state's passes, and then reports the wait.
     /// </summary>
     [TestMethod]
     public void RunSpendsTheBudget()
@@ -241,9 +241,23 @@ public class Tms9900InterruptTests
 
         ProcessorExecutionResult result = core.Processor.Run(100);
 
-        result.Stop.Should().Be(StepStop.BudgetExhausted);
+        result.Stop.Should().Be(StepStop.Waiting);
         result.Cycles.Should().BeGreaterThanOrEqualTo(100);
         core.Processor.Clocks.Should().Be(result.Cycles);
+    }
+
+    /// <summary>
+    ///  Run ends a running processor's budget as exhausted.
+    /// </summary>
+    [TestMethod]
+    public void RunEndsRunningWithTheBudgetExhausted()
+    {
+        Tms9900TestCore core = new(0x10FF);
+
+        ProcessorExecutionResult result = core.Processor.Run(100);
+
+        result.Stop.Should().Be(StepStop.BudgetExhausted);
+        result.Cycles.Should().Be(100);
     }
 
     /// <summary>

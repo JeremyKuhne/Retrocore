@@ -10,7 +10,7 @@ namespace Retrocore.Cpu.Tms9900;
 internal enum Tms9900Check : byte
 {
     /// <summary>
-    ///  Nothing: a context switch just ran, so the next instruction runs first.
+    ///  Nothing: the LOAD or an interrupt sequence just ran, so the next instruction runs first.
     /// </summary>
     None,
 

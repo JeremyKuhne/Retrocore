@@ -10,8 +10,9 @@ namespace Retrocore.Cpu.Tms9900;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A bit address is the 12-bit value on A3-A14, 0 to 4,095: half of the software address a program keeps in
-///   workspace register 12. <c>LDCR</c> and <c>STCR</c> move their bits one at a time, lowest address first.
+///   A bit address is the 12-bit value on A3-A14, 0 to 4,095: the base, half of the software address a program
+///   keeps in workspace register 12, plus a single-bit instruction's displacement or a multiple-bit one's bit
+///   index. <c>LDCR</c> and <c>STCR</c> move their bits one at a time, lowest address first.
 ///  </para>
 ///  <para>
 ///   The external instructions pulse CRUCLK with a code on A0-A2 instead of a bit address; a system that decodes

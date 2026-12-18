@@ -77,4 +77,5 @@ The IDs are MST.
   is set at once; a block device's
   read or write needs `DCB_BUF_LEN_LO` to be exactly `DCB_MAXL_LO`; `PCB_WAIT` repeated without `DONE` isn't answered
   again; and `IDLE_REQUEST` leaves `NET_RESULT` as it was, unless the transaction's restart set an error.
-- MST-7. As for the keyboard (KB-5), the Adam runs the master's dump; this source is for reading and for the tests.
+- MST-7. As for the keyboard (KB-5), the Adam runs the dump, or this source's build without dumps; the
+  debugger doesn't show it.

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
 using Retrocore.Cpu.M6800;
+using Retrocore.Hosting;
 using Retrocore.Machines.Coleco;
 
 namespace Retrocore.Tests;
@@ -293,6 +294,36 @@ internal static class AdamMameTraces
     public static AdamRoms LoadAdamRomsOrSkip(bool dataPack = false, bool disk = false, bool printer = false)
     {
         return AdamRoms.Load(RomDirectoryOrSkip(dataPack, disk, printer)).Keeping(dataPack, disk, printer);
+    }
+
+    /// <summary>
+    ///  Loads the Adam's ROMs as <see cref="LoadAdamRomsOrSkip"/> does when MAME's sets are there, and otherwise builds
+    ///  them from the SDK's sources, which are byte-identical to the dumps.
+    /// </summary>
+    /// <param name="dataPack">Whether to keep the Digital Data Pack controller's.</param>
+    /// <param name="disk">Whether to keep the disk drives'.</param>
+    /// <param name="printer">Whether to keep the printer's.</param>
+    /// <returns>The ROMs.</returns>
+    public static AdamRoms LoadAdamRoms(bool dataPack = false, bool disk = false, bool printer = false)
+    {
+        string? directory = ColecoMameTraces.Directory;
+        bool dumps = directory is not null
+            && Has("adam", "os7.u2")
+            && Has("adam_kb", "keyboard.u2")
+            && (!dataPack || Has("adam_ddp", "tape rev a 8865.u24"))
+            && (!disk || Has("adam_fdc", "adam disk u10 ad 31 rev a 09-27-84.u10"))
+            && (!printer || Has("adam_prn", "printer.u2"));
+
+        AdamRoms roms = directory is not null && dumps
+            ? AdamRoms.Load(directory)
+            : ColecoSdkModules.BuildAdamRoms(Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
+
+        return roms.Keeping(dataPack, disk, printer);
+
+        bool Has(string set, string file)
+        {
+            return File.Exists(Path.Join(directory, set, file));
+        }
     }
 
     /// <summary>

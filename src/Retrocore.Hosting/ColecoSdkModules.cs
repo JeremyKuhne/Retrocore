@@ -108,6 +108,32 @@ internal static class ColecoSdkModules
         Assemble(path, 0, ColecoRoms.Os7Size, symbols: new Dictionary<string, long> { ["PAL"] = pal ? 1 : 0 });
 
     /// <summary>
+    ///  Builds the Adam's whole ROM set from the SDK's sources: OS7, SmartWriter's three ROMs, the EOS chip (EOS and
+    ///  SmartWriter's last 8K) and the 6801s' firmware, each byte-identical to MAME's dump.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The ROMs, with the Digital Data Pack drive, the disk drives and the printer.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static AdamRoms BuildAdamRoms(string? directory)
+    {
+        string sources = SourceDirectory(directory);
+        byte[] Build(string name, Func<string, AssemblyResult> assemble) =>
+            assemble(Path.Join(sources, name)).Sections[0].Bytes.ToArray();
+
+        byte[] smartWriter = Build(SmartWriterSource, AssembleSmartWriter);
+        int low = AdamRoms.SmartWriterSize;
+        return new(
+            Build(Os7Source, path => AssembleOs7(path)),
+            smartWriter.AsSpan(0, low),
+            [.. Build(EosSource, AssembleEos), .. smartWriter.AsSpan(low)],
+            Build(MasterSource, AssembleMaster),
+            Build(KeyboardSource, AssembleKeyboard),
+            Build(DataPackSource, AssembleDataPack),
+            Build(DiskSource, AssembleDisk),
+            Build(PrinterSource, AssemblePrinter));
+    }
+
+    /// <summary>
     ///  Assembles EOS.
     /// </summary>
     /// <param name="path">The <c>Eos.asm</c> source.</param>

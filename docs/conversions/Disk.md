@@ -75,5 +75,5 @@ The IDs are DSK.
   requested block as the buffer's, though after a read it isn't there; `CHECK_FORMAT_BLOCK` stores `REQUESTED_BLOCK`
   more than once; the second half of a read loads `TRACK` for nothing; `STATUS_SENT` is never read; and `MOTOR_OFF`,
   `SET_NO_DISK`, `COMMAND_DONE_DRIVE_1` and `IGNORE_NMI` are never reached.
-- DSK-7. As for the keyboard (KB-5), the Adam runs the disk drive's dump; this source is for reading and for the
-  tests.
+- DSK-7. As for the keyboard (KB-5), the Adam runs the disk drive's dump, or this source's build without dumps; the
+  debugger doesn't show it.

@@ -175,7 +175,7 @@ internal sealed partial class DebugSession
             // The ColecoVision has no BASIC, and the Z80 no break instruction.
             DebugMachines.ColecoVision => [reset, .. checks],
 
-            // Nor has the Adam, whose ROMs have no source to stop in yet.
+            // Nor has the Adam: SmartBASIC loads from tape and isn't a dialect here yet.
             DebugMachines.Adam => [reset, .. checks],
 
             // The Lisa has no BASIC; its ROMs have no source to stop in.

@@ -51,4 +51,5 @@ The IDs are PRN.
   `RECEIVE_BUFFER` (`RECEIVED` among them, which its data can set early), and `TAKE_RECEIVED`'s copy of it
   overwrites those after `TEXT_BUFFER`; and a platen that doesn't move in about 2 seconds stops the printer for good
   (`PLATEN_STUCK`).
-- PRN-5. As for the keyboard (KB-5), the Adam runs the printer's dump; this source is for reading and for the tests.
+- PRN-5. As for the keyboard (KB-5), the Adam runs the dump, or this source's build without dumps; the
+  debugger doesn't show it.

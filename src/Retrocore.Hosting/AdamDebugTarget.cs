@@ -200,6 +200,11 @@ internal sealed partial class AdamDebugTarget
         }
     }
 
+    /// <summary>
+    ///  Gets whether the ROMs are the SDK's build rather than dumps.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
+
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
@@ -328,11 +333,14 @@ internal sealed partial class AdamDebugTarget
         new(
             "rom",
             "ROM",
-            "SmartWriter (24K), EOS (16K), OS7 (8K)",
-            "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
-                + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
-                + "firmware, with the printer's, the Digital Data Pack controller's and the disk drives' where they "
-                + "are there."),
+            "SmartWriter (24K), EOS (16K), OS7 (8K)" + (SdkRoms ? ", from the SDK's sources" : ""),
+            SdkRoms
+                ? "Built from the SDK's SmartWriter.asm, Eos.asm and Os7.asm, and the 6801s' firmware from Master.asm, "
+                    + "Keyboard.asm, DataPack.asm, Disk.asm and Printer.asm: revision 57, byte-identical to MAME's dumps."
+                : "MAME's dumps from romDirectory, RETROCORE_COLECO_ROMS or the cache's coleco-roms/extract folder: "
+                    + "SmartWriter and EOS revision 57, and the ADAMnet master's and keyboard's 6801 "
+                    + "firmware, with the printer's, the Digital Data Pack controller's and the disk drives' where "
+                    + "they are there."),
         new(
             "memory",
             "Memory",

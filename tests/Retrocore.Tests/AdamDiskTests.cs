@@ -67,7 +67,7 @@ public class AdamDiskTests
     [DataRow(data: true)]
     public void CpmBoots(bool secondDrive)
     {
-        AdamRoms roms = AdamMameTraces.LoadAdamRomsOrSkip(dataPack: true, disk: true);
+        AdamRoms roms = AdamMameTraces.LoadAdamRoms(dataPack: true, disk: true);
         string image = AdamMameTraces.ExtractDiskOrSkip("cpm", "cp-m 2.2 v1.50 (1984) (coleco).dsk");
         try
         {

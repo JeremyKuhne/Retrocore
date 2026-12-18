@@ -148,12 +148,18 @@ internal sealed class ExpressionPrograms
                     break;
                 default:
                     long right = stack[--top];
-                    bool provisional = nativeBanked && (contextual[top - 1] || contextual[top]);
+                    bool provisionalLeft = nativeBanked && contextual[top - 1];
+                    bool provisionalRight = nativeBanked && contextual[top];
+                    bool provisional = provisionalLeft || provisionalRight;
                     if (nativeBanked) { contextual[top - 1] = provisional; }
                     if (banked && (!resolved[top - 1] || !resolved[top] || (!known && provisional)))
                     {
                         kinds[top - 1] = OffsetKind(
-                            operation.Kind, kinds[top - 1], kinds[top], resolved[top - 1] ? stack[top - 1] : null, resolved[top] ? right : null);
+                            operation.Kind,
+                            kinds[top - 1],
+                            kinds[top],
+                            resolved[top - 1] && !provisionalLeft ? stack[top - 1] : null,
+                            resolved[top] && !provisionalRight ? right : null);
 
                         resolved[top - 1] = false;
                         stack[top - 1] = 0;

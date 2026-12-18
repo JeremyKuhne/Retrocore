@@ -781,31 +781,60 @@ public class Ca65FrontendTests
     ///  A declared zero-page import can size the operand before a generated linker symbol has a value.
     /// </summary>
     /// <param name="nativeAlias">Whether the load uses an alias declared in native syntax.</param>
+    /// <param name="provisionalOffset">Whether the alias uses an offset that can change during relaxation.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
-    public void Ca65SizesAnUnplacedZeroPageImport(bool nativeAlias)
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void Ca65SizesAnUnplacedZeroPageImport(bool nativeAlias, bool provisionalOffset)
     {
         const string Config = """
             MEMORY { ZP: start=$10, size=$20, file=""; ROM: start=$8000, size=$100, file=%O; }
             SEGMENTS { CODE: load=ROM, type=ro; ZEROPAGE: load=ZP, type=zp, define=yes; }
             """;
 
-        AssemblyOptions options = Options(new(Config, "link.cfg"));
-        string alias = nativeAlias ? "SlotAlias = __ZEROPAGE_RUN__ + 1" : "";
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x6800)
+        {
+            Dialect = AssemblyDialect.Ca65,
+            LinkerConfiguration = new(Config, "link.cfg"),
+            WidthPolicy = AssemblyWidthPolicy.Shrink
+        };
+
+        string alias = (nativeAlias, provisionalOffset) switch
+        {
+            (true, true) => """
+                Start: lda Later
+                Here: nop
+                Offset = $103 - (Here - Start)
+                SlotAlias = __ZEROPAGE_RUN__ + Offset
+                ReversedAlias = Offset + __ZEROPAGE_RUN__
+                Later = 0
+                """,
+            (true, false) => "SlotAlias = __ZEROPAGE_RUN__ + 1",
+            _ => ""
+        };
+
         string operand = nativeAlias ? "SlotAlias" : "__ZEROPAGE_RUN__";
+        string secondLoad = provisionalOffset ? "\nlda ReversedAlias" : "";
         AssemblyParseResult parsed = NativeAssembler.Parse(
             [
                 new AssemblySource(".p816\n.importzp __ZEROPAGE_RUN__", "import.s", AssemblyDialect.Ca65),
                 new AssemblySource(alias, "alias.asm", AssemblyDialect.Native),
-                new AssemblySource($".code\nlda {operand}\n.zeropage\n.res 1", "load.s", AssemblyDialect.Ca65)
+                new AssemblySource($".code\nlda {operand}{secondLoad}\n.zeropage\n.res 1", "load.s", AssemblyDialect.Ca65)
             ],
             options);
 
         parsed.Diagnostics.Should().BeEmpty();
         AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
         result.Diagnostics.Should().BeEmpty();
-        result.Files["output.bin"].ToArray().Should().Equal(0xA5, nativeAlias ? (byte)0x11 : (byte)0x10);
+        byte[] expected = (nativeAlias, provisionalOffset) switch
+        {
+            (true, true) => [0xA5, 0, 0xEA, 0xAD, 0x11, 0x01, 0xAD, 0x11, 0x01],
+            (true, false) => [0xA5, 0x11],
+            _ => [0xA5, 0x10]
+        };
+
+        result.Files["output.bin"].ToArray().Should().Equal(expected);
     }
 
     /// <summary>

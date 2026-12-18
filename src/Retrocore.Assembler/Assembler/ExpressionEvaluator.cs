@@ -140,6 +140,7 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
+            int rightContextStart = _contextReads;
             bool rightKnown = known || _symbols.Ca65OperandSizes || addressKind.Ca65Size != 0;
             long right = Parse(
                 Precedence(operation) + 1, ref rightKnown, out ExpressionAddressKind rightKind,
@@ -148,9 +149,11 @@ internal ref struct ExpressionEvaluator
             _recording?.Add(new(kind));
             if (!known || !rightKnown || (deferContextual && _contextReads != contextStart))
             {
-                // Consume syntax, but do not divide or shift using unresolved symbols' placeholder values.
+                // A provisional native symbol value is not proof of a relocation's operand size.
+                bool fixedLeft = known && (_symbols.Ca65OperandSizes || rightContextStart == contextStart);
+                bool fixedRight = rightKnown && (_symbols.Ca65OperandSizes || _contextReads == rightContextStart);
                 addressKind = ExpressionPrograms.OffsetKind(
-                    kind, addressKind, rightKind, known ? left : null, rightKnown ? right : null);
+                    kind, addressKind, rightKind, fixedLeft ? left : null, fixedRight ? right : null);
 
                 left = 0;
                 known = false;

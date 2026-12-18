@@ -1,0 +1,344 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Alto;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  <see cref="AltoDiskController"/>, <see cref="DiabloDrive"/>, <see cref="DiabloPack"/> and
+///  <see cref="DiabloTrack"/> under ROM0's disk tasks, against the <i>Alto Hardware Manual</i>'s section 6 and the
+///  disk control board's schematics, and booting the Executive from a Bitsavers pack.
+/// </summary>
+[TestClass]
+public class AltoDiskTests
+{
+    // Page 1 (section 6.0): KBLK, its status and disk address words.
+    private const int Kblk = 0x151;
+    private const int KblkAddress = 0x153;
+
+    // A command block and its records.
+    private const int Dcb = 0x1000;
+    private const int Header = 0x1100;
+    private const int Label = 0x1110;
+    private const int Data = 0x1200;
+
+    // Command words: the 110B seal and each record's action (section 6.0).
+    private const ushort ReadAll = 0x4800;
+    private const ushort WriteAll = 0x4800 | (2 << 6) | (2 << 4) | (2 << 2);
+    private const ushort CheckHeaderReadRest = 0x4800 | (1 << 6);
+
+    // Status bits (section 6.0).
+    private const int SeekFailed = 0x0080;
+    private const int NotReadyToSeekReadWrite = 0x0040;
+    private const int NotReady = 0x0020;
+    private const int ChecksumError = 0x0004;
+
+    /// <summary>
+    ///  A pack's image loads and saves back byte for byte, its first word of each sector being the sector's index.
+    /// </summary>
+    [TestMethod]
+    public void ImageRoundTrips()
+    {
+        byte[] image = new byte[DiabloPack.ImageBytes];
+        for (int sector = 0; sector < DiabloPack.SectorCount; sector++)
+        {
+            int start = sector * DiabloPack.ImageSectorWords * 2;
+            image[start] = (byte)sector;
+            image[start + 1] = (byte)(sector >> 8);
+            for (int i = 2; i < DiabloPack.ImageSectorWords * 2; i++)
+            {
+                image[start + i] = (byte)((sector * 7) + i);
+            }
+        }
+
+        DiabloPack pack = DiabloPack.FromImage(image);
+        pack.ToImage().Should().Equal(image);
+        int index = DiabloPack.Index(1, 1, 2);
+        index.Should().Be(38);
+        int first = (index * DiabloPack.ImageSectorWords * 2) + 2;
+        pack.Words(index)[0].Should().Be((ushort)(image[first] | (image[first + 1] << 8)));
+        FluentActions.Invoking(() => DiabloPack.FromImage(new byte[100])).Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  A formatted sector holds each record after a 1 bit, last word first, high-order bit first, with its checksum,
+    ///  and decodes back; a changed bit fails the checksum.
+    /// </summary>
+    [TestMethod]
+    public void TrackFormatsAndDecodes()
+    {
+        ushort[] words = SectorWords(5);
+        DiabloTrack track = DiabloTrack.Format(words);
+        track.Written.Should().BeFalse();
+        track[DiabloTrack.HeaderSync].Should().Be(1);
+        Enumerable.Range(0, DiabloTrack.HeaderSync).Should().OnlyContain(cell => track[cell] == 0);
+
+        // The header's second word comes first.
+        ReadWord(track, DiabloTrack.HeaderSync + 1).Should().Be(words[1]);
+        ReadWord(track, DiabloTrack.HeaderSync + 17).Should().Be(words[0]);
+        ReadWord(track, DiabloTrack.HeaderSync + 33).Should().Be(DiabloTrack.Checksum(words.AsSpan(0, 2)));
+        DiabloTrack.Checksum([]).Should().Be(0x151, "521B");
+
+        ushort[] decoded = new ushort[words.Length];
+        track.TryDecode(decoded).Should().BeTrue();
+        decoded.Should().Equal(words);
+
+        track[DiabloTrack.DataSync + 100] ^= 1;
+        track.Written.Should().BeTrue();
+        Array.Clear(decoded);
+        track.TryDecode(decoded).Should().BeFalse();
+        decoded.Should().OnlyContain(word => word == 0);
+    }
+
+    /// <summary>
+    ///  ROM0 writes a whole sector exactly as <see cref="DiabloTrack.Format"/> lays it out, which pins the sync
+    ///  positions, and the pack's words then hold what was written.
+    /// </summary>
+    [TestMethod]
+    public void Rom0WritesTheFormat()
+    {
+        DiabloPack pack = new();
+        AltoMachine alto = StartWithPack(pack);
+        ushort[] words = SectorWords(9);
+        int address = DiskAddress(sector: 3, cylinder: 0, head: 0);
+        LoadRecords(alto, words);
+
+        Run(alto, WriteAll, address).Should().Be(0x4F00, "sector 4 is next, no errors, completion 0");
+
+        int index = DiabloPack.Index(0, 0, 3);
+        DiabloTrack written = pack.Track(index);
+        DiabloTrack expected = DiabloTrack.Format(words);
+
+        // The write gate opens with the disk address KSEC left in KDATA, which goes out in the preamble ahead of
+        // the header's zeros; from there on the bits are the format's.
+        int[] differences = [.. Enumerable.Range(0, DiabloTrack.Bits).Where(cell => written[cell] != expected[cell])];
+        differences.Should().OnlyContain(cell => cell < DiabloTrack.HeaderSync - 400);
+        pack.Words(index).ToArray().Should().Equal(words);
+    }
+
+    /// <summary>
+    ///  A sector written on another cylinder and head after a seek reads back into memory, and KBLK+2 keeps the
+    ///  command's address.
+    /// </summary>
+    [TestMethod]
+    public void ReadsBackAfterASeek()
+    {
+        AltoMachine alto = StartWithPack(new DiabloPack());
+        ushort[] words = SectorWords(2);
+        int address = DiskAddress(sector: 5, cylinder: 7, head: 1);
+        LoadRecords(alto, words);
+        (Run(alto, WriteAll, address) & 0x00FF).Should().Be(0);
+        alto.Disk.Drives[0].Cylinder.Should().Be(7);
+        alto.Memory.Bank(0)[KblkAddress].Should().Be((ushort)address);
+
+        LoadRecords(alto, new ushort[words.Length]);
+        (Run(alto, ReadAll, address) & 0x00FF).Should().Be(0);
+        ReadRecords(alto).Should().Equal(words);
+    }
+
+    /// <summary>
+    ///  A check compares the header with memory, taking the disk's word where memory holds 0; a mismatch ends the
+    ///  command with completion 2 at once (section 6.0).
+    /// </summary>
+    [TestMethod]
+    public void ChecksTheHeader()
+    {
+        DiabloPack pack = new();
+        int index = DiabloPack.Index(0, 0, 1);
+        ushort[] words = SectorWords(4);
+        pack.SetWords(index, words);
+        AltoMachine alto = StartWithPack(pack);
+        int address = DiskAddress(sector: 1, cylinder: 0, head: 0);
+
+        Span<ushort> memory = alto.Memory.Bank(0);
+        memory[Header] = 0;
+        memory[Header + 1] = words[1];
+        (Run(alto, CheckHeaderReadRest, address) & 0x00FF).Should().Be(0);
+        memory[Header].Should().Be(words[0], "a memory word of 0 takes the disk's");
+        memory[Data + 255].Should().Be(words[^1]);
+
+        memory[Header] = 0x1234;
+        (Run(alto, CheckHeaderReadRest, address) & 0x0003).Should().Be(2, "check error");
+        memory[Kblk].Should().Be(0, "an error abandons the chain");
+    }
+
+    /// <summary>
+    ///  A data bit changed on the disk shows as S[13], a checksum error, which ends the chain.
+    /// </summary>
+    [TestMethod]
+    public void ReportsAChecksumError()
+    {
+        DiabloPack pack = new();
+        int index = DiabloPack.Index(0, 0, 2);
+        pack.SetWords(index, SectorWords(1));
+        pack.Track(index)[DiabloTrack.DataSync + 40] ^= 1;
+        AltoMachine alto = StartWithPack(pack);
+
+        int status = Run(alto, ReadAll, DiskAddress(sector: 2, cylinder: 0, head: 0));
+        (status & ChecksumError).Should().NotBe(0);
+        alto.Memory.Bank(0)[Kblk].Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The drive takes an 8-bit track address: 256 and up alias 0-255, 203-255 interlock, and a restore always
+    ///  goes to 0.
+    /// </summary>
+    [TestMethod]
+    public void SeeksWithAnEightBitAddress()
+    {
+        DiabloDrive drive = new() { Pack = new DiabloPack() };
+        drive.Seek(300, restore: false).Should().BeTrue();
+        drive.Cylinder.Should().Be(44);
+        drive.Seek(250, restore: false).Should().BeFalse();
+        drive.Cylinder.Should().Be(44);
+        drive.Seek(250, restore: true).Should().BeTrue();
+        drive.Cylinder.Should().Be(0);
+        drive.Seek(202, restore: false).Should().BeTrue();
+        drive.Seek(203, restore: false).Should().BeFalse();
+        drive.Seek(256, restore: false).Should().BeTrue();
+        drive.Cylinder.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A seek past cylinder 202 fails (S[8], Logical Address Interlock), and an empty drive isn't ready (S[10]).
+    /// </summary>
+    [TestMethod]
+    public void ReportsSeekFailureAndNotReady()
+    {
+        AltoMachine alto = StartWithPack(new DiabloPack());
+        int status = Run(alto, ReadAll, DiskAddress(sector: 0, cylinder: 250, head: 0));
+        (status & SeekFailed).Should().NotBe(0);
+        (status & 0x0003).Should().Be(1, "a hardware error");
+        alto.Disk.Drives[0].Cylinder.Should().Be(0);
+
+        alto.Disk.Drives[0].Pack = null;
+        status = Run(alto, ReadAll, DiskAddress(sector: 0, cylinder: 0, head: 0));
+        (status & NotReady).Should().NotBe(0);
+        (status & NotReadyToSeekReadWrite).Should().NotBe(0, "S[9] follows the drive's Ready to Seek, Read or Write");
+    }
+
+    /// <summary>
+    ///  The Bitsavers Alto II XM pack boots: section 3.3's boot reads its sector 0's data into 1-400B and label into
+    ///  402B-411B, and the Executive it loads turns the display on with text.
+    /// </summary>
+    [TestMethod]
+    public void BootsTheExecutive()
+    {
+        DiabloPack pack = DiabloPack.FromImage(File.ReadAllBytes(MediaFile("xmsmall.dsk")));
+        ushort[] sector0 = pack.Words(0).ToArray();
+        AltoMachine alto = new();
+        alto.Disk.Drives[0].Pack = pack;
+        alto.Boot();
+
+        // ROM0's boot builds its command block at 1B, so the status lands in 2B (section 3.3).
+        Span<ushort> memory = alto.Memory.Bank(0);
+        for (int i = 0; i < 1_000_000 && memory[2] != 0x1F00; i++)
+        {
+            alto.Step();
+        }
+
+        memory[2].Should().Be(0x1F00, "the read of sector 0 completes at sector 1 with good status");
+        memory.Slice(0x102, 8).ToArray().Should().Equal(sector0[2..10]);
+        memory[1].Should().Be(sector0[10]);
+        memory.Slice(3, 254).ToArray().Should().Equal(sector0[12..]);
+
+        AltoDisplayTests.RunFor(alto, 60_000_000);
+        memory[0x110].Should().NotBe(0, "DASTART points at a display list");
+        int black = 0;
+        foreach (byte point in alto.Display.Frame)
+        {
+            black += point;
+        }
+
+        black.Should().BeGreaterThan(1000, "the Executive has drawn on the screen");
+    }
+
+    /// <summary>
+    ///  The path of a pack in <c>RETROCORE_ALTO_MEDIA</c>; the test is inconclusive without it.
+    /// </summary>
+    /// <param name="name">The pack's file name.</param>
+    /// <returns>The path.</returns>
+    internal static string MediaFile(string name)
+    {
+        string? configured = Environment.GetEnvironmentVariable("RETROCORE_ALTO_MEDIA");
+        string path = configured is { Length: > 0 } ? Path.Join(configured, name) : "";
+        if (!File.Exists(path))
+        {
+            Assert.Inconclusive("Set RETROCORE_ALTO_MEDIA to the Alto packs (the plans repository's alto-media).");
+        }
+
+        return path;
+    }
+
+    private static AltoMachine StartWithPack(DiabloPack pack)
+    {
+        AltoMachine alto = AltoDisplayTests.StartIdle();
+        alto.Disk.Drives[0].Pack = pack;
+        AltoDisplayTests.RunFor(alto, 20_000);
+        return alto;
+    }
+
+    private static int DiskAddress(int sector, int cylinder, int head) =>
+        (sector << 12) | (cylinder << 3) | (head << 2);
+
+    private static ushort[] SectorWords(int seed)
+    {
+        ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+        for (int i = 0; i < words.Length; i++)
+        {
+            words[i] = (ushort)((i * 0x9E37) ^ (seed * 0x1234) ^ (i << 9));
+        }
+
+        return words;
+    }
+
+    private static void LoadRecords(AltoMachine alto, ushort[] words)
+    {
+        Span<ushort> memory = alto.Memory.Bank(0);
+        words.AsSpan(0, 2).CopyTo(memory[Header..]);
+        words.AsSpan(2, 8).CopyTo(memory[Label..]);
+        words.AsSpan(10).CopyTo(memory[Data..]);
+    }
+
+    private static ushort[] ReadRecords(AltoMachine alto)
+    {
+        Span<ushort> memory = alto.Memory.Bank(0);
+        return [.. memory.Slice(Header, 2), .. memory.Slice(Label, 8), .. memory.Slice(Data, 256)];
+    }
+
+    // Runs one command block to its end and returns its status.
+    private static int Run(AltoMachine alto, ushort command, int address)
+    {
+        Span<ushort> memory = alto.Memory.Bank(0);
+        memory.Slice(Dcb, 10).Clear();
+        memory[Dcb + 2] = command;
+        memory[Dcb + 3] = Header;
+        memory[Dcb + 4] = Label;
+        memory[Dcb + 5] = Data;
+        memory[Dcb + 9] = (ushort)address;
+        memory[Kblk] = Dcb;
+        for (int i = 0; i < 3_000_000 && memory[Dcb + 1] == 0; i++)
+        {
+            alto.Step();
+        }
+
+        memory[Dcb + 1].Should().NotBe(0, "the command completes");
+
+        // Let KSEC finish with the block: it stores the status before it moves KBLK on.
+        AltoDisplayTests.RunFor(alto, 2_000);
+        return memory[Dcb + 1];
+    }
+
+    private static ushort ReadWord(DiabloTrack track, int cell)
+    {
+        int word = 0;
+        for (int i = 0; i < 16; i++)
+        {
+            word = (word << 1) | track[cell + i];
+        }
+
+        return (ushort)word;
+    }
+}

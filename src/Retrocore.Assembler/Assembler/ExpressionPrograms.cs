@@ -103,11 +103,12 @@ internal sealed class ExpressionPrograms
         // A program never holds more values than it has steps.
         Span<long> stack = length <= StackBufferSize ? stackalloc long[StackBufferSize] : new long[length];
         bool banked = symbols.BankPcWidth.HasValue;
-        bool trackOffsets = symbols.Ca65OperandSizes;
+        bool nativeBanked = banked && !symbols.Ca65OperandSizes;
         Span<ExpressionAddressKind> kinds = !banked ? []
             : length <= StackBufferSize ? stackalloc ExpressionAddressKind[StackBufferSize] : new ExpressionAddressKind[length];
 
-        Span<bool> resolved = !trackOffsets ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
+        Span<bool> resolved = !banked ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
+        Span<bool> contextual = !nativeBanked ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
         int top = 0;
         bool known = true;
         foreach (ExpressionOperation operation in _operations.AsSpan(start, length))
@@ -116,12 +117,14 @@ internal sealed class ExpressionPrograms
             {
                 case ExpressionOperationKind.Constant:
                     if (banked) { kinds[top] = operation.AddressKind; }
-                    if (trackOffsets) { resolved[top] = true; }
+                    if (banked) { resolved[top] = true; }
+                    if (nativeBanked) { contextual[top] = false; }
                     stack[top++] = operation.Value;
                     break;
                 case ExpressionOperationKind.Address:
                     if (banked) { kinds[top] = symbols.LocationKind; }
-                    if (trackOffsets) { resolved[top] = true; }
+                    if (banked) { resolved[top] = true; }
+                    if (nativeBanked) { contextual[top] = true; }
                     stack[top++] = address;
                     break;
                 case ExpressionOperationKind.Symbol:
@@ -130,7 +133,8 @@ internal sealed class ExpressionPrograms
                     bool found = symbols.TryGetValue(id, out long symbol);
                     known &= found;
                     if (banked) { kinds[top] = symbols.AddressKind(id); }
-                    if (trackOffsets) { resolved[top] = found; }
+                    if (banked) { resolved[top] = found; }
+                    if (nativeBanked) { contextual[top] = true; }
                     stack[top++] = symbol;
                     break;
                 case ExpressionOperationKind.Negate:
@@ -144,7 +148,9 @@ internal sealed class ExpressionPrograms
                     break;
                 default:
                     long right = stack[--top];
-                    if (trackOffsets && (!resolved[top - 1] || !resolved[top]))
+                    bool provisional = nativeBanked && (contextual[top - 1] || contextual[top]);
+                    if (nativeBanked) { contextual[top - 1] = provisional; }
+                    if (banked && (!resolved[top - 1] || !resolved[top] || (!known && provisional)))
                     {
                         kinds[top - 1] = OffsetKind(
                             operation.Kind, kinds[top - 1], kinds[top], resolved[top - 1] ? stack[top - 1] : null, resolved[top] ? right : null);
@@ -154,10 +160,9 @@ internal sealed class ExpressionPrograms
                         break;
                     }
 
-                    if (!trackOffsets && !known)
+                    if (!banked && !known)
                     {
                         stack[top - 1] = 0;
-                        if (banked) { kinds[top - 1] = default; }
                         break;
                     }
 

@@ -77,6 +77,13 @@ public class Ca65FrontendTests
         """)]
     [DataRow("""
         .p816
+        .org $FFFF
+        Target: nop
+        .org $010000
+        per Target
+        """)]
+    [DataRow("""
+        .p816
         .org $20
         Target: .byte 0
         Value = $12
@@ -773,18 +780,32 @@ public class Ca65FrontendTests
     /// <summary>
     ///  A declared zero-page import can size the operand before a generated linker symbol has a value.
     /// </summary>
+    /// <param name="nativeAlias">Whether the load uses an alias declared in native syntax.</param>
     [TestMethod]
-    public void Ca65SizesAnUnplacedZeroPageImport()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void Ca65SizesAnUnplacedZeroPageImport(bool nativeAlias)
     {
         const string Config = """
             MEMORY { ZP: start=$10, size=$20, file=""; ROM: start=$8000, size=$100, file=%O; }
             SEGMENTS { CODE: load=ROM, type=ro; ZEROPAGE: load=ZP, type=zp, define=yes; }
             """;
 
-        AssemblyResult result = Assemble(".p816\n.importzp __ZEROPAGE_RUN__\n.code\nlda __ZEROPAGE_RUN__\n.zeropage\n.res 1\n", Config);
+        AssemblyOptions options = Options(new(Config, "link.cfg"));
+        string alias = nativeAlias ? "SlotAlias = __ZEROPAGE_RUN__ + 1" : "";
+        string operand = nativeAlias ? "SlotAlias" : "__ZEROPAGE_RUN__";
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".p816\n.importzp __ZEROPAGE_RUN__", "import.s", AssemblyDialect.Ca65),
+                new AssemblySource(alias, "alias.asm", AssemblyDialect.Native),
+                new AssemblySource($".code\nlda {operand}\n.zeropage\n.res 1", "load.s", AssemblyDialect.Ca65)
+            ],
+            options);
 
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
         result.Diagnostics.Should().BeEmpty();
-        result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x10);
+        result.Files["output.bin"].ToArray().Should().Equal(0xA5, nativeAlias ? (byte)0x11 : (byte)0x10);
     }
 
     /// <summary>

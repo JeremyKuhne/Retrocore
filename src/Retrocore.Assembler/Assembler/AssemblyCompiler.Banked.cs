@@ -262,7 +262,11 @@ internal static partial class AssemblyCompiler
                     return "Program-bank target is outside the CPU address range.";
                 }
 
-                bool fullTarget = qualified || value > pcMask || (ca65 && field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16);
+                bool ca65Branch = ca65
+                    && field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16
+                    && form.Name != "StackRelativeLong";
+
+                bool fullTarget = qualified || value > pcMask || ca65Branch;
                 if (fullTarget && (value & bankMask) != (address & bankMask))
                 {
                     return "Program-bank target is outside the current PBR bank.";

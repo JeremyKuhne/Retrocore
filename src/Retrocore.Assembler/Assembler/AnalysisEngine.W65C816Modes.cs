@@ -97,7 +97,8 @@ internal sealed partial class AnalysisEngine
                 int mode = incoming & ModeMask;
                 int frame = incoming & ~ModeMask;
                 IsaDecodeState state = new((mode & ModeE) != 0, (mode & ModeM) != 0, (mode & ModeX) != 0);
-                int maximum = circular ? _length : _length - start;
+                int pinRemaining = linearPinBytes?[start] ?? 0;
+                int maximum = pinRemaining != 0 ? pinRemaining : circular ? _length : _length - start;
                 if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _)
                     || !CanFollowInstruction(start, instruction.Size))
                 {
@@ -123,7 +124,7 @@ internal sealed partial class AnalysisEngine
                     : frame != 0 && PreservesReturnFrame(in instruction, state) ? frame : 0;
 
                 ulong after = (ulong)TransferMode(in instruction, mode) << outgoingFrame;
-                uint? target = instruction.DirectTarget;
+                uint? target = flow == DisassemblyFlow.IndirectJump ? PinnedIndirectTarget(in instruction) : instruction.DirectTarget;
                 if (target is uint destination)
                 {
                     Add(destination, after);
@@ -135,7 +136,7 @@ internal sealed partial class AnalysisEngine
                 }
 
                 if (!fallsThrough) { continue; }
-                int next = _map.StorageOffset(start + instruction.Size);
+                int distance = instruction.Size;
                 if (flow == DisassemblyFlow.Call)
                 {
                     if (target is uint callee && _project.Calls.TryGetValue(callee, out AnalysisCall? call))
@@ -146,10 +147,10 @@ internal sealed partial class AnalysisEngine
                             continue;
                         }
 
-                        int inline = InlineLength(call, next);
+                        int inline = InlineLength(call, _map.StorageOffset(start + distance));
                         if (inline != 0) { AddLinearContinuation(start, instruction.Size); }
                         if (inline < 0) { continue; }
-                        next = _map.StorageOffset(next + inline);
+                        distance += inline;
                     }
 
                     // The callee can return in a different mode; do not infer a calling convention from its opcode.
@@ -160,7 +161,11 @@ internal sealed partial class AnalysisEngine
                     after = AllModes;
                 }
 
-                if (next < _length) { Add(_map.AddressAtOffset(next), after); }
+                if (pinRemaining == 0 || distance < pinRemaining)
+                {
+                    int next = _map.StorageOffset(start + distance);
+                    if (next < _length) { Add(_map.AddressAtOffset(next), after); }
+                }
             }
         }
 
@@ -192,17 +197,28 @@ internal sealed partial class AnalysisEngine
 
     private bool CanFollowInstruction(int start, int size)
     {
+        bool pinned = _pins[start] == AnalysisRegionKind.Code;
         for (int index = start; index < start + size; index++)
         {
-            int offset = _map.StorageOffset(index);
-            if (_pins[offset] == AnalysisRegionKind.Data
-                || (_owners[offset] != UnownedOffset && _owners[offset] != start))
-            {
-                return false;
-            }
+            if (BlocksCode(_map.StorageOffset(index), pinned)) { return false; }
         }
 
         return true;
+    }
+
+    private uint? PinnedIndirectTarget(in DisassembledInstruction instruction)
+    {
+        if (!_project.FollowVectors
+            || !HasStaticPointerTarget(in instruction)
+            || IndirectPointer(in instruction) is not { } pointer)
+        {
+            return null;
+        }
+
+        Span<uint> bytes = stackalloc uint[pointer.Size];
+        PointerBytes(pointer.Address, bytes);
+        Span<int> offsets = stackalloc int[bytes.Length];
+        return ReadPointerTarget(bytes, offsets, pointer.Mask, pointer.Bank, requireData: true);
     }
 
     private static ulong ApplyHint(ulong modes, IsaDecodeState hint)

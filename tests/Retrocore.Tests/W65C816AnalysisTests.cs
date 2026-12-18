@@ -601,6 +601,52 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  Fallthrough from bounded code must not discover the unpinned bytes past the reservation.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowStopsAtTheEndOfAnUnreachedCodeReservation()
+    {
+        AnalysisProject project = new(
+            [0xEA, 0xE2, 0x20, 0x80, 0x01, 0xDB, 0xA9, 0x42, 0xDB, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.EntryPoints.Clear();
+        project.Regions.Add(new(0x128000, 1, AnalysisRegionKind.Code));
+        project.Regions.Add(new(0x128005, 5, AnalysisRegionKind.Code));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128005u);
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x128006 && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A statically resolved jump through an explicit data pointer conveys its mode only when followed.
+    /// </summary>
+    /// <param name="follow">Whether to follow indirect jumps and vectors.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ModeFlowUsesAKnownIndirectJumpWhenEnabled(bool follow)
+    {
+        AnalysisProject project = new([0xE2, 0x20, 0x6C, 0x08, 0x80, 0xA9, 0x42, 0xDB, 0x05, 0x80], 0x8000, W65C816Isa.Set)
+        {
+            FollowVectors = follow,
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x8008, 2, AnalysisRegionKind.Data));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x8005, out DisassembledInstruction instruction).Should().Be(follow);
+        if (follow) { instruction.Size.Should().Be(2); }
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  A loop can contribute more than one incoming mode without changing a width set on every iteration.
     /// </summary>
     [TestMethod]

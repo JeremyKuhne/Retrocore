@@ -6,13 +6,17 @@
 ;; each address bit, and the screen is 64 columns by 16 rows of video RAM from $3C00. The ROM's first page holds the
 ;; calls Radio Shack documented for programs, at the same address on each model; each inherits Level II's documentation
 ;; and keeps the name it is usually known by. The keyboard scan, display and printer calls pass through the ROM's device
-;; control blocks, so a DOS can redirect them, and the key wait through the keyboard scan.
+;; control blocks, so a DOS can redirect them, and the key wait through the keyboard scan. It is not for cpm, whose
+;; Model 4 system pages the ROM out and uses page zero for its own jumps.
 
 ;; 1 when the target's ROM is Level II's: the Model I's with Level II, or the Model III's, which the Model 4 shares;
 ;; else 0. The Model 4P has only a boot ROM, which loads the Model III's from a disk.
 LEVEL2_ROM = .defined(RC_MODEL_TRS80_MODEL1_LEVEL2) | .defined(RC_MODEL_TRS80_MODEL3) | .defined(RC_MODEL_TRS80_MODEL4)
 
 .assert LEVEL2_ROM, "machine.inc for the TRS-80 is for its Level II ROMs."
+.if .defined(RC_ENV_CPM)
+.error "machine.inc for the TRS-80 is not for cpm, which pages the ROM out."
+.endif
 .include <ascii.inc>
 
 ; The hardware.

@@ -22,4 +22,7 @@ recorded on 2026-12-18 with:
 
 ### Fixes
 
-None yet.
+- **TRS-80 `machine.inc` in `cpm`:** it now stops the build with an error that says it is not for `cpm`. On the
+  Model 4, `cpm` pages the ROM out and uses page zero, so the header's ROM calls are not there; it and the environment's
+  header both defined `RETURN`, so the build failed on that duplicate instead. A build that included the machine's
+  header alone in `cpm`, which assembled but called a ROM that is not there, now fails too.

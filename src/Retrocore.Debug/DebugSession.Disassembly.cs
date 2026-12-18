@@ -18,10 +18,12 @@ internal sealed partial class DebugSession
     // extended indirect postbyte, such as CMPD [$1234].
     private const int LongestInstruction = 5;
 
-    // The longest instruction of a CPU: a wider one's, such as the 68000's ten-byte MOVE.L #imm,abs.l, as long as an
-    // instruction can be, and the TMS 9900's six-byte MOV @a,@b.
+    // The longest instruction of a wider CPU: the 68000's ten-byte MOVE.L #imm,abs.l.
+    private const int LongestWideInstruction = 10;
+
+    // The longest instruction of a CPU: a wider one's, and the TMS 9900's six-byte MOV @a,@b.
     private static int LongestOf(InstructionSet set) => set.AddressBits > 16
-        ? DisassembledInstruction.MaximumSize
+        ? LongestWideInstruction
         : set.Name == Tms9900Isa.Name ? 6 : LongestInstruction;
 
     // The bytes a CPU's instructions are aligned to: the 68000's and the TMS 9900's start on even addresses, as words.

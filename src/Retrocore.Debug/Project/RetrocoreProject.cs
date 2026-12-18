@@ -382,7 +382,8 @@ internal sealed class RetrocoreProject
             string reason = machine.Machine switch
             {
                 "alto" => "its programs are its emulator's instructions and microcode, which a project doesn't build",
-                _ => "its only RAM is the scratchpad its ROM uses, until the memory expansion and cartridges"
+                "ti99-4a" => "its only RAM is the scratchpad its ROM uses, until the memory expansion and cartridges",
+                _ => "the SDK has no environment for it"
             };
 
             throw new ProjectException(

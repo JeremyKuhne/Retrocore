@@ -141,6 +141,8 @@ public class Ti99MachineTests
         Ti99RecordingPort port = new();
         port.Memory[0xA000] = 0x42;
         machine.Console.Bus.IoPort = port;
+        machine.Console.Bus.Read(0xA000, Cpu.Tms9900.Tms9900BusAccess.None, out ushort word);
+        (word >> 8).Should().Be(0x42);
         host.Peek(0xA000).Should().Be(0xFF);
         memory.KindAt(0xA000).Should().Be(MemoryKind.None);
     }

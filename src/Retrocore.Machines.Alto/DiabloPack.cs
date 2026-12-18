@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Media;
+
 namespace Retrocore.Machines.Alto;
 
 /// <summary>
@@ -24,9 +26,18 @@ namespace Retrocore.Machines.Alto;
 ///   bits; a sector that has never been written has the bits that the standard microcode would have written, at the
 ///   places where its writes put them.
 ///  </para>
+///  <para>
+///   A write-protected pack keeps its bits: the Diablo drive's write protect option "prevents writing by inhibiting
+///   Write Current" (<i>Series 30 Disk Drive Maintenance Manual</i>, 81503-03, option 005).
+///  </para>
 /// </remarks>
-public sealed class DiabloPack
+public sealed class DiabloPack : IMedium
 {
+    /// <summary>
+    ///  The kind of a pack's snapshot, its <c>.dsk</c> image.
+    /// </summary>
+    public const string SnapshotKind = "alto-dsk";
+
     /// <summary>
     ///  The cylinders.
     /// </summary>
@@ -79,6 +90,7 @@ public sealed class DiabloPack
 
     private readonly ushort[][] _sectors;
     private readonly DiabloTrack?[] _tracks = new DiabloTrack?[SectorCount];
+    private bool _writeProtected;
 
     /// <summary>
     ///  Creates a pack whose every word is 0.
@@ -123,14 +135,26 @@ public sealed class DiabloPack
     ///  Writes the pack as a <c>.dsk</c> image.
     /// </summary>
     /// <returns>The image's bytes.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The image holds words, not bits: a sector whose written bits decode has the words they hold, and one whose
+    ///   bits don't (a write stopped partway, say) has the words it had before. The pack itself is left as it is.
+    ///  </para>
+    /// </remarks>
     public byte[] ToImage()
     {
         byte[] image = new byte[ImageBytes];
+        Span<ushort> words = stackalloc ushort[ImageSectorWords - 1];
         for (int sector = 0; sector < SectorCount; sector++)
         {
             Span<byte> bytes = image.AsSpan(sector * ImageSectorWords * 2, ImageSectorWords * 2);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)sector);
-            ReadOnlySpan<ushort> words = Words(sector);
+            _sectors[sector].CopyTo(words);
+            if (_tracks[sector] is { Written: true } track)
+            {
+                track.TryDecode(words);
+            }
+
             for (int i = 0; i < words.Length; i++)
             {
                 BinaryPrimitives.WriteUInt16LittleEndian(bytes[((i + 1) * 2)..], words[i]);
@@ -138,6 +162,81 @@ public sealed class DiabloPack
         }
 
         return image;
+    }
+
+    /// <inheritdoc/>
+    public long Version { get; private set; }
+
+    /// <inheritdoc/>
+    public bool IsDirty { get; private set; }
+
+    /// <inheritdoc/>
+    public bool IsWriteProtected
+    {
+        get => _writeProtected;
+        set
+        {
+            if (value == _writeProtected)
+            {
+                return;
+            }
+
+            _writeProtected = value;
+            Version++;
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The snapshot is the pack's <c>.dsk</c> image (<see cref="ToImage"/>), so a sector whose written bits don't
+    ///   decode has the words it had before; taking it doesn't change the pack.
+    ///  </para>
+    /// </remarks>
+    public MediumSnapshot Snapshot() => new(SnapshotKind, Version, _writeProtected, ToImage());
+
+    /// <inheritdoc/>
+    public void MarkSaved() => IsDirty = false;
+
+    /// <inheritdoc/>
+    public void MarkChanged() => IsDirty = true;
+
+    /// <summary>
+    ///  Loads a pack from a snapshot's image.
+    /// </summary>
+    /// <param name="image">The <c>.dsk</c> image.</param>
+    /// <param name="writeProtected">Whether the pack is write-protected.</param>
+    /// <returns>The pack.</returns>
+    /// <exception cref="ArgumentException">The image isn't a Diablo 31 pack's size.</exception>
+    public static DiabloPack FromSnapshot(ReadOnlySpan<byte> image, bool writeProtected)
+    {
+        DiabloPack pack = FromImage(image);
+        pack._writeProtected = writeProtected;
+        return pack;
+    }
+
+    /// <summary>
+    ///  Writes a bit to a sector's cell, as the heads do, unless the pack is write-protected; a bit that changes makes
+    ///  the pack changed.
+    /// </summary>
+    /// <param name="index">The sector's index (<see cref="Index"/>).</param>
+    /// <param name="cell">The cell, from the sector's mark.</param>
+    /// <param name="bit">The bit, 0 or 1.</param>
+    public void Write(int index, int cell, int bit)
+    {
+        if (_writeProtected)
+        {
+            return;
+        }
+
+        DiabloTrack track = Track(index);
+        bool changes = track[cell] != (bit & 1);
+        track[cell] = bit;
+        if (changes)
+        {
+            IsDirty = true;
+            Version++;
+        }
     }
 
     /// <summary>
@@ -180,6 +279,8 @@ public sealed class DiabloPack
         ArgumentOutOfRangeException.ThrowIfNotEqual(words.Length, ImageSectorWords - 1);
         words.CopyTo(_sectors[index]);
         _tracks[index] = null;
+        IsDirty = true;
+        Version++;
     }
 
     /// <summary>

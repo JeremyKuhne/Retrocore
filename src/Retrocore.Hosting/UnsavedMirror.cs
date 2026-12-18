@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Alto;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
 using Retrocore.Media.Atari;
@@ -475,6 +476,7 @@ internal static class UnsavedMirror
     {
         AcornTape.SnapshotKind => "uef",
         AltairDisk.SnapshotKind => "dsk",
+        DiabloPack.SnapshotKind => "dsk",
         AtariDisk.SnapshotKind => "atr",
         AtariTape.SnapshotKind => "cas",
         "" => "bin",

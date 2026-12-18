@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
@@ -685,6 +686,7 @@ internal static partial class MediaActions
             CommodoreTape => new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant()),
             CommodoreDisk => new CommodoreDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             AltairDisk => new AltairDiskCodec(),
+            DiabloPack => new DiabloPackCodec(),
             AtariDisk => AtariDiskCodec.For(extension),
             TpddDisk tpdd when TpddDiskCodec.For(extension) is { } codec && codec.Format == Trs80Model100DiskDrive.Format(tpdd) => codec,
             TpddDisk => null,

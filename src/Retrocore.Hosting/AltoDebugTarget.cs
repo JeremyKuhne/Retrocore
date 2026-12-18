@@ -5,7 +5,6 @@
 using Retrocore.Cpu.Alto;
 using Retrocore.Isa;
 using Retrocore.Machines.Alto;
-using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -62,7 +61,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
-            ["alto/mouse"] = Mouse
+            ["alto/mouse"] = Mouse,
+            ["retro/media"] = Media
         };
     }
 
@@ -230,16 +230,6 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     }
 
     /// <inheritdoc/>
-    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> InstalledDevices => [];
-
-    /// <inheritdoc/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
-
-    /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Alto,
@@ -274,7 +264,13 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "Memory",
             _machine.Memory.Extended ? "4 banks of 64K words" : "64K words",
             "16-bit words; the debugger shows them as bytes, high byte first."),
-        new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory.")
+        new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory."),
+        new(
+            "disk",
+            "Disk",
+            "Two Diablo Model 31 drives",
+            "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
+            [.. _machine.Disk.Drives.Select(drive => drive.Id)])
     ];
 
     /// <inheritdoc/>

@@ -21,19 +21,37 @@ namespace Retrocore.Machines.Alto;
 ///   both drives of a pair turn at the same 1500 RPM; the drives' phases aren't modeled apart.
 ///  </para>
 /// </remarks>
-public sealed class DiabloDrive
+public sealed partial class DiabloDrive
 {
     /// <summary>
     ///  The highest cylinder a seek may name (section 3, Logical Address Interlock).
     /// </summary>
     public const int LastCylinder = DiabloPack.Cylinders - 1;
 
+    private readonly AltoDiskController _controller;
     private long _settleCycles;
+
+    /// <summary>
+    ///  Creates a drive on a controller.
+    /// </summary>
+    /// <param name="controller">The controller.</param>
+    /// <param name="number">The drive's number, 0 or 1, as <c>KADR&lt;-</c> selects it.</param>
+    internal DiabloDrive(AltoDiskController controller, int number)
+    {
+        _controller = controller;
+        Number = number;
+        Id = $"disk{number}";
+    }
+
+    /// <summary>
+    ///  The drive's number, 0 or 1.
+    /// </summary>
+    public int Number { get; }
 
     /// <summary>
     ///  The pack in the drive, or <see langword="null"/> when it is empty.
     /// </summary>
-    public DiabloPack? Pack { get; set; }
+    public DiabloPack? Pack { get; private set; }
 
     /// <summary>
     ///  Whether the drive is File Ready: it has a pack.

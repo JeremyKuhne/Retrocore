@@ -37,7 +37,7 @@ public sealed partial class AltoMachine : IMachine, IMachineClock, IMachineLifec
 
     IReadOnlyList<string> IMachine.MemoryAreas => s_areas;
 
-    IReadOnlyList<IDevice> IMachine.Devices => [];
+    IReadOnlyList<IDevice> IMachine.Devices => Disk.Drives;
 
     ProcessorCycle IMachine.LastCycle => default;
 

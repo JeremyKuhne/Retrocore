@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -66,6 +67,10 @@ internal static partial class MediaActions
         if (codec is BlockImageCodec) { return ("block", 512, 0, 0, 0); }
         if (codec is AdamDataPackCodec) { return ("block", AdamDataPack.BlockSize, 0, 0, 0); }
         if (codec is AltairDiskCodec) { return ("sector", AltairDisk.SectorBytes, AltairDisk.SectorsPerTrack, 0, 0); }
+        if (codec is DiabloPackCodec)
+        {
+            return ("sector", DiabloPack.ImageSectorWords * 2, DiabloPack.Sectors * DiabloPack.Heads, 0, 0);
+        }
 
         if (codec.Format == "JV1") { return ("sector", Jv1Format.SectorSize, Jv1Format.SectorsPerTrack, 0, 0); }
         if (codec.Format != "JVC" || codec is not FloppyImageCodec) { return null; }

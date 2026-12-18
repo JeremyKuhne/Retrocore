@@ -119,6 +119,37 @@ public class AltoDiskTests
     }
 
     /// <summary>
+    ///  A write marks the pack changed and moves its version on; a write-protected pack keeps its bits, as the Diablo's
+    ///  write protect option inhibits write current, and the command still completes.
+    /// </summary>
+    [TestMethod]
+    public void WritesChangeThePackUnlessProtected()
+    {
+        DiabloPack pack = new();
+        pack.IsDirty.Should().BeFalse();
+        AltoMachine alto = StartWithPack(pack);
+        alto.Disk.Drives[0].Media?.Changed.Should().BeFalse("a pack loaded from its image has no changes");
+        ushort[] words = SectorWords(4);
+        int address = DiskAddress(sector: 2, cylinder: 3, head: 1);
+        LoadRecords(alto, words);
+        long version = pack.Version;
+        (Run(alto, WriteAll, address) & 0x00FF).Should().Be(0);
+        pack.IsDirty.Should().BeTrue();
+        pack.Version.Should().BeGreaterThan(version);
+        alto.Disk.Drives[0].Media?.Changed.Should().BeTrue();
+
+        DiabloPack locked = new() { IsWriteProtected = true };
+        alto.Disk.Drives[0].Insert(locked, "locked", DiabloPackCodec.Name);
+        alto.Disk.Drives[0].Media?.WriteProtected.Should().BeTrue();
+        version = locked.Version;
+        LoadRecords(alto, words);
+        (Run(alto, WriteAll, address) & 0x00FF).Should().Be(0);
+        locked.IsDirty.Should().BeFalse();
+        locked.Version.Should().Be(version);
+        locked.Words(DiabloPack.Index(3, 1, 2)).ToArray().Should().OnlyContain(word => word == 0);
+    }
+
+    /// <summary>
     ///  A sector written on another cylinder and head after a seek reads back into memory, and KBLK+2 keeps the
     ///  command's address.
     /// </summary>
@@ -188,7 +219,8 @@ public class AltoDiskTests
     [TestMethod]
     public void SeeksWithAnEightBitAddress()
     {
-        DiabloDrive drive = new() { Pack = new DiabloPack() };
+        DiabloDrive drive = new AltoDiskController().Drives[0];
+        drive.Insert(new DiabloPack(), "pack", DiabloPackCodec.Name);
         drive.Seek(300, restore: false).Should().BeTrue();
         drive.Cylinder.Should().Be(44);
         drive.Seek(250, restore: false).Should().BeFalse();
@@ -213,7 +245,7 @@ public class AltoDiskTests
         (status & 0x0003).Should().Be(1, "a hardware error");
         alto.Disk.Drives[0].Cylinder.Should().Be(0);
 
-        alto.Disk.Drives[0].Pack = null;
+        alto.Disk.Drives[0].Eject();
         status = Run(alto, ReadAll, DiskAddress(sector: 0, cylinder: 0, head: 0));
         (status & NotReady).Should().NotBe(0);
         (status & NotReadyToSeekReadWrite).Should().NotBe(0, "S[9] follows the drive's Ready to Seek, Read or Write");
@@ -229,7 +261,7 @@ public class AltoDiskTests
         DiabloPack pack = DiabloPack.FromImage(File.ReadAllBytes(MediaFile("xmsmall.dsk")));
         ushort[] sector0 = pack.Words(0).ToArray();
         AltoMachine alto = new();
-        alto.Disk.Drives[0].Pack = pack;
+        alto.Disk.Drives[0].Insert(pack, "pack", DiabloPackCodec.Name);
         alto.Boot();
 
         // ROM0's boot builds its command block at 1B, so the status lands in 2B (section 3.3).
@@ -275,7 +307,7 @@ public class AltoDiskTests
     private static AltoMachine StartWithPack(DiabloPack pack)
     {
         AltoMachine alto = AltoDisplayTests.StartIdle();
-        alto.Disk.Drives[0].Pack = pack;
+        alto.Disk.Drives[0].Insert(pack, "pack", DiabloPackCodec.Name);
         AltoDisplayTests.RunFor(alto, 20_000);
         return alto;
     }

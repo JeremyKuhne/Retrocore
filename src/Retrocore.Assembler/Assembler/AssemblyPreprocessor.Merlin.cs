@@ -332,7 +332,8 @@ internal sealed partial class AssemblyPreprocessor
                 _ => expression
             };
 
-            if (w65C816 && operation is "REP" or "SEP")
+            // These mnemonics require W65C816, even if a later native .cpu selects the initial encoder.
+            if (operation is "REP" or "SEP")
             {
                 if (!Constant(immediate, line.Location, out long mask, operation)) { return ""; }
                 if (mask is < 0 or > byte.MaxValue)

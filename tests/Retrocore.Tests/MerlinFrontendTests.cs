@@ -430,21 +430,27 @@ public partial class MerlinFrontendTests
     }
 
     /// <summary>
-    ///  A Merlin include before the first native CPU declaration retains the complete immediate expression.
+    ///  Merlin in an earlier include uses the resolved W65C816 width, including any status-mask changes.
     /// </summary>
+    /// <param name="assertion">The starting native width assertion.</param>
+    /// <param name="status">An optional Merlin status instruction in the include.</param>
+    /// <param name="expected">The exact resolved bytes.</param>
     [TestMethod]
-    public void MerlinRetainsTheHighByteForALaterNativeCpuDefault()
+    [DataRow(".a16", "", new byte[] { 0xA9, 0x34, 0x12 })]
+    [DataRow(".a16", "        SEP #<$123420\n", new byte[] { 0xE2, 0x20, 0xA9, 0x34 })]
+    [DataRow(".a8", "        REP #$20\n", new byte[] { 0xC2, 0x20, 0xA9, 0x34, 0x12 })]
+    public void MerlinUsesTheLateNativeCpuDefault(string assertion, string status, byte[] expected)
     {
         string directory = Directory.CreateTempSubdirectory("retrocore-merlin-wide-").FullName;
         try
         {
-            File.WriteAllText(Path.Join(directory, "load.s"), "        LDA #$1234\n");
+            File.WriteAllText(Path.Join(directory, "load.s"), status + "        LDA #$1234\n");
             AssemblyResult result = new NativeAssembler().Assemble(
-                new AssemblySource(".a16\n.include \"load.s\" dialect=merlin\n.cpu W65C816\n", Path.Join(directory, "main.asm")),
+                new AssemblySource($"{assertion}\n.include \"load.s\" dialect=merlin\n.cpu W65C816\n", Path.Join(directory, "main.asm")),
                 new("Mos6502", 0x1000, 0x1000) { SourceResolver = new FileAssemblySourceResolver() });
 
             result.Diagnostics.Should().BeEmpty();
-            result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34, 0x12);
+            result.Files.Single().Value.ToArray().Should().Equal(expected);
         }
         finally
         {

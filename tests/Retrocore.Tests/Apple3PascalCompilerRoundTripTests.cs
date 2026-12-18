@@ -104,8 +104,13 @@ public class Apple3PascalCompilerRoundTripTests
         }
     }
 
-    // A version's first and second disks: Apple's for 1.0 and 1.1, built for 1.2 into the folder.
-    private static (string System, string Tools) Disks(string version, string folder)
+    /// <summary>
+    ///  A version's first and second disks: Apple's for 1.0 and 1.1, built for 1.2 into the folder.
+    /// </summary>
+    /// <param name="version">Apple III Pascal's version: 1.0, 1.1 or 1.2.</param>
+    /// <param name="folder">The folder to write 1.2's built disks in.</param>
+    /// <returns>The paths of /PASCAL1's and /PASCAL2's images.</returns>
+    internal static (string System, string Tools) Disks(string version, string folder)
     {
         if (version == "1.2")
         {

@@ -145,7 +145,8 @@ Conditions, hit counts and log messages work as on any breakpoint, with the CPU'
   Each `--unit` code file goes beside the source, for its `USES (*$U NAME.CODE*) NAME` to find. With
   `--includes folder`, the source is a main file that includes the folder's files by name, `(*$I NAME.TEXT*)`, each
   put on SOURCE:, the boot disk or CODE:, whichever has room, and its directive given that volume (below); give
-  `--includes` again for each more folder, the first that has a name giving its file;
+  `--includes` again for each more folder, the first that has a name giving its file. On Apple III Pascal's disks,
+  the main file, every text file in the folders and the units all go on a ProFile (below);
 - `--pascal assembly code output.text` writes each segment's assembled procedures as source for Apple's Assembler, as
   `output.SEGMENT.text`, a library's units naming their procedures from their interface text;
 - `--pascal assemble-native source.text APPLE1.dsk APPLE2.dsk output.code` assembles a 6502 source with Apple's own
@@ -351,7 +352,17 @@ Pascal 1.1's two disks hold all three tools; the boot ROM and the disk sequencer
 so no ROM dump is needed. For 1.2, build its disks from 1.1's and the update with `--pascal sos`, as its update
 disks say.
 
+A source of several files, compiled with `--includes`, goes on a ProFile instead: a volume /WORK of 4,096 blocks
+in slot 4 holds the main file as SOURCE.TEXT, every text file in the `--includes` folders, the `--unit` code files
+and the code file the Compiler writes. Each of the main file's `(*$I NAME.TEXT*)` and `{$I NAME.TEXT}` directives is given /WORK's name,
+as 1.0's Filer, on its damaged first disk, cannot set the prefix; a `$U` unit is found through the prefix, so units
+need 1.1 or 1.2. SOS reaches the ProFile through the SDK's `.PROFILE` 1.30, which Apple's Pascal disks lack: the
+emulator builds it and puts it in /PASCAL1's `SOS.DRIVER` in memory, instead of `.SILENTYPE`; Apple's images
+are not changed. Apple Pascal 1.3's Compiler, from the SDK's source, compiles on Apple III Pascal 1.2 this way in
+under two minutes.
+
 ```text
+Retrocore.Debug --pascal compile main.text Apple3Pascal1.1Disk1.dsk Apple3Pascal1.1Disk2.dsk HOST.CODE --includes parts
 Retrocore.Debug --pascal compile program.text Apple3Pascal1.1Disk1.dsk Apple3Pascal1.1Disk2.dsk HOST.CODE
 Retrocore.Debug --pascal assemble-native program.asm.text Apple3Pascal1.1Disk1.dsk Apple3Pascal1.1Disk2.dsk ASM.CODE
 Retrocore.Debug --pascal link HOST.CODE ASM.CODE Apple3Pascal1.1Disk1.dsk Apple3Pascal1.1Disk2.dsk PROGRAM.CODE
@@ -527,6 +538,9 @@ for what both have, and compiles the same way ([PascalCompiler10.md](conversions
   `<cache>\apple2-pascal-disks`, as `UCSD Pascal 1.1_0.dsk` to `1.1_3.dsk`, and `1.0_0.DSK`, `1.2_0.DSK` and
   `1.3_0.DSK` to `_3.DSK`, or 1.3's WOZ images, `UCSD Pascal 1.3_APPLE0.woz` to
   `APPLE3.woz`).
+- With Apple III Pascal's disks, `Apple3PascalProFileTests` checks /PASCAL1's driver file with `.PROFILE`
+  instead of `.SILENTYPE`, and compiles a program that includes a file from the ProFile on 1.0, 1.1 and 1.2, and one
+  that also uses a unit on 1.1 and 1.2, each to the same segments as the program written as one file.
 - `PcodeAssemblyTests` assemble p-code source: a small code file of the tests' own with an assembled procedure, named
   from hints and from a listing, and, with Apple Pascal's disks, HILBERT with the library's names and every code file
   on them, written by `--pascal disassemble`'s writer.

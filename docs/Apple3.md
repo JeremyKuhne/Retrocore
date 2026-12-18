@@ -105,6 +105,10 @@ writing buffers at every alignment. Under SOS itself, `Apple3SosTests` boots the
 they format the ProFile as `/HARD`, copy `SOS.KERNEL` onto it, whose bytes match the floppy's, and list it, and a second
 boot lists the volume again from the ProFile.
 
+Apple III Pascal's disks have no `.PROFILE`. To compile a source of several files from a ProFile
+([Pascal](Pascal.md#rebuilding-a-linked-program)), the emulator puts the SDK's `.PROFILE` in /PASCAL1's `SOS.DRIVER`
+instead of `.SILENTYPE`, in memory only, and a card in slot 4; Apple III Pascal 1.0, 1.1 and 1.2 all boot with it.
+
 ## The SoftCard ///
 
 Microsoft's SoftCard /// (1982) puts a Z80 on a slot card so the Apple III runs CP/M. The Z80 has no memory of its

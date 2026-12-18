@@ -18,6 +18,10 @@ namespace Retrocore.Debug;
 ///   The boot ROM is the SDK's <c>BootRom.asm</c>, which is byte-identical to Apple's, and the disk sequencer the
 ///   Disk II's <c>Sequencer16.asm</c>, the same chip.
 ///  </para>
+///  <para>
+///   A ProFile, when given, is in slot 4, and /PASCAL1's <c>SOS.DRIVER</c> has the SDK's <c>.PROFILE</c>, Apple's
+///   1.30 set for slot 4, instead of <c>.SILENTYPE</c>, whose room it takes; Apple's image is left as it was.
+///  </para>
 /// </remarks>
 internal sealed class EmulatedApple3PascalSystem
 {
@@ -25,6 +29,9 @@ internal sealed class EmulatedApple3PascalSystem
     ///  The command line's prompt, as the system shows it.
     /// </summary>
     internal const string CommandLine = "Command: E(dit, R(un, F(ile";
+
+    // The slot of the ProFile's card: where the SDK's .PROFILE looks, as the System Utilities disk's does.
+    private const int ProFileSlot = 4;
 
     private readonly Apple3Machine _machine;
     private readonly Apple3PascalReadSkip? _readSkip;
@@ -49,11 +56,24 @@ internal sealed class EmulatedApple3PascalSystem
     ///  its damaged first disk, cannot.
     /// </param>
     /// <param name="skipToolReads">Whether to skip supported .D2 reads from the private tools image.</param>
+    /// <param name="proFile">A ProFile's image, its blocks in order, for slot 4; null for none.</param>
     /// <exception cref="TimeoutException">The system never booted.</exception>
     public EmulatedApple3PascalSystem(
-        byte[] system, byte[] tools, byte[] work, string? roms, byte[]? output = null, bool prefix = true, bool skipToolReads = false)
+        byte[] system,
+        byte[] tools,
+        byte[] work,
+        string? roms,
+        byte[]? output = null,
+        bool prefix = true,
+        bool skipToolReads = false,
+        byte[]? proFile = null)
     {
         string sources = Apple3SdkModules.Directory(roms);
+        if (proFile is not null)
+        {
+            system = WithProFileDriver(system, roms);
+        }
+
         var boot = Apple3SdkModules.AssembleBootRom(Path.Join(sources, "BootRom.asm"));
         string sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm", Path.GetDirectoryName(sources));
         if (!File.Exists(sequencerSource)) { sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm"); }
@@ -66,6 +86,11 @@ internal sealed class EmulatedApple3PascalSystem
             WozDisk media = SectorDiskConverter.Convert(disks[drive], proDosOrder: false);
             media.IsWriteProtected = false;
             _machine.Drives[drive].Insert(media, $"DISK{drive + 1}", "DSK");
+        }
+
+        if (proFile is not null)
+        {
+            _machine.Bus.InstallProFile(ProFileSlot).Drive.Insert(new MemoryBlockDevice(proFile, isReadOnly: false), "profile", "PO");
         }
 
         if (skipToolReads)
@@ -167,6 +192,68 @@ internal sealed class EmulatedApple3PascalSystem
     /// <returns>The volume as the system left it.</returns>
     /// <exception cref="InvalidOperationException">The disk left the drive.</exception>
     public SosVolume EjectOutput() => Eject(drive: 3);
+
+    /// <summary>
+    ///  Reads the ProFile's volume as the system left it.
+    /// </summary>
+    /// <returns>The volume.</returns>
+    /// <exception cref="InvalidOperationException">The system has no ProFile, or its ProFile has no image.</exception>
+    public SosVolume ReadProFile()
+    {
+        IBlockDevice device = _machine.Bus.ProFileIn(ProFileSlot)?.Drive.Image ?? throw new InvalidOperationException("No ProFile.");
+        byte[] image = new byte[device.BlockCount * 512];
+        for (uint block = 0; block < device.BlockCount; block++)
+        {
+            device.ReadBlock(block, image.AsSpan((int)block * 512, 512));
+        }
+
+        return SosVolume.ReadBlocks(image);
+    }
+
+    /// <summary>
+    ///  Rebuilds a system disk with the SDK's <c>.PROFILE</c> in its <c>SOS.DRIVER</c>, instead of
+    ///  <c>.SILENTYPE</c>: the same boot blocks, and the same files in the same order.
+    /// </summary>
+    /// <param name="system">/PASCAL1's image, as a 140K <c>.dsk</c>.</param>
+    /// <param name="roms">The SDK's sources, or null for the copy beside the host.</param>
+    /// <returns>The rebuilt image.</returns>
+    /// <exception cref="InvalidDataException">The disk's <c>SOS.DRIVER</c> has no <c>.SILENTYPE</c>.</exception>
+    internal static byte[] WithProFileDriver(byte[] system, string? roms)
+    {
+        SosVolume volume = SosVolume.Read(system, proDosOrder: false);
+        SosDriverFile drivers = SosDriverFile.Read(volume.ReadFile("SOS.DRIVER"));
+        List<SosDriver> kept = [.. drivers.Drivers.Where(driver => DeviceName(driver) != ".SILENTYPE")];
+        if (kept.Count == drivers.Drivers.Count)
+        {
+            throw new InvalidDataException($"/{volume.Name}'s SOS.DRIVER has no .SILENTYPE to make room for .PROFILE.");
+        }
+
+        kept.Add(Apple3SdkModules.BuildSosDriver(roms, "Profile"));
+        byte[] driverFile = SosDriverFile.Write(drivers.Header, kept);
+
+        SosVolumeBuilder builder = new(volume.Name);
+        builder.BootFrom(volume);
+        foreach (SosFileEntry file in volume.Files)
+        {
+            if (file.Name == "SOS.DRIVER")
+            {
+                builder.Add(file.Name, file.FileType, file.AuxType, driverFile);
+            }
+            else
+            {
+                builder.Add(volume, file.Name);
+            }
+        }
+
+        return builder.Build(proDosOrder: false);
+    }
+
+    // A driver's first device's name, from its first DIB, where its code starts: the link and entry words, then the
+    // name's length and letters.
+    private static string DeviceName(SosDriver driver) =>
+        driver.Code.Length > 5 && driver.Code[4] is > 0 and <= 15 && driver.Code.Length >= 5 + driver.Code[4]
+            ? System.Text.Encoding.ASCII.GetString(driver.Code, 5, driver.Code[4])
+            : "";
 
     private SosVolume Eject(int drive)
     {

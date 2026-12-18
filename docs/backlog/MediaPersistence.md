@@ -1,7 +1,6 @@
 # Backlog: saving media back to images
 
-How disks, tapes and other media the machines change get back to image files, on every machine and in every format,
-without losing what the machine wrote.
+How disks, tapes and other media the machines change get back to image files, and how unsaved work is recovered.
 
 **Status:** proposed 2026-11-14 and revised the same day after two reviews. Phase 1 is built for the Disk II
 ([phases](#phases)); phase 2, every drive saving, is built: the Apple II's block drives and the TRS-80's and Color
@@ -14,15 +13,105 @@ blank floppies and ProFiles (2026-12-16, #714), but not yet the ProDOS 800K disk
 already. Where machines and their unsaved disks are kept is [machine files, data folders and
 libraries](MachineFiles.md).
 
-Today one drive saves: the Disk II's `save` ([Devices.md](../Devices.md#the-debug-protocol)), on the Apple II and
-the Apple III. Every other disk keeps its changes in memory until the session ends, and then they are gone, and so
-is a recording still in its recorder. This plan gives every medium one model, one way it leaves a drive, one safe way
-to write it, and a recovery journal so a stop or a crash loses nothing, so later save actions are not added drive by
-drive.
+The [local persistence contract](#local-persistence-contract), adopted 2026-12-17, supersedes the earlier
+no-loss goal. The old decisions and completed phases below record how the current implementation got here.
 
 It takes over the second step of [the media library's order of work](Media.md#order-of-work) ("media slots, with
 dirty tracking and save on eject; then the Model I's disk write-back"), and follows its layers: formats in
 `Retrocore.Media`, the machines' drives above them, the hosts above both.
+
+## Local persistence contract
+
+Retrocore is a single-user desktop app. With working local storage and checkpoints completing on schedule, a host
+crash loses at most one checkpoint interval (30 seconds by default). If a checkpoint fails or falls behind, report
+it. A save never corrupts the image: write and flush a temporary file before atomically replacing the original.
+Notice outside edits and check file length and SHA-256 before replacing an image. This is not a guarantee against
+an external writer racing the replacement.
+
+One process at a time writes a machine's journal, under `journal.lock`. The language server remains a writer for
+off-machine actions; the debug host and Desktop also write local data. Keep the per-image lock to serialize
+Retrocore saves to the same image and output replacements through publication or rollback. A Record request refuses
+an already-held lock; it is not held for the life of a printer or serial attachment. Keep one backup per image save,
+the sharing-violation retry for image saves, and a simple lock on the shared history store. Pending history writes
+and retries reserve association order in their own process only; completed and abandoned work releases those reservations.
+Check one mount generation at the operation that uses a confirmation, not repeated checks after
+awaits or in queues. This contract does not cover cross-PC adoption, arbitrary multi-writer interleavings on the
+same local data, hostile local storage, or mismatched extension and host versions. Media codecs still validate
+untrusted images.
+
+### Simplification order
+
+Use this contract for new work now. Keep [the broad hardening PR](https://github.com/JeremyKuhne/Retrocore/pull/717)
+on hold; it is not the base for the simplification. Before removing features, run the existing local crash-recovery,
+failed-write, and outside-edit tests to establish what is already covered. Recovery after a checkpoint does not
+prove the 30-second bound: measure the age of the last recoverable changes while a guest keeps writing, including
+the delay when a drive is busy, and record any gap before changing the scheduler.
+
+Baseline on `66f5ba0a`: the focused Release run passed 45 tests (one link test skipped), including the
+block-controller journal reopen, failed-checkpoint reporting, and outside-edit detection and save conflict.
+The reopen test commits explicitly and closes without a final save; it does not kill a host or measure
+checkpoint age. The baseline scheduler could defer a busy drive for up to five seconds after a tick. The overdue
+indicator currently uses two intervals, so it is not evidence that the one-interval target is met.
+Two Release debug-host runs with a continuously writing Apple II block image saw their first commit at
+33.60 and 33.72 seconds after configuration. Subsequent commits were about 30 seconds apart. In the
+second run, all three commits were marked mid-write. After killing the host, a fresh host recovered
+block 5: all 512 bytes matched the latest committed snapshot, and the original image stayed unchanged.
+This confirms recovery from the last commit in this scenario, but the first commit missed the target
+in both runs.
+
+The timer remains at 30 seconds by default. A tick now requests capture without waiting for a writing drive to
+become idle, and the snapshot is marked `midWrite`. If a tick joins a non-periodic checkpoint already waiting,
+its next look captures the drive without waiting for the five-second timeout. The target is to start capture,
+not to guarantee when the OS schedules the host, a lock becomes available, or journal I/O finishes.
+
+Repeating the Apple II workload with the revised Release host, at the default interval, observed commits at
+28.72, 58.73 and 88.71 seconds after configuration. All were marked `midWrite`. After killing the host, a fresh
+process read all 512 bytes of block 5, matching the latest committed snapshot; the source image stayed unchanged.
+The first and last snapshots had the same bytes, so this readback distinguished the last commit from the second,
+but not the first.
+
+The removals below wait until the [Coleco ROM sources](ColecoAdam.md#7-rom-sources) land.
+
+1. Remove the `Unsaved\` mirror, cross-PC adoption, and `media.mirrorUnsaved`. Unsaved work then stays in the
+   local journal; save the image to put changes where a backup or another PC can see them.
+2. Keep the chunked history store, but remove its symlink, clock-skew, and damage-repair guards. Report unreadable
+   versions. Judge whether capped copies can replace the chunk store only after simplifying it, including for
+   large images such as 32 MB ProFiles.
+3. Simplify confirmation in Desktop and VS Code together; keep the mount generation and save hash, and remove
+   the older-client capability flag and refusal path.
+4. Rename an unreadable journal once and report it. Resolve only the final image symlink on save; watch only the
+   image's folder. Simplify library path handling and remove the PET tape-skip verification machinery. Keep
+   library indexing's cloud-only and junction exclusions.
+
+Remove obsolete tests with their code. Update the device and machine-file documentation when the corresponding
+behavior changes, not while the features are still in use.
+
+Carry forward only the held PR changes that address local user failures:
+
+- A periodic checkpoint captures a busy drive at the 30-second tick as `midWrite`; a failed checkpoint keeps a
+  tick that arrived during the attempt. The host still cannot guarantee when the OS finishes journal I/O.
+- A failed history write does not mark its snapshot kept. The next checkpoint retries it; Desktop and the debug
+  console report failure and recovery. `MediaHistoryTests.AFailedHistoryWriteIsTriedAtTheNextCheckpoint`
+  verifies a transient failure and the same snapshot written once without a guest write.
+- Printer and serial `record` keeps the old output attached if opening the replacement fails. It refuses to
+  truncate its currently attached path, and reports a pending write failure before touching the destination.
+  `OutputDeviceTests` covers both output kinds and switching paths.
+
+Recording to a selected tape path honors the destination without inferring consent from the picker or a hash read
+after it. An occupied path goes through a recording-specific Replace prompt before a changed tape is detached; only the
+accepted revision may be replaced, and the write rechecks it under the image lock. An unapproved file that appears
+before the write is refused. This focused change is complete in `TapeMedia`, the shared `MediaActions.Device` flow
+and each direct target caller; `TapeMediaTests` covers refusal with the tape and Undo intact, explicit replacement,
+an absent path, and a file appearing before the write. VS Code and Desktop ask about starting the new recording,
+not saving the currently mounted tape. A blank image still requires a new path even if a revision was supplied.
+The combined Release selectors for recovery, output, saves, history, Desktop recovery and startup, tape and Model 100
+passed 185 tests on the branch reconciled onto `d5ea0ec4`; one symlink-watcher test was skipped. The recovery DAP test
+and 26 VS Code drive and history tests passed there. A fresh Model I DAP run rejected both the unapproved destination
+and an outdated hash, then started recording and backed up the exact bytes that were accepted. Before reconciliation,
+the VS Code development host showed Replace and Cancel, not Save As, when recording to an existing CAS file. Cancel
+left the cassette drive empty and all 72 bytes of the test file unchanged. The Desktop run reached the Windows picker
+but ended before exercising its recording prompt. Do not bring over additional multi-writer, hostile-storage,
+or older-client safeguards.
 
 ## What there is
 
@@ -188,8 +277,9 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 3. **Commit**, per destination one at a time: Retrocore's hosts on one PC share a lock per image file in local data.
    The host reads the file's revision again; if it is not the baseline the user authorized, the save stops with
    `conflict`. Otherwise it keeps the revision it just read as the backup and replaces the file.
-4. **Complete**, only if the drive still holds the same medium id and generation: the baseline and saved version
-   move as [above](#changed-stale-and-saved). A save that finishes after its disk was ejected marks nothing.
+4. **Complete**, only if the drive still holds the same mount: the baseline and saved version move as
+   [above](#changed-stale-and-saved). A save that finishes after its disk was ejected marks nothing. The current
+   implementation checks both the mounted object and generation; the simplified target uses the generation alone.
 
 ### Writing the file
 
@@ -205,8 +295,8 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
   overwritten, and the backup then holds what Retrocore read. On a network share or a synced folder the replace is
   atomic only for that file, not across files. Save as creates a new file and never replaces one without the
   dialog's question.
-- **One backup, always.** Every save keeps the revision it replaced: in the history when it is on, and otherwise as
-  the one backup of that image in local data. Saving never claims a backup it did not make.
+- **One backup, always.** Replacing an image keeps the revision it replaced as one backup in local data, whether or
+  not history is enabled. Saving never claims a backup it did not make.
 
 ### When media is written
 
@@ -233,8 +323,8 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 
 ## The recovery journal
 
-What the machine wrote and did not save is kept in a journal in local data, never in an image, a library or a
-repository, and never only in memory.
+Checkpoints keep unsaved work in a journal in local data, not in an image or library. Changes since the last
+committed checkpoint can still be in memory only.
 
 ### What it holds
 
@@ -259,16 +349,15 @@ the source's format:
 
 ### When it is written
 
-- **Checkpoints**, every 30 seconds while a medium changed since the last, and only when its controller is idle: the
-  Disk II not writing, the TRS-80's controller between commands, the ProFile between commands, a recorder between
-  bytes. A checkpoint that cannot find an idle moment in five seconds is taken anyway and marked as caught
-  mid-write.
+- **Checkpoints**, every 30 seconds while a medium changed since the last. A timer tick takes a writing drive as
+  it is, marked mid-write. Non-periodic requests wait for an idle moment for up to five seconds while running,
+  unless joined by a timer tick.
 - **The machine's own eject**, before the drive lets go.
 - **Stop**: only a medium that changed since its last checkpoint is snapshotted, so stopping writes little; then
   `session.json` is marked clean. The journal is committed by writing the snapshot first and `journal.json` after
   it, replaced atomically, so a crash at any point leaves the previous state whole.
-- 30 seconds is a target, not a promise: when writes fail, the disk is full or the work falls behind, the drive says
-  so in its tooltip and the Drives view shows a warning.
+- The interval bounds crash loss when checkpoints complete on schedule. When writes fail, the disk is full or the
+  work falls behind, the drive says so in its tooltip and the Drives view shows a warning.
 
 ### Starting again
 
@@ -278,7 +367,7 @@ the source's format:
 - **After a crash**, the next Retrocore host to start finds sessions not marked clean whose process is gone (by its
   id and start time, so a reused id is not mistaken), and offers them ([the UI](#a-crash)). Recovering one adopts its
   latest snapshots as the machine's unsaved state.
-- **Mirrored for backup.** After a clean stop, the language server or the standalone emulator, not the stopping
+- **Current mirror (scheduled for removal).** After a clean stop, the language server or the standalone emulator, not the stopping
   session, copies the journal's latest snapshots and a small `unsaved.json` into the machine's `Unsaved\` folder, so
   a backup of the machine's folder has them ([machine files](MachineFiles.md#a-data-folder)). A machine inside a git
   repository is not mirrored, so a run never changes the repository; nor is one whose folder holds another machine
@@ -360,7 +449,7 @@ Turning history off asks whether to keep or clear the versions already there.
 | `media.checkpointInterval` | `30` | Seconds between checkpoints while a medium changes, for the journal and the history. |
 | `media.history.size` | `1024` | Megabytes the history aims to stay within. |
 | `media.onSessionEnd` | `keep` | `keep` changed media and ask, or `discard` it. |
-| `media.mirrorUnsaved` | `true` | Copy unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
+| `media.mirrorUnsaved` | `true` | Current mirror setting, scheduled for removal. Copies unsaved media into the machine's folder after a clean stop (never inside a git repository, nor while `settings.json` cannot be read). |
 
 They live in Retrocore's roaming `settings.json`, which owns them ([machine
 files](MachineFiles.md#settings-and-locations)); VS Code changes the history's from the Drives view's clock and gear. A
@@ -399,10 +488,9 @@ The outcomes a person decides on come back as successful answers, so every clien
 { "outcome": "changed", "medium": "m-3f9c…", "differences": { "unit": "sector", "count": 14, "summary": "tracks 17-18" } }
 ```
 
-Each answer names the medium id and generation it is about, and a retry names the revision it authorizes, so an
-answer to an old question cannot apply to a new disk. The host says it speaks this in its `initialize` answer
-(`supportsRetrocoreMedia: 1`); for an older client, a detach of changed media is refused with a message, as the safe
-default. The language server's off-machine requests answer the same outcomes.
+Use the mount generation to keep an answer to an old prompt from acting on a new mount. An overwrite retry names
+the file revision it authorizes. The language server's off-machine requests answer the same outcomes. The current
+`supportsRetrocoreMedia` negotiation and older-client refusal are scheduled for removal; the VSIX ships the matching host.
 
 ### `media` in `retro/devices`
 
@@ -775,8 +863,9 @@ The first round:
 After the reviews:
 - **Snapshots are lossless real images per kind of medium**: WOZ2, 2MG, DMK, CAS with the recorder's state, and the
   Apple-1's half-cycles, and the Altair's TAP. A save to the source's format checks what it can hold.
-- **Unsaved state is a recovery journal in local data**, mirrored into the machine's `Unsaved\` after a clean stop for
-  backup, except inside a git repository. The machine file stays a description of the machine.
+- **Unsaved state is a recovery journal in local data**, originally also mirrored into the machine's `Unsaved\`
+  after a clean stop. The [local contract](#local-persistence-contract) supersedes the mirror decision. The machine
+  file stays a description of the machine.
 - **Built disks are rebuilt every launch**; a changed one from the last run stays in the history, with a notice.
 - **The default lock depends on the source**: read-only images and locked libraries load locked, others as their
   image says, else unlocked. It lands with the journal.
@@ -820,14 +909,14 @@ the `supportsRetrocoreMedia` flag.
 | Recovery format | For each mutable device, a medium no source format can hold (a half-formatted track, a reformatted JVC track), snapshotted, restarted and compared with what the machine sees. No recovery uses a lossy format. |
 | Detach | A changed disk under insert-over, card removal, `retro/media`, relaunch, revert and two guest ejects; a failed insert leaves the old disk. Nothing leaves without a committed copy or a discard. |
 | Built disks | A `dos` launch that writes its disk, stops and launches again runs the new build, and the old disk is in the history. |
-| Crash and failure | The host killed at every chunk, snapshot, `journal.json`, image-replace and cleanup step, then started fresh: the previous committed state survives and is offered. Disk full, access denied, an offline folder, and a corrupt or missing snapshot are reported, never dropped. |
-| Concurrent saves | Barriers around snapshot, confirmation, the revision check and the replace; two drives and two processes on one image; eject and reinsert during a save; completions out of order; an outside write. No unauthorized revision is overwritten, and no completion marks the wrong disk. |
+| Crash and failure | With healthy storage and continuously changing media, verify the age of the last committed checkpoint stays within one interval. This is separate from the UI's warning threshold. Kill the host between checkpoints and verify recovery in a fresh host. Verify a failed save leaves the old image intact and reports the failure, and a failed checkpoint is reported. |
+| Saves and confirmations | Check that the per-image lock serializes Retrocore saves, an outside edit before save causes a hash conflict, and a mount change while a prompt is open leaves the new mount untouched. |
 | Baselines | Load A, save B, edit C, revert gives the file as it is; Save As then a later write stays changed; after a lossy save the disk stays changed and restarts whole. |
 | Locks | A lock-only change saves and reloads in WOZ, 2MG and JV3; read-only files apart from locks; the ProFile's failure on the Apple II and the Apple III; slot 7's lock at once, and its disk in and out while it runs. |
 | Tapes | Stop and crash mid-recording with bits buffered; a failed write keeps the recording; a file created at its path meanwhile is a conflict. |
-| History | Two hosts adding, saving, thinning and clearing at once; interrupted chunk and manifest writes; pinned versions over the target; history off still journals and backs up. |
+| History | Save and read versions; retry and report a failed snapshot; report an unreadable version; preserve pinned versions; verify history off still journals and backs up. |
 | Machines, by digest | DOS `SAVE`, ProDOS `SAVE`, TRSDOS `SAVE` and Disk BASIC write a file, the disk is saved and its SHA-256 pinned, and the machine boots it again and reads the file. |
-| Protocol | Every outcome through real DAP and the language server, an older client, `retro/media`, and two sessions at once. |
+| Protocol | Exercise outcomes through the matching DAP client and the language server's off-machine paths. |
 | Costs | Pause, throughput, memory and checkpoint lag with four 32 MB ProFiles and two sessions. |
 
 ## Phases
@@ -948,7 +1037,7 @@ the `supportsRetrocoreMedia` flag.
      (with **Save All**, **Review** and the off machine's kept disks to come). Tests:
      `MediaUndoTests`, `drives.test.ts`, `drivesView.ts`'s revert, and `Test-CocoDap.mjs`, where a disk Disk BASIC
      wrote says it changed sectors on tracks 16-17, reverts and is undone.
-4. **The recovery journal.** Medium ids, checkpoints at idle moments, the machine's eject, clean stop, crash
+4. **The recovery journal.** Medium ids, periodic checkpoints, the machine's eject, clean stop, crash
    discovery and recovery, built disks rebuilt, recordings as changed tapes, the stop and crash notifications (with
    **Save All**, **Review** and **Discard**, and the off machine's saves of the disks kept), and then the
    source-aware default lock. Done when every case in *Crash and failure*, *Detach*, *Built disks* and *Tapes*
@@ -989,16 +1078,17 @@ the `supportsRetrocoreMedia` flag.
      session the language server offers, its disk shows changed on the machine while off and saves there, a second
      crash's disk is discarded, and of two hosts launching one machine only the first keeps its journal.
      `RETROCORE_CHECKPOINT_SECONDS` shortens the checkpoint for such tests.
-   - **Idle moments, the machine's eject and falling behind (built).** A checkpoint waits for a drive that is
-     writing, by the drive's own activity (the Disk II in its write mode, a floppy controller in a write command, a
-     recorder recording, a block device just after a block), for up to five seconds while the machine runs, and then
-     takes the disk as it is, marked `midWrite`; the disks that can be kept meanwhile are committed without waiting.
+   - **Idle moments, the machine's eject and falling behind (built).** A timer checkpoint takes a writing drive
+     as it is, marked `midWrite`. Other requests wait up to five seconds while the machine runs, unless joined by a
+     tick. Writing is the drive's own activity (the Disk II in its write mode, a floppy controller in a write
+     command, a recorder recording, a block device just after a block). Disks that can be kept meanwhile are
+     committed without waiting.
      The 3.5 drive says when the machine ejected a disk (`IEjectingSlot.HasEjected`), and the debug host checkpoints
      at once, after the slice or stop that saw it. The journal keeps, per disk, when its last commit kept it and
      whether mid-write, and why the last commit failed; `retro/devices` gives each changed disk's
      `media.recovery`, behind when its changes are not kept and commits fail or are two intervals late, and the
      Drives view marks it with a warning and says what is kept. Tests: `RecoveryJournalTests` (a Disk II in its write
-     mode waits and is then taken mid-write; a commit whose journal cannot be written leaves the last one standing
+     mode waits on a manual request but is taken mid-write on a tick; a failed commit leaves the last one standing
      and is behind until one goes through; a disk put back keeps when it was kept; the 3.5 drive's ejected disk),
      the extension's recovery lines and mark, and `Test-RecoveryDap.mjs` reading a running drive's `recovery`.
    - **Recordings as changed tapes (built).** Every recorder that records to a file named first is a medium's slot:
@@ -1020,10 +1110,11 @@ the `supportsRetrocoreMedia` flag.
      saved when the motor stops and the recorder appends the bytes the save wrote; the plan's "record of the
      recorder's state" is those bytes, as the recorder cannot go on in another machine. The Color Computer's recorder
      adds each byte as it completes, and the others each half cycle or byte. A recorder recording is `Writing` while
-     its motor runs (the Altair's, which has no motor control, while it records), so a checkpoint waits for it and
-     then takes it mid-write, which loses nothing. A WAV save moves each change of level to its sample, which the
-     machines read the same, so it is a note, not a loss, and leaves the tape saved; the journal keeps the half cycles
-     exactly. Decks with keys say so with a `keys` operation, so the Drives view and Retrocore Desktop tell the PET's,
+     its motor runs (the Altair's, which has no motor control, while it records), so a timer checkpoint keeps the
+     recording as of the mid-write snapshot. Later writes may be lost in a crash. A WAV save moves each change of level
+     to its sample, which the machines read the same, so it is a note, not a loss, and leaves the tape saved; the
+     journal keeps the half cycles exactly. Decks with keys say so with a `keys` operation, so the Drives view and
+     Retrocore Desktop tell the PET's,
      VIC-20's, BBC's and Atari's from recorders that now save too. In the Drives view a changed recording shows `●`,
      Save, Save As... and the eject prompt, which says the tape has a recording not saved, with no lock badge; the
      stop notice, the crash notice and the question before kept media are discarded count tapes as tapes (the language
@@ -1085,9 +1176,9 @@ the `supportsRetrocoreMedia` flag.
      `RecoveryJournalTests` (`ADiskTheProgramEjectsIsKeptAsTheMachineRuns`, which fails if the host waits for the
      checkpoint).
    - **Retrocore Desktop's journal (built).** The checkpoints are shared: `JournalCheckpoints` keeps a running machine's
-     changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, waiting for a drive that
-     is writing, given a look at the machine under its host's lock, and the debug host and Retrocore Desktop each run
-     one. Until machine files give machines ids, the app's one machine, kept in its settings, has a recovery id kept
+     changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, taking snapshots
+     under its host's lock. The debug host and Retrocore Desktop each run one. Until machine files give machines
+     ids, the app's one machine, kept in its settings, has a recovery id kept
      beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine and kept as the
      machine shown changes; a `--machine` start of another machine takes a new one, or, as below, its own back from a
      machine set aside, and sets the last one aside. Each `MachineHost` holds the journal from building the machine to

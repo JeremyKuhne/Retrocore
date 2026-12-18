@@ -271,6 +271,175 @@ public sealed class TapeMediaTests
     }
 
     /// <summary>
+    ///  Recording to an occupied path asks to replace the revision the person saw before it asks about the changed
+    ///  tape in the recorder. Without that answer, neither the file nor the tape and its Undo changes.
+    /// </summary>
+    [TestMethod]
+    public void RecordingToAnOccupiedPathNeedsReplaceConsentBeforeDetaching()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string current = Path.Join(s_root, $"current-{Guid.NewGuid():N}.tap");
+        string chosen = Path.Join(s_root, $"chosen-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(current));
+        Send(target, "HI");
+        AltairTape tape = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+        byte[] original = [9, 8, 7];
+        File.WriteAllBytes(chosen, original);
+        KeptDisk? undo = MediaActions.Undoable(drive);
+        JsonObject request = Speaking();
+        request["path"] = chosen;
+
+        JsonObject refused = Act(target, drive, "record", request) ?? throw new AssertFailedException("No conflict was returned.");
+
+        refused.String("outcome").Should().Be("conflict");
+        refused["baseline"].Should().BeNull();
+        string revision = refused["current"]?["sha256"]?.GetValue<string>() ?? throw new AssertFailedException("No revision was returned.");
+        revision.Should().Be(FileRevision.Read(chosen)?.Sha256);
+
+        request["new"] = true;
+        request["overwrite"] = new JsonObject { ["sha256"] = revision };
+        Action create = () => Act(target, drive, "record", request);
+        create.Should().Throw<IOException>().WithMessage("*already exists*");
+
+        File.ReadAllBytes(chosen).Should().Equal(original);
+        drive.Tape.Should().BeSameAs(tape);
+        drive.Media?.Label.Should().Be(current);
+        MediaActions.Undoable(drive).Should().BeSameAs(undo);
+    }
+
+    /// <summary>
+    ///  A client that does not understand media outcomes gets an error rather than success when a recording path conflicts.
+    /// </summary>
+    [TestMethod]
+    public void UnsupportedClientGetsAnErrorForRecordingConflict()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string current = Path.Join(s_root, $"current-{Guid.NewGuid():N}.tap");
+        string chosen = Path.Join(s_root, $"chosen-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(current));
+        Send(target, "HI");
+        AltairTape tape = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+        byte[] original = [9, 8, 7];
+        File.WriteAllBytes(chosen, original);
+
+        Action record = () => Act(target, drive, "record", At(chosen));
+        record.Should().Throw<InvalidOperationException>().WithMessage("*recording was not started*");
+
+        File.ReadAllBytes(chosen).Should().Equal(original);
+        drive.Tape.Should().BeSameAs(tape);
+        drive.Media?.Label.Should().Be(current);
+    }
+
+    /// <summary>
+    ///  A recording destination accepted by hash must still exist at the atomic write; if it is deleted after the
+    ///  conflict check, no new file is made and the recording kept for recovery stays usable.
+    /// </summary>
+    [TestMethod]
+    public void AnAcceptedRecordingDestinationCannotBeRecreatedAfterDeletion()
+    {
+        string id = Id();
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string current = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(current));
+        Send(target, "RECOVERY");
+        AltairTape recording = drive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
+
+        RecoveryJournal journal = Open(id);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
+
+        string chosen = Path.Join(s_root, $"deleted-{Guid.NewGuid():N}.tap");
+        byte[] original = [9, 8, 7];
+        File.WriteAllBytes(chosen, original);
+        JsonObject request = At(chosen);
+        request["supportsRetrocoreMedia"] = 1;
+        JsonObject conflict = Act(target, drive, "record", request) ?? throw new AssertFailedException("No conflict was returned.");
+        request["overwrite"] = new JsonObject { ["sha256"] = conflict["current"]?["sha256"]?.GetValue<string>() };
+        request["discards"] = new JsonArray(new JsonObject
+        {
+            ["device"] = drive.Id,
+            ["generation"] = drive.MountGeneration
+        });
+
+        Action write = () => MediaActions.Device(drive, "record", request, (action, args) =>
+        {
+            File.Delete(chosen);
+            target.DeviceAction(drive, action, args);
+        });
+
+        write.Should().Throw<IOException>().WithMessage("*changed*");
+        File.Exists(chosen).Should().BeFalse("authorization for an occupied revision cannot create an absent file");
+        drive.Tape.Should().BeSameAs(recording);
+        drive.Media?.Label.Should().Be(current);
+
+        AltairDebugTarget recovered = Altair();
+        RecoveryJournal again = Open(id);
+        MediaActions.Recover(recovered.Devices.Installed, again).Should().BeEmpty();
+        AltairCassette back = recovered.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        (back.Media?.Label).Should().Be(current);
+        back.Tape.Should().NotBeNull();
+        again.Commit(MediaActions.Journal(recovered.Devices.Installed, again), close: true);
+    }
+
+    /// <summary>
+    ///  Replacing a file the person accepted writes to that selected path, and an absent destination needs no prompt.
+    /// </summary>
+    [TestMethod]
+    public void RecordingCanReplaceTheAcceptedRevisionAndCreateAnAbsentFile()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string chosen = Path.Join(s_root, $"replace-{Guid.NewGuid():N}.tap");
+        File.WriteAllBytes(chosen, [9, 8, 7]);
+        JsonObject replace = At(chosen);
+        replace["supportsRetrocoreMedia"] = 1;
+
+        JsonObject conflict = Act(target, drive, "record", replace) ?? throw new AssertFailedException("No conflict was returned.");
+        conflict.String("outcome").Should().Be("conflict");
+        string displayed = conflict["current"]?["sha256"]?.GetValue<string>() ?? throw new AssertFailedException("No displayed revision.");
+        replace["overwrite"] = new JsonObject { ["sha256"] = displayed };
+
+        Act(target, drive, "record", replace).Should().BeNull("the accepted path is now the tape's image");
+        drive.Media?.Label.Should().Be(chosen);
+        drive.Transport.Mode.Should().Be(TapeMode.Recording);
+        File.ReadAllBytes(chosen).Should().BeEmpty();
+
+        string absent = Path.Join(s_root, $"absent-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(absent)).Should().BeNull();
+        drive.Media?.Label.Should().Be(absent);
+        File.Exists(absent).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A file that appears after the absent-path check is not authorized by reading its revision at write time.
+    /// </summary>
+    [TestMethod]
+    public void FileAppearingBeforeRecordingWriteIsNotSilentlyAuthorized()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        string chosen = Path.Join(s_root, $"raced-{Guid.NewGuid():N}.tap");
+        JsonObject args = At(chosen);
+        args["supportsRetrocoreMedia"] = 1;
+        Action<string, JsonObject> machine = (action, request) =>
+        {
+            target.DeviceAction(drive, action, request);
+        };
+
+        JsonObject? checkedPath = MediaActions.Device(drive, "record", args, machine);
+        checkedPath.Should().BeNull("the destination does not exist yet");
+        byte[] appeared = [4, 5, 6];
+        File.WriteAllBytes(chosen, appeared);
+
+        Action write = () => target.DeviceAction(drive, "record", args);
+        write.Should().Throw<IOException>();
+        File.ReadAllBytes(chosen).Should().Equal(appeared);
+        drive.Media.Should().BeNull();
+    }
+
+    /// <summary>
     ///  An Altair recording stopped and crashed with: the bytes the 88-ACR sent are a changed tape, kept at a stop and
     ///  after a crash, put back in the next launch's recorder to play, and saved to the recording's TAP file. A
     ///  read-only file is refused and leaves it changed, and a file written at its path meanwhile is a conflict.
@@ -563,6 +732,7 @@ public sealed class TapeMediaTests
         (deck.Media?.Label).Should().Be(blank);
         (deck.Media?.Changed).Should().BeFalse();
         deck.Mode.Should().Be(TapeMode.Playing);
+        MediaActions.Device(deck, "record", []).Should().BeNull("RECORD on an inserted Datasette tape remains an in-place machine action");
         deck.Record();
         deck.Mode.Should().Be(TapeMode.Recording);
     }

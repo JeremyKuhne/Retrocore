@@ -128,6 +128,12 @@ internal sealed partial class RecoveryJournal
     internal string? Failure { get; private set; }
 
     /// <summary>
+    ///  Records a checkpoint that failed before it could commit, as a snapshot that could not be taken.
+    /// </summary>
+    /// <param name="failure">Why the checkpoint failed.</param>
+    internal void FailedCheckpoint(string failure) => Failure = failure;
+
+    /// <summary>
     ///  Gets when the last commit went through, in UTC, or when the journal was opened before any did.
     /// </summary>
     internal DateTime LastCommitted { get; private set; } = DateTime.UtcNow;

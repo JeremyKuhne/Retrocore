@@ -56,7 +56,8 @@ internal static class ImageWriter
         // since either was seen is a conflict.
         FileRevision? current = FileRevision.Read(target);
         bool expectedNow = expected is null ? current is null : expected.SameAs(current);
-        if (!expectedNow && (authorized is null || authorized.Sha256 != current?.Sha256))
+        bool revokedByAbsence = expected is null && authorized?.Sha256 is not null && current is null;
+        if (revokedByAbsence || (!expectedNow && (authorized is null || authorized.Sha256 != current?.Sha256)))
         {
             return new("conflict", current);
         }
@@ -159,15 +160,25 @@ internal static class ImageWriter
     ///  Takes a file's lock in local data, which another host may hold for a moment.
     /// </summary>
     /// <param name="image">The file's full path.</param>
+    /// <param name="wait">Whether to retry a briefly held lock rather than refusing a competing write.</param>
     /// <returns>The lock, held until it is disposed.</returns>
-    /// <exception cref="IOException">The lock was held for longer than the moment.</exception>
-    internal static FileStream Lock(string image)
+    /// <exception cref="IOException">The lock could not be taken.</exception>
+    internal static FileStream Lock(string image, bool wait = true)
     {
         string lockFile = LocalData.LockFor(image);
         Directory.CreateDirectory(Path.GetDirectoryName(lockFile) ?? LocalData.Root);
-        FileStream? held = null;
-        Retry(() => held = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
-        return held ?? throw new IOException($"The lock on {image} could not be taken.");
+        if (wait) { return Retry(Open); }
+
+        try
+        {
+            return Open();
+        }
+        catch (IOException exception) when (IsTransient(exception))
+        {
+            throw new IOException($"{Path.GetFileName(image)} is already being written. Try recording again when the other write finishes.", exception);
+        }
+
+        FileStream Open() => new(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     // Retries a file operation through sharing and lock violations for a moment, as files new to OneDrive or an
@@ -203,6 +214,7 @@ internal static class ImageWriter
     }
 
     // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION, and their POSIX equivalent where the file is locked.
-    private static bool IsTransient(IOException exception) =>
-        (exception.HResult & 0xFFFF) is 32 or 33 || exception.HResult == 11;
+    private static bool IsTransient(IOException exception) => OperatingSystem.IsWindows()
+        ? (exception.HResult & 0xFFFF) is 32 or 33
+        : exception.HResult == (OperatingSystem.IsMacOS() ? 35 : 11);
 }

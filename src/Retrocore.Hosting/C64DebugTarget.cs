@@ -399,21 +399,32 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.C64,
         ["standard"] = VideoStandardId(_machine.Model),
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
         ["columns"] = 40,
         ["rows"] = TextRows().ToJsonArray(),
-        ["cycles"] = CycleCount,
         ["video"] = VideoObject(),
-        ["sound"] = SoundMode,
-        ["joysticks"] = JoystickState(),
-        ["media"] = MediaState(),
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["joysticks"] = JoystickState(),
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;

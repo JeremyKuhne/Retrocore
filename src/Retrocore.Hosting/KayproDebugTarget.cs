@@ -203,7 +203,15 @@ internal sealed partial class KayproDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Kaypro2,
+        ["model"] = "Kaypro II",
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         KayproVideo video = _machine.Bus.Video;
         string[] rows = new string[KayproVideo.Rows];
@@ -221,18 +229,19 @@ internal sealed partial class KayproDebugTarget
 
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Kaypro2,
-            ["model"] = "Kaypro II",
             ["columns"] = KayproVideo.Columns,
             ["rows"] = rows.ToJsonArray(),
-            ["cycles"] = CycleCount,
             ["video"] = VideoObject(),
-            ["media"] = MediaState(),
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>

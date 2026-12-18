@@ -25,6 +25,9 @@ internal sealed class TargetDisplay(DebugTargetBase target) : IDisplay
     public (int Width, int Height) Size => target.VideoSize;
 
     /// <inheritdoc/>
+    public JsonObject State() => target.ScreenState();
+
+    /// <inheritdoc/>
     public ReadOnlySpan<byte> Render() => target.RenderVideo();
 
     /// <inheritdoc/>

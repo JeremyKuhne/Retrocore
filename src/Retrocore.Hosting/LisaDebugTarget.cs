@@ -243,25 +243,36 @@ internal sealed partial class LisaDebugTarget
     }
 
     /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Lisa,
+        ["model"] = "Lisa 2",
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
     /// <remarks>
     ///  <para>
     ///   The Lisa's screen is all graphics, so it has no rows of text.
     ///  </para>
     /// </remarks>
-    public override JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject ScreenState() => new()
     {
-        ["machine"] = DebugMachines.Lisa,
-        ["model"] = "Lisa 2",
         ["columns"] = 0,
         ["rows"] = new JsonArray(),
-        ["cycles"] = CycleCount,
         ["video"] = VideoObject(),
-        ["media"] = MediaState(),
-        ["sound"] = SoundMode,
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <summary>
     ///  Gets the file the disk controller's RAM is kept in between sessions, or null when the launch named none.

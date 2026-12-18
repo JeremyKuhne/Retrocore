@@ -1487,7 +1487,15 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Apple2,
+        ["model"] = _model.DisplayName(),
+        ["cycles"] = _machine.Processor.CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
         string[] rows = new string[24];
@@ -1510,24 +1518,27 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Apple2,
-            ["model"] = _model.DisplayName(),
             ["columns"] = columns,
             ["rows"] = rows.ToJsonArray(),
             ["scanline"] = _machine.Bus.Scanline,
             ["columnClock"] = _machine.Bus.ColumnClock,
-            ["cycles"] = _machine.Processor.CycleCount,
             ["video"] = VideoState(),
-            ["disk"] = DiskState(),
-            ["sound"] = _soundMode,
-            ["mockingboard"] = _machine.Bus.MockingboardInstalled,
-            ["mouse"] = _machine.Bus.MouseSlot,
             ["screen"] = Screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["fastDisk"] = FastDisk,
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["disk"] = DiskState(),
+        ["mockingboard"] = _machine.Bus.MockingboardInstalled,
+        ["mouse"] = _machine.Bus.MouseSlot,
+        ["fastDisk"] = FastDisk
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => _soundMode;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)

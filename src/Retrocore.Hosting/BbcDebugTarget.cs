@@ -281,24 +281,35 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Bbc,
+        ["model"] = ModelName,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         string[] rows = _machine.ReadTextScreen();
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Bbc,
-            ["model"] = ModelName,
             ["columns"] = rows.Length == 0 ? 40 : rows[0].Length,
             ["rows"] = rows.ToJsonArray(),
-            ["cycles"] = CycleCount,
             ["video"] = VideoState(),
-            ["media"] = MediaState(),
-            ["sound"] = SoundMode,
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)

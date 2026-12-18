@@ -62,6 +62,13 @@ internal interface IDeviceService
     IEnumerable<string> RestoreCards(JsonObject cards);
 
     /// <summary>
+    ///  Gets the devices' part of the frame the panel draws, such as the <c>media</c> in the drives, the <c>disk</c>
+    ///  activity, the <c>joysticks</c>, and the cards and modes the panel shows; empty for a machine with none.
+    /// </summary>
+    /// <returns>A new object.</returns>
+    JsonObject State();
+
+    /// <summary>
     ///  Gets the machine's own requests, by DAP command.
     /// </summary>
     IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }

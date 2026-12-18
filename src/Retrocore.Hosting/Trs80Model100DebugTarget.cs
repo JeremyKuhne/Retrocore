@@ -347,21 +347,32 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => new()
+    public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Trs80Model100,
         ["model"] = ModelName,
+        ["cycles"] = CycleCount,
+        ["poweredOff"] = _machine.IsPoweredOff
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
         ["columns"] = 40,
         ["rows"] = _machine.ScreenText().Select(line => line.PadRight(40)).ToJsonArray(),
-        ["cycles"] = CycleCount,
-        ["poweredOff"] = _machine.IsPoweredOff,
         ["video"] = VideoObject(),
-        ["media"] = MediaState(),
-        ["sound"] = SoundMode,
         ["screen"] = LcdScreen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()

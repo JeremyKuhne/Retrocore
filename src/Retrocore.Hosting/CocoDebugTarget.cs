@@ -341,24 +341,35 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Coco,
+        ["model"] = ModelName,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         string[] rows = _machine.Bus.TextRows();
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Coco,
-            ["model"] = ModelName,
             ["columns"] = rows.Length == 0 ? 32 : rows[0].Length,
             ["rows"] = rows.ToJsonArray(),
-            ["cycles"] = CycleCount,
             ["video"] = VideoObject(),
-            ["media"] = MediaState(),
-            ["sound"] = SoundMode,
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;

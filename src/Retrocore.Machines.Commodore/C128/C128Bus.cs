@@ -169,8 +169,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///  stretching"). The chips are the VIC-IIe, the SID, the CIAs and I/O 1 and 2. The VDC is left out, as
     ///  <em>Mapping</em>'s <c>$D030</c> says it keeps up at 2 MHz, though the guide's chapter 16 ("The programmed
     ///  logic array") lists it in the PLA's I/O group with the others; the MMU and the colour RAM are left out too
-    ///  (inferred: the guide lists neither in the group, and the colour RAM is static RAM). The oracle traces are to
-    ///  settle all three.
+    ///  (inferred: the guide lists neither in the group, and the colour RAM is static RAM). MAME's traces can't settle
+    ///  the three, as MAME doesn't model the stretching.
     /// </summary>
     public bool ClockedIoAccessed { get; set; }
 

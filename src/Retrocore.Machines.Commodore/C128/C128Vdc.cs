@@ -44,8 +44,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   R22(7-4) + 1 dots, or with R25 bit 4 (pixel double width; the guide's heading says R25(5), its text bit 4) of
 ///   R22(7-4) pixels of two dots each; a frame is R4 + 1 character rows of R9 + 1 scan lines, plus R5 lines; the
 ///   displayed rows are R6, and the status register's VBLANK is set from the end of the displayed rows to the end of
-///   the frame (inferred: the guide says only that the bit is high in vertical blanking). The dot clock is taken as 16
-///   MHz, which the documents here do not state (an assumption to check against the schematics).
+///   the frame (inferred: the guide says only that the bit is high in vertical blanking). The dot clock is 16 MHz: the
+///   310378 schematics' sheet 2 wires the 16 MHz crystal module Y1's output to the 8563's DCLK (pin 2).
 ///  </para>
 ///  <para>
 ///   The display (the guide's chapter 10, R12-R15 and R20-R29, and its attribute table): in text mode (R25 bit 7 clear)
@@ -88,7 +88,7 @@ internal sealed class C128Vdc
     private const int SourceLow = 33;
     private const int AddressMask = 0x3FFF;
 
-    // The dot clock, 16 MHz (assumed).
+    // The dot clock, 16 MHz (the 310378 schematics: crystal module Y1 on DCLK).
     private const double DotHertz = 16_000_000;
 
     private readonly byte[] _ram = new byte[0x4000];

@@ -18,7 +18,7 @@ Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) 
   DEC's VT100 (an 8080; the VT102 an 8085) led a VT series of over six million terminals
   ([Wikipedia](https://en.wikipedia.org/wiki/VT100)), and about 360,000 *Space Invaders* cabinets on Midway's 8080
   board were sold by 1980 ([Giant Bomb](https://giantbomb.com/wiki/Games/Space_Invaders)). They are computers'
-  peripherals or games rather than computers, and Retrocore's machines are computers.
+  peripherals or arcade games rather than computers.
 
 ## How popular each was
 

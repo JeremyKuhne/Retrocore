@@ -104,7 +104,7 @@ public class SoftCardHandbackStopTests
             stop.String("description").Should().Contain("at $0300");
             Pc(client, 1).Should().Be("0x0300");
             Evaluate(client, "SP").Should().Be(stack, "the BRK has not run: it stopped on the host's first arrival");
-            Pc(client, 1001).Should().Be(apple3 ? "z80:0x0006" : "z80:0x0005", "the Z80 gave the bus back first");
+            Pc(client, 8193).Should().Be(apple3 ? "z80:0x0006" : "z80:0x0005", "the Z80 gave the bus back first");
 
             // Continuing runs the BRK, into the handler its vector names, without reporting it again. The run loop's own
             // resume rules would keep it from repeating even with a stray token, so this checks resuming, not the token.
@@ -210,7 +210,7 @@ public class SoftCardHandbackStopTests
             stop.Int("threadId").Should().Be(2);
             Pc(client, 1).Should().Be("0x0300", "the pause meets the Apple's first boundary after the deadline");
             ReadByte(client, "0x0006").Should().Be(0, "the INC there has not run");
-            Pc(client, 1001).Should().Be("z80:0x0010", "the Z80 gave the bus back first");
+            Pc(client, 8193).Should().Be("z80:0x0010", "the Z80 gave the bus back first");
         }
         finally
         {
@@ -316,7 +316,7 @@ public class SoftCardHandbackStopTests
             stop.Int("threadId").Should().Be(3);
             Pc(client, 1).Should().Be("0x0300", "the pause meets the Apple's first boundary after the deadline");
             ReadByte(client, "0x0006").Should().Be(0, "the INC there has not run");
-            Pc(client, 1001).Should().Be("z80:0x0010", "the Z80 gave the bus back first");
+            Pc(client, 8193).Should().Be("z80:0x0010", "the Z80 gave the bus back first");
         }
         finally
         {

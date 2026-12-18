@@ -308,6 +308,6 @@ public class SoftCardAutomationTests
     }
 
     private static string ZilogPc(DapTestClient client) =>
-        client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 }).String("memoryReference")
+        client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 }).String("memoryReference")
             ?? throw new AssertFailedException("The Z80 frame has no PC.");
 }

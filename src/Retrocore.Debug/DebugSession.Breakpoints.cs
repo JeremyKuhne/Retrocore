@@ -766,7 +766,7 @@ internal sealed partial class DebugSession
     {
         string name = Required(args, "name").Trim();
         int reference = args.Int("variablesReference") ?? 0;
-        bool basic = (reference >= BasicReferences && reference < PascalReferences) || (reference == 0 && args.Int("frameId") >= BasicFrameBase);
+        bool basic = (reference >= BasicReferences && reference < PascalReferences) || (reference == 0 && args.Int("frameId") is >= BasicFrameBase);
         if (basic && HasBasicThread)
         {
             string description = $"'{name}' is not a BASIC variable or array element.";

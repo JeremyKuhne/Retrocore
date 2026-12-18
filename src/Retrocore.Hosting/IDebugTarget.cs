@@ -21,7 +21,8 @@ internal interface IDebugTarget
 {
     /// <summary>
     ///  Gets the processors that run code on the machine, each shown as its own thread: the machine's own CPU first,
-    ///  then any other, such as a Z80 SoftCard's while one is installed. The list changes as cards come and go.
+    ///  then any other, such as a Z80 SoftCard's while one is installed. The list changes as cards come and go; while
+    ///  its processors stay the same it is the same list, so a caller can keep what it built from one.
     /// </summary>
     IReadOnlyList<IDebugProcessor> Processors { get; }
 

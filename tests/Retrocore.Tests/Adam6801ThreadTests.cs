@@ -60,7 +60,7 @@ public sealed class Adam6801ThreadTests
             (top["source"]?["path"]?.GetValue<string>() ?? "").Should().EndWith(source, name);
             (top.String("instructionPointerReference") ?? "").Should().StartWith($"{bank}:", name);
             int frame = top.Int("id") ?? 0;
-            frame.Should().BeGreaterThan(1000, name);
+            frame.Should().BeGreaterThan(8192, name);
 
             JsonArray scopes = client.Request("scopes", new() { ["frameId"] = frame })["scopes"] as JsonArray ?? [];
             JsonObject registers = scopes.OfType<JsonObject>().First(scope => scope.String("name") == "Registers");

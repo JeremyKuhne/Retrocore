@@ -1,0 +1,412 @@
+(** COMPOPTI1.TEXT: part 1 of 2 of COMPOPTI, segment 18: options.
+
+    Included by COMPILER.TEXT after UNITPART.TEXT and before COMPOPTI2.TEXT.
+
+    Procedures here, nested ones indented:
+        COMPOPTI (segment)
+          EndOptions
+          PushCond
+          PopCond
+          ReadOptionWord
+          SetVariable
+            CanEnter
+          ValueOfVariable
+          CondExpression
+          CondFactor
+          CondTerm
+          CondSimple
+          CondExpression
+          CondValue
+          ScanOptionName
+          MakeResident *)
+
+  (** Reads the options of a comment that starts with $, to its end;
+      EndCharacter is } or *. An option is a letter or a word (LIST,
+      INCLUDE, NEXTSEG...) with + or - or a name; $SETC, $IFC, $ELSEC and
+      $ENDC compile conditionally, and while a part is skipped it reads on
+      with NextToken to the option that ends it (II.0: INSYMBOL's options). *)
+  SEGMENT PROCEDURE COMPOPTI(EndCharacter: INTEGER);
+    VAR
+      (** The character after the option's sign: a comma for another. *)
+      AfterSign: INTEGER;
+      (** The option's sign, + or -. *)
+      OptionSign: INTEGER;
+      (** The option's letter. *)
+      OptionLetter: INTEGER;
+      (** A file name or number after the option. *)
+      OptionName: STRING;
+      (** $NS's segment. *)
+      SegmentGiven: INTEGER;
+      (** Its digits. *)
+      DigitCount: INTEGER;
+      (** A digit. *)
+      Digit: INTEGER;
+      (** $SETC's variable. *)
+      SetcName: Spelling;
+      (** Its value. *)
+      SetcValue: INTEGER;
+
+    (** Ends an option: skips past the comma before the next, or to the
+        comment's end, } or the * of * ). *)
+    PROCEDURE EndOptions(EndCharacter: INTEGER);
+    BEGIN
+      WHILE ((ORD(SourceBuffer^[SourceCursor]) <> EndCharacter) OR
+          (SourceBuffer^[SourceCursor + 1] <> ')') AND (EndCharacter <> 125))
+          AND (SourceBuffer^[SourceCursor] <> ',') DO
+        IF SourceBuffer^[SourceCursor] = CHR(13) THEN
+          EndLine
+        ELSE
+          SourceCursor := SourceCursor + 1;
+      SourceCursor := SourceCursor + 1
+    END;
+
+    (** Pushes a state on CondStates. *)
+    PROCEDURE PushCond(State: INTEGER);
+      VAR
+        (** Six words never used. *)
+        Unused: SixSpareWords;
+    BEGIN
+      CondDepth := CondDepth + 1;
+      CondStates[CondDepth] := State
+    END;
+
+    (** Pops CondStates. *)
+    PROCEDURE PopCond;
+      VAR
+        (** Six words never used. *)
+        Unused: SixMoreWords;
+    BEGIN
+      CondDepth := CondDepth - 1
+    END;
+
+    (** Reads an option's letter, or its word: one of COMMENT, DEBUG, GOTO,
+        LIST, PAGE, QUIET, RANGECHECK, SWAP, USER, USING and VARSTRING stands
+        for its first letter, as do RESIDENT, NOLOAD, IOCHECK and INCLUDE;
+        IFC, ELSEC, ENDC, SETC and NS or NEXTSEG for '1' to '5'. Another word
+        stands for its first letter alone; no letter, for a space. *)
+    PROCEDURE ReadOptionWord(VAR Letter: INTEGER);
+      VAR
+        (** The word, between periods, in capitals. *)
+        Spelled: STRING;
+        (** Its letters. *)
+        WordLength: INTEGER;
+        (** Where it is in the lists of words, the second's places counted
+            from 73. *)
+        Place: INTEGER;
+        (** Where the scanner goes on: after the word, or after its first
+            letter. *)
+        ResumeAt: INTEGER;
+    BEGIN
+      WordLength := 0;
+      WHILE ORD(SourceBuffer^[SourceCursor + WordLength]) IN [65..90, 97..122]
+          DO
+        WordLength := WordLength + 1;
+      IF WordLength = 0 THEN
+      BEGIN
+        Letter := 32;
+        EXIT(ReadOptionWord)
+      END;
+      ResumeAt := SourceCursor + WordLength;
+      Spelled[0] := CHR(WordLength + 1);
+      Spelled[1] := '.';
+      MOVELEFT(SourceBuffer^[SourceCursor], Spelled[2], WordLength);
+      FOR Place := 2 TO WordLength + 1 DO
+        IF ORD(Spelled[Place]) >= 97 THEN
+          Spelled[Place] := CHR(ORD(Spelled[Place]) - 32);
+      Spelled := CONCAT(Spelled, '.');
+      Place := POS(Spelled,
+        (* At the margin, for the Editor's 80 columns. *)
+'.COMMENT.DEBUG.GOTO.LIST.PAGE.QUIET.RANGECHECK.SWAP.USER.USING.VARSTRING.');
+      IF Place = 0 THEN
+        Place := 73 + POS(Spelled,
+            '.RESIDENT.NOLOAD.NS.NEXTSEG.IOCHECK.INCLUDE.IFC.ELSEC.ENDC.SETC.');
+      Letter := ORD(Spelled[2]);
+      IF Place <> 73 THEN
+        CASE Place OF
+          90, 93:
+            Letter := 53;
+          117:
+            Letter := 49;
+          121:
+            Letter := 50;
+          127:
+            Letter := 51;
+          132:
+            Letter := 52
+        END
+      ELSE
+        ResumeAt := SourceCursor + 1;
+      SourceCursor := ResumeAt
+    END;
+
+    (** Sets compile-time variable NewName to NewValue, entering it in
+        CondTree if new: a new one only at Level 0, or at 1 unless $U-, else
+        error 260 if ReportError. *)
+    PROCEDURE SetVariable(NewName: Spelling; NewValue: INTEGER; ReportError:
+        BOOLEAN);
+      VAR
+        (** The variable found, or the last one looked at. *)
+        Visited: ToCondVariable;
+
+      (** Whether a variable can be entered here; if not, error 260 if
+          ReportError. *)
+      FUNCTION CanEnter: BOOLEAN;
+      BEGIN
+        IF (Level <= 1) AND NOT CompilingSystem OR (Level = 0) AND
+            CompilingSystem THEN
+          CanEnter := TRUE
+        ELSE
+        BEGIN
+          CanEnter := FALSE;
+          IF ReportError THEN
+            Error(260)
+        END
+      END;
+
+    BEGIN
+      CASE TREESEARCH(CondTree, Visited, NewName) OF
+        0:
+          Visited^.Value := NewValue;
+        1:
+          IF CanEnter THEN
+          BEGIN
+            NEW(Visited^.Right);
+            WITH Visited^.Right^ DO
+            BEGIN
+              Name := NewName;
+              Value := NewValue;
+              Left := NIL;
+              Right := NIL
+            END
+          END;
+        -1:
+          IF CanEnter THEN
+          BEGIN
+            NEW(Visited^.Left);
+            WITH Visited^.Left^ DO
+            BEGIN
+              Name := NewName;
+              Value := NewValue;
+              Left := NIL;
+              Right := NIL
+            END
+          END
+      END
+    END;
+
+    (** A compile-time variable's value; one not set is error 261, and is
+        entered as 0 where a new one can be. *)
+    FUNCTION ValueOfVariable(SoughtName: Spelling): INTEGER;
+      VAR
+        (** The variable found, or the last one looked at. *)
+        Visited: ToCondVariable;
+    BEGIN
+      IF TREESEARCH(CondTree, Visited, SoughtName) <> 0 THEN
+      BEGIN
+        Error(261);
+        SetVariable(SoughtName, 0, FALSE);
+        ValueOfVariable := 0
+      END
+      ELSE
+        ValueOfVariable := Visited^.Value
+    END;
+
+    FUNCTION CondExpression: INTEGER; FORWARD;
+
+    (** A factor: a compile-time variable, an integer, a character's code,
+        NOT and a factor, or an expression in parentheses; another symbol is
+        error 262. *)
+    FUNCTION CondFactor: INTEGER;
+    BEGIN
+      WHILE NOT (Token IN [NameToken, LeftParenthesisToken, IntegerToken,
+          StringToken, NotToken]) DO
+      BEGIN
+        Error(262);
+        NextToken
+      END;
+      CASE Token OF
+        NameToken:
+        BEGIN
+          CondFactor := ValueOfVariable(TokenName);
+          NextToken
+        END;
+        IntegerToken:
+        BEGIN
+          CondFactor := TokenValue.Ordinal;
+          NextToken
+        END;
+        StringToken:
+        BEGIN
+          IF TokenLength = 1 THEN
+            CondFactor := TokenValue.Ordinal
+          ELSE
+          BEGIN
+            Error(262);
+            CondFactor := 0
+          END;
+          NextToken
+        END;
+        NotToken:
+        BEGIN
+          NextToken;
+          CondFactor := ORD(NOT ODD(CondFactor))
+        END;
+        LeftParenthesisToken:
+        BEGIN
+          NextToken;
+          CondFactor := CondExpression;
+          IF Token <> RightParenthesisToken THEN
+            Error(262);
+          NextToken
+        END
+      END
+    END;
+
+    (** A term: factors with *, DIV (and /), MOD and AND. *)
+    FUNCTION CondTerm: INTEGER;
+      VAR
+        (** Its value. *)
+        TermValue: INTEGER;
+        (** Not used. *)
+        Unused: INTEGER;
+        (** A MultiplicativeToken's operator. *)
+        MulOperator: INTEGER;
+    BEGIN
+      TermValue := CondFactor;
+      WHILE Token = MultiplicativeToken DO
+      BEGIN
+        MulOperator := Operator;
+        NextToken;
+        CASE MulOperator OF
+          0:
+            TermValue := TermValue * CondFactor;
+          1, 3:
+            TermValue := TermValue DIV CondFactor;
+          4:
+            TermValue := TermValue MOD CondFactor;
+          2:
+            TermValue := ORD(ODD(TermValue) AND ODD(CondFactor))
+        END
+      END;
+      CondTerm := TermValue
+    END;
+
+    (** A simple expression: terms with a sign, and +, - and OR. *)
+    FUNCTION CondSimple: INTEGER;
+      VAR
+        (** Its value. *)
+        SumValue: INTEGER;
+        (** It starts with a minus. *)
+        IsNegated: BOOLEAN;
+        (** An AdditiveToken's operator. *)
+        AddOperator: INTEGER;
+    BEGIN
+      IsNegated := FALSE;
+      IF Token = AdditiveToken THEN
+      BEGIN
+        IsNegated := Operator = MinusOperator;
+        IF Operator = OrOperator THEN
+          Error(262);
+        NextToken
+      END;
+      SumValue := CondTerm;
+      IF IsNegated THEN
+        SumValue := -SumValue;
+      WHILE Token = AdditiveToken DO
+      BEGIN
+        AddOperator := Operator;
+        NextToken;
+        CASE AddOperator OF
+          5:
+            SumValue := SumValue + CondTerm;
+          6:
+            SumValue := SumValue - CondTerm;
+          7:
+            SumValue := ORD(ODD(SumValue) OR ODD(CondTerm))
+        END
+      END;
+      CondSimple := SumValue
+    END;
+
+    (** An expression: a simple expression, or two compared (1 true, 0 false;
+        IN is error 262). An odd value is true. *)
+    FUNCTION CondExpression;
+      VAR
+        (** Its value. *)
+        ExpressionValue: INTEGER;
+        (** The comparison's operator. *)
+        RelOperator: INTEGER;
+    BEGIN
+      ExpressionValue := CondSimple;
+      IF Token = RelationalToken THEN
+      BEGIN
+        RelOperator := Operator;
+        NextToken;
+        CASE RelOperator OF
+          8:
+            ExpressionValue := ORD(ExpressionValue < CondSimple);
+          9:
+            ExpressionValue := ORD(ExpressionValue <= CondSimple);
+          10:
+            ExpressionValue := ORD(ExpressionValue >= CondSimple);
+          11:
+            ExpressionValue := ORD(ExpressionValue > CondSimple);
+          12:
+            ExpressionValue := ORD(ExpressionValue <> CondSimple);
+          13:
+            ExpressionValue := ORD(ExpressionValue = CondSimple);
+          14:
+            Error(262)
+        END
+      END;
+      CondExpression := ExpressionValue
+    END;
+
+    (** Reads an option's expression, its symbols by NextToken with InOption
+        set, and gives its value. *)
+    FUNCTION CondValue: INTEGER;
+    BEGIN
+      InOption := TRUE;
+      NextToken;
+      CondValue := CondExpression;
+      InOption := FALSE
+    END;
+
+    (** Reads an option's name, to the next comma or the comment's end. *)
+    PROCEDURE ScanOptionName(VAR Result: STRING; MaximumLength: INTEGER);
+      VAR
+        (** Blanks after it. *)
+        TrailingBlanks: INTEGER;
+        (** Its length. *)
+        ResultLength: INTEGER;
+        (** Where it starts, after any blanks. *)
+        NameStart: INTEGER;
+    BEGIN
+      SourceCursor := SCAN(80, <> ' ', SourceBuffer^[SourceCursor]) +
+          SourceCursor;
+      NameStart := SourceCursor;
+      EndOptions(EndCharacter);
+      SourceCursor := SourceCursor - 1;
+      IF SourceCursor + 1 < NameStart THEN
+      BEGIN
+        Error(202);
+        NameStart := 0
+      END;
+      ResultLength := SourceCursor - NameStart;
+      TrailingBlanks := -SCAN(-ResultLength, <> ' ', SourceBuffer^[SourceCursor
+          - 1]);
+      ResultLength := ResultLength - TrailingBlanks;
+      IF ResultLength > MaximumLength THEN
+        ResultLength := MaximumLength;
+      Result[0] := CHR(ResultLength);
+      MOVELEFT(SourceBuffer^[NameStart], Result[1], ResultLength)
+    END;
+
+    (** $R with a name or a number: the segment to keep resident, by its
+        unit's or segment procedure's name, or its number. *)
+    PROCEDURE MakeResident;
+      VAR
+        (** Unused. *)
+        Unused: INTEGER;
+        (** A unit or procedure named. *)
+        Named: SymbolLink;

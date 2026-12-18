@@ -1,0 +1,128 @@
+(** PASCALCO1B.TEXT: part 2 of 2 of PASCALCO1: PASCALCO, segment 1: the rest of
+    its globals (the include and uses files, the listing, the code file's block
+    and the conditional compilation's) and the headings of its FORWARD
+    procedures.
+
+    Included by COMPILER.TEXT after PASCALCO1A.TEXT and before COMPINIT1.TEXT.
+
+    Procedures here, nested ones indented:
+        Error
+        ReadSourcePage
+        WriteListingLine
+        EnterIdentifier
+        NextToken
+        FindInTree
+        FindIdentifier
+        GetBounds
+        IncrementChecked
+        TakeSegmentSlot
+        EndLine
+        SegmentInformation
+        SkipTokens
+        IsPackedChars
+        IsString
+        DecimalSize
+        ReadConstant
+        CompatibleTypes
+        EmitByte
+        EmitWord
+        WriteCode
+        FinishSegment
+        CompileBlock *)
+
+    (** SourceBlock before reading a unit's interface.
+        Also: PREVSYMBLK (UCSD20) *)
+    UsesBlock: INTEGER;
+    (** SourceBlock before an include file.
+        Also: OLDSYMBLK (UCSD20) *)
+    IncludeBlock: INTEGER;
+    (** Also: PREVLINESTART (UCSD20) *)
+    UsesLineStart: INTEGER;
+    (** Also: PREVSYMCURSOR (UCSD20) *)
+    UsesCursor: INTEGER;
+    (** Also: OLDLINESTART (UCSD20) *)
+    IncludeLineStart: INTEGER;
+    (** Also: OLDSYMCURSOR (UCSD20) *)
+    IncludeCursor: INTEGER;
+    (** Where a unit's interface is read from: 0 the work code file, 1 the
+        system library, 2 $U's. *)
+    UnitFile: INTEGER;
+    IncludeFile, LibraryFile: FILE;  (** The include file being read, and the
+        library a unit's interface is read from.
+
+        UCSD Pascal II.0 calls them INCLFILE and LIBRARY (UCSD20). *)
+    (** The listing.
+        Also: LP (UCSD20) *)
+    ListingFile: TEXT;
+    (** The listing goes to the console. *)
+    ListingToConsole: BOOLEAN;
+    (** The listing file the prompt named is open. *)
+    ListingOpen: BOOLEAN;
+    (** The code file's next block.
+        Also: CURBLK (UCSD20) *)
+    CodeFileBlock: INTEGER;
+    (** BlockBuffer's next byte.
+        Also: CURBYTE (UCSD20) *)
+    BlockByte: INTEGER;
+    (** A block of the code file.
+
+        UCSD Pascal II.0 calls it DISKBUF (UCSD20). *)
+    BlockBuffer: DiskBlock;
+    (** The top of CondStates: 0 outside any $IFC. *)
+    CondDepth: INTEGER;
+    (** The $IFC nesting, a state for each level: 0 outside any; on the top,
+        1 a part compiled, 3 a part skipped; under it, for $ELSEC, 2 an else
+        part to compile, 4 one to skip. At 3 or more the source is skipped:
+        COMPOPTI reads on with NextToken, which reports no bad characters,
+        and WriteListingLine marks the lines S. *)
+    CondStates: NestedConds;
+    (** The compile-time variables, which $SETC sets and $IFC's expressions
+        read, a tree by name for TREESEARCH; COMPINIT enters APPLE = 3, FALSE
+        = 0 and TRUE = 1, APPLE at the root. *)
+    CondTree: ToCondVariable;
+    (** Scanning an option's symbols ($IFC's and $SETC's expressions, $R's
+        name): NextToken gives the comment's end, } or * ), as Token 55. *)
+    InOption: BOOLEAN;
+
+  PROCEDURE Error(ErrorCode: INTEGER); FORWARD;
+  (** Also: GETNEXTPAGE (UCSD20) *)
+  PROCEDURE ReadSourcePage; FORWARD;
+  (** Also: PRINTLINE (UCSD20) *)
+  PROCEDURE WriteListingLine; FORWARD;
+  (** Also: ENTERID (UCSD20) *)
+  PROCEDURE EnterIdentifier(Declared: Identifier); FORWARD;
+  (** Also: INSYMBOL (UCSD20) *)
+  PROCEDURE NextToken; FORWARD;
+  (** Also: SEARCHSECTION (UCSD20) *)
+  PROCEDURE FindInTree(Root: Identifier; VAR Found: SymbolLink); FORWARD;
+  (** Also: SEARCHID (UCSD20) *)
+  PROCEDURE FindIdentifier(Classes: ClassSet; VAR Found: SymbolLink); FORWARD;
+  PROCEDURE GetBounds(Scalar: Structure; VAR Lowest: INTEGER; VAR Highest:
+      INTEGER); FORWARD;
+  PROCEDURE IncrementChecked(VAR Counter: INTEGER; Limit: INTEGER; LimitError:
+      INTEGER); FORWARD;
+  PROCEDURE TakeSegmentSlot(NewNumber: BOOLEAN); FORWARD;
+  PROCEDURE EndLine; FORWARD;
+  FUNCTION SegmentInformation(Slot: INTEGER): INTEGER; FORWARD;
+  (** Also: SKIP (UCSD20) *)
+  PROCEDURE SkipTokens(Followers: TokenSet); FORWARD;
+  (** Also: PAOFCHAR (UCSD20) *)
+  FUNCTION IsPackedChars(Tested: Structure): BOOLEAN; FORWARD;
+  (** Also: STRGTYPE (UCSD20) *)
+  FUNCTION IsString(Tested: Structure): BOOLEAN; FORWARD;
+  (** Also: DECSIZE (UCSD20) *)
+  FUNCTION DecimalSize(Digits: INTEGER): INTEGER; FORWARD;
+  (** UCSD Pascal II.0 calls it CONSTANT (UCSD20). *)
+  PROCEDURE ReadConstant(Followers: TokenSet; VAR ValueType: Structure; VAR
+      Value: WordValue); FORWARD;
+  (** Also: COMPTYPES (UCSD20) *)
+  FUNCTION CompatibleTypes(First: Structure; Second: Structure): BOOLEAN;
+      FORWARD;
+  (** Also: GENBYTE (UCSD20) *)
+  PROCEDURE EmitByte(Byte: INTEGER); FORWARD;
+  (** Also: GENWORD (UCSD20) *)
+  PROCEDURE EmitWord(Word: INTEGER); FORWARD;
+  PROCEDURE WriteCode(Flush: BOOLEAN); FORWARD;
+  PROCEDURE FinishSegment; FORWARD;
+  (** Also: BLOCK (UCSD20) *)
+  PROCEDURE CompileBlock(Followers: TokenSet); FORWARD;

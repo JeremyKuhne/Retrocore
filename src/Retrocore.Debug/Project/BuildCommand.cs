@@ -4,6 +4,7 @@
 
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 
 namespace Retrocore.Debug.Project;
@@ -16,10 +17,13 @@ namespace Retrocore.Debug.Project;
 ///  <para>
 ///   The project is the <c>retrocore.json</c> that <c>--project</c> names (a file or its folder), or else the nearest
 ///   one in the current folder or above it. A root file builds its projects' targets, and <c>--target</c> takes a
-///   target's name or <c>project/target</c>. Without <c>--target</c> or <c>--all</c>, the only target there is
-///   builds. Each target's lines, its binary and what its environment wrote, or its errors, are printed as it
-///   builds; with <c>--all</c> the rest still build after one fails. The build includes the SDK beside the host;
-///   <c>--sdk-roms</c>, which the host reads for every command, is accepted but changes only where machines load
+///   target's name or <c>project/target</c>. Without <c>--target</c> or <c>--all</c>, the only target there is builds.
+///   Each target's lines, its binary and what its environment wrote, or its errors, are printed as it builds; with
+///   <c>--all</c> the rest still build after one fails. A target the file gets wrong (an unknown machine, an
+///   environment its machine does not run, a field it cannot have) fails alone, before the others build with
+///   <c>--all</c>, and when it is the one named; it never stops another's build. A target whose machine the SDK has no
+///   memory map or machine header for yet gets a <c>note:</c> line saying so. The build includes the SDK beside the
+///   host; <c>--sdk-roms</c>, which the host reads for every command, is accepted but changes only where machines load
 ///   their ROMs.
 ///  </para>
 ///  <para>
@@ -86,6 +90,7 @@ internal static class BuildCommand
         }
 
         List<ProjectTarget> targets;
+        List<InvalidTarget> invalid = [];
         bool everyTarget;
         try
         {
@@ -96,7 +101,9 @@ internal static class BuildCommand
 
             List<RetrocoreProject> projects = RetrocoreProject.LoadAll(path);
             targets = Select(projects, targetName, all);
-            everyTarget = targets.Count == projects.Sum(project => project.Targets.Count);
+            if (all) { invalid = [.. projects.SelectMany(project => project.InvalidTargets)]; }
+            everyTarget = targets.Count == projects.Sum(project => project.Targets.Count)
+                && projects.All(project => project.InvalidTargets.Count == 0);
         }
         catch (Exception exception)
             when (exception is ProjectException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -116,6 +123,13 @@ internal static class BuildCommand
         BuildLint lint = new();
         if (!everyTarget) { lint.Failed(); }
 
+        // A target the file gets wrong fails alone, first, and the rest still build.
+        foreach (InvalidTarget target in invalid)
+        {
+            error.WriteLine(target.Problem);
+            failed++;
+        }
+
         foreach (ProjectTarget target in targets)
         {
             if (steps.TryGetValue(target.Project, out bool stepsRan) && !stepsRan)
@@ -134,6 +148,15 @@ internal static class BuildCommand
                     List<StepResult> results = ProjectSteps.Run(target.Project);
                     steps[target.Project] = true;
                     Report(target.Project, results, output);
+                }
+
+                // A target that will not build for what it uses gets its error alone.
+                if (Supported(target))
+                {
+                    foreach (string gap in target.SdkGaps(SdkModules.SdkDirectory))
+                    {
+                        output.WriteLine($"{target.Project.Name}/{target.Name}: note: {gap}.");
+                    }
                 }
 
                 TargetBuild build = ProjectBuild.Build(target);
@@ -245,28 +268,43 @@ internal static class BuildCommand
     /// <param name="name">The target named, or null.</param>
     /// <param name="all">Whether every target builds.</param>
     /// <returns>The targets, in the projects' and their files' order.</returns>
-    /// <exception cref="ProjectException">No target, or more than one, is the one meant.</exception>
+    /// <exception cref="ProjectException">
+    ///  No target, or more than one, is the one meant, or the one meant is invalid (the message is its problem).
+    /// </exception>
+    /// <remarks>
+    ///  <para>
+    ///   With <paramref name="all"/>, the targets are the valid ones; the projects'
+    ///   <see cref="RetrocoreProject.InvalidTargets"/> are the rest. Otherwise an invalid target is chosen as a valid
+    ///   one is, and fails with its problem.
+    ///  </para>
+    /// </remarks>
     internal static List<ProjectTarget> Select(IReadOnlyList<RetrocoreProject> projects, string? name, bool all)
     {
         List<ProjectTarget> every = [.. projects.SelectMany(project => project.Targets)];
-        string names = string.Join(", ", every.Select(Qualified));
         if (all) { return every; }
-        if (name is null)
+
+        // Every target the files give, valid or not, in the projects' and their files' order.
+        List<(RetrocoreProject Project, string Name)> given = [];
+        foreach (RetrocoreProject project in projects)
         {
-            return every.Count == 1
-                ? every
-                : throw new ProjectException($"Give --target name or --all; the targets are {names}.");
+            given.AddRange(project.TargetNames.Select(target => (project, target)));
         }
 
-        List<ProjectTarget> named = [.. every.Where(target => target.Name == name || Qualified(target) == name)];
+        string names = string.Join(", ", given.Select(target => Qualified(target.Project, target.Name)));
+        List<(RetrocoreProject Project, string Name)> named = name is null
+            ? given
+            : [.. given.Where(target => target.Name == name || Qualified(target.Project, target.Name) == name)];
+
         return named.Count switch
         {
-            1 => named,
+            // Target throws an invalid target's problem.
+            1 => [named[0].Project.Target(named[0].Name)],
+            _ when name is null => throw new ProjectException($"Give --target name or --all; the targets are {names}."),
             0 => throw new ProjectException($"There is no target '{name}'; the targets are {names}."),
             _ => throw new ProjectException(
                 $"The projects {string.Join(" and ", named.Select(target => target.Project.Name))} each have a target '{name}'; name it as project/target, or give that project's own retrocore.json.")
         };
     }
 
-    private static string Qualified(ProjectTarget target) => $"{target.Project.Name}/{target.Name}";
+    private static string Qualified(RetrocoreProject project, string target) => $"{project.Name}/{target}";
 }

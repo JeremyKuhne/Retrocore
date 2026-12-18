@@ -1469,6 +1469,8 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   named from *Mapping the Commodore 128*, byte-identical to both (`C128RomSourceTests`).
 - D5d, **built**: the screen editor, `C128/ScreenEditor.asm`, `$C000-$CFFF` of 318020 with `REVISION` 3 or 5 (-05's
   patches at `$CF00` and `$CF80`), byte-identical to both (`C128RomSourceTests`).
+- D5e, **built**: the kernal, `C128/Kernal.asm`, `$E000-$FFFF` of 318020 with `REVISION` 3 or 5 (-05's patches at
+  `$FC40`), named from Commodore's listing, byte-identical to both (`C128RomSourceTests`).
 
 #### D6. The debugger and clients
 

@@ -32,6 +32,10 @@ public sealed class C128RomSourceTests
 
     private const string ScreenEditor05Digest = "4279A680451FF7DC250F9AF4776786F5477B4044304859125F1FA7A812C49339";
 
+    private const string Kernal03Digest = "4FC38830A6AC38EAB17702007EEE1CE03CE6A240FC73A0B68EE6D8BF4D724B55";
+
+    private const string Kernal05Digest = "7BD5202D1B8FC7D9CDF778666E642C888459CD53B061DAFF80173FCFBB21188E";
+
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
     /// <summary>
@@ -174,6 +178,50 @@ public sealed class C128RomSourceTests
         early.AsSpan(0, 0x6CA).SequenceEqual(late.AsSpan(0, 0x6CA)).Should().BeTrue();
         early.AsSpan(0x6CD, 0xF00 - 0x6CD).SequenceEqual(late.AsSpan(0x6CD, 0xF00 - 0x6CD)).Should().BeTrue();
         late.AsSpan(0x6CA, 3).ToArray().Should().Equal(0x4C, 0x00, 0xCF);
+    }
+
+    /// <summary>
+    ///  Each revision of the kernal builds byte-identically to the last 8K of its chip, 318020-03 or -05.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(3, Kernal03Digest)]
+    [DataRow(5, Kernal05Digest)]
+    public void KernalMatchesTheChip(int revision, string digest)
+    {
+        byte[] image = C128SdkModules.AssembleKernal(Sources, revision);
+        image.Length.Should().Be(0x2000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, $"318020-0{revision}.u35");
+        if (File.Exists(chip))
+        {
+            int first = image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0x2000, 0x2000));
+            because = $"the first difference is at ${0xE000 + first:X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  The two revisions differ in 79 bytes: the calls -05 sends to its patches, the VDC's PAL value, the rewritten
+    ///  RS-232 open test, CAPS LOCK's Q, the patches at <c>$FC40</c>, DMA_CALL's jump table entry and the version.
+    /// </summary>
+    [TestMethod]
+    public void KernalRevisionsDifferOnlyInTheFixes()
+    {
+        byte[] early = C128SdkModules.AssembleKernal(Sources, 3);
+        byte[] late = C128SdkModules.AssembleKernal(Sources, 5);
+        int[] differences = [.. Enumerable.Range(0, 0x2000).Where(index => early[index] != late[index])];
+        differences.Length.Should().Be(79);
+        differences.Where(index => index is >= 0x1C40 and < 0x1C74).Should().HaveCount(52, "-05's patches are new");
+        early.AsSpan(0x1C40, 0x34).ToArray().Should().OnlyContain(value => value == 0xFF);
+        early[0x1F80].Should().Be(0);
+        late[0x1F80].Should().Be(1);
+        late.AsSpan(0x1F50, 3).ToArray().Should().Equal(0x4C, 0x80, 0xCF);
     }
 
     /// <summary>

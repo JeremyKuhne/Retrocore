@@ -17,8 +17,14 @@ public sealed partial class BasicSource
         bool assembling = false;
         IReadOnlyDictionary<string, BasicLabel> labels = Parse.Labels;
 
-        // Atari BASIC numbers the variables as the lines are typed, in the file's order.
-        BasicDialect tokenizer = dialect is AtariBasicDialect ? AtariBasicDialect.Fresh() : dialect;
+        // Atari BASIC and SmartBASIC number the variables as the lines are typed, in the file's order.
+        BasicDialect tokenizer = dialect switch
+        {
+            AtariBasicDialect => AtariBasicDialect.Fresh(),
+            SmartBasicDialect => SmartBasicDialect.Fresh(),
+            _ => dialect
+        };
+
         foreach (BasicLabel label in labels.Values)
         {
             string written = Lines[label.Line][label.Start..label.End];
@@ -87,7 +93,7 @@ public sealed partial class BasicSource
     private static HashSet<string> ForeignWords(BasicDialect dialect)
     {
         HashSet<string> foreign = [with(StringComparer.Ordinal)];
-        if (dialect is IntegerBasicDialect or AtariBasicDialect || dialect == BasicDialect.BusinessBasic)
+        if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect || dialect == BasicDialect.BusinessBasic)
         {
             return foreign;
         }
@@ -116,10 +122,10 @@ public sealed partial class BasicSource
         List<BasicStatement> starts)
     {
         string resolved = BasicProgram.Resolved(dialect, text, labels);
-        if (dialect is IntegerBasicDialect or AtariBasicDialect or Level1Dialect)
+        if (dialect is IntegerBasicDialect or AtariBasicDialect or SmartBasicDialect or Level1Dialect)
         {
-            // Integer BASIC's and Atari BASIC's stored tokens, and Level I's text, are not the Microsoft form the scanner
-            // read, so their offsets are found in the stored bytes themselves.
+            // Integer BASIC's, Atari BASIC's and SmartBASIC's stored tokens, and Level I's text, are not the Microsoft
+            // form the scanner read, so their offsets are found in the stored bytes themselves.
             byte[] stored;
             try
             {
@@ -133,6 +139,7 @@ public sealed partial class BasicSource
             List<int> storedOffsets = dialect switch
             {
                 AtariBasicDialect => AtariBasicDialect.StatementOffsets(stored),
+                SmartBasicDialect => SmartBasicDialect.StatementOffsets(stored),
                 Level1Dialect => Level1Dialect.StatementOffsets(stored),
                 _ => IntegerBasicDialect.StatementOffsets(stored)
             };

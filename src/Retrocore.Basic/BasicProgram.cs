@@ -65,6 +65,7 @@ public sealed partial class BasicProgram
         ArgumentNullException.ThrowIfNull(dialect);
         if (dialect is IntegerBasicDialect integer) { return integer.FromImage(bytes); }
         if (dialect is AtariBasicDialect) { return AtariBasicDialect.FromImage(bytes); }
+        if (dialect is SmartBasicDialect) { return SmartBasicDialect.FromImage(bytes); }
         if (dialect is BusinessBasicDialect business) { return business.FromImage(bytes); }
         if (dialect is BbcBasicDialect bbc) { return bbc.FromImage(bytes); }
         if (dialect is Level1Dialect level1) { return level1.FromImage(bytes); }
@@ -96,6 +97,7 @@ public sealed partial class BasicProgram
         ArgumentNullException.ThrowIfNull(memory);
         if (dialect is IntegerBasicDialect integer) { return integer.Read(memory); }
         if (dialect is AtariBasicDialect atari) { return atari.Read(memory); }
+        if (dialect is SmartBasicDialect smart) { return smart.Read(memory); }
         if (dialect is BusinessBasicDialect business) { return business.Read(memory); }
         if (dialect is BbcBasicDialect bbc) { return bbc.Read(memory); }
         if (dialect is Level1Dialect level1) { return level1.Read(memory); }
@@ -141,6 +143,7 @@ public sealed partial class BasicProgram
     {
         if (Dialect is IntegerBasicDialect) { return IntegerBasicDialect.Image(this); }
         if (Dialect is AtariBasicDialect) { return AtariBasicDialect.Image(this); }
+        if (Dialect is SmartBasicDialect) { return SmartBasicDialect.Image(this); }
         if (Dialect is BusinessBasicDialect) { return BusinessBasicDialect.Image(this); }
         if (Dialect is BbcBasicDialect) { return BbcBasicDialect.Image(this); }
         if (Dialect is Level1Dialect) { return Level1Dialect.Image(this); }
@@ -173,6 +176,9 @@ public sealed partial class BasicProgram
     /// <exception cref="InvalidOperationException">
     ///  The program does not fit below the interpreter's memory limit.
     /// </exception>
+    /// <exception cref="NotSupportedException">
+    ///  The dialect is SmartBASIC, whose programs cannot be written yet.
+    /// </exception>
     public void Write(IBasicMemory memory)
     {
         ArgumentNullException.ThrowIfNull(memory);
@@ -204,6 +210,11 @@ public sealed partial class BasicProgram
         {
             level1.Write(this, memory);
             return;
+        }
+
+        if (Dialect is SmartBasicDialect)
+        {
+            throw new NotSupportedException("Writing a SmartBASIC program into memory is not supported yet.");
         }
 
         if (Dialect is Model100Dialect model100)

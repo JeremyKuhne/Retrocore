@@ -37,7 +37,8 @@ public abstract partial class BasicDialect
         MbasicDialect.Instance,
         PetBasicDialect.Basic4,
         BbcBasicDialect.Instance,
-        AtariBasicDialect.Instance
+        AtariBasicDialect.Instance,
+        SmartBasicDialect.Instance
     ];
 
     /// <summary>

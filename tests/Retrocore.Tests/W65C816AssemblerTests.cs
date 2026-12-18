@@ -86,7 +86,7 @@ public sealed class W65C816AssemblerTests
     [DataRow(".i16\nldy #$10000", "16-bit address range")]
     [DataRow(".a16 $12", "takes no label or operand")]
     [DataRow("Width: .i16", "takes no label or operand")]
-    [DataRow(".a16\n.cpu Mos6502\n.cpu W65C816\nlda #$12", "assert it with .a8 or .a16")]
+    [DataRow(".cpu W65C816\n.a16\n.cpu Mos6502\n.cpu W65C816\nlda #$12", "assert it with .a8 or .a16")]
     public void RejectsIncompatibleOperands(string source, string message) =>
         Assemble(source, 4).Diagnostics.Should().ContainSingle().Which.Message.Should().Contain(message);
 
@@ -98,6 +98,25 @@ public sealed class W65C816AssemblerTests
     {
         AssemblyResult result = s_assembler.Assemble(new AssemblySource("nop\n.i8"), new("Mos6502", 0x8000, 4));
         result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("require W65C816");
+    }
+
+    /// <summary>
+    ///  The initial CPU declaration applies to both an instruction and its width assertion before that line.
+    /// </summary>
+    [TestMethod]
+    public void FirstCpuDeclarationAlsoSelectsTheWidthAssertionCpu()
+    {
+        AssemblyResult banked = s_assembler.Assemble(
+            new AssemblySource(".a16\nlda #$1234\n.cpu W65C816"),
+            new("Mos6502", 0x8000, 3));
+
+        AssertBytes(banked, [0xA9, 0x34, 0x12]);
+
+        AssemblyResult flat = s_assembler.Assemble(
+            new AssemblySource(".a16\nlda #$12\n.cpu Mos6502"),
+            new("W65C816", 0x8000, 2));
+
+        flat.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("require W65C816");
     }
 
     /// <summary>

@@ -139,6 +139,7 @@ internal static partial class AssemblyCompiler
         List<InstructionSet>? cpuSettings = null;
         byte cpuIndex = 0;
         IsaDecodeState immediateWidths = default;
+        List<(int Line, byte CpuIndex)>? widthAssertions = null;
         int sectionCount = 0;
         bool noOutputRegions = false;
         for (int index = 0; index < project.Statements.Count; index++)
@@ -224,17 +225,13 @@ internal static partial class AssemblyCompiler
 
             if (node.Kind == AssemblyStatementKind.ImmediateWidth)
             {
-                InstructionSet current = cpuSettings is null ? codes : cpuSettings[cpuIndex];
-                if (!current.Name.Equals("W65C816", StringComparison.OrdinalIgnoreCase))
-                {
-                    errors.Add(new(line, "Immediate-width directives require W65C816."));
-                }
-                else if (label is not null || !operand.IsEmpty)
+                if (label is not null || !operand.IsEmpty)
                 {
                     errors.Add(new(line, "An immediate-width directive takes no label or operand."));
                 }
                 else
                 {
+                    (widthAssertions ??= []).Add((line, cpuIndex));
                     bool narrow = mnemonic[^1] == '8';
                     immediateWidths = mnemonic[1] is 'a' or 'A'
                         ? immediateWidths with { M = narrow }
@@ -311,6 +308,19 @@ internal static partial class AssemblyCompiler
         if (codes is null)
         {
             throw new AssemblyError(line: 0, "A known CPU is required.");
+        }
+
+        // The first .cpu can also select the instruction set of earlier statements.
+        if (widthAssertions is not null)
+        {
+            foreach ((int line, byte index) in widthAssertions)
+            {
+                InstructionSet selected = cpuSettings is null ? codes : cpuSettings[index];
+                if (!selected.Name.Equals("W65C816", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add(new(line, "Immediate-width directives require W65C816."));
+                }
+            }
         }
 
         // The widest CPU bounds sections and counters; each instruction is also bounded by its own CPU (see Layout).

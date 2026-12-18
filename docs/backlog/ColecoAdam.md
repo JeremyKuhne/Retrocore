@@ -481,4 +481,9 @@ Steps, one PR each:
    until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before.
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
+   Built (2026-12-18, `Adam6801StopTests`): each 6801 stops at a breakpoint on the line it was paused at in its
+   firmware's source (a disk line stops whichever drive gets there first), and a run to the 40th hit of a Z80
+   address ends with every register of the Z80 and the six 6801s the same whether or not the master and the
+   keyboard stopped in their main loops on the way. MAME is not needed here: the check compares the machine with
+   itself, and the 6801s' behavior is already checked against MAME by their own oracle tests.
 

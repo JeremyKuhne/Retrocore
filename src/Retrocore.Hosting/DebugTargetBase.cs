@@ -14,7 +14,8 @@ using Touki;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The base of every debug target: it implements <see cref="IDebugTarget"/>, with abstract members for what each
+///  The base of every debug target: it implements <see cref="IDebugTarget"/>, and is also the
+///  <see cref="IDebugProcessor"/> its <see cref="Processor"/> returns, with abstract members for what each
 ///  target must give and virtual members holding the defaults, so a target overrides them and the compiler checks
 ///  every override's name and signature.
 /// </summary>

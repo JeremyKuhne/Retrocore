@@ -2644,7 +2644,7 @@ internal sealed partial class DebugSession
             Target.Processor.InstructionSet.AddressMask);
 
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
-        if (_peek?.Target != _target) { _peek = Target.Processor.Peek; }
+        if (_peek?.Target != _target?.Processor) { _peek = Target.Processor.Peek; }
         if (_peek is { } peek && contracts.Observe(cpu.Processor.Frame, call, peek) is { Count: > 0 } broken)
         {
             foreach (string message in broken)

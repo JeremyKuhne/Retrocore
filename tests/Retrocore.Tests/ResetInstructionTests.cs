@@ -123,8 +123,8 @@ public class ResetInstructionTests
     {
         IDebugProcessor cpu = target.Processor;
         for (int cycle = 0; cycle < 100 && !cpu.IsInstructionBoundary; cycle++) { cpu.StepCycle(); }
-        target.Processor.IsInstructionBoundary.Should().BeTrue();
-        target.Processor.StepCycle();
-        target.Processor.InInstruction.Should().BeTrue();
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.StepCycle();
+        cpu.InInstruction.Should().BeTrue();
     }
 }

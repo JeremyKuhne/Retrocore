@@ -49,8 +49,9 @@ internal interface IDebugTarget
     IDeviceService Devices { get; }
 
     /// <summary>
-    ///  Gets how a launched program goes into this processor's memory and how the debugger maps it: where it loads,
-    ///  the SDK's ROM sources and the code the machine loads itself, and how its source and memory read.
+    ///  Gets how a launched program goes into the memory of this target's <see cref="Processor"/> and how the
+    ///  debugger maps it: where it loads, the SDK's ROM sources and the code the machine loads itself, and how its
+    ///  source and memory read.
     /// </summary>
     IProgramService Program { get; }
 

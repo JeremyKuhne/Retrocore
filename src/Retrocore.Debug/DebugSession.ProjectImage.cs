@@ -82,6 +82,9 @@ internal sealed partial class DebugSession
             case C64DebugTarget c64:
                 BootCommodore(build, bytes, label, c64.BootDeck, () => c64.BootDiskDrive, () => c64.ShowsReady, pet: null, fastTape: null);
                 return;
+            case Vic20DebugTarget vic20:
+                BootCommodore(build, bytes, label, vic20.BootDeck, () => vic20.BootDiskDrive, () => vic20.ShowsReady, pet: null, fastTape: null);
+                return;
             case Trs80DebugTarget model1:
                 BootLevel2(build, model1.BootDeck, model3: false, bytes, label, model1.RunTapeBootCycles);
                 return;
@@ -151,10 +154,11 @@ internal sealed partial class DebugSession
         RecordImageLoad(tape: false, mode, device, skipped: false, start, began);
     }
 
-    // Boots a PET or a 64 from a basic target's tape, in its Datasette with PLAY down, or its disk, in device 8: at
-    // BASIC's prompt the launch types LOAD, or LOAD"<NAME>",8, then RUN once the program is in memory and the tape or
-    // the drive has stopped, so the keys are not typed while the load has the keyboard's interrupt. The PET's tape
-    // can skip its pulses, and its Fast mode runs in slices of its own; the 64's runs unthrottled in either.
+    // Boots a PET, a 64 or a VIC-20 from a basic target's tape, in its Datasette with PLAY down, or its disk, in device
+    // 8: at BASIC's prompt the launch types LOAD, or LOAD"<NAME>",8, then RUN once the program is in memory and the
+    // tape or the drive has stopped, so the keys are not typed while the load has the keyboard's interrupt. The PET's
+    // tape can skip its pulses, and its Fast mode runs in slices of its own; the 64's and the VIC-20's run unthrottled
+    // in either.
     private void BootCommodore(
         TargetBuild build,
         byte[] bytes,

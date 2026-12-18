@@ -1468,6 +1468,38 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A VIC-20 <c>basic</c> target's launch puts its tape in the Datasette with PLAY down, or its disk in a 1541 as
+    ///  device 8, types LOAD, or LOAD"GAME",8, at BASIC's prompt and RUN once the program is in, and stops at its entry,
+    ///  behind the BASIC line at the start its RAM gives BASIC: <c>$1001</c> with no expansion, <c>$1201</c> with 8K.
+    /// </summary>
+    /// <param name="boot">The image the target boots, <c>tape</c> or <c>disk</c>.</param>
+    /// <param name="expansion">The target's <c>ramExpansion</c>.</param>
+    /// <param name="entry">The program's entry.</param>
+    [TestMethod]
+    [DataRow("tape", "none", 0x1011)]
+    [DataRow("disk", "8k", 0x1211)]
+    public void Vic20BasicLaunchLoadsItsImage(string boot, string expansion, int entry)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic", "options": { "ramExpansion": "{{expansion}}" }, "image": { "boot": "{{boot}}" } } } }
+            """);
+
+        Write("src/main.s", ".include <machine.inc>\n.include <environment.inc>\nDATA:\n    nop\nSTART:\n    lda #CLEAR_SCREEN\n    jsr KernalCharacterOut\nLoop:\n    jmp Loop\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launched = client.Request("launch", Launch("vic20"));
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(entry);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith($"${entry:X} ");
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+    }
+
+    /// <summary>
     ///  Configured watches and beam filters do not prevent Skip during PET project boot.
     /// </summary>
     /// <param name="watch">Whether to install a memory watch rather than a beam observer.</param>

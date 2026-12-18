@@ -4,6 +4,7 @@
 
 using Retrocore.Debug.Language;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple1;
 using Retrocore.Media;
@@ -423,6 +424,165 @@ public sealed class ProjectEnvironmentTests
         ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64")).Media.Should().Be(new TargetMedia(
             Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.d64"), "1541 disk (D64)",
             "LOAD\"ADVENTURE\",8 and RUN, in a 1541 with its ROMs; the tape is adventure.tap"));
+    }
+
+    /// <summary>
+    ///  A VIC-20 <c>basic</c> target's PRG loads at the start its RAM gives BASIC, with the line that SYSes its entry,
+    ///  zeros to the map's load address, then the program; its TAP tape names the VIC-20 and its video, and its disk is
+    ///  for the 1541.
+    /// </summary>
+    /// <param name="options">The target's options.</param>
+    /// <param name="basic">BASIC's start.</param>
+    /// <param name="load">The map's load address.</param>
+    /// <param name="video">The TAP's video byte.</param>
+    [TestMethod]
+    [DataRow("{}", 0x1001, 0x1010, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"3k\" }", 0x0401, 0x0410, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"8k\", \"video\": \"pal\" }", 0x1201, 0x1210, TapFormat.Pal)]
+    [DataRow("{ \"ramExpansion\": \"16k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"24k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"32k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    public void BasicOnTheVic20LoadsAtItsBasicStart(string options, int basic, int load, byte video)
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic", "options": {{options}}{{image}} } } }
+            """);
+
+        Write("main.s", $".include <environment.inc>\n.assert BASIC_START = ${basic:X4}, \"the VIC-20's\"\nDATA:\n    .byte 1\nSTART:\n    rts\n");
+        Project("");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20"));
+        build.Entry.Should().Be(load + 1);
+        string output = Path.Join(_folder, "artifacts", "vic20");
+        build.Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.tap"), "VIC-20 tape (TAP)",
+            "LOAD and RUN from the tape; the 1541 disk is adventure.d64"));
+
+        byte[] prg = File.ReadAllBytes(Path.Join(output, "adventure.prg"));
+        byte[] stub = PetSysProgram.Stub(load + 1, basicStart: basic);
+        stub[..2].Should().Equal((byte)basic, (byte)(basic >> 8));
+        prg.AsSpan(0, stub.Length).ToArray().Should().Equal(stub);
+        prg.AsSpan(stub.Length, 2 + load - basic - stub.Length).ToArray().Should().OnlyContain(value => value == 0);
+        prg[(2 + load - basic)..].Should().Equal(1, 0x60);
+
+        byte[] tap = TapFormat.Write(PetSysProgram.ToTape("ADVENTURE", prg).Pulses, TapFormat.Vic20Machine, video);
+        File.ReadAllBytes(Path.Join(output, "adventure.tap")).Should().Equal(tap);
+        CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(output, "adventure.d64"))).ReadFile("ADVENTURE").Should().Equal(prg);
+
+        Project(""", "image": { "boot": "disk" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20")).Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.d64"), "1541 disk (D64)",
+            "LOAD\"ADVENTURE\",8 and RUN, in a 1541 with its ROMs; the tape is adventure.tap"));
+    }
+
+    /// <summary>
+    ///  A VIC-20 <c>basic</c> launch, like the 64's, connects no drive for its tape and a 1541 as device 8 for its disk,
+    ///  and refuses the media options it decides; it runs the RAM expansion the program was built for, and refuses
+    ///  another.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnTheVic20LaunchesItsOwnMedia()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", "    rts\n");
+        // The target's options go into a launch that does not give them, as ProjectLaunch puts them.
+        JsonObject Launch(JsonObject launch)
+        {
+            ProjectTarget target = RetrocoreProject.Load(_folder).Target("vic20");
+            foreach ((string option, JsonNode? value) in target.Options)
+            {
+                if (!launch.ContainsKey(option)) { launch[option] = value?.DeepClone(); }
+            }
+
+            target.Built?.Launch(target, launch);
+            return launch;
+        }
+
+        Project("");
+        Launch([])["diskUnits"]?.AsArray().Should().BeEmpty();
+        JsonObject cassette = new()
+        {
+            ["cassette"] = "x"
+        };
+
+        Action given = () => Launch(cassette);
+        given.Should().Throw<ProjectException>().WithMessage("*so its options and its launch cannot give 'cassette'.");
+        Project(""", "image": { "boot": "disk" }""");
+        Launch([])["diskUnits"]?.ToJsonString().Should().Be("[8]");
+        JsonObject expanded = new()
+        {
+            ["ramExpansion"] = "8k"
+        };
+
+        Action other = () => Launch(expanded);
+        other.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's 'none' RAM expansion*cannot give another 'ramExpansion'.");
+        JsonObject none = new()
+        {
+            ["ramExpansion"] = null
+        };
+
+        Launch(none);
+
+        // A machine file that saved another expansion, which a launch that gives none would run, is refused too.
+        string file = Path.Join(_folder, "vic.machine.retrocore");
+        MachineFile machine = MachineFile.Create("vic", "vic20");
+        machine.Options = new JsonObject
+        {
+            ["ramExpansion"] = "8k"
+        };
+
+        machine.Save(file).Should().BeTrue();
+        JsonObject saved = new()
+        {
+            ["machineFile"] = file
+        };
+
+        Action onFile = () => Launch(saved);
+        onFile.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's 'none' RAM expansion*but its machine file runs '8k'*");
+        JsonObject relative = new()
+        {
+            ["machineFile"] = "vic.machine.retrocore",
+            ["workspaceFolder"] = _folder
+        };
+
+        Action inWorkspace = () => Launch(relative);
+        inWorkspace.Should().Throw<ProjectException>().WithMessage("*but its machine file runs '8k'*", "a relative path is the workspace's");
+
+        // A launch's own null is no expansion over the file's, as the program was built for.
+        JsonObject overFile = new()
+        {
+            ["machineFile"] = file,
+            ["ramExpansion"] = null
+        };
+
+        Launch(overFile);
+
+        Project(""", "options": { "ramExpansion": "8k" }""");
+        Launch([])["ramExpansion"]?.GetValue<string>().Should().Be("8k");
+        JsonObject onExpanded = new()
+        {
+            ["machineFile"] = file
+        };
+
+        Launch(onExpanded);
+        foreach (JsonNode? lesser in (JsonNode?[])["none", null])
+        {
+            JsonObject fewer = new()
+            {
+                ["ramExpansion"] = lesser
+            };
+
+            Action refused = () => Launch(fewer);
+            refused.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's '8k' RAM expansion*");
+        }
+
+        Project(""", "options": { "video": {} }""");
+        Action badVideo = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20"));
+        badVideo.Should().Throw<ProjectException>().WithMessage("*target vic20: video must be a value*");
     }
 
     /// <summary>

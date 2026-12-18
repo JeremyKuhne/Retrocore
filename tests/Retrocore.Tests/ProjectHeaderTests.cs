@@ -339,6 +339,8 @@ public sealed partial class ProjectHeaderTests
     [DataRow("pet4032", "basic", "Kernal4")]
     [DataRow("c64", "bare", "")]
     [DataRow("c64", "basic", "")]
+    [DataRow("vic20", "bare", "")]
+    [DataRow("vic20", "basic", "")]
     [DataRow("bbcb", "bare", "Mos")]
     [DataRow("bbcb", "dfs", "Mos")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)

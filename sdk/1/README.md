@@ -41,7 +41,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `cpus/z80/cpu.inc` | every Z80 target | where the Z80 starts at reset, where RST `$38` and interrupt mode 1 go, and where the NMI goes |
 | `environments/bare/environment.inc` | `bare` | nothing yet: a bare program calls its ROM |
 | `environments/wozmon/environment.inc` | `wozmon` | nothing yet: the program calls the Woz Monitor, as the Apple-1's `<machine.inc>` names it |
-| `environments/basic/environment.inc` | `basic` | `BASIC_START`, where the PRG loads (`$0401` on a PET, `$0801` on the 64), and `SYS_TOKEN`, the token of its BASIC line's `SYS` |
+| `environments/basic/environment.inc` | `basic` | `BASIC_START`, where the PRG loads (`$0401` on a PET, `$0801` on the 64, and on a VIC-20 `$1001`, `$0401` with the 3K expansion alone or `$1201` with RAM in block 1), and `SYS_TOKEN`, the token of its BASIC line's `SYS` |
 | `environments/dfs/environment.inc` | `dfs` | OSFILE's loads and saves, the layout of its control block, and the Return that ends a file name |
 | `environments/sos/environment.inc` | `sos` | `SosCall`, SOS's call numbers and their parameter counts (OPEN, NEWLINE, READ, WRITE, CLOSE, TERMINATE), the interpreter's extend page, and the console's Return, line feed and clear |
 | `environments/prodos/environment.inc` | `prodos` | `MliCall` and the MLI's entry at `$BF00`, its call numbers and their parameter counts (QUIT, OPEN, NEWLINE, READ, WRITE, CLOSE), and the size of OPEN's I/O buffer |
@@ -56,6 +56,7 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/apple3/machine.inc` | `apple3` | `Apple3Equates.asm`, and text page 1 |
 | `machines/pet/machine.inc` | every PET | `PetEquates.asm`, and the kernal's character in, character out and get |
 | `machines/c64/machine.inc` | `c64` | the screen and colour RAM and the screen's size, the VIC-II's, the SID's and CIA 1's keyboard registers, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
+| `machines/vic20/machine.inc` | `vic20` | the screen and colour RAM, at `$1E00` and `$9600` or, with RAM in block 1 (`RC_RAM_KB` over 8), `$1000` and `$9400`, the screen's page and size, the VIC's first, volume and colour registers and VIA 2's keyboard ports, and the kernal's character in, character out, STOP key test, get, screen size and cursor place, written here |
 | `machines/bbc/machine.inc` | `bbca`, `bbcb` | `MosEquates.asm` and `MosEntries.asm` |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
@@ -165,7 +166,12 @@ The `basic` maps, `pet-4k` to `-32k`, are the bare ones with the PRG's BASIC lin
 before BASIC's program, then `10 SYS` and the entry), and load at `$0410`, where the program follows the line. The
 64's, `c64`, loads at `$0810`, after its line at `$0801`, and frees BASIC's RAM to `$9FFF` and the 4K at `$C000`,
 with BASIC's and the kernal's ROMs and the I/O switched in as BASIC leaves them; its zero page is BASIC's,
-`$02-$8F`, and `$FB-$FE`, which nothing in the ROMs uses, but not the 6510's port at `$00-$01`.
+`$02-$8F`, and `$FB-$FE`, which nothing in the ROMs uses, but not the 6510's port at `$00-$01`. The VIC-20's, one
+for each `ramExpansion` by its RAM, `vic20-5k` (none), `-8k` (3K), `-13k` (8K), `-21k` (16K), `-29k` (24K) and `-32k`
+(3K and 24K), load 15 bytes after BASIC's start: at `$1010` with no expansion, `$0410` with the 3K alone, and `$1210`
+with RAM in block 1, which moves the screen to `$1000`. They free BASIC's RAM to the screen at `$1E00`, or with RAM in
+block 1 to its top, `$3FFF`, `$5FFF` or `$7FFF`; with the 3K and 24K, BASIC does not use the 3K at `$0400-$0FFF`,
+which the `-32k` map frees too. The zero page is BASIC's, `$00-$8F`, and `$FB-$FE`.
 
 The `sos` map, `apple3`, has free RAM from `$2000`, the lowest an interpreter loads, to the kernel at `$B800`, and
 places a program at the top of the interpreter's bank, ending at or below `$9FFF` (`high`), which leaves the memory
@@ -246,7 +252,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `bare` | the binary | none | loads the binary into RAM and starts at its entry |
 | `wozmon` | `<name>.hex`, the Woz Monitor's hex: lines that store the bytes from `load`, then `<entry>R` | `<name>.wav`, an ACI tape of the bytes, which `C100R` and then `start.endR` read | loads the binary as if its hex had been typed, and starts at its entry as `R` would |
 | `dos33` | the binary, as the B file it is on the disk | `<name>.dsk`, a DOS 3.3 disk (DOS order) with DOS, `HELLO`, the program as a B file named for the project in capitals, and the target's `files` | boots the disk from slot 6, and `HELLO` starts the program: `BRUN` when its entry is its first byte, else `BLOAD` and `CALL` |
-| `basic` | `<name>.prg`, loading at `$0401` (`$0801` on the 64): the line `10 SYS<entry>`, zeros to `$0410` (`$0810`), then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (a 1541 disk on the 64; CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 (the 64's Datasette) with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, on the 4040's ROMs (below), or on the 64 in a 1541 on MAME's `c1541` set where its launch finds it and the SDK's build of the 1541's ROMs otherwise |
+| `basic` | `<name>.prg`, loading at `$0401` (`$0801` on the 64, BASIC's start by its RAM on a VIC-20): the line `10 SYS<entry>`, zeros to `$0410` (`$0810`, or the VIC-20 map's load address), then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (a 1541 disk on the 64 and VIC-20; CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 (the 64's or VIC-20's Datasette) with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, on the 4040's ROMs (below), or on the 64 and VIC-20 in a 1541 on MAME's `c1541` set where its launch finds it and the SDK's build of the 1541's ROMs otherwise |
 | `sos` | `<name>.interp`, the program as SOS.INTERP, placed at the top of its bank, ending at or below `$9FFF`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
 | `prodos` | the binary, as the system file `<NAME>.SYSTEM` it is on the disk (the project's name in capitals, its letters, digits and periods, cut to 8), or with `"image": { "boot": "basic" }` the BIN file `<NAME>` (cut to 15) | `<name>.po`, a ProDOS disk (ProDOS order) named for the project, with ProDOS 2.4.3's boot blocks and `PRODOS`, from its disk found by hash (below), then the program as a SYS file at `$2000`, and the target's `files` as BIN files whose aux type is their `address`; with `"image": { "boot": "basic" }`, ProDOS's `BASIC.SYSTEM`, then `STARTUP`, an AppleSoft program, then the program as a BIN file named for the project (cut to 15) whose aux type is its load address, instead of the SYS file; without ProDOS 2.4.3 the build fails saying what it needs, or with `--allow-missing-media` writes the binary alone | boots the disk from slot 6; ProDOS runs the volume's first system file whose name ends `.SYSTEM`, the program, at its first byte, which is its entry or a `JMP` on to it, with the boot volume as its prefix; or BASIC.SYSTEM, which runs `STARTUP`, which `BRUN`s the program, or `BLOAD`s it and `CALL`s its entry where that is not its first byte, and BASIC.SYSTEM's prompt follows once it returns |
 | `level2` | the binary | `<name>.cas`, a 500 baud SYSTEM tape (CAS) of the bytes from `load`, in blocks of 256, under the project's name in capitals, its letters and digits from a letter, cut to 6, and the entry address | puts the tape in the cassette recorder and boots with no disk, answering the Model III's `Cass?` with `L` and `MEMORY SIZE?` with Return, then types `SYSTEM`, the tape's name at the `*?` prompt, and `/` once the program has loaded, which starts it at its entry |
@@ -306,9 +312,9 @@ A target's fields for its media, which an environment that has no use for one re
   default) or `disk`, and `prodos`'s `system` (the default), the program as ProDOS's system file, or `basic`, the BIN
   form, a BIN file that BASIC.SYSTEM's `STARTUP` runs, with its own map.
 - **`bootImage`**: the folder of boot media or device dumps that are not SDK sources, for an environment that needs
-  some: a `basic` target's 4040 ROMs, or on the 64 a folder of the 1541's (optional when it names no `bootImage`:
-  its disk then boots on the SDK's), a
-  `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system disk, and a `trsdos` target's DOS disk.
+  some: a `basic` target's 4040 ROMs, or on the 64 and VIC-20 a folder of the 1541's (optional when it names no
+  `bootImage`: its disk then boots on the SDK's), a `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system
+  disk, and a `trsdos` target's DOS disk.
 
 **Boot media.** [`boot-media.json`](boot-media.json) lists the dumps and disks the SDK cannot build, each file with
 its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are eleven sets.

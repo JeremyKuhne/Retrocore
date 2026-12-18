@@ -33,7 +33,12 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     internal AnalysisProject Project(IReadOnlyDictionary<uint, string> machine)
     {
         CheckWidth();
-        AnalysisProject project = new(Image, Origin, Set) { CpuVectors = Hints.CpuVectors };
+        AnalysisProject project = new(Image, Origin, Set)
+        {
+            CpuVectors = Hints.CpuVectors,
+            InferDecodeModes = Hints.InferModes
+        };
+
         AnalysisImageMap map = project.ImageMap;
         foreach ((uint address, IsaDecodeState state) in Hints.Modes) { project.DecodeModes.Add(address, state); }
 

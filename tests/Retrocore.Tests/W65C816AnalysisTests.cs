@@ -437,6 +437,72 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  Reset and IRQ vectors that enter in emulation establish eight-bit immediate widths at the handler.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowStartsEmulationVectorsInEmulation()
+    {
+        AnalysisProject project = new(
+            [0x00, 0x00, 0x00, 0x00, 0xA9, 0x42, 0xDB], 0xFFFC, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.EntryPoints.Clear();
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction(0, out DisassembledInstruction load).Should().BeTrue();
+        load.Size.Should().Be(2);
+        result.TryGetInstruction(2, out DisassembledInstruction stop).Should().BeTrue();
+        stop.Mnemonic.Should().Be("STP");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDoesNotAssumeCallsPreserveTheMode()
+    {
+        // Either possible width of the caller's LDA stops before the callee.
+        AnalysisProject project = new([0x20, 0x07, 0x80, 0xA9, 0x12, 0xDB, 0xDB, 0xA2, 0x42, 0x60], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: true, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128007u, 0x128009u);
+        DisassemblyDiagnostic warning = result.Diagnostics.Should().ContainSingle().Which;
+        warning.Address.Should().Be(0x128003);
+        warning.Code.Should().Be("RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A loop can contribute more than one incoming mode without changing a width set on every iteration.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowRevisitsLoopsUntilTheirWidthsAgree()
+    {
+        // REP #$20; LDA #$1234; BRA back to REP.
+        AnalysisProject project = new([0xC2, 0x20, 0xA9, 0x34, 0x12, 0x80, 0xF9], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128002u, 0x128005u);
+        result.Instructions[1].Size.Should().Be(3);
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  An incomplete code pin does not resolve the next instruction, but a separate pin can start a new trace.
     /// </summary>
     /// <param name="pinSize">The number of immediate-instruction bytes in the first pin.</param>

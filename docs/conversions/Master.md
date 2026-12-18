@@ -18,9 +18,10 @@ for the owner to review, is a later step.
   to `PCB_WAIT`, each answered with `$80` added), the DCBs' commands (`DCB_STATUS` to `DCB_RD`), `MAX_DEV_ADDR` and
   `INIT_PCB_ADDR` (`$FEC0`). The listing's OCR gives `DCB_RD` as `06`; EOS's own calls and this firmware use 4, and
   the source says so. Its DCB equates ("general usage equates for use with DCB info") also name four of the
-  results: `TIMEOUT` (`$9B`, the source's name), `CMND_FIN_STATUS` (`$80`, the source's `DONE`), and `KBD_NAK` and
-  `PR_NAK` (`$8C` and `$86`, the keyboard's and the printer's refusals, which the source names
-  `RECEIVE_REFUSED` and `READY_REFUSED` for what the firmware does and cites in their docs). ADAMTRM doesn't say how
+  results: `TIMEOUT` (`$9B`, which the source names so too), `CMND_FIN_STATUS` (`$80`, the source's `DONE`, whose
+  bit the listing calls `CMND_COMPLETE_BIT`), and `KBD_NAK` and `PR_NAK` (`$8C` and `$86`, the keyboard's and the
+  printer's refusals). The source names those two `RECEIVE_REFUSED` and `READY_REFUSED`, after the step that gets
+  them, and gives the listing's names in their docs. ADAMTRM doesn't say how
   the master's ports drive the DMA.
 - **MC6801RM**: the 6801's registers and their bits, port 3's control and status register (`OSS`, `LATCH_ENABLE`:
   which access strobes OS3, and IS3's latch), and the serial interface's rate (`CC0`, E/16).
@@ -57,10 +58,10 @@ The IDs are MST.
   `NET_ADDRESS`; the answers are compared by type alone, after `MESSAGE_TYPE`, so they are their own constants
   (`STATUS_TYPE`, `ACK_TYPE`, `SEND_TYPE`, `NACK_TYPE`), 8, 9, 11 and 12.
 - MST-3. `DONE` (`$80`) is one constant for the three things it is: the bit set in a PCB's or DCB's command when it
-  is done, a DCB's all-right status, and `NET_RESULT`'s all right (the EOS listing's `CMND_FIN_STATUS`). `$9B`
-  keeps the listing's `TIMEOUT`. The other results are named for where they are set (`READY_`, `SEND_`, `RECEIVE_`,
-  `CLEAR_`, `STATUS_`), and the DCB statuses the firmware makes itself (`LENGTH_MISMATCH`, `BUFFER_TOO_LONG`,
-  `BAD_COMMAND`, `$E0` to `$E2`) are apart from them.
+  is done, a DCB's all-right status, and `NET_RESULT`'s all right (the EOS listing's `CMND_COMPLETE_BIT` and
+  `CMND_FIN_STATUS`). `$9B` keeps the listing's `TIMEOUT`. The other results are named for where they are set
+  (`READY_`, `SEND_`, `RECEIVE_`, `CLEAR_`, `STATUS_`), and the DCB statuses the firmware makes itself
+  (`LENGTH_MISMATCH`, `BUFFER_TOO_LONG`, `BAD_COMMAND`, `$E0` to `$E2`) are apart from them.
 - MST-4. The DMA's port values are constants from the lines (`DMA_OUTPUTS`, `DMA_WRITE_LINES`), except
   `DMA_READ_LINES` (`$1E`), which also sets lines 1 and 3, inputs, so it is its own number with a doc that says so.
   The `LDD`/`LDX`/`LDS #0` that load several data direction registers at once keep their trick, with a comment for

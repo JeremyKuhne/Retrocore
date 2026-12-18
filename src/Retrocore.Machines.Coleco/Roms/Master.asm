@@ -18,7 +18,7 @@
 ;; The PCB's and DCBs' fields and commands have the names of ADAMTRM's section 3.8 and its EOS listing's equates; the
 ;; network's messages are ADAMTRM's section 3.3. Coleco documented none of the firmware's own names, so they are the
 ;; SDK's, after what each routine does, as are most of the result codes it leaves in NET_RESULT and the DCBs: the EOS
-;; listing's DCB equates name only TIMEOUT, CMND_FIN_STATUS (DONE), KBD_NAK and PR_NAK (RECEIVE_REFUSED and
+;; listing's DCB equates name four of them: TIMEOUT, CMND_FIN_STATUS (DONE), KBD_NAK and PR_NAK (RECEIVE_REFUSED and
 ;; READY_REFUSED as the keyboard and printer give them). The MC6801's registers and their bits have MC6801RM's names.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
@@ -149,7 +149,8 @@ DCB_WR = 3
 ;; Read from the device into the buffer.
 DCB_RD = 4
 ;; Set in a PCB's or DCB's command when it is done: the PCB's is its answer, a DCB's DONE alone means all right, and
-;; DONE also is NET_RESULT's all right (the EOS listing's CMND_FIN_STATUS).
+;; DONE also is NET_RESULT's all right (the EOS listing names the bit CMND_COMPLETE_BIT and the all-right status
+;; CMND_FIN_STATUS).
 DONE = $80
 
 ; A DCB's other statuses, the firmware's own.
@@ -222,7 +223,7 @@ READY_WRONG_DEVICE = $82
 SEND_WRONG_DEVICE = $84
 ;; NET_SEND: the answer to the data was neither ACK nor NACK.
 SEND_BAD_ANSWER = $85
-;; NET_SEND: COMMAND_13 was refused (NACK); the EOS listing's PR_NAK, "the printer is busy".
+;; NET_SEND: COMMAND_13 was refused (NACK); the EOS listing's PR_NAK, for a busy printer.
 READY_REFUSED = $86
 ;; NET_SEND: the answer to COMMAND_13 was neither ACK nor NACK.
 READY_BAD_ANSWER = $87
@@ -232,8 +233,8 @@ SEND_REFUSED = $88
 RECEIVE_WRONG_DEVICE = $8A
 ;; NET_RECEIVE: the answer to RECEIVE was neither ACK nor NACK.
 RECEIVE_BAD_ANSWER = $8B
-;; NET_RECEIVE: RECEIVE was refused (NACK): the device has nothing to send; the EOS listing's KBD_NAK, "no key
-;; ready".
+;; NET_RECEIVE: RECEIVE was refused (NACK): the device has nothing to send; the EOS listing's KBD_NAK, for no key
+;; ready.
 RECEIVE_REFUSED = $8C
 ;; NET_RECEIVE: the answer to CLR came from another address.
 CLEAR_WRONG_DEVICE = $8E
@@ -257,7 +258,7 @@ SEND_TIMEOUT = $98
 UNUSED_RESULT = $99
 ;; NET_READ_BYTE: a byte with an overrun or framing error.
 RECEIVE_ERROR = $9A
-;; NET_READ_BYTE: no byte came, no answer: ADAMTRM's EOS listing's TIMEOUT, "device timed out".
+;; NET_READ_BYTE: no byte came, no answer: ADAMTRM's EOS listing's TIMEOUT, for a device that timed out.
 TIMEOUT = $9B
 ;; NET_TRANSACTION: a byte had come in by its last check, after the restart.
 LINE_BUSY = $9C
@@ -275,11 +276,12 @@ SYNC_PAUSE = $067C
 RESTART_PAUSE = $14
 ;; NET_PAUSE's passes, 6 cycles each.
 NET_PAUSE_PASSES = $0021
-;; How long NET_READ_BYTE waits for a byte: one less polls of 15 cycles (the count runs out on the last pass).
+;; How long NET_READ_BYTE waits for a byte: READ_TRIES - 1 polls of 15 cycles; the last pass only runs out.
 READ_TRIES = $0021
-;; How long SEND_BYTE and NET_SEND_DATA wait for the transmitter: one less polls of 14 cycles.
+;; How long SEND_BYTE and NET_SEND_DATA wait for the transmitter: SEND_TRIES - 1 polls of 14 cycles; the last pass
+;; only runs out.
 SEND_TRIES = $0660
-;; How long DROP_ECHO waits, for each of its two steps: one less polls, of 14 cycles for the first, 12 for the
+;; How long DROP_ECHO waits, for each of its two steps: ECHO_TRIES - 1 polls, of 14 cycles for the first, 12 for the
 ;; second.
 ECHO_TRIES = $0294
 

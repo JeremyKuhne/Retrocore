@@ -13,15 +13,19 @@ internal sealed partial class AnalysisEngine
     private const int ModeX = 2;
     private const int ModeM = 4;
     private const int ModeE = 8;
+    private const int ModeMask = 15;
+    private const int NearReturn = 16;
+    private const int FarReturn = 32;
     private const ushort NativeModes = 0x00FF;
     private const ushort EmulationModes = 0xC000;
     private const ushort AllModes = NativeModes | EmulationModes;
 
-    private ushort[]? _inferredModes;
+    private ulong[]? _inferredModes;
 
     private IsaDecodeState DecodeModeAt(int offset)
     {
-        ushort modes = _inferredModes is { } inferred ? inferred[offset] : (ushort)0;
+        ulong states = _inferredModes is { } inferred ? inferred[offset] : 0;
+        ushort modes = unchecked((ushort)(states | (states >> NearReturn) | (states >> FarReturn)));
         return modes == 0
             ? _project.DecodeModeHints?.GetValueOrDefault(_map.AddressAtOffset(offset)) ?? default
             : new(Agreement(modes, 0xFF00), Agreement(modes, 0xF0F0), Agreement(modes, 0xCCCC));
@@ -30,14 +34,23 @@ internal sealed partial class AnalysisEngine
     private static bool? Agreement(ushort modes, ushort setModes) =>
         (modes & setModes) == 0 ? false : (modes & setModes) == modes ? true : null;
 
-    // Analyze concrete modes before claiming any inferred bytes. An offset receives each mode at most once;
-    // different widths at a join remain unknown instead of keeping whichever predecessor happened to run first.
-    private ushort[]? InferModes(ReadOnlySpan<int> pinnedStarts, ReadOnlySpan<DisassemblyReference> vectors)
+    // Analyze concrete modes before claiming any inferred bytes. The two upper 16-bit groups keep modes whose
+    // return still belongs to a modeled near or far call. Other returns may transfer anywhere in the image.
+    private ulong[]? InferModes(ReadOnlySpan<DisassemblyReference> vectors)
     {
-        ushort[] reached = new ushort[_length];
-        ushort[] processed = new ushort[_length];
+        ulong[] reached = new ulong[_length];
+        ulong[] processed = new ulong[_length];
         Stack<int> pending = new();
-        foreach (int offset in pinnedStarts) { Add(_map.AddressAtOffset(offset), AllModes); }
+        foreach (AnalysisRegion region in _project.Regions)
+        {
+            if (region.Kind == AnalysisRegionKind.Code) { Add(region.Address, AllModes); }
+        }
+
+        if (_instructionPins is { } pins)
+        {
+            foreach ((int start, _) in pins) { Add(_map.AddressAtOffset(start), AllModes); }
+        }
+
         foreach (uint address in _project.EntryPoints) { Add(address, AllModes); }
         if (_project.FollowVectors && _project.CpuVectors)
         {
@@ -57,11 +70,13 @@ internal sealed partial class AnalysisEngine
         while (pending.TryPop(out int start))
         {
             _cancellationToken.ThrowIfCancellationRequested();
-            uint remaining = (uint)(reached[start] & ~processed[start]);
+            ulong remaining = reached[start] & ~processed[start];
             processed[start] = reached[start];
             for (; remaining != 0; remaining &= remaining - 1)
             {
-                int mode = BitOperations.TrailingZeroCount(remaining);
+                int incoming = BitOperations.TrailingZeroCount(remaining);
+                int mode = incoming & ModeMask;
+                int frame = incoming & ~ModeMask;
                 IsaDecodeState state = new((mode & ModeE) != 0, (mode & ModeM) != 0, (mode & ModeX) != 0);
                 int maximum = circular ? _length : _length - start;
                 if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _)
@@ -70,8 +85,23 @@ internal sealed partial class AnalysisEngine
                     continue;
                 }
 
-                ushort after = TransferMode(in instruction, mode);
                 DisassemblyFlow flow = instruction.Flow;
+                byte opcode = instruction.GetByte(0);
+                if (flow == DisassemblyFlow.Return)
+                {
+                    if (!((opcode == 0x60 && frame == NearReturn) || (opcode == 0x6B && frame == FarReturn)))
+                    {
+                        return null;
+                    }
+
+                    continue;
+                }
+
+                int outgoingFrame = flow == DisassemblyFlow.Call
+                    ? NewReturnFrame(opcode, state)
+                    : frame != 0 && PreservesReturnFrame(in instruction, state) ? frame : 0;
+
+                ulong after = (ulong)TransferMode(in instruction, mode) << outgoingFrame;
                 uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
@@ -109,7 +139,7 @@ internal sealed partial class AnalysisEngine
 
         return reached;
 
-        void Add(uint address, ushort modes)
+        void Add(uint address, ulong modes)
         {
             if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data) { return; }
             if (_project.DecodeModeHints?.TryGetValue(address, out IsaDecodeState hint) == true)
@@ -138,16 +168,18 @@ internal sealed partial class AnalysisEngine
         return true;
     }
 
-    private static ushort ApplyHint(uint modes, IsaDecodeState hint)
+    private static ulong ApplyHint(ulong modes, IsaDecodeState hint)
     {
-        ushort found = 0;
+        ulong found = 0;
         for (; modes != 0; modes &= modes - 1)
         {
-            int mode = BitOperations.TrailingZeroCount(modes);
+            int incoming = BitOperations.TrailingZeroCount(modes);
+            int mode = incoming & ModeMask;
             mode = At(mode, ModeE, hint.E);
             mode = At(mode, ModeM, hint.M);
             mode = At(mode, ModeX, hint.X);
-            found |= ModeBit(mode);
+            int frame = ((incoming ^ mode) & ModeE) == 0 ? incoming & ~ModeMask : 0;
+            found |= (ulong)ModeBit(mode) << frame;
         }
 
         return found;
@@ -158,6 +190,31 @@ internal sealed partial class AnalysisEngine
             false => mode & ~bit,
             null => mode
         };
+    }
+
+    private static int NewReturnFrame(byte opcode, IsaDecodeState state) => opcode switch
+    {
+        0x20 => NearReturn,
+        // Emulation JSL can normalize S away from the linear slot. The mode pass has no value for S.
+        0x22 when state.E == false => FarReturn,
+        _ => 0
+    };
+
+    private static bool PreservesReturnFrame(in DisassembledInstruction instruction, IsaDecodeState state)
+    {
+        // A write may alias the saved slot. TCS, TXS and XCE can move S without a push or pull.
+        if (instruction.GetByte(0) is 0x1B or 0x9A or 0xFB
+            || instruction.Flow == DisassemblyFlow.Repeat
+            || instruction.InstructionSet.EncodingAccess(instruction.EncodingId) is MemoryAccess.Write or MemoryAccess.ReadWrite)
+        {
+            return false;
+        }
+
+        InstructionEffects effects = instruction.Effects;
+        return effects.BytesPushed(state) == 0
+            && effects.BytesPulled(state) == 0
+            && effects.MayPush == 0
+            && effects.MayPull == 0;
     }
 
     private static ushort TransferMode(in DisassembledInstruction instruction, int mode)

@@ -462,8 +462,11 @@ public sealed class W65C816AnalysisTests
     /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
+    /// <param name="pinCall">Whether the call instruction has a code reservation.</param>
     [TestMethod]
-    public void ModeFlowDoesNotAssumeCallsPreserveTheMode()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ModeFlowDoesNotAssumeCallsPreserveTheMode(bool pinCall)
     {
         // Either possible width of the caller's LDA stops before the callee.
         AnalysisProject project = new([0x20, 0x07, 0x80, 0xA9, 0x12, 0xDB, 0xDB, 0xA2, 0x42, 0x60], 0x128000, W65C816Isa.Set)
@@ -472,12 +475,82 @@ public sealed class W65C816AnalysisTests
         };
 
         project.DecodeModes[0x128000] = new(E: true, M: null, X: null);
+        if (pinCall)
+        {
+            project.Regions.Add(new(0x128000, 3, AnalysisRegionKind.Code));
+            project.EntryPoints.Add(0x128003);
+        }
+
         DisassemblyResult result = Disassembler.Analyze(project);
 
         result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128007u, 0x128009u);
         DisassemblyDiagnostic warning = result.Diagnostics.Should().ContainSingle().Which;
         warning.Address.Should().Be(0x128003);
         warning.Code.Should().Be("RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A computed return can enter an otherwise direct mode join with a different width.
+    /// </summary>
+    [TestMethod]
+    public void StackDirectedReturnLeavesTheJoinUnknown()
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x04, 0xE2, 0x20, 0x80, 0x06, 0xC2, 0x20, 0xF4, 0x0B, 0x80, 0x60, 0xA9, 0x42, 0xDB, 0xDB],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x12800C, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x12800C && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A pinned indexed jump is an opaque path even when another root cannot reach its source.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowAccountsForOpaqueTransfersInPinnedCode()
+    {
+        AnalysisProject project = new(
+            [0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB, 0xC2, 0x20, 0x7C, 0x0B, 0x80, 0x02, 0x80],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128006, 5, AnalysisRegionKind.Code));
+        project.Regions.Add(new(0x12800B, 2, AnalysisRegionKind.Data));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128008, out _).Should().BeTrue();
+        result.TryGetInstruction(0x128002, out _).Should().BeFalse();
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A whole code reservation can use the converged widths at its instruction starts.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDecodesAWholePinnedRange()
+    {
+        AnalysisProject project = new([0xE2, 0x20, 0xA9, 0x42, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128000, 5, AnalysisRegionKind.Code));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128002u, 0x128004u);
         Reassemble(result);
     }
 

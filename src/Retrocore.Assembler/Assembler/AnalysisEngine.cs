@@ -96,6 +96,12 @@ internal sealed partial class AnalysisEngine
         {
             if (Validate())
             {
+                if (_project.InferDecodeModes)
+                {
+                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
+                    _inferredModes = InferModes(_references.AsSpan(0, _referenceCount));
+                }
+
                 foreach (AnalysisRegion region in _project.Regions)
                 {
                     // A caller's code range remains code even after an otherwise terminal instruction.
@@ -120,15 +126,12 @@ internal sealed partial class AnalysisEngine
                 }
                 else
                 {
-                    int[]? pinnedStarts = _project.InferDecodeModes ? [.. _work] : null;
-                    int firstVector = _referenceCount;
-                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
-                    foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
-                    if (pinnedStarts is not null)
+                    if (!_project.InferDecodeModes && _project.FollowVectors && _project.CpuVectors)
                     {
-                        _inferredModes = InferModes(pinnedStarts, _references.AsSpan(firstVector, _referenceCount - firstVector));
+                        FollowCpuVectors();
                     }
 
+                    foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
                     while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
                 }
             }

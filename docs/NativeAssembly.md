@@ -529,7 +529,8 @@ since the native assembler does not interpret these hints.
 With `"inferModes": true`, W65C816 flow analysis can infer widths along statically known paths in the same bank.
 It tracks carry for `XCE` and the width changes from `REP` and `SEP`. Paths must agree at joins. An unknown
 saved status forgets its flags, a call return supplies no mode, and an opaque transfer leaves only explicit
-mode hints in effect. This is not default behavior and it does not model register values or call/return summaries.
+mode hints in effect. A return is opaque unless its saved address still belongs to a modeled call. This is not
+default behavior and it does not model register values or call/return summaries.
 
 For a raw binary above `$FFFF`, give **both** `--cpu W65C816` and the load origin. On assembly, `--cpu` chooses
 the starting image's bounds; a `.cpu` in the source chooses instructions, not those command-line bounds.

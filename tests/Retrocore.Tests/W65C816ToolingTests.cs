@@ -153,13 +153,19 @@ public sealed class W65C816ToolingTests
     /// <summary>
     ///  Opt-in flow follows the widths established by CLC, XCE, REP and SEP without changing export bytes.
     /// </summary>
+    /// <param name="pinStart">Whether the first instruction also has an exact code mark.</param>
     /// <returns>The test task.</returns>
     [TestMethod]
-    public async Task ModeFlowTracksBothImmediateWidths()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public async Task ModeFlowTracksBothImmediateWidths(bool pinStart)
     {
         // CLC; XCE; REP #$20; LDA #$1234; SEP #$10; LDX #$56; STP.
         File.WriteAllBytes(Path.Join(_folder, "flow.bin"), [0x18, 0xFB, 0xC2, 0x20, 0xA9, 0x34, 0x12, 0xE2, 0x10, 0xA2, 0x56, 0xDB]);
-        File.WriteAllText(Path.Join(_folder, "hints.json"), """{"inferModes":true}""");
+        File.WriteAllText(Path.Join(_folder, "hints.json"), pinStart
+            ? """{"inferModes":true,"entries":["$128000"]}"""
+            : """{"inferModes":true}""");
+
         var export = await Run("--disassemble", "flow.bin", "flow.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
         export.Code.Should().Be(0, export.Error);
         export.Output.Should().Contain("It assembles to the same bytes.");

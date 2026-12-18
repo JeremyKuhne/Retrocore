@@ -23,7 +23,7 @@ public static class CpuCatalog
 
     /// <summary>
     ///  Gets every instruction set by name, such as <c>Mos6502</c>, <c>65SC02</c>, <c>Z80</c>, <c>M6800</c>, <c>M6809</c>, <c>I8080</c>,
-    ///  <c>M68000</c>, <c>TMS9900</c>, <c>W65C816</c>, <c>Pcode</c> or <c>Cop421</c>; names ignore case.
+    ///  <c>M68000</c>, <c>TMS9900</c>, <c>GPL</c>, <c>W65C816</c>, <c>Pcode</c> or <c>Cop421</c>; names ignore case.
     /// </summary>
     public static IReadOnlyDictionary<string, InstructionSet> InstructionSets => s_sets;
 
@@ -41,7 +41,7 @@ public static class CpuCatalog
     private static Dictionary<string, InstructionSet> Create()
     {
         Dictionary<string, InstructionSet> sets = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6800Isa.Description, M6809Isa.Description, I8080Isa.Description, M68000Isa.Description, Tms9900Isa.Description])
+        foreach (IsaDescription description in (IsaDescription[])[M6502Isa.Description, Z80Isa.Description, M6800Isa.Description, M6809Isa.Description, I8080Isa.Description, M68000Isa.Description, Tms9900Isa.Description, GplIsa.Description])
         {
             foreach (KeyValuePair<string, InstructionSet> pair in description.InstructionSets)
             {

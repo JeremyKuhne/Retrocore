@@ -21,10 +21,16 @@ internal sealed partial class DebugSession
     // The longest instruction of a wider CPU: the 68000's ten-byte MOVE.L #imm,abs.l.
     private const int LongestWideInstruction = 10;
 
-    // The longest instruction of a CPU: a wider one's, and the TMS 9900's six-byte MOV @a,@b.
+    // The longest instruction of a CPU: a wider one's, the TMS 9900's six-byte MOV @a,@b, and GPL's thirteen-byte MOVE
+    // with three indexed form V operands.
     private static int LongestOf(InstructionSet set) => set.AddressBits > 16
         ? LongestWideInstruction
-        : set.Name == Tms9900Isa.Name ? 6 : LongestInstruction;
+        : set.Name switch
+        {
+            Tms9900Isa.Name => 6,
+            GplIsa.Name => 13,
+            _ => LongestInstruction
+        };
 
     // The bytes a CPU's instructions are aligned to: the 68000's and the TMS 9900's start on even addresses, as words.
     private static int AlignmentOf(InstructionSet set) => set.Name is M68000Isa.Name or Tms9900Isa.Name ? 2 : 1;

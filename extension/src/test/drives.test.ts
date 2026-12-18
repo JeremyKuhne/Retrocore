@@ -64,11 +64,12 @@ test("cartridge rows offer only their allowed actions and say when reset or laun
     assert.equal(iconName(hot), "cartridge-idle");
     assert.equal(iconName({ ...hot, media: null }), "cartridge-empty");
     assert.equal(mountGeneration(hot), 8);
-    assert.deepEqual(contextWords(hot, true), ["device", "loaded", "cartridge", "insert", "eject"]);
+    assert.deepEqual(contextWords(hot, true), ["device", "loaded", "cartridge", "replace", "eject"]);
     assert.deepEqual(contextWords({ ...hot, resetRequired: true }, true),
-        ["device", "loaded", "cartridge", "insert", "eject", "resetCartridge"]);
+        ["device", "loaded", "cartridge", "replace", "eject", "resetCartridge"]);
     assert.deepEqual(contextWords({ ...hot, resetRequired: true }, false),
-        ["device", "loaded", "cartridge", "insert", "eject"], "off, the next start resets it");
+        ["device", "loaded", "cartridge", "replace", "eject"], "off, the next start resets it");
+    assert.deepEqual(contextWords({ ...hot, media: null }, true), ["device", "empty", "cartridge", "insert"]);
     assert.equal(summary({ ...hot, resetRequired: true }), "work.woz · reset to start");
     assert.ok(tooltipLines(hot).includes("ROM-only; not saved back"));
     assert.ok(tooltipLines({ ...hot, resetRequired: true }).includes("Reset to start the cartridge"));

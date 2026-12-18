@@ -429,7 +429,7 @@ export function contextWords(device: Device, running: boolean): string[] {
     if (device.kind === "cartridge") {
         words.push("cartridge");
         if (device.launchOnly) words.push("launchOnly");
-        if (!device.launchOnly && device.operations.includes("insert")) words.push("insert");
+        if (!device.launchOnly && device.operations.includes("insert")) words.push(device.media ? "replace" : "insert");
         if (!device.launchOnly && device.media && device.operations.includes("eject")) words.push("eject");
         if (running && device.resetRequired) words.push("resetCartridge");
         return words;

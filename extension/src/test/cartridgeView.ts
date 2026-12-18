@@ -53,6 +53,8 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         assert.equal(await vscode.commands.executeCommand("retrocore.machine.change", "device",
             { id: "cartridge", action: "insert", path: first, generation: empty.mountGeneration }), true);
         const mounted = await row("cartridge", candidate => candidate.description.includes("reset to start"));
+        assert.match(mounted.contextValue, /\breplace\b/);
+        assert.doesNotMatch(mounted.contextValue, /\binsert\b/);
         assert.match(mounted.contextValue, /\beject\b/);
         assert.match(mounted.contextValue, /\bresetCartridge\b/);
         assert.match(mounted.tooltip, /ROM-only; not saved back/);
@@ -75,6 +77,8 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         assert.equal(await vscode.commands.executeCommand("retrocore.machine.change", "device",
             { id: "cartridge", action: "insert", path: first, generation: colecoEmpty.mountGeneration }), true);
         const firstMount = await row("cartridge", candidate => candidate.description.includes("first.rom"));
+        assert.match(firstMount.contextValue, /\breplace\b/);
+        assert.doesNotMatch(firstMount.contextValue, /\binsert\b/);
         assert.match(firstMount.contextValue, /\bresetCartridge\b/);
         const firstDevice = (await vscode.commands.executeCommand<Device[]>("retrocore.device.list")).find(device => device.id === "cartridge");
         assert.ok(firstDevice);
@@ -103,12 +107,12 @@ export async function testCartridgeView(workspace: vscode.WorkspaceFolder): Prom
         session = await start(workspace, "colecovision", { cartridge: [first, second] });
         const fixed = await row("cartridge", candidate => candidate.description.includes("launch-only"));
         assert.match(fixed.contextValue, /\blaunchOnly\b/);
-        assert.doesNotMatch(fixed.contextValue, /\binsert\b|\beject\b/);
+        assert.doesNotMatch(fixed.contextValue, /\binsert\b|\breplace\b|\beject\b/);
         assert.match(fixed.tooltip, /Launch-only/);
         const coleco = (await session.customRequest("retro/devices") as { devices: Device[] }).devices.find(device => device.id === "cartridge");
         assert.equal(coleco?.launchOnly, true);
         await vscode.debug.stopDebugging(session);
-        console.log("Isolated VS Code passed: cartridge rows show Insert/Eject, reset to start, and launch-only fallback.");
+        console.log("Isolated VS Code passed: cartridge rows show Insert/Replace/Eject, reset to start, and launch-only fallback.");
     } finally {
         fs.rmSync(folder, { recursive: true, force: true });
     }

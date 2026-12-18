@@ -299,6 +299,17 @@ bus memory or devices. Restore the matching bus state separately, including any 
 that has already been issued. The internal debug view reports a 24-bit program address and a separate 16-bit
 PC register; register edits require a running instruction boundary.
 
+The internal [W65C816 stepper](../src/Retrocore.Hosting/W65C816Stepper.cs) distinguishes an instruction start
+from an unchanged opcode refetch between block-move bytes and from the discarded fetch on interrupt entry.
+Its call tracker records the actual width and physical slots of each saved return address. In emulation it suspends
+frames out of reach of page-one pulls or a linear RTL from page one, including stack-built far returns.
+A page-local push that wraps forgets older frames; a linear push that only normalizes S leaves reachable
+frames live. Entering emulation from the preceding page preserves live slots whose physical pull distances
+do not change. Loading S can park a wrapped frame. A load or physical movement can resume it at a known
+position, reclaiming only reachable, unowned bytes. A push can reclaim only the bytes it wrote, and a pull
+never reclaims bytes it just read. A pull reaching the last byte of multiple saved addresses returns all
+of them. This is a debugger integration seam, not a machine launch target.
+
 `tools\Fetch-M1Dependencies.ps1` populates `<cache>\m1-dependencies` with `cc65` (compiled locally with Visual Studio's
 C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference binaries, and pinned Apple2TS sources.
 `tools\Fetch-Trs80Font.ps1` fetches xtrs's font source to verify

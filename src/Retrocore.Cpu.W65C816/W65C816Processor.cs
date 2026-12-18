@@ -78,6 +78,26 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     internal bool FetchedOpcode => _state.FetchedOpcode;
 
     /// <summary>
+    ///  Gets whether the last clock started an instruction rather than refetching the same block move opcode.
+    /// </summary>
+    internal bool StartedInstruction => _state.StartedInstruction;
+
+    /// <summary>
+    ///  Gets the sequence currently running or most recently completed.
+    /// </summary>
+    internal W65C816Sequence Sequence => _state.Sequence;
+
+    /// <summary>
+    ///  Gets whether a fetched instruction has clocks left, excluding a held initial fetch or a WAI wake clock.
+    /// </summary>
+    internal bool InInstruction => Sequence == W65C816Sequence.Instruction && _state.NextStep < _state.StepCount;
+
+    /// <summary>
+    ///  Gets whether hardware interrupt entry still has clocks to complete.
+    /// </summary>
+    internal bool IsTakingInterrupt => Sequence == W65C816Sequence.Interrupt && _state.NextStep < _state.StepCount;
+
+    /// <summary>
     ///  Gets whether no instruction, interrupt, reset or bus completion is in progress.
     /// </summary>
     internal bool IsInstructionBoundary => _state.NextStep == _state.StepCount && !_state.PendingBus && _state.ResetClocks == 0;
@@ -126,6 +146,7 @@ internal sealed partial class W65C816Processor<TBus> where TBus : ISignaledBus<u
     {
         _state.CycleCount++;
         _state.FetchedOpcode = false;
+        _state.StartedInstruction = false;
         if (SampleSignals())
         {
             PrepareCycle(MicroStep.Idle);

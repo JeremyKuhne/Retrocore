@@ -101,6 +101,15 @@ public class C128DiskTests
         CommodoreDisk disk = CommodoreDisk.Blank();
         drive.Drive.Insert(disk, "blank", "G64", changed: true);
         StringAssert.Contains(Command(machine, "N0:RETROCORE,RC"), "RESULT 0 OK");
+        SaveAndLoad(machine);
+    }
+
+    /// <summary>
+    ///  Saves a program to the disk in device 8, loads it back and runs it.
+    /// </summary>
+    /// <param name="machine">The machine, at READY.</param>
+    internal static void SaveAndLoad(C128Machine machine)
+    {
         C128TapeTests.Type(machine, "NEW\r10 PRINT \"DISK\";6*7\r");
         C128TapeTests.Type(machine, "SAVE\"PROG\",8\r");
         C128TapeTests.WaitForReady(machine);

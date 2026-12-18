@@ -1494,6 +1494,23 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         ["cycles"] = _machine.Processor.CycleCount
     };
 
+    // A text row as the screen shows it. Each byte reads as the character the screen shows for it, so flashing text,
+    // such as the II Plus's cursor ($60, a flashing space), reads as itself rather than as its code's ASCII. A code with
+    // no character, such as the enhanced IIe's MouseText, keeps its seven-bit code.
+    private string TextRow(int row, int columns)
+    {
+        char[] chars = new char[columns];
+        for (int column = 0; column < columns; column++)
+        {
+            byte code = _machine.Bus.TextByte(row, column);
+            char character = _machine.Bus.Video.Character(code);
+            int value = code & 127;
+            chars[column] = character != '\0' ? character : (char)(value < 32 ? value + 64 : value);
+        }
+
+        return new(chars);
+    }
+
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState()
     {
@@ -1501,19 +1518,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         string[] rows = new string[24];
         for (int row = 0; row < rows.Length; row++)
         {
-            char[] chars = new char[columns];
-            for (int column = 0; column < columns; column++)
-            {
-                // Each byte reads as the character the screen shows for it, so flashing text, such as the II Plus's
-                // cursor ($60, a flashing space), reads as itself rather than as its code's ASCII. A code with no
-                // character, such as the enhanced IIe's MouseText, keeps its seven-bit code.
-                byte code = _machine.Bus.TextByte(row, column);
-                char character = _machine.Bus.Video.Character(code);
-                int value = code & 127;
-                chars[column] = character != '\0' ? character : (char)(value < 32 ? value + 64 : value);
-            }
-
-            rows[row] = new(chars);
+            rows[row] = TextRow(row, columns);
         }
 
         return new JsonObject

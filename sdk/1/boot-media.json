@@ -106,6 +106,16 @@
       "files": [
         { "name": "cpm22b-56k.dsk", "size": 337664, "sha1": "6851ed9d19a9295dae25c83d96b0cd5ca4d11a57" }
       ]
+    },
+    {
+      "id": "cpm22-softcard",
+      "title": "the Microsoft Z-80 SoftCard's CP/M 2.20B disk (CPM2.2(56k).dsk, which shows 44K)",
+      "for": "an Apple II cpm target's disk, which is that disk with the program added",
+      "source": "the Asimov archive's images/cpm/os, its CPM2.2(56k).dsk, a DOS-order image, which the SoftCard's tests read from softcard-disks",
+      "folder": "softcard-disks",
+      "files": [
+        { "name": "CPM2.2(56k).dsk", "size": 143360, "sha1": "ca227e7901cdf4d0f5042bb7a1b30152135adcc5" }
+      ]
     }
   ]
 }

@@ -48,6 +48,9 @@ internal sealed partial class DebugSession
         string device;
         switch (Target)
         {
+            case Apple2DebugTarget apple2 when target.Environment == "cpm":
+                BootSoftCardCpm(build, apple2, bytes, label);
+                return;
             case Apple2DebugTarget apple2:
                 // Slot 6's drive 1, which the Disk II's firmware boots; the dos33 and prodos launches fit the Disk II. The image is
                 // converted to a disk before the one there is kept, so an image that is not a disk leaves the drive and
@@ -580,6 +583,46 @@ internal sealed partial class DebugSession
         }
     }
 
+    // Boots an Apple II from a cpm target's SoftCard CP/M disk in slot 6's drive 1, with the card in slot 4, and at
+    // CP/M's A> types the program's name, which the CCP loads and starts at its entry on the card's Z80. CP/M's boot
+    // and the program's load both read the disk, so the whole boot is the disk's load, paced and reported as the
+    // others are.
+    private void BootSoftCardCpm(TargetBuild build, Apple2DebugTarget apple2, byte[] bytes, string label)
+    {
+        ProjectTarget target = build.Target;
+        WozDisk disk = SectorDiskConverter.Convert(bytes, proDosOrder: false);
+        MediaActions.KeepReplaced(apple2.BootDrive, $"the build's {build.Media.ImageKind} took its place");
+        apple2.BootDrive.Insert(disk, label, "DSK");
+        ForgetBoundaries();
+        long booted = (long)apple2.CycleCount;
+        MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
+        long began = Stopwatch.GetTimestamp();
+        ImageBootPace pace = mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz) : default;
+        try
+        {
+            apple2.TypeAtCpmPrompt(CpmEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
+        }
+        catch (TimeoutException exception)
+        {
+            throw new ProjectException(
+                $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, {exception.Message}");
+        }
+
+        // TypeAtCpmPrompt runs in steps, so it may return a little past the boot's limit; the entry then has a cycle.
+        // The pace carries on across both, counting from the boot's start.
+        long ran = (long)apple2.CycleCount - booted;
+        long left = ((long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz) - ran;
+        RunToEntry(build, Math.Max(1, left), pace with { Start = -ran });
+        RecordImageLoad(tape: false, mode, apple2.BootDrive.Id, skipped: false, (ulong)booted, began);
+    }
+
+    // The CPU a target's program runs on: a cpm target's on the Apple II runs on the SoftCard's Z80, the machine's
+    // second processor; every other on the machine's own.
+    private IDebugProcessor ProgramProcessor(TargetBuild build) =>
+        build.Target.Environment == "cpm" && Target is Apple2DebugTarget && Target.Processors is [_, var z80, ..]
+            ? z80
+            : Target.Processor;
+
     // Runs the machine until an instruction starts at the program's entry with its bytes in memory: from power-on, for
     // as long as the environment takes to boot, or, after a boot's earlier steps, for the machine ticks they left it.
     private void RunToEntry(TargetBuild build, long? cycles = null, ImageBootPace pace = default)
@@ -589,10 +632,10 @@ internal sealed partial class DebugSession
         long limit = cycles ?? (long)((build.Target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long seconds = (long)Math.Ceiling(limit / Target.MachineHertz);
         long nextPoll = 0;
+        IDebugProcessor processor = ProgramProcessor(build);
         for (long cycle = 0; ;)
         {
-            IDebugProcessor processor = Target.Processor;
-            if (processor.IsInstructionBoundary && processor.ProgramCounter == build.Entry && Loaded(start, bytes))
+            if (processor.IsInstructionBoundary && processor.ProgramCounter == build.Entry && Loaded(processor, start, bytes))
             {
                 break;
             }
@@ -610,10 +653,16 @@ internal sealed partial class DebugSession
                 nextPoll = cycle + 4096;
             }
 
-            cycle += StepMachineTime();
+            // A second processor with the bus, such as the SoftCard's Z80, steps in its own steps, a T-state each, so the
+            // check sees each of its instruction boundaries; the machine's steps, an Apple cycle each, can pass one.
+            cycle += ReferenceEquals(processor, Target.Processor) || !ReferenceEquals(Target.ActiveProcessor, processor)
+                ? StepMachineTime()
+                : StepProcessorTime(processor);
         }
 
+        // Both CPUs' calls start afresh at the entry: the boot's are not the program's.
         Target.Processor.CallStack.Reset();
+        processor.CallStack.Reset();
     }
 
     private void RecordImageLoad(bool tape, MediaSpeed mode, string device, bool skipped, ulong before, long began)
@@ -626,31 +675,36 @@ internal sealed partial class DebugSession
         _bootMediaSpeed["elapsedMilliseconds"] = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
     }
 
-    // The memory areas a booted program's bytes are in as the CPU reads them, each once, in the segments' order.
+    // The memory areas a booted program's bytes are in as the CPU it runs on reads them, each once, in the segments'
+    // order.
     private List<Enum> ProgramAreas(TargetBuild build)
     {
+        IDebugProcessor processor = ProgramProcessor(build);
         List<Enum> areas = [];
         foreach ((int address, ReadOnlyMemory<byte> bytes) in build.Segments)
         {
             for (int at = address; at < address + bytes.Length; at += 0x100)
             {
-                Enum area = Target.Processor.ReadArea((ushort)at);
+                Enum area = processor.ReadArea((ushort)at);
                 if (!areas.Contains(area)) { areas.Add(area); }
             }
 
-            Enum last = Target.Processor.ReadArea((ushort)(address + bytes.Length - 1));
+            Enum last = processor.ReadArea((ushort)(address + bytes.Length - 1));
             if (!areas.Contains(last)) { areas.Add(last); }
         }
 
         return areas;
     }
 
-    // Whether memory holds a program's bytes from its start.
-    private bool Loaded(int start, byte[] bytes)
+    // Whether memory holds a program's bytes from its start, as the machine's CPU reads it.
+    private bool Loaded(int start, byte[] bytes) => Loaded(Target.Processor, start, bytes);
+
+    // Whether memory holds a program's bytes from its start, as a CPU reads it.
+    private static bool Loaded(IDebugProcessor processor, int start, byte[] bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
         {
-            if (Target.Processor.Peek((ushort)(start + index)) != bytes[index]) { return false; }
+            if (processor.Peek((ushort)(start + index)) != bytes[index]) { return false; }
         }
 
         return true;

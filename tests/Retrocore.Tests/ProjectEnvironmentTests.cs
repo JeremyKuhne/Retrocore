@@ -850,7 +850,7 @@ public sealed class ProjectEnvironmentTests
             "*the CCP starts a command at its first byte, $0100, but the entry is $0101; start the program at its entry, or with JP to it.");
 
         Action model4p = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4p"));
-        model4p.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet*");
+        model4p.Should().Throw<ProjectException>().WithMessage("*the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet*");
 
         // The Model 4's program goes on Montezuma Micro's CP/M disk, written as DMK, and the Altair's on CP/M 2.2b's.
         Write("main.s", "    .byte $C3\n    .word START\nDATA:\n    .byte 1\nSTART:\n    .byte $C9\n");

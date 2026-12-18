@@ -488,10 +488,10 @@ the 6809 sample has `diskbasic` targets for the CoCo 2 and 3.
 user's own, found by hash in `RETROCORE_KAYPRO` and the cache, with the program added (`CpmDisk`, the CP/M 2.2 file
 system of a disk with no skew: 1K blocks from track 1, a 64-entry directory, an entry for each 16K). A launch boots it
 in drive A and types the program's name at `A>`. The Model 4 and the Altair followed once their disks were in the cache
-(below); the Apple II with a SoftCard and the Model 4P do not build yet. The Z80 sample has a `kaypro-cpm` target, with
-its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk, so there the boot tests
-(`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build writes the `.COM` alone,
-as CI passes `--allow-missing-media`; they passed locally with the disk.
+(below), then the Apple II with the SoftCard; the Model 4P does not build yet. The Z80 sample has a `kaypro-cpm`
+target, with its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk, so there the
+boot tests (`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build writes the
+`.COM` alone, as CI passes `--allow-missing-media`; they passed locally with the disk.
 
 `cpm` on the other three machines starts with their disks' media, ahead of the environment. `CpmDisk` writes 2K blocks
 and entries of more than one 16K extent (EXM), and [`CpmSectorOrder`](../../src/Retrocore.Media/Floppy/CpmSectorOrder.cs)
@@ -512,6 +512,15 @@ time, and on the Altair, which the launch starts at DBL, for `A>` on the termina
 `trs80-model4-cpm` target. `CpmLaunchBootsItsDiskOnTheModel4AndAltair` and `Z80SampleRunsUnderCpm` are inconclusive in
 CI, which has neither disk, and `CpmWritesItsCommandAndDisk` checks there only the note naming each disk, not the
 disk the build writes; with the disks they passed locally.
+
+On the Apple II Plus and IIe the environment builds on the SoftCard's CP/M disk, Microsoft's 2.20B, which shows 44K;
+its map, in the Z80's addresses, was read the same way (the CCP at `$9400`). A launch fits the card in slot 4 and the
+Disk II in slot 6, waits for `A>` on the text screen, reading the II Plus's flashing cursor as a space, and types the
+program's name. The program runs on the card's Z80, so the launch runs to the entry on the Z80: its steps are the
+Z80's own while it has the bus, a T-state each, as the machine's Apple cycles, two T-states each, can pass its
+instruction boundary, and the program's lines map in the Z80's memory. The stop is on the Z80's thread. The Z80 sample
+has an `apple2-cpm` target, on the enhanced IIe. `CpmLaunchBootsItsDiskOnTheSoftCard` covers the II Plus and both IIe
+models; it is inconclusive in CI, which has no SoftCard disk, and passed locally.
 
 The orders were read off the user's own disks, in the cache since the user's yes (`softcard-disks`, `model4-cpm`,
 `altair-disk`), where they make every directory entry CP/M's and one text file on each disk read clean, which the tests check.
@@ -722,7 +731,8 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
-   Model III and 4, and `cpm` on the Model 4 and the Altair (as built under [media writers](#media-writers)).
+   Model III and 4, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
+   [media writers](#media-writers)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory

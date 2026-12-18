@@ -1373,8 +1373,11 @@ Built in steps:
   serial lines through CIA 2, whose access lands at the cycle's end either way, and the 128 kernal's serial routines
   drop to 1 MHz anyway (*Mapping*'s `$E38C` and `$E573`).
   `C128DiskTests` formats a disk, saves, loads and runs a program in each mode.
-- **Left for D2**: running the `c64_flop` fast loaders and a sample of each cartridge type in C64 mode, as C2 ran
-  them, with the MAME media; the 1571 and its fast serial bus are D3's.
+- **D2d, MAME's lists in C64 mode** (built): `C128MameMediaTests` runs a sample of what C2 ran on the 64 from the plans
+  repository's `c64-media` (MAME's `c64_flop` and `c64_cart` lists, so no software list is missing): two plain loads,
+  the Second Reality demo's fast loader, which runs code in the drive's RAM and times its own serial transfers, and a
+  cartridge on each of six boards (Ultimax, 8K, Magic Desk, Fun Play, System 3 and Action Replay), which start C64 mode
+  through the 128's kernal. The 1571 and its fast serial bus are D3's.
 
 #### D3. The 1571 and the fast serial bus
 

@@ -45,14 +45,13 @@ public class DebugTargetVideoSizeTests
             // With a SoftCard, the Z80 is the Apple II's second processor and the display stays the Apple's.
             if (machine == "softcard") { launched.Processors.Should().HaveCount(2); }
 
-            IDebugTarget target = launched;
-            JsonObject? video = target.DisplayState(running: true)["video"] as JsonObject;
-            (int width, int height) = target.MainDisplay.Size;
+            JsonObject? video = launched.DisplayState(running: true)["video"] as JsonObject;
+            (int width, int height) = launched.MainDisplay.Size;
             width.Should().Be(video?["width"]?.GetValue<int>());
             height.Should().Be(video?["height"]?.GetValue<int>());
             width.Should().BePositive();
             height.Should().BePositive();
-            target.MainDisplay.Render().Length.Should().Be(width * height * 4);
+            launched.MainDisplay.Render().Length.Should().Be(width * height * 4);
         }
         finally
         {

@@ -274,18 +274,29 @@ internal sealed partial class AdamDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Adam,
         ["model"] = ModelName,
-        ["cycles"] = CycleCount,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
         ["video"] = VideoObject(),
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["sound"] = SoundMode,
-        ["joysticks"] = _input.State(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["joysticks"] = _input.State()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     // The ADAMnet devices this Adam has: the master and keyboard always, the printer, Data Pack and disk drives where
     // their ROMs are.

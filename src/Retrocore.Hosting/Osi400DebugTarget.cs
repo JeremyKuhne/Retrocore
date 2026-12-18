@@ -222,23 +222,27 @@ internal abstract class Osi400DebugTarget<TStepper>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Osi400,
+        ["model"] = Model,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         SerialTerminal terminal = _machine.Terminal;
         string[] rows = new string[SerialTerminal.Rows];
         for (int row = 0; row < rows.Length; row++) { rows[row] = terminal.Line(row); }
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Osi400,
-            ["model"] = Model,
             ["columns"] = SerialTerminal.Columns,
             ["rows"] = rows.ToJsonArray(),
             ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },
-            ["cycles"] = CycleCount,
             ["video"] = VideoState(),
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
 

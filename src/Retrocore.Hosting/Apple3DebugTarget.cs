@@ -714,26 +714,37 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Apple3,
+        ["model"] = "Apple III",
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         string[] rows = _machine.ReadTextScreen();
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Apple3,
-            ["model"] = "Apple III",
             ["columns"] = rows[0].Length,
             ["rows"] = rows.ToJsonArray(),
             ["scanline"] = _machine.Line,
-            ["cycles"] = CycleCount,
             ["video"] = VideoState(),
-            ["disk"] = DiskState(),
-            ["sound"] = _sound is null ? "off" : "speaker",
-            ["fastDisk"] = FastDisk,
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["disk"] = DiskState(),
+        ["fastDisk"] = FastDisk
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => _sound is null ? "off" : "speaker";
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)

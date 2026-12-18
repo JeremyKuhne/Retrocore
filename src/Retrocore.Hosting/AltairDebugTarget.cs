@@ -335,25 +335,34 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running)
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Altair,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState()
     {
         AltairTerminal terminal = _machine.Terminal;
         string[] rows = new string[AltairTerminal.Rows];
         for (int row = 0; row < rows.Length; row++) { rows[row] = terminal.Line(row); }
         return new JsonObject
         {
-            ["machine"] = DebugMachines.Altair,
             ["columns"] = AltairTerminal.Columns,
             ["rows"] = rows.ToJsonArray(),
             ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },
-            ["cycles"] = CycleCount,
             ["video"] = VideoObject(),
-            ["media"] = MediaState(),
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray(),
-            ["running"] = running
+            ["screens"] = Screens.ToJsonArray()
         };
     }
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
 
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()

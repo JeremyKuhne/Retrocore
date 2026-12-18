@@ -35,5 +35,8 @@ internal sealed class TargetDevices(DebugTargetBase target) : IDeviceService
     public IEnumerable<string> RestoreCards(JsonObject cards) => target.RestoreCards(cards);
 
     /// <inheritdoc/>
+    public JsonObject State() => target.DeviceState();
+
+    /// <inheritdoc/>
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => target.Requests;
 }

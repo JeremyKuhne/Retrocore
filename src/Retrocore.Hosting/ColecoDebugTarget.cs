@@ -248,18 +248,29 @@ internal sealed partial class ColecoDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.ColecoVision,
         ["model"] = ModelName,
-        ["cycles"] = CycleCount,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
         ["video"] = VideoObject(),
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["sound"] = SoundMode,
-        ["joysticks"] = _input.State(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["joysticks"] = _input.State()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>

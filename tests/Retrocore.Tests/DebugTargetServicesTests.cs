@@ -158,6 +158,39 @@ public sealed class DebugTargetServicesTests
         ((IDebugTarget)softCard).Displays.Should().BeSameAs(((IDebugTarget)target).Displays);
     }
 
+    /// <summary>
+    ///  The Apple IIe's display state is its machine, display, device and sound parts, then whether it runs.
+    /// </summary>
+    [TestMethod]
+    public void DisplayStateIsItsParts()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        JsonObject state = target.DisplayState(running: true);
+        string[] machineKeys = ["machine", "model", "cycles"];
+        string[] displayKeys = ["columns", "rows", "scanline", "columnClock", "video", "screen", "screens"];
+        string[] deviceKeys = ["disk", "mockingboard", "mouse", "fastDisk"];
+        string[] keys = [.. machineKeys, .. displayKeys, .. deviceKeys, "sound", "running"];
+        state.Select(pair => pair.Key).Should().Equal(keys);
+        ((IDebugTarget)target).MainDisplay.State().Select(pair => pair.Key).Should().Equal(displayKeys);
+        ((IDebugTarget)target).Devices.State().Select(pair => pair.Key).Should().Equal(deviceKeys);
+        state.Bool("running").Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The SoftCard's Z80 view's display state is its machine's.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardDisplayStateIsTheMachines()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        ((IDebugTarget)softCard).DisplayState(running: false).ToJsonString()
+            .Should().Be(((IDebugTarget)target).DisplayState(running: false).ToJsonString());
+    }
+
     // An Apple IIe with blank ROMs.
     private static Apple2Machine Apple2() =>
         new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));

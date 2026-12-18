@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
@@ -16,6 +17,12 @@ internal interface IZ80CardHost : IDebugTarget
     ///  Gets the Z80 card in the machine now, or null.
     /// </summary>
     Z80Card? InstalledZ80Card { get; }
+
+    /// <inheritdoc cref="DebugTargetBase.MachineState"/>
+    JsonObject MachineState();
+
+    /// <inheritdoc cref="DebugTargetBase.SoundState"/>
+    JsonNode? SoundState { get; }
 
     /// <summary>
     ///  Gets whether the next <see cref="StepTState"/> starts one of the machine's cycles, in which the 6502 runs if the

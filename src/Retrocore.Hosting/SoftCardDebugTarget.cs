@@ -430,7 +430,16 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => _host.DisplayState(running);
+    public override JsonObject MachineState() => _host.MachineState();
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => _host.MainDisplay.State();
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => _host.Devices.State();
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => _host.SoundState;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface) => _host.MainDisplay.ReadTextSurface(surface);

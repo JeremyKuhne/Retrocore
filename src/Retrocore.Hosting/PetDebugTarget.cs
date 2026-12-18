@@ -356,20 +356,31 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
-    public override JsonObject DisplayState(bool running) => new JsonObject
+    public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Pet,
         ["model"] = ModelId(_machine.Model),
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public override JsonObject ScreenState() => new()
+    {
         ["columns"] = 40,
         ["rows"] = TextRows().ToJsonArray(),
-        ["cycles"] = CycleCount,
         ["video"] = VideoState(),
-        ["media"] = MediaState(),
-        ["sound"] = SoundMode,
         ["screen"] = _screen,
-        ["screens"] = Screens.ToJsonArray(),
-        ["running"] = running
+        ["screens"] = Screens.ToJsonArray()
     };
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public override JsonObject DeviceState() => new()
+    {
+        ["media"] = MediaState()
+    };
+
+    /// <inheritdoc/>
+    public override JsonNode? SoundState => SoundMode;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)

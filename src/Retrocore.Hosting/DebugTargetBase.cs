@@ -432,13 +432,61 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     public abstract IReadOnlyList<HardwareRow> Hardware();
 
     /// <inheritdoc/>
-    public abstract JsonObject DisplayState(bool running);
+    /// <remarks>
+    ///  <para>
+    ///   Puts together <see cref="MachineState"/>, the main display's <see cref="ScreenState"/>, the devices'
+    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>running</c>.
+    ///  </para>
+    /// </remarks>
+    public virtual JsonObject DisplayState(bool running)
+    {
+        JsonObject state = MachineState();
+        MoveInto(state, ScreenState());
+        MoveInto(state, DeviceState());
+        if (SoundState is { } sound)
+        {
+            state["sound"] = sound;
+        }
+
+        state["running"] = running;
+        return state;
+
+        static void MoveInto(JsonObject state, JsonObject part)
+        {
+            foreach (string key in part.Select(pair => pair.Key).ToArray())
+            {
+                JsonNode? value = part[key];
+                part.Remove(key);
+                state[key] = value;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the machine-wide part of <see cref="DisplayState"/>: the <c>machine</c>'s id, its <c>model</c> or
+    ///  video <c>standard</c> where it has one, its <c>cycles</c>, and any other state of the whole machine, such as
+    ///  whether it is powered off.
+    /// </summary>
+    /// <returns>A new object.</returns>
+    public abstract JsonObject MachineState();
+
+    /// <inheritdoc cref="IDisplay.State"/>
+    public abstract JsonObject ScreenState();
+
+    /// <inheritdoc cref="IDeviceService.State"/>
+    public virtual JsonObject DeviceState() => [];
+
+    /// <summary>
+    ///  Gets the <c>sound</c> part of <see cref="DisplayState"/>, the sound mode the panel shows, such as
+    ///  <c>speaker</c> or <c>off</c>; null for a machine without sound.
+    /// </summary>
+    public virtual JsonNode? SoundState => null;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public virtual DebugTextSurface? ReadTextSurface(string surface) => null;
 
     /// <inheritdoc cref="IDisplay.Video"/>
-    public virtual JsonObject? VideoState() => DisplayState(running: false).Object("video")?.DeepClone().AsObject();
+    public virtual JsonObject? VideoState() => ScreenState().Object("video")?.DeepClone().AsObject();
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     public abstract IReadOnlyList<string> Screens { get; }

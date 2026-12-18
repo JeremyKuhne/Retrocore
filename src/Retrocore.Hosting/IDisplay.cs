@@ -34,6 +34,14 @@ internal interface IDisplay
     (int Width, int Height) Size { get; }
 
     /// <summary>
+    ///  Gets the display's part of the frame the panel draws, without its pixels: its text <c>columns</c> and
+    ///  <c>rows</c>, any <c>cursor</c> or beam position, its <c>video</c> object, and its <c>screen</c> (the monitor)
+    ///  and <c>screens</c>.
+    /// </summary>
+    /// <returns>A new object.</returns>
+    JsonObject State();
+
+    /// <summary>
     ///  Renders the video as the display shows it, into a buffer the target keeps.
     /// </summary>
     /// <returns>The RGBA pixels, valid until the next call.</returns>

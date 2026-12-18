@@ -29,11 +29,11 @@ internal sealed partial class DebugSession
     /// <remarks>
     ///  <para>
     ///   For a <c>memoryReference</c> and an <c>address</c>: the <c>region</c> of the machine's map it is in, such as
-    ///   <c>Text page 1</c>, with its <c>kind</c> and the <c>detail</c> of where in it, such as <c>row 3, column 12</c>;
-    ///   what the memory map does with it now, <c>mapped</c>, on a machine with banks; the <c>label</c> it is or is
-    ///   in, with the <c>offset</c> past it and its documentation's <c>summary</c>; the source <c>path</c> and
-    ///   <c>line</c> that emitted it; and the BASIC's floating point <c>values</c> starting there, each a
-    ///   <c>label</c> and <c>value</c>. Anything unknown is null.
+    ///   <c>Text page 1</c>, or of a coprocessor's own, with its <c>kind</c> and the <c>detail</c> of where in it, such
+    ///   as <c>row 3, column 12</c>; what the memory map does with it now, <c>mapped</c>, on a machine with banks; the
+    ///   <c>label</c> it is or is in, with the <c>offset</c> past it and its documentation's <c>summary</c>; the source
+    ///   <c>path</c> and <c>line</c> that emitted it; and the BASIC's floating point <c>values</c> starting there, each
+    ///   a <c>label</c> and <c>value</c>. Anything unknown is null.
     ///  </para>
     ///  <para>
     ///   The <c>bits</c> of a byte whose name's documentation describes them, each its <c>bit</c>, the <c>name</c> of

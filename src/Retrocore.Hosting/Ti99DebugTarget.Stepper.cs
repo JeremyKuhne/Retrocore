@@ -78,8 +78,9 @@ internal sealed partial class Ti99DebugTarget
             Tms9900Processor<Ti99Bus> processor = machine.Console.Processor;
             bool running = !processor.IsIdle && !processor.Hold;
             Tms9900Registers before = processor.Registers;
-            byte high = machine.Console.Bus.Peek(before.ProgramCounter);
-            byte low = machine.Console.Bus.Peek((ushort)(before.ProgramCounter + 1));
+            // The processor fetches the word at the even address below an odd PC.
+            ushort pc = (ushort)(before.ProgramCounter & 0xFFFE);
+            byte high = machine.Console.Bus.Peek(pc), low = machine.Console.Bus.Peek((ushort)(pc + 1));
             ushort opcode = (ushort)((high << 8) | low);
 
             StepStop stop = machine.Console.Step();

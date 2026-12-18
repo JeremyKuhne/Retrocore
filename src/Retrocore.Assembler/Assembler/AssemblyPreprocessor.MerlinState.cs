@@ -27,9 +27,14 @@ internal sealed partial class AssemblyPreprocessor
         internal Dictionary<string, string> Equates => Names.Equates;
 
         /// <summary>
-        ///  Gets or sets whether XC has already selected the 65C02 mode.
+        ///  Gets or sets the CPU level selected by XC: 6502, 65C02, then 65816.
         /// </summary>
-        internal bool Extended { get; set; }
+        internal int CpuLevel { get; set; }
+
+        /// <summary>
+        ///  Gets or sets the assembler's M and X bits, packed in that order.
+        /// </summary>
+        internal int Mx { get; set; } = 3;
 
         /// <summary>
         ///  Gets or sets the in-memory output filename.

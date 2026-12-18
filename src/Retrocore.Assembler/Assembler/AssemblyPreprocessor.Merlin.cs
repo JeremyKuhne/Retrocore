@@ -114,7 +114,9 @@ internal sealed partial class AssemblyPreprocessor
                 if (operation == "DO") { return $".if {Expression(operand)}"; }
                 if (operand.StartsWith("MX", StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new AssemblyError(0, "65816 IF MX is unsupported.");
+                    return state.CpuLevel != 2
+                        ? throw new AssemblyError(0, "65816 IF MX requires two XC selections.")
+                        : $".if {Expression($"{state.Mx}{operand.AsSpan(2)}")}";
                 }
 
                 string characters = new([.. operand.Where(character => !char.IsWhiteSpace(character))]);
@@ -159,16 +161,30 @@ internal sealed partial class AssemblyPreprocessor
 
         if (operation == "XC")
         {
-            if (state.Extended || operand.Length != 0)
+            int level = operand.ToUpperInvariant() switch
             {
-                throw new AssemblyError(0, "65816 mode and a second XC are unsupported.");
-            }
+                "" => Math.Min(2, state.CpuLevel + 1),
+                "XC" => 2,
+                "OFF" => 0,
+                _ => throw new AssemblyError(0, "XC expects no operand, XC for 65816, or OFF.")
+            };
 
-            state.Extended = true;
-            return $"{Label()}.cpu Wdc65C02";
+            EmitLabel();
+            state.CpuLevel = level;
+            if (level != 2) { return level == 0 ? ".cpu Mos6502" : ".cpu Wdc65C02"; }
+            Emit(line, ".cpu W65C816");
+            return SetMerlinWidths(line, state, state.Mx);
         }
 
-        if (operation == "MX") { throw new AssemblyError(0, "65816 MX modes are unsupported."); }
+        if (operation == "MX")
+        {
+            if (state.CpuLevel != 2) { throw new AssemblyError(0, "65816 MX requires two XC selections."); }
+            if (!Constant(Expression(operand), line.Location, out long mx, "MX")) { return ""; }
+            if (mx is < 0 or > 3) { throw new AssemblyError(0, "MX must be in the range 0 through 3."); }
+            EmitLabel();
+            return SetMerlinWidths(line, state, (int)mx);
+        }
+
         if (operation == "ENT")
         {
             if (label.Length != 0)
@@ -264,18 +280,30 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         operand = MerlinHexEquate(operand);
-        if (operation == "BRK" && operand.Length != 0)
+        if (operation == "BRK" && (operand.Length != 0 || state.CpuLevel == 2))
         {
             // BRK may carry a signature byte, written with or without #.
-            return $"{prefix}.byte 0, {MerlinByte(operand.TrimStart('#'), frame)}";
+            return operand.Length == 0 ? $"{prefix}.byte 0" : $"{prefix}.byte 0, {MerlinByte(operand.TrimStart('#'), frame)}";
         }
 
         // A fourth opcode character other than L forces absolute addressing; L selects 65816 long addressing.
+        string widthPrefix = "";
         if (operation.Length == 4 && char.IsLetter(operation[0]))
         {
-            operation = operation[3] == 'L'
-                ? throw new AssemblyError(0, "65816 long addressing is unsupported.")
-                : $"{operation.AsSpan(0, 3)}.W";
+            if (operation[3] == 'L')
+            {
+                if (state.CpuLevel != 2)
+                {
+                    throw new AssemblyError(0, "65816 long addressing requires two XC selections.");
+                }
+
+                operation = operation[..3];
+                widthPrefix = "l:";
+            }
+            else
+            {
+                operation = $"{operation.AsSpan(0, 3)}.W";
+            }
         }
         else if (operation.Length > 3)
         {
@@ -284,7 +312,7 @@ internal sealed partial class AssemblyPreprocessor
 
         if (operand.Length == 0 || operand.Equals("A", StringComparison.OrdinalIgnoreCase))
         {
-            return $"{prefix}{operation} {operand}";
+            return $"{prefix}{operation} {widthPrefix}{operand}";
         }
 
         if (operand[0] == '#')
@@ -294,13 +322,28 @@ internal sealed partial class AssemblyPreprocessor
             if (extraction is '<' or '>' or '/' or '^') { value = value[1..]; }
             string expression = Expression(value);
 
-            // An immediate keeps its low byte silently, as in Merlin 32.
-            return extraction switch
+            string immediate = extraction switch
             {
-                '>' => $"{prefix}{operation} #>({expression})",
-                '/' or '^' => $"{prefix}{operation} #.bankbyte({expression})",
-                _ => $"{prefix}{operation} #<({expression})"
+                '<' => $"<({expression})",
+                '>' => $">({expression})",
+                '/' or '^' => $".bankbyte({expression})",
+                _ => state.CpuLevel == 2 ? expression : $"<({expression})"
             };
+
+            if (state.CpuLevel == 2 && operation is "REP" or "SEP")
+            {
+                if (!Constant(immediate, line.Location, out long mask, operation)) { return ""; }
+                if (mask is < 0 or > byte.MaxValue)
+                {
+                    throw new AssemblyError(0, $"{operation} requires a byte operand.");
+                }
+
+                Emit(line, $"{prefix}{operation} #{immediate}");
+                int widths = (int)(mask >> 4) & 3;
+                return SetMerlinWidths(line, state, operation == "SEP" ? state.Mx | widths : state.Mx & ~widths);
+            }
+
+            return $"{prefix}{operation} {widthPrefix}#{immediate}";
         }
 
         List<string> parts = Ca65Frontend.Split(operand);
@@ -310,15 +353,22 @@ internal sealed partial class AssemblyPreprocessor
             if (close < 0) { throw new AssemblyError(0, "Unterminated Merlin indirect operand."); }
             List<string> inner = Ca65Frontend.Split(operand[1..close]);
             string index = inner.Count > 1 ? $",{inner[1]}" : "";
-            return $"{prefix}{operation} ({Expression(inner[0])}{index}){operand.AsSpan(close + 1)}";
+            return $"{prefix}{operation} {widthPrefix}({Expression(inner[0])}{index}){operand.AsSpan(close + 1)}";
         }
 
         // A leading parenthesis would read as indirect addressing, so a grouped address gets 0+ in front.
         string address = Expression(parts[0]);
         string zero = address.Length != 0 && address[0] == '(' ? "0+" : "";
         return parts.Count > 1
-            ? $"{prefix}{operation} {zero}{address},{parts[1]}"
-            : $"{prefix}{operation} {zero}{address}";
+            ? $"{prefix}{operation} {widthPrefix}{zero}{address},{parts[1]}"
+            : $"{prefix}{operation} {widthPrefix}{zero}{address}";
+    }
+
+    private string SetMerlinWidths(Line line, MerlinState state, int mx)
+    {
+        state.Mx = mx;
+        Emit(line, (mx & 2) != 0 ? ".a8" : ".a16");
+        return (mx & 1) != 0 ? ".i8" : ".i16";
     }
 
     /// <summary>

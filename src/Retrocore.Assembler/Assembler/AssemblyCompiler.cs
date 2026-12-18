@@ -198,7 +198,7 @@ internal static partial class AssemblyCompiler
 
                 if (!declaredCpu)
                 {
-                    codes = declaredCodes;
+                    if (SelectsInitialInstructionSet(node.Dialect)) { codes = declaredCodes; }
                     declaredCpu = true;
                 }
 
@@ -297,6 +297,7 @@ internal static partial class AssemblyCompiler
                 Location = node.Location,
                 CpuIndex = cpuIndex,
                 ImmediateWidths = immediateWidths,
+                TruncatesImmediate = node.Dialect == AssemblyDialect.Merlin,
                 SourceOrder = (node.WidthPolicy ?? options.WidthPolicy) == AssemblyWidthPolicy.SourceOrder
             };
 
@@ -1173,7 +1174,9 @@ internal static partial class AssemblyCompiler
         if (form.StateWidth != IsaStateWidth.Fixed)
         {
             long value = Value(matcher.Expression(statement.EncodingOperand, form.Id), symbols, statement.Address, statement.Line);
-            if (statement.Size - encoding.OpcodeLength == 1)
+            bool narrow = statement.Size - encoding.OpcodeLength == 1;
+            if (statement.TruncatesImmediate) { value &= narrow ? byte.MaxValue : ushort.MaxValue; }
+            if (narrow)
             {
                 image[offset] = Byte(value, statement.Line);
             }
@@ -2260,6 +2263,13 @@ internal static partial class AssemblyCompiler
                 Trim = !trim.IsEmpty && Value(trim, symbols, address, line) != 0
             };
     }
+
+    /// <summary>
+    ///  Decides whether a dialect's first CPU directive also selects the CPU for preceding statements.
+    /// </summary>
+    /// <param name="dialect">The syntax of the CPU directive.</param>
+    /// <returns>False for Merlin's source-order selections.</returns>
+    internal static bool SelectsInitialInstructionSet(AssemblyDialect dialect) => dialect != AssemblyDialect.Merlin;
 
     /// <summary>
     ///  Maps a .cpu operand to its instruction set, such as <c>Mos6502</c> or the subset <c>65SC02</c>.

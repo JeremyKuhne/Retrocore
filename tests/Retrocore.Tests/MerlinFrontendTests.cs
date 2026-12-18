@@ -19,6 +19,35 @@ public partial class MerlinFrontendTests
     /// <param name="body">The common reference syntax.</param>
     [TestMethod]
     [DataRow("""
+        Entry   BRK
+                XC XC
+                LDA #$34
+                MX %01
+                LDA #$1234
+                LDX #$56
+                IF MX>1
+                ERR 1
+                FIN
+                IF MX&1
+                LDAL $12
+                FIN
+                MX %10
+                LDY #$ABCD
+                LDA #$78
+                JSL $123456
+        """)]
+    [DataRow("""
+        Entry   NOP
+                XC
+                STZ $20
+                XC
+                MX %00
+                LDA #$1234
+                LDX #-1
+                SEP #$30
+                LDA #$1234
+        """)]
+    [DataRow("""
         Entry   LDA #1+2*3
                 DFB 1, 2
                 ASC "AB"00
@@ -283,8 +312,9 @@ public partial class MerlinFrontendTests
     /// <param name="text">Invalid Merlin source.</param>
     /// <param name="message">The required error text.</param>
     [TestMethod]
-    [DataRow("        XC\n        XC", "65816")]
+    [DataRow("        XC 68000", "65816")]
     [DataRow("        MX %11", "65816")]
+    [DataRow("        XC XC\n        MX %100", "0 through 3")]
     [DataRow("        XCE $12", "no operand")]
     [DataRow("        LDAL $1234", "long addressing")]
     [DataRow("        IF MX=1\n        FIN", "65816")]

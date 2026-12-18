@@ -90,6 +90,11 @@ internal partial struct LayoutStatement
         /// <summary>
         ///  A sixteen-bit index immediate was asserted.
         /// </summary>
-        IndexWord = 8192
+        IndexWord = 8192,
+
+        /// <summary>
+        ///  The dialect keeps only the low bits of an immediate at its asserted width.
+        /// </summary>
+        TruncatesImmediate = 16384
     }
 }

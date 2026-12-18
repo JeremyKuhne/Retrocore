@@ -28,7 +28,8 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
 - **PC11-3. The conversion.** 1.2's scripts, unchanged but for the folders: each declaration that 1.2's source has takes
   1.2's new name, found by its kind and its name in the named source with the routines and records it is in, and its
   comment becomes its doc as in 1.2's. 1.2's fixes by hand apply where 1.1 has the same text. The code's shape is the
-  same before and after, and the round trip gives the same result. The files split as 1.2's do.
+  same before and after, and the round trip gives the same result. The files are 1.2's, split by size, so PASCALCO2's
+  parts break at other routines.
 - **PC11-4. 1.1's own names.** `ValueEntry`'s variants are in 1.1's order: `ValueFields` is 1.1's real and long integer
   variant, not 1.2's string variant, and `ValueStringView` is the string's; `ValueSetView` and `ValueMembersView` are
   1.2's. New are the lexical stack's view of its procedure as `BODYPART` takes it (`LexicalFields`, `LexicalRoutineView`

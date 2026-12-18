@@ -79,8 +79,11 @@ internal sealed partial class DebugSession
             case Trs80DebugTarget model1:
                 BootLevel2(build, model1.BootDeck, model3: false, bytes, label, model1.RunTapeBootCycles);
                 return;
-            case Trs80Model3DebugTarget model3 when target.Environment == "trsdos":
-                BootTrsdos(build, model3, bytes, label);
+            case Trs80Model3DebugTarget model3 when target.Environment is "trsdos" or "cpm":
+                BootTrsdos(build, model3, bytes, label, cpm: target.Environment == "cpm");
+                return;
+            case AltairDebugTarget altair when target.Environment == "cpm":
+                BootAltairCpm(build, altair, bytes, label);
                 return;
             case Trs80Model3DebugTarget { BootDeck: { } deck } model3:
                 BootLevel2(build, deck, model3: true, bytes, label, model3.RunTapeBootCycles);
@@ -335,14 +338,16 @@ internal sealed partial class DebugSession
     }
 
     // Boots a Model III or 4 from a trsdos target's DOS disk in drive 0, as a user would: the DOS's date and time
-    // answered, and at its prompt the program's name, which the DOS loads from the disk and starts at its entry. The
+    // answered, and at its prompt the program's name, which the DOS loads from the disk and starts at its entry; or a
+    // Model 4 from a cpm target's CP/M disk, which asks nothing and whose prompt is A>. The
     // DOS's boot and the program's load both read drive 0, so the whole boot is the disk's load, paced and reported as
     // the others are.
-    private void BootTrsdos(TargetBuild build, Trs80Model3DebugTarget model3, byte[] bytes, string label)
+    private void BootTrsdos(TargetBuild build, Trs80Model3DebugTarget model3, byte[] bytes, string label, bool cpm)
     {
         ProjectTarget target = build.Target;
+        string dos = cpm ? "CP/M" : "the DOS";
         Machines.Chips.FloppyDrive drive = model3.BootDrive ?? throw new ProjectException(
-            $"{target.Project.File}: target {target.Name}: a trsdos target boots its disk in drive 0, but the machine has no disk controller.");
+            $"{target.Project.File}: target {target.Name}: a {target.Environment} target boots its disk in drive 0, but the machine has no disk controller.");
 
         FloppyDisk disk = DmkFormat.Read(bytes);
         MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
@@ -358,12 +363,13 @@ internal sealed partial class DebugSession
         double took;
         try
         {
-            took = model3.TypeAtDosPrompt(TrsdosEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
+            string name = cpm ? CpmEnvironment.ProgramName(target) : TrsdosEnvironment.ProgramName(target);
+            took = model3.TypeAtDosPrompt(name, target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport), cpm);
         }
         catch (TimeoutException)
         {
             throw new ProjectException(
-                $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, the DOS did not show its prompt within {target.Built?.BootSeconds} seconds; the disk did not boot, or the machine stopped at an error.");
+                $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, {dos} did not show its prompt within {target.Built?.BootSeconds} seconds; the disk did not boot, or the machine stopped at an error.");
         }
 
         // TypeAtDosPrompt runs in steps, so it may return a little past the boot's limit; the entry then has a cycle. The
@@ -371,6 +377,44 @@ internal sealed partial class DebugSession
         long left = (long)(((target.Built?.BootSeconds ?? 0) - took) * Target.ClockHertz);
         ImageBootPace onward = mode == MediaSpeed.Normal ? new ImageBootPace(Stopwatch.GetTimestamp(), _speed, Target.ClockHertz) : default;
         RunToEntry(build, Math.Max(1, left), onward);
+        RecordImageLoad(tape: false, mode, drive.Id, skipped: false, (ulong)booted, began);
+    }
+
+    // Boots an Altair from a cpm target's CP/M 2.2b disk in drive 0, through DBL, which the launch fits and starts at, and
+    // at CP/M's A> types the program's name, which the CCP loads and starts at its entry. CP/M's boot and the program's
+    // load both read drive 0, so the whole boot is the disk's load, paced and reported as the others are.
+    private void BootAltairCpm(TargetBuild build, AltairDebugTarget altair, byte[] bytes, string label)
+    {
+        ProjectTarget target = build.Target;
+        if (altair.Drives.Count == 0)
+        {
+            throw new ProjectException(
+                $"{target.Project.File}: target {target.Name}: a cpm target boots its disk in drive 0, but the machine has no 88-DCDD.");
+        }
+
+        Machines.Altair.AltairDiskDrive drive = altair.Drives[0];
+        MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
+        drive.Insert(Media.Altair.AltairDisk.Load(bytes), label, Media.Altair.AltairDiskCodec.Name);
+        ForgetBoundaries();
+        long booted = (long)altair.CycleCount;
+        MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
+        long began = Stopwatch.GetTimestamp();
+        ImageBootPace pace = mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz) : default;
+        try
+        {
+            altair.TypeAtPrompt(CpmEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
+        }
+        catch (TimeoutException)
+        {
+            throw new ProjectException(
+                $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, CP/M did not show its prompt within {target.Built?.BootSeconds} seconds; the disk did not boot, or the machine stopped at an error.");
+        }
+
+        // TypeAtPrompt runs in steps, so it may return a little past the boot's limit; the entry then has a cycle. The
+        // pace carries on across both, counting from the boot's start.
+        long ran = (long)altair.CycleCount - booted;
+        long left = ((long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz) - ran;
+        RunToEntry(build, Math.Max(1, left), pace with { Start = -ran });
         RecordImageLoad(tape: false, mode, drive.Id, skipped: false, (ulong)booted, began);
     }
 

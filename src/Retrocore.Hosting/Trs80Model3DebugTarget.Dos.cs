@@ -32,6 +32,10 @@ internal sealed partial class Trs80Model3DebugTarget
     ///   machine's time after its prompt shows, as TRSDOS 6 clears keys typed ahead of its line input. The machine's
     ///   time is its devices', which a T-state at the Model 4's fast clock, as TRSDOS 6 runs it, takes half of.
     ///  </para>
+    ///  <para>
+    ///   CP/M on the Model 4 asks nothing: its prompt is <c>A&gt;</c> alone on the last row in use, once it has listed
+    ///   the disk.
+    ///  </para>
     /// </remarks>
     /// <param name="command">The command, such as a program's name.</param>
     /// <param name="seconds">The most of the machine's seconds to wait for the prompt.</param>
@@ -39,9 +43,10 @@ internal sealed partial class Trs80Model3DebugTarget
     ///  Called after each step with the machine's time so far, as T-states of its normal clock,
     ///  <see cref="Trs80Model3Timing.ClockHertz"/>, to pace the boot; or null.
     /// </param>
+    /// <param name="cpm">Whether the DOS is CP/M, whose prompt is <c>A&gt;</c>.</param>
     /// <returns>The machine's seconds the boot took.</returns>
     /// <exception cref="TimeoutException">The prompt did not show in time.</exception>
-    internal double TypeAtDosPrompt(string command, double seconds, Action<long>? pace = null)
+    internal double TypeAtDosPrompt(string command, double seconds, Action<long>? pace = null, bool cpm = false)
     {
         const int Step = Trs80Model3Timing.ClockHertz / 50;
         double elapsed = 0;
@@ -70,8 +75,13 @@ internal sealed partial class Trs80Model3DebugTarget
         while (true)
         {
             string screen = DosScreen();
-            if (Settled(ref ready, screen.Contains("Ready", StringComparison.Ordinal))) { break; }
-            if (!dated && Settled(ref date, screen.Contains("Date", StringComparison.Ordinal)))
+            bool prompt = cpm ? CpmPrompt(screen) : screen.Contains("Ready", StringComparison.Ordinal);
+            if (Settled(ref ready, prompt)) { break; }
+            if (cpm)
+            {
+                // CP/M asks nothing.
+            }
+            else if (!dated && Settled(ref date, screen.Contains("Date", StringComparison.Ordinal)))
             {
                 Type(DosDate + "\r");
                 dated = true;
@@ -85,7 +95,7 @@ internal sealed partial class Trs80Model3DebugTarget
             if (elapsed >= seconds)
             {
                 throw new TimeoutException(
-                    $"the DOS did not show its prompt within {seconds} seconds to type {command}; is a DOS disk in drive 0?");
+                    $"{(cpm ? "CP/M" : "the DOS")} did not show its prompt within {seconds} seconds to type {command}; is a system disk in drive 0?");
             }
 
             // A step's T-states at the fast clock take half the devices' time.
@@ -109,6 +119,20 @@ internal sealed partial class Trs80Model3DebugTarget
         Trs80Model3Video video = _machine.Bus.Video;
         int cells = (video.Eighty ? 80 : 64) * video.Rows;
         return new([.. Enumerable.Range(0, cells).Select(cell => (char)(video.Read(cell) & 0x7F))]);
+    }
+
+    // Whether the screen's last row with text on it is CP/M's prompt, A> and nothing after it, as a command typed at
+    // an earlier prompt is not.
+    private bool CpmPrompt(string screen)
+    {
+        int columns = _machine.Bus.Video.Eighty ? 80 : 64;
+        for (int row = (screen.Length / columns) - 1; row >= 0; row--)
+        {
+            string line = screen.Substring(row * columns, columns).TrimEnd();
+            if (line.Length != 0) { return line == "A>"; }
+        }
+
+        return false;
     }
 
     // Types keys as the keyboard would take them, an uppercase letter with shift.

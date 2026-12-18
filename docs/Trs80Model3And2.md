@@ -311,7 +311,10 @@ profile) and is inconclusive without them. They are from the Internet Archive.
 | Model 4 | TRSDOS 6.2.0 | `TRSDOS62.imd` (`T80M4DOS.IMD`) | `cpm22_202207` | `bed5f992…` |
 | Model 4 and 4P | LS-DOS 6.3.0 level J | `LSDOS63J.dsk` (JV3, `ldos63j.dsk`) | `cpm22_202207` | `c419e101…` |
 
-The item names are the download pages' last path segment, `https://archive.org/details/<item>`.
+The item names are the download pages' last path segment, `https://archive.org/details/<item>`. The same item
+`cpm22_202207` has the Model 4's CP/M 2.2 (Montezuma Micro, BIOS 2.32), `cpm22.dsk` (JV3, SHA-256 `db4dc076…`), which
+is kept in `model4-cpm`: `CpmSystemDiskTests` boots it and runs a program added to it, and the SDK's `cpm` environment
+builds on it.
 
 The Model II's DOSes are not among those items. They are in MAME's `trs80m2` software list, in the Internet Archive item
 `MAME_0.202_Software_List_ROMs_merged`, as `trs80m2.zip` (SHA-256 `813f8840…`). That holds a zip for each entry, named

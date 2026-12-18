@@ -3,8 +3,8 @@
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
 ([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias. For the 64,
-C1 to C4 are done, C1e with 23 of VICE's VIC-II screenshot programs kept as documented known failures; the 128's D
-phases have not started.
+C1 to C4 are done, C1e with 23 of VICE's VIC-II screenshot programs kept as documented known failures. The 128's
+phase D1 started 2026-12-18: D1a, the MMU and C128 mode's banking, is built.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,
 Commodore BASIC 2 (7.0 on the 128), a kernal with the same jump table, the Datasette, and the serial bus with the
@@ -87,7 +87,7 @@ chips' data sheets. Each machine's first phase confirms its rows.
 | --- | --- |
 | Processors | 8502 (a 6510 that can run at 2 MHz) and a Z80 at 4 MHz, which runs with wait states at about 2 MHz. One runs at a time; the MMU switches them. |
 | RAM | 128 KB in two 64 KB banks, with shared "common" RAM at either end and relocatable zero and stack pages. 122,365 BASIC bytes free. |
-| MMU 8722 | The configuration register and its four presets, the mode (C128, C64, Z80), the common RAM, the page pointers, and the 40/80 key and the GAME and EXROM lines. With the 8721 PLA, which MAME has only as a bad dump, so it is built from the equations. |
+| MMU 8722 | The configuration register and its four presets, the mode (C128, C64, Z80), the common RAM, the page pointers, and the 40/80 key and the GAME and EXROM lines. With the 8721 PLA, which MAME has only as a bad dump, so it is built from the reference guide's memory maps and chip-select descriptions (zimmers.net's equations file is unlicensed code, and not read). |
 | VIC-IIe | 8564 (NTSC) or 8566 (PAL): the VIC-II with two more keyboard lines and the 2 MHz bit. At 2 MHz the 40-column screen goes blank. |
 | VDC 8563 | 80 × 25 RGBI from its own 16 KB of RAM (64 KB on the 128DCR), reached through two registers. Its own character set, attributes, block copy and fill, smooth scrolling and bitmaps. |
 | SID, CIAs | As on the 64. CIA 1's serial port drives the fast serial bus. |
@@ -168,7 +168,8 @@ hashes.
     schematics of the 326106, 250425, 250466 and 250469 boards.
   - **`docs\c128`**: the Programmer's Reference Guide (the source for the 8502, VDC and MMU), the System Guide,
     *Mapping the 128*, the CP/M User's Guide, the 314001-08 service manual (scan only), the 1987 Developer's Package,
-    the 8721 PLA's equations, and the 128's and 128DCR's schematics.
+    the 8721 PLA's equations (a Verilog file with no license, not copied to the plans repository and not read), and
+    the 128's and 128DCR's schematics.
   - **`docs\cbm-drives`**: the 1540, 1541 and 1571 user's guides and service manuals, the 1541 technical manual, the
     1541 and 1571 schematics, *Inside Commodore DOS*, the serial bus description, the 1530 manual, and the D64, G64,
     TAP and VICE file-format descriptions.
@@ -1245,6 +1246,28 @@ keypad joystick and key bar were not tried in a real editor window.
 ### The Commodore 128
 
 #### D1. C128 mode
+
+The 128's references were copied into the plans repository on 2026-12-18 (`RetroCore/assets/docs/c128`, with the
+ROMs in `c128-roms` and the software lists in `c128-media`): the Programmer's Reference Guide (chapter 13 for the
+MMU, chapter 10 for the VDC, chapter 16 for the hardware), *Mapping the Commodore 128*, the System Guide, the 1987
+Developer's Package, the 314001-08 service manual and the 310378 schematics. zimmers.net's `8721-pla.v` is not among
+them: it is code with no license, so it is not read. D1 is built in steps, each from those documents first:
+
+- **D1a, the MMU** (built): `C128Mmu` and `C128Pla`, the registers at `$D500` and `$FF00`, the configuration
+  register's banking, the preconfiguration and load configuration registers, the mode register's lines, common RAM
+  and the page pointers, from the guide's chapters 13 and 16 and *Mapping*'s MMU entries; `C128MmuTests` checks
+  them against the books' examples and the 16 standard banks. Open: whether common RAM at the top overrides a page
+  pointer's bank byte as the bottom's does; the guide's "Common memory overrides the page pointers" doesn't settle it.
+- **D1b, the bus and the two processors**: `C128Bus` with both RAM banks, the ROMs, the 8502's port (the colour RAM
+  banks on LORAM and HIRAM, CHAREN for the VIC-IIe's character ROM, the cassette and CAPS LOCK), and the Z80, which
+  starts the machine (MCR bit 0 low at reset), runs the BIOS ROM's start-up at `$0000` (the kernal ROM's `$D000`),
+  and hands the bus to the 8502, which then takes its reset vector. Done when the kernal's RESET runs from the Z80's
+  hand-over, as MAME's `c128` does.
+- **D1c, the 40-column screen**: the VIC-IIe, the SID, the CIAs and the keyboard, to `READY.` on the 40-column
+  screen.
+- **D1d, the VDC**, the 80-column screen and the 40/80 key.
+
+What D1 needs as a whole:
 
 - `C128Machine`, `C128Bus`: the 8502 at 1 and 2 MHz, the MMU and 8721 PLA, both RAM banks and common RAM, the page
   pointers, and the internal and external function ROM sockets.

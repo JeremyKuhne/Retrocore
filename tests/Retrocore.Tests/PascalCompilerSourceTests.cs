@@ -14,7 +14,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  Verifies the SDK's Pascal sources for Apple Pascal 1.3's, 1.2's, 1.1's and 1.0's Compilers,
 ///  <c>Pascal/Compiler/apple2-1.3</c>, <c>apple2-1.2</c>, <c>apple2-1.1</c> and <c>apple2-1.0</c>, and Apple III
-///  Pascal 1.1's, <c>apple3-1.1</c>, with the system's globals each includes from its <c>Pascal/System</c> folder.
+///  Pascal 1.1's and 1.0's, <c>apple3-1.1</c> and <c>apple3-1.0</c>, with the system's globals each includes from its
+///  <c>Pascal/System</c> folder.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -29,7 +30,7 @@ namespace Retrocore.Tests;
 ///   on 1.2's 128K system to the same segments as 1.1's <c>SYSTEM.COMPILER</c>. 1.0's does the same with 1.0's APPLE2
 ///   (<c>UCSD Pascal 1.0_2.DSK</c>). Apple III Pascal 1.1's, with its disks in <c>RETROCORE_APPLE3_DISKS</c>, compiles
 ///   with its own Compiler on an emulated Apple III, from a ProFile, to the same segments as its
-///   <c>SYSTEM.COMPILER</c>.
+///   <c>SYSTEM.COMPILER</c>; Apple III Pascal 1.0's does the same with 1.0's disks.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -66,6 +67,13 @@ public sealed class PascalCompilerSourceTests
 
     // The SHA-256 of SYSTEM.COMPILER on Apple III Pascal 1.1's /PASCAL2.
     private const string CompilerIII11Hash = "933DCB185F8CC4FFD523650FCCD9E692129C2801DFAD393B77B7F0A55E014EC0";
+
+    // Apple III Pascal 1.0's code's shape, which its private named source has too
+    // (docs/conversions/PascalCompilerIII10.md).
+    private const string ShapeIII10 = "34C4D7B79B1F8EA8E6F5A89F841700360B2FECE122244EF21F99740BFC7AB4CA";
+
+    // The SHA-256 of SYSTEM.COMPILER on Apple III Pascal 1.0's /PASCAL2.
+    private const string CompilerIII10Hash = "BCC1A7478EE9D21532E4F3911B2928BB6E6E8B89150470E0AB2C6122FC5CEBCF";
 
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
@@ -122,6 +130,17 @@ public sealed class PascalCompilerSourceTests
         PascalProgram program = Analyze("1.1", "apple3");
         program.Includes.Select(include => include.Path).Should().NotContainNulls();
         PascalCodeShape.Digest(program).Should().Be(ShapeIII11);
+    }
+
+    /// <summary>
+    ///  Apple III Pascal 1.0's source's code has the shape of its SYSTEM.COMPILER's decompiled source.
+    /// </summary>
+    [TestMethod]
+    public void CompilerIII10KeepsItsCode()
+    {
+        PascalProgram program = Analyze("1.0", "apple3");
+        program.Includes.Select(include => include.Path).Should().NotContainNulls();
+        PascalCodeShape.Digest(program).Should().Be(ShapeIII10);
     }
 
     /// <summary>
@@ -263,6 +282,42 @@ public sealed class PascalCompilerSourceTests
         }
     }
 
+    /// <summary>
+    ///  With Apple III Pascal 1.0's disks, its source compiles with its own Compiler, on an emulated Apple III with the
+    ///  files on a ProFile, to the same segments as its SYSTEM.COMPILER. It uses no unit.
+    /// </summary>
+    [TestMethod]
+    public void CompilerIII10RebuildsSystemCompiler()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            (string system, string tools) = Apple3PascalCompilerRoundTripTests.Disks("1.0", folder);
+            byte[] original = SosVolume.Read(DiskImageFile.Sectors(tools), proDosOrder: false).ReadFile("SYSTEM.COMPILER");
+            Convert.ToHexString(SHA256.HashData(original)).Should().Be(CompilerIII10Hash);
+
+            (string compiler, string globals) = Folders("1.0", "apple3");
+            Dictionary<string, string> included = [with(StringComparer.OrdinalIgnoreCase)];
+            foreach (string file in Directory.EnumerateFiles(compiler, "*.TEXT").Concat(Directory.EnumerateFiles(globals, "*.TEXT")))
+            {
+                string name = Path.GetFileName(file);
+                if (name is not "COMPILER.TEXT") { included.TryAdd(name, File.ReadAllText(file)); }
+            }
+
+            (byte[]? compiled, string screen) = EmulatedApple3PascalTools.CompileFiles(
+                File.ReadAllText(Path.Join(compiler, "COMPILER.TEXT")), included, system, tools, s_inputs);
+
+            if (compiled is null) { Assert.Fail($"The Compiler stopped:\n{screen}"); }
+
+            PascalCodeComparison.Compare(PascalCodeFile.Read(original), PascalCodeFile.Read(compiled)).Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // Compiles a version's source with the version's own Compiler, from its APPLE2, on 1.2's 128K system, and checks
     // the result's segments are the Compiler's.
     private static void RebuildsWithOwnCompiler(string version, string disk, string hash)
@@ -330,7 +385,7 @@ public sealed class PascalCompilerSourceTests
             PascalIncludeFolders.For(main));
     }
 
-    // A version's source's folders in the repository, apple2-1.3 or apple3-1.1.
+    // A version's source's folders in the repository, apple2-1.3 or apple3-1.0.
     private static (string Compiler, string System) Folders(string version, string machine = "apple2")
     {
         string? root = AppContext.BaseDirectory;

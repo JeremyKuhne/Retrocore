@@ -1328,6 +1328,22 @@ What D1 needs as a whole:
 - `GO 64`, and the Commodore key held at reset, through the MMU into the 64's map and the 251913-01 ROMs.
 - **Done when** C64 mode runs what C2 ran.
 
+Built in steps:
+
+- **D2a, the map and the ways in** (built): while the MCR's bit 6 is set, `C128Bus` decodes the 8502's map with the
+  64's PLA rules (`C64Pla`) from the port's LORAM, HIRAM and CHAREN and the expansion port's GAME and EXROM, with
+  251913-01 as BASIC (`$A000`) and the kernal (`$E000`) and the character ROM's 64 set (the guide's chapter 16, "C64
+  mode"). The MMU leaves `$D500` and `$FF00` (chapter 13, figure 13-7); the VDC and the VIC-IIe's `$D02F` and `$D030`
+  stay (*Mapping*'s appendix E). The VIC-IIe sees the character ROM only in its banks at `$0000` and `$8000`, and the
+  colour RAM has one bank (chapter 8). RAM is bank 0's with no common RAM (chapter 13, the RCR) and no page
+  relocation; that the CR's bank bit is ignored too is inferred, for the oracle to check. A 64 cartridge
+  (`C128Bus.InsertCartridge`, the 64's `C64Cartridge`) drives GAME and EXROM into the MCR, maps at ROML and ROMH in
+  C64 mode, and answers at I/O 1 and 2 in both modes. `C128C64ModeTests`: `GO 64`, the Commodore key at reset (both
+  ROM years) and an 8K cartridge each reach the 64's BASIC or the cartridge; 251913-01 is byte for byte the 64's
+  901226-01 and 901227-03, so the tests that start in C64 mode run on the SDK's build without the dumps.
+- **Left for D2**: the Datasette on the port and CIA 1, the freeze button, and the 1541 and fast loaders, which wait
+  on D3's serial drives, before C64 mode can run all of what C2 ran.
+
 #### D3. The 1571 and the fast serial bus
 
 - `Cbm1571`: the 6502, two VIAs, the CIA's fast serial port, the WD1770 (a variant of the shared Western Digital

@@ -1419,14 +1419,27 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   `$80`, track 53's map), saves it as a D71 and loads it in another 128.
 - **D3d, MFM and the traces**, in two parts:
   - **D3d-1, the traces** (built): `C128DiskOracleTests.PowerOnMatchesMame` traces the 1571's 6502 against MAME's
-    `c1571` on its `c128` from power-on for three seconds, through the DOS's tests, the 128's start-up and its fast
-    byte into the 1571 mode, compared as `Vic20DiskOracleTests` compares the 1541's; it matches. `Cbm1571` calls
-    `ProcessorCycled` after each of its processor's cycles, two a microsecond in the 1571 mode, for the trace. A
-    directory read is not compared: on MAME the DOS's first jobs after the motor starts end with `$03` (no sync) and
-    are retried, where ours succeed at once after the same instructions, MAME's mechanism not yet giving flux; no
-    document here gives the 1571 motor's start time.
-  - **D3d-2, MFM**: the WD1770 on the mechanism and MFM disks for CP/M's foreign formats. The 128's own CP/M disks
-    (MAME's `c128_flop` `cpm` set) are GCR D64 and D71 images, which D3c reads.
+    `c1571` on its `c128` from power-on for three seconds, through the DOS's tests, the 128's start-up and its fast byte
+    into the 1571 mode, compared as `Vic20DiskOracleTests` compares the 1541's; it matches with the head started at
+    half-track 2, where MAME's DOS finds it off track 0. `Cbm1571` calls `ProcessorCycled` after each of its processor's
+    cycles, two a microsecond in the 1571 mode, for the trace. A directory read is not compared: on MAME the DOS's first
+    jobs after the motor starts end with `$03` (no sync) and are retried, where ours succeed at once after the same
+    instructions, MAME's mechanism not yet giving flux; no document here gives the 1571 motor's start time.
+  - **D3d-2, MFM** (built): `Cbm1571.InsertFloppy` puts a `FloppyDisk` (the shared MFM sector model, read from a Kaypro
+    `.img`, IMD, DMK and the like) in an empty drive; a GCR disk put in takes it out. The WD1770's stepper lines are not
+    wired (*1571 Internals* 5.2.3), so it reads the head where VIA 2's stepper put it (half-track position / 2), on the
+    side PA2 picks, while VIA 2's motor runs; the index sensor's pulse (a hole of 4 ms of the 200 ms turn, assumed)
+    reaches it from the mechanism with either kind of disk in, and its DDEN is grounded, so it is always MFM. The
+    controller gains `wd1770`: busy is set at once and the command starts after the data sheet's 24 µs (MFM) sync delay,
+    which DOS 3.0's wait for busy at `$8859` needs; a command it refuses (a write to a protected disk) also shows busy
+    for that delay. Its settling delay is the WD1770's 30 ms. `Cbm1571Tests`, through BASIC and the USER 0 commands
+    (*1571 Internals* 3.1.4, 4.2.3): a Kaypro II disk's next header and a sector read into the drive's buffer, a Kaypro
+    4 disk's second side, a sector written, a write to a protected disk refused, an MFM read of a GCR disk ended by the
+    index, and three IBM System 34 tracks formatted on a blank disk. Left open: the WD1770's status bit 7 (motor on),
+    its spin-up sequence, bit 5 as spin-up done (it shows the WD179x's head loaded) and its track 0 input, which DOS 3.0
+    has not needed; choosing MFM image files for the 1571 waits for the 128's debugger (D6), which must also keep an MFM
+    disk that a GCR disk put in takes out (the drive hands it to no one). The 128's own CP/M disks (MAME's `c128_flop`
+    `cpm` set) are GCR D64 and D71 images, which D3c reads.
 
 #### D4. CP/M mode
 

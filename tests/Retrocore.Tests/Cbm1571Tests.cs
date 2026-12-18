@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.RegularExpressions;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -20,7 +22,7 @@ namespace Retrocore.Tests;
 ///  </para>
 /// </remarks>
 [TestClass]
-public class Cbm1571Tests
+public partial class Cbm1571Tests
 {
     /// <summary>
     ///  The map is the gate array's decode (the service manual) with the 32K ROM from <c>$8000</c> (<em>1571
@@ -147,6 +149,203 @@ public class Cbm1571Tests
         ulong fast = Load(machine => machine.AddDisk(Roms()), image, data);
         ulong slow = Load(machine => machine.AddDisk(C64DiskTests.DriveRoms()), image, data);
         Assert.IsLessThan(slow / 2, fast, $"Fast {fast} cycles, slow {slow}.");
+    }
+
+    /// <summary>
+    ///  The WD1770 reads a Kaypro II disk, ten 512-byte MFM sectors a track numbered 0-9: the USER 0 command that
+    ///  reads the next sector header leaves the IBM flag and the job's result in <c>$5E</c> and the ID field from
+    ///  <c>$24</c>, and the one that reads a sector into the drive's buffer without sending it leaves its bytes at
+    ///  <c>$0300</c> (<em>1571 Internals</em>, 3.1.4), which M-R reads back.
+    /// </summary>
+    [TestMethod]
+    public void ReadsAKayproSector()
+    {
+        byte[] image = KayproImage();
+        (C128Machine machine, _) = WithFloppy(KayproFormat.Read(image));
+        string screen = RunBasic(
+            machine,
+            "10 OPEN15,8,15:PRINT#15,\"U0\"CHR$(4)",
+            "20 A=94:GOSUB90:FORA=36TO39:GOSUB90:NEXT:PRINT",
+            "30 PRINT#15,\"U0\"CHR$(128)CHR$(3)CHR$(5)",
+            "40 FORA=768TO771:GOSUB90:NEXT:PRINT:CLOSE15:END");
+
+        // $5E: $A1, the IBM format ($80) and result 1, OK, with bit 5, which 1571 Internals leaves out; the ID field:
+        // track 0, side 0, a sector of 0-9 (whichever passes first), 512 bytes (2).
+        StringAssert.Matches(screen, FirstSideHeader());
+        int at = ((3 * KayproFormat.SectorsPerTrack) + 5) * KayproFormat.SectorSize;
+        StringAssert.Contains(screen, $" {image[at]}  {image[at + 1]}  {image[at + 2]}  {image[at + 3]}");
+    }
+
+    /// <summary>
+    ///  Bit 4 of a USER 0 command picks the second side, through VIA 1's PA2: a Kaypro 4 disk's, whose sectors there
+    ///  are numbered 10-19.
+    /// </summary>
+    [TestMethod]
+    public void ReadsTheSecondSide()
+    {
+        byte[] image = KayproImage(sides: 2);
+        (C128Machine machine, _) = WithFloppy(KayproFormat.Read(image));
+        string screen = RunBasic(
+            machine,
+            "10 OPEN15,8,15:PRINT#15,\"U0\"CHR$(20)",
+            "20 FORA=36TO39:GOSUB90:NEXT:PRINT",
+            "30 PRINT#15,\"U0\"CHR$(144)CHR$(5)CHR$(13)",
+            "40 FORA=768TO771:GOSUB90:NEXT:PRINT:CLOSE15:END");
+
+        // The next ID field on side 2 at track 0: track 0, side 1, a sector of 10-19, 512 bytes.
+        StringAssert.Matches(screen, SecondSideHeader());
+        int at = ((((5 * 2) + 1) * KayproFormat.SectorsPerTrack) + 3) * KayproFormat.SectorSize;
+        StringAssert.Contains(screen, $" {image[at]}  {image[at + 1]}  {image[at + 2]}  {image[at + 3]}");
+    }
+
+    /// <summary>
+    ///  The WD1770 writes a sector: bytes put in the buffer at <c>$0300</c> with M-W go to the disk with the USER 0
+    ///  write command, sent without the computer's bytes (bit 7).
+    /// </summary>
+    [TestMethod]
+    public void WritesAKayproSector()
+    {
+        byte[] image = KayproImage();
+        (C128Machine machine, Cbm1571 drive) = WithFloppy(KayproFormat.Read(image));
+        RunBasic(
+            machine,
+            "10 OPEN15,8,15:PRINT#15,\"U0\"CHR$(4)",
+            "20 PRINT#15,\"U0\"CHR$(128)CHR$(7)CHR$(2)",
+            "30 PRINT#15,\"M-W\"CHR$(0)CHR$(3)CHR$(3)CHR$(1)CHR$(2)CHR$(3)",
+            "40 PRINT#15,\"U0\"CHR$(130)CHR$(7)CHR$(9):CLOSE15:END");
+
+        FloppyDisk disk = drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
+        byte[] written = KayproFormat.Encode(disk).Bytes;
+        int from = ((7 * KayproFormat.SectorsPerTrack) + 2) * KayproFormat.SectorSize;
+        int to = ((7 * KayproFormat.SectorsPerTrack) + 9) * KayproFormat.SectorSize;
+        byte[] expected = image[from..(from + KayproFormat.SectorSize)];
+        expected[0] = 1;
+        expected[1] = 2;
+        expected[2] = 3;
+        CollectionAssert.AreEqual(expected, written[to..(to + KayproFormat.SectorSize)]);
+        Assert.IsTrue(disk.IsDirty);
+    }
+
+    /// <summary>
+    ///  A write to a write-protected MFM disk is refused: the WD1770 shows busy, then write protect, the DOS leaves
+    ///  result 8 (the job code of error 26, WRITE PROTECT ON) in <c>$5E</c>, and the disk is unchanged.
+    /// </summary>
+    [TestMethod]
+    public void RefusesToWriteAProtectedDisk()
+    {
+        byte[] image = KayproImage();
+        FloppyDisk disk = KayproFormat.Read(image);
+        disk.IsWriteProtected = true;
+        (C128Machine machine, _) = WithFloppy(disk);
+        string screen = RunBasic(
+            machine,
+            "10 OPEN15,8,15:PRINT#15,\"U0\"CHR$(4)",
+            "20 PRINT#15,\"U0\"CHR$(130)CHR$(7)CHR$(9)",
+            "30 A=94:GOSUB90:PRINT:CLOSE15:END");
+
+        // $A8: the IBM format and result 8.
+        Assert.AreEqual("168", FirstLine(screen));
+        CollectionAssert.AreEqual(image, KayproFormat.Encode(disk).Bytes);
+    }
+
+    /// <summary>
+    ///  With a GCR disk in, a USER 0 sector read ends rather than leaving the drive waiting on the WD1770, whose
+    ///  search the index sensor times out: <c>$5E</c> holds result 1 without the IBM flag, a Commodore disk.
+    /// </summary>
+    [TestMethod]
+    public void AnMfmReadOfAGcrDiskEnds()
+    {
+        C128Machine machine = C128MachineTests.Machine();
+        Cbm1571 drive = machine.AddDisk(Roms());
+        C128TapeTests.WaitForReady(machine);
+        Insert(drive, FormattedD64());
+        string screen = RunBasic(
+            machine,
+            "10 OPEN15,8,15:PRINT#15,\"U0\"CHR$(128)CHR$(3)CHR$(5)",
+            "20 A=94:GOSUB90:PRINT:CLOSE15:END");
+
+        Assert.AreEqual("1", FirstLine(screen));
+    }
+
+    /// <summary>
+    ///  The USER 0 format command writes IBM System 34 tracks through the WD1770 (<em>1571 Internals</em>, 3.1.4 and
+    ///  the formatting program of 4.2.3): here three tracks of a blank disk, one side, ten 512-byte sectors from 0,
+    ///  filled with <c>$E5</c>.
+    /// </summary>
+    [TestMethod]
+    public void FormatsIbmTracks()
+    {
+        (C128Machine machine, Cbm1571 drive) = WithFloppy(new FloppyDisk());
+
+        // After "U0" and the command (6: format, one side, side 1), the 4th to 11th characters: 128, IBM format from
+        // sector 0; 0, interval 1 (less 1); 2, size code (512 bytes); 2, the last track; 10, the sectors; 0 and 0, the
+        // first logical and physical tracks; 229, the fill byte. That is the 4.2.3 program's order and meaning: 3.1.4
+        // calls the 8th the largest sector number, but the program sends the count, as does this.
+        RunBasic(
+            machine,
+            "10 B$=\"U0\"+CHR$(6)+CHR$(128)+CHR$(0)+CHR$(2)+CHR$(2)+CHR$(10)+CHR$(0)+CHR$(0)+CHR$(229)",
+            "20 OPEN15,8,15,B$:CLOSE15:END");
+
+        FloppyDisk disk = drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
+        Assert.AreEqual(3, disk.Cylinders);
+        for (int track = 0; track < 3; track++)
+        {
+            IReadOnlyList<FloppySector> sectors = disk.Track(track, side: 0);
+            Assert.HasCount(KayproFormat.SectorsPerTrack, sectors, $"Track {track}");
+            for (int i = 0; i < sectors.Count; i++)
+            {
+                FloppySector sector = sectors[i];
+                Assert.AreEqual((track, 0, i), ((int)sector.Track, (int)sector.Side, (int)sector.Sector), $"Track {track}");
+                Assert.IsTrue(sector.DoubleDensity);
+                Assert.AreEqual(KayproFormat.SectorSize, sector.Data.Length);
+                Assert.IsTrue(sector.Data.ToArray().All(static b => b == 0xE5), $"Track {track} sector {i}");
+            }
+        }
+    }
+
+    // $5E and the ID field of a Kaypro disk's first side: IBM, OK, track 0, side 0, sectors 0-9, 512 bytes.
+    [GeneratedRegex(" 161  0  0  [0-9]  2 ")]
+    private static partial Regex FirstSideHeader();
+
+    // The ID field of a Kaypro 4 disk's second side: track 0, side 1, sectors 10-19, 512 bytes.
+    [GeneratedRegex(" 0  1  1[0-9]  2 ")]
+    private static partial Regex SecondSideHeader();
+
+    // The screen's first line with text, trimmed.
+    private static string FirstLine(string screen) =>
+        screen.Split('\n').Select(static line => line.Trim()).First(static line => line.Length != 0);
+
+    // A Kaypro II image, or with two sides a Kaypro 4 one, whose bytes follow their sector's place in the image.
+    private static byte[] KayproImage(int sides = 1)
+    {
+        byte[] image = new byte[sides * KayproFormat.SingleSidedLength];
+        for (int i = 0; i < image.Length; i++) { image[i] = (byte)((i / KayproFormat.SectorSize) + (i % 7)); }
+        return image;
+    }
+
+    // A 128 at READY with a 1571 in its 1571 mode holding an MFM disk.
+    private static (C128Machine Machine, Cbm1571 Drive) WithFloppy(FloppyDisk disk)
+    {
+        C128Machine machine = C128MachineTests.Machine();
+        Cbm1571 drive = machine.AddDisk(Roms());
+        C128TapeTests.WaitForReady(machine);
+        drive.InsertFloppy(disk);
+        return (machine, drive);
+    }
+
+    // Runs a BASIC program, given its lines, after a line that clears the screen and with a subroutine at 90 that
+    // prints the byte at drive address A, and returns the screen.
+    private static string RunBasic(C128Machine machine, params string[] lines)
+    {
+        C128TapeTests.Type(machine, "NEW\r5 PRINTCHR$(147)\r");
+        foreach (string line in lines) { C128TapeTests.Type(machine, line + "\r"); }
+        C128TapeTests.Type(
+            machine,
+            "90 PRINT#15,\"M-R\"CHR$(AAND255)CHR$(A/256)CHR$(1):GET#15,A$:PRINTASC(A$+CHR$(0));:RETURN\r");
+
+        C128TapeTests.Type(machine, "RUN\r");
+        C128TapeTests.WaitForReady(machine);
+        return C128TapeTests.Screen(machine);
     }
 
     // Loads BIG to $3000 in C128 mode from a drive the delegate adds, and returns the 128's cycles from the LOAD to

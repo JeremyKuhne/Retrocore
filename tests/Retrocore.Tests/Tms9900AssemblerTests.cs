@@ -127,7 +127,8 @@ public class Tms9900AssemblerTests
     }
 
     /// <summary>
-    ///  Spellings the disassembler does not write assemble too: lowercase, and a count of 16 for LDCR's 0.
+    ///  Spellings the disassembler does not write assemble too: lowercase, decimal and negative numbers, and <c>*</c>
+    ///  for the instruction's own address; and counts of 16 and 8, and an XOP number, as it writes them.
     /// </summary>
     /// <param name="text">The instruction.</param>
     /// <param name="hex">Its bytes, in hex.</param>

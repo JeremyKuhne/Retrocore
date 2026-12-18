@@ -52,7 +52,8 @@ public sealed partial class W65C816DisassemblyTests
                 "get_Frame" => W65C816Frames.Of(State),
                 "get_ProgramCounter" => ((uint)State.ProgramBank << 16) | State.ProgramCounter,
                 "get_IsInstructionBoundary" => AtBoundary,
-                "get_Devices" => Array.Empty<IDevice>(),
+                "get_Devices" => Create<IDeviceService, BankedTarget>(),
+                "get_Installed" => Array.Empty<IDevice>(),
                 nameof(IDebugMemory.Peek) when args is [uint address] => Peek(address),
                 _ => throw new NotSupportedException($"The test target does not implement {targetMethod?.Name}.")
             };

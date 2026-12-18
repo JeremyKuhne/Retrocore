@@ -525,6 +525,13 @@ names for what both have. Its Compiler, marked as 1.2's, compiles it on 1.2's 12
 [`Sdk/System/apple2-1.0`](../src/Retrocore.Pascal/Sdk/System/apple2-1.0): 1.1's with fewer segments, with 1.1's names
 for what both have, and compiles the same way ([PascalCompiler10.md](conversions/PascalCompiler10.md)).
 
+Apple III Pascal 1.1's Compiler is in [`Sdk/Compiler/apple3-1.1`](../src/Retrocore.Pascal/Sdk/Compiler/apple3-1.1),
+with the system's globals and the interface of the system's unit EXTFILEM, which it uses, in
+[`Sdk/System/apple3-1.1`](../src/Retrocore.Pascal/Sdk/System/apple3-1.1): 1.3's with what Apple III Pascal changed,
+conditional compilation and options by name among it, with 1.3's names for what both have. It compiles with its own
+Compiler on the Apple III, from a ProFile, to the same segments
+([PascalCompilerIII11.md](conversions/PascalCompilerIII11.md)).
+
 ## Testing
 
 - `PcodeTests`, `PascalListingTests` and `PascalMediaTests` need no files for most of their tests.

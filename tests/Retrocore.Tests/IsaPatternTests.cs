@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 
 namespace Retrocore.Tests;
@@ -414,14 +415,14 @@ public class IsaPatternTests
     public void BytePatternsDisassembleFromTheirOneByte()
     {
         InstructionSet set = ParseBytes();
-        bool decoded = Assembler.Disassembler.TryDecode(
-            [0xA7, 0xFF], 0x100, set, out Assembler.DisassembledInstruction trap);
+        byte[] trapBytes = [0xA7, 0xFF];
+        bool decoded = Disassembler.TryDecode(trapBytes, 0x100, set, out DisassembledInstruction trap);
         decoded.Should().BeTrue();
         trap.Size.Should().Be(1);
         trap.ToString().Should().Be("TRAP #7");
 
-        decoded = Assembler.Disassembler.TryDecode(
-            [0x02, 0xBE, 0xEF], 0x100, set, out Assembler.DisassembledInstruction stop);
+        byte[] stopBytes = [0x02, 0xBE, 0xEF];
+        decoded = Disassembler.TryDecode(stopBytes, 0x100, set, out DisassembledInstruction stop);
         decoded.Should().BeTrue();
         stop.ToString().Should().Be("STOP #$BEEF");
     }

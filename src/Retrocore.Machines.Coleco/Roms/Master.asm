@@ -17,8 +17,9 @@
 ;;
 ;; The PCB's and DCBs' fields and commands have the names of ADAMTRM's section 3.8 and its EOS listing's equates; the
 ;; network's messages are ADAMTRM's section 3.3. Coleco documented none of the firmware's own names, so they are the
-;; SDK's, after what each routine does, as are the result codes it leaves in NET_RESULT and the DCBs, which ADAMTRM
-;; doesn't list. The MC6801's registers and their bits have MC6801RM's names.
+;; SDK's, after what each routine does, as are most of the result codes it leaves in NET_RESULT and the DCBs: the EOS
+;; listing's DCB equates name only TIMEOUT, CMND_FIN_STATUS (DONE), KBD_NAK and PR_NAK (RECEIVE_REFUSED and
+;; READY_REFUSED as the keyboard and printer give them). The MC6801's registers and their bits have MC6801RM's names.
 ;;
 ;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
 
@@ -148,14 +149,14 @@ DCB_WR = 3
 ;; Read from the device into the buffer.
 DCB_RD = 4
 ;; Set in a PCB's or DCB's command when it is done: the PCB's is its answer, a DCB's DONE alone means all right, and
-;; DONE also is NET_RESULT's all right.
+;; DONE also is NET_RESULT's all right (the EOS listing's CMND_FIN_STATUS).
 DONE = $80
 
 ; A DCB's other statuses, the firmware's own.
 ;; A block device's DCB_BUF_LEN_LO isn't its DCB_MAXL_LO.
 LENGTH_MISMATCH = $E0
 ;; A character device's DCB_BUF_LEN_LO is more than its DCB_MAXL_LO: DCB_MAXL_LO minus DCB_BUF_LEN_LO is negative as
-;; a signed word, so lengths $8000 or more apart compare wrongly.
+;; a signed word, so lengths whose difference doesn't fit a signed word compare wrongly.
 BUFFER_TOO_LONG = $E1
 ;; The command isn't one the firmware knows.
 BAD_COMMAND = $E2
@@ -221,7 +222,7 @@ READY_WRONG_DEVICE = $82
 SEND_WRONG_DEVICE = $84
 ;; NET_SEND: the answer to the data was neither ACK nor NACK.
 SEND_BAD_ANSWER = $85
-;; NET_SEND: COMMAND_13 was refused (NACK).
+;; NET_SEND: COMMAND_13 was refused (NACK); the EOS listing's PR_NAK, "the printer is busy".
 READY_REFUSED = $86
 ;; NET_SEND: the answer to COMMAND_13 was neither ACK nor NACK.
 READY_BAD_ANSWER = $87
@@ -231,7 +232,8 @@ SEND_REFUSED = $88
 RECEIVE_WRONG_DEVICE = $8A
 ;; NET_RECEIVE: the answer to RECEIVE was neither ACK nor NACK.
 RECEIVE_BAD_ANSWER = $8B
-;; NET_RECEIVE: RECEIVE was refused (NACK): the device has nothing to send.
+;; NET_RECEIVE: RECEIVE was refused (NACK): the device has nothing to send; the EOS listing's KBD_NAK, "no key
+;; ready".
 RECEIVE_REFUSED = $8C
 ;; NET_RECEIVE: the answer to CLR came from another address.
 CLEAR_WRONG_DEVICE = $8E
@@ -255,8 +257,8 @@ SEND_TIMEOUT = $98
 UNUSED_RESULT = $99
 ;; NET_READ_BYTE: a byte with an overrun or framing error.
 RECEIVE_ERROR = $9A
-;; NET_READ_BYTE: no byte came, no answer (EOS's READ_BLOCK and WRITE_BLOCK call it a time-out).
-NO_ANSWER = $9B
+;; NET_READ_BYTE: no byte came, no answer: ADAMTRM's EOS listing's TIMEOUT, "device timed out".
+TIMEOUT = $9B
 ;; NET_TRANSACTION: a byte had come in by its last check, after the restart.
 LINE_BUSY = $9C
 ;; NET_TRANSACTION: the transmitter was still busy.
@@ -273,11 +275,12 @@ SYNC_PAUSE = $067C
 RESTART_PAUSE = $14
 ;; NET_PAUSE's passes, 6 cycles each.
 NET_PAUSE_PASSES = $0021
-;; How long NET_READ_BYTE waits for a byte: 15 cycles a pass.
+;; How long NET_READ_BYTE waits for a byte: one less polls of 15 cycles (the count runs out on the last pass).
 READ_TRIES = $0021
-;; How long SEND_BYTE and NET_SEND_DATA wait for the transmitter: 14 cycles a pass.
+;; How long SEND_BYTE and NET_SEND_DATA wait for the transmitter: one less polls of 14 cycles.
 SEND_TRIES = $0660
-;; How long DROP_ECHO waits, for each of its two steps: 14 cycles a pass for the first, 12 for the second.
+;; How long DROP_ECHO waits, for each of its two steps: one less polls, of 14 cycles for the first, 12 for the
+;; second.
 ECHO_TRIES = $0294
 
 ; The RAM (from $80).
@@ -1352,8 +1355,8 @@ NET_SEND_HEADER_FAILED:
     JMP NET_SEND_FAILED_2
 
 ;; Sends the bytes, each read from NET_BUFFER onwards as it goes, until NET_COUNT reaches NET_LENGTH; a NET_LENGTH of
-;; 0 sends 65,536. A byte the transmitter isn't free for in SEND_TRIES passes ends with SEND_TIMEOUT, but leaves the
-;; byte on the stack, so NET_SEND's return goes astray.
+;; 0 sends 65,536. A byte the transmitter isn't free for in SEND_TRIES - 1 polls ends with SEND_TIMEOUT, but leaves
+;; the byte on the stack, so NET_SEND's return goes astray.
 NET_SEND_DATA:
     LDX #0
     STX NET_COUNT
@@ -1466,8 +1469,8 @@ NET_SEND_BAD_READY:
 NET_SEND_DONE:
     RTS
 
-;; Waits READ_TRIES passes for a byte from the network.
-;; Out: carry = set and A = the byte; or carry = clear, with NET_RESULT = NO_ANSWER, or RECEIVE_ERROR for a byte with
+;; Waits for a byte, READ_TRIES - 1 polls at most, from the network.
+;; Out: carry = set and A = the byte; or carry = clear, with NET_RESULT = TIMEOUT, or RECEIVE_ERROR for a byte with
 ;; an overrun or framing error
 NET_READ_BYTE:
     LDX #READ_TRIES
@@ -1490,7 +1493,7 @@ NET_READ_BYTE_GOOD:
     SEC
     RTS
 NET_READ_BYTE_TIMEOUT:
-    LDAB #NO_ANSWER
+    LDAB #TIMEOUT
     STAB NET_RESULT
     CLC
     RTS
@@ -1524,7 +1527,7 @@ MESSAGE_TYPE:
     LSRA
     RTS
 
-;; Sends a byte, waiting up to SEND_TRIES passes for the transmitter.
+;; Sends a byte, waiting up to SEND_TRIES - 1 polls for the transmitter.
 ;; In: A = the byte
 ;; Out: carry = set if it was sent, clear with NET_RESULT = SEND_TIMEOUT
 SEND_BYTE:
@@ -1552,7 +1555,8 @@ SEND_BYTE_UNUSED:
     RTS
 
 ;; Takes back the byte just sent, which the master hears on the shared line: waits for the transmitter to take it
-;; (ECHO_NOT_SENT), drops any byte received before, and waits for the echo (NO_ECHO), ECHO_TRIES passes for each.
+;; (ECHO_NOT_SENT), drops any byte received before, and waits for the echo (NO_ECHO), up to ECHO_TRIES - 1 polls for
+;; each.
 ;; Out: carry = set if it came back, clear with NET_RESULT set
 DROP_ECHO:
     LDX #ECHO_TRIES

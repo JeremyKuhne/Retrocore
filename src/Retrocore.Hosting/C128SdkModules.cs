@@ -8,7 +8,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  Assembles the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS,
-///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), and the monitor, <c>$B000-$BFFF</c> of 318019.
+///  <c>$D000-$DFFF</c> of the kernal chip (318020-03 and -05 alike), the screen editor, <c>$C000-$CFFF</c> of the kernal
+///  chip, and the monitor, <c>$B000-$BFFF</c> of 318019.
 /// </summary>
 internal static class C128SdkModules
 {
@@ -31,6 +32,16 @@ internal static class C128SdkModules
     ///  The size of the monitor.
     /// </summary>
     internal const int MonitorSize = 0x1000;
+
+    /// <summary>
+    ///  Where the screen editor starts, the first 4K of 318020.
+    /// </summary>
+    internal const int ScreenEditorOrigin = 0xC000;
+
+    /// <summary>
+    ///  The size of the screen editor.
+    /// </summary>
+    internal const int ScreenEditorSize = 0x1000;
 
     /// <summary>
     ///  Gets the 128's sources' directory beside the host.
@@ -88,6 +99,38 @@ internal static class C128SdkModules
         if (result.Sections is not [AssemblySection section] || section.Origin != MonitorOrigin || section.Size != MonitorSize)
         {
             throw new InvalidDataException("The monitor's source must fill $B000-$BFFF.");
+        }
+
+        return section.Bytes.ToArray();
+    }
+
+    /// <summary>
+    ///  Assembles the screen editor, <c>$C000-$CFFF</c> of the kernal chip, 318020.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 3 or 5.</param>
+    /// <returns>The ROM's bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$C000-$CFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    internal static byte[] AssembleScreenEditor(string directory, int revision)
+    {
+        if (revision is not (3 or 5))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The screen editor's revision is 3 or 5.");
+        }
+
+        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
+        AssemblyResult result = C64SdkModules.Assemble(
+            Path.Join(directory, "ScreenEditor.asm"),
+            ScreenEditorOrigin,
+            ScreenEditorSize,
+            symbols);
+
+        if (result.Sections is not [AssemblySection section]
+            || section.Origin != ScreenEditorOrigin
+            || section.Size != ScreenEditorSize)
+        {
+            throw new InvalidDataException("The screen editor's source must fill $C000-$CFFF.");
         }
 
         return section.Bytes.ToArray();

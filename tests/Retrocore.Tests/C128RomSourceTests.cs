@@ -8,8 +8,8 @@ using Retrocore.Hosting;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS and the
-///  monitor.
+///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS, the screen
+///  editor and the monitor.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -27,6 +27,10 @@ public sealed class C128RomSourceTests
     private const string Monitor02Digest = "F3CDD1B3C5C7D81C4978AAD988D2DAD7CAFE87032F7DB7DF3BD81A2128415895";
 
     private const string Monitor04Digest = "8C377DA290F9BC30ECA9F2451A6EBA582E8E6271AF52DFB0EF85B38B5EB8DC75";
+
+    private const string ScreenEditor03Digest = "994E5341250C550F23A59911B2C6B563DFDFCE870AC705218835AD8A2A746515";
+
+    private const string ScreenEditor05Digest = "4279A680451FF7DC250F9AF4776786F5477B4044304859125F1FA7A812C49339";
 
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
@@ -130,6 +134,46 @@ public sealed class C128RomSourceTests
         byte[] late = C128SdkModules.AssembleMonitor(Sources, 4);
         early.AsSpan(0, 0xFC0).SequenceEqual(late.AsSpan(0, 0xFC0)).Should().BeTrue("the monitor's code is the same");
         early.AsSpan(0xFC0).SequenceEqual(late.AsSpan(0xFC0)).Should().BeFalse("-04 adds a copyright notice");
+    }
+
+    /// <summary>
+    ///  Each revision of the screen editor builds byte-identically to the first 4K of its chip, 318020-03 or -05.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(3, ScreenEditor03Digest)]
+    [DataRow(5, ScreenEditor05Digest)]
+    public void ScreenEditorMatchesTheChip(int revision, string digest)
+    {
+        byte[] image = C128SdkModules.AssembleScreenEditor(Sources, revision);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, $"318020-0{revision}.u35");
+        if (File.Exists(chip))
+        {
+            int first = image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0, 0x1000));
+            because = $"the first difference is at ${0xC000 + first:X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  The two revisions differ only in the jump at <c>$C6CA</c> to -05's patch and in the unused space from
+    ///  <c>$CF00</c> on, which holds -05's patches and copyright notice.
+    /// </summary>
+    [TestMethod]
+    public void ScreenEditorRevisionsDifferOnlyInThePatches()
+    {
+        byte[] early = C128SdkModules.AssembleScreenEditor(Sources, 3);
+        byte[] late = C128SdkModules.AssembleScreenEditor(Sources, 5);
+        early.AsSpan(0, 0x6CA).SequenceEqual(late.AsSpan(0, 0x6CA)).Should().BeTrue();
+        early.AsSpan(0x6CD, 0xF00 - 0x6CD).SequenceEqual(late.AsSpan(0x6CD, 0xF00 - 0x6CD)).Should().BeTrue();
+        late.AsSpan(0x6CA, 3).ToArray().Should().Equal(0x4C, 0x00, 0xCF);
     }
 
     /// <summary>

@@ -167,11 +167,11 @@ internal sealed partial class Vic20DebugTarget
     /// <inheritdoc/>
     public override (string Name, ushort Start, int Length) MemoryScope => ("Zero page", 0, 256);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -344,7 +344,7 @@ internal sealed partial class Vic20DebugTarget
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         Vic20Machine machine = _machine;

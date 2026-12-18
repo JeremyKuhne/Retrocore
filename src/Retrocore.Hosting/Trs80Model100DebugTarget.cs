@@ -172,11 +172,11 @@ internal sealed partial class Trs80Model100DebugTarget
     public override string? BasicAwayMessage =>
         "BASIC is not at its prompt: choose BASIC on the menu, and stop any program it is running, then try again.";
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Screens => s_screens;
@@ -367,7 +367,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (Trs80Model100Lcd.Width, Trs80Model100Lcd.Height);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         Trs80Model100Bus bus = _machine.Bus;

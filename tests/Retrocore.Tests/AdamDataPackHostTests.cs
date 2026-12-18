@@ -33,8 +33,8 @@ public sealed class AdamDataPackHostTests
             });
 
 
-            target.Devices.Select(device => device.Id).Should().Equal("dataPack1", "dataPack2", "disk0", "disk1");
-            AdamDataPackDrive drive = (AdamDataPackDrive)target.Devices[0];
+            target.Devices.Installed.Select(device => device.Id).Should().Equal("dataPack1", "dataPack2", "disk0", "disk1");
+            AdamDataPackDrive drive = (AdamDataPackDrive)target.Devices.Installed[0];
             drive.Kind.Should().Be(DeviceKind.TapeDrive);
             drive.Media.Should().BeNull();
 
@@ -107,8 +107,8 @@ public sealed class AdamDataPackHostTests
 
             using (AdamDebugTarget target = AdamDebugTarget.Launch(args))
             {
-                target.Devices[0].Media?.Label.Should().Be(first);
-                target.Devices[1].Media?.Label.Should().Be(second);
+                target.Devices.Installed[0].Media?.Label.Should().Be(first);
+                target.Devices.Installed[1].Media?.Label.Should().Be(second);
             }
 
             File.Delete(Path.Join(folder, "adam_ddp", "tape rev a 8865.u24"));

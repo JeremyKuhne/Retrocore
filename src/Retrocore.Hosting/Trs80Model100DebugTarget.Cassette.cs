@@ -26,7 +26,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Bus.CassetteDrive.Activity != DeviceActivity.Idle;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");

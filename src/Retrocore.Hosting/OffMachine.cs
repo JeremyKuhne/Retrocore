@@ -102,16 +102,20 @@ internal static class OffMachine
         // and a save answers what it found.
         return With(parameters, target =>
         {
-            ToMounts(arguments, target.Devices);
+            ToMounts(arguments, target.Devices.Installed);
             if (request == "hardware")
             {
-                string[]? ids = target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
-                if (MediaActions.Hardware(ids, target.Devices, action, arguments) is { } held) { return held; }
-                target.HardwareAction(id, action, arguments);
+                string[]? ids = target.Devices.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
+                if (MediaActions.Hardware(ids, target.Devices.Installed, action, arguments) is { } held)
+                {
+                    return held;
+                }
+
+                target.Devices.HardwareAction(id, action, arguments);
                 return null;
             }
 
-            IDevice device = target.Devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+            IDevice device = target.Devices.Installed.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
             if (action == "createBlank"
                 && arguments.String("blank") is { } blankId
                 && device.Info.Blanks.FirstOrDefault(blank => blank.Id == blankId)?.Creation == BlankCreation.Record)
@@ -131,8 +135,8 @@ internal static class OffMachine
                 });
             }
 
-            JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.DeviceAction(device, what, with));
-            if (answer is null) { target.DeviceAction(device, action, arguments); }
+            JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.Devices.DeviceAction(device, what, with));
+            if (answer is null) { target.Devices.DeviceAction(device, action, arguments); }
 
             // The machine is built for each request, so nothing it let go of can be put back with Undo.
             answer?.Remove("undo");
@@ -162,7 +166,7 @@ internal static class OffMachine
         JsonObject? listed = null;
         With(parameters, target =>
         {
-            listed = MediaActions.HistoryRequest(target.Devices, arguments);
+            listed = MediaActions.HistoryRequest(target.Devices.Installed, arguments);
             return null;
         }, changes: false);
 
@@ -241,19 +245,19 @@ internal static class OffMachine
                     problems.AddRange(MachineConfiguration.Restore(target, saved));
                 }
 
-                MediaActions.MachineOf(target.Devices, configuration.String("recoveryId"));
+                MediaActions.MachineOf(target.Devices.Installed, configuration.String("recoveryId"));
                 if (journal is not null)
                 {
                     s_snapshots = Snapshots(journal);
-                    problems.AddRange(MediaActions.Recover(target.Devices, journal));
+                    problems.AddRange(MediaActions.Recover(target.Devices.Installed, journal));
                 }
 
                 string? blankDrive = createBlank ? actionArguments.String("id") : null;
-                IDevice? drive = blankDrive is null ? null : target.Devices.FirstOrDefault(device => device.Id == blankDrive);
+                IDevice? drive = blankDrive is null ? null : target.Devices.Installed.FirstOrDefault(device => device.Id == blankDrive);
                 DiskSource? outgoing = drive is IMediumSlot { Medium: { } medium } ? MediaActions.Source(medium) : null;
                 JsonObject? answer = act(target);
-                JsonObject body = DeviceJson.Write(target.Devices);
-                body["hardware"] = HardwareRow.Json(Off(target.Hardware(), configuration));
+                JsonObject body = DeviceJson.Write(target.Devices.Installed);
+                body["hardware"] = HardwareRow.Json(Off(target.Devices.Hardware(), configuration));
                 JsonObject captured = MachineConfiguration.Capture(target);
                 body["configuration"] = captured;
                 bool changed = changes && answer?.String("outcome") != "changed";
@@ -289,7 +293,7 @@ internal static class OffMachine
                     // The machine file is durable before its recovery journal drops media the new state no longer names.
                     try
                     {
-                        journal.Commit(MediaActions.Journal(target.Devices, journal), close: true);
+                        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal), close: true);
                         s_snapshots = Snapshots(journal);
                     }
                     catch (Exception exception) when (RecoveryJournal.BlankReplacements(captured) is not null
@@ -299,7 +303,7 @@ internal static class OffMachine
                     }
                 }
 
-                ToTokens(body, answer, target.Devices);
+                ToTokens(body, answer, target.Devices.Installed);
                 body["problems"] = problems.ToJsonArray();
                 result = MediaActions.WithAnswer(body, answer);
             }

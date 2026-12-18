@@ -740,7 +740,7 @@ public sealed class C64DebugTargetTests
     {
         C64DebugTarget target = Launch(new() { ["machine"] = "c64" });
         CommodoreDatasette deck = target.Machine.Cassette;
-        target.Devices.Should().Equal(deck);
+        target.Devices.Installed.Should().Equal(deck);
 
         target.DeviceAction(deck, "record", []);
         deck.Tape.Should().NotBeNull();

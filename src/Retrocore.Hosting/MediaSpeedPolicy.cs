@@ -25,12 +25,12 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <summary>
     ///  Gets whether the machine has a tape drive.
     /// </summary>
-    internal bool HasTape => target.Devices.Any(device => device is ITapeDrive);
+    internal bool HasTape => target.Devices.Installed.Any(device => device is ITapeDrive);
 
     /// <summary>
     ///  Gets whether the machine has a disk or block drive.
     /// </summary>
-    internal bool HasDisk => target.Devices.Any(IsDisk);
+    internal bool HasDisk => target.Devices.Installed.Any(IsDisk);
 
     /// <summary>
     ///  Gets the requested tape speed.
@@ -59,7 +59,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             if (target.Accelerated) { return true; }
             if (_disk != MediaSpeed.Normal && target is AltairDebugTarget { ActiveDisk: not null }) { return true; }
             if (_tape == MediaSpeed.Normal && _disk == MediaSpeed.Normal) { return false; }
-            IReadOnlyList<IDevice> devices = target.Devices;
+            IReadOnlyList<IDevice> devices = target.Devices.Installed;
             for (int i = 0; i < devices.Count; i++)
             {
                 IDevice device = devices[i];
@@ -166,7 +166,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal IDevice? Active(bool tape)
     {
         if (!tape && target is AltairDebugTarget altair) { return altair.ActiveDisk; }
-        IReadOnlyList<IDevice> devices = target.Devices;
+        IReadOnlyList<IDevice> devices = target.Devices.Installed;
         for (int i = 0; i < devices.Count; i++)
         {
             IDevice device = devices[i];

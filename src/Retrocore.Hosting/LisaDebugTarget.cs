@@ -147,7 +147,7 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     public override IReadOnlyList<DebugRegion> Regions { get; } = [new("Exception vectors", 0x0000, 0x400, "ram")];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -306,7 +306,7 @@ internal sealed partial class LisaDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", "Lisa 2", "68000 at 5 MHz", "Apple's Lisa 2 (1984), with boot ROM revision H."),

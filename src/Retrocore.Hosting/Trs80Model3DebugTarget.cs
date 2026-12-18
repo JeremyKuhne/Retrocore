@@ -161,7 +161,7 @@ internal sealed partial class Trs80Model3DebugTarget
         new("Communication region", 0x4000, 0x100, "ram")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -410,7 +410,7 @@ internal sealed partial class Trs80Model3DebugTarget
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         Trs80Model3Configuration configuration = _machine.Configuration;

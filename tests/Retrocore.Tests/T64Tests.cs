@@ -273,21 +273,21 @@ public sealed class T64Tests
             File.WriteAllBytes(malformed, image[..0x20]);
             bool pet = device == "cassette2";
             IDebugTarget target = pet ? PetDebugTarget.Launch(new() { [device] = path }) : Vic20DebugTarget.Launch([]);
-            CommodoreDatasette deck = target.Devices.OfType<CommodoreDatasette>().Single(candidate => candidate.Id == device);
-            if (!pet) { target.DeviceAction(deck, "insert", new() { ["path"] = path }); }
+            CommodoreDatasette deck = target.Devices.Installed.OfType<CommodoreDatasette>().Single(candidate => candidate.Id == device);
+            if (!pet) { target.Devices.DeviceAction(deck, "insert", new() { ["path"] = path }); }
 
             deck.Info.Formats.Should().Contain("t64");
             deck.Info.SaveFormats.Should().Equal("tap", "wav");
             deck.Mode.Should().Be(TapeMode.Playing);
             deck.Media.Should().Be(new MediaState(path, "T64", WriteProtected: false, Changed: false));
             JsonObject configuration = MachineConfiguration.Capture(target);
-            target.DeviceAction(deck, "eject", []);
+            target.Devices.DeviceAction(deck, "eject", []);
             MachineConfiguration.Restore(target, configuration).Should().BeEmpty();
             deck.Media.Should().Be(new MediaState(path, "T64", WriteProtected: false, Changed: false));
             deck.Mode.Should().Be(TapeMode.Playing);
 
             CommodoreTape tape = deck.Tape ?? throw new InvalidOperationException("The T64 did not mount.");
-            Action replace = () => target.DeviceAction(deck, "insert", new() { ["path"] = malformed });
+            Action replace = () => target.Devices.DeviceAction(deck, "insert", new() { ["path"] = malformed });
             replace.Should().Throw<InvalidDataException>().WithMessage("*complete T64 header*");
 
             JsonObject mount = configuration.Object("media")?.Object(device)
@@ -330,7 +330,7 @@ public sealed class T64Tests
 
             tape.Record(tape.Pulses.Count, 352);
             JsonObject? Act(string action, JsonObject args) =>
-                MediaActions.Device(deck, action, args, (what, with) => target.DeviceAction(deck, what, with));
+                MediaActions.Device(deck, action, args, (what, with) => target.Devices.DeviceAction(deck, what, with));
 
             Act("eject", new() { ["supportsRetrocoreMedia"] = true }).String("outcome").Should().Be("changed");
             deck.Tape.Should().BeSameAs(tape);
@@ -346,7 +346,7 @@ public sealed class T64Tests
             File.ReadAllBytes(path).Should().Equal(image);
 
             configuration = MachineConfiguration.Capture(target);
-            target.DeviceAction(deck, "eject", []);
+            target.Devices.DeviceAction(deck, "eject", []);
             MachineConfiguration.Restore(target, configuration).Should().BeEmpty();
             deck.Media.Should().Be(new MediaState(saved, "TAP", WriteProtected: false, Changed: false));
             deck.Tape?.Pulses.Should().Equal(tape.Pulses);

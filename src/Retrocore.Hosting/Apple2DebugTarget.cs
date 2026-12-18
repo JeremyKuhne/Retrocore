@@ -836,7 +836,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         new("Monitor ROM, or the language card", 0xF800, 0x800, "rom")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -1398,8 +1398,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return true;
     }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
     // The launch's 3.5 controller: disk35 names its slot, and disk35Images the disks in its drives, in order.
     private void InstallDisk35(JsonObject args)
@@ -1432,7 +1432,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         switch (device, action)
@@ -1619,7 +1619,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </summary>
     internal Apple2FloppyDrive BootDrive => _machine.Drives[0];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         if (!_model.IsIIe()) { return BoardHardware(); }
@@ -1874,7 +1874,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return HardwareRow.Empty(slot, addCard + hint, free: _machine.Bus.IsSlotFree(slot));
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args)
     {
         int slot = id is ['s', 'l', 'o', 't', >= '0' and <= '7' and var digit] ? digit - '0' : -1;
@@ -1971,7 +1971,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Cards"/>
     public override JsonObject? Cards()
     {
         JsonObject cards = [];
@@ -1980,7 +1980,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return cards;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
     public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];

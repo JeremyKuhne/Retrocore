@@ -123,7 +123,7 @@ internal sealed partial class KayproDebugTarget
     /// <inheritdoc/>
     public override IReadOnlyList<DebugMemoryBank> Banks => field ??= CreateBanks();
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -234,7 +234,7 @@ internal sealed partial class KayproDebugTarget
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", "Kaypro II", "Z80 at 2.5 MHz", "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),

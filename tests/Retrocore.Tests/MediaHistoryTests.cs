@@ -686,10 +686,10 @@ public sealed class MediaHistoryTests
         using (Trs80DebugTarget running = Trs80DebugTarget.Launch((JsonObject)configuration.DeepClone()))
         using (HistoryKeeper keeper = new(id, "TRS-80 Model I"))
         {
-            keeper.Look(running.Devices);
+            keeper.Look(running.Devices.Installed);
             FloppyDisk disk = running.Machine.Drives[0].Disk ?? throw new InvalidOperationException("The drive is empty.");
             disk.Write(disk.Track(0, 0)[4], [.. Enumerable.Repeat((byte)0x42, 256)], 0xFB);
-            keeper.Look(running.Devices, why: "checkpoint");
+            keeper.Look(running.Devices.Installed, why: "checkpoint");
             keeper.Flush();
         }
 

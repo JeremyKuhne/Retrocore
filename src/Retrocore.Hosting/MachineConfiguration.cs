@@ -42,7 +42,7 @@ internal static class MachineConfiguration
     internal static JsonObject Capture(IDebugTarget target)
     {
         JsonObject media = [];
-        foreach (IDevice device in target.Devices)
+        foreach (IDevice device in target.Devices.Installed)
         {
             if (!device.Info.Operations.HasFlag(MediaOperations.Insert)) { continue; }
             if (device.Media is not { } state)
@@ -73,10 +73,10 @@ internal static class MachineConfiguration
         }
 
         JsonObject configuration = [];
-        if (target.Cards() is { } cards) { configuration["cards"] = cards; }
+        if (target.Devices.Cards() is { } cards) { configuration["cards"] = cards; }
         configuration["media"] = media;
         JsonObject settings = [];
-        foreach (HardwareRow row in target.Hardware())
+        foreach (HardwareRow row in target.Devices.Hardware())
         {
             if (row.Settings is not { Length: > 0 } switches) { continue; }
             JsonObject values = [];
@@ -97,12 +97,12 @@ internal static class MachineConfiguration
     internal static List<string> Restore(IDebugTarget target, JsonObject saved)
     {
         List<string> problems = [];
-        if (saved["cards"] is JsonObject cards) { problems.AddRange(target.RestoreCards(cards)); }
+        if (saved["cards"] is JsonObject cards) { problems.AddRange(target.Devices.RestoreCards(cards)); }
         if (saved["settings"] is JsonObject settings) { RestoreSettings(target, settings, problems); }
         if (saved["media"] is not JsonObject media) { return problems; }
         foreach ((string id, JsonNode? node) in media)
         {
-            if (target.Devices.FirstOrDefault(device => device.Id == id) is not { } device)
+            if (target.Devices.Installed.FirstOrDefault(device => device.Id == id) is not { } device)
             {
                 problems.Add($"There is no {id} for its saved media.");
                 continue;
@@ -143,7 +143,7 @@ internal static class MachineConfiguration
                         ["value"] = value.GetValue<bool>()
                     };
 
-                    target.HardwareAction(id, "setSetting", args);
+                    target.Devices.HardwareAction(id, "setSetting", args);
                 }
                 catch (ArgumentException error)
                 {
@@ -166,7 +166,7 @@ internal static class MachineConfiguration
         {
             if (device.Media is not null && device.Info.Operations.HasFlag(MediaOperations.Eject))
             {
-                target.DeviceAction(device, "eject", []);
+                target.Devices.DeviceAction(device, "eject", []);
             }
 
             return;
@@ -195,7 +195,7 @@ internal static class MachineConfiguration
             if (saved?.Bool("autostart") is { } start) { args["autostart"] = start; }
             if (device is ICartridgeSlot && saved?.String("sha256") is { } hash) { args["sha256"] = hash; }
             // LaunchMedia fits saved cartridges before boot; a restore that still inserts is a runtime change.
-            target.DeviceAction(device, "insert", args);
+            target.Devices.DeviceAction(device, "insert", args);
         }
 
         // The drive's choice wins over the disk's default lock; with none, the disk keeps the lock it loaded with.
@@ -210,7 +210,7 @@ internal static class MachineConfiguration
             image?.LockInImage = false;
             try
             {
-                target.DeviceAction(device, "writeProtect", lockArgs);
+                target.Devices.DeviceAction(device, "writeProtect", lockArgs);
             }
             finally
             {

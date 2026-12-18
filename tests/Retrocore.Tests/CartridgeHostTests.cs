@@ -94,7 +94,7 @@ public sealed class CartridgeHostTests
                 }
             });
 
-            target.Devices.Where(device => device.Kind == DeviceKind.Cartridge).Select(device => device.Id)
+            target.Devices.Installed.Where(device => device.Kind == DeviceKind.Cartridge).Select(device => device.Id)
                 .Should().Equal(CartridgeSlotIds.MultiPakSlot1, CartridgeSlotIds.MultiPakSlot2,
                     CartridgeSlotIds.MultiPakSlot3, CartridgeSlotIds.MultiPakSlot4);
 
@@ -1114,10 +1114,10 @@ public sealed class CartridgeHostTests
     }
 
     private static ICartridgeSlot<T> Slot<T>(IDebugTarget target, string id) where T : class =>
-        target.Devices.OfType<ICartridgeSlot<T>>().Single(slot => slot.Id == id);
+        target.Devices.Installed.OfType<ICartridgeSlot<T>>().Single(slot => slot.Id == id);
 
     private static JsonObject Device(IDebugTarget target, string id) =>
-        DeviceJson.Write(target.Devices).Array("devices")?.OfType<JsonObject>().Single(device => device.String("id") == id)
+        DeviceJson.Write(target.Devices.Installed).Array("devices")?.OfType<JsonObject>().Single(device => device.String("id") == id)
             ?? throw new AssertFailedException($"There is no {id} device.");
 
     private static JsonObject CartridgeDevice(JsonObject response, string id = CartridgeSlotIds.Cartridge)
@@ -1128,8 +1128,8 @@ public sealed class CartridgeHostTests
 
     private static JsonObject? Act(IDebugTarget target, string id, string action, JsonObject args)
     {
-        IDevice device = target.Devices.Single(candidate => candidate.Id == id);
-        return MediaActions.Device(device, action, args, (what, with) => target.DeviceAction(device, what, with));
+        IDevice device = target.Devices.Installed.Single(candidate => candidate.Id == id);
+        return MediaActions.Device(device, action, args, (what, with) => target.Devices.DeviceAction(device, what, with));
     }
 
     private static string Image(string folder, string name, byte[] bytes)

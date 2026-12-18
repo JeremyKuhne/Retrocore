@@ -151,7 +151,7 @@ internal sealed partial class BbcDebugTarget
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");

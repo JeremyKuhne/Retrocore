@@ -574,7 +574,7 @@ public sealed class DefaultLockTests
         string jv3 = Path.Join(s_root, $"restore-{Guid.NewGuid():N}.dsk");
         File.WriteAllBytes(jv3, Jv3Format.Write(blank));
         Trs80DebugTarget target = Trs80DebugTarget.Launch(new JsonObject { ["disks"] = new JsonArray(jv3) });
-        IDevice drive = target.Devices.Single(device => device.Id == "disk0");
+        IDevice drive = target.Devices.Installed.Single(device => device.Id == "disk0");
         (drive.Media?.WriteProtected).Should().BeFalse();
         (MachineConfiguration.Capture(target)["media"]?["disk0"]?["lock"]).Should().BeNull("the drive's lock is the disk's own");
 

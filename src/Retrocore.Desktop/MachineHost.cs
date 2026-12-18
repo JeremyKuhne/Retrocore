@@ -153,7 +153,7 @@ internal sealed class MachineHost : DisposableBase
 
             // A built disk's history is its drive's in this machine, whether or not it gets the journal.
             _recoveryId = recoveryId;
-            MediaActions.MachineOf(_target.Devices, recoveryId);
+            MediaActions.MachineOf(_target.Devices.Installed, recoveryId);
         }
         catch
         {
@@ -182,7 +182,7 @@ internal sealed class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                HardwareRow? model = _target.Hardware().FirstOrDefault(row => row.Id == "model");
+                HardwareRow? model = _target.Devices.Hardware().FirstOrDefault(row => row.Id == "model");
                 return model?.Name ?? MachineCatalog.Find(Configuration)?.Label ?? Configuration["machine"]?.GetValue<string>() ?? "Machine";
             }
         }
@@ -321,7 +321,11 @@ internal sealed class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                if (SoundRequest() is { } request) { _target.Requests[request](new JsonObject { ["mode"] = value }); }
+                if (SoundRequest() is { } request)
+                {
+                    _target.Devices.Requests[request](new JsonObject { ["mode"] = value });
+                }
+
                 SoundOn = value != "off";
                 _audio.Clear();
             }
@@ -431,7 +435,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 journal.Claim(_name, _machineFile);
                 _checkpoints = new(journal, UnderMachine, Kept);
-                using (Gate()) { _checkpoints.History.Look(_target.Devices); }
+                using (Gate()) { _checkpoints.History.Look(_target.Devices.Installed); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -551,7 +555,7 @@ internal sealed class MachineHost : DisposableBase
         {
             if (ButtonRequest() is { } request)
             {
-                _target.Requests[request](new JsonObject { ["button"] = button, ["pressed"] = pressed });
+                _target.Devices.Requests[request](new JsonObject { ["button"] = button, ["pressed"] = pressed });
             }
         }
     }
@@ -565,7 +569,11 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (!_target.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick)) { return; }
+            if (!_target.Devices.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick))
+            {
+                return;
+            }
+
             joystick(new JsonObject
             {
                 ["port"] = port,
@@ -589,7 +597,11 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (!_target.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick)) { return; }
+            if (!_target.Devices.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick))
+            {
+                return;
+            }
+
             JsonObject args = new() { ["port"] = port };
             foreach (string name in held) { args[name] = true; }
             joystick(args);
@@ -609,7 +621,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (!_target.Requests.TryGetValue("apple2/mouse", out Func<JsonObject, JsonObject>? mouse))
+            if (!_target.Devices.Requests.TryGetValue("apple2/mouse", out Func<JsonObject, JsonObject>? mouse))
             {
                 return false;
             }
@@ -635,7 +647,7 @@ internal sealed class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                return _target.Requests.ContainsKey(LisaMouseRequest);
+                return _target.Devices.Requests.ContainsKey(LisaMouseRequest);
             }
         }
     }
@@ -650,7 +662,11 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (!_target.Requests.TryGetValue(LisaMouseRequest, out Func<JsonObject, JsonObject>? mouse)) { return; }
+            if (!_target.Devices.Requests.TryGetValue(LisaMouseRequest, out Func<JsonObject, JsonObject>? mouse))
+            {
+                return;
+            }
+
             JsonObject args = new() { ["dx"] = right, ["dy"] = down };
             if (pressed is { } button) { args["pressed"] = button; }
             mouse(args);
@@ -669,7 +685,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (ClearRequest() is { } request) { _target.Requests[request]([]); }
+            if (ClearRequest() is { } request) { _target.Devices.Requests[request]([]); }
         }
 
         _frameWanted = true;
@@ -685,7 +701,7 @@ internal sealed class MachineHost : DisposableBase
         RecoveryJournal? checkpointed = _checkpoints?.Journal;
         using (Gate())
         {
-            return [.. _target.Devices.Select(device => DeviceState.Of(device) with
+            return [.. _target.Devices.Installed.Select(device => DeviceState.Of(device) with
             {
                 Kept = device is IMediumSlot { Medium: { IsDirty: true } medium } && MediaActions.IsKept(medium),
                 Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
@@ -743,7 +759,7 @@ internal sealed class MachineHost : DisposableBase
         if (!KeepsChanges) { return false; }
         using (Gate())
         {
-            return _target.Devices.FirstOrDefault(device => device.Id == id) is { } device
+            return _target.Devices.Installed.FirstOrDefault(device => device.Id == id) is { } device
                 && device is IMediumSlot { Medium: { } medium }
                 && device.Info.Operations.HasFlag(MediaOperations.Insert)
                 && MediaActions.Source(medium) is not null;
@@ -764,7 +780,7 @@ internal sealed class MachineHost : DisposableBase
     internal List<string> Recover()
     {
         if (_journal is not { } journal) { return []; }
-        using (Gate()) { return MediaActions.Recover(_target.Devices, journal); }
+        using (Gate()) { return MediaActions.Recover(_target.Devices.Installed, journal); }
     }
 
     /// <summary>
@@ -807,7 +823,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 // The last checkpoint takes every changed disk whole: one still being written may drop a snapshot
                 // this one would reuse.
-                devices = _target.Devices;
+                devices = _target.Devices.Installed;
                 checkpoints.Dispose();
                 journal.Commit(checkpoints.Last(devices), close: true);
             }
@@ -855,7 +871,7 @@ internal sealed class MachineHost : DisposableBase
         {
             if (_checkpoints is null) { return null; }
             bool running = _stopped is null && _target.CycleCount < _holdAt;
-            List<JournalDisk> disks = take(_target.Devices, running);
+            List<JournalDisk> disks = take(_target.Devices.Installed, running);
 
             // A checkpoint looks again while a drive is writing; the RAM is written with the look that ends it.
             if (!disks.Exists(disk => disk.Waiting)) { CheckpointRecordings(); }
@@ -910,7 +926,7 @@ internal sealed class MachineHost : DisposableBase
         if (_checkpoints is not null || _journal is not { } journal) { return; }
         try
         {
-            journal.Commit(MediaActions.Journal(_target.Devices, journal));
+            journal.Commit(MediaActions.Journal(_target.Devices.Installed, journal));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -926,7 +942,7 @@ internal sealed class MachineHost : DisposableBase
     /// <exception cref="ArgumentException">There is no such device.</exception>
     internal JsonObject History(JsonObject args)
     {
-        using (Gate()) { return MediaActions.HistoryRequest(_target.Devices, args); }
+        using (Gate()) { return MediaActions.HistoryRequest(_target.Devices.Installed, args); }
     }
 
     /// <summary>
@@ -947,7 +963,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            IDevice device = _target.Devices.FirstOrDefault(device => device.Id == id)
+            IDevice device = _target.Devices.Installed.FirstOrDefault(device => device.Id == id)
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
             if (!Running
@@ -963,9 +979,9 @@ internal sealed class MachineHost : DisposableBase
             try
             {
                 answer = MediaActions.Device(device, action, args, Act);
-                if (answer is null) { _target.DeviceAction(device, action, args); }
+                if (answer is null) { _target.Devices.DeviceAction(device, action, args); }
                 commit |= answer?.String("outcome") != "changed";
-                _checkpoints?.History.Look(_target.Devices);
+                _checkpoints?.History.Look(_target.Devices.Installed);
             }
             finally
             {
@@ -978,7 +994,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 if (keepBlank is null)
                 {
-                    _target.DeviceAction(device, what, with);
+                    _target.Devices.DeviceAction(device, what, with);
                     return;
                 }
 
@@ -986,7 +1002,7 @@ internal sealed class MachineHost : DisposableBase
                 IMedium? previous = slot?.Medium;
                 bool dirty = previous?.IsDirty == true;
                 MediaState? state = device.Media;
-                _target.DeviceAction(device, what, with);
+                _target.Devices.DeviceAction(device, what, with);
                 try
                 {
                     JsonObject captured = MachineConfiguration.Capture(_target);
@@ -1029,15 +1045,15 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            string[]? ids = _target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
+            string[]? ids = _target.Devices.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
             try
             {
-                if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
-                Action? removed = MediaActions.Removed(ids, _target.Devices, action);
-                _target.HardwareAction(id, action, args);
+                if (MediaActions.Hardware(ids, _target.Devices.Installed, action, args) is { } held) { return held; }
+                Action? removed = MediaActions.Removed(ids, _target.Devices.Installed, action);
+                _target.Devices.HardwareAction(id, action, args);
                 removed?.Invoke();
-                MediaActions.MachineOf(_target.Devices, _recoveryId);
-                _checkpoints?.History.Look(_target.Devices);
+                MediaActions.MachineOf(_target.Devices.Installed, _recoveryId);
+                _checkpoints?.History.Look(_target.Devices.Installed);
             }
             finally
             {
@@ -1059,7 +1075,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            return _target.Devices.FirstOrDefault(device => device.Id == id) is { } device
+            return _target.Devices.Installed.FirstOrDefault(device => device.Id == id) is { } device
                 ? MediaActions.Ejected(device).FirstOrDefault(kept => kept.Id == ejected)?.Label
                 : null;
         }
@@ -1077,7 +1093,7 @@ internal sealed class MachineHost : DisposableBase
         bool keeps = KeepsChanges;
         using (Gate())
         {
-            return [.. _target.Devices.SelectMany(device => MediaActions.Ejected(device)
+            return [.. _target.Devices.Installed.SelectMany(device => MediaActions.Ejected(device)
                 .Where(kept => kept.Medium.IsDirty && !(unkept && keeps && MediaActions.Source(kept.Medium) is not null))
                 .Select(kept => (DeviceState.Of(device), kept.Id, kept.Label)))];
         }
@@ -1163,7 +1179,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            if (!MediaActions.CartridgeAtGeneration(_target.Devices, id, generation, out _)) { return false; }
+            if (!MediaActions.CartridgeAtGeneration(_target.Devices.Installed, id, generation, out _)) { return false; }
             ResetCore(shift: false);
             return true;
         }
@@ -1191,7 +1207,7 @@ internal sealed class MachineHost : DisposableBase
     /// <returns>The rows.</returns>
     internal IReadOnlyList<HardwareRow> Hardware()
     {
-        using (Gate()) { return _target.Hardware(); }
+        using (Gate()) { return _target.Devices.Hardware(); }
     }
 
     /// <summary>
@@ -1250,13 +1266,13 @@ internal sealed class MachineHost : DisposableBase
     private const string LisaMouseRequest = "lisa/mouse";
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.
-    private string? SoundRequest() => _target.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));
+    private string? SoundRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));
 
     // The machine's request for its Apple keys or game-port buttons, such as apple2/button, or null.
-    private string? ButtonRequest() => _target.Requests.Keys.FirstOrDefault(key => key.EndsWith("/button", StringComparison.Ordinal));
+    private string? ButtonRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/button", StringComparison.Ordinal));
 
     // The machine's request that clears its terminal's screen, such as apple1/clearScreen, or null.
-    private string? ClearRequest() => _target.Requests.Keys.FirstOrDefault(key => key.EndsWith("/clearScreen", StringComparison.Ordinal));
+    private string? ClearRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/clearScreen", StringComparison.Ordinal));
 
     // Types the next pasted key once its time has come, and sets the time of the one after: longer after a RETURN.
     private void TypeNext()
@@ -1381,7 +1397,7 @@ internal sealed class MachineHost : DisposableBase
                     Publish();
 
                     // Printers and serial ports write what they hold to their files as often as the screen is drawn.
-                    MediaActions.FlushOutput(_target.Devices);
+                    MediaActions.FlushOutput(_target.Devices.Installed);
                 }
 
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
@@ -1398,7 +1414,7 @@ internal sealed class MachineHost : DisposableBase
                 Measure();
 
                 // A disk the machine ejected is kept in the journal as it goes, not at the next checkpoint.
-                if (_checkpoints is { } checkpoints && JournalCheckpoints.HasEjected(_target.Devices))
+                if (_checkpoints is { } checkpoints && JournalCheckpoints.HasEjected(_target.Devices.Installed))
                 {
                     checkpoints.Soon();
                 }
@@ -1446,7 +1462,7 @@ internal sealed class MachineHost : DisposableBase
 
         // After the run thread has stopped, so nothing the machine sends can come after the files close, and the last
         // checkpoint keeps the machine as it stopped.
-        List<string> notes = MediaActions.CloseOutput(_target.Devices);
+        List<string> notes = MediaActions.CloseOutput(_target.Devices.Installed);
         if (CloseJournal() is { } note) { notes.Add(note); }
         notes.AddRange(TakeJournalNotes());
         OutputNotes = notes;

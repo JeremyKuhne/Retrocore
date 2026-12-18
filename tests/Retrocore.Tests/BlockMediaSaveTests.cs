@@ -545,10 +545,10 @@ public sealed class BlockMediaSaveTests
         };
 
         IDebugTarget target = OffMachine.Build(launch);
-        RetrocoreBlockController storage = target.Devices.OfType<RetrocoreBlockController>().Single();
+        RetrocoreBlockController storage = target.Devices.Installed.OfType<RetrocoreBlockController>().Single();
         storage.Media.Should().BeNull("the card's slot is empty");
         storage.Info.Operations.Should().HaveFlag(MediaOperations.Insert, "a disk goes into the empty slot");
-        target.Hardware().Single(row => row.Id == "slot7").Value.Should().Be("Retrocore Block Controller");
+        target.Devices.Hardware().Single(row => row.Id == "slot7").Value.Should().Be("Retrocore Block Controller");
         MachineConfiguration.Capture(target).Object("cards")?.String("7").Should().Be("blockController");
 
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, diskPath: null, blockController: true);
@@ -561,10 +561,10 @@ public sealed class BlockMediaSaveTests
         Command(machine, command: 0, block: 0, buffer: 0x2000).Should().Be(0);
 
         launch.Remove("diskController");
-        OffMachine.Build(launch).Devices.OfType<RetrocoreBlockController>().Should().BeEmpty("nothing asks for the card");
+        OffMachine.Build(launch).Devices.Installed.OfType<RetrocoreBlockController>().Should().BeEmpty("nothing asks for the card");
         launch["diskController"] = "blockController";
         launch["dos"] = "3.3";
-        OffMachine.Build(launch).Devices.OfType<RetrocoreBlockController>().Should().BeEmpty("a dos launch boots its Disk II");
+        OffMachine.Build(launch).Devices.Installed.OfType<RetrocoreBlockController>().Should().BeEmpty("a dos launch boots its Disk II");
     }
 
     // A ProFile on no card, with a clock that never moves.

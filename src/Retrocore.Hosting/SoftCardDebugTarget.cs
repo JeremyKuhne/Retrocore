@@ -418,8 +418,8 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc/>
     public override int? CycleBreak() => _host.CycleBreak();
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<HardwareRow> Hardware() => _host.Hardware();
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
+    public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();
 
     /// <inheritdoc/>
     public override JsonObject DisplayState(bool running) => _host.DisplayState(running);
@@ -483,31 +483,39 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     public override IInputService Input => _host.Input;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's devices and hardware, as its host gives them.
+    ///  </para>
+    /// </remarks>
+    public override IDeviceService Devices => _host.Devices;
+
+    /// <inheritdoc/>
     public override void Reset() => _host.Reset();
 
     /// <inheritdoc/>
     public override bool TakeResetStop() => _host.TakeResetStop();
 
-    /// <inheritdoc/>
-    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Requests;
+    /// <inheritdoc cref="IDeviceService.Requests"/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Devices.Requests;
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => _host.StatusEvents();
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _host.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _host.Devices.Installed;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        _host.DeviceAction(device, action, args);
+        _host.Devices.DeviceAction(device, action, args);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args) =>
-        _host.HardwareAction(id, action, args);
+        _host.Devices.HardwareAction(id, action, args);
 
-    /// <inheritdoc/>
-    public override JsonObject? Cards() => _host.Cards();
+    /// <inheritdoc cref="IDeviceService.Cards"/>
+    public override JsonObject? Cards() => _host.Devices.Cards();
 
-    /// <inheritdoc/>
-    public override IEnumerable<string> RestoreCards(JsonObject cards) => _host.RestoreCards(cards);
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
+    public override IEnumerable<string> RestoreCards(JsonObject cards) => _host.Devices.RestoreCards(cards);
 }

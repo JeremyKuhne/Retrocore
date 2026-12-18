@@ -184,7 +184,7 @@ internal sealed partial class CocoDebugTarget
         new("Vectors, from the ROM", 0xFFE0, 0x20, "rom")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -193,8 +193,8 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc/>
     public override ProcessorCycle LastCycle => _machine.LastCycle;
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
     /// <summary>
     ///  Copies a 6809's registers into a frame, in the instruction set's register order.
@@ -395,7 +395,7 @@ internal sealed partial class CocoDebugTarget
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         CocoConfiguration configuration = _machine.Configuration;

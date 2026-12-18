@@ -209,11 +209,11 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     public override (string Name, ushort Start, int Length) MemoryScope => ("Page zero", 0x0000, 256);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
@@ -366,7 +366,7 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         AltairConfiguration configuration = _machine.Configuration;
@@ -419,7 +419,7 @@ internal sealed partial class AltairDebugTarget
         ];
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");

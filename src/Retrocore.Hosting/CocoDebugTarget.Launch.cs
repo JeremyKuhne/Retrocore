@@ -299,7 +299,7 @@ internal sealed partial class CocoDebugTarget
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");

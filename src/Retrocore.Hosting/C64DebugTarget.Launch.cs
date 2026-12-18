@@ -175,7 +175,7 @@ internal sealed partial class C64DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     /// <remarks>
     ///  <para>
     ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and

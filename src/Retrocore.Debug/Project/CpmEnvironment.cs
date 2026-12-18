@@ -22,9 +22,10 @@ namespace Retrocore.Debug.Project;
 ///   program added as <c>&lt;NAME&gt;.COM</c> and the target's <c>files</c> under their names (<see cref="CpmDisk"/>,
 ///   in the machine's sector order, <see cref="CpmSectorOrder"/>): the Kaypro II's as <c>&lt;name&gt;.img</c>, the
 ///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, and the Altair's (CP/M 2.2b, 56K) as
-///   <c>&lt;name&gt;.dsk</c>. Without the system disk the build writes the program alone and says what it needs, and a
-///   launch fails naming it. A launch puts the disk in the drive CP/M boots, and once CP/M shows <c>A&gt;</c>, types
-///   the program's name. The Apple II with a SoftCard and the Model 4P are not built yet.
+///   <c>&lt;name&gt;.dsk</c>. Without the system disk the build fails naming it, as a launch does, or with
+///   <c>--allow-missing-media</c> writes the program alone. A launch puts the disk in the drive CP/M boots, and once
+///   CP/M shows <c>A&gt;</c>, types the program's name. The Apple II with a SoftCard and the Model 4P are not built
+///   yet.
 ///  </para>
 /// </remarks>
 internal sealed class CpmEnvironment : TargetEnvironment
@@ -185,7 +186,8 @@ internal sealed class CpmEnvironment : TargetEnvironment
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, machine.Set);
             return new(file, "CP/M command (.COM)", Image: null, ImageKind: null,
-                $"no disk: {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}");
+                $"put it on a CP/M disk as {name}.COM, and type {name} at the prompt",
+                BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
         }
 
         byte[] original = File.ReadAllBytes(system);

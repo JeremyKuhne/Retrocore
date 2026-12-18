@@ -657,9 +657,8 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            string note = build.Media.Note ?? "";
-            note.Should().StartWith("no disk: ProDOS 2.4.3's disk, for an Apple II prodos target's disk, which takes its boot blocks and its PRODOS file, was not found by its hash in ");
-            note.Should().EndWith("The binary is the system file GAME.SYSTEM");
+            (build.Media.Missing ?? "").Should().StartWith("ProDOS 2.4.3's disk, for an Apple II prodos target's disk, which takes its boot blocks and its PRODOS file, was not found by its hash in ");
+            build.Media.Note.Should().Be("the binary is the system file GAME.SYSTEM, which ProDOS loads at $2000");
             File.Exists(Path.Join(_folder, "artifacts", "prodos", "game.po")).Should().BeFalse();
         }
     }
@@ -842,7 +841,7 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            (build.Media.Note ?? "").Should().StartWith("no disk: the Kaypro II's CP/M 2.2 system disk, for a Kaypro II cpm target's disk,");
+            (build.Media.Missing ?? "").Should().StartWith("the Kaypro II's CP/M 2.2 system disk, for a Kaypro II cpm target's disk,");
         }
 
         Write("main.s", "DATA:\n    .byte 1\nSTART:\n    RET\n");
@@ -865,7 +864,7 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            (onModel4.Media.Note ?? "").Should().StartWith("no disk: the TRS-80 Model 4's CP/M 2.2 system disk (Montezuma Micro, BIOS 2.32),");
+            (onModel4.Media.Missing ?? "").Should().StartWith("the TRS-80 Model 4's CP/M 2.2 system disk (Montezuma Micro, BIOS 2.32),");
         }
 
         Write("retrocore.json", """
@@ -882,7 +881,7 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            (onAltair.Media.Note ?? "").Should().StartWith("no disk: the Altair 8800's CP/M 2.2b disk (56K, version 2.3),");
+            (onAltair.Media.Missing ?? "").Should().StartWith("the Altair 8800's CP/M 2.2b disk (56K, version 2.3),");
         }
 
         Write("main.s", "START:\n    RET\n");
@@ -933,7 +932,7 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            (build.Media.Note ?? "").Should().StartWith("no disk: LDOS 5.1.3's disk for the Model III (SMAL-LDOS), for a Model III trsdos target's disk,");
+            (build.Media.Missing ?? "").Should().StartWith("LDOS 5.1.3's disk for the Model III (SMAL-LDOS), for a Model III trsdos target's disk,");
         }
 
         // A file's address and a name the SDK does not write are refused, with the DOS's disk found or not.
@@ -954,7 +953,7 @@ public sealed class ProjectEnvironmentTests
         }
         else
         {
-            (model4.Media.Note ?? "").Should().StartWith("no disk: TRSDOS 6.0's disk for the Model 4, as a DMK image,").And.Contain("or instead, TRSDOS 6.0's disk for the Model 4, as an IMD image");
+            (model4.Media.Missing ?? "").Should().StartWith("TRSDOS 6.0's disk for the Model 4, as a DMK image,").And.Contain("or instead, TRSDOS 6.0's disk for the Model 4, as an IMD image");
         }
 
         Action model1 = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model1"));

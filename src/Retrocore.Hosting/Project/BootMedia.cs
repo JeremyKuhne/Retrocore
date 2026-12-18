@@ -210,7 +210,7 @@ internal static class BootMedia
     internal static string Missing(BootMediaSet set, IReadOnlyList<string> roots)
     {
         string files = string.Join(", ", set.Files.Select(file => $"{file.Name} (SHA-1 {file.Sha1})"));
-        string searched = roots.Count == 0 ? "no folder, as none of them exists" : string.Join(", ", roots);
+        string searched = roots.Count == 0 ? "any folder, as no folder to look in exists" : string.Join(", ", roots);
         string variable = set.Variable is { } name ? $", or the folder {name} names" : "";
         // A set of one file, such as a system's disk, is named as one thing.
         (string were, string their, string hashes, string they, string them) = set.Files.Count == 1

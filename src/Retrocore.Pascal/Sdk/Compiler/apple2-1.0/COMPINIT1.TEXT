@@ -99,7 +99,8 @@
     END;
 
     (** Enters the standard types' names, INPUT, OUTPUT and KEYBOARD, FALSE,
-        TRUE, NIL and MAXINT.
+        TRUE, NIL and MAXINT, and the procedures FILEHAND and SOFTBUF, of
+        segments 29 and 28.
         Also: ENTSTDNAMES (UCSD20) *)
     PROCEDURE EnterStandardNames;
       VAR

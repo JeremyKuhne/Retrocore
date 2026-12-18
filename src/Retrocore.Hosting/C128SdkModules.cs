@@ -44,6 +44,16 @@ internal static class C128SdkModules
     internal const int ScreenEditorSize = 0x1000;
 
     /// <summary>
+    ///  Where the kernal starts, the last 8K of 318020.
+    /// </summary>
+    internal const int KernalOrigin = 0xE000;
+
+    /// <summary>
+    ///  The size of the kernal.
+    /// </summary>
+    internal const int KernalSize = 0x2000;
+
+    /// <summary>
     ///  Gets the 128's sources' directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Pet", "C128");
@@ -131,6 +141,38 @@ internal static class C128SdkModules
             || section.Size != ScreenEditorSize)
         {
             throw new InvalidDataException("The screen editor's source must fill $C000-$CFFF.");
+        }
+
+        return section.Bytes.ToArray();
+    }
+
+    /// <summary>
+    ///  Assembles the kernal, <c>$E000-$FFFF</c> of the kernal chip, 318020.
+    /// </summary>
+    /// <param name="directory">The 128's sources' directory.</param>
+    /// <param name="revision">The chip's revision, 3 or 5.</param>
+    /// <returns>The ROM's bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$E000-$FFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    internal static byte[] AssembleKernal(string directory, int revision)
+    {
+        if (revision is not (3 or 5))
+        {
+            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The kernal's revision is 3 or 5.");
+        }
+
+        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
+        AssemblyResult result = C64SdkModules.Assemble(
+            Path.Join(directory, "Kernal.asm"),
+            KernalOrigin,
+            KernalSize,
+            symbols);
+
+        if (result.Sections is not [AssemblySection section]
+            || section.Origin != KernalOrigin
+            || section.Size != KernalSize)
+        {
+            throw new InvalidDataException("The kernal's source must fill $E000-$FFFF.");
         }
 
         return section.Bytes.ToArray();

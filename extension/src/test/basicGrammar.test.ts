@@ -323,6 +323,7 @@ test("SmartBASIC finds its words only as whole words", () => {
     assert.ok(has(scopes("smartbasic", "35 A1TO=2", "A1TO"), "variable.other"), "a name's digits are part of it");
     assert.ok(has(scopes("smartbasic", "36 PRINT.5", "PRINT"), "keyword.other"), "a full stop ends a word");
     assert.ok(has(scopes("smartbasic", "37 X=USR1(2)", "USR1"), "variable.other"), "USR1 is a name");
+    assert.ok(has(scopes("smartbasic", "38 PRINT 1D2", "D2"), "variable.other"), "no D exponent");
     assert.ok(has(scopes("smartbasic", "10REM hi", "hi"), "comment.line"), "REM right after the line number");
     assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "LEFT$"), "support.function"));
     assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "CHR$"), "support.function"));

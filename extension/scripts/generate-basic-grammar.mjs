@@ -166,7 +166,8 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
         })),
         { match: matching(reserved.map(word => `(${separate ? separated(word, literal) : (conditional.has(word) ? `${written(word, pattern(word))}(?![A-Za-z0-9_\`])` : written(word, pattern(word)))})`).join("|")), captures },
         { match: "\\?", name: `keyword.other.${scope}` },
-        { match: "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?", name: `constant.numeric.${scope}` },
+        // SmartBASIC's numbers take only an E exponent; 1D2 is 1 and the name D2.
+        { match: `(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee${literal ? "" : "Dd"}][+-]?\\d+)?`, name: `constant.numeric.${scope}` },
         { match: names, name: `variable.other.${scope}` },
         { match: ":", name: `punctuation.separator.statement.${scope}` },
         { match: "[;,]", name: `punctuation.separator.${scope}` }

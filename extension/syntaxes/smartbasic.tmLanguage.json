@@ -388,7 +388,7 @@
           "name": "keyword.other.retrocore-smartbasic"
         },
         {
-          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?",
           "name": "constant.numeric.retrocore-smartbasic"
         },
         {

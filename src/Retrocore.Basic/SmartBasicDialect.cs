@@ -32,8 +32,8 @@ namespace Retrocore.Basic;
 ///   <see cref="BasicDialect.Detokenize(ReadOnlySpan{byte})"/> gives LIST's spelling in text that reads back to the
 ///   same tokens (<see cref="SmartBasicListing.Source"/>). For the analysis the other dialects share,
 ///   <see cref="Crunch"/> gives the line in the Microsoft form, as Atari BASIC's does: each statement's name,
-///   operator word and built-in function as a token from $80, in the order of <see cref="Keywords"/>, and everything
-///   else as plain characters.
+///   operator (words and symbols) and built-in function as a token from $80, in the order of <see cref="Keywords"/>,
+///   and everything else as plain characters.
 ///  </para>
 ///  <para>
 ///   SAVE writes a program as text, each line as SmartBASIC lists it with LIST_SPACE 0, and LOAD types the file's
@@ -133,7 +133,7 @@ internal sealed class SmartBasicDialect : BasicDialect
     // The most lines the index can hold: a line is at least 4 bytes of index and 3 of tokens.
     private const int MaximumLines = 0x10000 / 7;
 
-    // The REM, DATA and & statements, whose text keeps what was typed.
+    // The & statement, which takes the rest of the line as its text.
     private const byte AmpersandStatement = SmartBasicSyntax.AmpersandStatement;
 
     // The keyboard gives characters below $80; INPUT_LINE stops at 128.
@@ -306,8 +306,9 @@ internal sealed class SmartBasicDialect : BasicDialect
     /// <remarks>
     ///  <para>
     ///   These are the stored bytes of the line's statements, without the 0 that ends them. The text is read as
-    ///   COMMAND_LOOP reads a typed line after its number: spaces and colons are skipped first (STATEMENT_SEPARATOR), and
-    ///   then TOKENIZE_LINE reads it; nothing left gives no bytes, which deletes a line. New variables are added to
+    ///   COMMAND_LOOP reads a typed line after its number: spaces (any character from $01 to $20, as SKIP_SPACES
+    ///   takes them) and colons are skipped first (STATEMENT_SEPARATOR), and then TOKENIZE_LINE reads it; nothing
+    ///   left gives no bytes, which deletes a line. New variables are added to
     ///   <see cref="Symbols"/>; <see cref="Instance"/> keeps none. A line SmartBASIC refuses throws
     ///   <see cref="BasicSyntaxException"/>.
     ///  </para>
@@ -429,6 +430,15 @@ internal sealed class SmartBasicDialect : BasicDialect
     ///  Reads a program as SAVE writes it: lines of text, each ended by a carriage return, which LOAD types in after a
     ///  NEW.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Characters up to $20 before a line's number are skipped, as SKIP_SPACES skips them, so a line feed after each
+    ///   carriage return or zeros padding the file's last block make no lines. Each line is tokenized whole: where
+    ///   LOAD's INPUT_LINE would stop a line at its 128th character, or act on a control character in it as an editing
+    ///   key, the program read here can differ from what LOAD leaves. A line SAVE writes can be longer than the line
+    ///   typed, since LIST's form adds spaces after commas, semicolons and word operators.
+    ///  </para>
+    /// </remarks>
     /// <param name="bytes">The file.</param>
     /// <returns>The program.</returns>
     /// <exception cref="InvalidDataException">A line has no number, or SmartBASIC refuses it.</exception>
@@ -444,7 +454,7 @@ internal sealed class SmartBasicDialect : BasicDialect
             ReadOnlySpan<byte> line = bytes[start..end];
             start = end + 1;
             int at = 0;
-            while (at < line.Length && line[at] == ' ') { at++; }
+            while (at < line.Length && line[at] <= 0x20) { at++; }
             if (at == line.Length) { continue; }
             int digits = at;
             long number = 0;
@@ -600,11 +610,11 @@ internal sealed class SmartBasicDialect : BasicDialect
         return offsets;
     }
 
-    // COMMAND_NUMBERED_LINE after the number: STATEMENT_SEPARATOR's spaces and colons, then TOKENIZE_LINE.
+    // COMMAND_NUMBERED_LINE after the number: STATEMENT_SEPARATOR's spaces ($01-$20) and colons, then TOKENIZE_LINE.
     private static byte[] TokenizeText(ReadOnlySpan<byte> text, List<SmartBasicSymbol> symbols, out int[] sources)
     {
         int start = 0;
-        while (start < text.Length && text[start] is (byte)' ' or (byte)':') { start++; }
+        while (start < text.Length && text[start] is (>= 0x01 and <= 0x20) or (byte)':') { start++; }
         if (start == text.Length)
         {
             sources = [];
@@ -639,7 +649,7 @@ internal sealed class SmartBasicDialect : BasicDialect
             if (at > 0xFFFF) { throw new InvalidDataException($"Line {number} at ${address:X4} runs past $FFFF."); }
             byte length = memory.Read(at);
             if (length == 0) { break; }
-            if (tokens.Count + 1 + length > SmartBasicSyntax.MaximumLength || at + length > 0xFFFF)
+            if (tokens.Count + 1 + length >= SmartBasicSyntax.MaximumLength || at + length > 0xFFFF)
             {
                 throw new InvalidDataException($"Line {number} at ${address:X4} is not a SmartBASIC line.");
             }

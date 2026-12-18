@@ -53,19 +53,22 @@ public sealed class SmartBasicNumbersTests
             byte[] bytes = [.. text.Select(c => (byte)c), 0];
             int index = 0;
             byte[] value = new byte[SmartBasicNumbers.Size];
-            bool parsed;
+            bool parsed = false;
+            bool overflow = false;
             try
             {
                 parsed = SmartBasicNumbers.Parse(bytes, ref index, value);
             }
             catch (OverflowException)
             {
-                parsed = false;
+                overflow = true;
             }
 
+            // The program returns with carry for a number too big, and stops at its Overflow error otherwise.
             Z80Processor<Z80TestBus> cpu = Call("STRING_TO_FLOAT", bytes, out Z80TestBus bus);
-            bool carry = cpu.Registers.PC != Return || (cpu.Registers.F & 1) != 0;
-            parsed.Should().Be(!carry, text);
+            bool stopped = cpu.Registers.PC != Return;
+            overflow.Should().Be(stopped, text);
+            parsed.Should().Be(!stopped && (cpu.Registers.F & 1) == 0, text);
             if (!parsed) { continue; }
             (cpu.Registers.DE - Text).Should().Be(index, text);
             byte[] fac = bus.Memory.AsSpan(Symbol("FAC"), SmartBasicNumbers.Size).ToArray();

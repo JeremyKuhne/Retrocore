@@ -141,7 +141,7 @@ public sealed partial class BasicProgram
     ///  Gets the program as a tokenized file holds it, linked for an address; a SmartBASIC program as SAVE's text.
     /// </summary>
     /// <param name="address">Where the first line is to be; by default, the dialect's usual place.</param>
-    /// <returns>The bytes, ending with the zero link.</returns>
+    /// <returns>The bytes, ending with the zero link; for SmartBASIC, the text SAVE writes.</returns>
     public byte[] ToImage(int? address = null)
     {
         if (Dialect is IntegerBasicDialect) { return IntegerBasicDialect.Image(this); }

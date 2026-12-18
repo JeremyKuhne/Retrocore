@@ -373,8 +373,9 @@ internal static class SmartBasicNumbers
         return true;
     }
 
-    // STRING_TO_FLOAT_EXPONENT: the exponent's digits, added to the power; false when too big. An exponent of more
-    // than 129 makes the number 0 when negative, leaving the index at the digit that made it too long.
+    // STRING_TO_FLOAT_EXPONENT: the exponent's digits, added to the power; false when too big. A third digit after
+    // 12 or more (an exponent of 120 or more) is too big, or makes the number 0 when negative, leaving the index at
+    // that digit.
     private static bool ReadExponent(ReadOnlySpan<byte> text, ref int at, ref byte decimalExponent, SmartBasicAccumulator fac)
     {
         at++;

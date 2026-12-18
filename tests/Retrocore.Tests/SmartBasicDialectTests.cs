@@ -322,6 +322,19 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
+    ///  Characters up to $20 before a line's number are skipped, as SKIP_SPACES skips them: a line feed after each
+    ///  carriage return and zeros after the last line make no lines, and a tab after the number is a space.
+    /// </summary>
+    [TestMethod]
+    public void LoadSkipsControlCharactersBeforeALine()
+    {
+        byte[] file = [.. Encoding.ASCII.GetBytes("10? 1\r\n20\t:? 2\r\n"), 0, 0, 0];
+        BasicProgram loaded = BasicProgram.FromImage(SmartBasicDialect.Instance, file);
+        loaded.Lines.Select(line => line.Number).Should().Equal(10, 20);
+        loaded.Dialect.FormatLine(loaded.Lines[1]).Should().Be("20 PRINT 2");
+    }
+
+    /// <summary>
     ///  A program in memory reads from the line index and the symbol table.
     /// </summary>
     [TestMethod]

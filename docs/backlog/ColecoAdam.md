@@ -419,8 +419,8 @@ Steps, one PR each:
    statements' words and with `?` for PRINT, and LOAD types it back in after a NEW. A REM's, DATA's or `&`'s text
    keeps every character typed after the word, and LIST puts a space before it, so each SAVE and LOAD adds a space
    to a REM's text. The dialect's text form leaves that space out, so it reads back to the same tokens. Writing a
-   program into memory and clearing the variables wait for step 3, which needs SmartBASIC's run-time state; so does
-   the dialect's memory image and its statement offsets within a stored line, which the debugger may use.
+   program into memory, the dialect's memory image and clearing the variables wait for step 3, which needs
+   SmartBASIC's run-time state.
 3. **Debugging at BASIC's level**: the BASIC thread (breakpoints on lines, from the source's interpreter loop),
    variables, the extension's language for `.smart.bas` files, and a `basic` launch that loads SmartBASIC from its
    tape and then the program.

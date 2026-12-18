@@ -32,7 +32,7 @@ internal static class SmartBasicListing
     // The widest line number, 65535, as PRINT_DECIMAL's five powers of ten print it.
     private const int LineNumberWidth = 5;
 
-    // The token a statement takes from a THEN that a statement follows, and the comma and semicolon.
+    // The comma and semicolon, which LIST follows with a space.
     private const byte Comma = 0xB9;
     private const byte Semicolon = 0xBA;
 

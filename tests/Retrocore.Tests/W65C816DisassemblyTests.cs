@@ -177,6 +177,40 @@ public sealed partial class W65C816DisassemblyTests
     }
 
     /// <summary>
+    ///  Wrapped data still applies to RAM at the bank head when its original start is mapped as ROM.
+    /// </summary>
+    [TestMethod]
+    public void InspectorPinsWrappedDataWhenOnlyTheSecondRangeApplies()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120010, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x80;
+        target.Bytes[0x120001] = 0x3E;
+        target.Bytes[0x120010] = 0xD0;
+        target.Bytes[0x120011] = 0xEE;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-ram-data.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("    .byte $01, $80, $3E\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: BankedArea.Ram));
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120040",
+            ["address"] = 0x40
+        });
+
+        inspected["instruction"].Should().BeNull();
+        inspected.Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
     ///  Wrapped data and the preceding label belong to the source bank, not the next bank's live instruction.
     /// </summary>
     [TestMethod]

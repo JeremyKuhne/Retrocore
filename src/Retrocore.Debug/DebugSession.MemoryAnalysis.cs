@@ -328,19 +328,20 @@ internal sealed partial class DebugSession
         IEnumerable<int> candidates = _debug.Modules.SelectMany(module => module.DataStatements).Select(start => (int)start);
         int claimed = -1;
         bool wrapped = false;
+        foreach (SourceMapModule module in _debug.Modules.OfType<SourceMapModule>())
+        {
+            foreach ((uint start, AssemblyAddressRange range) in module.WrappedDataRuns)
+            {
+                AddWrappedRange(range, (int)start);
+            }
+        }
+
         foreach (int start in candidates.Distinct().Order())
         {
             // A statement starting below the window and running into it keeps the part inside.
             if (start >= last) { continue; }
             DebugPosition? statement = start < claimed ? null : position(start);
-            if (statement is { Data: true, WrappedRanges: { } ranges } && statement.Start == start)
-            {
-                wrapped = true;
-                AddWrappedRange(ranges.First, start);
-                AddWrappedRange(ranges.Second, start);
-                continue;
-            }
-
+            if (statement is { Wraps: true }) { continue; }
             int size = statement is not null && statement.Data && statement.Start == start ? statement.Size : 0;
             int end = Math.Min(last, start + size);
             int first = Math.Max(origin, start);
@@ -406,6 +407,7 @@ internal sealed partial class DebugSession
                 int stop = first + 1;
                 while (stop < end && Applies(stop)) { stop++; }
                 regions.Add(new AnalysisRegion(first, stop - first, AnalysisRegionKind.Data));
+                wrapped = true;
                 first = stop;
             }
         }

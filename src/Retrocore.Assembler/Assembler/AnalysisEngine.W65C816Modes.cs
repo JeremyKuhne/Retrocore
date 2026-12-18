@@ -40,6 +40,7 @@ internal sealed partial class AnalysisEngine
     {
         ulong[] reached = new ulong[_length];
         ulong[] processed = new ulong[_length];
+        W65C816AddressFacts[] addresses = new W65C816AddressFacts[_length];
         Stack<int> pending = new();
         int[]? linearPinBytes = null;
         SortedSet<int>? continuations = null;
@@ -91,6 +92,7 @@ internal sealed partial class AnalysisEngine
 
             ulong remaining = reached[start] & ~processed[start];
             processed[start] = reached[start];
+            W65C816AddressFacts beforeAddresses = addresses[start];
             for (; remaining != 0; remaining &= remaining - 1)
             {
                 int incoming = BitOperations.TrailingZeroCount(remaining);
@@ -131,10 +133,11 @@ internal sealed partial class AnalysisEngine
                     : frame != 0 && PreservesReturnFrame(in instruction, state) ? frame : 0;
 
                 ulong after = (ulong)TransferMode(in instruction, mode) << outgoingFrame;
+                W65C816AddressFacts afterAddresses = TransferAddresses(in instruction, mode, beforeAddresses);
                 uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
-                    if (carryTaken != false) { Add(destination, after); }
+                    if (carryTaken != false) { Add(destination, after, afterAddresses); }
                 }
                 else if (flow is DisassemblyFlow.IndirectJump or DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
                 {
@@ -162,23 +165,26 @@ internal sealed partial class AnalysisEngine
 
                     // The callee can return in a different mode; do not infer a calling convention from its opcode.
                     after = AllModes;
+                    afterAddresses = default;
                 }
                 else if (flow is DisassemblyFlow.Break or DisassemblyFlow.Wait)
                 {
                     after = AllModes;
+                    afterAddresses = default;
                 }
 
                 if (pinRemaining == 0 || distance < pinRemaining)
                 {
                     int next = _map.StorageOffset(start + distance);
-                    if (next < _length) { Add(_map.AddressAtOffset(next), after); }
+                    if (next < _length) { Add(_map.AddressAtOffset(next), after, afterAddresses); }
                 }
             }
         }
 
+        _inferredAddresses = addresses;
         return reached;
 
-        void Add(uint address, ulong modes)
+        void Add(uint address, ulong modes, W65C816AddressFacts facts = default)
         {
             if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data) { return; }
             if (_project.DecodeModeHints?.TryGetValue(address, out IsaDecodeState hint) == true)
@@ -186,7 +192,14 @@ internal sealed partial class AnalysisEngine
                 modes = ApplyHint(modes, hint);
             }
 
-            if ((reached[offset] | modes) == reached[offset]) { return; }
+            W65C816AddressFacts joined = reached[offset] == 0 ? facts : addresses[offset].Join(facts);
+            if ((reached[offset] | modes) == reached[offset] && joined == addresses[offset]) { return; }
+            if (joined != addresses[offset])
+            {
+                addresses[offset] = joined;
+                processed[offset] = 0;
+            }
+
             reached[offset] |= modes;
             pending.Push(offset);
         }

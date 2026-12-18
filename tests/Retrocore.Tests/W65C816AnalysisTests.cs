@@ -516,6 +516,55 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A wide accumulator transfer and a native program-bank push/pull establish direct and data-bank bases.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowUsesKnownDirectPageAndDataBankForReferences()
+    {
+        AnalysisProject project = new(
+            [0xA9, 0xF0, 0xFF, 0x5B, 0x4B, 0xAB, 0xA5, 0x30, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: false, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.References.Should().Contain(new DisassemblyReference(0x128006, 0x000020, DisassemblyReferenceKind.Read))
+            .And.Contain(new DisassemblyReference(0x128008, 0x121234, DisassemblyReferenceKind.Read));
+
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A completed block move selects its destination bank, but conflicting joins must not guess one.
+    /// </summary>
+    /// <param name="agree">Whether both paths select the same destination bank.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree)
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x03, 0x44, agree ? (byte)0x34 : (byte)0x35, 0x56, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        IEnumerable<uint> loads = result.References
+            .Where(reference => reference.Source == 0x12800A && reference.Kind == DisassemblyReferenceKind.Read)
+            .Select(reference => reference.Target);
+
+        if (agree) { loads.Should().Equal(0x341234u); }
+        else { loads.Should().BeEmpty(); }
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
     /// <param name="pinCall">Whether the call instruction has a code reservation.</param>

@@ -996,6 +996,23 @@ public sealed class ProjectEnvironmentTests
         build.Should().Throw<ProjectException>().WithMessage("*environment.inc for wozmon is for targets whose environment is wozmon.*");
     }
 
+    /// <summary>
+    ///  The TRS-80's <c>machine.inc</c> refuses a <c>cpm</c> target, whose Model 4 system pages the ROM it calls out;
+    ///  the environment's own header, which names the same <c>RETURN</c>, is the one such a target includes.
+    /// </summary>
+    [TestMethod]
+    public void Trs80HeaderIsNotForCpm()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "hello", "cpu": "z80", "sources": ["hello.s"],
+              "targets": { "cpm": { "machine": "trs80-model4", "environment": "cpm" } } }
+            """);
+
+        Write("hello.s", ".include <machine.inc>\n.include <environment.inc>\n    RET\n");
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("cpm"));
+        build.Should().Throw<ProjectException>().WithMessage("*machine.inc for the TRS-80 is not for cpm, which pages the ROM out.*");
+    }
+
     private static byte[] Bytes(Apple1Machine machine, int address, int count) =>
         [.. Enumerable.Range(address, count).Select(at => machine.Bus.Peek((ushort)at))];
 

@@ -27,11 +27,11 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class SdkCompatibilityTests
 {
-    // Each environment on every machine the build lets it run on (ProjectTarget's list), but TRSDOS on the Model I and
-    // the Model 4P and CP/M on the Model 4P, which have no memory map yet, and bare on each machine a machine.inc is
-    // for, with the headers it has beside environment.inc: the Altair's 8080 has no cpu.inc; under CP/M the Kaypro and
-    // the Altair have no machine.inc, the Apple II's names its 6502 ROMs, and the TRS-80's machine.inc and cpm's
-    // environment.inc both define RETURN, so a CP/M target there cannot include both yet.
+    // Each environment but bare on every machine ProjectTarget pairs it with, but TRSDOS on the Model I and the Model
+    // 4P and CP/M on the Model 4P, which have no memory map, and bare only on each machine a machine.inc is for, with
+    // the headers it has beside environment.inc: the Altair's 8080 has no cpu.inc; under CP/M the Kaypro and the
+    // Altair have no machine.inc, the Apple II's names its 6502 ROMs, and the TRS-80's refuses cpm, whose Model 4
+    // system pages the ROM out.
     private static readonly (string Machine, string Environment, string? Headers)[] s_targets =
     [
         ("apple1", "bare", "cpu machine"),

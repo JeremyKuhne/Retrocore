@@ -213,6 +213,14 @@ public class SdkDocumentationTests
         ["z80"] = "Retrocore.Machines.Trs80"
     };
 
+    // The project whose sources each template's links reach: one of its machines', as a sample's.
+    private static readonly Dictionary<string, string> s_templateMachines = new()
+    {
+        ["6502"] = "Retrocore.Machines.Apple2",
+        ["6809"] = "Retrocore.Machines.Coco",
+        ["z80"] = "Retrocore.Machines.Trs80"
+    };
+
     /// <summary>
     ///  Every assembly source in the repository passes the lint as the editor runs it: each project's sources,
     ///  its ROMs and software together, and each sample with its machine's. It names no source folder, so a new
@@ -283,9 +291,11 @@ public class SdkDocumentationTests
         {
             List<string> roots = Sources(template);
             if (roots.Count == 0) { continue; }
+            string folder = Path.GetFileName(template);
+            s_templateMachines.Should().ContainKey(folder, $"sdk/1/templates/{folder}'s links need its machine's project in s_templateMachines");
             List<SourceAnalysis> sources = [.. roots.Select(file => SourceAnalysis.Assemble(file, _ => null))];
-            List<SourceAnalysis> reach = [.. sources, .. projects["Retrocore.Machines.Apple2"]];
-            string name = $"sdk/1/templates/{Path.GetFileName(template)}";
+            List<SourceAnalysis> reach = [.. sources, .. projects[s_templateMachines[folder]]];
+            string name = $"sdk/1/templates/{folder}";
             problems.AddRange(sources.SelectMany(analysis => OwnProblems(analysis, reach, name)));
         }
 

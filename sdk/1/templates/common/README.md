@@ -52,12 +52,9 @@ launch.json is needed.
 - `src/main.s` is the program, the same for every target.
 - `src/platform/<family>/` is each machine family's console, which `main.s` writes with, and
   `src/platform/<environment>/` is how a program ends in each environment, and the console too where the
-  environment owns the screen, as `sos` does. A target assembles its family's folder,
-  then its model's (`src/platform/apple2-iie/`, say), then its environment's, before `src/`'s own files; a later
-  folder's file replaces an earlier one's of the same name.
-- `LOWERCASE` is a build switch: the project gives every target 0, and a target whose machine shows lowercase sets it
-  to 1 in its `defines`.
-- `tests/` holds the transcripts `dotnet retrocore test` plays on the targets.
+  environment owns the screen. A target assembles its family's folder, then its model's (named for its machine), then
+  its environment's, before `src/`'s own files; a later folder's file replaces an earlier one's of the same name.
+{{notes}}- `tests/` holds the transcripts `dotnet retrocore test` plays on the targets.
 - `{{workflow}}`, at the repository's root, builds every target and plays the transcripts on each push to main, each
   pull request and by hand, and keeps what they built, once `dotnet tool restore` can find the tool (see
   [Building](#building)).
@@ -68,7 +65,7 @@ Add an entry to `targets` in `retrocore.json`, naming a machine as the extension
 environment:
 
 ```jsonc
-"apple2-bare": { "machine": "apple2-iie-enhanced", "environment": "bare", "defines": { "LOWERCASE": 1 } }
+{{example}}
 ```
 
 A machine family or environment with no platform folder yet needs one, with the same routines as the others.

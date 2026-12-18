@@ -30,9 +30,9 @@ namespace Retrocore.Cpu.Tms9900;
 ///   HOLD (§2.9.2) is taken between steps rather than at the next non-memory cycle within an instruction, so an
 ///   instruction in progress finishes before the hold state starts, which can take longer than the data manual's
 ///   bound of (4 + W) clocks plus setup and HOLDA's one; and as a hold never falls inside an instruction, the
-///   extra clock the chip takes after a hold that interrupts a CRU transfer is never taken. Likewise a CRU transfer has no clocks of its own within its
-///   instruction (§2.9.3 gives an output bit two), so the CRU sees an instruction's bits in order but not their
-///   spacing.
+///   extra clock the chip takes after a hold that interrupts a CRU transfer is never taken. Likewise a CRU transfer
+///   has no clocks of its own within its instruction (§2.9.3 pulses CRUCLK in an output bit's second clock), so the
+///   CRU sees an instruction's bits in order but not their spacing.
 ///  </para>
 /// </remarks>
 public sealed partial class Tms9900Processor<TBus>
@@ -160,13 +160,20 @@ public sealed partial class Tms9900Processor<TBus>
     public bool IsHoldAcknowledged { get; private set; }
 
     /// <summary>
+    ///  Gets whether a line holds the processor, as every core reports it: here HOLD, while
+    ///  <see cref="IsHoldAcknowledged"/> is set. READY's waits are part of each step's clocks, so they never show.
+    /// </summary>
+    public bool IsHeld => IsHoldAcknowledged;
+
+    /// <summary>
     ///  Gets whether LOAD has been asserted and not yet taken.
     /// </summary>
     public bool IsLoadPending => _loadPending;
 
     /// <summary>
     ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in the idle state. The hold state
-    ///  does not change it, since an interrupt does not end the hold state; <see cref="IsHoldAcknowledged"/> shows it.
+    ///  does not change it, as a line that holds the processor changes no core's status; <see cref="IsHeld"/> shows
+    ///  it.
     /// </summary>
     public ProcessorExecutionStatus Status =>
         _idle ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
@@ -192,15 +199,16 @@ public sealed partial class Tms9900Processor<TBus>
     ///  of the hold state.
     /// </summary>
     /// <returns>
-    ///  What the step reached: <see cref="StepStop.Waiting"/> for <c>IDLE</c> and each pass of the idle state, and
-    ///  <see cref="StepStop.BudgetExhausted"/> for a clock of the hold state, which reaches no boundary.
+    ///  What the step reached: <see cref="StepStop.Waiting"/> for <c>IDLE</c> and each pass of the idle state. A
+    ///  clock of the hold state reaches no boundary, so it gives <see cref="StepStop.BudgetExhausted"/>, or
+    ///  <see cref="StepStop.Waiting"/> if the processor is also idle.
     /// </returns>
     /// <remarks>
     ///  <para>
-    ///   The hold state comes before everything else, a pending RESET included, since every sequence starts with a
-    ///   memory cycle the processor cannot make while it has released the bus. Leaving it, the processor carries on
-    ///   where it stopped: in the idle state if it was idle and no RESET came, otherwise with what it would have
-    ///   tested or run next.
+    ///   The hold state comes before everything else, a pending RESET included: the data manual does not say which
+    ///   wins, and this core takes the hold, since RESET's sequence starts with memory cycles the processor cannot
+    ///   make while it has released the bus. Leaving it, the processor carries on where it stopped: in the idle state
+    ///   if it was idle and no RESET came, otherwise with what it would have tested or run next.
     ///  </para>
     /// </remarks>
     public StepStop Step()
@@ -209,7 +217,7 @@ public sealed partial class Tms9900Processor<TBus>
         if (_hold)
         {
             _clocks += HoldClocks;
-            return StepStop.BudgetExhausted;
+            return ProcessorExecutionResult.StopFor(Status, StepStop.BudgetExhausted);
         }
 
         if (_resetPending)

@@ -33,6 +33,7 @@ public class Tms9900HoldTests
         }
 
         processor.IsHoldAcknowledged.Should().BeTrue();
+        processor.IsHeld.Should().BeTrue();
         processor.Status.Should().Be(ProcessorExecutionStatus.Running);
         processor.Clocks.Should().Be(3UL);
         core.Bus.Cycles.Should().BeEmpty();
@@ -89,9 +90,10 @@ public class Tms9900HoldTests
 
         int externals = core.Bus.Externals.Count;
         processor.Hold = true;
-        processor.Step().Should().Be(StepStop.BudgetExhausted);
+        processor.Step().Should().Be(StepStop.Waiting, "the processor is still idle");
         processor.IsHoldAcknowledged.Should().BeTrue();
         processor.Status.Should().Be(ProcessorExecutionStatus.Waiting, "the hold keeps the idle state's status");
+        processor.Run(3).Stop.Should().Be(StepStop.Waiting);
         core.Bus.Externals.Count.Should().Be(externals, "a held step makes no idle pulse");
 
         processor.Hold = false;

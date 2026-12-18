@@ -14,11 +14,8 @@ Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) 
   KR580VM80A, the Czechoslovak MHB8080A, the OKI 80C85).
 - **Out:** Z80 machines, even those that run 8080 code (the Exidy Sorcerer, the Heathkit H89, Cromemco); they belong
   to the Z80's list. 8008 machines (SCELBI, Mark-8) wait for an 8008 core, which [I8080.md](I8080.md) defers.
-- **Terminals and arcade boards are out for now** (decision 2 below), though they were made in large numbers:
-  DEC's VT100 (an 8080; the VT102 an 8085) led a VT series of over six million terminals
-  ([Wikipedia](https://en.wikipedia.org/wiki/VT100)), and about 360,000 *Space Invaders* cabinets on Midway's 8080
-  board were sold by 1980 ([Giant Bomb](https://giantbomb.com/wiki/Games/Space_Invaders)). They are computers'
-  peripherals or arcade games rather than computers.
+- **Only personal computers are planned** (decision 2 below). Terminals, gaming machines, development systems and
+  other hardware that used the chips are listed under [Also used in](#also-used-in), not planned.
 
 ## How popular each was
 
@@ -34,9 +31,8 @@ Few makers published unit counts, so the ranking mixes counts with estimates. Th
 | 6 | Processor Technology Sol-20 | 8080A | 1977-1979 | About 10,000 to 12,000 | [Wikipedia](https://en.wikipedia.org/wiki/Sol-20) |
 | 7 | Tesla PMD 85 (85-1, 85-2, 85-3) | MHB8080A | 1985-1989 | "Deployed en masse" in Slovak schools; no total found | [Wikipedia](https://en.wikipedia.org/wiki/PMD_85); estimate: thousands to tens of thousands |
 | 8 | Heathkit H8 | 8080A | 1977-1982 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Heathkit_H8); estimate: thousands |
-| 9 | Intel development systems: SDK-80 and SDK-85 kits, Intellec MDS-800 and Series II (ISIS-II) | 8080, 8085 | 1975-1982 | No count found; the SDK-85 was the standard 8085 trainer | Estimate: thousands of each |
-| 10 | Intelligent Systems Compucolor II | 8080A | 1977-1980 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Compucolor); estimate: thousands |
-| 11 | Long tail: PolyMorphic Poly-88, Interact Home Computer, IBM System/23 Datamaster (8085), Juku E5101 (Estonia), Specialist and Orion-128 (USSR) | 8080, 8085 | 1976-1990 | Small or unknown | Estimates only |
+| 9 | Intelligent Systems Compucolor II | 8080A | 1977-1980 | No count found | [Wikipedia](https://en.wikipedia.org/wiki/Compucolor); estimate: thousands |
+| 10 | Long tail: PolyMorphic Poly-88, Interact Home Computer, IBM System/23 Datamaster (8085), Juku E5101 (Estonia), Specialist and Orion-128 (USSR) | 8080, 8085 | 1976-1990 | Small or unknown | Estimates only |
 
 The Zenith Z-100 has an 8085, but beside an 8088 that runs MS-DOS; it is an 8088 machine first and is left to that CPU.
 
@@ -57,7 +53,6 @@ checked before its code is read (the per-file licences below were checked on 202
 | Sol-20 | VDM-style 64x16 video, CUTS (Kansas City) cassette, the keyboard port, SOLOS/CONSOL, and its disk systems (which ones to settle from its documents) | S-100 parts from the Altair | *Sol Systems Manual*, the SOLOS listing | MAME's Sol-20 driver (licence to check) |
 | PMD 85 | Its 288x256 bitmap video, ROM modules | The 8251, 8255 and 8253 from the IMSAI, Radio-86RK and Vector-06C; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
-| Intel SDK-85, MDS | 8155/8355/8755 for the SDK-85 (`Pio8155` exists), 8279 keyboard/display; the MDS adds the 8259 and its three-byte `CALL` acknowledge | `Pio8155` | Intel *SDK-85 User's Manual* (with the monitor's listing), Intellec manuals | MAME `intel/sdk85.cpp`, `intel/imds2.cpp` (BSD-3-Clause) |
 | Compucolor II | SMC CRT 5027, TMS 5501, its disk drive | | Compucolor manuals, the *Programming and Reference Manual* | MAME `isc/compucolor.cpp` (BSD-3-Clause) |
 
 ## The order
@@ -76,26 +71,34 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
 7. **The Sol-20.**
 8. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 6, 3 and 4.
 9. **The Heathkit H8.**
-10. **The Intel SDK-85**, then the Intellec MDS with ISIS-II, which needs the 8259's `CALL` acknowledge noted as open
-    in [I8080.md](I8080.md).
-11. **The Compucolor II.**
-12. **The long tail**, one at a time if asked for.
+10. **The Compucolor II.**
+11. **The long tail**, one at a time if asked for.
 
 Each machine follows the pattern the Kaypro, Lisa and TI-99/4A plans use: documents gathered into the plans repo
 first, a backlog document of its own, then the machine, its debug target, the extension's and Desktop's catalog
 entries and a guide, with its ROMs as SDK sources where their documents allow.
 
+## Also used in
+
+The 8080 and 8085 also ran hardware that is not a personal computer. It is recorded here and not planned (decision 2).
+
+| Hardware | CPU | Years | Units | Evidence |
+| --- | --- | --- | --- | --- |
+| DEC VT100 video terminal, with the VT101 and VT102 | 8080 (VT100); 8085 (VT102, and the VT101 by one report) | 1978-1983 | Over 6 million VT-series terminals, "largely" VT100s | [Wikipedia](https://en.wikipedia.org/wiki/VT100), [York exhibit](https://www.york.ac.uk/computer-science/about/news/50-years/exhibition/dec-vt100/) |
+| Taito/Midway *Space Invaders* and the Midway 8080 arcade boards (from *Gun Fight*, 1975) | 8080 | 1975-1981 | About 360,000 Space Invaders cabinets by 1980 (300,000 Japan, 60,000 US) | [Giant Bomb](https://giantbomb.com/wiki/Games/Space_Invaders); secondary only |
+| Intel development systems: SDK-80 and SDK-85 kits, Intellec MDS-800 and Series II (ISIS-II) | 8080, 8085 | 1975-1982 | No count found; the SDK-85 was the standard 8085 trainer | Estimate: thousands of each |
+
 ## Proposed decisions (2026-12-18)
 
 1. **Rank by units made**, as Jeremy asked; the Kyotronic 85 and M10 move to the front because they are already
    planned and nearly free.
-2. **Terminals and arcade boards are left out for now** (Jeremy, 2026-12-18): the VT100 is "just a terminal", and
-   Space Invaders' board is skipped. A VT100 could come back later as a terminal device on other machines' serial
-   ports, not as a machine of its own.
+2. **Personal computers only, for now** (Jeremy, 2026-12-18): hardware that is not a personal computer, gaming
+   machines included, goes under [Also used in](#also-used-in). A VT100 could come back later as a terminal device on
+   other machines' serial ports, not as a machine of its own.
 3. **The Intel peripherals are shared chips**, in `Retrocore.Machines.Chips` beside `Pio8155`, each tested against
    its Intel data sheet as the 6850 was.
 4. **Every ROM is user supplied**, as for the other machines, with SDK sources where documents (published listings
-   for the SDK-85, Radio-86RK, Sol-20 and H8) make that practical.
+   for the Radio-86RK, Sol-20 and H8) make that practical.
 
 ## Open
 

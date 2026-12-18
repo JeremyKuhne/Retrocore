@@ -30,7 +30,7 @@ public class Ti99MachineTests
         return rom;
     }
 
-    // Each GROM's bytes are its number times >40 plus the offset, to tell them apart.
+    // Each GROM's bytes are its number times >40 plus the offset and the offset's high byte, to tell them apart.
     private static byte[] Groms(int stride)
     {
         byte[] groms = new byte[Ti99Roms.ConsoleGroms * stride];
@@ -38,7 +38,7 @@ public class Ti99MachineTests
         {
             for (int offset = 0; offset < Tmc0430.Size; offset++)
             {
-                groms[(number * stride) + offset] = (byte)((number * 0x40) + offset);
+                groms[(number * stride) + offset] = (byte)((number * 0x40) + offset + (offset >> 8));
             }
         }
 
@@ -69,7 +69,7 @@ public class Ti99MachineTests
             Ti99Machine machine = new(new Ti99Roms(Rom(), Groms(stride)));
             ReadGrom(machine, 0x0000).Should().Be(0x00);
             ReadGrom(machine, 0x2005).Should().Be(0x45);
-            ReadGrom(machine, 0x57FF).Should().Be(unchecked((byte)(0x80 + 0x17FF)));
+            ReadGrom(machine, 0x57FF).Should().Be(unchecked((byte)(0x80 + 0x17FF + 0x17)));
         }
 
         Action shortRom = () => _ = new Ti99Roms(new byte[0x1000], Groms(Tmc0430.Size));
@@ -131,6 +131,9 @@ public class Ti99MachineTests
         memory.KindAt(0x6000).Should().Be(MemoryKind.None);
         memory.KindAt(0x2000).Should().Be(MemoryKind.None);
         memory.KindAt(0x83FF).Should().Be(MemoryKind.Ram);
+
+        machine.Console.Bus.IoPort = new Ti99RecordingPort();
+        memory.KindAt(0xA000).Should().Be(MemoryKind.None);
     }
 
     /// <summary>
@@ -188,7 +191,7 @@ public class Ti99MachineTests
         warm.Should().Throw<NotSupportedException>();
 
         lifecycle.Reset(ResetKind.PowerOn);
-        machine.Console.Bus.Ram[0x10].Should().Be(0);
+        machine.Console.Bus.Ram.ToArray().Should().AllBeEquivalentTo((byte)0);
         machine.Console.Bus.Psi.InterruptLevel.Should().BeNull();
         ((IMachine)machine).StepInstruction(128).Stop.Should().Be(StepStop.ResetCompleted);
     }

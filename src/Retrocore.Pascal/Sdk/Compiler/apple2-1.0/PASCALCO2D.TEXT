@@ -1,0 +1,141 @@
+(** PASCALCO2D.TEXT: part 4 of 4 of PASCALCO2: PASCALCO's procedures and body.
+
+    Included by COMPILER.TEXT after PASCALCO2C.TEXT, last.
+
+    Procedures here, nested ones indented:
+        CompileProgram
+        KeepPartsResident
+          KeepRoutineResident *)
+
+  (** Takes the time, and compiles the program: CompileBlock(BlockStarters +
+      StartersOfStatement - [CaseToken]), then writes the segment dictionary
+      (II.0: PASCALCOMPILER's body). *)
+  PROCEDURE CompileProgram;
+  BEGIN
+    TIME(TokenLength, StartTime);
+    CompileBlock(BlockStarters + StartersOfStatement - [CaseToken]);
+    IF Token <> PeriodToken THEN
+      Error(21);
+    IF Listing THEN
+    BEGIN
+      LinesRead := LinesRead + 1;
+      SourceBuffer^[SourceCursor] := CHR(13);
+      SourceCursor := SourceCursor + 1;
+      WriteListingLine
+    END;
+    ErrorBlock := 0;
+    TIME(TokenLength, LinesAtStart);
+    StartTime := LinesAtStart - StartTime;
+    UNITWRITE(3, CodeCounter, 7, 0, 0);
+    IF NeedsLinker THEN
+    BEGIN
+      SegmentDictionary[CurrentSegment MOD 16].Kind := HostSegment;
+      WRITELIN
+    END;
+    CLOSE(LibraryFile);
+    CLOSE(ListingFile, LOCK);
+    IF Noisy THEN
+      WRITELN(OUTPUT);
+    WRITE(LinesRead, ' lines');
+    IF StartTime > 0 THEN
+    BEGIN
+      WRITE(', ', (StartTime + 30) DIV 60, ' secs, ', ROUND(3600 / StartTime *
+          LinesRead), ' lines/min')
+    END;
+    IF Noisy THEN
+    BEGIN
+      WRITELN(OUTPUT);
+      WRITE('Smallest available space = ', LeastMemory, ' words')
+    END;
+    CodeCounter := 0;
+    FOR CurrentSegment := 0 TO 15 DO
+      WITH SegmentDictionary[CurrentSegment] DO
+      BEGIN
+        EmitWord(FirstBlock);
+        EmitWord(CodeLength)
+      END;
+    FOR CurrentSegment := 0 TO 15 DO
+      WITH SegmentDictionary[CurrentSegment] DO
+        FOR TokenLength := 1 TO 8 DO
+          EmitByte(ORD(NameOfSegment[TokenLength]));
+    FOR CurrentSegment := 0 TO 15 DO
+      EmitWord(SegmentDictionary[CurrentSegment].Kind);
+    FOR CurrentSegment := 0 TO 15 DO
+      EmitWord(SegmentDictionary[CurrentSegment].TextBlock);
+    FOR CurrentSegment := 0 TO 15 DO
+      IF SegmentDictionary[CurrentSegment].Number <> 0 THEN
+        EmitWord(SegmentInformation(CurrentSegment))
+      ELSE
+        EmitWord(0);
+    MOVELEFT(LibrarySegments, RoutineDictionary, 4);
+    EmitWord(RoutineDictionary[0]);
+    EmitWord(RoutineDictionary[1]);
+    LoopDone := TRUE;
+    WHILE Libraries <> NIL DO
+      WITH Libraries^ DO
+      BEGIN
+        TokenLength := SCAN(24, = ' ', Title);
+        FOR StartTime := 0 TO TokenLength - 1 DO
+          EmitByte(ORD(Title[StartTime]));
+        EmitByte(0);
+        IF (Title[0] = '*') AND (Title[1] = ' ') THEN
+        BEGIN
+          LoopDone := FALSE;
+          UsedSegments := UsedSegments + LibrarySegments * [30, 31]
+        END;
+        FOR TokenLength := 1 TO 31 DO
+          IF TokenLength IN UsedSegments THEN
+            EmitByte(TokenLength);
+        EmitByte(0);
+        IF CodeCounter >= 432 THEN
+          Error(407);
+        Libraries := Next
+      END;
+    IF LoopDone THEN
+      IF LibrarySegments * [30, 31] <> [] THEN
+      BEGIN
+        EmitByte(42);
+        EmitByte(0);
+        FOR TokenLength := 30 TO 31 DO
+          IF TokenLength IN LibrarySegments THEN
+            EmitByte(TokenLength);
+        EmitByte(0)
+      END;
+    IF CodeCounter >= 432 THEN
+      Error(407);
+    WHILE CodeCounter < 432 DO
+      EmitByte(0);
+    FOR TokenLength := 1 TO 80 DO
+      IF Comment <> NIL THEN
+        EmitByte(ORD(Comment^[TokenLength]))
+      ELSE
+        EmitByte(0);
+    CodeFileBlock := 0;
+    BlockByte := 0;
+    WriteCode(TRUE)
+  END;
+
+  (** Compiles with DECLARAT and BODYPART resident, for speed when
+      NoSwapping. *)
+  PROCEDURE KeepPartsResident;
+
+    (** And ROUTINE too, without $S++. *)
+    PROCEDURE KeepRoutineResident;
+    BEGIN (*$R 10*)
+      CompileProgram
+    END;
+
+  BEGIN (*$R DECLARAT*)(*$R BODYPART*)
+    IF SwapMore THEN
+      CompileProgram
+    ELSE
+      KeepRoutineResident
+  END;
+
+BEGIN
+  COMPINIT;
+  IF NoSwapping THEN
+    KeepPartsResident
+  ELSE
+    CompileProgram
+END;

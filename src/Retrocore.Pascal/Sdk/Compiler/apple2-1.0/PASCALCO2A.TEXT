@@ -1,0 +1,511 @@
+(** PASCALCO2A.TEXT: part 1 of 4 of PASCALCO2: PASCALCO's procedures and body.
+
+    Included by COMPILER.TEXT after UNITPART.TEXT and before PASCALCO2B.TEXT.
+
+    Procedures here, nested ones indented:
+        Error
+        ReadSourcePage
+        WriteListingLine
+        EnterIdentifier
+        CompileProgram
+        NextToken
+          EndLine
+          SkipComment
+            ScanOptionName
+            MakeResident *)
+
+  (** Reports error ErrorCode at the current line: shows the line (with its
+      prompt unless $Q+) and waits for a key to continue, stop or edit; a
+      fatal error (above 400) or ESC stops the Compiler, and E goes to the
+      Editor at the error. *)
+  PROCEDURE Error;
+    VAR
+      (** The key pressed.
+          Also: CH (UCSD20) *)
+      Key: CHAR;
+      (** Where the line shown starts. *)
+      ShownStart: INTEGER;
+      (** The line. *)
+      Line: ErrorLine;
+  BEGIN
+    IF (ErrorOffset <> SourceCursor) OR (ErrorBlock <> SourceBlock) THEN
+    BEGIN
+      ErrorBlock := SourceBlock;
+      ErrorOffset := SourceCursor;
+      ErrorNumber := ErrorCode;
+      IF EditOnError THEN
+        Key := 'E'
+      ELSE
+      BEGIN
+        IF Noisy THEN
+          WRITELN(OUTPUT)
+        ELSE
+          IF Listing AND (ErrorCode <= 400) THEN
+            EXIT(Error);
+        IF LineStart = 0 THEN
+        BEGIN
+          WRITE(SourceBuffer^:SourceCursor)
+        END
+        ELSE
+        BEGIN
+          ShownStart := SCAN(-(LineStart - 1), = CHR(13),
+              SourceBuffer^[LineStart - 2]) + LineStart - 1;
+          MOVELEFT(SourceBuffer^[ShownStart], Line, SourceCursor - ShownStart);
+          WRITE(Line:SourceCursor - ShownStart)
+        END;
+        WRITELN(' <<<<');
+        WRITE('Line ', LinesRead, ', error ', ErrorCode, ':');
+        IF Noisy THEN
+        BEGIN
+          WRITE(' <sp>(continue), <esc>(terminate), E(dit')
+        END;
+        WRITE(CHR(7));
+        REPEAT
+          READ(KEYBOARD, Key)
+        UNTIL (Key = ' ') OR (Key = 'E') OR (Key = 'e') OR (Key = EscapeKey)
+      END;
+      IF (Key = 'E') OR (Key = 'e') THEN
+      BEGIN
+        ErrorBlock := SourceBlock - 2;
+        EXIT(PASCALCO)
+      END;
+      IF (ErrorCode > 400) OR (Key = CHR(27)) THEN
+      BEGIN
+        ErrorBlock := 0;
+        EXIT(PASCALCO)
+      END;
+      WRITELN(OUTPUT);
+      IF Noisy THEN
+      BEGIN
+        WRITE('<', LinesRead:4, '>')
+      END
+    END
+  END;
+
+  (** Reads the source's next page, two blocks, into SourceBuffer: from a
+      unit's interface, an include file or the source; in a unit's interface,
+      first writes the page's interface text to the code file.
+      Also: GETNEXTPAGE (UCSD20) *)
+  PROCEDURE ReadSourcePage;
+    VAR
+      (** Not used. *)
+      Unused: INTEGER;
+  BEGIN
+    SourceCursor := 0;
+    LineStart := 0;
+    IF InUnit THEN
+      IF InInterface AND NOT ReadingInterface THEN
+      BEGIN
+        MOVELEFT(SourceBuffer^[StartOfInterface], CodeBuffer^, 1024);
+        WriteCode(TRUE);
+        StartOfInterface := 0
+      END;
+    IF ReadingInterface THEN
+    BEGIN
+      IF UnitFile = WorkUnitFile THEN
+      BEGIN
+        IF BLOCKREAD(WorkCodeFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+          ReadingInterface := FALSE
+      END
+      ELSE
+        IF UnitFile = UserUnitFile THEN
+        BEGIN
+          IF BLOCKREAD(LibraryFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+            ReadingInterface := FALSE
+        END
+        ELSE
+          IF BLOCKREAD(SystemGlobals[5 + 1]^, SourceBuffer^, 2, SourceBlock) <>
+              2 THEN
+            ReadingInterface := FALSE;
+      IF ReadingInterface THEN
+      BEGIN
+      END
+      ELSE
+      BEGIN
+        SourceBlock := UsesBlock;
+        SourceCursor := UsesCursor;
+        LineStart := UsesLineStart
+      END
+    END;
+    IF NOT ReadingInterface THEN
+      IF Including THEN
+        IF BLOCKREAD(IncludeFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        BEGIN
+          CLOSE(IncludeFile);
+          Including := FALSE;
+          SourceBlock := IncludeBlock;
+          SourceCursor := IncludeCursor;
+          LineStart := IncludeLineStart
+        END;
+    IF NOT (Including OR ReadingInterface) THEN
+      IF BLOCKREAD(WorkTextFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        Error(401);
+    IF SourceCursor = 0 THEN
+      IF SourceBuffer^[0] = CHR(16) THEN
+        SourceCursor := 2;
+    SourceBlock := SourceBlock + 2
+  END;
+
+  (** Writes the line to the listing, with its line number, segment,
+      procedure, level, and DataCounter or CodeCounter.
+      Also: PRINTLINE (UCSD20) *)
+  PROCEDURE WriteListingLine;
+    VAR
+      (** * on a line with a breakpoint, else :
+          Also: STARORC (UCSD20) *)
+      Marker: CHAR;
+      (** D in declarations, else the statement level.
+          Also: DORLEV (UCSD20) *)
+      LevelMark: INTEGER;
+      (** Also: LENG (UCSD20) *)
+      LineLength: INTEGER;
+      (** The line.
+          Also: A (UCSD20) *)
+      Line: ListingLine;
+  BEGIN
+    Marker := ':';
+    IF InDeclarations THEN
+      LevelMark := 68
+    ELSE
+      LevelMark := LineNestingDepth MOD 10 + 48;
+    IF BreakpointOnLine THEN
+      Marker := '*';
+    (*$I+*)  (* I/O checks on again: an I/O error stops the program. *)
+    WRITE(ListingFile, LinesRead:6, CurrentSegment:4, CurrentRoutine:5, Marker,
+        CHR(LevelMark), ListedCounter:6, ' ');
+    LineLength := SourceCursor - LineStart;
+    IF LineLength > 100 THEN
+      LineLength := 100;
+    MOVELEFT(SourceBuffer^[LineStart], Line, LineLength);
+    IF Line[0] = CHR(16) THEN
+    BEGIN
+      IF Line[1] > ' ' THEN
+      BEGIN
+        WRITE(ListingFile, ' ':ORD(Line[1]) - 32)
+      END;
+      LineLength := LineLength - 2;
+      MOVELEFT(Line[2], Line, LineLength)
+    END;
+    Line[LineLength - 1] := CHR(13);
+    WRITE(ListingFile, Line:LineLength);
+    IF (ErrorBlock = SourceBlock) AND (ErrorOffset > LineStart) THEN
+    BEGIN
+      WRITELN(ListingFile, '>>>>>> Error # ', ErrorNumber)
+    END
+  END;
+
+  (** Enters an identifier in the innermost scope's tree; error 101 for one
+      already there.
+      Also: ENTERID (UCSD20) *)
+  PROCEDURE EnterIdentifier;
+    VAR
+      (** UCSD Pascal II.0 calls it LCP1 (UCSD20). *)
+      Node: SymbolLink;
+      (** UCSD Pascal II.0 calls it LCP (UCSD20). *)
+      Root: SymbolLink;
+      (** TREESEARCH's answer.
+          Also: I (UCSD20) *)
+      Direction: INTEGER;
+  BEGIN
+    Root.Entry := Display[DisplayTop].Tree.Entry;
+    IF Root.Entry = NIL THEN
+      Display[DisplayTop].Tree.Entry := Declared
+    ELSE
+    BEGIN
+      Direction := TREESEARCH(Root.Entry, Node, Declared^);
+      WHILE Direction = 0 DO
+      BEGIN
+        Error(101);
+        IF Node.Entry^.Right.Entry = NIL THEN
+          Direction := 1
+        ELSE
+          Direction := TREESEARCH(Node.Entry^.Right.Entry, Node, Declared^)
+      END;
+      IF Direction = 1 THEN
+        Node.Entry^.Right.Entry := Declared
+      ELSE
+        Node.Entry^.Left.Entry := Declared
+    END;
+    Declared^.Left.Entry := NIL;
+    Declared^.Right.Entry := NIL
+  END;
+
+  PROCEDURE CompileProgram; FORWARD;
+
+  (** The scanner: reads the next symbol into Token, and Operator, TokenName,
+      TokenValue or TokenLength, skipping blanks and comments, and reading
+      the options in a comment with SkipComment.
+      Also: INSYMBOL (UCSD20) *)
+  PROCEDURE NextToken;
+    LABEL 1;
+    VAR
+      (** The ValueEntry made.
+
+          UCSD Pascal II.0 calls it LVP (UCSD20). *)
+      BigConstant: ScannedValue;
+      (** Unused: nothing reads or writes it. *)
+      Digit: INTEGER;
+
+    (** Ends a line: counts it, shows a dot, lists it, and reads the next
+        page at the page's end (II.0: INSYMBOL's CHECKEND). *)
+    PROCEDURE EndLine;
+    BEGIN
+      LinesRead := LinesRead + 1;
+      SourceCursor := SourceCursor + 1;
+      IF Noisy THEN
+      BEGIN
+        (*$I-*)  (* I/O checks off: errors are left for IORESULT. *)
+        WRITE('.');
+        IF (LinesRead - LinesAtStart) MOD 50 = 0 THEN
+        BEGIN
+          WRITELN(OUTPUT);
+          WRITE('<', LinesRead:4, '>')
+        END
+      END;
+      IF Listing THEN
+        WriteListingLine;
+      BreakpointOnLine := FALSE;
+      IF SourceBuffer^[SourceCursor] = CHR(0) THEN
+        ReadSourcePage
+      ELSE
+        LineStart := SourceCursor;
+      IF SourceBuffer^[SourceCursor] = CHR(12) THEN
+        SourceCursor := SourceCursor + 1;
+      IF SourceBuffer^[SourceCursor] = CHR(16) THEN
+        SourceCursor := SourceCursor + 2
+      ELSE
+      BEGIN
+        SourceCursor := SourceCursor + SCAN(80, <> CHR(9),
+            SourceBuffer^[SourceCursor]);
+        SourceCursor := SourceCursor + SCAN(80, <> ' ',
+            SourceBuffer^[SourceCursor])
+      END;
+      IF InDeclarations THEN
+        ListedCounter := DataCounter
+      ELSE
+        ListedCounter := CodeCounter
+    END;
+
+    (** Skips a comment to its end, } or * ), after reading the options it
+        starts with (II.0: INSYMBOL's comments). *)
+    PROCEDURE SkipComment(EndCharacter: INTEGER);
+      VAR
+        (** The character after the option's sign: a comma for another. *)
+        AfterSign: INTEGER;
+        (** The option's sign, + or -. *)
+        OptionSign: INTEGER;
+        (** The option's letter. *)
+        OptionLetter: INTEGER;
+        (** A file name or number after the option. *)
+        OptionName: STRING[40];
+
+      (** Reads an option's name, to the comment's end. *)
+      PROCEDURE ScanOptionName(VAR Result: STRING; MaximumLength: INTEGER);
+        VAR
+          (** Blanks after it. *)
+          TrailingBlanks: INTEGER;
+      BEGIN
+        SourceCursor := SourceCursor + 2;
+        TrailingBlanks := SCAN(MaximumLength, = CHR(EndCharacter),
+            SourceBuffer^[SourceCursor]);
+        Result[0] := CHR(TrailingBlanks);
+        MOVELEFT(SourceBuffer^[SourceCursor], Result[1], TrailingBlanks);
+        SourceCursor := SourceCursor + TrailingBlanks + 1
+      END;
+
+      (** $R with names: the segments, by their units' or segment procedures'
+          names, or numbers, to keep resident. *)
+      PROCEDURE MakeResident;
+        VAR
+          (** The new entry for a unit's or a segment procedure's segment. *)
+          NewEntry: SymbolLink;
+          (** A unit or procedure named. *)
+          Named: SymbolLink;
+          (** The list ended. *)
+          ListEnded: BOOLEAN;
+      BEGIN
+        SourceCursor := SourceCursor + 2;
+        ListEnded := FALSE;
+        REPEAT
+          SourceCursor := SourceCursor + SCAN(80, <> ' ',
+              SourceBuffer^[SourceCursor]);
+          IF ORD(SourceBuffer^[SourceCursor]) = EndCharacter THEN
+            ListEnded := TRUE
+          ELSE
+          BEGIN
+            NextToken;
+            IF Token = IntegerToken THEN
+            BEGIN
+              NEW(Named.Entry, UnitVariableSize);
+              Named.Entry^.Literal.Entry := TokenValue.Entry;
+              Named.Entry^.Next.Entry := SegmentsMadeResident.Entry;
+              SegmentsMadeResident.Entry := Named.Entry
+            END
+            ELSE
+              IF Token <> NameToken THEN
+                ListEnded := TRUE
+              ELSE
+              BEGIN
+                ReportUndeclared := FALSE;
+                FindIdentifier([ProperProcedureClass..ModuleClass], Named);
+                ReportUndeclared := TRUE;
+                IF Named.Entry <> NIL THEN
+                  WITH Named.Entry^ DO
+                    IF Class = ModuleClass THEN
+                    BEGIN
+                      IF OffsetFlag THEN
+                      BEGIN
+                        NEW(NewEntry.Entry, UnitVariableSize);
+                        NewEntry.Entry^.StaticLevel := StaticLevel;
+                        NewEntry.Entry^.Next.Entry :=
+                            SegmentsMadeResident.Entry;
+                        SegmentsMadeResident.Entry := NewEntry.Entry
+                      END
+                    END
+                    ELSE
+                    BEGIN
+                      NEW(NewEntry.Entry, UnitVariableSize);
+                      NewEntry.Entry^.StaticLevel := CodeSegment;
+                      NewEntry.Entry^.Next.Entry := SegmentsMadeResident.Entry;
+                      SegmentsMadeResident.Entry := NewEntry.Entry
+                    END
+              END;
+            IF SourceBuffer^[SourceCursor] = ',' THEN
+              SourceCursor := SourceCursor + 1
+          END
+        UNTIL ListEnded;
+        SourceCursor := SourceCursor + SCAN(80, = CHR(EndCharacter),
+            SourceBuffer^[SourceCursor]) + 1;
+        EXIT(SkipComment)
+      END;
+
+    BEGIN
+      SourceCursor := SourceCursor + 1;
+      IF SourceBuffer^[SourceCursor] = '$' THEN
+        IF ORD(SourceBuffer^[SourceCursor + 1]) <> EndCharacter THEN
+          REPEAT
+            OptionLetter := ORD(SourceBuffer^[SourceCursor + 1]);
+            OptionSign := ORD(SourceBuffer^[SourceCursor + 2]);
+            AfterSign := ORD(SourceBuffer^[SourceCursor + 3]);
+            IF (OptionSign = 44) OR (OptionSign = EndCharacter) THEN
+            BEGIN
+              AfterSign := OptionSign;
+              OptionSign := 43;
+              SourceCursor := SourceCursor - 1
+            END;
+            CASE OptionLetter OF
+              67:
+              BEGIN
+                IF Level > 1 THEN
+                  Error(194);
+                NEW(Comment);
+                ScanOptionName(Comment^, 80);
+                EXIT(SkipComment)
+              END;
+              68:
+                Debugging := OptionSign = 43;
+              70:
+                FlipBytes := OptionSign = 43;
+              71:
+                GotoAllowed := OptionSign = 43;
+              73:
+                IF (OptionSign = 43) OR (OptionSign = 45) THEN
+                  CheckInputOutput := OptionSign = 43
+                ELSE
+                BEGIN
+                  ScanOptionName(OptionName, 40);
+                  IF EndCharacter = 42 THEN
+                    SourceCursor := SourceCursor + 1;
+                  IF Listing THEN
+                  BEGIN
+                    SourceCursor := SourceCursor + 1;
+                    WriteListingLine;
+                    SourceCursor := SourceCursor - 1
+                  END;
+                  IF Including OR InUnit AND InInterface THEN
+                  BEGIN
+                    Error(406);
+                    EXIT(SkipComment)
+                  END;
+                  RESET(IncludeFile, OptionName);
+                  IF IORESULT <> 0 THEN
+                  BEGIN
+                    RESET(IncludeFile, CONCAT(OptionName, '.TEXT'));
+                    IF IORESULT <> 0 THEN
+                      Error(403)
+                  END;
+                  Including := TRUE;
+                  IncludeCursor := SourceCursor;
+                  IncludeLineStart := LineStart;
+                  IncludeBlock := SourceBlock - 2;
+                  SourceBlock := 2;
+                  ReadSourcePage;
+                  NextToken;
+                  EXIT(NextToken)
+                END;
+              76:
+                IF (OptionSign = 43) OR (OptionSign = 45) THEN
+                BEGIN
+                  Listing := OptionSign = 43;
+                  IF Listing THEN
+                    REWRITE(ListingFile, '*SYSTEM.LST.TEXT')
+                END
+                ELSE
+                BEGIN
+                  ScanOptionName(OptionName, 40);
+                  REWRITE(ListingFile, OptionName);
+                  Listing := IORESULT = 0;
+                  EXIT(SkipComment)
+                END;
+              78:
+                OmitUnitStartup := OptionSign = 43;
+              81:
+                Noisy := OptionSign = 45;
+              80:
+              BEGIN
+                WRITE(ListingFile, CHR(12))
+              END;
+              82:
+                IF (OptionSign = 43) OR (OptionSign = 45) THEN
+                  CheckRanges := OptionSign = 43
+                ELSE
+                  MakeResident;
+              83:
+              BEGIN
+                NoSwapping := OptionSign = 45;
+                SwapMore := AfterSign = 43;
+                IF AfterSign IN [43, 45] THEN
+                  SourceCursor := SourceCursor + 1
+              END;
+              84:
+                Tiny := OptionSign = 43;
+              85:
+                IF (OptionSign = 43) OR (OptionSign = 45) THEN
+                BEGIN
+                  CompilingSystem := OptionSign = 45;
+                  CheckRanges := NOT CompilingSystem;
+                  CheckInputOutput := CheckRanges;
+                  GotoAllowed := CompilingSystem
+                END
+                ELSE
+                  IF NOT ReadingInterface THEN
+                  BEGIN
+                    CLOSE(LibraryFile);
+                    LibraryClosed := TRUE;
+                    ScanOptionName(LibraryName, 40);
+                    RESET(LibraryFile, LibraryName);
+                    EXIT(SkipComment)
+                  END
+            END;
+            SourceCursor := SourceCursor + 3
+          UNTIL AfterSign <> 44;
+      SourceCursor := SourceCursor - 1;
+      REPEAT
+        REPEAT
+          SourceCursor := SourceCursor + 1;
+          WHILE SourceBuffer^[SourceCursor] = CHR(13) DO
+            EndLine
+        UNTIL ORD(SourceBuffer^[SourceCursor]) = EndCharacter
+      UNTIL (SourceBuffer^[SourceCursor + 1] = ')') OR (EndCharacter = 125);
+      SourceCursor := SourceCursor + 1
+    END;

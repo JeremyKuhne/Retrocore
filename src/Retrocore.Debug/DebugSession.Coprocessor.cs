@@ -56,7 +56,8 @@ internal sealed partial class DebugSession
     private IDebugTarget? SecondProcessor => _target?.Processors is [_, IDebugTarget second, ..] ? second : null;
 
     // The processors that run beside the machine's CPU in its steps, such as the Adam's 6801s, with the machine they
-    // are for and how many boundaries each had reached when its breakpoints were last checked.
+    // are for and how many boundaries each had reached at the last check. A machine's list is fixed once built, as
+    // the Adam's is; the SoftCard's Z80, which comes and goes, takes the bus instead.
     private IDebugTarget? _besideOf;
     private (IDebugTarget View, IBesideProcessor Processor)[] _beside = [];
     private ulong[] _besideMet = [];
@@ -77,10 +78,11 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Stops at a breakpoint a processor beside the machine's CPU has reached since its breakpoints were last checked,
-    // between the CPU's cycles, mid-instruction if need be, as a beam break does. Each boundary is met once, even one
-    // at the address of the last, as a loop's is. Returns false when it stops.
-    private bool BesideStops()
+    // Stops at a breakpoint a processor beside the machine's CPU has reached since the last check, between the CPU's
+    // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only notes the
+    // boundaries reached. Each boundary is met once, and a new one at the address of the last, as a loop's, is met
+    // again. Returns false when it stops.
+    private bool BesideStops(bool check)
     {
         (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
@@ -89,7 +91,7 @@ internal sealed partial class DebugSession
             if (boundaries == _besideMet[index]) { continue; }
             _besideMet[index] = boundaries;
             IDebugTarget view = beside[index].View;
-            if (!view.Processor.IsInstructionBoundary) { continue; }
+            if (!check || !view.Processor.IsInstructionBoundary) { continue; }
             LeftBoundary(view);
             if (Hit(view.Processor.ProgramCounter, view) is { } hit)
             {

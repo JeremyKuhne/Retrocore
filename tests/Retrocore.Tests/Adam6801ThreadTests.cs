@@ -147,7 +147,7 @@ public sealed class Adam6801ThreadTests
         client.Event("stopped")["body"]?["threadId"]?.GetValue<int>().Should().Be(Keyboard);
         TopFrame(client, Keyboard).Int("line").Should().Be(call + 1);
 
-        // The Z80 stopped wherever it was, and its thread still shows its own frames.
+        // The Z80's thread still shows its own frames.
         JsonObject z80 = client.Request("stackTrace", new() { ["threadId"] = 1 });
         (z80["stackFrames"] as JsonArray ?? []).Should().NotBeEmpty();
     }

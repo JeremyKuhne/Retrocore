@@ -11,8 +11,9 @@ namespace Retrocore.Hosting;
 internal interface IBesideProcessor
 {
     /// <summary>
-    ///  Gets the instruction boundaries it has reached: each time it ends an instruction or an interrupt's response
-    ///  and goes on to the instruction at its PC, but not while it waits for an interrupt or is being reset.
+    ///  Gets the instruction boundaries it has reached: each time it ends an instruction, an interrupt's response or a
+    ///  reset, at the instruction at its PC; not where an instruction leaves it waiting for an interrupt, nor while it
+    ///  waits.
     /// </summary>
     ulong Boundaries { get; }
 }

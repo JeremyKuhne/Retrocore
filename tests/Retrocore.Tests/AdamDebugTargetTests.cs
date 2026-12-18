@@ -243,6 +243,45 @@ public sealed class AdamDebugTargetTests
     }
 
     /// <summary>
+    ///  Each 6801 counts a boundary for every E cycle that ends at one, an instruction's, an interrupt response's or a
+    ///  reset's, and none for a cycle that leaves it waiting in <c>WAI</c>, as the debugger's breakpoints need.
+    /// </summary>
+    [TestMethod]
+    public void Each6801CountsTheBoundariesItReaches()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            });
+
+            foreach (Adam6801DebugTarget view in target.Network)
+            {
+                // From reset, one E cycle at a time, as each one ends.
+                ulong first = view.Boundaries;
+                int reached = 0;
+                for (int cycle = 0; cycle < 20_000; cycle++)
+                {
+                    view.StepCycle();
+                    if (view.IsInstructionBoundary && !view.IsWaiting) { reached++; }
+                }
+
+                (view.Boundaries - first).Should().Be((ulong)reached, view.ThreadName);
+                reached.Should().BeGreaterThan(1000, view.ThreadName);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  With MAME's dumps, the launch from the folder they are unzipped in starts SmartWriter.
     /// </summary>
     [TestMethod]

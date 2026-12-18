@@ -2411,7 +2411,7 @@ internal sealed partial class DebugSession
 
             // A processor beside this one, such as one of the Adam's 6801s, stops at its breakpoints wherever this one
             // is, as a beam break does; it reached them in the cycles stepped before.
-            if (_breakpoints.Count != 0 && Beside.Length != 0 && !BesideStops())
+            if (Beside.Length != 0 && !BesideStops(check: _breakpoints.Count != 0))
             {
                 _unchecked = cpu.Processor.IsInstructionBoundary;
                 return false;

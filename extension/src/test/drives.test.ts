@@ -3,12 +3,13 @@
 // See LICENSE file in the project root for full license information
 
 import * as assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
-    conflictQuestion, contextWords, form, hasTapeKeys, iconName, iconNames, iconSvg, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion,
-    savedMessage, summary, tooltipLines, type Device, type MediaRecovery, type MediaSource
+    conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
+    savedMessage, summary, tooltipLines, undoMessage, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
 // The image's path as this system writes one.
@@ -58,7 +59,7 @@ test("the row's end marks a changed disk, an image changed on disk, and both; th
     assert.equal(mark(drive(true, { stale: true })), "conflict");
     assert.equal(mark({ ...drive(true), operations: ["insert", "eject"] }), undefined, "a drive that cannot save has no mark");
 
-    assert.equal(summary(drive(true)), "work.woz · track 17 sector 4 · writing", "the lock is on the icon, the change at the end");
+    assert.equal(summary(drive(true)), "work.woz · track 17 sector 4 · writing", "the change is at the end");
     assert.equal(summary(drive(true, { stale: true, current: revision("2026-11-14T10:52:00Z") })),
         "work.woz · track 17 sector 4 · image changed on disk · writing");
     assert.equal(summary(drive(true, { stale: true, current: null })), "work.woz · track 17 sector 4 · image deleted · writing");
@@ -74,16 +75,49 @@ test("the tooltip names the image, whether the disk changed, when the image chan
     assert.equal(lines[0], `work.woz (WOZ), ${image}`);
     assert.equal(lines[1], "Changed: not saved to the image");
     assert.match(lines[2], /^Image changed on disk: .*10:52.* today; it was .*10:02.* today when read$/);
-    assert.equal(lines[3], "Unlocked: the machine can write it");
+    assert.equal(lines[3], "Guest write protection (Unlocked: the machine can write it)");
     assert.equal(lines[4], "Track 17, sector 4, writing");
     assert.equal(tooltipLines(drive(false), now)[1], "The same as its image");
     assert.equal(tooltipLines(drive(false, { stale: true, current: revision(changed, "b") }), now)[1],
         "Not changed by the machine, but its image is not the file it was read from", "an image changed on disk is not the same");
     assert.equal(tooltipLines(drive(false, { stale: true, current: null }), now)[1], "Not changed by the machine; its image is gone");
-    assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).includes("Read-only file: Save As saves the disk under another name"));
-    assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).includes("In Retrocore's cache: Save As saves the disk under another name"));
-    assert.ok(tooltipLines(drive(false, { readOnly: "library" }), now).includes("In a read-only library: Save As saves the disk somewhere else"));
-    assert.ok(tooltipLines(drive(false, {}, true), now).includes("Locked: the machine cannot write it"));
+    assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).some(line => line.includes("Read-only file: Save As saves the disk under another name")));
+    assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).some(line => line.includes("In Retrocore's cache: Save As saves the disk under another name")));
+    assert.ok(tooltipLines(drive(false, { readOnly: "library" }), now).some(line => line.includes("In a read-only library: Save As saves the disk somewhere else")));
+    assert.ok(tooltipLines(drive(false, {}, true), now).some(line => line.includes("Locked: the machine cannot write it")));
+});
+
+test("guest write protection and host image read-only state are independent and both visible", () => {
+    const locked = drive(false, { readOnly: "file" }, true);
+    assert.equal(hasGuestWriteProtection(locked), true);
+    assert.equal(summary(locked), "work.woz · track 17 sector 4 · write-protected · read-only image · writing");
+    const lines = tooltipLines(locked);
+    assert.ok(lines.some(line => line.startsWith("Guest write protection") && line.includes("Locked")));
+    assert.ok(lines.some(line => line.startsWith("Host image") && line.includes("Read-only file")));
+    assert.match(summary(drive(false, { readOnly: "file", stale: true }, true)), /write-protected · image changed on disk · read-only image/);
+    assert.equal(hasGuestWriteProtection({ ...locked, kind: "tapeDrive", operations: ["insert"] }), false);
+    assert.equal(hasGuestWriteProtection({ ...locked, kind: "tapeDrive", operations: ["writeProtect"] }), true);
+});
+
+test("BBC UEF shows its reported cassette protection without offering a toggle the drive lacks", () => {
+    const bbc = (writeProtected: boolean): Device => ({
+        id: "cassette", kind: "tapeDrive", name: "Cassette", description: "Cassette recorder", controller: "Serial ULA",
+        formats: ["uef"], saveFormats: ["uef"], operations: ["insert", "eject", "record", "save", "keys"],
+        tracks: 0, sides: 0, activity: "idle",
+        media: { label: "program.uef", format: "UEF", writeProtected, changed: false,
+            source: { kind: "image", path: "program.uef", saves: true } }
+    });
+    const locked = bbc(true);
+    assert.equal(hasGuestWriteProtection(locked), true);
+    assert.equal(summary(locked), "program.uef · write-protected");
+    assert.ok(tooltipLines(locked).some(line => line === "Guest write protection (Locked: the machine cannot write it)"));
+    assert.ok(!contextWords(locked, true).some(word => word === "locked" || word === "unlocked"), "there is no toggle to offer");
+    const unlocked = bbc(false);
+    assert.equal(hasGuestWriteProtection(unlocked), true);
+    assert.equal(summary(unlocked), "program.uef");
+    assert.ok(tooltipLines(unlocked).some(line => line === "Guest write protection (Unlocked: the machine can write it)"));
+    assert.ok(!contextWords(unlocked, true).some(word => word === "locked" || word === "unlocked"));
+    assert.equal(iconName(locked), "tape-idle", "a tape still has no lock badge");
 });
 
 test("a changed disk says when the recovery journal kept it, and warns when the journal is behind", () => {
@@ -115,7 +149,7 @@ test("a changed disk says when the recovery journal kept it, and warns when the 
 });
 
 test("the menus offer Save for a changed disk, a Save that will ask for a changed image, and Save As for a read-only one", () => {
-    assert.deepEqual(contextWords(drive(false), true), ["device", "loaded", "insert", "eject", "unlocked", "revert", "save"]);
+    assert.deepEqual(contextWords(drive(false), true), ["device", "loaded", "insert", "replace", "eject", "unlocked", "revert", "save"]);
     assert.ok(contextWords(drive(true), true).includes("changed"));
     assert.ok(contextWords(drive(true, { stale: true }), true).includes("changedStale"));
     assert.ok(contextWords(drive(false, { stale: true }), true).includes("changedStale"), "a disk whose image changed saves over it");
@@ -123,9 +157,25 @@ test("the menus offer Save for a changed disk, a Save that will ask for a change
     assert.ok(contextWords(drive(true, { readOnly: "file" }), true).includes("changedReadOnly"));
     assert.ok(contextWords(drive(true, { kind: "built", saves: false }), true).includes("changedReadOnly"), "a built disk saves as");
     assert.ok(contextWords(drive(true, {}, true), true).includes("locked"));
-    assert.deepEqual(contextWords(drive(false), false), ["device", "loaded", "insert", "eject", "unlocked"], "off, nothing to save");
-    assert.deepEqual(contextWords(drive(true), false), ["device", "loaded", "insert", "eject", "unlocked", "revert", "save", "changed"],
+    assert.deepEqual(contextWords(drive(false), false), ["device", "loaded", "insert", "replace", "eject", "unlocked"], "off, nothing to save");
+    assert.deepEqual(contextWords(drive(true), false), ["device", "loaded", "insert", "replace", "eject", "unlocked", "revert", "save", "changed"],
         "off, a disk the last run kept saves and reverts");
+    assert.ok(!contextWords({ ...drive(false), media: null }, true).includes("replace"), "an empty drive inserts instead");
+});
+
+test("Replace Media is registered and visible inline and in the loaded drive menu, while Insert stays on empty drives", () => {
+    const manifest = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")) as {
+        contributes: {
+            commands: { command: string; title: string }[];
+            menus: { "view/item/context": { command: string; when: string; group: string }[] };
+        };
+    };
+    assert.equal(manifest.contributes.commands.find(command => command.command === "retrocore.device.replace")?.title, "Replace Media...");
+    const menus = manifest.contributes.menus["view/item/context"];
+    assert.ok(menus.some(item => item.command === "retrocore.device.replace" && item.group === "inline@1" && item.when.includes("replace")));
+    assert.ok(menus.some(item => item.command === "retrocore.device.replace" && item.group === "2_media@1" && item.when.includes("replace")));
+    assert.ok(menus.some(item => item.command === "retrocore.device.insert" && item.group === "inline@1" && item.when.includes("empty")));
+    assert.ok(menus.some(item => item.command === "retrocore.device.insert" && item.group === "2_media@1" && item.when.includes("empty")));
 });
 
 test("a drive that makes blank media offers to create a blank image while on or off", () => {
@@ -255,6 +305,38 @@ test("a machine that is off asks before it lets a changed disk go, as Undo canno
     assert.equal(revert.message, "Revert the disk in Drive 1 to work.woz?");
     assert.deepEqual(revert.buttons, ["Revert"]);
     assert.match(letGoQuestion("Drive 1", "discard", image).detail, /^work\.woz\. .*Undo/);
+    assert.equal(letGoQuestion("Drive 1", "discard", image).message, "Discard work.woz ejected from Drive 1?");
+});
+
+test("ejected feedback names the retained disk, not its mounted replacement, and names a separate Undo destination", () => {
+    const old = path.resolve(path.sep, "disks", "old.woz");
+    const replacement = path.resolve(path.sep, "disks", "replacement.woz");
+    const kept = { id: "k-old", label: old, format: "WOZ", why: "ejected" as const, when: "", changed: true };
+    const device = { ...drive(false), media: { ...drive(false).media!, label: replacement }, ejected: [kept] };
+    assert.equal(mediaLabel(device), "replacement.woz");
+    assert.equal(mediaLabel(device, kept.id), "old.woz");
+    assert.equal(mediaLabel(device, "k-missing"), undefined, "an unknown ejected id never names the mounted replacement");
+    assert.equal(ejectedMediaLabel(device, kept.id, "old.woz", replacement), "old.woz", "a captured ejected label wins over a later destination");
+    assert.equal(ejectedSaveTitle("Drive 1", kept), "Save old.woz ejected from Drive 1 as");
+    assert.equal(keptLabel({ ...kept, label: "" }), "WOZ");
+    assert.equal(savedMessage("old.woz", "Drive 1", false, true), "$(check) Saved old.woz ejected from Drive 1");
+    assert.equal(savedMessage(image, "Drive 1", false), `$(check) Saved ${image} from Drive 1`, "mounted feedback keeps its existing input");
+    assert.equal(savedMessage("old.woz", "Drive 1", true, true, "new.woz"),
+        "$(check) Saved old.woz ejected from Drive 1 to new.woz; the version it replaced is kept");
+    assert.equal(discardedMessage("Drive 1", "old.woz", true), "Discarded the changes to old.woz ejected from Drive 1.");
+    assert.equal(undoMessage("old.woz", "the ejected disks in Drive 1"), "Restored old.woz to the ejected disks in Drive 1.");
+    assert.equal(undoMessage("old.woz", "Drive 1", "replacement.woz"),
+        "Restored old.woz to Drive 1. replacement.woz was discarded; Undo puts it back.");
+    assert.equal(insertedMessage("old.woz", "Drive 1", "replacement.woz", "insertAgain"),
+        "Put old.woz back in Drive 1. replacement.woz was discarded; Undo puts it back.");
+});
+
+test("only Insert Again says the old medium was put back; New Blank Image omits that toast", () => {
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "createBlank"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1", "outgoing.woz", "createBlank"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "insert"), undefined);
+    assert.equal(insertedMessage("old.woz", "Drive 1"), undefined, "an unspecified action is not Insert Again");
+    assert.equal(insertedMessage("old.woz", "Drive 1", undefined, "insertAgain"), "Put old.woz back in Drive 1.");
 });
 
 test("the questions a save asks say what is off and offer the way out the plan draws", () => {

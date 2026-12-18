@@ -29,9 +29,9 @@ import {
     type DamagedVersion, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
-    changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
-    lockState, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
-    tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
+    changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    tooltipLines, undoMessage, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
 /** What retro/device and retro/hardware say back about media, beside the devices, to a client that speaks it. */
@@ -201,14 +201,16 @@ export function details(device: Device): [string, string][] {
         ["Activity", device.activity]
     ];
     if (device.media) {
-        rows.push(["Lock", lockState(device.media).toLowerCase()]);
+        if (hasGuestWriteProtection(device)) rows.push(["Guest write protection", lockState(device.media).toLowerCase()]);
         if (device.operations.includes("save")) rows.push(["Changed", device.media.changed ? "yes (unsaved)" : "no"]);
         const source = device.media.source;
-        if (source?.stale) rows.push(["Image", source.current === null ? "deleted on disk" : "modified on disk"]);
-        else if (source?.readOnly === "file") rows.push(["Image", "read-only file"]);
-        else if (source?.readOnly === "format") rows.push(["Image", `${device.media.format} (read-only format)`]);
-        else if (source?.readOnly === "cache") rows.push(["Image", "built-in cache (use Save As)"]);
-        else if (source?.readOnly === "library") rows.push(["Image", "read-only library (use Save As)"]);
+        const image: string[] = [];
+        if (source?.stale) image.push(source.current === null ? "deleted on disk" : "modified on disk");
+        if (source?.readOnly === "file") image.push("read-only file");
+        else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) image.push(`${device.media.format} (read-only format)`);
+        else if (source?.readOnly === "cache") image.push("built-in cache (use Save As)");
+        else if (source?.readOnly === "library") image.push("read-only library (use Save As)");
+        if (image.length !== 0) rows.push(["Host image", image.join("; ")]);
     }
     if (device.head) {
         rows.push(["Motor", device.head.motor ? "on" : "off"]);
@@ -677,7 +679,7 @@ function keptItem(kept: KeptDisk, device: Device): vscode.TreeItem {
     item.description = keptSummary(kept);
     item.iconPath = new vscode.ThemeIcon("debug-step-out");
     item.resourceUri = vscode.Uri.from({ scheme: driveScheme, path: `/${device.id}/${kept.id}`, query: kept.changed ? "changed" : "" });
-    item.tooltip = new vscode.MarkdownString(`**${escape(path.basename(kept.label))}** (${escape(kept.format)}) — ejected from `
+    item.tooltip = new vscode.MarkdownString(`**${escape(keptLabel(kept) ?? kept.format)}** (${escape(kept.format)}) — ejected from `
         + `${escape(device.name)} with unsaved changes.`);
     item.contextValue = "ejectedDisk";
     return item;
@@ -1170,6 +1172,11 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         let current: Record<string, unknown> = { ...args, supportsRetrocoreMedia: 1 };
         // The image each changed disk asked about came from, to name it when it is let go.
         const labels = new Map<string, string>();
+        const ejectedLabels = new Map<string, string>();
+        const before = typeof args.id === "string" ? on.devices().find(device => device.id === args.id) : undefined;
+        const undo = args.action === "undo" && typeof args.medium === "string" && before?.undo?.id === args.medium ? before.undo : undefined;
+        const initial = typeof args.ejected === "string" ? mediaLabel(before, args.ejected) : args.action === "undo" ? keptLabel(undo) : mediaLabel(before);
+        if (typeof args.ejected === "string" && initial !== undefined) ejectedLabels.set(args.ejected, initial);
         for (;;) {
             if (!on.still()) return false;
             const body = await on.request(request, current);
@@ -1180,21 +1187,33 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             const device = body.devices?.find(candidate => candidate.id === id) ?? on.devices().find(candidate => candidate.id === id);
             const name = device?.name ?? id;
             const medium = device === undefined ? "disk" : mediumOf(device);
+            const ejectedId = typeof current.ejected === "string" ? current.ejected : body.ejected;
+            if (body.ejected !== undefined) {
+                const label = ejectedMediaLabel(device, body.ejected, ejectedLabels.get(body.ejected), body.label);
+                if (label !== undefined) ejectedLabels.set(body.ejected, label);
+            }
+            const ejectedLabel = ejectedId === undefined ? undefined : ejectedMediaLabel(device, ejectedId, ejectedLabels.get(ejectedId));
             // The file the save was for: the one chosen in Save As, or the disk's own image.
-            const target = typeof current.path === "string" ? current.path : device?.media?.source?.path ?? device?.media?.label;
-            const file = target ? path.basename(target) : "its image";
+            const target = typeof current.path === "string" ? current.path : ejectedId !== undefined ? ejectedLabel : device?.media?.source?.path ?? device?.media?.label;
+            const file = target ? path.basename(target) : ejectedId !== undefined ? "the disk" : "its image";
+            const outgoing = ejectedId !== undefined ? ejectedLabel : labels.get(id) ?? (body.label ? path.basename(body.label) : undefined) ?? initial;
             switch (body.outcome) {
                 case undefined:
                     return true;
                 case "saved": {
                     const said = [...body.notes ?? [], ...body.losses ?? []];
-                    if (said.length !== 0) void vscode.window.showInformationMessage(`Retrocore: saved the ${medium} in ${name} to ${file}. ${said.join(" ")}`);
-                    else vscode.window.setStatusBarMessage(savedMessage(file, name, body.backup !== undefined), 5000);
+                    const destination = typeof current.path === "string" ? current.path : undefined;
+                    const message = savedMessage(ejectedId === undefined ? file : ejectedLabel ?? "the disk", name, body.backup !== undefined, ejectedId !== undefined, destination);
+                    if (said.length !== 0) {
+                        const text = ejectedId === undefined ? `saved the ${medium} in ${name} to ${file}` : message.replace("$(check) ", "");
+                        void vscode.window.showInformationMessage(`Retrocore: ${text}. ${said.join(" ")}`);
+                    } else vscode.window.setStatusBarMessage(message, 5000);
                     return true;
                 }
                 case "changed": {
                     // Save goes through the same checks as the Save button; Discard lets the disk go with Undo.
-                    const label = body.label ? path.basename(body.label) : "its image";
+                    const label = body.label ? path.basename(body.label) : ejectedLabel ?? "its image";
+                    if (body.ejected === undefined && body.label) labels.set(id, label);
                     // What changed is the mounted disk's, so an ejected one's question says none.
                     const changes = body.ejected === undefined ? changeWords(await differencesOf(on, id)) : undefined;
                     const choice = await ask(leaveQuestion(label, name, leaving(current, name, medium), changes, medium));
@@ -1203,7 +1222,6 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     if (choice === "Discard") {
                         const discards = Array.isArray(current.discards) ? current.discards : [];
                         current = { ...current, discards: [...discards, { device: id, generation, ...ejected }] };
-                        labels.set(id, label);
                     } else if (choice === "Save As...") {
                         if (!await saveAsNew(on, id, generation, ejected)) return false;
                     } else if (choice !== "Save" || !await answer(on, "device", { id, action: "save", generation, ...ejected })) return false;
@@ -1252,9 +1270,18 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 // A disk let go of, or replaced by Undo or Insert Again while changed, can be put back.
                 case "discarded":
                 case "undone":
-                case "inserted":
-                    if (body.undo) offerUndo(on, id, body.undo, discardedMessage(name, labels.get(id) ?? file));
+                case "inserted": {
+                    const next = body.undo && device?.undo?.id === body.undo ? keptLabel(device.undo) : undefined;
+                    const message = body.outcome === "undone"
+                        ? undoMessage(keptLabel(undo) ?? ejectedLabel ?? (body.label ? path.basename(body.label) : undefined) ?? initial ?? "the disk",
+                            undo?.why === "discardedEjected" ? `the ejected disks in ${name}` : name, next)
+                        : body.outcome === "inserted" ? insertedMessage(ejectedLabel ?? initial ?? "the ejected disk", name, next, typeof current.action === "string" ? current.action : undefined)
+                        : discardedMessage(name, outgoing ?? (ejectedId === undefined ? "its image" : "the disk"), ejectedId !== undefined);
+                    if (message === undefined) return true;
+                    if (body.undo) offerUndo(on, id, body.undo, message);
+                    else vscode.window.setStatusBarMessage(`$(${body.outcome === "discarded" ? "discard" : "check"}) ${message}`, 5000);
                     return true;
+                }
                 // A restore keeps the disk it replaced in the history, and for Undo.
                 case "restored":
                     drives.refresh();
@@ -1336,22 +1363,25 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     // Insert offers the libraries' images the drive takes and a catalog machine runs, found by title, tag or folder,
     // beside the open dialog. The pick shows at once, with Open File... in it, while the libraries are read; the open
     // dialog opens instead when no library has an image, or there is no language server to ask.
-    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
+    const insert = async (node?: Node): Promise<void> => {
         if (node === undefined || !("device" in node)) return;
         const configuration = tree.session === undefined ? tree.off : sessionConfiguration(tree.session);
         const formats = insertFormats(node.device, configuration?.machine);
         const machine = configuration === undefined ? undefined : catalogMachine(configuration)?.id;
-        const picked = await pickFromLibraries(`Insert in ${node.device.name}`, libraryPicksFor(formats, machine));
+        const title = node.device.media ? `Replace media in ${node.device.name}` : `Insert in ${node.device.name}`;
+        const picked = await pickFromLibraries(title, libraryPicksFor(formats, machine));
         if (picked === undefined) return;
         if (picked.file !== undefined) {
             await act(node, "insert", { path: picked.file });
             return;
         }
         const file = (await vscode.window.showOpenDialog({
-            title: `Insert in ${node.device.name}`, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
+            title, canSelectMany: false, filters: { [`${node.device.name} images`]: formats }
         }))?.[0];
         if (file) await act(node, "insert", { path: file.fsPath });
-    }));
+    };
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", insert));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.replace", insert));
     // A blank medium of a kind the drive makes (its blanks), written to a new image and inserted.
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.newBlank", async (node?: Node) => {
         if (node === undefined || !("device" in node) || !node.device.blanks?.length) return;
@@ -1537,7 +1567,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         // A machine file's Save As starts in its Disks or Tapes folder.
         const folder = await ownFolder((on ?? targetNow())?.machineFile, mediumOf(device));
         const file = await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
-            title: kept === undefined ? `Save ${device.name} Image As` : `Save Ejected ${device.name} Image As`,
+            title: kept === undefined ? `Save ${device.name} Image As` : ejectedSaveTitle(device.name, kept),
             defaultUri: vscode.Uri.file(saveTarget(own, format, folder)),
             filters: { [mediumOf(device) === "tape" ? "Tape images" : "Disk images"]: device.saveFormats ?? [] }
         }), answer => answer?.fsPath);

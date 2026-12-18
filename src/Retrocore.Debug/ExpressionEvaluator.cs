@@ -142,12 +142,12 @@ internal sealed partial class ExpressionEvaluator
     /// <summary>
     ///  Splits a bank prefix from a memory reference, such as <c>aux</c> from <c>aux:$0400</c>.
     /// </summary>
-    /// <param name="target">The machine, whose banks the prefix names.</param>
+    /// <param name="machine">The machine, whose banks the prefix names.</param>
     /// <param name="reference">The reference.</param>
     /// <param name="bank">The bank, or null when the reference names none.</param>
     /// <returns>The rest of the reference.</returns>
     /// <exception cref="FormatException">The prefix names no bank of this machine.</exception>
-    internal static string SplitBank(IDebugTarget target, string reference, out DebugMemoryBank? bank)
+    internal static string SplitBank(IDebugTarget machine, string reference, out DebugMemoryBank? bank)
     {
         bank = null;
         Match match = BankReference().Match(reference);
@@ -155,7 +155,7 @@ internal sealed partial class ExpressionEvaluator
 
         // A memory reference with no bank is already the machine's CPU's.
         if (IsCpu(match.Groups[1].Value)) { return match.Groups[2].Value; }
-        bank = FindBank(target, match.Groups[1].Value);
+        bank = FindBank(machine, match.Groups[1].Value);
         return match.Groups[2].Value;
     }
 
@@ -175,11 +175,11 @@ internal sealed partial class ExpressionEvaluator
         return FindBank(_machine, name);
     }
 
-    private static DebugMemoryBank FindBank(IDebugTarget target, string name) =>
-        target.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase))
-            ?? throw new FormatException(target.Banks.Count == 0
+    private static DebugMemoryBank FindBank(IDebugTarget machine, string name) =>
+        machine.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new FormatException(machine.Banks.Count == 0
                 ? $"This machine has no memory banks; '{name}:' names none."
-                : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", target.Banks.Select(bank => bank.Name))}.");
+                : $"Unknown memory bank '{name}'; this machine has {string.Join(", ", machine.Banks.Select(bank => bank.Name))}.");
 
     private byte Peek(DebugMemoryBank? bank, bool cpu, uint address) => bank is null
         ? (cpu ? _machine.Processor : _processor).Peek(address)

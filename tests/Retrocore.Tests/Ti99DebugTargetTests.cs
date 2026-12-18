@@ -58,6 +58,8 @@ public class Ti99DebugTargetTests
 
             target.Reset();
             target.TakeResetStop().Should().BeFalse("PC is at the entry, but RESET's sequence has not run");
+            Action early = () => target.ProgramCounter = ResetEntry;
+            early.Should().Throw<InvalidOperationException>("the sequence would load PC over it");
             target.StepCycle().Should().BeFalse("RESET's sequence fetches no opcode");
             target.TakeResetStop().Should().BeTrue("the reset stops at the vector's entry");
         }

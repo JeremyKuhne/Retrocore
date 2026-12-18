@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
-///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP and ST;
+///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST and its flag byte STF;
 ///   the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the console's only RAM
 ///   until the memory expansion and cartridges come. A launch runs the RESET sequence, so a program loaded then runs
 ///   with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
@@ -104,15 +104,22 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Setting it moves the processor to the address as running there: it leaves the idle state, and a RESET or
-    ///   LOAD not yet taken is dropped (<see cref="Tms9900Processor{TBus}.Registers"/>).
+    ///   Setting it moves the processor to the address as running there: it leaves the idle state, and a LOAD not yet
+    ///   taken is dropped (<see cref="Tms9900Processor{TBus}.Registers"/>). It can't be set while a RESET's sequence
+    ///   is yet to run, which would load WP and PC over it.
     ///  </para>
     /// </remarks>
+    /// <exception cref="InvalidOperationException">A RESET's sequence is yet to run.</exception>
     public override uint ProgramCounter
     {
         get => _machine.Console.Processor.Registers.ProgramCounter;
         set
         {
+            if (_machine.Console.Processor.IsResetPending)
+            {
+                throw new InvalidOperationException("PC can be set once the RESET sequence has run.");
+            }
+
             Tms9900Registers registers = _machine.Console.Processor.Registers;
             registers.ProgramCounter = (ushort)value;
             _machine.Console.Processor.Registers = registers;

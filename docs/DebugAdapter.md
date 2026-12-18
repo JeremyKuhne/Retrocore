@@ -38,16 +38,17 @@ input.
 | `screenContains` | Case-sensitive `contains` on newline-joined text rows (`surface` defaults to `visibleText`). `fresh: true` requires first observing a sample without that string. |
 | `transcriptContains` | ASCII `contains` in new bytes from the configured console sink, beginning with this run. Draining the sink does not reset a pending match. |
 
-`scripted` (the default) runs unthrottled and parks the whole guest, including its devices, on completion.
-`live` uses the session's configured speed and observes without parking on a match or budget expiry. If a
-machine was already running, the adapter attaches to that worker. The deadline is relative to the request's
-starting cycle and defaults to 60 emulated seconds. The adapter checks the starting state and completes budget expiry
-at the first instruction or interrupt-response boundary at or beyond the deadline, or while the CPU is idle between
-instructions. A device holding the CPU mid-instruction can extend the run until the hold clears. If the device never
-releases the CPU, cancel or pause the run.
-Instruction, demand, and transcript observations win ties with the budget. Text is sampled initially, at about
-30 Hz of guest time, and where the budget expires; it can miss text between samples. Breakpoints and other debugger
-stops take precedence. No polling instructions, IRQs, or device cycles are skipped.
+`scripted` (the default) runs unthrottled and parks the whole guest, including its devices, on completion. `live`
+uses the session's configured speed and observes without parking on a match or budget expiry. If a machine was
+already running, the adapter attaches to that worker. The deadline is relative to the request's starting cycle and
+defaults to 60 emulated seconds; `maxSeconds`, a positive whole number, gives it in emulated seconds, and is
+ignored when `maxCycles` is given. The adapter checks the starting state and completes budget expiry at the first
+instruction or interrupt-response boundary at or beyond the deadline, or while the CPU is idle between
+instructions. A device holding the CPU mid-instruction can extend the run until the hold clears. If the device
+never releases the CPU, cancel or pause the run. Instruction, demand, and transcript observations win ties with the
+budget. Text is sampled initially, at about 30 Hz of guest time, and where the budget expires; it can miss text
+between samples. Breakpoints and other debugger stops take precedence. No polling instructions, IRQs, or device
+cycles are skipped.
 
 Pause, breakpoints, exceptions, cancellation, reset, replacement, and disconnect retire the run. `retro/run/cancel`
 takes both IDs, parks the guest if it cancelled the active run, and returns `cancelled: false` for stale IDs.
@@ -103,9 +104,11 @@ represented row and row count, decoding, and cursor when known. Text does not re
   auxiliary/main memory; in mixed mode only rows 20–23 are visible. Unmapped glyphs such as MouseText are
   represented by `�`. Apple III 80 columns interleave its two system-bank pages in display order; blanking or
   graphics does not expose hidden rows as visible text. Apple III decodes the text code convention, not a custom
-  character RAM bitmap. PET is 40 columns and uses its active charset. BBC teletext represents character codes
-  (not control effects or mosaics); bitmap text is a lossy guess from the MOS font where a character is eight
-  scanlines high.
+  character RAM bitmap. PET is 40 columns and uses its active charset. BBC teletext represents character codes (not
+  control effects or mosaics); bitmap text is a lossy guess from the MOS font where a character is eight scanlines
+  high. Other machines whose display shows text rows (the TRS-80s and Model 100, the CoCo, the Kaypro, the Atari,
+  the C64 and VIC-20, the Altair's and OSI's terminals) give those rows as `visibleText`, decoded as `displayRows`,
+  as the display panel shows them.
 - `textMemory` is the current mapped text page on Apple II and Apple III, even if hidden. On Apple III in
   graphics mode it is a 40-column page.
 - `editor` explicitly reports unsupported; no Pascal logical 80-column workspace is inferred from video.

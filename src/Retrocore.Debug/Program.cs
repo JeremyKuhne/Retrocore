@@ -26,6 +26,12 @@ if (args.Length > 0 && args[0] == "build")
     return;
 }
 
+if (args.Length > 0 && args[0] == "test")
+{
+    Environment.ExitCode = Retrocore.Debug.Project.TestCommand.Run(args[1..], Console.Out, Console.Error);
+    return;
+}
+
 if (args.Length > 0 && args[0] is "new" or "init")
 {
     Environment.ExitCode = Retrocore.Debug.Project.NewCommand.Run(args[0] == "init", args[1..], Console.Out, Console.Error);

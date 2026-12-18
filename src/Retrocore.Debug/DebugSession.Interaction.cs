@@ -221,7 +221,15 @@ internal sealed partial class DebugSession
             _ => throw new ArgumentException("policy must be scripted or live.")
         };
 
-        long maxCycles = args.Long("maxCycles") ?? (long)Target.ClockHertz * 60;
+        // maxSeconds gives the budget in the machine's own time, for a client that does not know its clock.
+        int seconds = 60;
+        if (args.Long("maxCycles") is null && args.Int("maxSeconds") is { } maxSeconds)
+        {
+            if (maxSeconds <= 0) { throw new ArgumentException("maxSeconds must be positive."); }
+            seconds = maxSeconds;
+        }
+
+        long maxCycles = args.Long("maxCycles") ?? (long)Target.ClockHertz * seconds;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCycles);
         string? snapshot = args.Object("snapshot") is { } output ? SnapshotSurface(output.String("surface")) : null;
 

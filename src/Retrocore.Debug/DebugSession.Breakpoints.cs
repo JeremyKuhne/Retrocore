@@ -1111,15 +1111,16 @@ internal sealed partial class DebugSession
     }
 
     // Whether a bank is the own address space of a processor that takes the bus, such as z80 for the SoftCard's Z80:
-    // by its areas, so a replaced card's space is still the Z80's. A watch keeps the answer from when it was made
-    // (DataWatch.Own), as the processor is among the coprocessors only while its card is installed.
+    // when all its areas are in that space, so a replaced card's space is still the Z80's. A watch keeps the answer
+    // from when it was made (DataWatch.Own), as the processor is among the coprocessors only while its card is
+    // installed.
     private bool IsTakersSpace(DebugMemoryBank bank)
     {
         foreach (IDebugTarget view in Coprocessors)
         {
             if (view is IBusTakingProcessor
                 && view.Processor.Memory is DebugMemoryBank space
-                && space.Areas.Any(bank.Areas.Contains))
+                && bank.Areas.All(space.Areas.Contains))
             {
                 return true;
             }

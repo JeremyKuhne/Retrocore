@@ -83,7 +83,7 @@ internal interface IBusTakingProcessor
 
     /// <summary>
     ///  Gives it the bus, as the machine's switch does, unless it has it; a debugger starting a program for it uses
-    ///  this. It goes on from where it is.
+    ///  this. It goes on from where it is, and a restart waiting for its next turn on the bus is spent.
     /// </summary>
     void TakeBus();
 

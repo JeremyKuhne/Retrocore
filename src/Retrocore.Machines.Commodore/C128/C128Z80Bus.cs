@@ -1,0 +1,89 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+
+namespace Retrocore.Machines.Commodore.C128;
+
+/// <summary>
+///  The 128's bus as the Z80 sees it: the 8502's map with the BIOS ROM at <c>$0000-$0FFF</c>, and the I/O through
+///  the Z80's I/O cycles.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The BIOS: the guide's chapter 13 ("The Mode Configuration Register": "When the Z80A takes control of the
+///   Commodore 128, all memory references from $0000 through $0FFF are translated to $D000 through $DFFF, where the
+///   CP/M BIOS exists in ROM") and chapter 16 ("The Translated Address Bus"). It is there only in RAM bank 0: the
+///   128's CP/M map (the plans repository's
+///   <c>RetroCore/assets/docs/c128/C128CPM.txt</c>) has the ROM at bank 0's
+///   <c>$0000-$0FFF</c> and CP/M's page zero at bank 1's, and <em>Mapping</em>'s <c>$D505</c> entry says the Z80
+///   "never disturbs the lowest 4K of block 0 RAM". (Chapter 16's "Processor switching" says the BIOS "overlays
+///   that critical section of RAM Bank 1", right after saying it spares the 8502's pointers and stack in bank 0;
+///   the CP/M map and <em>Mapping</em> agree on bank 0.) The ROM's own start-up shows it is there whatever the
+///   configuration register's I/O bit says: it writes <c>$3F</c> (RAM everywhere, no I/O) to the configuration
+///   register and goes on running from <c>$008C</c>. A write there is translated too, to bank 0's RAM at
+///   <c>$D000-$DFFF</c> (inferred from the translation; the documents say nothing of writes).
+///  </para>
+///  <para>
+///   Above <c>$0FFF</c>, and in bank 1, the Z80 sees the 8502's map: ROMs, RAM and the I/O as the configuration
+///   register selects them (the guide's chapter 14: "different ROM areas can overlay the RAM (with bleed-through on
+///   write operations)"). The 8502's port at <c>$00</c> and <c>$01</c> is not the Z80's; it sees RAM there.
+///  </para>
+///  <para>
+///   The I/O space (<c>C128CPM.txt</c> and the CP/M BIOS's equates in the guide's appendix K): the I/O block at
+///   <c>$D000-$DFFF</c> and the colour RAM at <c>$1000-$13FF</c>, each at the full 16-bit port address an
+///   <c>IN r,(C)</c> or <c>OUT (C),r</c> puts on the bus. Other ports read the open bus, <c>$FF</c> here.
+///  </para>
+/// </remarks>
+internal sealed class C128Z80Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
+{
+    private readonly C128Bus _bus;
+
+    /// <summary>
+    ///  Creates the Z80's view of a bus.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    public C128Z80Bus(C128Bus bus) => _bus = bus;
+
+    /// <inheritdoc/>
+    public byte Read(ushort address) => InBios(address) ? _bus.ReadBios(address) : _bus.ReadMemory(address);
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        if (InBios(address))
+        {
+            _bus.Ram[0xD000 | address] = value;
+        }
+        else
+        {
+            _bus.WriteMemory(address, value);
+        }
+    }
+
+    // The BIOS is at $0000-$0FFF in bank 0.
+    private bool InBios(ushort address) => address < 0x1000 && _bus.Mmu.ProcessorBank == 0;
+
+    /// <inheritdoc/>
+    public byte In(ushort port) => port switch
+    {
+        >= 0xD000 and <= 0xDFFF => _bus.ReadIo(port & 0xFFF),
+        >= 0x1000 and <= 0x13FF => _bus.ReadIo(0x800 | (port & 0x3FF)),
+        _ => 0xFF
+    };
+
+    /// <inheritdoc/>
+    public void Out(ushort port, byte value)
+    {
+        switch (port)
+        {
+            case >= 0xD000 and <= 0xDFFF:
+                _bus.WriteIo(port & 0xFFF, value);
+                break;
+            case >= 0x1000 and <= 0x13FF:
+                _bus.WriteIo(0x800 | (port & 0x3FF), value);
+                break;
+        }
+    }
+}

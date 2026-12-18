@@ -927,7 +927,22 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   This CPU, then the SoftCard's Z80 while one is installed.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<IDebugProcessor> Processors => SoftCard is { } z80 ? [this, z80] : [this];
+    public override IReadOnlyList<IDebugProcessor> Processors
+    {
+        get
+        {
+            SoftCardDebugTarget? z80 = SoftCard;
+            if (_processors is null || (_processors.Length == 2 ? _processors[1] != z80 : z80 is not null))
+            {
+                _processors = z80 is null ? [this] : [this, z80];
+            }
+
+            return _processors;
+        }
+    }
+
+    // The last list of processors, kept while the SoftCard's Z80 is the same.
+    private IDebugProcessor[]? _processors;
 
     /// <inheritdoc/>
     public override IDebugProcessor ActiveProcessor =>

@@ -42,7 +42,9 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     ///   This target's CPU alone; a machine with another processor overrides it.
     ///  </para>
     /// </remarks>
-    public virtual IReadOnlyList<IDebugProcessor> Processors => [this];
+    public virtual IReadOnlyList<IDebugProcessor> Processors => _ownProcessor ??= [this];
+
+    private IDebugProcessor[]? _ownProcessor;
 
     /// <inheritdoc/>
     /// <remarks>

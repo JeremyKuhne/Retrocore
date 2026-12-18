@@ -293,7 +293,7 @@ internal sealed partial class DebugSession
         {
             string expression = Required(args, "expression");
             int frameId = args.Int("frameId") ?? 1;
-            if (frameId >= BasicFrameBase && HasBasicThread)
+            if (frameId is >= BasicFrameBase && HasBasicThread)
             {
                 // BASIC names no memory, so an address Retrocore Memory opens while a BASIC frame is focused, such
                 // as a label, is the CPU's.
@@ -514,7 +514,7 @@ internal sealed partial class DebugSession
         {
             string id = args.String("id") ?? throw new ArgumentException("id is required.");
             string action = args.String("action") ?? throw new ArgumentException("action is required.");
-            bool hadSecond = SecondProcessor is not null;
+            CoprocessorThread[] threads = CoprocessorThreads;
 
             // A card with a changed disk in a drive stays in until the disk is saved or let go.
             string[]? ids = Target.Devices.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
@@ -531,20 +531,7 @@ internal sealed partial class DebugSession
             _checkpoints?.History.Look(Target.Devices.Installed);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
-            bool hasSecond = SecondProcessor is not null;
-            if (hasSecond != hadSecond)
-            {
-                if (!hasSecond && _stoppedThread == SoftCardThread)
-                {
-                    _stoppedThread = 1;
-                }
-
-                Notify("thread", new JsonObject
-                {
-                    ["reason"] = hasSecond ? "started" : "exited",
-                    ["threadId"] = SoftCardThread
-                });
-            }
+            NotifyThreadChanges(threads);
 
             if (_run is not { IsCancellationRequested: false })
             {
@@ -1831,8 +1818,8 @@ internal sealed partial class DebugSession
         DisplayFrame[] display = DisplayOf(thread);
         int frameBase = FrameBase(thread);
 
-        // A coprocessor thread shows only the frames its ids hold; a deeper stack's bottom is left out.
-        int total = thread == 1 ? display.Length : Math.Min(display.Length, CoprocessorFrames);
+        // A thread shows only the frames its ids hold; a deeper stack's bottom is left out.
+        int total = Math.Min(display.Length, MaximumFrames(thread));
         List<JsonNode?> frames = [];
         int end = levels == 0 ? total : (int)Math.Min(total, (long)start + levels);
         // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step

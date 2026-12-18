@@ -1,5 +1,5 @@
 {
-  "description": "6502 assembly: a hello world for the Apple-1, the Apple II, the Apple III, the Commodore PET and the BBC Micro",
+  "description": "6502 assembly: a hello world for the Apple-1, the Apple II, the Apple III, the Commodore PET, 64 and VIC-20, and the BBC Micro",
   "cpu": "6502",
   "sources": ["src/*.s"],
   "entry": "Main",
@@ -19,6 +19,8 @@
     },
     "apple3": { "machine": "apple3", "environments": [{ "environment": "sos", "suffix": "sos" }] },
     "pet": { "machine": "pet4032", "environments": [{ "environment": "basic", "suffix": "basic" }] },
+    "c64": { "machine": "c64", "environments": [{ "environment": "basic", "suffix": "basic" }] },
+    "vic20": { "machine": "vic20", "environments": [{ "environment": "basic", "suffix": "basic" }] },
     "bbc": { "machine": "bbcb", "environments": [{ "environment": "dfs", "suffix": "dfs" }] }
   },
   "machineDefines": {

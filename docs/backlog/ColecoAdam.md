@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision is done, and the Adam builds every chip from the SDK's sources when there are no dumps (or with `roms: sdk`). The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision and SmartBASIC's source ([log](../conversions/SmartBasic.md)) are done, and the Adam builds every chip from the SDK's sources when there are no dumps (or with `roms: sdk`). The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -385,3 +385,31 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
   SmartWriter and the five 6801 firmware ROMs, and the Adam's tests take that build when the dumps are missing. Done.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
   model.
+
+#### SmartBASIC
+
+SmartBASIC 1.0 (Lazer MicroSystems for Coleco, 1983) is on MAME's `smartbas` Data Pack: EOS's directory names one
+file, `BASICPGM`, 28 blocks from block 2, which booting the tape loads. It is not a Microsoft BASIC, though its
+statements follow Applesoft's, so its dialect is new code, as Atari BASIC's was.
+
+References: Coleco's *ADAM SmartBASIC Manual* (revised edition, 1983), whose OCR text is in the plans repository
+(`RetroCore/assets/docs/coleco/smartbasic-manual.txt`): the statements and functions (appendices A and B), the error
+messages, and BASIC's memory map (appendix C: the interpreter below LOMEM at 27407, then the symbol table, variables,
+arrays and strings, the tokenized program up to HIMEM at 53632, the stack, and EOS's area from 54160, $D390). The ADAM
+Technical Reference Manual's chapter 3, section 7, has a similar map, with its own figures (its user program starts at
+6A9EH). The rest comes from the program itself: its name tables (statements `{token}{syntax steps}{length}{name}`,
+tokens $01-$42; operators and words such as `THEN`, `TO` and `STEP`, $A0-$BA; functions with their handlers) and
+memory as SmartBASIC leaves it after a program is typed.
+
+Steps, one PR each:
+
+1. **`SmartBasic.asm`**, the SDK's source of `BASICPGM`, byte-identical to the tape's blocks, named and documented
+   in the manner of SmartWriter (named, not converted), with the name tables as macros
+   ([SmartBasic.md](../conversions/SmartBasic.md)). `ColecoRomSourceTests` checks its hash, and checks it against the
+   tape when the media are present. Done (2026-12-18); the tape's boot block is left for later.
+2. **`SmartBasicDialect`** in `Retrocore.Basic`: tokenizing and listing from those tables, the line format, the
+   number format and the memory pointers. Tests type a broad program on the Adam (SmartBASIC loaded from the tape)
+   and compare the tokenized bytes, LIST's output and the variables with the dialect's.
+3. **Debugging at BASIC's level**: the BASIC thread (breakpoints on lines, from the source's interpreter loop),
+   variables, the extension's language for `.smart.bas` files, and a `basic` launch that loads SmartBASIC from its
+   tape and then the program.

@@ -1,6 +1,8 @@
 // A Z80 project: a hello world for the SDK's Z80 environments, each target with its machine's console in
 // src/platform/<family>/, or its environment's where the environment owns the console, as CP/M does, and its
-// environment's Exit in src/platform/<environment>/, as the 6502 template lays them out. Build it with `retrocore build --all` here; ProjectLaunchTests boots each target and reads its screen.
+// environment's Exit in src/platform/<environment>/, as the 6502 template lays them out. Build it with
+// `retrocore build --all` here, with --allow-missing-media unless the CP/M and DOS disks, which are the user's own, are
+// found; ProjectLaunchTests boots each target and reads its screen.
 {
   "sdk": "1",
   "name": "hello",

@@ -1,0 +1,347 @@
+# Backlog: the Apple IIgs
+
+Status: **proposed 2026-12-18.** Nothing is built yet. The proposed decisions below go ahead as written unless Jeremy
+changes them; each phase ends in a review.
+
+The Apple IIgs (1986) is an Apple IIe and a 16-bit computer on one board. A WDC 65C816 runs at 2.8 MHz from fast RAM
+and ROM, or at 1 MHz whenever it touches the old machine [1 ch. 2]. Two custom chips split the work: the FPI (Fast
+Processor Interface; the CYA on the 1 MB model) owns the fast side, refreshes its RAM and keeps the processor in step
+with the slow side, and the Mega II is a whole IIe's logic in one chip: 128 KB of slow RAM in banks `$E0` and `$E1`,
+the IIe's video, soft switches and slots [1 ch. 2] [1 ch. 3]. Around them are the VGC (Video Graphics Controller),
+which adds Super Hi-Res (320 or 640 pixels a line, 16 palettes of 16 colors out of 4096) [1 ch. 4]; an Ensoniq 5503
+DOC (Digital Oscillator Chip) with 32 oscillators and 64 KB of its own sound RAM [1 ch. 5]; a Mitsubishi 50740
+microcontroller running the Apple Desktop Bus for the keyboard and mouse [1 ch. 6] [2 ch. 9] [3]; an IWM for 5.25-inch
+and 3.5-inch drives on one disk port; a Z8530 SCC for two serial ports and AppleTalk; and a Macintosh clock chip with
+256 bytes of battery RAM for the Control Panel's settings [1 ch. 7] [2]. Its 128 KB ROM (256 KB on the 1 MB model)
+holds the IIe's firmware, a 65C816 Monitor, the Control Panel, built-in firmware for every slot, and much of the
+Toolbox, the IIgs's Macintosh-like library of tool sets [2] [3].
+
+Retrocore already has much of this. The W65C816 core executes all 256 opcodes in its own software-model tests, and
+runs SingleStepTests' 65816 fixtures where a developer supplies them (five groups by default, the rest chosen by
+`RETROCORE_W65C816_OPCODES`, with documented differences: [Development.md](../Development.md#external-files)), the
+debugger steps it and disassembles mapped program banks, and native assembly supports it. The Apple II machine has the
+IIe's memory, soft switches, video and timing, Disk II, the mouse card, ProFile, the SmartPort side of the 3.5
+controller and the Mockingboard. The real 3.5 controller's EPROM, an SDK source, has "65816 paths for the IIgs"
+([Apple2.md](../Apple2.md)) that nothing exercises yet ([Disk35Hardware.md](Disk35Hardware.md)). The [Macintosh
+plan](Macintosh.md) proposes the IWM, the Sony 3.5-inch drive in `Chips`, the Macintosh clock chip and ADB devices;
+the IIgs needs the same parts and shares them. What is new is the FPI and Mega II's memory map, shadowing and timing,
+Super Hi-Res, the DOC, the ADB microcontroller (and a 740-family core to run its firmware), and the machine.
+
+The goal is the Apple IIe's and the Lisa's level of support:
+
+- the IIgs with ROM 01 (the most common), then ROM 03 (the 1 MB model), running Apple's ROM to the Control Panel,
+  Applesoft and the boot scan;
+- ProDOS 8 and the IIe's software in emulation mode at 1 MHz and at 2.8 MHz; GS/OS System 6.0.1 to the Finder;
+- Super Hi-Res, the DOC's sound, the ADB keyboard and mouse, the clock with its battery RAM kept between runs;
+- 5.25-inch and 3.5-inch disks that save, and the existing cards (Disk II, ProFile, the Retrocore Block Controller,
+  the Mockingboard, the 3.5 controller) in its slots;
+- the debugger at the 65C816's level with the Toolbox's and GS/OS's call names, the extension, Start Machine and the
+  Desktop;
+- the machine designed from Apple's documentation, with MAME run only as an oracle to compare against.
+
+## How it is designed
+
+The project's standing rule: implement from documentation first, not by porting ([AGENTS.md](../../AGENTS.md)).
+
+1. **The documents come first.** Each part is designed, and its tests written, from Apple's manuals, technical notes
+   and schematics and the chip makers' data sheets, listed below and kept in the plans repository's
+   `RetroCore/assets/docs/apple2gs` (fetched 2026-12-18, each with its text), and from the ROM dumps' contents. The
+   design records which document and section each behavior comes from, as this plan does with numbered citations: [1
+   ch. 3] is chapter 3 of document 1. Where the documents leave a question open, it is listed in phase 0 to be
+   answered from them, or taken to Jeremy before going further.
+2. **Permissive emulator code comes only afterwards.** Once a part is designed and its tests exist, permissively
+   licensed emulator code for that part may be read to check it or to settle what the documents leave open. MAME's
+   IIgs files checked so far are BSD-3 by their own license lines (`mame/apple/apple2gs.cpp`,
+   `mame/apple/apple2video.cpp`, `mame/apple/macrtc.cpp`, `devices/sound/es5503.cpp`, `devices/cpu/m6502/m740.cpp`,
+   `devices/cpu/m6502/m5074x.cpp`, `devices/machine/iwm.cpp`, `devices/machine/z80scc.cpp`,
+   `devices/bus/a2bus/a2bus.cpp`, `devices/cpu/g65816/g65816.cpp`); Clemens (Sam Kusin's IIgs emulator) is MIT by its
+   repository's license. Each other file is checked the same way before it is opened. What such code teaches beyond
+   the documents, and the implementation uses, is credited: a THIRD-PARTY-NOTICES entry and a remark on the class.
+   Confirming what the documents already say is fact checking and needs no credit. Nothing is ported or translated.
+3. **Copyleft code is never read.** KEGS and GSplus (GPL) and any other GPL, AGPL or LGPL emulator source are not
+   opened, and nothing is taken from them. A source with no license is treated as copyleft.
+4. **Oracles are compared by behavior.** MAME runs as a separate program that produces traces, screens and sound to
+   compare against. Where it and the documents differ, the documents decide, and the plan records what each says.
+
+### The documents
+
+In the plans repository's `RetroCore/assets/docs/apple2gs` unless noted; its `README.txt` gives each one's source,
+size and hash. The text beside each scan is OCR, so each number taken from it is checked against the scan.
+
+1. `hardware-reference-2e-1989`: *Apple IIGS Hardware Reference*, second edition (Addison-Wesley, 1989), for the
+   original and the 1 MB IIgs: the FPI and Mega II, synchronization, shadowing and the Speed register (ch. 2); the
+   memory map, banks `$E0` and `$E1`, the State register and memory expansion (ch. 3); the IIe's video modes, the VGC,
+   Super Hi-Res and its interrupts (ch. 4); the Sound GLU and the DOC's registers (ch. 5); ADB, its registers and
+   protocol (ch. 6); the disk port and IWM, the serial ports and SCC, the game port and the clock (ch. 7); the slots,
+   their firmware choice, DMA and bus timing (ch. 8); the 65C816 (ch. 10).
+2. `firmware-reference-1987`: *Apple IIGS Firmware Reference* (Addison-Wesley, 1987), IIGSFR87 in [the
+   bibliography](../Bibliography.md): the Monitor, video and serial firmware, Disk II support, SmartPort, the
+   interrupt handler, the ADB microcontroller's commands (ch. 9), the mouse firmware, ID bytes, the bank `$00` entry
+   points, vectors, soft switches, the Control Panel and banks `$E0` and `$E1` (appendixes B-H).
+3. `technical-introduction`: *Apple IIGS Technical Introduction* (Apple, 1986): the design and the toolbox's shape.
+4. `apple-ii-iigs-technical-notes`: Apple's *Apple II and IIgs Technical Notes*, compiled: among them IIgs #11 (the
+   Ensoniq anomaly), #26 (ROM revisions), #30 (errata in the hardware reference), #39 (Mega II video counters) and the
+   firmware, SmartPort and toolbox notes.
+5. `iwm-controlling-3.5-drive-iigs`: *Controlling the 3.5 Drive Hardware on the Apple IIGS* (Apple, 1994).
+6. Schematics, in `schematics/`: the IIgs logic board as three sets of scans (`schematic`, eight sheets;
+   `schematic-diagram`; `main-logic-board`), which differ in which revision and sheets they hold (phase 0 sorts them
+   out).
+7. `programming-the-65816`: *Programming the 65816*, Eyes and Lichty (WDC/Prentice Hall, 1986), beside WDC's W65C816S
+   data sheet the core was built from.
+8. `gs-os-reference-vol1`: *GS/OS Reference* volume 1 (Apple, 1988): GS/OS's calls, for the debugger's names.
+9. `toolbox-reference-vol3`: *Apple IIGS Toolbox Reference* volume 3 (Apple, 1989): the tool sets added for System 5
+   and 6, and the updates to those in volumes 1 and 2.
+10. `mitsubishi-single-chip-microcomputers-1984`: Mitsubishi's *Single-Chip Microcomputers* data book (1984), with the
+    M50740-XXXSP's data sheet, the ADB microcontroller of ROM 00 and 01.
+11. `mitsubishi-740-series-software-manual-1989`: Mitsubishi's *Series 740 Software User's Manual* (1989): the 740
+    family's instruction set, a superset of the 6502's.
+
+Shared with the Macintosh plan, in `RetroCore/assets/docs/macintosh`: the IWM's specification, drawing and notes
+(`iwm-spec-1982`, `iwm-343-0041-A-drawing-1984`, `iwm-undocumented-features`, `software-control-of-iwm`); the 800K
+drive's specifications and the Apple 3.5 drive's schematic; *Macintosh versus IIgs Sector Sizes*
+(`mac-v-iigs-sectors`); the Z8530 SCC technical manual; and the ADB specifications and *Guide to the Macintosh Family
+Hardware*'s ADB and clock chapters. Already in the bibliography: the *Apple IIe Technical Reference Manual*
+(IIETRM85), the *Apple IIc Technical Reference Manual* (IICTRM89, for SmartPort and the IWM's Disk II mode) and the
+*ProDOS 8 Technical Reference Manual* (P8TRM).
+
+Not found yet (searched 2026-12-18: archive.org, Bitsavers): an Ensoniq 5503 data sheet (copies exist on hosts this
+environment can't reach; [1 ch. 5] documents every register, so it is a check, not a blocker); the *Apple IIGS Toolbox
+Reference* volumes 1 and 2; the *ProDOS 16 Reference* other than a 119 MB scan; the M50741's data sheet (the ROM 03
+microcontroller); a scan of the hardware reference's first edition (1987; both archive.org scans found are the second,
+whose errata are Technical Note IIgs #30 [4]); and any internal specification of the FPI, CYA, Mega II or VGC, whose
+behavior comes from [1], the technical notes and the schematics. Phase 0 looks again.
+
+## The hardware
+
+From the documents above, cited by number and chapter. Phase 0 answers the questions this leaves open.
+
+| Part | What it is |
+| --- | --- |
+| CPU | A 65C816 at 2.8 MHz ("fast") or 1.024 MHz ("slow"), chosen by the Speed register at `$C036` [1 ch. 2] [1 ch. 10]. Fast cycles run from fast RAM and ROM; RAM refresh costs fast programs about 8 percent, ROM runs at full speed [1 ch. 2]. An access to the Mega II's side (most of the I/O space, banks `$E0` and `$E1`, a shadowed write, a slot) is a slow cycle synchronized to the Mega II's 1 MHz clock, whatever the speed [1 ch. 2, "Synchronization"]. The FPI's own registers (Speed, Shadow, DMA) run fast, the State and Slot registers are written slow and read fast, and reads of the interrupt vectors in ROM don't slow the machine [1 ch. 2]. The Speed register also holds the disk motors' slow-down bits, which watch slots 4-7's motor switches [1 ch. 2]. |
+| Memory map | 24-bit addresses in 64 KB banks. Fast RAM from bank `$00`: 128 KB (banks `$00`-`$01`) of the original's 256 KB, 1 MB (banks `$00`-`$0F`) on the 1 MB model, and up to 4 MB more on a memory expansion card in its own slot [1 ch. 1] [1 ch. 2] (the slot decodes 8 MB, banks to `$7F`, which [1 ch. 3] calls possible but not practical). Banks `$E0` and `$E1` are the Mega II's slow RAM, the IIe's main and auxiliary memory, with the text, hi-res and Super Hi-Res buffers [1 ch. 3]. ROM at the top: banks `$FE`-`$FF` (128 KB) or `$FC`-`$FF` (256 KB) [1 ch. 3] [4 IIgs #26]. Banks `$00` and `$01` behave as the IIe's main and auxiliary memory, with the language card, `$C000`-`$CFFF` I/O and the IIe's switches, which banks `$E0` and `$E1` follow too [1 ch. 3]. |
+| Shadowing | Writes to bank `$00` or `$01` video pages (text, hi-res, double hi-res, Super Hi-Res) are copied to `$E0`/`$E1` as slow cycles, page by page, by the Shadow register at `$C035`; bit 4 of the Speed register extends shadowing to every even and odd bank [1 ch. 2] [1 ch. 3]. Reads are never shadowed. The State register at `$C068` packs the IIe's memory switches into one byte [1 ch. 3]. |
+| Video | The Mega II draws the IIe's modes (40- and 80-column text, lo-res, hi-res, double hi-res) from banks `$E0` and `$E1`, with colored text and border (`$C022`, `$C034`) and a monochrome switch (`$C021`) [1 ch. 4]. The VGC adds Super Hi-Res from bank `$E1` `$2000`-`$9FFF`: 200 lines of 320 or 640 pixels, a scan-line control byte per line (`$9D00`-`$9DC7`: 320/640, interrupt, fill mode, palette), 16 palettes of 16 12-bit colors (`$9E00`-`$9FFF`), dithered 640 mode, fill mode; the New-Video register at `$C029` turns it on [1 ch. 4]. The VGC interrupts on a scan line and once a second (`$C023`, cleared at `$C032`) [1 ch. 4]. Vertical and horizontal counters read at `$C02E`/`$C02F`; the IIe's frame timing (65 horizontal states a line, 262 lines) stays [4 IIgs #39]. |
+| Sound | The speaker at `$C030` as on the IIe, and the DOC: 32 oscillators reading 8-bit samples from 64 KB of dedicated RAM, each with frequency, volume, wavetable pointer and size, resolution, modes (free-run, one-shot, sync, swap) and an interrupt, the oscillator enable and interrupt registers, and an A/D input [1 ch. 5]. The CPU reaches the DOC and its RAM only through the Sound GLU: control at `$C03C` (volume, DOC or RAM, auto-increment, busy), data at `$C03D`, address at `$C03E`-`$C03F`; a read returns the previous read's byte [1 ch. 5]. The DOC scans its oscillators at 894.886 kHz (a 7.159 MHz clock divided by 8), about 26 kHz each with 32 enabled if each scan adds two refresh slots as the 5503 is understood to; both to confirm in phase 0 [1 ch. 5]. |
+| ADB | The 50740 microcontroller runs the bus and presents the IIe's keyboard: keyboard data and strobe at `$C000`/`$C010`, modifiers at `$C025`, mouse data at `$C024`, its command/data register at `$C026` and status at `$C027` [1 ch. 6] [2 ch. 9]. The ROM sends it commands (set modes, read and write its RAM, sync, keyboard language, Listen and Talk to devices, flush) [2 ch. 9]. On the bus, Talk, Listen, SendReset and Flush to up to 16 devices, each with registers 0-3, service requests and collision detection [1 ch. 6]. ROM 03's 1 MB board has a redesigned microcontroller, its RAM and ROM expanded (ROM to 4 KB; the RAM's size is read from the scan in phase 0), whose firmware adds sticky keys and the keyboard mouse, and which supports only ADB keyboards, not the keyboard of an upgraded IIe (to confirm from the scan in phase 0) [1 ch. 1] [1 ch. 6]. On earlier ROMs the system software provides those features instead [4 IIgs #91]; Mitsubishi's development boards list the M50740 beside an M50741 [10], the name MAME gives this part. |
+| Disk port | The IWM at `$C0E0`-`$C0EF` (slot 6's I/O), with the Disk Interface register at `$C031` choosing 3.5-inch drives and their head and the drives' select lines [1 ch. 7] [5]. 5.25-inch drives through the IWM's Disk II-compatible mode; Apple 3.5 drives (800K, Sony GCR, the IIgs's own sector timing [mac-v-iigs-sectors]) through its fast mode; UniDisk 3.5 and other SmartPort devices on the same port [1 ch. 7] [2 ch. 7]. |
+| Serial | A Z8530 SCC at `$C038`-`$C03B` (command and data of channels B and A), its two ports the printer (slot 1) and modem (slot 2) ports, and AppleTalk on either [1 ch. 7]. |
+| Clock | The Macintosh clock chip, with 256 bytes of battery RAM, reached through `$C033` (data) and `$C034` (control, which also holds the border color) [1 ch. 7] [2]. Its one-second signal interrupts [2 ch. 8]. |
+| Interrupts | One /IRQ: the VGC, the DOC, the ADB microcontroller, the SCC, the Mega II's vertical-blanking and quarter-second interrupts (`$C041`, `$C046`, `$C047`), the clock and the slots; the firmware's handler sorts them out and passes the rest to the IIe's vector [2 ch. 8]. |
+| Slots | Seven slots, each with the IIe's `$C0n0`, `$Cn00` and `$C800` spaces, and slot 3 the 80-column firmware. The Slot register at `$C02D` chooses, for slots 1, 2, 4, 5, 6 and 7, a card or the built-in firmware: printer, modem, mouse, SmartPort, Disk II and AppleTalk [1 ch. 8] [2]. The Control Panel sets it, from battery RAM [2 App. G]. The slots run at 1 MHz, and a slot's disk motor can slow the machine through the Speed register's bits [1 ch. 2]. A memory expansion slot is separate [1 ch. 3]. Cards can do DMA, within limits phase 0 reads from [1 ch. 8]. |
+| Game port | The IIe's paddles and buttons [1 ch. 7]. |
+
+### The ROM sets
+
+None may be committed. Phase 0 fetches dumps (MAME's sets are one source; it names its files and hashes, as below) and
+records their file names and hashes in the plans repository's `RetroCore/assets/apple2gs-roms`.
+
+| Machine | ROM | Files (MAME's names) |
+| --- | --- | --- |
+| ROM 00 (1986) | 128 KB | `342-0077-a` |
+| ROM 01 (1987) | 128 KB | `342-0077-b` |
+| ROM 03 (1989, 1 MB) | 256 KB | `341-0728` (`$FC`-`$FD`), `341-0748` (`$FE`-`$FF`) |
+| ADB microcontroller, ROM 00 and 01 | 3 KB (M50740) | `341s0345.bin` |
+| ADB microcontroller, ROM 03 | 4 KB (M50741) | `341s0632-2.bin` |
+| Mega II character generator | 16 KB | `344s0047.bin` (read out through the Mega II's test registers, by MAME's note) |
+
+## Proposed decisions
+
+1. **A machine project of its own, reusing the Apple II's parts.** `Retrocore.Machines.Apple2gs`, machine id
+   `apple2gs`, with `rom` `01` (the default), `03` and `00`. The IIgs is not an `Apple2Model`: its processor, bus
+   width, memory map and timing all differ from `Apple2Bus`'s 6502 at 1 MHz. It reuses the Apple II project's parts
+   instead: the IIe's video modes from `Apple2Video`, the soft switches' and language card's rules, the cards
+   (`DiskIIController`, `Apple2ProFileCard`, `RetrocoreBlockController`, `Mockingboard`, `Apple2Disk35Card`), the game
+   port and the speaker. Where those are fields and branches inside `Apple2Bus`, they move behind small shared types
+   first (decision 6), keeping the IIe's tests and timing as they are.
+2. **The bus is the FPI and the Mega II over one clock.** `Apple2gsBus` decodes the 24-bit map, banks `$E0`/`$E1`, the
+   language card and I/O in banks `$00`, `$01`, `$E0` and `$E1`, shadowing, the Speed, Shadow, State and Slot
+   registers and ROM, and ends each 65C816 cycle as fast or slow, as [1 ch. 2] and the schematics' timing give it:
+   fast cycles at the FPI's rate with refresh stalls, slow cycles waiting for the Mega II's next 1 MHz cycle. The
+   W65C816 core already runs a clock at a time on a signalled bus with its cycle qualifiers (VPA, VDA), which is what
+   the FPI looks at; the bus holds RDY (or stretches the clock) to model the wait. A program's speed then differs in
+   ROM, fast RAM and slow RAM as on the machine.
+3. **Chips are shared, in `Retrocore.Machines.Chips`.** With the Macintosh plan: `Iwm` (from the IWM documents, with
+   the IIgs's Disk Interface register outside it), the Sony 3.5 drive (`SonyDrive`, moved from `LisaSonyDrive`), the
+   Macintosh clock chip with 256 bytes of battery RAM (the Mac plan's `MacRealTimeClock`), and `Scc8530`. New:
+   `Es5503` (the DOC, from [1 ch. 5] and the technical notes) and the Sound GLU; `Vgc` (Super Hi-Res and its
+   interrupts). Whichever plan reaches a shared chip first builds it, with both machines' cases in its tests.
+4. **The ADB microcontroller runs its firmware.** The keyboard's typing and repeat, the ROM's commands and, on ROM 03,
+   sticky keys and the keyboard mouse are all in the microcontroller's firmware, and the ROM depends on its timing, so
+   it runs the 3 KB dump (4 KB on ROM 03) on a new 740-family core built from Mitsubishi's documents [10] [11], as the
+   Lisa's COP421 and the Adam's 6801 run their firmware. The 740 is a 6502 with more instructions (bit set, clear and
+   test, the T flag, `LDM`, `TST`, `RRF`, `MUL`/`DIV` on some parts, `STP`/`WIT`) and its own timers and ports, so the
+   core is its own project (`Retrocore.Cpu.M740`) that borrows the M6502 project's shape. The ADB keyboard and mouse
+   are modeled as devices on the bus from [1 ch. 6], shared with the Macintosh SE's. If phase 0 finds the dumps can't
+   be had, the microcontroller is modeled from its documented command set [2 ch. 9] instead.
+5. **The IWM's two disk worlds.** 5.25-inch drives reuse the existing `DiskIIDrive` with nibble and WOZ images, behind
+   the IWM's Disk II mode (built-in slot 6); 3.5-inch drives reuse the Sony drive and GCR tracks (built-in slot 5,
+   SmartPort, with the IIgs's 2:1 interleave [mac-v-iigs-sectors]). The ROM's own SmartPort and Disk II firmware runs
+   unchanged; nothing is patched.
+6. **Shared Apple II types come out of `Apple2Bus` first.** A slot interface (`IApple2SlotCard`: `$C0n0` I/O, `$Cn00`
+   ROM, `$C800` expansion ROM, reset, tick, interrupt) that the existing cards implement and both buses host; the
+   IIe's memory switches as a type both buses use; `Apple2Video`'s IIe-mode drawing able to read from the Mega II's
+   two banks. This is groundwork with its own PR and the IIe's existing tests as the check (phase 1).
+7. **ROMs outside the repository, sources later.** Tests that need Apple's ROMs read them from `RETROCORE_IIGS_ROMS`
+   and are Inconclusive without it; hardware tests use synthetic 65C816 programs written here, assembled with the
+   native assembler's `.cpu W65C816`. The IIgs ROM is 128-256 KB, mostly 65C816 Toolbox code, so its SDK source is a
+   late phase of its own (phase 9). Bank `$FF`'s `$C100`-`$FFFF` is the IIe's firmware, Applesoft and Monitor revised;
+   phase 0 measures how much of it matches the SDK's existing IIe sources byte for byte, which sets where that phase
+   starts. Once a ROM has a source, the launch and the tests take the SDK's build when the dump is missing, as every
+   other machine's do.
+8. **The debugger learns the Toolbox and GS/OS.** A `JSL $E10000` with X holding a tool set and function disassembles
+   and steps as the tool's name (from the Toolbox References [9] and the volumes still to find), a `JSL $E100A8` as
+   the GS/OS or ProDOS 16 call it names [8], and the call stack steps through the dispatcher; banks `$E0` and `$E1`
+   get the firmware's names [2 App. H]. Names come from Apple's documents; Dave Lyons's Nifty List, already noted in
+   [StaticAnalysis.md](StaticAnalysis.md), is used only once its license is checked.
+9. **Media and software.** 3.5-inch disks as `.2mg` and `.po` (existing) and WOZ 2 for copy-protected 3.5-inch disks;
+   5.25-inch as today. System software from Apple's own free release of System 6.0.1, with its provenance recorded in
+   phase 0, and earlier System Disks (1.x-5.x) from preserved originals. The battery RAM is saved as a machine file,
+   as the Mac plan saves its parameter RAM.
+
+## Shape in the code base
+
+A new machine project, `Retrocore.Machines.Apple2gs`, with `Apple2gsMachine`, `Apple2gsRom` (the ROM revision and what
+differs), `Apple2gsBus` (FPI or CYA and Mega II), `MegaII` (the IIe side: switches, slow RAM, interrupts, counters),
+`Vgc`, `SoundGlu`, `AdbGlu` (the `$C024`-`$C027` interface to the microcontroller), `AdbMicrocontroller`,
+`DiskInterface` (`$C031`), `Apple2gsSlots` and `Apple2gsDebugTarget`; in `Retrocore.Machines.Chips`, `Es5503`, `Iwm`,
+`SonyDrive`, `MacRealTimeClock` and the ADB bus with `AdbKeyboard` and `AdbMouse` (with the Mac plan); a new CPU
+project `Retrocore.Cpu.M740`.
+
+What it reuses:
+
+- **The W65C816 core** (`Retrocore.Cpu.W65C816`) and its debugger support (stepping, banked frames, mapped program
+  banks, width inference); the core is `internal` today, so phase 1 gives the machine what it needs from it.
+- **The Apple II project's** video, cards, game port, speaker, Disk II drive and images, ProDOS block devices, the
+  mouse protocol's names, and its launch, Machine view and Desktop pieces.
+- **`Scc8530`** and, from the Mac plan, `Iwm`, `SonyDrive`, the clock chip and ADB devices.
+- **The device model, extension and Desktop**, unchanged in shape: catalog entries, key maps (Open Apple, Option,
+  Command), icons.
+
+What is missing:
+
+- the FPI's and Mega II's map, shadowing and timing; the Speed, Shadow, State, Slot and New-Video registers;
+- the VGC and Super Hi-Res; colored text and border;
+- the DOC and the Sound GLU;
+- the 740 core and the ADB microcontroller; the ADB keyboard and mouse;
+- the IWM's Disk II and 3.5-inch modes behind the Disk Interface register;
+- the clock chip and its battery RAM file;
+- a slot-card interface shared by both Apple II buses;
+- the Toolbox's and GS/OS's call names in the debugger.
+
+## Evidence
+
+- **Apple's documents** above, for every part's design and tests, each behavior recorded with the document and section
+  it comes from.
+- **MAME** (the cloud cache's 0.289, `/usr/local/bin/mame-0.289`, which has `apple2gs` (ROM 03), `apple2gsr1` and
+  `apple2gsr0`) as the trace, screen and sound oracle, run as a program with a Lua script like the Lisa's
+  `LisaOracle.lua` that logs each instruction from reset with its bank and the cycle count, and the frames. Where MAME
+  and the documents differ, the documents win and the plan records what each says.
+- **The ROM's own self-test.** The ROM has built-in diagnostics; [2] calls them manufacturing test routines and
+  documents none of their entry points, beyond the DIAGTYPE byte; phase 0 looks for how they start, what they test and
+  their failure codes. If found, a passing self-test on ROM 01 is a milestone of phase 6.
+- **The IIe's software.** ProDOS 8 and the IIe's existing disk set (the same ones Retrocore's IIe boots) are a
+  known-good set for the IIe side, in emulation mode at both speeds.
+- **System software and Apple's demos**: System 6.0.1 to the Finder; and MAME's `apple2gs` software lists, each list's
+  license checked from its own file before it is used as a list of dumps.
+- **SingleStepTests** for the 65C816: every opcode group run through `RETROCORE_W65C816_OPCODES`, with the fixtures
+  supplied, before the machine relies on the core. For the 740, synthetic programs from the instruction tables [11],
+  and the ADB firmware's own behavior.
+
+## Phases
+
+The groundwork (phase 1) and the chips need nothing from the machine. Each machine phase ends with a review and a
+comparison against MAME.
+
+### 0. Fixtures and references
+
+Under the fixture root (`%USERPROFILE%\Retrocore`), never committed to Retrocore, with copies in the private `plans`
+repository's `RetroCore/assets`, each folder with a `README.txt` of sources and hashes.
+
+- **`docs/apple2gs`:** fetched 2026-12-18: the documents [listed above](#the-documents), with their text. Still to
+  find: the ones listed after them.
+- **`apple2gs-roms`:** the ROM sets above, with a `mame` ROM path for the oracle.
+- **`apple2gs-disks`:** System 6.0.1 (800K), a System Disk 1.x and 3.x/4.x for ROM 00/01, ProDOS 8 on 3.5-inch and
+  5.25-inch disks, Apple's IIgs demo disks, and a few programs that lean on the hardware (Super Hi-Res paint, a DOC
+  music program).
+
+Then, from the documents (and the dumps where they hold the answer):
+
+- The exact fast and slow cycle timing: the FPI's clock, the refresh's period and stall, how a slow cycle lines up
+  with the Mega II's cycle and how long the 65C816 waits, from [1 ch. 2] [1 ch. 8 timing] and the schematics [6].
+- The memory map's details: ROM 01's on-board fast RAM banks, bank wrapping, what a read of nonexistent memory
+  returns, the language card in banks `$00`/`$01`/`$E0`/`$E1`, `$C071`-`$C07F`'s ROM vectors, and which I/O addresses
+  are fast [1 ch. 3] [2 App. E].
+- Shadowing's exact pages and the "inhibit I/O and language card" bit [1 ch. 2-3].
+- The DOC's clock, its oscillators' scan time and sample rate, and the Ensoniq anomaly [1 ch. 5] [4 IIgs #11].
+- The 50740: confirm the dump is 3 KB of its ROM with the vectors where [10] puts them, its timers and ports, and how
+  the ADB GLU's registers meet its ports; find the M50741's data sheet.
+- The clock chip: that the IIgs's is the Mac's 256-byte part [2], so one model serves both.
+- The VGC's interrupts' exact moments, and Super Hi-Res's line timing against the Mega II's [1 ch. 4] [4 IIgs #39].
+- The self-test's codes; the Control Panel's battery RAM layout [2 App. G].
+- How much of ROM 01's bank `$FF` matches the SDK's IIe firmware, Applesoft and Monitor sources.
+- Whether MAME's `apple2gsr1` and `apple2gs` reach the Finder of System 6.0.1 and pass the self-test (their status is
+  the oracle's limit).
+
+### 1. Groundwork
+
+- The slot-card interface and the IIe's memory switches as shared types, with the existing cards moved onto them; the
+  IIe's tests green with no change in timing (decision 6).
+- The W65C816 core made usable by a machine: a public machine-facing wrapper, RDY waits, interrupts, the stepper and
+  debug target pieces a machine needs.
+- `Retrocore.Cpu.M740`: the 740 instruction set and timing [11], with its tests; then the M50740's timers, ports and
+  interrupts [10].
+- `Es5503` and the Sound GLU, tested from [1 ch. 5]'s register tables with synthetic wavetables.
+- The shared chips from decision 3 if the Mac plan has not built them: `Iwm`, `SonyDrive`, the clock chip.
+
+### 2. The core machine
+
+- `Apple2gsBus` and `MegaII`: the map, slow and fast cycles, shadowing, the Speed, Shadow, State and Slot registers,
+  the IIe's switches, ROM 01, the IIe video modes through `Apple2Video`, the speaker, the game port, interrupts.
+- ROM 01 from reset to the Control Panel and the boot scan's "Check startup device", with the keyboard through a
+  temporary stand-in for the ADB GLU that only reports no key; traces compared with MAME's from reset.
+- Applesoft at the `]` prompt; the Monitor's `*`, its 65C816 extensions; at 1 MHz and 2.8 MHz.
+
+### 3. ADB
+
+- The 50740 running its firmware behind `AdbGlu`; the ADB bus, keyboard and mouse; the ROM's commands; typing, repeat,
+  Control-Reset, Control-Open Apple-Escape to the Desk Manager [2 ch. 8] (its keys read from the scan); the mouse
+  firmware.
+
+### 4. Super Hi-Res
+
+- The VGC: Super Hi-Res in both modes with fill and dithering, colored text and border, the scan-line and one-second
+  interrupts; the Desktop's screen size for the border.
+
+### 5. Sound
+
+- The DOC and Sound GLU in the machine, its interrupt, mixed with the speaker; checked against MAME's audio.
+
+### 6. Disks
+
+- The IWM in Disk II mode with 5.25-inch drives (built-in slot 6), then 3.5-inch drives (built-in slot 5) with
+  SmartPort; ProDOS 8 from both; the existing cards in slots; then System 6.0.1 to the Finder.
+- The self-test passing on ROM 01.
+
+### 7. The rest of the board
+
+- The clock and its battery RAM saved with the machine; the SCC's ports on `ISerialLine` (a terminal, a printer);
+  AppleTalk left off (the Control Panel's choice).
+
+### 8. The debugger and the tools
+
+- `Apple2gsDebugTarget`: the 65C816's registers, memory through the bus without side effects (banks, shadowing, slow
+  RAM), the call stack, the media slots that snapshot, lock and save.
+- Tool and GS/OS call names (decision 8); the extension, Start Machine, the Desktop with the IIgs keyboard.
+- ROM 03 (the 1 MB model, the M50741 and its firmware) and ROM 00.
+
+### 9. ROM sources
+
+- ROM 01's 128 KB as native 65C816 source, byte-identical, with the Firmware Reference's and Toolbox References'
+  names, starting where the IIe's sources already cover bank `$FF` and converting module by module; then ROM 03's
+  additions. Each lets the machine launch and test without dumps.
+
+### 10. Later
+
+- Accelerators (Applied Engineering's TransWarp GS, the ZipGS), more RAM on the expansion card, the Apple II
+  Workstation Card and Apple IIe Card for comparison, MIDI on the serial ports, the Apple 3.5 controller's IIgs paths
+  ([Disk35Hardware.md](Disk35Hardware.md)), AppleTalk, the ImageWriter II.

@@ -22,7 +22,8 @@ namespace Retrocore.Debug.Project;
 ///   <c>&lt;name&gt;.dmk</c>, is the machine's DOS disk, found by its hash (<see cref="BootMedia"/>), with the program
 ///   added as <c>&lt;NAME&gt;/CMD</c> and the target's <c>files</c> under their names (<see cref="LdosDisk"/>); the
 ///   Model 4's is the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's, which have 46K, 16K and
-///   3K free. Without one the build writes the program alone and says what it needs, and a launch fails naming it. A
+///   3K free. Without one the build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes the
+///   program alone. A
 ///   launch fits the disk controller, puts the disk in drive 0, gives the DOS its date and time, and at its prompt
 ///   types the program's name. The Model I and the 4P need a DOS disk of their own, which the SDK does not list yet,
 ///   and TRSDOS 1.3's file system, on the Model III, is not written yet.
@@ -163,7 +164,9 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
 
         if (Find(target) is not { } system)
         {
-            return new(file, "DOS load module (/CMD)", Image: null, ImageKind: null, $"no disk: {Missing(target)}");
+            return new(file, "DOS load module (/CMD)", Image: null, ImageKind: null,
+                $"put it on the DOS's disk as {name}/CMD, and type {name} at the DOS's prompt",
+                Missing(target));
         }
 
         string where = $"{target.Project.File}: target {target.Name}";

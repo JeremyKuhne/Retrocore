@@ -116,7 +116,8 @@ jobs:
       - name: Build the adventure sample and play its transcripts
         working-directory: Retrocore/sample/adventure
         run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          # ProDOS 2.4.3, which apple2-prodos's disk needs, is not here: that target builds its program alone.
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
           for transcript in test-win test-fall test-drown; do
             dotnet run tools/packer.cs -- play obj/test.bin "games/$transcript.in" --echo --expect "games/$transcript.out"
           done

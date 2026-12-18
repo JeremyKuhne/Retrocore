@@ -10,8 +10,8 @@ using Retrocore.Hosting.Project;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  <c>retrocore build [--target name|--all] [--project path] [--warnings-as-errors]</c>: builds a project's targets
-///  as <see cref="ProjectBuild"/> does.
+///  <c>retrocore build [--target name|--all] [--project path] [--warnings-as-errors] [--allow-missing-media]</c>:
+///  builds a project's targets as <see cref="ProjectBuild"/> does.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,9 +22,10 @@ namespace Retrocore.Debug.Project;
 ///   <c>--all</c> the rest still build after one fails. A target the file gets wrong (an unknown machine, an
 ///   environment its machine does not run, a field it cannot have) fails alone, before the others build with
 ///   <c>--all</c>, and when it is the one named; it never stops another's build. A target whose machine the SDK has no
-///   memory map or machine header for yet gets a <c>note:</c> line saying so. The build includes the SDK beside the
-///   host; <c>--sdk-roms</c>, which the host reads for every command, is accepted but changes only where machines load
-///   their ROMs.
+///   memory map or machine header for yet gets a <c>note:</c> line saying so. A target whose image needs boot media
+///   that is not found fails, naming what is missing, unless <c>--allow-missing-media</c> asks for the program alone.
+///   The build includes the SDK beside the host; <c>--sdk-roms</c>, which the host reads for every command, is accepted
+///   but changes only where machines load their ROMs.
 ///  </para>
 ///  <para>
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
@@ -37,7 +38,8 @@ namespace Retrocore.Debug.Project;
 /// </remarks>
 internal static class BuildCommand
 {
-    private const string Usage = "Usage: retrocore build [--target name|--all] [--project path] [--warnings-as-errors]";
+    private const string Usage =
+        "Usage: retrocore build [--target name|--all] [--project path] [--warnings-as-errors] [--allow-missing-media]";
 
     /// <summary>
     ///  Runs the command.
@@ -55,6 +57,7 @@ internal static class BuildCommand
         string? projectPath = null;
         bool all = false;
         bool warningsAsErrors = false;
+        bool allowMissingMedia = false;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -64,6 +67,9 @@ internal static class BuildCommand
                     break;
                 case "--warnings-as-errors":
                     warningsAsErrors = true;
+                    break;
+                case "--allow-missing-media":
+                    allowMissingMedia = true;
                     break;
                 case "--target" when index + 1 < args.Length:
                     targetName = args[++index];
@@ -170,6 +176,20 @@ internal static class BuildCommand
                 if (media.File is { } file) { output.WriteLine($"{name}: {file} ({media.FileKind})"); }
                 if (media.Image is { } image) { output.WriteLine($"{name}: {image} ({media.ImageKind})"); }
                 if (media.Note is { } note) { output.WriteLine($"{name}: {note}"); }
+                if (media.Missing is { } missing)
+                {
+                    // The program built, but not the image the target boots: a failure unless only the program is wanted.
+                    if (allowMissingMedia)
+                    {
+                        output.WriteLine($"{name}: no image, as {missing}.");
+                    }
+                    else
+                    {
+                        error.WriteLine($"{name}: failed, as {missing}. Give --allow-missing-media to build the program alone.");
+                        failed++;
+                    }
+                }
+
                 if (Warn(build, output, error, lint) != 0 && warningsAsErrors)
                 {
                     error.WriteLine($"{name}: failed, as it has warnings and --warnings-as-errors was given.");

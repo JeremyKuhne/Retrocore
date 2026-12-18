@@ -48,6 +48,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Lisa\Retrocore.Machines.Lisa.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />
     <ProjectReference Include="..\Retrocore.Input\Retrocore.Input.csproj" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />

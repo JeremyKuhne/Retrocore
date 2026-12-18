@@ -13,13 +13,15 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, and with PAL set the PAL
 ///  one, its EOS source to the first half of the Adam's EOS chip, its SmartWriter source to SmartWriter's three ROMs
-///  and the second half of EOS's chip, its keyboard firmware source to the keyboard 6801's ROM, and the debugger shows
-///  the Z80's sources where the machine runs those ROMs.
+///  and the second half of EOS's chip, its SmartBASIC source to the program SmartBASIC's Data Pack loads, its keyboard
+///  firmware source to the keyboard 6801's ROM, and the debugger shows the Z80's sources where the machine runs those
+///  ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The dump is in <c>RETROCORE_COLECO_ROMS</c> (MAME's sets unzipped by set); the tests that need it are
-///   inconclusive without it.
+///   inconclusive without it. The SmartBASIC Data Pack comparison needs <c>RETROCORE_COLECO_MEDIA</c> (MAME's
+///   software lists unzipped by list) instead.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -32,6 +34,8 @@ public sealed class ColecoRomSourceTests
     private const string EosHash = "CD012DB8816FCEBF0790FBC30F16D003ECD9CCFEA844451C04B4A78C631CCED3";
 
     private const string SmartWriterHash = "4474B3BE5E759E926BDCD54148134559AF214C8DC267632710E0F96276A1F9E3";
+
+    private const string SmartBasicHash = "0BD8401E379D3085A050CFE36FF11795EAA2402361D0091FABAAA1F3A9F020DC";
 
     private const string MasterHash = "79BC2380E05AFBFF9BB777E104BBABC6CAD5C24C0805CBE8E34394E6D5FC1FAD";
 
@@ -123,6 +127,40 @@ public sealed class ColecoRomSourceTests
         ReadOnlySpan<byte> built = ColecoSdkModules.AssembleSmartWriter(source).Sections[0].Bytes.Span;
         built.CommonPrefixLength(chips.ToArray()).Should().Be(chips.Count, "the source should assemble to SmartWriter");
         built.Length.Should().Be(chips.Count);
+    }
+
+    /// <summary>
+    ///  SmartBASIC's source assembles to 28K at $0100, where its Data Pack's boot block loads it.
+    /// </summary>
+    [TestMethod]
+    public void SmartBasicSourceMatchesTheProgram()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleSmartBasic(Path.Join(Inputs, ColecoSdkModules.SmartBasicSource));
+        result.Sections[0].Origin.Should().Be(ColecoSdkModules.SmartBasicOrigin);
+        result.Sections[0].Bytes.Length.Should().Be(ColecoSdkModules.SmartBasicSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(SmartBasicHash);
+    }
+
+    /// <summary>
+    ///  With MAME's Data Pack images present, SmartBASIC's source is byte for byte the file BASICPGM on its tape: the
+    ///  28 blocks from block 2, which the image holds in order, 1K each.
+    /// </summary>
+    [TestMethod]
+    public void SmartBasicSourceMatchesTheDataPack()
+    {
+        string image = AdamMameTraces.ExtractDataPackOrSkip("smartbas", "smartbasic v1.0 (1983) (coleco).ddp");
+        try
+        {
+            ReadOnlySpan<byte> program = File.ReadAllBytes(image).AsSpan(2 * 1024, ColecoSdkModules.SmartBasicSize);
+            string source = Path.Join(Inputs, ColecoSdkModules.SmartBasicSource);
+            ReadOnlySpan<byte> built = ColecoSdkModules.AssembleSmartBasic(source).Sections[0].Bytes.Span;
+            built.CommonPrefixLength(program).Should().Be(program.Length, "the source should assemble to BASICPGM");
+            built.Length.Should().Be(program.Length);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
     }
 
     private static void FirmwareMatchesTheDump(AssemblyResult result, string dump)

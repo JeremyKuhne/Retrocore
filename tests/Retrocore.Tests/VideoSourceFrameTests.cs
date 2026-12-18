@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Altair;
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
@@ -35,6 +36,7 @@ public class VideoSourceFrameTests
         [typeof(Vic6560)] = () => new Vic6560(new BlankVicMemory(), VicVideoStandard.Ntsc),
         [typeof(BbcVideo)] = () => new BbcVideo(new byte[0x8000], new byte[BbcRoms.CharacterRomSize]),
         [typeof(AltairTerminal)] = () => new AltairTerminal(new AltairSio(0x10, 1)),
+        [typeof(AltoDisplay)] = () => new AltoDisplay(),
         [typeof(Tms9918)] = () => new Tms9918(Tms9918Model.Tms9928A),
         [typeof(SerialTerminal)] = () => new SerialTerminal(new Acia6850(), cyclesPerFrame: 60),
         [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),

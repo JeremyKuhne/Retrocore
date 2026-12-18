@@ -643,3 +643,13 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   "ACSOURCE ROM is old" for the dumped U3, which the SDK's PROM matches and which differs from manual section 3.4 (phase
   2c-3a; appendix G's ACSOURCE bug). CrtTest, the display linearity patterns, has nothing to check beyond phase 3b's
   display. Left in phase 3: the ContrAlto 2 trace and screen comparison, and the machine in the extension.
+- **Phase 3f-1, the machine as a host sees it** (2026-12-18): `AltoMachine` is an `IMachine`, with its clock (a step is
+  one 170 ns cycle; an instruction step waits out the cycles a microinstruction spends waiting on the memory), lifecycle
+  (a warm reset is the boot button), keyboard and memory inspection, and `AltoDisplay` is its `IVideoSource` (a frame is
+  196,000 cycles, an even and an odd field). The byte-addressed host sees the emulator's view of memory: the normal bank
+  of the emulator task's bank register, word w at bytes 2w (high) and 2w + 1, the I/O page readable but not pokeable.
+  Typed characters press and release their keys for 200,000 cycles each, SHIFT with the shifted ones; the manual names
+  the keys but not their characters, so they type the US typewriter layout's. `AltoHostingTests` checks these, typing
+  "keytest" to the Executive among them. Next, 3f-2: a debug target, with the emulator's instructions disassembled in
+  octal from main memory (the debugger is byte-addressed and decodes from ISA encodings, which the emulator's macro-only
+  ISA has none of), then 3f-3: Start Machine, the Desktop and the extension.

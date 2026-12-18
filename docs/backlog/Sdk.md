@@ -354,15 +354,17 @@ linker configuration: its five machines link by their maps. The run-time warning
 
 ## Building
 
-`retrocore build [--target <name>|--all] [--project <path>] [--warnings-as-errors]` reads `retrocore.json`, runs its
-steps, assembles each target, and writes its output. It is the .NET tool's command, grown from the debug host's
-`--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines. The debugger builds
-through the same code, so CI and F5 always produce the same bytes. The command also prints each target's warnings, the
-assembler's and the static analyses' ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation
-warnings are still the editor's alone. A target the file gets wrong, such as one naming an environment its machine
-does not run, fails alone: the project's other targets still load, build with `--all`, and build or debug when named.
-A target whose machine the SDK has no memory map or machine header for yet builds with a `note:` line saying so, as it
-links at the machine's load address with no check against the memory the machine keeps.
+`retrocore build [--target <name>|--all] [--project <path>] [--warnings-as-errors] [--allow-missing-media]` reads
+`retrocore.json`, runs its steps, assembles each target, and writes its output. It is the .NET tool's command, grown
+from the debug host's `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines.
+The debugger builds through the same code, so CI and F5 always produce the same bytes. The command also prints each
+target's warnings, the assembler's and the static analyses'
+([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation warnings are still the editor's alone.
+A target the file gets wrong, such as one naming an environment its machine does not run, fails alone: the project's
+other targets still load, build with `--all`, and build or debug when named. A target whose machine the SDK has no
+memory map or machine header for yet builds with a `note:` line saying so, as it links at the machine's load address
+with no check against the memory the machine keeps. A target whose image needs boot media that is not found fails,
+naming it (decided by the owner on 2026-12-18); `--allow-missing-media` builds the program alone.
 
 The debug host packs as the tool (`dotnet pack src/Retrocore.Debug`, package `retrocore`, command `retrocore`), which
 CI installs from its own package folder and builds and debugs the project sample with. Its `Sdk/` and `Schemas/`
@@ -446,18 +448,19 @@ first, by hash, as the `basic` environment's 4040 disk, above, uses it.
 
 **As built so far (phase 7).** `prodos` writes `<name>.po`, a ProDOS disk named for the project: ProDOS 2.4.3's boot
 blocks and `PRODOS`, from its release disk found by hash (`sdk/1/boot-media.json`; `tools/Fetch-M1Dependencies.ps1`
-fetches it from prodos8.com, a legal source), then the program as its system file, `<NAME>.SYSTEM` (the name cut to
-8), a SYS file at `$2000`, and the target's `files` as BIN files. ProDOS runs the volume's first system file whose
-name ends `.SYSTEM` at its first byte, so a program starts with its entry or a `JMP`, which the made linker configuration's new `STARTUP`
-section puts first. Without ProDOS 2.4.3 the build writes the binary alone and says what it needs, and the launch fails
-naming the disk. A launch boots the disk in slot 6 on the II Plus with its language card and on both IIe models. The
-BIN-file form the targets table names, a program `BRUN` from BASIC.SYSTEM, is not built. The adventure's
-`apple2-prodos` target reads `PIRATE.DAT` through the MLI and plays both transcripts. Two bugs this found are fixed: the
-SOS and ProDOS volume reader missed the files in a directory's later blocks, and a routine's `Keeps:` contract was
-checked wherever its module's memory was mapped, so Integer BASIC's, mapped in a language card, fired on ProDOS's code
-there; a routine's contract from a source map, as the SDK's ROM sources and a project's are, now holds only where
-memory holds the routine's first instruction (for a whole image, every statement's), as its source lines do, so a
-routine whose first instruction a program patches is no longer checked.
+fetches it from prodos8.com, a legal source), then the program as its system file, `<NAME>.SYSTEM` (the name cut to 8),
+a SYS file at `$2000`, and the target's `files` as BIN files. ProDOS runs the volume's first system file whose name ends
+`.SYSTEM` at its first byte, so a program starts with its entry or a `JMP`, which the made linker configuration's new
+`STARTUP` section puts first. Without ProDOS 2.4.3 the build fails saying what it needs, and with
+`--allow-missing-media` writes the binary alone, and the launch fails naming the disk. A launch boots the disk in slot 6
+on the II Plus with its language card and on both IIe models. The BIN-file form the targets table names, a program
+`BRUN` from BASIC.SYSTEM, is not built. The adventure's `apple2-prodos` target reads `PIRATE.DAT` through the MLI and
+plays both transcripts. Two bugs this found are fixed: the SOS and ProDOS volume reader missed the files in a
+directory's later blocks, and a routine's `Keeps:` contract was checked wherever its module's memory was mapped, so
+Integer BASIC's, mapped in a language card, fired on ProDOS's code there; a routine's contract from a source map, as the
+SDK's ROM sources and a project's are, now holds only where memory holds the routine's first instruction (for a whole
+image, every statement's), as its source lines do, so a routine whose first instruction a program patches is no longer
+checked.
 
 `level2` writes `<name>.cas`, a 500 baud SYSTEM tape (`SystemTape` in the media layer, which also reads one back,
 more strictly than Level II's loader): the bytes from the load address in blocks of 256, under the project's name cut to 6, and the entry.
@@ -485,10 +488,10 @@ the 6809 sample has `diskbasic` targets for the CoCo 2 and 3.
 user's own, found by hash in `RETROCORE_KAYPRO` and the cache, with the program added (`CpmDisk`, the CP/M 2.2 file
 system of a disk with no skew: 1K blocks from track 1, a 64-entry directory, an entry for each 16K). A launch boots it
 in drive A and types the program's name at `A>`. The Model 4 and the Altair followed once their disks were in the cache
-(below); the Apple II with a SoftCard and the Model 4P do not build yet. The Z80 sample has a
-`kaypro-cpm` target, with its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk,
-so there the boot tests (`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build
-writes the `.COM` alone; they passed locally with the disk.
+(below); the Apple II with a SoftCard and the Model 4P do not build yet. The Z80 sample has a `kaypro-cpm` target, with
+its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk, so there the boot tests
+(`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build writes the `.COM` alone,
+as CI passes `--allow-missing-media`; they passed locally with the disk.
 
 `cpm` on the other three machines starts with their disks' media, ahead of the environment. `CpmDisk` writes 2K blocks
 and entries of more than one 16K extent (EXM), and [`CpmSectorOrder`](../../src/Retrocore.Media/Floppy/CpmSectorOrder.cs)

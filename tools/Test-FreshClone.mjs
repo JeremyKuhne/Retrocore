@@ -3,13 +3,13 @@
 // See LICENSE file in the project root for full license information
 
 // A repository that develops with Retrocore builds from a fresh clone with nothing but the .NET SDK and the pinned
-// tool: `dotnet tool restore`, then `dotnet retrocore build --all`. Two repositories are checked, each committed to Git
-// and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
-// repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as it is
-// published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other package,
-// such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
-// folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each target must
-// write its files, and the build must leave the clone's working tree clean, its output ignored.
+// tool: `dotnet tool restore`, then `dotnet retrocore build --all --allow-missing-media`. Two repositories are checked,
+// each committed to Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would
+// stand in its own repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack,
+// as it is published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other
+// package, such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet
+// packages folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each
+// target must write its files, and the build must leave the clone's working tree clean, its output ignored.
 //
 //   node tools/Test-FreshClone.mjs                  # packs the tool from the Release build first
 //   node tools/Test-FreshClone.mjs --feed <folder>  # a folder that holds retrocore's package already
@@ -64,7 +64,9 @@ function cloned(origin, name) {
 // Restores the pinned tool in a clone and builds every target, which each write their files.
 function build(clone, name, check = () => {}) {
     run("dotnet", ["tool", "restore"], clone);
-    const output = run("dotnet", ["retrocore", "build", "--all"], clone);
+    // The adventure's apple2-prodos target needs ProDOS 2.4.3's disk, which is not the SDK's: without it, its program
+    // alone. A retrocore new project's targets need no such media.
+    const output = run("dotnet", ["retrocore", "build", "--all", "--allow-missing-media"], clone);
     const project = JSON.parse(readFileSync(join(clone, "retrocore.json"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
     const targets = Object.keys(project.targets);
     for (const target of targets) {

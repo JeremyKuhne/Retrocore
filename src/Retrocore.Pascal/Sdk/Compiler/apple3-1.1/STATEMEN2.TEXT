@@ -185,7 +185,7 @@
           ThisLabel.Entry := Display[LabelScope].Labels.Entry;
           WHILE (ThisLabel.Entry <> NIL) AND NOT LabelFound DO
             WITH ThisLabel.Entry^ DO
-              IF LabelValue.Entry = TokenValue.Entry THEN
+              IF LabelNumber.Entry = TokenValue.Entry THEN
               BEGIN
                 LabelFound := TRUE;
                 EmitJump(JumpCode, Target)
@@ -371,7 +371,7 @@
         ThisLabel.Entry := Display[LabelScope].Labels.Entry;
         WHILE ThisLabel.Entry <> NIL DO
           WITH ThisLabel.Entry^ DO
-            IF LabelValue.Entry = TokenValue.Entry THEN
+            IF LabelNumber.Entry = TokenValue.Entry THEN
             BEGIN
               IF Target^.IsDefined THEN
                 Error(165);

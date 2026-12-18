@@ -1,6 +1,6 @@
 # Apple III Pascal 1.1's Compiler: renames
 
-The declarations of Apple III Pascal 1.1's Compiler that Apple Pascal 1.3's doesn't have, and the four of 1.3's
+The declarations of Apple III Pascal 1.1's Compiler that Apple Pascal 1.3's doesn't have, and the five of 1.3's
 renamed here, for [PascalCompilerIII11.md](PascalCompilerIII11.md) (PCIII11-5). Every other name is 1.3's:
 [PascalCompiler13Renames.md](PascalCompiler13Renames.md) lists them. The names before are the private named
 source's.
@@ -8,7 +8,7 @@ source's.
 | Before | Now | What |
 | --- | --- | --- |
 | `SEGREC.SEGNUM`, `SEGINFO.INFOSEGNUM`, `SEGINFOREC.SINFONUM` | `NumberOfSegment` | a segment's number in the segment dictionary's records; 1.3's `Number`, which is the segment `NUMBER`'s name to the Compiler |
-| `USERLABEL.LABVAL` | `LabelValue` | a label's number; 1.3's `Number`, likewise |
+| `USERLABEL.LABVAL` | `LabelNumber` | a label's number; 1.3's `Number`, likewise (`LabelValue` is a local's name in `CASESTAT`) |
 | `ALTMODE` | `EscapeKey` | the system's escape key, 1.2's name |
 | `SYSGAP`, `GAPWORDS` | `SystemGap`, `GapWords` | the system's 215 words between `EscapeKey` and `PowersOfTen`, which the Compiler doesn't use, and their type |
 | `IPOT`, `IPOTARR` | `PowersOfTen`, `PowerTable` | the system's powers of ten, and their type |
@@ -37,7 +37,7 @@ source's.
 | `CTEXPR`, `EXPRVAL`, `RELOPER` | `CondExpression`, `ExpressionValue`, `RelOperator` | `$IFC`'s expression |
 | `CTSIMPLE`, `SIMPVAL`, `NEGATED`, `SIMPOP` | `CondSimple`, `SumValue`, `IsNegated`, `AddOperator` | its simple expression |
 | `CTTERM`, `TERMVAL`, `TERMOP` | `CondTerm`, `TermValue`, `MulOperator` | its term |
-| `CTFACTOR`, `CTVALUE` | `CondFactor`, `CondValue` | its factor, and a factor's value |
+| `CTFACTOR`, `CTVALUE` | `CondFactor`, `CondValue` | its factor, and an option's expression's value |
 | `OPTENDCH`, `OSTART` | `EndCharacter`, `NameStart` | `EndOptions`'s parameter; `ScanOptionName`'s local |
 | `PUTNUM`, `PNUM`, `PNCOL`, `PNSTARTED`, `PNDIGIT`, `PNPOWER` | `PutNumber`, `Shown`, `Column`, `Started`, `DigitCharacter`, `Power` | `WriteListingLine`'s: a number into the listing's line |
 | `LINDENT` | `Indent` | `WriteListingLine`'s local: the line's indent |

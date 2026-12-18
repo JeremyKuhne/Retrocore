@@ -21,8 +21,8 @@
           MakeResident *)
 
   (** Reads the options of a comment that starts with $, to its end;
-      EndCharacter is } or *. An option is a letter or a word (Listing,
-      INCLUDE, NextSegment...) with + or - or a name; $SETC, $IFC, $ELSEC and
+      EndCharacter is } or *. An option is a letter or a word (LIST,
+      INCLUDE, NEXTSEG...) with + or - or a name; $SETC, $IFC, $ELSEC and
       $ENDC compile conditionally, and while a part is skipped it reads on
       with NextToken to the option that ends it (II.0: INSYMBOL's options). *)
   SEGMENT PROCEDURE COMPOPTI(EndCharacter: INTEGER);
@@ -79,12 +79,11 @@
       CondDepth := CondDepth - 1
     END;
 
-    (** Reads an option's letter, or its word: one of Comment, DEBUG, GOTO,
-        Listing, PAGE, QUIET, CheckRanges, SWAP, USER, ReadingInterface and
-        VARSTRING stands for its first letter, as do MakeResident, NOLOAD,
-        CheckInputOutput and INCLUDE; IFC, ELSEC, ENDC, SETC and NS or
-        NextSegment for '1' to '5'. Another word stands for its first letter
-        alone; no letter, for a space. *)
+    (** Reads an option's letter, or its word: one of COMMENT, DEBUG, GOTO,
+        LIST, PAGE, QUIET, RANGECHECK, SWAP, USER, USING and VARSTRING stands
+        for its first letter, as do RESIDENT, NOLOAD, IOCHECK and INCLUDE;
+        IFC, ELSEC, ENDC, SETC and NS or NEXTSEG for '1' to '5'. Another word
+        stands for its first letter alone; no letter, for a space. *)
     PROCEDURE ReadOptionWord(VAR Letter: INTEGER);
       VAR
         (** The word, between periods, in capitals. *)

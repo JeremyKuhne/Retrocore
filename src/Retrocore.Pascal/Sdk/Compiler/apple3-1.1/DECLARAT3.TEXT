@@ -320,7 +320,7 @@
             Declared.Entry := Labels.Entry;
             Redeclared := FALSE;
             WHILE (Declared.Entry <> NIL) AND NOT Redeclared DO
-              IF Declared.Entry^.LabelValue.Entry <> TokenValue.Entry THEN
+              IF Declared.Entry^.LabelNumber.Entry <> TokenValue.Entry THEN
                 Declared.Entry := Declared.Entry^.Next.Entry
               ELSE
               BEGIN
@@ -332,7 +332,7 @@
               NEW(Declared.Entry);
               WITH Declared.Entry^ DO
               BEGIN
-                LabelValue.Entry := TokenValue.Entry;
+                LabelNumber.Entry := TokenValue.Entry;
                 Target := NIL;
                 Next.Entry := Labels.Entry
               END;

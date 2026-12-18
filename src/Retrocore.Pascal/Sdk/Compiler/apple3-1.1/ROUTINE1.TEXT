@@ -396,7 +396,7 @@
       END;
 
       (** CLOSE, with NORMAL, LOCK, PURGE or CRUNCH, or for an Apple III
-          WPROTECT or UNPROTECT. *)
+          WPROTECT or UNPROTEC. *)
       PROCEDURE CloseCall;
       BEGIN
         CompileVariable(ArgumentFollowers);

@@ -1,8 +1,8 @@
-(** TYPES2.TEXT: part 2 of 2 of TYPES: operands, the lexical stack, scopes,
-    jumps and labels, the code file's segment dictionary and blocks, the
-    Linker's references, the listing, a library's tables and information words,
-    spare words, a set of segment kinds, MEMAVAIL's result, case labels, marks,
-    a string constant's characters, and a file's title.
+(** TYPES2.TEXT: part 2 of 3 of TYPES: a type's entry, the Linker's symbols, an
+    option's value, the system's globals' head, files and powers of ten,
+    operands, the lexical stack and a routine's view, scopes, jumps and labels,
+    the code file's segment dictionary and blocks, the units' checks, the
+    Linker's references, and the conditional compilation's nesting and names.
 
     Included by COMPILER.TEXT after TYPES1.TEXT and before TYPES3.TEXT. *)
 
@@ -148,8 +148,8 @@
   (** The 215 words of SystemGap. *)
   GapWords = ARRAY[1..215] OF INTEGER;
 
-  (** The powers of ten, declared one word long and read past it (II.0: IPOT:
-      ARRAY[0..4) OF INTEGER]. *)
+  (** The powers of ten, declared one word long and read past it (II.0: IPOT,
+      five words, 0 to 4). *)
   PowerTable = ARRAY[0..0] OF INTEGER;
 
   (** What an expression is, which the code generator loads or stores: Kind 0
@@ -202,7 +202,8 @@
   (** A pointer to a lexical level's saved state (II.0: ^LEXSTKREC). *)
   LexicalLevel = ^LexicalEntry;
 
-  (** Name's type, eight characters. *)
+  (** RoutineView's Name's type, eight characters numbered from 0, unlike
+      Spelling's from 1. *)
   ViewSpelling = PACKED ARRAY[0..7] OF CHAR;
 
   (** A pointer to a type's first word. *)
@@ -340,7 +341,7 @@
   LabelEntry = RECORD
       (** Its number.
           Also: LABVAL (UCSD20) *)
-      LabelValue: WordValue;
+      LabelNumber: WordValue;
       (** The next.
           Also: NEXTLAB (UCSD20) *)
       Next: LabelLink;
@@ -417,10 +418,12 @@
   (** CondStates's states. *)
   NestedConds = ARRAY[0..10] OF INTEGER;
 
-  (** A name's type, eight characters. *)
+  (** CondVariable's Name's type, eight characters numbered from 0, unlike
+      Spelling's from 1. *)
   CondSpelling = PACKED ARRAY[0..7] OF CHAR;
 
-  (** A name's type, eight characters. *)
+  (** RightRightVar's Name's type, eight characters numbered from 0, unlike
+      Spelling's from 1. *)
   LeafSpelling = PACKED ARRAY[0..7] OF CHAR;
 
   (** RightRightVar's Right, which COMPINIT sets to NIL. *)

@@ -1,7 +1,7 @@
 (** SYSGLOBALS.TEXT: the system's globals and the headings of its procedures, as
     the Compiler uses them, compiled with the U- option as part of the system.
     SYSTEM.PASCAL's source completes it; the types it uses (SystemHead,
-    FileReference, FileTitle) are for now the including program's.
+    FileReference) are for now the including program's.
 
     Included by COMPILER.TEXT after TYPES3.TEXT and before PASCALCO1A.TEXT.
 

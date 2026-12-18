@@ -19,10 +19,10 @@ INTERFACE
   PROCEDURE SecondRoutine;
 
   (** Rewrites a title that starts with a SOS device's name as the device's
-      Pascal unit: .CONSOLE as #1:, .D1 as #4:, .PRINTER as #6:, .D1/X.TEXT
-      as #4:X.TEXT, and a device alone with a ! after it (#1:!). It leaves
-      other titles, and devices with no unit (.PROFILE, .RS232), as they
-      are. Seen on an emulated Apple III. *)
+      Pascal unit, with the rest of the title after it (.D1/X.TEXT as
+      #4:X.TEXT) or, for a device alone, a ! (.CONSOLE as #1:!, .D1 as #4:!,
+      .PRINTER as #6:!). It leaves other titles, and devices with no unit
+      (.PROFILE, .RS232), as they are. Seen on an emulated Apple III. *)
   PROCEDURE TranslateDevice(VAR Title: STRING);
 IMPLEMENTATION
   PROCEDURE SecondRoutine; EXTERNAL;

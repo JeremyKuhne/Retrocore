@@ -1,7 +1,6 @@
-(** TYPES1.TEXT: part 1 of 2 of TYPES: names, the symbol table's entries, views
-    of a type's words for files, pointers, standard parameters, constants'
-    values and tag fields, types, an option's value, the system's globals' head,
-    and files.
+(** TYPES1.TEXT: part 1 of 3 of TYPES: names, the symbol table's entries, views
+    of a type's words for files, pointers and the standard routines' parameters,
+    constants' values, subranges and tag fields.
 
     Included by COMPILER.TEXT after CONSTANTS2.TEXT and before TYPES2.TEXT. *)
 

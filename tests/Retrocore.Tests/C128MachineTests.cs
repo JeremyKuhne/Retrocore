@@ -153,6 +153,44 @@ public class C128MachineTests
     }
 
     /// <summary>
+    ///  The kernal's POLL finds a ROM in the internal function ROM socket by its <c>CBM</c> key at <c>$8007</c>, logs
+    ///  its ID in the physical address table and, for ID 1, calls its cold start at once (the guide's chapter 13,
+    ///  START's step 8, POLL). The table at <c>$0AC1-$0AC4</c> is internal high, internal low, external high and
+    ///  external low, as the kernal's loop at <c>$E26B</c> indexes it (<c>$0AC1</c> plus the slot, its address high
+    ///  bytes at <c>$E2BC</c> and banks at <c>$E2C0</c>); <em>Mapping</em>'s <c>$0AC1</c> entry gives another order.
+    ///  Both ROM years.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void AnAutoStartFunctionRomRunsAtPowerOn(int year)
+    {
+        C128Machine machine = Machine(year);
+        byte[] rom = FunctionRom(id: 1, [0x78, 0x4C, 0x0A, 0x80]);
+        machine.Bus.InsertFunctionRom(external: false, rom);
+        bool started = machine.RunUntil(static m => InRom(m), 5_000_000);
+        Assert.IsTrue(started, "The kernal didn't start the ROM.");
+        Assert.AreEqual(1, machine.Bus.Ram[0x0AC2]);
+    }
+
+    /// <summary>
+    ///  A cartridge's function ROM with an ID other than 1 is logged by POLL, and BASIC's call of PHOENIX at the end of
+    ///  its start-up calls its cold start, which returns, and BASIC goes on to <c>READY.</c> (the guide's chapter 13,
+    ///  POLL and PHOENIX).
+    /// </summary>
+    [TestMethod]
+    public void BasicCallsAFunctionRomThroughPhoenix()
+    {
+        C128Machine machine = Machine();
+        byte[] rom = FunctionRom(id: 0x42, [0xEE, 0x00, 0x0C, 0x60]);
+        machine.Bus.InsertFunctionRom(external: true, rom.AsSpan(0, 0x4000));
+        Assert.IsTrue(machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000));
+        Assert.AreEqual(0x42, machine.Bus.Ram[0x0AC4]);
+        Assert.AreEqual(1, machine.Bus.Ram[0x0C00], "PHOENIX called the cold start once.");
+    }
+
+    /// <summary>
     ///  BASIC's <c>FAST</c> sets CLKRATE's bit 0 and turns the 40-column screen off, and <c>SLOW</c> clears it and
     ///  turns it on (the System Guide's "The FAST and SLOW Commands", the guide's chapter 2, FAST, and
     ///  <em>Mapping</em>'s <c>$D011</c>); BASIC still answers at 2 MHz.
@@ -271,6 +309,26 @@ public class C128MachineTests
         return Array.Exists(
             machine.Bus.Vdc.ReadTextScreen(),
             static line => line.StartsWith("READY.", StringComparison.Ordinal));
+    }
+
+    // Whether the 8502 is in the test function ROM's loop at $800A, with the configuration's bits 2-3 %01 mapping the
+    // internal function ROM there.
+    private static bool InRom(C128Machine machine)
+    {
+        bool mapped = machine.ProcessorStarted && (machine.Mmu.Configuration & C128Pla.MiddleMask) == 0x04;
+        return mapped && machine.Processor.Registers.ProgramCounter is >= 0x800A and < 0x800D;
+    }
+
+    // A 32K function ROM, $FF elsewhere, with the guide's header at $8000: a cold start entry jumping to the code at
+    // $800A, the ID at $8006 and "CBM" at $8007.
+    private static byte[] FunctionRom(byte id, byte[] code)
+    {
+        byte[] rom = new byte[0x8000];
+        rom.AsSpan().Fill(0xFF);
+        byte[] header = [0x4C, 0x0A, 0x80, 0x4C, 0x0A, 0x80, id, (byte)'C', (byte)'B', (byte)'M'];
+        header.CopyTo(rom, 0);
+        code.CopyTo(rom, 0x0A);
+        return rom;
     }
 
     // Puts text in the kernal's key buffer (Mapping's $034A, its count at $D0), at most ten characters.

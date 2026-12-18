@@ -1295,6 +1295,13 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   CIAs and I/O 1 and 2. The VDC doesn't, as *Mapping*'s `$D030` says it keeps up at 2 MHz, though the guide lists it
   in the PLA's I/O group; leaving out the MMU and the colour RAM is inferred. The oracle traces settle all three.
   `C128ClockTests` checks the cycle counts on a test kernal; `FastAndSlowSwitchTheClock` types `FAST` and `SLOW`.
+- **D1f, function ROMs** (built): `C128Bus.InsertFunctionRom` fills the internal socket (32K) or the expansion port's
+  (16K for the low space at `$8000`, or 32K for both), where the configuration register's bits 2-5 select them. The
+  kernal's POLL logs a ROM's ID by its `CBM` key and starts ID 1 at once, and the kernal's PHOENIX, which BASIC's cold
+  start calls, calls every logged ROM, including an auto-starter that returned (the guide's POLL: "as will any
+  auto-starters that RTS") (`AnAutoStartFunctionRomRunsAtPowerOn`, `BasicCallsAFunctionRomThroughPhoenix`). The ROMs
+  show the physical address table at `$0AC1-$0AC4` as internal high, internal low, external high, external low, unlike
+  *Mapping*'s `$0AC1` entry. A 64 cartridge's EXROM and GAME lines are D2's.
 
 What D1 needs as a whole:
 

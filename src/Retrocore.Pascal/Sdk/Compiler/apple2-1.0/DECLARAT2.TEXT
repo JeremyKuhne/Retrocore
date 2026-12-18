@@ -64,7 +64,7 @@
                   IF CompatibleTypes(RealStructure, VariantChain) THEN
                     Error(109);
                   Declared.Entry^.DataType := VariantChain;
-                  FieldType^.ComponentType.Entry := Declared.Entry;
+                  FieldType^.FirstField.Entry := Declared.Entry;
                   IF TagNamed THEN
                     PlaceField(Declared.Entry)
                 END
@@ -443,7 +443,7 @@
                 NEW(Built, EnumerationTypeSize);
                 WITH Built^ DO
                 BEGIN
-                  ComponentType.Entry := Display[DisplayTop].Tree.Entry;
+                  FirstField.Entry := Display[DisplayTop].Tree.Entry;
                   ElementType := Part;
                   Size := NextWord;
                   Form := RecordForm

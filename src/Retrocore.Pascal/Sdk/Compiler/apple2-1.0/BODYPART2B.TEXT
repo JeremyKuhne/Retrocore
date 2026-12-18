@@ -189,7 +189,7 @@
             BEGIN
               IF Operand.DataType <> NIL THEN
               BEGIN
-                FindInTree(Operand.DataType^.ComponentType.Entry, Field);
+                FindInTree(Operand.DataType^.FirstField.Entry, Field);
                 IF Field.Entry = NIL THEN
                 BEGIN
                   Error(152);

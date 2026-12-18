@@ -114,6 +114,7 @@ CONST
   UnitImplementationToken = 52;
   (** Also: EXTERNLSY (UCSD20) *)
   KeywordExternalToken = 53;
+  (** Also: SEPARATSY (UCSD20) *)
   KeywordSeparateToken = 54;
 
   (* The operators a multiplicative, additive or relational token is. *)
@@ -224,6 +225,7 @@ CONST
   HostSegment = 1;
   SegmentRoutineSegment = 2;
   UnitSegment = 3;
+  (** In 1.0, a SEPARATE UNIT's segment, which UNITPART marks for the Linker. *)
   AssembledSegment = 4;
   UnlinkedIntrinsicSegment = 5;
   LinkedIntrinsicSegment = 6;

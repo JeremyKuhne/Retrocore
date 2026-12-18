@@ -142,7 +142,7 @@
                         IF Minimum.Entry = TagValue.Entry THEN
                         BEGIN
                           WordsNeeded := Size;
-                          TagPart := FirstField;
+                          TagPart := ComponentType;
                           GOTO 1
                         END
                         ELSE

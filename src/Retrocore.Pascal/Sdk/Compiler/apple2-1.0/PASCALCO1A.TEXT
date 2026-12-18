@@ -11,8 +11,7 @@
     options and enters the standard names; CompileBlock compiles the program,
     with DECLARAT for the declarations and BODYPART for the statements (which
     splits off ROUTINE), and UNITPART for units; CompileProgram writes the
-    segment dictionary. The p-code it writes is described in and in Apple's
-    manuals.
+    segment dictionary. Apple's manuals describe the p-code it writes.
     Also: PASCALCOMPILER (UCSD20) *)
 SEGMENT PROCEDURE PASCALCO(CodeBuffer: CodeReference; SourceBuffer:
     SourceReference);
@@ -372,8 +371,9 @@ SEGMENT PROCEDURE PASCALCO(CodeBuffer: CodeReference; SourceBuffer:
     IncludeLineStart: INTEGER;
     (** Also: OLDSYMCURSOR (UCSD20) *)
     IncludeCursor: INTEGER;
-    (** Where a unit's interface is read from: 0 the work code file, 1 the
-        system library, 2 $U's. *)
+    (** Where a unit's interface is read from: 0 the work code file, 2 a
+        library file, $U's or the system's; 1, the system library, is looked
+        for but never set. *)
     UnitFile: INTEGER;
     IncludeFile, LibraryFile: FILE;  (** The include file being read, and the
         library a unit's interface is read from.

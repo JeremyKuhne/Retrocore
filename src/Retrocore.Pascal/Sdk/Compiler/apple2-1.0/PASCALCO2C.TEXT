@@ -259,7 +259,7 @@
   END;
 
   (** The information word of slot Slot: its segment's number, the machine
-      type and the version, 2. *)
+      type and the version, 1. *)
   FUNCTION SegmentInformation(Slot: INTEGER): INTEGER;
     VAR
       (** Whether words are high byte first. *)

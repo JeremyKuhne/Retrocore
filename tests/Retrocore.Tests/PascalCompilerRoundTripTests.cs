@@ -319,7 +319,7 @@ public class PascalCompilerRoundTripTests
 
     /// <summary>
     ///  Gets a code file with each segment's version, bits 13 to 15 of its information word, set: 4 for Apple III
-    ///  Pascal's, 5 for Apple Pascal 1.2's.
+    ///  Pascal's, 5 for Apple Pascal 1.2's (and for 1.1's and 1.0's, to run them on 1.2's system).
     /// </summary>
     /// <param name="code">The code file.</param>
     /// <param name="version">The version.</param>

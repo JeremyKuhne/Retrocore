@@ -238,7 +238,7 @@
                   IF BaseType = CharStructure THEN
                     EmitConstant(-2)
                   ELSE
-                    EmitConstant(FirstField^.Size)
+                    EmitConstant(ComponentType^.Size)
             END;
             EmitTwoOperands(CallExternalCode, 0, 3);
             Current.Entry := Next.Entry

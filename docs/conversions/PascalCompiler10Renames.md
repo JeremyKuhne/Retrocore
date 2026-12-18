@@ -25,3 +25,4 @@ source's.
 | `FISPACKD` | `OffsetFlag` | `SymbolEntry`'s word 10 seen as a BOOLEAN |
 | `SYSFILES` | `SystemFiles` | type, the system's globals before `WorkCodeFile` seen as pointers to files |
 | `DIGNO` | `Digit` | `NextToken`'s local, unused |
+| `STFSTVIEW`, `SZFRM2` | `TypeListView`, `HeadOfLists` | `TypeEntry`'s view whose words 2 and 3 are a record's `FirstField` and the `LastConstant`: 1.1's `TypeFileView` holds `ComponentType` there |

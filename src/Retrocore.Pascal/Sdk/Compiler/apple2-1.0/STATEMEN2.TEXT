@@ -182,7 +182,7 @@
                 DisplayTop := DisplayTop + 1;
                 RecordCount := RecordCount + 1;
                 WITH Display[DisplayTop] DO
-                  Tree.Entry := Operand.DataType^.ComponentType.Entry;
+                  Tree.Entry := Operand.DataType^.FirstField.Entry;
                 IF Operand.Literal.Ordinal = DirectAccess THEN
                   WITH Display[DisplayTop] DO
                   BEGIN

@@ -299,7 +299,7 @@
   (* TypeEntry's variants. *)
   TypeFields = 0;
   TypeStructuresView = 1;
-  TypeFileView = 2;
+  TypeListView = 2;
   TypeRangeView = 3;
   TypeRecordView = 4;
   LongTypeSize = 102;

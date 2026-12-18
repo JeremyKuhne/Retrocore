@@ -302,15 +302,16 @@
       (** Reads an option's name, to the comment's end. *)
       PROCEDURE ScanOptionName(VAR Result: STRING; MaximumLength: INTEGER);
         VAR
-          (** Blanks after it. *)
-          TrailingBlanks: INTEGER;
+          (** The name's length: up to the first EndCharacter, at most
+              MaximumLength. *)
+          ResultLength: INTEGER;
       BEGIN
         SourceCursor := SourceCursor + 2;
-        TrailingBlanks := SCAN(MaximumLength, = CHR(EndCharacter),
+        ResultLength := SCAN(MaximumLength, = CHR(EndCharacter),
             SourceBuffer^[SourceCursor]);
-        Result[0] := CHR(TrailingBlanks);
-        MOVELEFT(SourceBuffer^[SourceCursor], Result[1], TrailingBlanks);
-        SourceCursor := SourceCursor + TrailingBlanks + 1
+        Result[0] := CHR(ResultLength);
+        MOVELEFT(SourceBuffer^[SourceCursor], Result[1], ResultLength);
+        SourceCursor := SourceCursor + ResultLength + 1
       END;
 
       (** $R with names: the segments, by their units' or segment procedures'

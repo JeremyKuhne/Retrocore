@@ -177,14 +177,15 @@ TYPE
                Also: FISPACKD (UCSD20) *)
            OffsetFlag: BOOLEAN;
            (** RoutineNumber, a procedure's number; FLDWIDTH, a packed
-               field's bits; a variable's PUBLIC in a unit's interface.
+               field's bits; a variable's PUBLIC in a unit's interface;
+               whether a unit has a data segment.
                Also: PFNAME (UCSD20) *)
            RoutineNumber: INTEGER;
            (** CodeSegment, a procedure's segment; FLDRBIT, a packed field's
-               first bit; whether a unit has a data segment.
+               first bit; a unit's data segment.
                Also: PFSEG (UCSD20) *)
            CodeSegment: INTEGER;
-           (** RoutineKind, 0 ACTUAL or 1 FORMAL; a unit's data segment.
+           (** RoutineKind, 0 ACTUAL or 1 FORMAL.
                Also: PFKIND (UCSD20) *)
            RoutineKind: INTEGER;
            (** The procedure's parameters' and variables' words, where its
@@ -333,22 +334,22 @@ TYPE
            FieldNext: Structure;
            (** Capacity as a value. *)
            LengthValue: WordValue);
-        (** Size and Form, in the variant whose words 2 and 3 are a file's
-            component type, or a variant's own variant part, and an
-            enumeration's last constant. *)
-        TypeFileView: (HeadOfFile: ARRAY[1..2] OF INTEGER;
-           (** A file's component type; a variant's own variant part (II.0's
-               SUBVAR), which NEW reads. *)
-           ComponentType: SymbolLink;
+        (** Size and Form, in the variant whose words 2 and 3 are a record's
+            FirstField and an enumeration's last constant. *)
+        TypeListView: (HeadOfLists: ARRAY[1..2] OF INTEGER;
+           (** A record's first field; a tag field's identifier.
+               Also: FSTFLD (UCSD20) *)
+           FirstField: SymbolLink;
            (** An enumeration's last constant, the head of their list.
                Also: FCONST (UCSD20) *)
            LastConstant: SymbolLink);
-        (** Size and Form, in the variant whose words 2 and 3 are a record's
-            FirstField and a subrange's Maximum. *)
+        (** Size and Form, in the variant whose words 2 and 3 are a file's
+            component type, or a variant's own variant part, and a
+            subrange's Maximum. *)
         TypeRangeView: (HeadOfRange: ARRAY[1..2] OF INTEGER;
-           (** A record's first field; a tag field's identifier.
-               Also: FSTFLD (UCSD20) *)
-           FirstField: TagStructure;
+           (** A file's component type; a variant's own variant part (II.0's
+               SUBVAR), which NEW reads. *)
+           ComponentType: TagStructure;
            (** A subrange's highest value.
                Also: MAX (UCSD20) *)
            Maximum: WordValue);
@@ -395,5 +396,6 @@ TYPE
   FileReference = ^UntypedFile;
 
   (** The system's globals before WorkCodeFile seen as pointers to files: a
-      unit's interface is read from word 6's when UnitFile is SystemUnitFile. *)
+      unit's interface is read from word 6's, were UnitFile ever
+      SystemUnitFile. *)
   SystemFiles = ARRAY[0..6] OF FileReference;

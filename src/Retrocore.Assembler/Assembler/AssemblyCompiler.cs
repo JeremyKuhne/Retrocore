@@ -481,11 +481,7 @@ internal static partial class AssemblyCompiler
 
                     SetLocationKind(symbols, selected, statement.Ca65AddressSize);
                     int? absoluteAddress = null;
-                    if (pass == 0
-                        && smartConstants is not null
-                        && smartEquates is not null
-                        && smartWarnings is not null
-                        && smartLayout is not null)
+                    if (pass == 0 && smartConstants is not null && smartLayout is not null)
                     {
                         smartConstants.LocationKind = symbols.LocationKind;
                         if (statement.Ca65Syntax)
@@ -501,16 +497,6 @@ internal static partial class AssemblyCompiler
                         }
 
                         absoluteAddress = smartLayout[current].PcKnown && context.Logical && !context.Provisional ? context.Address : null;
-                        TrackCa65Widths(
-                            project.Statements[statement.Line],
-                            statement.Line,
-                            smartConstants,
-                            smartEquates,
-                            absoluteAddress,
-                            selected.Name == "W65C816",
-                            errors,
-                            smartWarnings,
-                            ref smartWidths);
                     }
 
                     if (statement.Kind == LayoutOperation.Section)
@@ -553,8 +539,24 @@ internal static partial class AssemblyCompiler
                             pass == 0);
                     }
 
-                    if (pass == 0 && smartConstants is not null && smartEquates is not null && smartLayout is not null)
+                    if (pass == 0
+                        && smartConstants is not null
+                        && smartEquates is not null
+                        && smartWarnings is not null
+                        && smartLayout is not null)
                     {
+                        // Ordinary layout must diagnose an invalid equate before the smart pass can see it.
+                        TrackCa65Widths(
+                            project.Statements[statement.Line],
+                            statement.Line,
+                            smartConstants,
+                            smartEquates,
+                            absoluteAddress,
+                            selected.Name == "W65C816",
+                            errors,
+                            smartWarnings,
+                            ref smartWidths);
+
                         int clamps = context.Clamped?.Count ?? 0;
                         if (statement.Kind != LayoutOperation.Section)
                         {

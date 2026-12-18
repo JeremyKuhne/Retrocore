@@ -629,6 +629,18 @@ public class Ca65FrontendTests
     }
 
     /// <summary>
+    ///  Smart mask tracking must not report an invalid equate again after ordinary layout has rejected it.
+    /// </summary>
+    [TestMethod]
+    public void Ca65SmartReportsAnInvalidEquateOnce()
+    {
+        AssemblyResult result = Assemble(".p816\n.smart on\nMasks: .byte 0\nMask = 1 / (.sizeof(Masks) - 1)\nrep #$20\n");
+        result.Success.Should().BeFalse();
+        result.Diagnostics.Select(diagnostic => (diagnostic.Message, diagnostic.Location?.Line))
+            .Should().Equal(("Division by zero.", 3));
+    }
+
+    /// <summary>
     ///  A later ca65 CPU switch cannot change how the operand resolver reads earlier registers.
     /// </summary>
     [TestMethod]

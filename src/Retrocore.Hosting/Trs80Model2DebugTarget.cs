@@ -309,17 +309,17 @@ internal sealed partial class Trs80Model2DebugTarget
         ];
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
@@ -327,7 +327,7 @@ internal sealed partial class Trs80Model2DebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
 
     private JsonObject VideoObject() => new JsonObject

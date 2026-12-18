@@ -55,6 +55,11 @@ internal interface IDebugTarget : IDebugProcessor
     IProgramService Program { get; }
 
     /// <summary>
+    ///  Gets the machine's video outputs, the main one first.
+    /// </summary>
+    IReadOnlyList<IDisplay> Displays { get; }
+
+    /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
     ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>
@@ -206,47 +211,12 @@ internal interface IDebugTarget : IDebugProcessor
 
     /// <summary>
     ///  Gets the display frame the panel draws, without the video's pixels: text rows, the video's size and the
-    ///  machine's status. Its <c>video</c> object takes the pixels from <see cref="RenderVideo"/>.
+    ///  machine's status. Its <c>video</c> object takes the pixels from the main display's
+    ///  <see cref="IDisplay.Render"/>.
     /// </summary>
     /// <param name="running">Whether the machine is running.</param>
     /// <returns>The frame's state.</returns>
     JsonObject DisplayState(bool running);
-
-    /// <summary>
-    ///  Reads a named text surface without making a frame.
-    /// </summary>
-    /// <param name="surface">The requested text surface.</param>
-    /// <returns>Its state, or null if the target does not expose it.</returns>
-    DebugTextSurface? ReadTextSurface(string surface);
-
-    /// <summary>
-    ///  Gets the standalone video metadata without rendering its pixels.
-    /// </summary>
-    /// <returns>The owned video object, or null if no pixel display is available.</returns>
-    JsonObject? VideoState();
-
-    /// <summary>
-    ///  Gets the monitors the video can be shown on, from <see cref="DebugScreens"/>, the default first.
-    /// </summary>
-    IReadOnlyList<string> Screens { get; }
-
-    /// <summary>
-    ///  Gets or sets the monitor the video is shown on, one of <see cref="Screens"/>.
-    /// </summary>
-    /// <exception cref="ArgumentException">The machine has no such monitor.</exception>
-    string Screen { get; set; }
-
-    /// <summary>
-    ///  Renders the video as the beam drew it, into a buffer the target keeps.
-    /// </summary>
-    /// <returns>The RGBA pixels, valid until the next call.</returns>
-    ReadOnlySpan<byte> RenderVideo();
-
-    /// <summary>
-    ///  Gets the size of the frame <see cref="RenderVideo"/> renders, which <see cref="DisplayState"/>'s
-    ///  <c>video</c> object gives as its <c>width</c> and <c>height</c>.
-    /// </summary>
-    (int Width, int Height) VideoSize { get; }
 
     /// <summary>
     ///  Gets the whole display frame, its pixels included as base64, for a request.

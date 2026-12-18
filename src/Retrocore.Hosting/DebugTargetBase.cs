@@ -85,6 +85,17 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
 
     private TargetProgram? _program;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   One display, forwarding to this class's video members (<see cref="RenderVideo"/>, <see cref="Screens"/>
+    ///   and the rest), which targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IReadOnlyList<IDisplay> Displays => _displays ??= [new TargetDisplay(this)];
+
+    private IDisplay[]? _displays;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -423,23 +434,29 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public abstract JsonObject DisplayState(bool running);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public virtual DebugTextSurface? ReadTextSurface(string surface) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Video"/>
     public virtual JsonObject? VideoState() => DisplayState(running: false).Object("video")?.DeepClone().AsObject();
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public abstract IReadOnlyList<string> Screens { get; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public abstract string Screen { get; set; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public abstract ReadOnlySpan<byte> RenderVideo();
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public abstract (int Width, int Height) VideoSize { get; }
+
+    /// <inheritdoc cref="IDisplay.Name"/>
+    public virtual string DisplayName => "Screen";
+
+    /// <inheritdoc cref="IDisplay.Kind"/>
+    public virtual DisplayKind DisplayKind => DisplayKind.Raster;
 
     /// <inheritdoc/>
     public virtual JsonObject DisplayFrame(bool running)

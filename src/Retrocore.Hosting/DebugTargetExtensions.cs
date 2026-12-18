@@ -26,5 +26,10 @@ internal static class DebugTargetExtensions
         public IReadOnlyList<DebugMemoryBank> Banks => target is DebugTargetBase based
             ? based.Banks
             : [.. target.AddressSpaces.Skip(1).OfType<DebugMemoryBank>()];
+
+        /// <summary>
+        ///  Gets the target's main display, the first of its <see cref="IDebugTarget.Displays"/>.
+        /// </summary>
+        public IDisplay MainDisplay => target.Displays[0];
     }
 }

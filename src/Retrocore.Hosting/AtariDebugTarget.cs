@@ -388,17 +388,17 @@ internal sealed partial class AtariDebugTarget
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Render(_pixels, scanned: true);
@@ -406,7 +406,7 @@ internal sealed partial class AtariDebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Width, _machine.Height);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

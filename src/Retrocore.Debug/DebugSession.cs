@@ -580,9 +580,9 @@ internal sealed partial class DebugSession
         // monitor changes the picture, so a stopped machine sends the panel a frame drawn on it.
         transport.On("retro/screen", args => Reply(() =>
         {
-            Target.Screen = args.String("screen") ?? throw new ArgumentException("screen is required.");
+            Target.MainDisplay.Monitor = args.String("screen") ?? throw new ArgumentException("screen is required.");
             if (_run is not { IsCancellationRequested: false }) { NotifyFrame(running: false); }
-            return new JsonObject { ["screen"] = Target.Screen };
+            return new JsonObject { ["screen"] = Target.MainDisplay.Monitor };
         }));
 
         // retro/reset: presses the machine's reset. A cartridge action names its slot and generation.
@@ -1279,7 +1279,7 @@ internal sealed partial class DebugSession
         // boots its image is booted to its entry once its image is in (BootImage), so it takes no bootSeconds.
         if (built is not null && !booted && Target is Apple2DebugTarget) { Boot(args.Double("bootSeconds") ?? 0.25); }
 
-        if (args.String("screen") is { } screen) { Target.Screen = screen; }
+        if (args.String("screen") is { } screen) { Target.MainDisplay.Monitor = screen; }
 
         // A project target's cards go in its slots; a saved machine's, restored next, replace them.
         if (built?.Target.Cards is { } cards) { PutCards(built.Target, cards); }
@@ -3235,7 +3235,7 @@ internal sealed partial class DebugSession
         JsonObject state = Target.DisplayState(running);
         state["speed"] = SpeedJson(running);
         state["mediaSpeed"] = MediaSpeedFrame();
-        ReadOnlySpan<byte> pixels = Target.RenderVideo();
+        ReadOnlySpan<byte> pixels = Target.MainDisplay.Render();
         bool changed = !running || !pixels.SequenceEqual(_sentPixels);
         if (changed)
         {

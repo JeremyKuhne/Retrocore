@@ -14,7 +14,7 @@ namespace Retrocore.Tests;
 public class DebugTargetVideoSizeTests
 {
     /// <summary>
-    ///  Each target's <see cref="IDebugTarget.VideoSize"/>, the CoCo 3's and the SoftCard's among them, is its display
+    ///  Each target's main <see cref="IDisplay.Size"/>, the CoCo 3's and the SoftCard's among them, is its display
     ///  state's video width and height, and its rendered frame is that size.
     /// </summary>
     /// <param name="machine">The target to launch.</param>
@@ -47,12 +47,12 @@ public class DebugTargetVideoSizeTests
             IDebugTarget? target = machine == "softcard" ? second : launched;
             target.Should().NotBeNull();
             JsonObject? video = target.DisplayState(running: true)["video"] as JsonObject;
-            (int width, int height) = target.VideoSize;
+            (int width, int height) = target.MainDisplay.Size;
             width.Should().Be(video?["width"]?.GetValue<int>());
             height.Should().Be(video?["height"]?.GetValue<int>());
             width.Should().BePositive();
             height.Should().BePositive();
-            target.RenderVideo().Length.Should().Be(width * height * 4);
+            target.MainDisplay.Render().Length.Should().Be(width * height * 4);
         }
         finally
         {

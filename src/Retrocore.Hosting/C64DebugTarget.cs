@@ -415,17 +415,17 @@ internal sealed partial class C64DebugTarget
         ["running"] = running
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Vic.Render(_pixels, scanned: true);
@@ -433,7 +433,7 @@ internal sealed partial class C64DebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

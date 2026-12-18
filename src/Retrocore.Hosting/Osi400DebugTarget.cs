@@ -102,17 +102,17 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
 
     /// <inheritdoc/>
@@ -242,7 +242,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Terminal.Render(_pixels, scanned: true);
@@ -250,7 +250,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Video"/>
     public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Terminal.Width,

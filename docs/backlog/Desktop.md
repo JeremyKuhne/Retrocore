@@ -25,7 +25,7 @@ Code's dialogs.
 
 | Piece | What the desktop app can use |
 | --- | --- |
-| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `RenderVideo` (RGBA pixels), `TakeAudio` (16-bit PCM), `Input` (`Key` and the rest of the keyboard), `Reset`, `Screens` and `Screen`, `Devices` (installed devices, `Hardware` rows, `DeviceAction`, cards, and each machine's own requests such as `apple2/sound`) |
+| `IDebugTarget` ([IDebugTarget.cs](../../src/Retrocore.Hosting/IDebugTarget.cs)) | Every machine behind one interface: `StepCycle`, `ClockHertz`, `Displays` (each with `Render` for RGBA pixels and its `Monitors`), `TakeAudio` (16-bit PCM), `Input` (`Key` and the rest of the keyboard), `Reset`, `Devices` (installed devices, `Hardware` rows, `DeviceAction`, cards, and each machine's own requests such as `apple2/sound`) |
 | `OffMachine.Build` | Builds any machine from a launch configuration, as a launch does |
 | `MachineConfiguration` | Captures and restores cards and media |
 | The display panel ([display.ts](../../extension/src/display.ts)) | What the panel offers: speed, sound and volume, fast disk, scale, screen (monitor), beam overlay, each machine's keys (Ctrl, Reset, Esc, Open Apple and so on), paste, the BASIC program, and the key map per machine |
@@ -142,7 +142,7 @@ closing or dragging it never moves or resizes the machine's picture.
 A first build in `src/Retrocore.Desktop`, to prove the technology before the rest:
 - the window with the activity bar, the collapsible pane with its three sections (read-only lists where the
   extension has actions) and the status bar;
-- the screen, drawing frames from `RenderVideo` at the display's rate, sharp or fitted;
+- the screen, drawing frames from the main display's `Render` at the display's rate, sharp or fitted;
 - keys typed into the machine through `Key`, with the display panel's key map;
 - sound through SDL3 from `TakeAudio`;
 - a machine built with `OffMachine.Build` from a launch configuration, or the Apple IIe by default;

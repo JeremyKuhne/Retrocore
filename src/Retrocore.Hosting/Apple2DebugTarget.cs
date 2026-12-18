@@ -538,7 +538,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return new JsonObject { ["on"] = mouse.IsOn };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     /// <remarks>
     ///  <para>
     ///   The IIe adds an RGB monitor, through an RGB card in its auxiliary slot.
@@ -546,7 +546,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </remarks>
     public override IReadOnlyList<string> Screens => _model.IsIIe() ? DebugScreens.WithRgb : DebugScreens.WithColor;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     /// <remarks>
     ///  <para>
     ///   A monochrome monitor shows each of the 560 dots on its own, rather than the color a run of them makes.
@@ -1529,7 +1529,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
@@ -2112,14 +2112,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return slot == 7 && _machine.BlockController is not null ? "blockController" : "empty";
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.RenderScannedBitmap(_pixels);
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (Apple2Video.Width, Apple2Video.Height);
 
     // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video.
@@ -2132,7 +2132,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return frame;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Video"/>
     public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = Apple2Video.Width,

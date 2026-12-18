@@ -317,12 +317,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "altair" ? "Altair 8800"
                                 : machine === "lisa" ? "Apple Lisa 2"
                                 : machine === "adam" ? "Coleco Adam"
+                                : machine === "alto" ? "Xerox Alto II"
                                     : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
         // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
         // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
-        // its title, as the ColecoVision's is. The Lisa's black on white borrows the Model I's white screen.
+        // its title, as the ColecoVision's is. The Lisa's and the Alto's black on white borrow the Model I's white screen.
         const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
-            || machine === "pet" || machine === "lisa" ? "trs80-model1"
+            || machine === "pet" || machine === "lisa" || machine === "alto" ? "trs80-model1"
             : machine === "apple1" || machine === "coco" ? machine
                 : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64"
                     || machine === "colecovision" || machine === "adam" ? "coco" : "apple2";
@@ -383,7 +384,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     }
                 } else if (typeof input === "object" && input !== null && "mouse" in input
                     && typeof input.mouse === "object" && input.mouse !== null) {
-                    // The mouse card's movement and button, or the Lisa's mouse's steps, from the display's locked
+                    // The mouse card's movement and button, or the Lisa's or the Alto's mouse's steps, from the display's locked
                     // pointer.
                     const mouse = input.mouse as Record<string, unknown>;
                     const args: Record<string, unknown> = {};
@@ -392,8 +393,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                         if (typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= 4096) args[axis] = value;
                     }
                     if (typeof mouse.pressed === "boolean") args.pressed = mouse.pressed;
+                    if (typeof mouse.button === "number" && [0, 1, 2].includes(mouse.button)) args.button = mouse.button;
                     if (displaySession !== undefined && Object.keys(args).length !== 0) {
-                        const request = displayMachine === "lisa" ? "lisa/mouse" : "apple2/mouse";
+                        const request = displayMachine === "lisa" ? "lisa/mouse" : displayMachine === "alto" ? "alto/mouse" : "apple2/mouse";
                         void displaySession.customRequest(request, args).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "screen"

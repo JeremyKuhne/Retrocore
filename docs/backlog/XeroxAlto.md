@@ -665,3 +665,10 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   calls leave nothing on a stack, so none are followed. `AltoDebugTargetTests` checks stepping, the registers,
   disassembly and the reset stop. Next, 3f-3: Start Machine (launching `DebugMachines.Alto`, "alto"), the Desktop and
   the extension.
+- **Phase 3f-3a, the debugger and the display panel** (2026-12-18): a launch names the machine `alto`, with up to two
+  Diablo pack images in `disks` (drive 0 boots); the packs are read into memory, and what the Alto writes to them is
+  not saved yet. The extension's launch configuration takes it, and its display panel takes the mouse, whose left,
+  middle and right buttons are the Alto's red, yellow and blue (`alto/mouse`), with Ctrl+F12 as the boot button.
+  `AltoDebugTargetTests` launch it through the debugger. Run and Debug, Start Machine and the Desktop list the
+  machines of the host's catalog (`CatalogMachine`), which also names the machines projects target with their CPU; the
+  Alto has no project CPU, so it joins them in 3f-3b, with the Desktop.

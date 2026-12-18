@@ -61,7 +61,8 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
-            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true)
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["alto/mouse"] = Mouse
         };
     }
 
@@ -323,6 +324,27 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
 
         _resetPending = false;
         return true;
+    }
+
+    // The mouse: dx and dy move it, in points of the display, right and down; pressed presses or lets go of button,
+    // 0 (the default) for the left, red, 1 the middle, yellow, and 2 the right, blue.
+    private JsonObject Mouse(JsonObject args)
+    {
+        AltoMouseButtons button = (args.Int("button") ?? 0) switch
+        {
+            0 => AltoMouseButtons.Red,
+            1 => AltoMouseButtons.Yellow,
+            2 => AltoMouseButtons.Blue,
+            _ => throw new ArgumentException("button must be 0 (red, left), 1 (yellow, middle) or 2 (blue, right).")
+        };
+
+        _machine.Mouse.Move(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed)
+        {
+            _machine.Mouse.SetButtons(button, pressed);
+        }
+
+        return [];
     }
 
     // The word the emulator fetches next: R6, plus 1 when SKIP is set.

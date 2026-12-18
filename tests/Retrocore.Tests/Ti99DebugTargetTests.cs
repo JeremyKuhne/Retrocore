@@ -107,7 +107,7 @@ public class Ti99DebugTargetTests
 
     /// <summary>
     ///  The call stack follows <c>BL</c> to its <c>B *R11</c> and <c>BLWP</c> to its <c>RTWP</c>, a <c>B</c> past a
-    ///  return address that skips inline data, and a reset forgets the calls.
+    ///  return address that skips inline data, a call fetched from an odd PC, and a reset forgets the calls.
     /// </summary>
     [TestMethod]
     public void FollowsCallsAndReturns()
@@ -163,9 +163,9 @@ public class Ti99DebugTargetTests
             target.ProgramCounter.Should().Be(0x830A, "the routine skipped the word after its call");
             calls.Depth().Should().Be(0, "a return past inline data still returns");
 
-            target.ProgramCounter = 0x8300;
+            target.ProgramCounter = 0x8301;
             target.StepCycle();
-            calls.Depth().Should().Be(1);
+            calls.Depth().Should().Be(1, "an odd PC fetches the BL at the even address below it");
             target.Reset();
             calls.Depth().Should().Be(0, "a reset forgets the calls");
         }

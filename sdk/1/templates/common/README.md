@@ -13,13 +13,13 @@ and the same SDK headers. It needs the .NET 11 SDK.
 
 ```text
 dotnet tool restore
-dotnet retrocore build --all{{projectOption}}
+dotnet retrocore build --all{{buildOptions}}{{projectOption}}
 ```
 
 These run at the repository's root. Each target's program, debug information and disk or tape image go in
 `artifacts/<target>/` beside `retrocore.json`, and intermediate files in `obj/`.
-`dotnet retrocore build --target {{firstTarget}}{{projectOption}}` builds one target.
-
+`dotnet retrocore build --target {{firstTarget}}{{buildOptions}}{{projectOption}}` builds one target.
+{{media}}
 `retrocore` is on no public feed yet. Until it is, restore it from a NuGet source that holds
 `retrocore.{{version}}.nupkg`. In a clone of Retrocore, `tools/Publish-LocalFeed.ps1` packs the tool into a folder on
 this machine and adds that folder as a source of your user. `dotnet tool restore` then works here as it is when this

@@ -141,7 +141,13 @@ its own repository: it pins the tool, recommends the extension, ignores its outp
 builds every target and plays the transcripts once the tool is on a source it
 can restore from. Its README lists what else changes on the move.
 
-In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`.
+In phase 7 a template's family gained environments beyond its first: `--machines apple2:prodos` (or
+`apple2-iie:prodos`) gives a target under ProDOS, whose `Exit` is its QUIT call, and a machine named alone gets the
+family's first environment that builds for it. A project with a target built on the user's own boot media
+(`prodos`, `trsdos`, `cpm`) gets a workflow and README that build with `--allow-missing-media`, as CI has no such disk.
+
+In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`;
+a family's other environments follow its first, unticked.
 The extension runs a repository's pinned tool once it is restored; until then it runs its own host, with a warning
 and a Restore button when its version differs ([open questions](#open-questions)).
 
@@ -725,7 +731,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | What | How |
 | --- | --- |
 | The manifest | Schema tests: every field, root files with projects, bad targets, CPU lowering, unknown machines and environments. |
-| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. |
+| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone`, the Apple II under ProDOS without its disk), and the 6502 template's II Plus under ProDOS boots, shows its greeting and quits to Bitsy Bye (`Test-NewProjectDap.mjs`, skipped without ProDOS 2.4.3's disk). |
 | Platform folders | A model's file replaces its family's; a target's own sources add after both. |
 | Steps | A step reruns only when its inputs or tool change, and its output feeds `.incbin` and `files`. |
 | Generated headers | Regenerating them changes nothing (checked by digest), and every entry point matches its ROM source's address. |
@@ -773,7 +779,8 @@ media writers can go alongside them, each in its own change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
    Model III and 4, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
-   [media writers](#media-writers)).
+   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II
+   ([setting up a repository](#setting-up-a-repository)); its Z80 and 6809 templates follow.
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory

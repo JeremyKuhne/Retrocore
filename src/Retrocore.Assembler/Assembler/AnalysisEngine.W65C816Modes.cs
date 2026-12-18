@@ -103,14 +103,14 @@ internal sealed partial class AnalysisEngine
                 IsaDecodeState state = new((mode & ModeE) != 0, (mode & ModeM) != 0, (mode & ModeX) != 0);
                 int pinRemaining = linearPinBytes?[start] ?? 0;
                 int maximum = pinRemaining != 0 ? pinRemaining : circular ? _length : _length - start;
-                if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _))
+                if (!_map.TryDecode(_project.Image.Span, start, maximum, circular, _set, state, out DisassembledInstruction instruction, out _)
+                    || !CanFollowInstruction(start, instruction.Size))
                 {
-                    // A reservation that ends inside an instruction is not proof that execution ends there.
-                    opaqueAddressExit |= pinRemaining != 0;
+                    // A reachable path abandoned at a storage or reservation boundary may rejoin elsewhere.
+                    opaqueAddressExit = true;
                     continue;
                 }
 
-                if (!CanFollowInstruction(start, instruction.Size)) { continue; }
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
                 // A move into PBR can replace the instruction it refetches, changing any register or successor.

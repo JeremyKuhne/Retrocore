@@ -542,22 +542,24 @@ public sealed partial class W65C816AnalysisTests
     ///  A completed block move selects its destination bank, but conflicting joins must not guess one.
     /// </summary>
     /// <param name="agree">Whether both paths select the same destination bank.</param>
+    /// <param name="pinOffset">The reservation's start, as an image offset.</param>
     /// <param name="pinLength">The length of a code reservation on one path, or zero without one.</param>
     [TestMethod]
-    [DataRow(true, 0)]
-    [DataRow(false, 0)]
-    [DataRow(false, 3)]
-    [DataRow(false, 2)]
-    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree, int pinLength)
+    [DataRow(true, 0, 0)]
+    [DataRow(false, 0, 0)]
+    [DataRow(false, 7, 3)]
+    [DataRow(false, 7, 2)]
+    [DataRow(false, 9, 1)]
+    public void ModeFlowJoinsBlockMoveDestinationBanks(bool agree, int pinOffset, int pinLength)
     {
         AnalysisProject project = new(
-            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x03, 0x44, agree ? (byte)0x34 : (byte)0x35, 0x56, 0xAD, 0x34, 0x12, 0xDB],
+            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x03, 0x44, agree ? (byte)0x34 : (byte)0x35, 0xDB, 0xAD, 0x34, 0x12, 0xDB],
             0x128000, W65C816Isa.Set)
         {
             InferDecodeModes = true
         };
 
-        if (pinLength != 0) { project.Regions.Add(new(0x128007, pinLength, AnalysisRegionKind.Code)); }
+        if (pinLength != 0) { project.Regions.Add(new(0x128000 + pinOffset, pinLength, AnalysisRegionKind.Code)); }
         DisassemblyResult result = Disassembler.Analyze(project);
 
         IEnumerable<uint> loads = result.References

@@ -603,12 +603,13 @@ public sealed class Trs80Model100DebugTargetTests
             string wave = Path.Join(folder, "rec.wav");
             File.WriteAllText(wave, "was here");
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"), rom: new byte[32 * 1024]);
-            IDevice drive = target.Devices.Single(device => device.Id == "cassette");
+            IDevice drive = target.Devices.Installed.Single(device => device.Id == "cassette");
             JsonObject recording = new()
             {
                 ["path"] = wave,
                 ["overwrite"] = new JsonObject { ["sha256"] = FileRevision.Read(wave)?.Sha256 }
             };
+
             target.DeviceAction(drive, "record", recording);
             Trs80Model100Tape.FromWave(File.ReadAllBytes(wave)).HalfCycles.Should().BeEmpty("the file is written blank at once");
             (drive.Media?.Changed).Should().BeFalse();

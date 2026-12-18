@@ -106,7 +106,8 @@ public class SoftCardHandbackStopTests
             Evaluate(client, "SP").Should().Be(stack, "the BRK has not run: it stopped on the host's first arrival");
             Pc(client, 1001).Should().Be(apple3 ? "z80:0x0006" : "z80:0x0005", "the Z80 gave the bus back first");
 
-            // Continuing runs the BRK, into the handler its vector names, without reporting it again.
+            // Continuing runs the BRK, into the handler its vector names, without reporting it again. The run loop's own
+            // resume rules would keep it from repeating even with a stray token, so this checks resuming, not the token.
             byte[] vector = Convert.FromBase64String(
                 client.Request("readMemory", new() { ["memoryReference"] = "0xFFFE", ["count"] = 2 }).String("data")
                     ?? throw new AssertFailedException("The BRK vector could not be read."));

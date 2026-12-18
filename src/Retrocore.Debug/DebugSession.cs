@@ -2287,8 +2287,9 @@ internal sealed partial class DebugSession
 
     // Runs the rest of the current instruction, or the next one, or an interrupt's response, within the CPU's
     // InstructionSteps. A Z80 interrupt response, which counts as an instruction, and an indexed bit instruction
-    // together stay under the 64 most CPUs take. A run (continuing) also meets BASIC's, Pascal's and BRK stops where
-    // the 6502 resumes beside the SoftCard's Z80, as its loop does at every other boundary; a step does not.
+    // together stay under the 64 most CPUs take. A run (continuing, which BASIC's and Pascal's steps and pauses do)
+    // also meets BASIC's, Pascal's and BRK stops where the 6502 resumes beside the SoftCard's Z80, as its loop does at
+    // every other boundary; a machine-code step meets none of them anywhere.
     private bool Execute(bool allowMediaSkip = false, IDebugTarget? stepped = null, bool running = false)
     {
         Invalidate();
@@ -2375,12 +2376,15 @@ internal sealed partial class DebugSession
                     return false;
                 }
 
-                // The run loop next sees the 6502 inside the instruction it starts here, so what it checks at every
-                // boundary is checked here, in its order: breakpoints, BASIC's, Pascal's and BRK stops, then an
-                // automation run. Each is met here once, with this boundary's token, so continuing from a stop here
+                // The run loop next sees the 6502 inside the instruction it starts here, so the stops it checks at a
+                // boundary are checked here, in its order: breakpoints, BASIC's, Pascal's and BRK stops, then an
+                // automation run (a console capture's overflow waits for the run loop). Breakpoints and BASIC's,
+                // Pascal's and BRK stops are met here once, with this boundary's token, so continuing from a stop here
                 // does not meet it again. No guest-demand key goes in from here; a keyboard read polls, so the run loop
                 // delivers at a later boundary where the run can advance (any boundary, for a scripted run).
-                if (running && BoundaryStops(Cpu, Cpu.ProgramCounter, BoundaryToken(Cpu, Cpu.ProgramCounter), passed: false))
+                if (running
+                    && !Cpu.IsWaiting
+                    && BoundaryStops(Cpu, Cpu.ProgramCounter, BoundaryToken(Cpu, Cpu.ProgramCounter), passed: false))
                 {
                     return false;
                 }

@@ -87,7 +87,8 @@ Its Z80 borrows the Apple's memory while the 6502 waits:
   the machine's total are in Apple cycles, which go on while the Z80 has it. The instruction the Z80 goes on with when
   the 6502 gives it the bus back is at a boundary, though its opcode fetch began before WAIT held it: a breakpoint
   there stops, and its line counts that fetch's first T-state and the wait state as well. A 6502 instruction that
-  starts beside the Z80 finishing its own is observed as any other, so a `JSR` there counts.
+  starts beside the Z80 finishing its own is observed as any other, so a `JSR` there counts, and a run stops there
+  for a breakpoint, a BASIC or Pascal stop, or a `BRK` with its exception filter on, before the instruction runs.
 - **What it lacks.** The card has no ROM or RAM, and nothing decodes the Z80's `IN` and `OUT`. The DIP switches that
   wire the Apple's interrupts to the Z80 are left off, as CP/M expects.
 - **Switches.** In the Machine view, the card's row opens to two checkboxes: **Address translation** (on, as

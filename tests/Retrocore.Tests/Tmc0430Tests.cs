@@ -120,8 +120,9 @@ public class Tmc0430Tests
     }
 
     /// <summary>
-    ///  A data write keeps nothing in a GROM (§16.5.4) but advances the address (Peripheral Expansion System Theory of
-    ///  Operation §1.2.1); with this model's read-ahead, the next read gives the byte after the one written over.
+    ///  No data can be written to a GROM (§16.5.4), but a write advances the address (Peripheral Expansion System
+    ///  Theory of Operation §1.2.1); with this model's read-ahead, the next read gives >11, which the write's advance
+    ///  fetched.
     /// </summary>
     [TestMethod]
     public void AWriteAdvancesButKeepsNothing()

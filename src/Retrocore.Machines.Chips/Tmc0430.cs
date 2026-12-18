@@ -10,20 +10,19 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   TI's documents describe the chip only from the outside; its own specification has not been found. What they
-///   say: a GROM holds 6,144 bytes and has an on-board 13-bit program counter that is written and read through an
-///   8-bit interface and increments by itself (<i>TI-99/4A Console and Peripheral Expansion System Technical
-///   Data</i>, glossary). An address is written high byte first; data is then read from the read data address;
-///   the address reads back high byte first and must be decremented by one, and reading it leaves the address
-///   indeterminate (<i>Editor/Assembler</i> §16.5). A data write keeps nothing in a GROM (§16.5.4). The address
-///   advances after each read or write (<i>Peripheral Expansion System
-///   Theory of Operation</i> §1.2.1; <i>GPL Programmer's Guide</i>, Appendix L). GROM n holds addresses
-///   n × <c>&gt;2000</c> to n × <c>&gt;2000</c> + <c>&gt;17FF</c>, up to eight GROMs (<i>Editor/Assembler</i>
-///   §24.2.1.3). The cartridge port gives a GROM its select (GS), M0 on A14 and M1 on DBIN (console I/O pin
-///   assignments); the P-Code card's eight GROMs are connected in parallel, with A14 choosing data or address and
-///   DBIN read or write (<i>Peripheral Expansion System Theory of Operation</i> §7.3). The console's addresses
-///   (<c>&gt;9800</c> read data, <c>&gt;9802</c> read address, <c>&gt;9C00</c> write data, <c>&gt;9C02</c> write
-///   address, §16.5) put A14, and so M0, high for the address; M1 follows DBIN, high for a read.
+///   TI's documents describe the chip only from the outside; its own specification has not been found. What they say: a
+///   GROM holds 6,144 bytes and has an on-board 13-bit program counter that is written and read through an 8-bit
+///   interface and increments by itself (<i>TI-99/4A Console and Peripheral Expansion System Technical Data</i>,
+///   glossary). An address is written high byte first; data is then read from the read data address; the address reads
+///   back high byte first and must be decremented by one, and reading it leaves the address indeterminate
+///   (<i>Editor/Assembler</i> §16.5). No data can be written to a GROM, only to a GRAM (§16.5.4). The address advances
+///   after each read or write (<i>Peripheral Expansion System Theory of Operation</i> §1.2.1; <i>GPL Programmer's
+///   Guide</i>, Appendix L). GROM n holds addresses n × <c>&gt;2000</c> to n × <c>&gt;2000</c> + <c>&gt;17FF</c>, up to
+///   eight GROMs (<i>Editor/Assembler</i> §24.2.1.3). The cartridge port gives a GROM its select (GS), M0 on A14 and M1
+///   on DBIN (console I/O pin assignments); the P-Code card's eight GROMs are connected in parallel, with A14 choosing
+///   data or address and DBIN read or write (<i>Peripheral Expansion System Theory of Operation</i> §7.3). The
+///   console's addresses (<c>&gt;9800</c> read data, <c>&gt;9802</c> read address, <c>&gt;9C00</c> write data,
+///   <c>&gt;9C02</c> write address, §16.5) put A14, and so M0, high for the address; M1 follows DBIN, high for a read.
 ///  </para>
 ///  <para>
 ///   The rest is this model's reading of those facts, to be checked when phase 0 can run the console's ROMs:
@@ -40,7 +39,7 @@ namespace Retrocore.Machines.Chips;
 ///    <description>
 ///     The chip reads ahead: after an address write, a data read or a data write it fetches the byte at the address
 ///     and advances. A data read returns the byte fetched before, which is why the address read back is one more
-///     than the next byte's.
+///     than the next byte's. A data write leaves a GROM's bytes as they are.
 ///    </description>
 ///   </item>
 ///   <item>

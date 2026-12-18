@@ -3235,6 +3235,7 @@ internal sealed partial class DebugSession
         JsonObject state = Target.DisplayState(running);
         state["speed"] = SpeedJson(running);
         state["mediaSpeed"] = MediaSpeedFrame();
+        Target.AddOtherDisplaysPixels(state);
         ReadOnlySpan<byte> pixels = Target.MainDisplay.Render();
         bool changed = !running || !pixels.SequenceEqual(_sentPixels);
         if (changed)

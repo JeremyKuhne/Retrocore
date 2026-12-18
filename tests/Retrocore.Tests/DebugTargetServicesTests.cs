@@ -159,7 +159,8 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The Apple IIe's display state is its machine, display, device and sound parts, then whether it runs.
+    ///  The Apple IIe's display state is its machine, display, device and sound parts, then its displays and whether
+    ///  it runs.
     /// </summary>
     [TestMethod]
     public void DisplayStateIsItsParts()
@@ -170,11 +171,15 @@ public sealed class DebugTargetServicesTests
         string[] machineKeys = ["machine", "model", "cycles"];
         string[] displayKeys = ["columns", "rows", "scanline", "columnClock", "video", "screen", "screens"];
         string[] deviceKeys = ["disk", "mockingboard", "mouse", "fastDisk"];
-        string[] keys = [.. machineKeys, .. displayKeys, .. deviceKeys, "sound", "running"];
+        string[] keys = [.. machineKeys, .. displayKeys, .. deviceKeys, "sound", "displays", "running"];
         state.Select(pair => pair.Key).Should().Equal(keys);
         ((IDebugTarget)target).MainDisplay.State().Select(pair => pair.Key).Should().Equal(displayKeys);
         ((IDebugTarget)target).Devices.State().Select(pair => pair.Key).Should().Equal(deviceKeys);
         state.Bool("running").Should().BeTrue();
+        JsonArray displays = state["displays"] as JsonArray ?? throw new AssertFailedException("No displays.");
+        displays.Should().ContainSingle();
+        JsonNode main = displays[0] ?? throw new AssertFailedException("No main display.");
+        main.ToJsonString().Should().Be("""{"id":"main","name":"Screen","kind":"raster"}""");
     }
 
     /// <summary>

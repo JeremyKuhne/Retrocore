@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
+
 namespace Retrocore.Hosting;
 
 /// <summary>
@@ -31,5 +33,27 @@ internal static class DebugTargetExtensions
         ///  Gets the target's main display, the first of its <see cref="IDebugTarget.Displays"/>.
         /// </summary>
         public IDisplay MainDisplay => target.Displays[0];
+
+        /// <summary>
+        ///  Adds the pixels of each display after the main one to its entry in a frame's <c>displays</c>, as base64
+        ///  in its <c>video</c> object's <c>pixels</c>; the main display's go in the frame's own <c>video</c>.
+        /// </summary>
+        /// <param name="frame">A frame from <see cref="IDebugTarget.DisplayState"/>.</param>
+        public void AddOtherDisplaysPixels(JsonObject frame)
+        {
+            IReadOnlyList<IDisplay> displays = target.Displays;
+            if (displays.Count < 2 || frame["displays"] is not JsonArray entries)
+            {
+                return;
+            }
+
+            for (int index = 1; index < displays.Count && index < entries.Count; index++)
+            {
+                if (entries[index]?["video"] is JsonObject video)
+                {
+                    video["pixels"] = Convert.ToBase64String(displays[index].Render());
+                }
+            }
+        }
     }
 }

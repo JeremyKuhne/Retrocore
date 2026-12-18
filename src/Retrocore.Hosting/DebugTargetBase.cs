@@ -435,7 +435,9 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <remarks>
     ///  <para>
     ///   Puts together <see cref="MachineState"/>, the main display's <see cref="ScreenState"/>, the devices'
-    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>running</c>.
+    ///   <see cref="DeviceState"/> and <see cref="SoundState"/>, in that order, then <c>displays</c> (each of
+    ///   <see cref="Displays"/>: its <c>id</c>, <c>name</c> and <c>kind</c>, and for all but the main one its
+    ///   <see cref="IDisplay.State"/>) and <c>running</c>.
     ///  </para>
     /// </remarks>
     public virtual JsonObject DisplayState(bool running)
@@ -448,8 +450,36 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
             state["sound"] = sound;
         }
 
+        state["displays"] = DisplaysState();
         state["running"] = running;
         return state;
+
+        // Each display's id, name and kind, the main one first; the others carry their own state too, since the
+        // main one's is the frame's own.
+        JsonArray DisplaysState()
+        {
+            IReadOnlyList<IDisplay> displays = Displays;
+            JsonArray array = [];
+            for (int index = 0; index < displays.Count; index++)
+            {
+                IDisplay display = displays[index];
+                JsonObject entry = new()
+                {
+                    ["id"] = display.Id,
+                    ["name"] = display.Name,
+                    ["kind"] = display.Kind.ToString().ToLowerInvariant()
+                };
+
+                if (index > 0)
+                {
+                    MoveInto(entry, display.State());
+                }
+
+                array.Add((JsonNode)entry);
+            }
+
+            return array;
+        }
 
         static void MoveInto(JsonObject state, JsonObject part)
         {
@@ -511,6 +541,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     {
         JsonObject frame = DisplayState(running);
         if (frame["video"] is JsonObject video) { video["pixels"] = Convert.ToBase64String(RenderVideo()); }
+        this.AddOtherDisplaysPixels(frame);
         return frame;
     }
 

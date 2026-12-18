@@ -212,7 +212,8 @@ internal interface IDebugTarget : IDebugProcessor
     /// <summary>
     ///  Gets the display frame the panel draws, without the video's pixels: text rows, the video's size and the
     ///  machine's status. Its <c>video</c> object takes the pixels from the main display's
-    ///  <see cref="IDisplay.Render"/>.
+    ///  <see cref="IDisplay.Render"/>. Its <c>displays</c> array lists every one of <see cref="Displays"/>, with the
+    ///  state of each after the main one.
     /// </summary>
     /// <param name="running">Whether the machine is running.</param>
     /// <returns>The frame's state.</returns>

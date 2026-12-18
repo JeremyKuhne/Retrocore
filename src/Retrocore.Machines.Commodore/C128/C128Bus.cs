@@ -62,6 +62,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     private readonly byte[] _kernal;
     private readonly byte[] _characters;
 
+    // The function ROM sockets' ROMs, the internal one's and the expansion port's: each its $8000-$BFFF and, for a 32K
+    // ROM, its $C000-$FFFF; empty when the socket is.
+    private byte[] _internalFunction = [];
+    private byte[] _externalFunction = [];
+
     // The VIC-IIe's own registers: XSCAN's three lines and CLKRATE's two bits, at power-on (assumed) high and 1 MHz.
     private byte _keyLines = 7;
     private byte _clockRate;
@@ -210,6 +215,44 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public C128Z80Bus Z80 { get; }
 
     /// <summary>
+    ///  Puts a ROM in the internal function ROM socket, or a cartridge's in the expansion port, or empties the socket.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The MMU's configuration register maps a function ROM at <c>$8000-$BFFF</c> (bits 2-3 <c>%01</c> for the
+    ///   internal one, <c>%10</c> the external) and at <c>$C000-$FFFF</c> (bits 4-5), the I/O, when selected,
+    ///   covering <c>$D000-$DFFF</c> (<see cref="C128Pla"/>). A ROM's first 16K is the low space's and its second the
+    ///   high space's. The internal socket takes only a 32K ROM (the guide's chapter 16, "Read only memory": "All
+    ///   internal C128 function ROMs will be the 32K x 8 variety"); a cartridge's may be 16K, and then its high space
+    ///   reads as an open bus (inferred: a cartridge that drives only ROML). The kernal looks for a ROM in all four
+    ///   spaces (chapter 13, START's step 8, POLL), whose text allows 16K in the internal low space too; the socket
+    ///   follows chapter 16. An empty socket reads as an open bus.
+    ///  </para>
+    ///  <para>
+    ///   A cartridge's ROM is only its function ROM in C128 mode; a 64 cartridge's EXROM and GAME lines are phase
+    ///   D2's.
+    ///  </para>
+    /// </remarks>
+    /// <param name="external">Whether the socket is the expansion port's, rather than the internal one.</param>
+    /// <param name="rom">The ROM: 32K, 16K for a cartridge, or empty to empty the socket.</param>
+    public void InsertFunctionRom(bool external, ReadOnlySpan<byte> rom)
+    {
+        if (rom.Length is not (0 or 0x8000) && !(external && rom.Length == 0x4000))
+        {
+            throw new ArgumentException("A function ROM is 32K, or 16K in a cartridge.", nameof(rom));
+        }
+
+        if (external)
+        {
+            _externalFunction = rom.ToArray();
+        }
+        else
+        {
+            _internalFunction = rom.ToArray();
+        }
+    }
+
+    /// <summary>
     ///  Gets the 128K of RAM, bank 1's from <c>$10000</c>.
     /// </summary>
     public Span<byte> Ram => _ram;
@@ -304,6 +347,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             C128Bank.BasicHigh => _basicHigh[address - 0x8000],
             C128Bank.Kernal => _kernal[address - 0xC000],
             C128Bank.CharacterRom => _characters[0x1000 | (address & 0xFFF)],
+            C128Bank.InternalFunctionRom => FunctionByte(_internalFunction, address),
+            C128Bank.ExternalFunctionRom => FunctionByte(_externalFunction, address),
             C128Bank.Io => ReadIo(address & 0xFFF, sideEffects),
             C128Bank.Mmu => Mmu.ReadHigh(address - 0xFF00),
             _ => OpenBus
@@ -410,6 +455,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
                 break;
         }
     }
+
+    // A function ROM's byte at an address from $8000, or an open bus past its end.
+    private static byte FunctionByte(byte[] rom, int address) =>
+        address - 0x8000 < rom.Length ? rom[address - 0x8000] : OpenBus;
 
     // Whether an offset into the I/O block is one of the chips the 1 MHz clock drives (see ClockedIoAccessed).
     private static bool IsClocked(int offset) => (offset >> 8) is < 5 or >= 0xC;

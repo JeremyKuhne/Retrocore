@@ -109,6 +109,7 @@ internal readonly struct AnalysisImageMap
     /// <param name="maximum">The traversal limit in bytes remaining.</param>
     /// <param name="circular">Whether the interval can continue at the start of storage.</param>
     /// <param name="set">The decoding instruction set.</param>
+    /// <param name="state">The known CPU mode at this instruction, if any.</param>
     /// <param name="instruction">The decoded instruction.</param>
     /// <param name="needsMode">Whether a failed decode requires CPU mode information.</param>
     /// <returns>Whether the instruction decoded.</returns>
@@ -118,6 +119,7 @@ internal readonly struct AnalysisImageMap
         int maximum,
         bool circular,
         InstructionSet set,
+        IsaDecodeState state,
         out DisassembledInstruction instruction,
         out bool needsMode)
     {
@@ -130,21 +132,22 @@ internal readonly struct AnalysisImageMap
             int total = Math.Min(wrapped.Length, maximum);
             tail.CopyTo(wrapped);
             image[..(total - count)].CopyTo(wrapped[count..]);
-            return Decode(wrapped[..total], address, set, out instruction, out needsMode);
+            return Decode(wrapped[..total], address, set, state, out instruction, out needsMode);
         }
 
-        return Decode(tail, address, set, out instruction, out needsMode);
+        return Decode(tail, address, set, state, out instruction, out needsMode);
     }
 
     private static bool Decode(
         ReadOnlySpan<byte> bytes,
         uint address,
         InstructionSet set,
+        IsaDecodeState state,
         out DisassembledInstruction instruction,
         out bool needsMode)
     {
-        bool decoded = Disassembler.TryDecode(bytes, address, set, out instruction);
-        needsMode = !decoded && Disassembler.NeedsDecodeMode(bytes, set);
+        bool decoded = Disassembler.TryDecode(bytes, address, set, state, out instruction);
+        needsMode = !decoded && Disassembler.NeedsDecodeMode(bytes, set) && !set.TryDecode(bytes, state, out _, out _);
         return decoded;
     }
 }

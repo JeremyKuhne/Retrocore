@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Isa;
 
 namespace Retrocore.Debug;
 
@@ -34,6 +35,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
         CheckWidth();
         AnalysisProject project = new(Image, Origin, Set) { CpuVectors = Hints.CpuVectors };
         AnalysisImageMap map = project.ImageMap;
+        foreach ((uint address, IsaDecodeState state) in Hints.Modes) { project.DecodeModes.Add(address, state); }
 
         // Marks made while debugging can be anywhere in memory, such as on a ROM routine the program calls; only
         // what falls in the image is the disassembler's.
@@ -63,7 +65,9 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
         foreach (int offset in entries.Distinct().Order())
         {
             if (offset < claimed) { continue; }
-            if (!map.TryDecode(Image, offset, map.Length, circular: true, Set, out DisassembledInstruction instruction, out _)
+            uint entry = map.AddressAtOffset(offset);
+            IsaDecodeState state = Hints.Modes.GetValueOrDefault(entry);
+            if (!map.TryDecode(Image, offset, map.Length, circular: true, Set, state, out DisassembledInstruction instruction, out _)
                 || Enumerable.Range(0, instruction.Size).Any(index => InData(project, map.AddressAtOffset(offset + index))))
             {
                 continue;
@@ -73,7 +77,6 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
             if (end - map.Length > firstPin) { continue; }
             firstPin = Math.Min(firstPin, offset);
             claimed = end;
-            uint entry = map.AddressAtOffset(offset);
             if (end > map.Length || map.AddressAtOffset(end - 1) != entry + instruction.Size - 1)
             {
                 // A region is a linear address range. An exact instruction pin can claim both sides of the seam.
@@ -119,7 +122,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     // Hints read addresses of up to 24 bits; each must fit the program's CPU, a data range's end too.
     private void CheckWidth()
     {
-        List<uint> addresses = [.. Hints.Entries, .. Hints.Names.Keys, .. Hints.Calls.Keys, .. Hints.Comments.Keys];
+        List<uint> addresses = [.. Hints.Entries, .. Hints.Names.Keys, .. Hints.Calls.Keys, .. Hints.Comments.Keys, .. Hints.Modes.Keys];
         addresses.AddRange(Hints.Data.Select(range => range.Start + (uint)range.Length - 1));
         foreach (uint address in addresses.Where(address => address > Set.AddressMask))
         {

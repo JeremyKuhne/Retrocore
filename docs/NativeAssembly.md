@@ -519,6 +519,13 @@ The assembler does not track the processor mode, M or X flags, direct-page regis
 requires M. Encode such instructions explicitly with `.byte` if you know their width. Disassembly preserves bytes
 where an unknown width prevents decoding; it does not guess where the next instruction begins.
 
+For disassembly, `--hints` can give the known mode at exact instruction addresses, for example
+`"modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }`. The flags are CPU bits:
+`m: false` selects a 16-bit accumulator immediate in native mode, and `x: true` selects an 8-bit index immediate.
+Omitted bits are unknown, and `e: true` fixes both widths to eight bits. A hint does not mark its address as an
+entry point or carry to the next instruction. The exporter still emits state-dependent instructions as `.byte`,
+since the native assembler does not interpret these hints.
+
 For a raw binary above `$FFFF`, give **both** `--cpu W65C816` and the load origin. On assembly, `--cpu` chooses
 the starting image's bounds; a `.cpu` in the source chooses instructions, not those command-line bounds.
 For example, after building the host:

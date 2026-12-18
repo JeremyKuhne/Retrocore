@@ -7,10 +7,9 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TMC0430 GROM as TI's documents describe its use: <i>Editor/Assembler</i> §16.5 and §24.2.1.3, the
-///  console technical data's glossary, the Peripheral Expansion System Theory of Operation's
-///  §1.2.1 and the GPL Programmer's Guide's
-///  Appendix L.
+///  The TMC0430 GROM as TI's documents describe its use: <i>Editor/Assembler</i> §16.5 and §24.2.1.3, the console
+///  technical data's glossary, the Peripheral Expansion System Theory of Operation's §1.2.1 and the GPL Programmer's
+///  Guide's Appendix L, with what they leave open taken as the class's remarks read it.
 /// </summary>
 [TestClass]
 public class Tmc0430Tests
@@ -48,7 +47,8 @@ public class Tmc0430Tests
     }
 
     /// <summary>
-    ///  §16.5.2: the address reads back high byte first, one more than the next byte's, and is undefined after.
+    ///  §16.5.2: the address reads back high byte first and must be decremented by one; this model's read-ahead
+    ///  makes it one more than the next byte's, and changes it.
     /// </summary>
     [TestMethod]
     public void TheAddressReadsBackOneMore()
@@ -83,8 +83,8 @@ public class Tmc0430Tests
     }
 
     /// <summary>
-    ///  GROM n answers n × >2000 to n × >2000 + >17FF (§24.2.1.3); another GROM's addresses and the 2 KB above
-    ///  the 6 KB are not driven, though every GROM follows the address.
+    ///  GROM n answers n × >2000 to n × >2000 + >17FF (§24.2.1.3); in this model's reading, another GROM's
+    ///  addresses and the 2 KB above the 6 KB are not driven, though every GROM follows the address.
     /// </summary>
     [TestMethod]
     public void OnlyTheAddressedGromDrivesData()
@@ -106,7 +106,7 @@ public class Tmc0430Tests
     }
 
     /// <summary>
-    ///  The counter has 13 bits (glossary), so the address wraps within the GROM's 8 KB space.
+    ///  The counter has 13 bits (glossary), so in this model's reading the address wraps within the GROM's 8 KB.
     /// </summary>
     [TestMethod]
     public void TheCounterWrapsWithinTheGrom()
@@ -121,7 +121,7 @@ public class Tmc0430Tests
 
     /// <summary>
     ///  A data write keeps nothing in a GROM (§16.5.4) but advances the address (Peripheral Expansion System Theory of
-    ///  Operation §1.2.1).
+    ///  Operation §1.2.1); with this model's read-ahead, the next read gives the byte after the one written over.
     /// </summary>
     [TestMethod]
     public void AWriteAdvancesButKeepsNothing()

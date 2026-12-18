@@ -13,14 +13,17 @@ namespace Retrocore.Machines.Chips;
 ///   TI's documents describe the chip only from the outside; its own specification has not been found. What they
 ///   say: a GROM holds 6,144 bytes and has an on-board 13-bit program counter that is written and read through an
 ///   8-bit interface and increments by itself (<i>TI-99/4A Console and Peripheral Expansion System Technical
-///   Data</i>, glossary). An address is written high byte first; data is then read from the read data address, and
-///   the address read back, high byte first, is one more than the next byte's and leaves the address undefined
-///   (<i>Editor/Assembler</i> §16.5). The address advances after each read or write (<i>Peripheral Expansion System
+///   Data</i>, glossary). An address is written high byte first; data is then read from the read data address;
+///   the address reads back high byte first and must be decremented by one, and reading it leaves the address
+///   indeterminate (<i>Editor/Assembler</i> §16.5). A data write keeps nothing in a GROM (§16.5.4). The address
+///   advances after each read or write (<i>Peripheral Expansion System
 ///   Theory of Operation</i> §1.2.1; <i>GPL Programmer's Guide</i>, Appendix L). GROM n holds addresses
 ///   n × <c>&gt;2000</c> to n × <c>&gt;2000</c> + <c>&gt;17FF</c>, up to eight GROMs (<i>Editor/Assembler</i>
 ///   §24.2.1.3). The cartridge port gives a GROM its select (GS), M0 on A14 and M1 on DBIN (console I/O pin
 ///   assignments); the P-Code card's eight GROMs are connected in parallel, with A14 choosing data or address and
-///   DBIN read or write (<i>Peripheral Expansion System Theory of Operation</i> §7.3).
+///   DBIN read or write (<i>Peripheral Expansion System Theory of Operation</i> §7.3). The console's addresses
+///   (<c>&gt;9800</c> read data, <c>&gt;9802</c> read address, <c>&gt;9C00</c> write data, <c>&gt;9C02</c> write
+///   address, §16.5) put A14, and so M0, high for the address; M1 follows DBIN, high for a read.
 ///  </para>
 ///  <para>
 ///   The rest is this model's reading of those facts, to be checked when phase 0 can run the console's ROMs:
@@ -45,7 +48,7 @@ namespace Retrocore.Machines.Chips;
 ///     The address shifts a byte at a time: an address write makes the address the byte last written to the
 ///     address before it, as the high byte, and this one, so two writes set it whatever came first; a read gives
 ///     the high byte and shifts the low byte up, so two reads give the address and leave it changed, which
-///     <i>Editor/Assembler</i> §16.5 calls undefined.
+///     <i>Editor/Assembler</i> §16.5 calls indeterminate.
 ///    </description>
 ///   </item>
 ///   <item>
@@ -56,8 +59,7 @@ namespace Retrocore.Machines.Chips;
 ///   </item>
 ///   <item>
 ///    <description>
-///     A data write changes nothing in a GROM but still advances the address. The GROM READY timing is not modeled:
-///     accesses take effect at once.
+///     The GROM READY timing is not modeled: accesses take effect at once.
 ///    </description>
 ///   </item>
 ///  </list>
@@ -114,8 +116,9 @@ public sealed class Tmc0430
     public ushort Address => _address;
 
     /// <summary>
-    ///  Writes one byte of the address (M0 high, M1 low): the address becomes the byte last written to the
-    ///  address before this one, as its high byte, and this one; then the GROM fetches the byte there and advances.
+    ///  Writes one byte of the address (M0 high, M1 low; the console's <c>&gt;9C02</c>): the address becomes the byte
+    ///  last written to the address before this one, as its high byte, and this one; then the GROM fetches the byte
+    ///  there and advances.
     /// </summary>
     /// <param name="value">The byte.</param>
     public void WriteAddress(byte value)
@@ -126,7 +129,7 @@ public sealed class Tmc0430
     }
 
     /// <summary>
-    ///  Reads one byte of the address (M0 high, M1 high): the high byte, shifting the low byte up.
+    ///  Reads one byte of the address (M0 high, M1 high; <c>&gt;9802</c>): the high byte, shifting the low byte up.
     /// </summary>
     /// <returns>The address's high byte.</returns>
     public byte ReadAddress()
@@ -137,7 +140,8 @@ public sealed class Tmc0430
     }
 
     /// <summary>
-    ///  Reads data (M0 low, M1 high): the byte fetched before, then the GROM fetches the next one and advances.
+    ///  Reads data (M0 low, M1 high; <c>&gt;9800</c>): the byte fetched before, then the GROM fetches the next one and
+    ///  advances.
     /// </summary>
     /// <returns>
     ///  The byte, or <see langword="null"/> when this GROM does not drive it: the byte's address is another GROM's or
@@ -151,7 +155,7 @@ public sealed class Tmc0430
     }
 
     /// <summary>
-    ///  Writes data (M0 low, M1 low): a GROM keeps nothing, but the address still advances.
+    ///  Writes data (M0 low, M1 low; <c>&gt;9C00</c>): a GROM keeps nothing, but the address still advances.
     /// </summary>
     /// <param name="value">The byte, which a GROM ignores.</param>
     public void WriteData(byte value)

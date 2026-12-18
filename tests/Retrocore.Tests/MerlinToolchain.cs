@@ -13,6 +13,19 @@ namespace Retrocore.Tests;
 internal static class MerlinToolchain
 {
     /// <summary>
+    ///  Gets the optional Merlin32 executable or marks the test inconclusive.
+    /// </summary>
+    /// <returns>The executable path.</returns>
+    internal static string RequireExecutable()
+    {
+        string exe = Environment.GetEnvironmentVariable("RETROCORE_MERLIN32")
+            ?? Path.Join(ExternalTestData.Root, "m1-dependencies", "Merlin32_v1.2_b2", "Windows", "Merlin32.exe");
+
+        if (!File.Exists(exe)) { Assert.Inconclusive("Set RETROCORE_MERLIN32 to the optional Merlin32 executable."); }
+        return exe;
+    }
+
+    /// <summary>
     ///  Builds a self-contained fixture in an isolated output directory.
     /// </summary>
     /// <param name="body">The Merlin source body.</param>
@@ -42,10 +55,7 @@ internal static class MerlinToolchain
     {
         string dependencies = Path.Join(ExternalTestData.Root, "m1-dependencies");
 
-        string exe = Environment.GetEnvironmentVariable("RETROCORE_MERLIN32")
-            ?? Path.Join(dependencies, "Merlin32_v1.2_b2", "Windows", "Merlin32.exe");
-
-        if (!File.Exists(exe)) { Assert.Inconclusive("Set RETROCORE_MERLIN32 to the optional Merlin32 executable."); }
+        string exe = RequireExecutable();
         string library = Path.Join(dependencies, "Merlin32_v1.2_b2", "Library");
         string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? throw new InvalidOperationException();
         string output = Path.Join(directory, outputName);

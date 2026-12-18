@@ -238,6 +238,37 @@ public class C128C64ModeTests
         Assert.AreEqual(0, bus.C64Lines & C64Pla.ExRom);
     }
 
+    /// <summary>
+    ///  A freezer's button pulls NMI; a read of the NMI vector at <c>$FFFA</c>, as the processor's fetch does, maps the
+    ///  cartridge in Ultimax, so <c>$E000-$FFFF</c> is its ROM, as on the 64 (<see cref="C64CartridgeTests"/>).
+    /// </summary>
+    [TestMethod]
+    public void AFreezerTakesTheNmi()
+    {
+        C128Machine machine = SixtyFourMachine();
+        byte[][] banks = new byte[4][];
+        for (int bank = 0; bank < banks.Length; bank++)
+        {
+            banks[bank] = new byte[0x2000];
+            banks[bank].AsSpan().Fill((byte)(10 + bank));
+        }
+
+        machine.Bus.InsertCartridge(new(C64CartridgeType.ActionReplay, exrom: false, game: true, banks, []));
+        machine.Mmu.WriteIo(5, C64ModeMcr);
+        C128Bus bus = machine.Bus;
+        bus.Write(0, 0x2F);
+        bus.Write(1, 0x37);
+        Assert.AreEqual(10, bus.Read(0x8000), "ROML's bank 0.");
+        Assert.IsFalse(bus.NonMaskableInterruptRequested);
+
+        Assert.IsTrue(bus.FreezeCartridge());
+        Assert.IsTrue(bus.NonMaskableInterruptRequested);
+        byte kernal = C128MachineTests.SixtyFourRoms().C64[0x3FFA];
+        Assert.AreEqual(kernal, bus.Peek(0xFFFA), "The memory stays until the processor takes the NMI.");
+        bus.Read(0xFFFA);
+        Assert.AreEqual(10, bus.Read(0xE000), "The read of the vector maps the cartridge in Ultimax.");
+    }
+
     private static void AssertSixtyFourReady(C128Machine machine)
     {
         bool ready = machine.RunUntil(static m => m.Cycles % 10_000 == 0 && SixtyFourReady(m), 6_000_000);

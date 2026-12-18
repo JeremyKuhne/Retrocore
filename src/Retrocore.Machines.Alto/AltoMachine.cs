@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Alto;
 ///   plan); ROM0 and the constant ROM are assembled from the SDK's source.
 ///  </para>
 /// </remarks>
-public sealed class AltoMachine : IAltoEngineHost
+public sealed partial class AltoMachine : IAltoEngineHost
 {
     private static readonly Lazy<(uint[] Rom0, ushort[] Constants)> s_sdkMicrocode = new(AssembleSdkMicrocode);
 
@@ -108,6 +108,7 @@ public sealed class AltoMachine : IAltoEngineHost
         Engine.Step();
         Display.EndCycle();
         Disk.Step();
+        Keyboard.Tick();
     }
 
     /// <inheritdoc/>

@@ -48,7 +48,7 @@ namespace Retrocore.Machines.Alto;
 ///   so it takes the line's polarity. The values used for a line are those the cursor task left at the line's start.
 ///  </para>
 /// </remarks>
-public sealed class AltoDisplay
+public sealed class AltoDisplay : IVideoSource
 {
     /// <summary>
     ///  The points on a line.
@@ -74,6 +74,10 @@ public sealed class AltoDisplay
     ///  The lines in a field.
     /// </summary>
     public const int LinesPerField = Height / 2;
+
+    // Opaque RGBA as little-endian words: R in the low byte, A in the high.
+    private const uint Black = 0xFF00_0000;
+    private const uint White = 0xFFFF_FFFF;
 
     // F2 functions (appendix A).
     private const int DisplayDataFunction = 0x8;
@@ -137,6 +141,34 @@ public sealed class AltoDisplay
     ///  the screen is black and 0 where it is white.
     /// </summary>
     public ReadOnlySpan<byte> Frame => _frame;
+
+    /// <summary>
+    ///  The processor cycles in a frame, an even and an odd field: 874 and 876 half lines of 112 cycles.
+    /// </summary>
+    public const int CyclesPerFrame = (874 + 876) * (CyclesPerLine / 2);
+
+    int IVideoSource.Width => Width;
+
+    int IVideoSource.Height => Height;
+
+    int IVideoSource.CyclesPerFrame => CyclesPerFrame;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The picture is always what the beam drew, line by line, so <paramref name="scanned"/> changes nothing:
+    ///   black points are black and white ones white.
+    ///  </para>
+    /// </remarks>
+    public void Render(Span<byte> pixels, bool scanned)
+    {
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
+        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        for (int i = 0; i < _frame.Length; i++)
+        {
+            output[i] = _frame[i] != 0 ? Black : White;
+        }
+    }
 
     /// <summary>
     ///  Gets the fields started since power on: the vertical blanks begun.

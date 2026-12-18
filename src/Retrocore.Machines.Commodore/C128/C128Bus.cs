@@ -178,7 +178,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public Cia6526 Cia2 { get; }
 
     /// <summary>
-    ///  Gets the serial bus, with no devices on it yet (the drives are phase D3's).
+    ///  Gets the serial bus, where <see cref="C128Machine.AddDisk"/> connects 1541s (the 1571 is phase D3's).
     /// </summary>
     public SerialBus Serial { get; } = new();
 

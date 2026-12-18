@@ -96,8 +96,12 @@ public class C128TapeTests
         Assert.IsTrue(machine.RunUntil(static m => Shows(m, "TAPE 42"), 2_000_000), Screen(machine));
     }
 
-    // Types text through the keyboard's matrix, a key at a time, and waits for the typing to finish.
-    private static void Type(C128Machine machine, string text)
+    /// <summary>
+    ///  Types text through the keyboard's matrix, a key at a time, and waits for the typing to finish.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The text.</param>
+    internal static void Type(C128Machine machine, string text)
     {
         foreach (char c in text)
         {
@@ -108,8 +112,11 @@ public class C128TapeTests
         machine.RunUntil(static _ => false, 500_000);
     }
 
-    // Runs until READY. is the last line on the screen, as after a command finishes.
-    private static void WaitForReady(C128Machine machine)
+    /// <summary>
+    ///  Runs until <c>READY.</c> is the last line on the 40-column screen, as after a command finishes.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal static void WaitForReady(C128Machine machine)
     {
         bool ready = machine.RunUntil(static m => m.Cycles % 50_000 == 0 && AtReady(m), 3 * Minute);
         Assert.IsTrue(ready, Screen(machine));
@@ -125,5 +132,10 @@ public class C128TapeTests
     private static bool Shows(C128Machine machine, string text) =>
         Screen(machine).Contains(text, StringComparison.Ordinal);
 
-    private static string Screen(C128Machine machine) => string.Join("\n", machine.ReadTextScreen());
+    /// <summary>
+    ///  Gets the 40-column screen's text, a line to a row.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The text.</returns>
+    internal static string Screen(C128Machine machine) => string.Join("\n", machine.ReadTextScreen());
 }

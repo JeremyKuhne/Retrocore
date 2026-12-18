@@ -5,6 +5,7 @@
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Machines.Commodore.C128;
 
@@ -57,6 +58,17 @@ internal sealed class C128Machine
     private bool _nmi;
     private bool _stall;
 
+    // The drives' 1 MHz against the 128's 1 MHz cycle, 14.318 MHz / 14 or 17.734 MHz / 18, as on the 64: each cycle
+    // adds the first to the count, and each drive cycle takes the second off.
+    private readonly long _driveStep;
+    private readonly long _cpuStep;
+    private long _driveTime;
+
+    // The 128's access time this cycle on the clock the serial bus shares with the drives, in units of which a 128
+    // cycle takes _driveStep and a drive cycle _cpuStep.
+    private long _time;
+    private Cbm1541[] _disks = [];
+
     /// <summary>
     ///  Creates the machine at power-on.
     /// </summary>
@@ -67,7 +79,68 @@ internal sealed class C128Machine
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Z80 = new(Bus.Z80);
         Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
+        (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
+            ? (18_000_000L, 17_734_472L)
+            : (14_000_000L, 14_318_181L);
+
         Reset();
+    }
+
+    /// <summary>
+    ///  Gets the 1541s on the serial bus, by device number.
+    /// </summary>
+    public IReadOnlyList<Cbm1541> Disks => _disks;
+
+    /// <summary>
+    ///  Connects a 1541 to the serial bus, as plugging one in and switching it on does. The 128 talks to it over the
+    ///  slow serial bus in either mode, as to any serial drive (the guide's chapter 16: in C64 mode the serial bus "is
+    ///  actually driven by the software routines contained in the C64"); the 1571 and its fast serial bus are phase
+    ///  D3's.
+    /// </summary>
+    /// <param name="roms">The drive's ROMs.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1541 AddDisk(Cbm1541Roms roms, int address = 8)
+    {
+        if (_disks.Any(unit => unit.Address == address))
+        {
+            throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
+        }
+
+        // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept.
+        if (_disks.Length == 0)
+        {
+            _driveTime = 0;
+        }
+
+        Cbm1541 added = new(roms, Bus.Serial, address);
+        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        return added;
+    }
+
+    /// <summary>
+    ///  Takes a drive off the serial bus, with any disk in it.
+    /// </summary>
+    /// <param name="address">Its device number.</param>
+    /// <returns>Whether there was one.</returns>
+    public bool RemoveDisk(int address)
+    {
+        if (_disks.FirstOrDefault(unit => unit.Address == address) is not { } unit)
+        {
+            return false;
+        }
+
+        Bus.Serial.Detach(unit.Port);
+        _disks = [.. _disks.Where(other => other != unit)];
+
+        // With no drive left the 128 runs alone, and reads the bus as it is.
+        if (_disks.Length == 0)
+        {
+            Bus.Serial.ReadTime = long.MaxValue;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -101,7 +174,8 @@ internal sealed class C128Machine
     public ulong Cycles { get; private set; }
 
     /// <summary>
-    ///  Resets the machine, as the reset button does: both processors, the MMU and the port. The Z80 has the bus.
+    ///  Resets the machine, as the reset button does: both processors, the MMU, the port and the drives on the serial
+    ///  bus. The Z80 has the bus.
     /// </summary>
     public void Reset()
     {
@@ -109,6 +183,12 @@ internal sealed class C128Machine
         Processor.Reset();
         Z80.Reset();
         ProcessorStarted = false;
+
+        // The reset line is on the serial bus too, and resets the drives.
+        foreach (Cbm1541 unit in _disks)
+        {
+            unit.Reset();
+        }
 
         // The lines as the devices now drive them, so a reset makes no edge on a line still held.
         _irqBefore = Bus.InterruptRequested;
@@ -161,6 +241,14 @@ internal sealed class C128Machine
             _stall = stall;
         }
 
+        // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At
+        // 2 MHz the 8502 reaches the slow serial lines through CIA 2, a 1 MHz chip, whose access lands at the cycle's
+        // end either way (stretched in the first half, or in the second), which is the time StepDisks gives the bus.
+        if (_disks.Length != 0)
+        {
+            StepDisks();
+        }
+
         if (Mmu.Z80Enabled)
         {
             // The Z80 stops in the cycle BA falls (inferred: a Z80 takes a bus request at the end of its machine
@@ -191,6 +279,37 @@ internal sealed class C128Machine
 
         Bus.Tick();
         Cycles++;
+    }
+
+    // Runs the drives' cycles due by this one of the 128's, telling the bus when each drive's access lands and when its
+    // port samples the lines, then sets the bus to the 128's own cycle, as C64Machine does.
+    private void StepDisks()
+    {
+        SerialBus serial = Bus.Serial;
+        if (_time > 1L << 60)
+        {
+            serial.Rebase(_time);
+            _time = 0;
+        }
+
+        _time += _driveStep;
+        _driveTime += _driveStep;
+        while (_driveTime >= _cpuStep)
+        {
+            _driveTime -= _cpuStep;
+
+            // This drive cycle's access lands at its end, and its port samples the bus half a cycle before.
+            long access = _time - _driveTime;
+            serial.Time = access;
+            serial.ReadTime = access - (_cpuStep / 2);
+            foreach (Cbm1541 unit in _disks)
+            {
+                unit.StepCycle();
+            }
+        }
+
+        serial.Time = _time;
+        serial.ReadTime = _time - (_driveStep / 2);
     }
 
     /// <summary>

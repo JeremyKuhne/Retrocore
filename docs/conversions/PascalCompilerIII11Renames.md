@@ -41,7 +41,7 @@ source's.
 | `OPTENDCH`, `OSTART` | `EndCharacter`, `NameStart` | `EndOptions`'s parameter; `ScanOptionName`'s local |
 | `PUTNUM`, `PNUM`, `PNCOL`, `PNSTARTED`, `PNDIGIT`, `PNPOWER` | `PutNumber`, `Shown`, `Column`, `Started`, `DigitCharacter`, `Power` | `WriteListingLine`'s: a number into the listing's line |
 | `LINDENT` | `Indent` | `WriteListingLine`'s local: the line's indent |
-| `STRLVP`, `STRBUF` | `UnusedConstant`, `ScannedChars` | `ScanString`'s parameter, and its buffer (1.3's `Characters`, which is `Character`'s first 8 letters here) |
+| `STRLVP`, `STRBUF` | `UnusedConstant`, `ScannedChars` | `ScanString`'s parameter, and its buffer (1.3's `Characters`, whose first 8 letters are `Character`'s here) |
 | `STDPARM2`, `SP2NEXTP` | `SecondFormal`, `NoThirdFormal` | STRTONUM's second parameter, and its `Next` |
 | `NSPARM2` to `NSPARM5`, `NSPARM2P` to `NSPARM5P`, `NS5NEXTP` | `SecondNumFormal` to `FifthNumFormal`, `ToSecondNumFormal` to `ToFifthNumFormal`, `NoSixthNumFormal` | NUMTOSTR's second to fifth parameters, their pointers, and the fifth's `Next` |
 | `SP2HEAD` ... `NS5PAD` | `Head`, `DataType`, `Next`, `Class`, `Padding` | those parameters' fields, as `FormalEntry`'s |

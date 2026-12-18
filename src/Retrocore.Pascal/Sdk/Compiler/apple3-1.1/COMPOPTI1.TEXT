@@ -140,8 +140,8 @@
     END;
 
     (** Sets compile-time variable NewName to NewValue, entering it in
-        CondTree if new: a new one only in the outermost declarations (Level
-        1, or 0 with $U-), else error 260 if ReportError. *)
+        CondTree if new: a new one only at Level 0, or at 1 unless $U-, else
+        error 260 if ReportError. *)
     PROCEDURE SetVariable(NewName: Spelling; NewValue: INTEGER; ReportError:
         BOOLEAN);
       VAR

@@ -46,6 +46,7 @@ internal sealed partial class AssemblyPreprocessor
 
         MerlinFrontend.Split(text.Span, out string label, out string rawOperation, out string operand);
         string operation = rawOperation.ToUpperInvariant();
+        bool w65C816 = string.Equals(_cpu ?? _options.Cpu, "W65C816", StringComparison.OrdinalIgnoreCase);
         bool active = _conditions.Count == 0 || _conditions[^1].Active;
         if (!active && operation is not ("DO" or "IF" or "ELSE" or "FIN")) { return ""; }
         if (label.Length == 0 && operation.Length == 0) { return ""; }
@@ -114,7 +115,7 @@ internal sealed partial class AssemblyPreprocessor
                 if (operation == "DO") { return $".if {Expression(operand)}"; }
                 if (operand.StartsWith("MX", StringComparison.OrdinalIgnoreCase))
                 {
-                    return state.CpuLevel != 2
+                    return !w65C816
                         ? throw new AssemblyError(0, "65816 IF MX requires two XC selections.")
                         : $".if {Expression($"{state.Mx}{operand.AsSpan(2)}")}";
                 }
@@ -178,7 +179,7 @@ internal sealed partial class AssemblyPreprocessor
 
         if (operation == "MX")
         {
-            if (state.CpuLevel != 2) { throw new AssemblyError(0, "65816 MX requires two XC selections."); }
+            if (!w65C816) { throw new AssemblyError(0, "65816 MX requires two XC selections."); }
             if (!Constant(Expression(operand), line.Location, out long mx, "MX")) { return ""; }
             if (mx is < 0 or > 3) { throw new AssemblyError(0, "MX must be in the range 0 through 3."); }
             EmitLabel();
@@ -280,7 +281,7 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         operand = MerlinHexEquate(operand);
-        if (operation == "BRK" && (operand.Length != 0 || state.CpuLevel == 2))
+        if (operation == "BRK" && (operand.Length != 0 || w65C816))
         {
             // BRK may carry a signature byte, written with or without #.
             return operand.Length == 0 ? $"{prefix}.byte 0" : $"{prefix}.byte 0, {MerlinByte(operand.TrimStart('#'), frame)}";
@@ -292,12 +293,12 @@ internal sealed partial class AssemblyPreprocessor
         {
             if (operation[3] == 'L')
             {
-                if (state.CpuLevel != 2)
+                if (!w65C816)
                 {
                     throw new AssemblyError(0, "65816 long addressing requires two XC selections.");
                 }
 
-                operation = operation[..3];
+                operation = operation == "JMPL" ? "JML" : operation[..3];
                 widthPrefix = "l:";
             }
             else
@@ -327,10 +328,10 @@ internal sealed partial class AssemblyPreprocessor
                 '<' => $"<({expression})",
                 '>' => $">({expression})",
                 '/' or '^' => $".bankbyte({expression})",
-                _ => state.CpuLevel == 2 ? expression : $"<({expression})"
+                _ => w65C816 ? expression : $"<({expression})"
             };
 
-            if (state.CpuLevel == 2 && operation is "REP" or "SEP")
+            if (w65C816 && operation is "REP" or "SEP")
             {
                 if (!Constant(immediate, line.Location, out long mask, operation)) { return ""; }
                 if (mask is < 0 or > byte.MaxValue)

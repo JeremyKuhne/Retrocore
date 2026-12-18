@@ -35,6 +35,7 @@ public partial class MerlinFrontendTests
                 LDY #$ABCD
                 LDA #$78
                 JSL $123456
+                JMPL $123456
         """)]
     [DataRow("""
         Entry   NOP
@@ -332,6 +333,43 @@ public partial class MerlinFrontendTests
         result.Success.Should().BeFalse();
         result.Files.Should().BeEmpty();
         result.Diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///  Merlin32 rejects an out-of-range REP mask rather than applying the load-immediate truncation rule.
+    /// </summary>
+    [TestMethod]
+    public void Merlin32RejectsAnOversizedStatusMask()
+    {
+        Action assemble = () => MerlinToolchain.Assemble("Entry   NOP\n        XC XC\n        REP #$120\n");
+        assemble.Should().Throw<InvalidOperationException>().WithMessage("*Bad value*");
+    }
+
+    /// <summary>
+    ///  A CPU selection in a native include takes effect for later Merlin instructions.
+    /// </summary>
+    [TestMethod]
+    public void MerlinLowersOperandsForTheCpuAnIncludeSelected()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-cpu-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "flat.s"), "; retrocore: dialect=native\n.cpu Mos6502\n");
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource("        XC XC\n        PUT flat.s\n        LDA #$1234\n", Path.Join(directory, "main.s")),
+                new(ProcessorVariant.Mos6502, 0x1000, 0x1000)
+                {
+                    Dialect = AssemblyDialect.Merlin,
+                    SourceResolver = new FileAssemblySourceResolver()
+                });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>

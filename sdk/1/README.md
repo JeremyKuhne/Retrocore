@@ -235,7 +235,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `bare` | the binary | none | loads the binary into RAM and starts at its entry |
 | `wozmon` | `<name>.hex`, the Woz Monitor's hex: lines that store the bytes from `load`, then `<entry>R` | `<name>.wav`, an ACI tape of the bytes, which `C100R` and then `start.endR` read | loads the binary as if its hex had been typed, and starts at its entry as `R` would |
 | `dos33` | the binary, as the B file it is on the disk | `<name>.dsk`, a DOS 3.3 disk (DOS order) with DOS, `HELLO`, the program as a B file named for the project in capitals, and the target's `files` | boots the disk from slot 6, and `HELLO` starts the program: `BRUN` when its entry is its first byte, else `BLOAD` and `CALL` |
-| `basic` | `<name>.prg`, loading at `$0401`: the line `10 SYS<entry>`, zeros to `$0410`, then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, which needs the 4040's ROMs (below) |
+| `basic` | `<name>.prg`, loading at `$0401`: the line `10 SYS<entry>`, zeros to `$0410`, then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, on the 4040's ROMs (below) |
 | `sos` | `<name>.interp`, the program as SOS.INTERP, placed at the top of its bank, ending at or below `$9FFF`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
 | `prodos` | the binary, as the system file `<NAME>.SYSTEM` it is on the disk (the project's name in capitals, its letters, digits and periods, cut to 8) | `<name>.po`, a ProDOS disk (ProDOS order) named for the project, with ProDOS 2.4.3's boot blocks and `PRODOS`, from its disk found by hash (below), then the program as a SYS file at `$2000`, and the target's `files` as BIN files whose aux type is their `address`; without ProDOS 2.4.3 the build fails saying what it needs, or with `--allow-missing-media` writes the binary alone | boots the disk from slot 6; ProDOS runs the volume's first system file whose name ends `.SYSTEM`, the program, at its first byte, which is its entry or a `JMP` on to it, with the boot volume as its prefix |
 | `level2` | the binary | `<name>.cas`, a 500 baud SYSTEM tape (CAS) of the bytes from `load`, in blocks of 256, under the project's name in capitals, its letters and digits from a letter, cut to 6, and the entry address | puts the tape in the cassette recorder and boots with no disk, answering the Model III's `Cass?` with `L` and `MEMORY SIZE?` with Return, then types `SYSTEM`, the tape's name at the `*?` prompt, and `/` once the program has loaded, which starts it at its entry |
@@ -294,18 +294,20 @@ A target's fields for its media, which an environment that has no use for one re
 - **`image.boot`**: which image a launch boots, where an environment builds more than one: `basic`'s `tape` (the
   default) or `disk`.
 - **`bootImage`**: the folder of boot media or device dumps that are not SDK sources, for an environment that needs
-  some: a `basic` target's 4040 ROMs, a `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system disk, and a `trsdos` target's DOS disk.
+  some: a `basic` target's 4040 ROMs (optional when it names no `bootImage`: its disk then boots on the SDK's), a
+  `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system disk, and a `trsdos` target's DOS disk.
 
 **Boot media.** [`boot-media.json`](boot-media.json) lists the dumps and disks the SDK cannot build, each file with
 its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are eleven sets.
 
-The 4040's ROMs, MAME's `c4040` set (DOS 2.0 revision 2, the controller's 901466-04 and the GCR PROM 901467), are what
-only booting a `basic` target's disk needs; its tape plays from the SDK's sources alone. A `basic` launch finds them by
+The 4040's ROMs, MAME's `c4040` set (DOS 2.0 revision 2, the controller's 901466-04 and the GCR PROM 901467), are
+used, where found, only by booting a `basic` target's disk; without them the drive runs the SDK's build of its ROMs,
+and the tape plays from the SDK's sources either way. A `basic` launch finds them by
 size and hash, whatever their names, in the target's `bootImage`, the launch's `romDirectory` and the `c4040` folder
 beside it, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), each with its subfolders,
-and copies them under their usual names to `obj/<target>/media/c4040/` for the machine to load. When one is missing,
-the launch fails naming each file, its hash, where it looked and where to put them. There is no download for them:
-they are the user's own dumps.
+and copies them under their usual names to `obj/<target>/media/c4040/` for the machine to load. When they are not
+found, the drive runs the SDK's build, unless the target names a `bootImage`: then the launch fails naming each file,
+its hash, where it looked and where to put them. There is no download for them: they are the user's own dumps.
 
 ProDOS 2.4.3's disk is `ProDOS_2_4_3.po`, the release that `tools/Fetch-M1Dependencies.ps1` fetches from prodos8.com
 and checks by the SHA-256 it pins; the catalog's SHA-1 is that same file's. A `prodos` target's build looks for it by

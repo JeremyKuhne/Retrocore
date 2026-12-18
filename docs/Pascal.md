@@ -505,7 +505,11 @@ folder's README has the commands, and [PascalCompiler13.md](conversions/PascalCo
 Compiler is beside it, in [`Sdk/Compiler/apple2-1.2`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.2) and
 [`Sdk/System/apple2-1.2`](../src/Retrocore.Pascal/Sdk/System/apple2-1.2): 1.3's without what 1.3 added, with 1.3's
 names but for two of its own. It compiles with 1.2's Compiler to Apple's p-code, and to its bytes but for one jump table entry
-([PascalCompiler12.md](conversions/PascalCompiler12.md)).
+([PascalCompiler12.md](conversions/PascalCompiler12.md)). 1.1's is in
+[`Sdk/Compiler/apple2-1.1`](../src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1) and
+[`Sdk/System/apple2-1.1`](../src/Retrocore.Pascal/Sdk/System/apple2-1.1): 1.2's but for what 1.2 changed, with 1.2's
+names for what both have. Its Compiler, marked as 1.2's, compiles it on 1.2's 128K system to the same segments
+([PascalCompiler11.md](conversions/PascalCompiler11.md)).
 
 ## Testing
 

@@ -194,13 +194,13 @@ internal sealed partial class AltairDebugTarget
     /// </summary>
     internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => AltairMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Altair";
 
     /// <inheritdoc/>
@@ -267,7 +267,7 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
@@ -289,7 +289,7 @@ internal sealed partial class AltairDebugTarget
     /// </summary>
     internal bool SdkProms { get; init; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  DBL's loader runs in RAM at $2C00 once it has copied itself there, which has no source map; the PROM's copy
     ///  loop and all of MBL map to their sources. A PROM maps to its source only when the source assembles to its

@@ -96,13 +96,13 @@ internal sealed partial class KayproDebugTarget
     /// </summary>
     internal bool FastDisk { get; set; } = true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => KayproMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Kaypro2";
 
     /// <inheritdoc/>
@@ -145,10 +145,10 @@ internal sealed partial class KayproDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   A program loads into RAM whether or not the ROM is banked over it, as a CP/M program loads at <c>$0100</c>.
@@ -171,7 +171,7 @@ internal sealed partial class KayproDebugTarget
         if (bytes.Length > 0 && address < KayproBus.BankEnd) { _machine.Bus.BankRomOut(); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sources = KayproSdkModules.SourceDirectory(directory);

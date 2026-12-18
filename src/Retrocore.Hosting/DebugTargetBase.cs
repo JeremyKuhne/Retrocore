@@ -74,6 +74,17 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
 
     private TargetDevices? _devices;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Forwards to this class's program members (<see cref="Load"/>, <see cref="AddSdkModules"/> and the rest),
+    ///   which targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IProgramService Program => _program ??= new TargetProgram(this);
+
+    private TargetProgram? _program;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -193,13 +204,13 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public abstract IDebugCallStack CallStack { get; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public abstract int DefaultLoadAddress { get; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public abstract Enum ProgramArea { get; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public abstract string ContractModel { get; }
 
     /// <inheritdoc/>
@@ -374,7 +385,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public abstract bool CanPoke(uint address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public virtual ICharacterSet? CharacterSet => null;
 
     /// <summary>
@@ -394,16 +405,16 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <param name="value">The value.</param>
     public virtual void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public abstract void Load(int address, ReadOnlySpan<byte> bytes);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public abstract void AddSdkModules(DebugInfo debug, string? directory);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     public virtual bool AddLoadedModules(DebugInfo debug) => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CollapsesMacros"/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

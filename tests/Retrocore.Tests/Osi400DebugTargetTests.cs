@@ -49,7 +49,7 @@ public sealed class Osi400DebugTargetTests
         target.TakeResetStop().Should().BeFalse("the launch is not a reset");
 
         DebugInfo debug = new();
-        target.AddSdkModules(debug, s_sources);
+        target.Program.AddSdkModules(debug, s_sources);
         debug.Modules.Should().HaveCount(modules);
         (debug.Position(target, (ushort)entry)?.Chain[0].Path).Should().EndWith(source);
     }
@@ -303,18 +303,18 @@ public sealed class Osi400DebugTargetTests
     public void ProgramsLoadOnlyWithinTheOneKilobyteOfRam()
     {
         IDebugTarget target = Launch(new() { ["model"] = "6502" });
-        target.DefaultLoadAddress.Should().Be(0x0200);
-        target.Load(0x0200, [0xA9, 0x5A]);
+        target.Program.DefaultLoadAddress.Should().Be(0x0200);
+        target.Program.Load(0x0200, [0xA9, 0x5A]);
         target.Peek(0x0201).Should().Be(0x5A);
         target.Peek(0x0600).Should().Be(0xA9, "the RAM answers every 1 KB");
-        target.Load(0x0601, [0x3C]);
+        target.Program.Load(0x0601, [0x3C]);
         target.Peek(0x0201).Should().Be(0x3C, "a load through a mirror writes the RAM");
-        target.Load(0x03FF, [0x77]);
+        target.Program.Load(0x03FF, [0x77]);
         target.Peek(0x03FF).Should().Be(0x77, "a program may end at the last byte");
 
-        Action past = () => target.Load(0xF000, [0xEA]);
+        Action past = () => target.Program.Load(0xF000, [0xEA]);
         past.Should().Throw<ArgumentException>().WithMessage("*$F000 is not RAM*");
-        Action wraps = () => target.Load(0x0200, new byte[0x201]);
+        Action wraps = () => target.Program.Load(0x0200, new byte[0x201]);
         wraps.Should().Throw<ArgumentException>().WithMessage("*$0000-$03FF*");
     }
 
@@ -325,7 +325,7 @@ public sealed class Osi400DebugTargetTests
     public void BreakInstructionsAreEachCpusOwn()
     {
         IDebugTarget m6502 = Launch(new() { ["model"] = "6502" });
-        m6502.Load(0x0200, [0x00]);
+        m6502.Program.Load(0x0200, [0x00]);
         m6502.Trap(0x0200).Should().Be("BRK at $0200.");
 
         Osi400M6800DebugTarget m6800 = Launch6800();

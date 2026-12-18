@@ -475,7 +475,7 @@ internal sealed partial class DebugSession
     /// </remarks>
     private JsonObject MemoryCharacters()
     {
-        if (Target.CharacterSet is not { } characters) { return []; }
+        if (Target.Program.CharacterSet is not { } characters) { return []; }
         int width = Math.Min(characters.CharacterWidth, 8);
         int height = characters.CharacterHeight;
         byte[] glyphs = new byte[256 * height];

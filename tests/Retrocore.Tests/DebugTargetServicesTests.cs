@@ -9,8 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  A machine's services read what its target says: <see cref="IDebugTarget.Input"/> types through the target's
-///  keyboard, <see cref="IDebugTarget.Devices"/> lists its devices and hardware, and the SoftCard's Z80 view shares
-///  its machine's.
+///  keyboard, <see cref="IDebugTarget.Devices"/> lists its devices and hardware, <see cref="IDebugTarget.Program"/> loads
+///  into its memory, and the SoftCard's Z80 view shares its machine's input and devices but loads into its own.
 /// </summary>
 [TestClass]
 public sealed class DebugTargetServicesTests
@@ -80,6 +80,43 @@ public sealed class DebugTargetServicesTests
         ((IDebugTarget)softCard).Devices.Should().BeSameAs(((IDebugTarget)target).Devices);
         softCard.InstalledDevices.Should().BeSameAs(target.InstalledDevices);
         softCard.Hardware().Select(row => row.Id).Should().Equal(target.Hardware().Select(row => row.Id));
+    }
+
+    /// <summary>
+    ///  The Apple IIe's program service loads into main RAM and reports what the target reports.
+    /// </summary>
+    [TestMethod]
+    public void ProgramLoadsThroughTheTarget()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        IProgramService program = ((IDebugTarget)target).Program;
+        program.Should().BeSameAs(((IDebugTarget)target).Program, "the service is made once");
+        program.DefaultLoadAddress.Should().Be(0x6000);
+        program.ProgramArea.Should().Be(Apple2MemoryArea.MainRam);
+        program.ContractModel.Should().Be(target.ContractModel);
+        program.CharacterSet.Should().BeSameAs(target.CharacterSet);
+
+        program.Load(0x6000, [0xA9, 0x5A]);
+        machine.Bus.Peek(0x6000).Should().Be(0xA9);
+        machine.Bus.Peek(0x6001).Should().Be(0x5A);
+    }
+
+    /// <summary>
+    ///  The SoftCard's Z80 view has its own program service: a program loads by default at the Z80's 0100h.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardHasItsOwnProgram()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        IProgramService program = ((IDebugTarget)softCard).Program;
+        program.Should().NotBeSameAs(((IDebugTarget)target).Program);
+        program.DefaultLoadAddress.Should().Be(0x0100);
+        program.ContractModel.Should().Be("SoftCard");
+        program.CharacterSet.Should().BeSameAs(target.CharacterSet, "the Z80 shows the Apple's characters");
     }
 
     // An Apple IIe with blank ROMs.

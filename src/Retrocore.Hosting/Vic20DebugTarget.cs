@@ -94,7 +94,7 @@ internal sealed partial class Vic20DebugTarget
     /// <inheritdoc/>
     public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override ICharacterSet? CharacterSet => _characters;
 
     /// <inheritdoc/>
@@ -140,7 +140,7 @@ internal sealed partial class Vic20DebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$1400</c> is the built-in RAM on every VIC-20, above where a small BASIC program ends and below the
@@ -150,7 +150,7 @@ internal sealed partial class Vic20DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x1400;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     /// <remarks>
     ///  <para>
     ///   All RAM, the built-in 5K and the expansion's, as <see cref="ReadArea"/> reports it.
@@ -158,7 +158,7 @@ internal sealed partial class Vic20DebugTarget
     /// </remarks>
     public override Enum ProgramArea => Vic20MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Vic20";
 
     /// <inheritdoc/>
@@ -220,7 +220,7 @@ internal sealed partial class Vic20DebugTarget
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget((ushort)address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
@@ -231,7 +231,7 @@ internal sealed partial class Vic20DebugTarget
         _machine.Bus.Load((ushort)address, bytes);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   BASIC and the kernal debug against <c>Vic20/Basic.asm</c> and <c>Vic20/Kernal.asm</c> when the machine's ROMs

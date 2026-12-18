@@ -176,7 +176,7 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Cassette.Motor;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$2000</c>: above DOS 2.0S's memory and BASIC's tables for a small program, and below every graphics mode's
@@ -185,10 +185,10 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => AtariMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Atari";
 
     /// <inheritdoc/>
@@ -272,7 +272,7 @@ internal sealed partial class AtariDebugTarget
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > 0x10000)
@@ -288,7 +288,7 @@ internal sealed partial class AtariDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The OS debugs against <c>Os.asm</c> and the floating point package against <c>FloatingPoint.asm</c>, each when

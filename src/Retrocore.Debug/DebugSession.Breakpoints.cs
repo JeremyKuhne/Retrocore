@@ -266,7 +266,7 @@ internal sealed partial class DebugSession
     {
         if (_target is null) { return; }
         ScanPascal();
-        if (!Target.AddLoadedModules(_debug)) { return; }
+        if (!Target.Program.AddLoadedModules(_debug)) { return; }
         foreach (JsonObject request in _requested.Values.ToArray())
         {
             JsonObject response = Breakpoints(request);

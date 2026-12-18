@@ -149,7 +149,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Video;
 
     /// <inheritdoc/>
@@ -261,13 +261,13 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Apple3MemoryArea.Bank0;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Apple3";
 
     /// <inheritdoc/>
@@ -501,7 +501,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0x0200 || address + bytes.Length > 0xC000)
@@ -512,7 +512,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         for (int i = 0; i < bytes.Length; i++) { Poke((ushort)(address + i), bytes[i]); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS 1.3's kernel,
@@ -560,7 +560,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
     ///   SOS's drivers map to the SDK's sources as SOS loads them.

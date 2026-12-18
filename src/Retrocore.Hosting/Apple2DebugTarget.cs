@@ -788,13 +788,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x6000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Apple2MemoryArea.MainRam;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => _model.DocumentationName();
 
     /// <inheritdoc/>
@@ -1003,7 +1003,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
     /// <inheritdoc/>
@@ -1168,7 +1168,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _ => $"slot {area - Apple2MemoryArea.Slot1Rom + 1}'s ROM"
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address >= 0xC000 || bytes.Length > 0xC000 - address)
@@ -1182,7 +1182,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }

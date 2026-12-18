@@ -109,7 +109,7 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   A program is the cartridge, and the session starts it at its entry, <c>$8000</c> unless the launch says
@@ -118,10 +118,10 @@ internal sealed partial class ColecoDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => CartridgeStart;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => ColecoMemoryArea.Cartridge;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "ColecoVision";
 
     /// <inheritdoc/>
@@ -160,7 +160,7 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   Bytes from <c>$8000</c> become the cartridge, over what it held (refused over one that switches banks), and
@@ -196,7 +196,7 @@ internal sealed partial class ColecoDebugTarget
     /// </summary>
     internal bool SdkRoms { get; init; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, ColecoMemoryArea.Rom);

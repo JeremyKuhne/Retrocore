@@ -313,7 +313,7 @@ public sealed class ColecoRomSourceTests
         static int Modules(IDebugTarget target)
         {
             DebugInfo debug = new();
-            target.AddSdkModules(debug, Inputs);
+            target.Program.AddSdkModules(debug, Inputs);
             return debug.Modules.Count;
         }
     }

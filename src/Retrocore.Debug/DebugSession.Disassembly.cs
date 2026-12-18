@@ -29,26 +29,22 @@ internal sealed partial class DebugSession
     {
         string reference = Required(args, "memoryReference");
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Int("offset") ?? 0);
-        RequireLinearDebugSpace(bank);
-
-        // A bank disassembles as if it were mapped, with the lines and labels of the modules whose code is there.
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
-
-        // A coprocessor's addresses keep its bank's name, such as z80:0x0100, so an instruction breakpoint set from one
-        // is its CPU's; the machine CPU's banks are views of its own addresses, so theirs stay plain.
-        string prefix = SpaceOf(bank);
-
+        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        bool bankedProgram = bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
+        if (!bankedProgram) { RequireLinearDebugSpace(bank); }
         int skip = args.Int("instructionOffset") ?? 0;
-        int count = (args.Int("instructionCount") ?? 0);
+        int count = args.Int("instructionCount") ?? 0;
         bool symbols = args.Bool("resolveSymbols") ?? true;
-        // A start past the top of the CPU's addresses, or a bank's 64K, is refused, and instructions the listing runs
-        // into past it are shown as invalid rather than wrapped.
         long end = (long)AddressMask(bank) + 1;
         if (count is < 0 or > 0x10000 || start < 0 || start >= end)
         {
             throw new ArgumentOutOfRangeException(nameof(args));
         }
 
+        if (bankedProgram) { return DisassembleBankedProgram(set, (uint)start, skip, count, symbols); }
+
+        // A bank disassembles as if it were mapped, with the lines and labels of the modules whose code is there.
+        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
         List<JsonNode?> instructions = [];
         long address = start;
         if (skip < 0)
@@ -56,12 +52,7 @@ internal sealed partial class DebugSession
             address = Before(memory, address, end, -skip, out int missing);
             for (int index = 0; index < missing && instructions.Count < count; index++)
             {
-                instructions.Add(new JsonObject
-                {
-                    ["address"] = "0x0",
-                    ["instruction"] = "",
-                    ["presentationHint"] = "invalid"
-                });
+                instructions.Add(UnavailableInstruction());
             }
         }
         else
@@ -76,12 +67,7 @@ internal sealed partial class DebugSession
         {
             if (address >= end)
             {
-                instructions.Add(new JsonObject
-                {
-                    ["address"] = $"0x{address:X}",
-                    ["instruction"] = "",
-                    ["presentationHint"] = "invalid"
-                });
+                instructions.Add(UnavailableInstruction($"0x{address:X}"));
 
                 address++;
                 continue;
@@ -90,25 +76,115 @@ internal sealed partial class DebugSession
             (int size, string text) = Decode(memory, address, end);
             uint at = (uint)address;
             string bytes = string.Join(" ", Enumerable.Range(0, size).Select(index => $"{memory.Peek(at + (uint)index):X2}"));
-            SourceLine? line = _debug.Position(memory, at)?.Chain[^1];
-            instructions.Add(new JsonObject
-            {
-                ["address"] = $"{prefix}0x{HexIn(bank, at)}",
-                ["instructionBytes"] = bytes,
-                ["instruction"] = text,
-                ["symbol"] = symbols ? Symbol(memory, at) : null,
-                ["location"] = line is { } source ? new JsonObject
-                {
-                    ["name"] = Path.GetFileName(source.Path),
-                    ["path"] = source.Path
-                } : null,
-                ["line"] = line?.Line
-            });
-
+            instructions.Add(DisassemblyRow(memory, bank, at, text, bytes, symbols));
             address += size;
         }
 
         return new JsonObject { ["instructions"] = instructions.ToJsonArray() };
+    }
+
+    private JsonObject DisassembleBankedProgram(InstructionSet set, uint start, int skip, int count, bool symbols)
+    {
+        IDebugProcessor cpu = Target;
+        uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
+        uint end = (start | pcMask) + 1;
+        uint? stoppedPc = !IsRunning && cpu.IsInstructionBoundary ? cpu.ProgramCounter : null;
+        List<JsonNode?> instructions = [];
+
+        // Without mode and known instruction starts there is no reliable way to walk backward from this address.
+        for (long missing = -(long)skip; missing > 0 && instructions.Count < count; missing--)
+        {
+            instructions.Add(UnavailableInstruction());
+        }
+
+        for (uint at = start; at < end && instructions.Count < count;)
+        {
+            IsaDecodeState state = at == stoppedPc ? ReadDecodeState(cpu) : default;
+            if (!TryDecodeBanked(cpu, set, at, pcMask, state, out DisassembledInstruction instruction))
+            {
+                if (skip <= 0)
+                {
+                    instructions.Add(UnavailableInstruction($"0x{Hex(at)}", "Unknown instruction width."));
+                }
+
+                break;
+            }
+
+            if (skip > 0)
+            {
+                skip--;
+            }
+            else
+            {
+                string bytes = string.Join(" ", Enumerable.Range(0, instruction.Size).Select(i => $"{instruction.GetByte(i):X2}"));
+                instructions.Add(DisassemblyRow(cpu, bank: null, at, instruction.ToString(), bytes, symbols));
+            }
+
+            // Operand fetch can wrap, but the ordered listing of instruction starts ends at the bank seam.
+            at += (uint)instruction.Size;
+        }
+
+        while (instructions.Count < count) { instructions.Add(UnavailableInstruction()); }
+        return new JsonObject { ["instructions"] = instructions.ToJsonArray() };
+    }
+
+    private static IsaDecodeState ReadDecodeState(IDebugProcessor cpu)
+    {
+        DebugFrame frame = cpu.Frame;
+        DebugRegisters registers = cpu.Registers;
+        return new(
+            Bit(registers.Value(frame, "E")),
+            Bit(registers.Kept(frame, "accumulator-width")),
+            Bit(registers.Kept(frame, "index-width")));
+
+        static bool? Bit(long? value) => value is long bit ? bit != 0 : null;
+    }
+
+    private static bool TryDecodeBanked(
+        IDebugMemory memory,
+        InstructionSet set,
+        uint address,
+        uint pcMask,
+        IsaDecodeState state,
+        out DisassembledInstruction instruction)
+    {
+        Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
+        bytes[0] = memory.Peek(address);
+        if (!set.TryDecode(bytes[..1], state, out _, out int size))
+        {
+            instruction = default;
+            return false;
+        }
+
+        uint bank = address & ~pcMask;
+        for (int i = 1; i < size; i++) { bytes[i] = memory.Peek(bank | ((address + (uint)i) & pcMask)); }
+        return Disassembler.TryDecode(bytes[..size], address, set, state, out instruction);
+    }
+
+    private static JsonObject UnavailableInstruction(string address = "0x0", string text = "") => new()
+    {
+        ["address"] = address,
+        ["instruction"] = text,
+        ["presentationHint"] = "invalid"
+    };
+
+    private JsonObject DisassemblyRow(
+        IDebugMemory memory, DebugMemoryBank? bank, uint address, string text, string bytes, bool symbols)
+    {
+        SourceLine? line = _debug.Position(memory, address)?.Chain[^1];
+        return new JsonObject
+        {
+            ["address"] = $"{SpaceOf(bank)}0x{HexIn(bank, address)}",
+            ["instructionBytes"] = bytes,
+            ["instruction"] = text,
+            ["symbol"] = symbols ? Symbol(memory, address) : null,
+            ["location"] = line is { } source ? new JsonObject
+            {
+                ["name"] = Path.GetFileName(source.Path),
+                ["path"] = source.Path
+            } : null,
+            ["line"] = line?.Line
+        };
     }
 
     /// <summary>

@@ -1,0 +1,169 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The DAP disassembly of mapped W65C816 program memory before a machine target is available.
+/// </summary>
+[TestClass]
+public sealed partial class W65C816DisassemblyTests
+{
+    /// <summary>
+    ///  The instruction at PC uses the stopped width and wraps operand reads within PBR, not the listing.
+    /// </summary>
+    /// <param name="pc">The program address at a bank seam.</param>
+    /// <param name="emulation">Whether E overrides the widths.</param>
+    /// <param name="status">The value of P.</param>
+    /// <param name="opcode">Which width the immediate needs.</param>
+    /// <param name="text">The decoded instruction.</param>
+    /// <param name="bytes">The encoded bytes shown in the listing.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF, false, 0x04, 0xA9, "LDA #$1234", "A9 34 12")]
+    [DataRow(0xFFFFFF, false, 0x24, 0xA9, "LDA #$34", "A9 34")]
+    [DataRow(0x12FFFF, false, 0x04, 0xA2, "LDX #$1234", "A2 34 12")]
+    [DataRow(0x12FFFF, false, 0x14, 0xA2, "LDX #$34", "A2 34")]
+    [DataRow(0x12FFFF, true, 0x04, 0xA9, "LDA #$34", "A9 34")]
+    public void StoppedInstructionFetchWrapsWithinTheProgramBank(
+        int pc, bool emulation, int status, int opcode, string text, string bytes)
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, (uint)pc, (byte)status, emulation);
+        uint bank = (uint)pc & 0xFF0000;
+        target.Bytes[(uint)pc] = (byte)opcode;
+        target.Bytes[bank] = 0x34;
+        bool wide = bytes.Length > 5;
+        if (wide) { target.Bytes[bank + 1] = 0x12; }
+
+        JsonObject[] list = Disassemble(client, (uint)pc - 1, count: 2, offset: 1);
+        list.Should().HaveCount(2);
+        JsonObject instruction = list[0];
+        instruction.String("address").Should().Be($"0x{pc:X6}");
+        instruction.String("instruction").Should().Be(text);
+        instruction.String("instructionBytes").Should().Be(bytes);
+        list[1].String("presentationHint").Should().Be("invalid");
+        uint[] expected = wide ? [(uint)pc, bank, bank + 1] : [(uint)pc, bank];
+        target.Reads.Should().Equal(expected);
+    }
+
+    /// <summary>
+    ///  Live mode is not used in another bank, mid-instruction, or during a run.
+    /// </summary>
+    /// <param name="atBoundary">Whether the CPU is between instructions.</param>
+    /// <param name="running">Whether the session has an active run.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void UnknownWidthDoesNotInventInstructionStarts(bool atBoundary, bool running)
+    {
+        using CancellationTokenSource run = new();
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x128000, status: 0x04, emulation: false);
+        target.AtBoundary = atBoundary;
+        if (running) { SessionField("_run").SetValue(client.Session, run); }
+        uint start = atBoundary && !running ? 0x138000u : 0x128000u;
+        target.Bytes[start] = 0xA9;
+
+        client.Fails("retro/memory/inspect", new JsonObject { ["memoryReference"] = $"0x{start:X6}" })
+            .Should().Contain("banked W65C816");
+
+        JsonObject[] list = Disassemble(client, start, count: 3);
+        list.Should().HaveCount(3);
+        list[0].String("address").Should().Be($"0x{start:X6}");
+        list.Should().OnlyContain(row => row.String("presentationHint") == "invalid");
+        target.Reads.Should().Equal(start);
+    }
+
+    /// <summary>
+    ///  A byte offset can select the next program bank. Earlier unproven starts are unavailable, not wrapped.
+    /// </summary>
+    [TestMethod]
+    public void ByteOffsetSelectsTheBankBeforeInstructionOffsetsAreApplied()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x12FFFF, status: 0x04, emulation: false);
+        target.Bytes[0x130000] = 0xEA;
+        target.Bytes[0x130001] = 0xEA;
+
+        JsonObject[] list = Disassemble(client, 0x12FFFF, count: 2, offset: 1, instructionOffset: -1);
+        list.Should().HaveCount(2);
+        list[0].String("presentationHint").Should().Be("invalid");
+        list[1].String("address").Should().Be("0x130000");
+        list[1].String("instruction").Should().Be("NOP");
+        target.Reads.Should().Equal(0x130000u);
+
+        target.Reads.Clear();
+        list = Disassemble(client, 0x12FFFF, count: 1, offset: 1, instructionOffset: 1);
+        list.Should().HaveCount(1);
+        list[0].String("address").Should().Be("0x130001");
+        target.Reads.Should().Equal(0x130000u, 0x130001u);
+
+        target.Reads.Clear();
+        list = Disassemble(client, 0x130000, count: 2, instructionOffset: int.MinValue);
+        list.Should().HaveCount(2);
+        list.Should().OnlyContain(row => row.String("presentationHint") == "invalid");
+        target.Reads.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The stopped mode does not carry into a following instruction; even skipping it cannot infer a start.
+    /// </summary>
+    [TestMethod]
+    public void LiveModeDoesNotCarryPastTheStoppedProgramCounter()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x128000, status: 0x24, emulation: false);
+        target.Bytes[0x128000] = 0xC2;
+        target.Bytes[0x128001] = 0x20;
+        target.Bytes[0x128002] = 0xA9;
+
+        JsonObject[] list = Disassemble(client, 0x128000, count: 3);
+        list.Should().HaveCount(3);
+        list[0].String("instruction").Should().Be("REP #$20");
+        list[1].String("address").Should().Be("0x128002");
+        list[1].String("presentationHint").Should().Be("invalid");
+        list[2].String("presentationHint").Should().Be("invalid");
+        target.Reads.Should().Equal(0x128000u, 0x128001u, 0x128002u);
+
+        target.Reads.Clear();
+        list = Disassemble(client, 0x128000, count: 2, instructionOffset: 2);
+        list.Should().HaveCount(2);
+        list.Should().OnlyContain(row => row.String("presentationHint") == "invalid");
+        target.Reads.Should().Equal(0x128000u, 0x128001u, 0x128002u);
+    }
+
+    private static JsonObject[] Disassemble(
+        DapTestClient client, uint reference, int count, int offset = 0, int instructionOffset = 0)
+    {
+        JsonArray list = client.Request("disassemble", new JsonObject
+        {
+            ["memoryReference"] = $"0x{reference:X6}",
+            ["offset"] = offset,
+            ["instructionOffset"] = instructionOffset,
+            ["instructionCount"] = count
+        }).Array("instructions") ?? throw new AssertFailedException("No disassembly listing.");
+
+        return [.. list.Select(row => row as JsonObject ?? throw new AssertFailedException("Invalid instruction row."))];
+    }
+
+    private static BankedTarget Attach(DapTestClient client, uint pc, byte status, bool emulation)
+    {
+        client.Request("initialize", []).Bool("supportsDisassembleRequest").Should().BeTrue();
+        IDebugTarget target = DispatchProxy.Create<IDebugTarget, BankedTarget>();
+        BankedTarget probe = (BankedTarget)target;
+        probe.State = new(0, 0, 0, 0x01FF, 0, 0, (byte)(pc >> 16), unchecked((ushort)pc), status, emulation);
+        SessionField("_target").SetValue(client.Session, target);
+        return probe;
+    }
+
+    private static FieldInfo SessionField(string name) =>
+        typeof(DebugSession).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new AssertFailedException($"No debugger field named {name}.");
+}

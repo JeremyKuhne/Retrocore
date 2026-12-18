@@ -544,8 +544,9 @@ start of the same bank. Disassembly takes file-order bytes from at most one prog
 multiple banks. It can verify a wrapped export internally, but `--assemble` cannot write it as a raw loadable binary.
 
 No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
-reject W65C816 source. Debug launches and the debugger's linear disassembly and memory-inspection windows
-do not support banked 65C816 execution.
+reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
+but there is no W65C816 launch target. Named storage-bank disassembly and Retrocore Memory's banked inspection
+remain disabled for W65C816.
 
 ## Z80 operands
 

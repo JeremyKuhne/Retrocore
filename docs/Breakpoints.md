@@ -220,6 +220,12 @@ bytes, the label at its address, and the source line it came from, from your pro
 A byte that does not start an instruction shows as `.byte`. Scrolling up decodes backward from the earliest
 start that lands on the instructions already shown.
 
+For W65C816 mapped program memory, a byte offset first selects a program bank. An instruction's operand bytes can
+wrap within that bank, but the listing does not continue through the seam. The debugger uses live E, M and X only
+at a stopped instruction boundary at PC. It does not infer a start from an instruction of unknown width or guess
+earlier starts; unavailable rows are marked invalid. This does not enable W65C816 machine launch, named storage-bank
+disassembly, or banked inspection in Retrocore Memory.
+
 ## The debug protocol
 
 The debugger answers the standard DAP requests: `setBreakpoints`, `setFunctionBreakpoints`,

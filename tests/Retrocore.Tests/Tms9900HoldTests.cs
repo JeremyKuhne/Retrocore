@@ -14,8 +14,9 @@ namespace Retrocore.Tests;
 public class Tms9900HoldTests
 {
     /// <summary>
-    ///  While HOLD is active each step is one clock with no bus cycle, HOLDA is set and the status is waiting; once
-    ///  HOLD is released, the next step runs the next instruction and clears HOLDA.
+    ///  While HOLD is active each step is one clock with no bus cycle that reaches no boundary, and HOLDA is set; the
+    ///  status stays running, since an interrupt does not end the hold. Once HOLD is released, the next step runs the
+    ///  next instruction and clears HOLDA.
     /// </summary>
     [TestMethod]
     public void HoldStopsTheProcessorUntilReleased()
@@ -28,11 +29,11 @@ public class Tms9900HoldTests
 
         for (int i = 0; i < 3; i++)
         {
-            processor.Step().Should().Be(StepStop.Waiting);
+            processor.Step().Should().Be(StepStop.BudgetExhausted);
         }
 
         processor.IsHoldAcknowledged.Should().BeTrue();
-        processor.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        processor.Status.Should().Be(ProcessorExecutionStatus.Running);
         processor.Clocks.Should().Be(3UL);
         core.Bus.Cycles.Should().BeEmpty();
         processor.Registers.ProgramCounter.Should().Be(Tms9900TestCore.Program);
@@ -55,15 +56,19 @@ public class Tms9900HoldTests
         Tms9900Processor<Tms9900TestBus> processor = core.Processor;
         processor.Hold = true;
         processor.Reset();
-        processor.Step().Should().Be(StepStop.Waiting);
+        processor.Step().Should().Be(StepStop.BudgetExhausted);
+        processor.IsHoldAcknowledged.Should().BeTrue();
+        processor.Clocks.Should().Be(1UL);
         core.Bus.Cycles.Should().BeEmpty();
 
         processor.Hold = false;
         processor.Step().Should().Be(StepStop.ResetCompleted);
+        processor.IsHoldAcknowledged.Should().BeFalse();
+        processor.Clocks.Should().Be(1UL + 26UL);
 
         processor.Hold = true;
         processor.Load();
-        processor.Step().Should().Be(StepStop.Waiting);
+        processor.Step().Should().Be(StepStop.BudgetExhausted);
         processor.IsLoadPending.Should().BeTrue();
 
         processor.Hold = false;
@@ -82,13 +87,36 @@ public class Tms9900HoldTests
         processor.Step().Should().Be(StepStop.Waiting);
         processor.IsIdle.Should().BeTrue();
 
+        int externals = core.Bus.Externals.Count;
         processor.Hold = true;
-        processor.Step().Should().Be(StepStop.Waiting);
+        processor.Step().Should().Be(StepStop.BudgetExhausted);
         processor.IsHoldAcknowledged.Should().BeTrue();
+        processor.Status.Should().Be(ProcessorExecutionStatus.Waiting, "the hold keeps the idle state's status");
+        core.Bus.Externals.Count.Should().Be(externals, "a held step makes no idle pulse");
 
         processor.Hold = false;
         processor.Step().Should().Be(StepStop.Waiting);
         processor.IsHoldAcknowledged.Should().BeFalse();
         processor.IsIdle.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A run while HOLD is active spends its budget a clock at a time and reports the budget exhausted, and the
+    ///  debugger can still set registers, as the processor is at a boundary.
+    /// </summary>
+    [TestMethod]
+    public void RunSpendsTheBudgetInTheHold()
+    {
+        Tms9900TestCore core = new(0x0581);
+        Tms9900Processor<Tms9900TestBus> processor = core.Processor;
+        processor.Hold = true;
+        ProcessorExecutionResult result = processor.Run(5);
+        result.Stop.Should().Be(StepStop.BudgetExhausted);
+        result.Cycles.Should().Be(5UL);
+        core.Bus.Cycles.Should().BeEmpty();
+
+        ICpuDebugView view = processor;
+        view.TrySetRegister("PC", 0x2000).Should().BeTrue();
+        processor.Registers.ProgramCounter.Should().Be((ushort)0x2000);
     }
 }

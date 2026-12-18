@@ -11,10 +11,11 @@ namespace Retrocore.Cpu.Tms9900;
 /// <remarks>
 ///  <para>
 ///   Designed from the <i>TMS 9900 Microprocessor Data Manual</i> (May 1976), cited by section. Each
-///   <see cref="Step"/> runs one instruction, or one RESET, LOAD or interrupt sequence, or one pass of the idle
-///   state, in the order of the data manual's flow chart (Figure 8): after an instruction, LOAD is taken first; after
-///   RESET, <c>BLWP</c> and <c>XOP</c> only LOAD is tested, not interrupts; after the LOAD and interrupt sequences
-///   the next instruction runs before anything else is tested.
+///   <see cref="Step"/> runs one clock of the hold state while HOLD is active, or else one instruction, or one
+///   RESET, LOAD or interrupt sequence, or one pass of the idle state, in the order of the data manual's flow chart
+///   (Figure 8): after an instruction, LOAD is taken first; after RESET, <c>BLWP</c> and <c>XOP</c> only LOAD is
+///   tested, not interrupts; after the LOAD and interrupt sequences the next instruction runs before anything else is
+///   tested.
 ///  </para>
 ///  <para>
 ///   Clocks follow Table 3 and address modification tables A and B (§3.6): an instruction takes its C clocks plus
@@ -27,9 +28,11 @@ namespace Retrocore.Cpu.Tms9900;
 ///  </para>
 ///  <para>
 ///   HOLD (§2.9.2) is taken between steps rather than at the next non-memory cycle within an instruction, so an
-///   instruction in progress finishes before the hold state starts; the data manual bounds the real delay at two
-///   memory cycles. A CRU transfer has no clocks of its own within its instruction either (§2.9.3 gives each bit two),
-///   so the CRU sees an instruction's bits in order but not their spacing.
+///   instruction in progress finishes before the hold state starts, which can take longer than the data manual's
+///   bound of (4 + W) clocks plus setup and HOLDA's one; and as a hold never falls inside an instruction, the
+///   extra clock the chip takes after a hold that interrupts a CRU transfer is never taken. Likewise a CRU transfer has no clocks of its own within its
+///   instruction (§2.9.3 gives an output bit two), so the CRU sees an instruction's bits in order but not their
+///   spacing.
 ///  </para>
 /// </remarks>
 public sealed partial class Tms9900Processor<TBus>
@@ -86,7 +89,7 @@ public sealed partial class Tms9900Processor<TBus>
     /// <summary>
     ///  Gets or sets the registers. Setting them drops a pending RESET or LOAD and ends the idle state; what is tested
     ///  before the next instruction stays as it was, so after the LOAD or an interrupt sequence the next instruction
-    ///  still runs first.
+    ///  still runs first. HOLD and HOLDA stay as they were.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -162,11 +165,11 @@ public sealed partial class Tms9900Processor<TBus>
     public bool IsLoadPending => _loadPending;
 
     /// <summary>
-    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in the idle state and the hold
-    ///  state.
+    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in the idle state. The hold state
+    ///  does not change it, since an interrupt does not end the hold state; <see cref="IsHoldAcknowledged"/> shows it.
     /// </summary>
     public ProcessorExecutionStatus Status =>
-        _idle || IsHoldAcknowledged ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
+        _idle ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.Running;
 
     /// <summary>
     ///  Asserts RESET: the next <see cref="Step"/> runs the RESET sequence, which takes the level 0 vector and clears
@@ -189,14 +192,15 @@ public sealed partial class Tms9900Processor<TBus>
     ///  of the hold state.
     /// </summary>
     /// <returns>
-    ///  What the step reached: <see cref="StepStop.Waiting"/> for <c>IDLE</c>, each pass of the idle state and each
-    ///  clock of the hold state.
+    ///  What the step reached: <see cref="StepStop.Waiting"/> for <c>IDLE</c> and each pass of the idle state, and
+    ///  <see cref="StepStop.BudgetExhausted"/> for a clock of the hold state, which reaches no boundary.
     /// </returns>
     /// <remarks>
     ///  <para>
     ///   The hold state comes before everything else, a pending RESET included, since every sequence starts with a
     ///   memory cycle the processor cannot make while it has released the bus. Leaving it, the processor carries on
-    ///   where it stopped: in the idle state if it was idle, otherwise with what it would have tested or run next.
+    ///   where it stopped: in the idle state if it was idle and no RESET came, otherwise with what it would have
+    ///   tested or run next.
     ///  </para>
     /// </remarks>
     public StepStop Step()
@@ -205,7 +209,7 @@ public sealed partial class Tms9900Processor<TBus>
         if (_hold)
         {
             _clocks += HoldClocks;
-            return StepStop.Waiting;
+            return StepStop.BudgetExhausted;
         }
 
         if (_resetPending)
@@ -257,7 +261,7 @@ public sealed partial class Tms9900Processor<TBus>
     /// <param name="clockBudget">The clocks to run.</param>
     /// <returns>
     ///  The clocks run, which can pass the budget by part of an instruction, and why the run returned:
-    ///  <see cref="StepStop.Waiting"/> if it ended in the idle state or the hold state, otherwise
+    ///  <see cref="StepStop.Waiting"/> if it ended in the idle state, otherwise
     ///  <see cref="StepStop.BudgetExhausted"/>.
     /// </returns>
     public ProcessorExecutionResult Run(ulong clockBudget)

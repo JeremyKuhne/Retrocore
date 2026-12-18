@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Tests;
 
@@ -39,6 +40,21 @@ public class C128MachineTests
         }
 
         return new(C128Roms.LoadFromDirectory(RomDirectory, year));
+    }
+
+    /// <summary>
+    ///  Gets a ROM set whose C128 mode chips are blank and whose C64 mode ROM is the 64's BASIC and kernal, with the
+    ///  64's characters as the character ROM's first 4K: the dumps, or without them the SDK's byte-identical build
+    ///  (<see cref="C128C64ModeTests.TheSixtyFourModeRomIsTheSixtyFoursBasicAndKernal"/>).
+    /// </summary>
+    /// <returns>The ROMs.</returns>
+    internal static C128Roms SixtyFourRoms()
+    {
+        C64Roms sixtyFour = C64MachineTests.Roms(kernalRevision: 3);
+        byte[] characters = new byte[0x2000];
+        sixtyFour.Characters.CopyTo(characters);
+        byte[] c64 = [.. sixtyFour.Basic, .. sixtyFour.Kernal];
+        return new(new byte[0x4000], new byte[0x4000], new byte[0x4000], characters, c64);
     }
 
     /// <summary>
@@ -292,7 +308,11 @@ public class C128MachineTests
         Assert.AreEqual(vdc.VerticalBlank, (vdc.Peek(0) & 0x20) != 0, "VBLANK in the status register matches.");
     }
 
-    private static C128Machine ReadyMachine()
+    /// <summary>
+    ///  Makes a machine on the dumps and runs it to BASIC's <c>READY.</c>.
+    /// </summary>
+    /// <returns>The machine.</returns>
+    internal static C128Machine ReadyMachine()
     {
         C128Machine machine = Machine();
         Assert.IsTrue(machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000));
@@ -331,8 +351,12 @@ public class C128MachineTests
         return rom;
     }
 
-    // Puts text in the kernal's key buffer (Mapping's $034A, its count at $D0), at most ten characters.
-    private static void Type(C128Machine machine, string text)
+    /// <summary>
+    ///  Puts text in the 128 kernal's key buffer (<em>Mapping</em>'s <c>$034A</c>, its count at <c>$D0</c>).
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The text, at most ten characters.</param>
+    internal static void Type(C128Machine machine, string text)
     {
         for (int index = 0; index < text.Length; index++)
         {
@@ -345,6 +369,11 @@ public class C128MachineTests
     private static int ReadyCount(C128Machine machine) =>
         machine.ReadTextScreen().Count(static line => line.StartsWith("READY.", StringComparison.Ordinal));
 
-    private static bool Ready(C128Machine machine) =>
+    /// <summary>
+    ///  Gets whether a line of the 40-column screen starts with <c>READY.</c>.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>Whether BASIC is ready.</returns>
+    internal static bool Ready(C128Machine machine) =>
         Array.Exists(machine.ReadTextScreen(), static line => line.StartsWith("READY.", StringComparison.Ordinal));
 }

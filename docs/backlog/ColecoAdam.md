@@ -393,10 +393,11 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
   model. Proposed 2026-12-18: no separate machine. The Technical Reference Manual says the two models are
   "essentially identical in function" once the memory console is connected (chapter 1). Section 2.4 lists the
   differences: the CPU board's parts are the ColecoVision's, the address, data and control lines are buffered between
-  the two boards, and there is no composite video output; and the memory options say OS7 is the ColecoVision's ROM.
-  The memory map and I/O a program sees are the same, so the `adam` machine stands for both. Left open: whether the
-  ColecoVision board's wait states (the sound chip's READY, the M1 wait in the CPU row above) reach the Adam's
-  programs in this setup, which the manual does not say.
+  the two boards, and there is no composite video output; and the memory options say OS7, the ROM in both, is in
+  the ColecoVision. So far as the manual shows, the memory map and I/O a program sees are the same, so the `adam`
+  machine stands for both. The wait states stay as open as for the stand-alone Adam (the CPU row above): the manual
+  says the system has wait-request hardware for the sound chip (chapter 2, the sound generator) but not how it is
+  wired, and Retrocore's Adam runs without waits.
 
 #### SmartBASIC
 
@@ -485,14 +486,14 @@ Steps, one PR each:
 2. **Stopping on a 6801.** Breakpoints in a 6801's firmware source, and pausing, stepping and stepping over on a
    6801 thread: the machine steps cycle by cycle while any 6801 has a breakpoint, and stops when that 6801 reaches
    an instruction boundary at the address, leaving the Z80 where it is, mid-instruction if need be (as beam breaks
-   do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction. Built (2026-12-18): each
+   do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction. Done (2026-12-18): each
    6801's view counts the boundaries it reaches (`IBesideProcessor`), and the run checks a 6801's breakpoints
    between the Z80's cycles whenever there are breakpoints; each boundary is met once, a loop's every time round,
    and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at,
    unless a stop in the middle of the Z80's cycles left them unchecked.
    A 6801 step goes through the session's existing step for a processor without the bus, which runs the machine
-   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before. Done
-   (PR #865).
+   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before.
+   PR #865.
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
    Done (2026-12-18, PR #866, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's

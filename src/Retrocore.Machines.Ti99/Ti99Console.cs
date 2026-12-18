@@ -74,6 +74,11 @@ public sealed class Ti99Console
     private const int VideoInterruptPin = 2;
     private const byte ProcessorInterruptLevel = 1;
 
+    /// <summary>
+    ///  The sample rate of <see cref="Audio"/>, in hertz.
+    /// </summary>
+    public const int AudioSampleRate = 48_000;
+
     // Processor clocks times VideoHz not yet turned into master clocks, in units of 1 / ProcessorHz.
     private long _videoRemainder;
     private int _soundRemainder;
@@ -109,6 +114,11 @@ public sealed class Ti99Console
     ///  Gets the processor.
     /// </summary>
     public Tms9900Processor<Ti99Bus> Processor { get; }
+
+    /// <summary>
+    ///  Gets the sound chip's output as samples, mono, integrated over the video display processor's master clocks.
+    /// </summary>
+    public PcmIntegrator Audio { get; } = new(AudioSampleRate, ClockRate.FromHertz((int)VideoHz));
 
     /// <summary>
     ///  Gets the keyboard and joysticks.
@@ -190,11 +200,19 @@ public sealed class Ti99Console
         _videoRemainder -= videoClocks * ProcessorHz;
         Bus.Video.Run(videoClocks);
 
-        _soundRemainder += videoClocks;
-        while (_soundRemainder >= VideoClocksPerSoundTick)
+        // The sound chip's output holds between its steps, so each run of master clocks goes to the samples at the
+        // level it had.
+        while (videoClocks > 0)
         {
-            _soundRemainder -= VideoClocksPerSoundTick;
-            Bus.Sound.Tick();
+            int run = Math.Min(videoClocks, VideoClocksPerSoundTick - _soundRemainder);
+            Audio.Advance(run, Audio.Listening ? Bus.Sound.Output : 0);
+            videoClocks -= run;
+            _soundRemainder += run;
+            if (_soundRemainder == VideoClocksPerSoundTick)
+            {
+                _soundRemainder = 0;
+                Bus.Sound.Tick();
+            }
         }
     }
 }

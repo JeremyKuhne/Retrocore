@@ -150,6 +150,8 @@ internal static class ProjectScaffold
             ["targets"] = string.Join("\n", targets.Select(target =>
                 $"| `{target.Name}` | `{target.Machine.Id}` | `{target.Environment.Name}` | {Builds(target.Environment.Name)} |")),
             ["buildOptions"] = buildOptions,
+            ["notes"] = string.Concat(template.Notes.Select(line => (line.StartsWith(' ') ? "" : "- ") + line + "\n")),
+            ["example"] = template.Example,
             ["media"] = usersMedia ? MediaText(targets) : "",
             ["projectOption"] = atRoot ? "" : $" --project {relative}",
             ["workflow"] = workflow,

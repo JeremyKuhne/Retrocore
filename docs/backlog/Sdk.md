@@ -125,7 +125,7 @@ workflow restores the tool only once it is given a source for them.
 
 **As built so far (phase 5).** `retrocore new <template> <name> [--machines list] [--output folder]` and
 `retrocore init <template> [--name name] [--machines list] [--output folder]`, from the templates in
-[`sdk/1/templates/`](../../sdk/1/templates/README.md), which is their contract. The one template so far is `6502`: the
+[`sdk/1/templates/`](../../sdk/1/templates/README.md), which is their contract. Phase 5 built the `6502` template: the
 Apple-1 (`wozmon`), the Apple II (`dos33`), the Apple III (`sos`), the PET (`basic`) and the BBC Micro (`dfs`), any of
 their machines by catalog id, with a family's console in `src/platform/<family>/` (SOS's in `src/platform/sos/`,
 as SOS owns the screen), each environment's `Exit` in `src/platform/<environment>/`, and a `LOWERCASE` build switch
@@ -146,6 +146,10 @@ In phase 7 a template's family gained environments beyond its first: `--machines
 `apple2-iie:prodos`) gives a target under ProDOS, whose `Exit` is its QUIT call, and a machine named alone gets the
 family's first environment that builds for it. A project with a target built on the user's own boot media
 (`prodos`, `trsdos`, `cpm`) gets a workflow and README that build with `--allow-missing-media`, as CI has no such disk.
+The `z80` template builds the TRS-80 under Level II (`level2`, the Model I), TRSDOS (`trsdos`, the Model III) and
+CP/M (`cpm`, the Model 4), the Kaypro II and the Apple II's SoftCard under CP/M, and the `6809` template the Color
+Computer under Color BASIC and Disk BASIC (`colorbasic`, `diskbasic`). Their sources are the Z80 and 6809 samples',
+which `ProjectScaffoldTests` keeps them equal to; a template gives the README's layout notes and its example target.
 
 In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`;
 a family's other environments follow its first, unticked.
@@ -595,8 +599,8 @@ runs out of time fails the play at its line, showing the screen. Missing boot me
 standard error, and `N passed, N failed, N skipped.`, counting plays (a transcript that cannot be read counts as one
 failure), and exits 1 when anything failed.
 
-`retrocore new`'s template has `tests/hello.transcript`, which its workflow plays, and the adventure has its games'
-openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
+Each of `retrocore new`'s templates has `tests/hello.transcript`, which its workflow plays, and the adventure has its
+games' openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
 console (only the Apple-1 has a console sink), and the memory guard.
 
 ## Debugging in VS Code
@@ -747,7 +751,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | What | How |
 | --- | --- |
 | The manifest | Schema tests: every field, root files with projects, bad targets, CPU lowering, unknown machines and environments. |
-| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone`, the Apple II under ProDOS without its disk), and the 6502 template's II Plus under ProDOS boots, shows its greeting and quits to Bitsy Bye (`Test-NewProjectDap.mjs`, skipped without ProDOS 2.4.3's disk). |
+| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone` and `EachEnvironmentBuilds`, those on the user's own disk without it), and a target of each template's environments boots, shows its greeting and goes back to its environment: the II Plus under ProDOS to Bitsy Bye, the TRS-80 to Level II's, LDOS's and CP/M's prompts, the Kaypro and the SoftCard to CP/M's, and the Color Computer to BASIC's (`Test-NewProjectDap.mjs`, each on the user's own disk skipped without it). |
 | Platform folders | A model's file replaces its family's; a target's own sources add after both. |
 | Steps | A step reruns only when its inputs or tool change, and its output feeds `.incbin` and `files`. |
 | Generated headers | Regenerating them changes nothing (checked by digest), and every entry point matches its ROM source's address. |
@@ -795,8 +799,9 @@ media writers can go alongside them, each in its own change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
    Model III and 4, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
-   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II
-   ([setting up a repository](#setting-up-a-repository)); its Z80 and 6809 templates follow.
+   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
+   template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
+   `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory

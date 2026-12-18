@@ -84,6 +84,18 @@ internal sealed class ProjectTemplate
     internal DefineList Defines { get; private set; } = [];
 
     /// <summary>
+    ///  Gets the lines of the README's notes on how the project is laid out, each a bullet's text or its next line's,
+    ///  for what the template's sources add, such as a build switch.
+    /// </summary>
+    internal IReadOnlyList<string> Notes { get; private set; } = [];
+
+    /// <summary>
+    ///  Gets the README's example of a target to add: an entry of <c>retrocore.json</c>'s <c>targets</c>, or empty for
+    ///  none.
+    /// </summary>
+    internal string Example { get; private set; } = "";
+
+    /// <summary>
     ///  Gets the machine families the template builds for, in its order.
     /// </summary>
     internal IReadOnlyList<TemplateFamily> Families { get; private set; } = [];
@@ -178,6 +190,14 @@ internal sealed class ProjectTemplate
                     : throw new ProjectException($"{file}: 'sources' lists text."))]
                 : throw new ProjectException($"{file}: a template gives 'sources'."),
             Entry = json["entry"] is null ? null : Text(file, json, "entry"),
+            Notes = json["notes"] is null
+                ? []
+                : json["notes"] is JsonArray notes
+                    ? [.. notes.Select(note => note?.GetValueKind() == JsonValueKind.String
+                        ? note.GetValue<string>()
+                        : throw new ProjectException($"{file}: 'notes' lists text."))]
+                    : throw new ProjectException($"{file}: 'notes' lists text."),
+            Example = json["example"] is null ? "" : Text(file, json, "example"),
             Defines = ReadDefines(file, json["defines"])
         };
 

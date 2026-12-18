@@ -26,10 +26,10 @@ review, is a later step.
   line (which changes with the drive, which is low to go forward, which is polled while the tape moves, which is
   toggled to write), read with ADAMTRM's polarities (the firmware reads CIP inverted: a high `PACK_IN` line means a
   pack is in). ADAMTRM lists one drive's signals; the second drive's STOP, WRENABLE, MSENSE and CIP lines were
-  found the same way. The port map was then checked against Retrocore's own `AdamDataPackPins`, whose wiring follows
-  MAME's `ddp.cpp` (BSD-3-Clause, credited there) from phase 6; the check found nothing the firmware and ADAMTRM
-  had not already shown, so it is fact checking and needs no further credit.
-  No other firmware listing or emulator source was read.
+  found the same way. The port map was then checked against Retrocore's own pin map, `AdamDataPackPins`, which
+  phase 6 derived from MAME's `ddp.cpp` (BSD-3-Clause, credited in `AdamDataPackController`); the check found
+  nothing the firmware and ADAMTRM had not already shown, so it is fact checking and needs no further credit. No
+  firmware listing or emulator source was read for this source itself.
 
 ## How it was done
 

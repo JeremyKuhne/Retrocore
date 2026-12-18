@@ -11,8 +11,8 @@
 ;; drive's MSENSE and the data read, and ports 2 and 4 read whether each drive has a pack (CIP). ADAMTRM lists one
 ;; drive's signals; which line is which, for which drive, is worked out from what the firmware does with each, with
 ;; ADAMTRM's polarities, except CIP: ADAMTRM gives it as low with a pack in, and the firmware reads a pack as high,
-;; so the board inverts it. The data is in bi-phase mark (ADAMTRM): READ_BYTES and WRITE_BYTE time each bit cell by
-;; their instructions.
+;; so the line reaches the 6801 inverted. The data is in bi-phase mark (ADAMTRM): READ_BYTES and WRITE_BYTE time
+;; each bit cell by their instructions.
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
 ;; MC6801's registers and their bits have MC6801RM's names, and the drives' signals ADAMTRM's.
@@ -229,7 +229,8 @@ NO_BLOCK = $FF
 SYNC = $16
 ;; The mark of a type GW tape's headers (ADAMTRM: block 0 at the end).
 GW_MARK = ('G' << 8) | 'W'
-;; The mark of a type HE tape's (ADAMTRM: block 0 in the middle): track B's blocks are half a track on (HE_TAPE).
+;; The mark of a type HE tape's headers (ADAMTRM: block 0 in the middle): track B's blocks are half a track on
+;; (HE_TAPE).
 HE_MARK = ('H' << 8) | 'E'
 ;; A header's bytes (HEADER).
 HEADER_LENGTH = 9
@@ -1476,10 +1477,10 @@ READ_HEADER_FAILED:
 
 ;; Reads bytes from DRIVE's tape, on TRACK_A's track: waits for a SYNC, then stores the bytes after it from X up to
 ;; READ_END. In bi-phase mark each bit cell starts with a change of the data read and a 1 has another within it
-;; (ADAMTRM: the clock is embedded, and a 1 is a flux change in the cell). The routine samples port 4 a fixed time
+;; (ADAMTRM). The routine samples port 4 a fixed time
 ;; after each change, then waits for the next: if the sample already differs from the port just after the last
 ;; change, the cell had a change in its middle, a 1. When the motion sense drops it stops the tape and, with PLACES
-;; unknown, rewinds; else it winds back PLACES - TARGET_PLACE steps, or to the start, and brakes.
+;; unknown, rewinds; else it winds back PLACES - TARGET_PLACE steps, or to the start, and stops the drives.
 ;; In: X = where the bytes go, READ_END = where they stop
 ;; Out: carry = set if it gave up
 READ_BYTES:

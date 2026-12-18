@@ -379,7 +379,8 @@ public sealed partial class BasicVariables
     {
         if (SmartBasic)
         {
-            throw new InvalidOperationException("SmartBASIC adds a variable only when a line that names it is typed.");
+            return Find(name)
+                ?? throw new InvalidOperationException("SmartBASIC adds a variable only when a line that names it is typed.");
         }
 
         if (Find(name) is { } existing) { return existing; }

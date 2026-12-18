@@ -257,7 +257,7 @@ public sealed class AdamBasicThreadTests
 
         BasicVariables variables = new(SmartBasicDialect.Instance, Memory(machine));
         IReadOnlyList<BasicVariable> simple = variables.Simple();
-        // JF and JL, which only a NEW removes, are reals whose words point at 12 bytes in the program.
+        // JF and JL, which only a NEW removes, are reals whose words point at the 12 bytes after FUNCTION_TABLE.
         simple.Select(variable => variable.Name).Should().Equal("jf", "jl", "a", "b%", "c$", "i", "j", "x");
         BasicVariable Named(string name) => variables.Find(name) ?? throw new AssertFailedException(name);
         double Number(string name) => variables.Read(Named(name).Kind, Named(name).ValueAddress).Number;

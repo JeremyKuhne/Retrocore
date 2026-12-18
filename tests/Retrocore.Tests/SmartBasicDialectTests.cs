@@ -273,6 +273,61 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
+    ///  Strings written from the debugger fill string space, and a write that finds none collects the garbage first,
+    ///  as CHECK_MEMORY does: the replaced strings go, the live one moves down with its word. An integer takes
+    ///  -32767 to 32767, as FAC_TO_INTEGER does.
+    /// </summary>
+    [TestMethod]
+    public void WritesCollectGarbageAndKeepIntegersInRange()
+    {
+        // The 29 built-in functions, each named by the counted "x" at ARRAYS_START, then S$ and N%.
+        byte[] memory = new byte[0x10000];
+        const int table = 0x1000;
+        int count = SmartBasicDialect.BuiltinCount + 2;
+        int names = table + (count * SmartBasicDialect.SymbolSize);
+        for (int number = 0; number < SmartBasicDialect.BuiltinCount; number++)
+        {
+            memory[table + (number * SmartBasicDialect.SymbolSize)] = 0x88;
+        }
+
+        int text = table + (SmartBasicDialect.BuiltinCount * SmartBasicDialect.SymbolSize);
+        memory[text] = 0x21;
+        memory[text + 3] = (byte)'s';
+        int integer = text + SmartBasicDialect.SymbolSize;
+        memory[integer] = 0x11;
+        memory[integer + 3] = (byte)'n';
+        memory[names] = 1;
+        memory[names + 1] = (byte)'x';
+        Word(memory, SmartBasicDialect.SymbolTable, table);
+        Word(memory, SmartBasicDialect.SymbolCount, count);
+        Word(memory, SmartBasicDialect.ArraysStart, names);
+        Word(memory, SmartBasicDialect.ArraysEnd, names + 2);
+        Word(memory, SmartBasicDialect.StringsStart, names + 2);
+        Word(memory, SmartBasicDialect.StringsTop, names + 2);
+        Word(memory, SmartBasicDialect.VariablesBottom, names + 2 + 40);
+
+        BasicVariables variables = new(SmartBasicDialect.Instance, DelegateBasicMemory.Of(memory));
+        BasicVariable s = variables.Find("S$") ?? throw new AssertFailedException("S$");
+        for (int round = 0; round < 10; round++)
+        {
+            variables.Write(s.Kind, s.ValueAddress, BasicValue.Of(Encoding.ASCII.GetBytes($"TEXT{round}")));
+        }
+
+        variables.Read(s.Kind, s.ValueAddress).Text.Should().Equal(Encoding.ASCII.GetBytes("TEXT9"));
+        (memory[SmartBasicDialect.StringsTop] | (memory[SmartBasicDialect.StringsTop + 1] << 8))
+            .Should().BeLessThan(names + 2 + 40);
+
+        FluentActions.Invoking(() => variables.Write(s.Kind, s.ValueAddress, BasicValue.Of(new byte[40])))
+            .Should().Throw<InvalidOperationException>();
+
+        BasicVariable n = variables.Find("N%") ?? throw new AssertFailedException("N%");
+        variables.Write(n.Kind, n.ValueAddress, new(-32767.9));
+        variables.Read(n.Kind, n.ValueAddress).Number.Should().Be(-32767);
+        FluentActions.Invoking(() => variables.Write(n.Kind, n.ValueAddress, new(-32768)))
+            .Should().Throw<OverflowException>();
+    }
+
+    /// <summary>
     ///  A value made into a number has the bytes SmartBASIC reads its text into, and reads back as itself.
     /// </summary>
     /// <param name="text">The number's text.</param>

@@ -160,11 +160,11 @@ public sealed partial class BasicVariables
     {
         if (kind == BasicVariableKind.Integer)
         {
-            // FAC_TO_INTEGER drops the fraction; the result must fit a signed word.
+            // FAC_TO_INTEGER drops the fraction, and refuses an exponent of $90 or more: 32768 and beyond, -32768 too.
             double truncated = Math.Truncate(value.Number);
-            if (truncated is < short.MinValue or > short.MaxValue)
+            if (truncated is < -short.MaxValue or > short.MaxValue)
             {
-                throw new OverflowException("?Illegal Quantity Error: integers are -32768 to 32767.");
+                throw new OverflowException("?Illegal Quantity Error: integers are -32767 to 32767.");
             }
 
             BasicProgram.WriteWord(_memory, address, (ushort)(short)truncated);
@@ -182,13 +182,11 @@ public sealed partial class BasicVariables
         {
             if (!SmartBasicHasValue(address))
             {
-                // VARIABLE_NEW: five bytes below VARIABLES_BOTTOM, which moves down past them.
+                // VARIABLE_NEW: the five bytes ending at VARIABLES_BOTTOM, which moves down past them, once
+                // CHECK_MEMORY has found room.
+                SmartBasicCheckMemory(SmartBasicNumbers.Size, "no room for the variable's value");
                 int bottom = Word(SmartBasicDialect.VariablesBottom);
                 int start = bottom - (SmartBasicNumbers.Size - 1);
-                if (start - 1 <= Word(SmartBasicDialect.StringsTop))
-                {
-                    throw new InvalidOperationException("?Out of Memory Error: no room for the variable's value.");
-                }
 
                 BasicProgram.WriteWord(_memory, SmartBasicDialect.VariablesBottom, start - 1);
                 BasicProgram.WriteWord(_memory, address, start);
@@ -201,7 +199,7 @@ public sealed partial class BasicVariables
     }
 
     // ALLOCATE_STRING: the string goes at STRINGS_TOP, after a word pointing back at the variable's word, and its
-    // length; the space a replaced string held is left for COLLECT_GARBAGE.
+    // length; the space a replaced string held is left for COLLECT_GARBAGE, which CHECK_MEMORY runs when short.
     private void SmartBasicWriteString(int address, byte[] text)
     {
         if (text.Length > byte.MaxValue)
@@ -209,18 +207,56 @@ public sealed partial class BasicVariables
             throw new ArgumentException("?String Too Long Error: a string holds up to 255 characters.");
         }
 
+        SmartBasicCheckMemory(SmartBasicStringHeader + text.Length, "string space is full");
         int start = Word(SmartBasicDialect.StringsTop);
         int end = start + SmartBasicStringHeader + text.Length;
-        if (end >= Word(SmartBasicDialect.VariablesBottom))
-        {
-            throw new InvalidOperationException("?Out of Memory Error: string space is full.");
-        }
 
         BasicProgram.WriteWord(_memory, start, address);
         _memory.Write(start + 2, (byte)text.Length);
         Store(start + SmartBasicStringHeader, text);
         BasicProgram.WriteWord(_memory, SmartBasicDialect.StringsTop, end);
         BasicProgram.WriteWord(_memory, address, start);
+    }
+
+    // CHECK_MEMORY: room for some bytes above STRINGS_TOP and below VARIABLES_BOTTOM, after COLLECT_GARBAGE if
+    // there is none at first.
+    private void SmartBasicCheckMemory(int size, string what)
+    {
+        if (SmartBasicHasRoom(size)) { return; }
+        SmartBasicCollectGarbage();
+        if (!SmartBasicHasRoom(size)) { throw new InvalidOperationException($"?Out of Memory Error: {what}."); }
+    }
+
+    private bool SmartBasicHasRoom(int size) =>
+        Word(SmartBasicDialect.StringsTop) + size < Word(SmartBasicDialect.VariablesBottom);
+
+    // COLLECT_GARBAGE: string space starts again at ARRAYS_END, and each string whose back pointer's word still
+    // points at it moves down in turn, its word following it.
+    private void SmartBasicCollectGarbage()
+    {
+        int destination = Word(SmartBasicDialect.ArraysEnd);
+        int at = Word(SmartBasicDialect.StringsStart);
+        int top = Word(SmartBasicDialect.StringsTop);
+        BasicProgram.WriteWord(_memory, SmartBasicDialect.StringsStart, destination);
+        while (at < top)
+        {
+            int owner = Word(at);
+            int size = SmartBasicStringHeader + _memory.Read(at + 2);
+            if (Word(owner) == at)
+            {
+                BasicProgram.WriteWord(_memory, owner, destination);
+                for (int index = 0; index < size; index++)
+                {
+                    _memory.Write(destination + index, _memory.Read(at + index));
+                }
+
+                destination += size;
+            }
+
+            at += size;
+        }
+
+        BasicProgram.WriteWord(_memory, SmartBasicDialect.StringsTop, destination);
     }
 
     // The FOR loops in progress, most recent first, from IY's frame along the IY each frame saved.

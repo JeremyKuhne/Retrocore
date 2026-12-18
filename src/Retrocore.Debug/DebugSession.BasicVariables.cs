@@ -282,9 +282,10 @@ internal sealed partial class DebugSession
         ];
     }
 
-    // SmartBASIC's memory, up from LOMEM: the symbol table, the built-in functions' names (Names), string space up to
-    // STRINGS_TOP, free space, the values (reals' and arrays') growing down to just above VARIABLES_BOTTOM, then the program,
-    // its line index first, up to HIMEM.
+    // SmartBASIC's memory, up from LOMEM: the symbol table, the names area after it (the built-in functions' names),
+    // string space up to STRINGS_TOP, free space, then the values (reals' and arrays') growing down from the line
+    // index to just above VARIABLES_BOTTOM (with any room a HIMEM: has set aside below the index), then the
+    // program, its line index first, up to $D180.
     private List<JsonNode?> SmartBasicProgramVariables(string line, Func<int, int, string> span)
     {
         int table = Word(SmartBasicDialect.SymbolTable);

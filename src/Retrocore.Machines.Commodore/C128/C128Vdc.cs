@@ -235,10 +235,12 @@ internal sealed class C128Vdc
     /// <summary>
     ///  Reads the displayed text as characters: the pointers from R12/R13 as screen codes, <c>$00-$1F</c> as
     ///  <c>@A-Z[£]↑←</c> (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves,
-    ///  <c>$80-$FF</c> as their <c>$00-$7F</c> codes, and the rest as spaces, as the kernal's character set draws them.
+    ///  <c>$80-$FF</c> as their <c>$00-$7F</c> codes, and the rest as spaces, as the kernal's character set draws them;
+    ///  or as ASCII, as CP/M's BIOS writes it: <c>$20-$7E</c> as themselves and the rest as spaces.
     /// </summary>
+    /// <param name="ascii">Whether to read the pointers as ASCII.</param>
     /// <returns>The displayed rows.</returns>
-    public string[] ReadTextScreen()
+    public string[] ReadTextScreen(bool ascii = false)
     {
         string[] lines = new string[Rows];
         char[] line = new char[Columns];
@@ -247,13 +249,8 @@ internal sealed class C128Vdc
         {
             for (int column = 0; column < Columns; column++)
             {
-                int code = _ram[(DisplayStart + (row * stride) + column) & AddressMask] & 0x7F;
-                line[column] = code switch
-                {
-                    < 0x20 => (char)(code + 0x40),
-                    < 0x40 => (char)code,
-                    _ => ' '
-                };
+                int code = _ram[(DisplayStart + (row * stride) + column) & AddressMask];
+                line[column] = ascii ? Ascii(code) : Character(code & 0x7F, lowerCase: false);
             }
 
             lines[row] = new string(line);
@@ -261,6 +258,26 @@ internal sealed class C128Vdc
 
         return lines;
     }
+
+    // A pointer as CP/M's BIOS writes it: printable ASCII as itself, the rest as a space.
+    private static char Ascii(int code) => code is >= 0x20 and < 0x7F ? (char)code : ' ';
+
+    /// <summary>
+    ///  Reads a screen code, <c>$00-$7F</c>, as a character of the upper-case set (see <see cref="ReadTextScreen"/>)
+    ///  or the lower-case set (see <see cref="C128Machine.ReadTextScreen"/>).
+    /// </summary>
+    /// <param name="code">The screen code without its reverse bit.</param>
+    /// <param name="lowerCase">Whether the lower-case set draws it.</param>
+    /// <returns>The character, or a space for a graphic.</returns>
+    internal static char Character(int code, bool lowerCase) => code switch
+    {
+        0 => '@',
+        < 0x1B when lowerCase => (char)(code + 0x60),
+        < 0x20 => (char)(code + 0x40),
+        < 0x40 => (char)code,
+        >= 0x41 and <= 0x5A when lowerCase => (char)code,
+        _ => ' '
+    };
 
     /// <summary>
     ///  Draws the displayed part of the frame as RGBI colours, 0-15 (bit 3 red, 2 green, 1 blue, 0 intensity), one byte

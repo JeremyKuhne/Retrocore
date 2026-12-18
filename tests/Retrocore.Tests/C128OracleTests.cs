@@ -31,7 +31,7 @@ namespace Retrocore.Tests;
 ///  </para>
 ///  <para>
 ///   What MAME doesn't model is left out of the comparison. MAME runs the Z80 at a full 4 MHz with no wait states, and
-///   ours has none yet, so the Z80's trace compares its T-states exactly. MAME's VIC-IIe takes no cycles on bad lines,
+///   ours has none, so the Z80's trace compares its T-states exactly. MAME's VIC-IIe takes no cycles on bad lines,
 ///   so the 8502's cycles diverge from ours once the screen is on, and the 8502's trace compares only instructions and
 ///   registers, never cycles; and the kernal's wait for the raster's line 256 (<c>$E142</c>-<c>$E145</c>) loops a
 ///   different number of times; its rows are left out, as are the interrupts, from the vector's target to the RTI.

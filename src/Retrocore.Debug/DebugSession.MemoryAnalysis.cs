@@ -73,7 +73,7 @@ internal sealed partial class DebugSession
         int[] starts = [.. forced.Where(start => memory.Readable(start)).Order()];
         List<AnalysisRegion> startRegions = StartRegions(memory, image, origin, set, starts, modeAddress, mode, out List<int> after);
         bool Readable(int address) => memory.Readable(address);
-        List<AnalysisRegion> dataRegions = SourceData(position, startRegions, marked, Readable, origin, end);
+        List<AnalysisRegion> dataRegions = SourceData(position, startRegions, marked, Readable, origin, end, set.PcWrapBits < set.AddressBits);
         int[] data = [.. dataRegions.SelectMany(region => new[] { (int)region.Address, region.Length })];
         int[] ordered =
         [
@@ -322,26 +322,31 @@ internal sealed partial class DebugSession
         IReadOnlyList<(int Start, int Length)> marked,
         Func<int, bool> readable,
         int origin,
-        int last)
+        int last,
+        bool banked)
     {
         List<AnalysisRegion> regions = [];
-        IEnumerable<int> candidates = _debug.Modules.SelectMany(module => module.DataStatements).Select(start => (int)start);
+        IEnumerable<IDebugModule> modules = _debug.Modules;
         int claimed = -1;
-        bool wrapped = false;
-        foreach (SourceMapModule module in _debug.Modules.OfType<SourceMapModule>())
+        if (banked)
         {
-            foreach ((uint start, AssemblyAddressRange range) in module.WrappedDataRuns)
+            foreach (SourceMapModule module in modules.OfType<SourceMapModule>())
             {
-                AddWrappedRange(range, (int)start);
+                foreach ((uint start, AssemblyAddressRange range) in module.DataRuns)
+                {
+                    AddQualifiedSourceRange(range, (int)start);
+                }
             }
+
+            modules = modules.Where(module => module is not SourceMapModule);
         }
 
+        IEnumerable<int> candidates = modules.SelectMany(module => module.DataStatements).Select(start => (int)start);
         foreach (int start in candidates.Distinct().Order())
         {
             // A statement starting below the window and running into it keeps the part inside.
             if (start >= last) { continue; }
             DebugPosition? statement = start < claimed ? null : position(start);
-            if (statement is { Wraps: true }) { continue; }
             int size = statement is not null && statement.Data && statement.Start == start ? statement.Size : 0;
             int end = Math.Min(last, start + size);
             int first = Math.Max(origin, start);
@@ -351,9 +356,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            bool overlapped = startRegions.Any(region => OverlapsWindow(region, first, end - first, origin))
-                || (wrapped && regions.Any(region => Overlaps(region, first, end - first)));
-
+            bool overlapped = startRegions.Any(region => OverlapsWindow(region, first, end - first, origin));
             if (overlapped) { continue; }
             regions.Add(new AnalysisRegion(first, end - first, AnalysisRegionKind.Data));
             claimed = end;
@@ -388,7 +391,7 @@ internal sealed partial class DebugSession
 
         return regions;
 
-        void AddWrappedRange(AssemblyAddressRange range, int statementStart)
+        void AddQualifiedSourceRange(AssemblyAddressRange range, int statementStart)
         {
             int end = Math.Min(last, range.End);
             bool Applies(int at) => position(at) is { Data: true, Start: { } source }
@@ -407,7 +410,6 @@ internal sealed partial class DebugSession
                 int stop = first + 1;
                 while (stop < end && Applies(stop)) { stop++; }
                 regions.Add(new AnalysisRegion(first, stop - first, AnalysisRegionKind.Data));
-                wrapped = true;
                 first = stop;
             }
         }

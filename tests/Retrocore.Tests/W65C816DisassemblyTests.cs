@@ -211,6 +211,47 @@ public sealed partial class W65C816DisassemblyTests
     }
 
     /// <summary>
+    ///  Adjacent ROM and RAM source coverage keeps its data even where their statements overlap.
+    /// </summary>
+    [TestMethod]
+    public void InspectorKeepsTheMappedPartsOfOverlappingDataStatements()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x12FFF0, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFF0] = 0xD0;
+        target.Bytes[0x12FFF1] = 0x0B;
+        target.Bytes[0x12FFFD] = 0x80;
+        target.Bytes[0x12FFFE] = 0x41;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x02;
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        void Add(uint origin, int size, string source, BankedArea area)
+        {
+            string path = Path.Join(AppContext.BaseDirectory, $"banked-data-{area}.s");
+            AssemblyOptions options = new(W65C816Isa.Name, (int)origin, size, allowPcWrap: true);
+            AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource(source, path), options);
+            parsed.Diagnostics.Should().BeEmpty();
+            AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+            result.Diagnostics.Should().BeEmpty();
+            info.Add(new SourceMapModule(result, area));
+        }
+
+        Add(0x12FFFF, 2, "    .byte $01, $02\n", BankedArea.Rom);
+        Add(0x12FFFD, 3, "    .byte $80, $41, $01\n", BankedArea.Ram);
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120040",
+            ["address"] = 0x40
+        });
+
+        inspected["instruction"].Should().BeNull();
+        inspected.Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
     ///  Wrapped data and the preceding label belong to the source bank, not the next bank's live instruction.
     /// </summary>
     [TestMethod]

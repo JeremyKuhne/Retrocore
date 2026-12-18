@@ -211,17 +211,20 @@ internal sealed partial class SourceMapModule : IDebugModule
         _statements.Where(statement => statement.Data).Select(statement => statement.Address);
 
     /// <summary>
-    ///  Gets both storage runs of each wrapped data statement, independently of the current mapping.
+    ///  Gets the actual storage runs of source data, independently of the current mapping.
     /// </summary>
-    internal IEnumerable<(uint StatementStart, AssemblyAddressRange Range)> WrappedDataRuns
+    internal IEnumerable<(uint StatementStart, AssemblyAddressRange Range)> DataRuns
     {
         get
         {
             foreach (Statement statement in _statements)
             {
-                if (!statement.Data || statement.FirstLength == statement.Bytes.Length) { continue; }
+                if (!statement.Data) { continue; }
                 yield return (statement.Address, new((int)statement.Address, 0, statement.FirstLength));
-                yield return (statement.Address, new((int)statement.SecondAddress, statement.FirstLength, statement.Bytes.Length - statement.FirstLength));
+                if (statement.FirstLength != statement.Bytes.Length)
+                {
+                    yield return (statement.Address, new((int)statement.SecondAddress, statement.FirstLength, statement.Bytes.Length - statement.FirstLength));
+                }
             }
         }
     }
@@ -454,8 +457,7 @@ internal sealed partial class SourceMapModule : IDebugModule
             address == statement.Address ? statement.EntryDepth : 0,
             statement.Address,
             statement.Bytes.Length,
-            statement.Data,
-            statement.FirstLength != statement.Bytes.Length);
+            statement.Data);
     }
 
     // Whether memory holds the bytes a statement assembled to, where it runs; memory that does not change keeps

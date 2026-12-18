@@ -407,10 +407,10 @@ FORMAT_TRIES = $00EB
     ; Not used.
     .byte $17
 
-;; The serial interface's interrupt. While MAIN_LOOP has work (REQUEST) it drops the byte and goes back to listening.
-;; Else it runs NET_STATE's step with the byte received (NET_READ_BYTE); after an overrun or framing error it waits
-;; for the line to go idle (NET_WAIT_IDLE), and refuses a message it was in the middle of; another device's command
-;; is ignored.
+;; The serial interface's interrupt. While MAIN_LOOP has work (REQUEST) it drops the byte (NET_LISTEN, then
+;; NET_RETURN). Else it runs NET_STATE's step with the byte received (NET_READ_BYTE); after an overrun or framing
+;; error it waits for the line to go idle (NET_WAIT_IDLE), and refuses a message it was in the middle of; another
+;; device's command is ignored.
 NET_INTERRUPT:
     TST REQUEST
     BNE NET_LISTEN
@@ -703,9 +703,10 @@ SEND_MESSAGE_DONE:
     RTS
 
 ;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off, drops
-;; what the receiver holds and calls DROP_ECHO; with nothing sent, that usually gives up, and its NET_ABORT turns the
-;; receive interrupt back on. Either way NET_INTERRUPT drops every byte while REQUEST is set, so the master's
-;; messages go unanswered until the work is done or dropped.
+;; what the receiver holds and calls DROP_ECHO. With nothing sent, DROP_ECHO gives up unless a byte comes in its
+;; time, and then its NET_ABORT turns the receive interrupt back on; if a byte does come, the interrupt stays off
+;; until the work ends (COMMAND_FINISHED). While REQUEST is set NET_INTERRUPT drops every byte, so the master's
+;; messages go unanswered.
 NET_RETURN:
     TST REQUEST
     BEQ NET_RETURN_NOW
@@ -954,7 +955,8 @@ CHECK_REQUEST:
     BEQ MAIN_LOOP
 
 ;; Runs the work asked for: a reset recalibrates and restarts; a read or a write for a drive other than 0 is dropped,
-;; unanswered: no status changes, and the master's messages are answered again.
+;; unanswered, with no status change; nothing here turns the receive interrupt back on, so if NET_RETURN left it off,
+;; the drive no longer hears the network.
 RUN_WORK:
     CMPA #RESET_WORK
     BEQ RUN_RESET

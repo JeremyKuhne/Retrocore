@@ -707,6 +707,13 @@ internal sealed partial class SourceAnalysis
     }
 
     /// <summary>
+    ///  Gets the dialect the preprocessor used for a source, including include overrides.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The recorded dialect, or null for a source not parsed in this assembly.</returns>
+    internal AssemblyDialect? ParsedDialect(string path) => _dialects.TryGetValue(path, out AssemblyDialect dialect) ? dialect : null;
+
+    /// <summary>
     ///  Gets whether a source is assembled as MACRO-10.
     /// </summary>
     /// <param name="path">The source's path.</param>

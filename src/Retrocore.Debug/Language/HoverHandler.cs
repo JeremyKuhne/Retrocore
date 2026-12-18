@@ -141,7 +141,8 @@ internal sealed class HoverHandler
                 ? $"`{word.Word}` is a historical name of `{name}`.\n\n{Describe(sites[0])}"
                 : Describe(sites[0]));
         }
-        else if (word.Word.StartsWith('.') && DirectiveDocs.Describe(word.Word) is { } directive)
+        else if (word.Word.StartsWith('.')
+            && DirectiveDocs.Describe(word.Word, SourceText.SupportsWidthAssertions(path, lines, analysis)) is { } directive)
         {
             parts.Add($"**{word.Word}**: {directive}");
         }
@@ -177,6 +178,7 @@ internal sealed class HoverHandler
                 && line <= comment.TargetLine;
 
         DocumentationResolver resolver = _workspace.ResolverFor(analysis);
+        bool widthAssertions = SourceText.SupportsWidthAssertions(path, lines, analysis);
         DocumentationTopic? from = text.AsSpan(commentStart).StartsWith(";;")
             ? analysis.Documentation.Topics.FirstOrDefault(topic => topic.Comments.Any(ContainsCursor))
             : null;
@@ -188,7 +190,7 @@ internal sealed class HoverHandler
         {
             if (from is not null && scopes.Scope == localScope)
             {
-                return ResolveLink(analysis, resolver, from, original, scopes, link.Target);
+                return ResolveLink(analysis, resolver, from, original, scopes, link.Target, widthAssertions);
             }
 
             string outer = localScope.Length == 0 ? scopes.Scope
@@ -210,7 +212,7 @@ internal sealed class HoverHandler
                 Name = name, Kind = DocumentationKind.Topic, Set = analysis.Documentation, Comments = [context]
             };
 
-            return ResolveLink(analysis, resolver, topic, context, scopes, link.Target);
+            return ResolveLink(analysis, resolver, topic, context, scopes, link.Target, widthAssertions);
         }).Distinct()];
 
         if (targets.Length != 1) { return null; }
@@ -218,7 +220,7 @@ internal sealed class HoverHandler
         string? description;
         if (target.Kind == DocumentationTargetKind.Directive)
         {
-            description = DirectiveDocs.Describe(target.Name) is { } directive ? $"**{target.Name}**: {directive}" : null;
+            description = DirectiveDocs.Describe(target.Name, widthAssertions) is { } directive ? $"**{target.Name}**: {directive}" : null;
         }
         else if (target.Kind == DocumentationTargetKind.Instruction)
         {
@@ -292,8 +294,14 @@ internal sealed class HoverHandler
         DocumentationTopic from,
         DocumentationComment? context,
         DocumentationScopes scopes,
-        string name)
+        string name,
+        bool widthAssertions)
     {
+        if (widthAssertions && DirectiveDocs.DescribeWidthAssertion(name) is not null)
+        {
+            return new(DocumentationTargetKind.Directive, name);
+        }
+
         bool absolute = name.StartsWith("::", StringComparison.Ordinal);
         string target = absolute ? name[2..] : name;
         string path = context?.Path ?? from.Path;

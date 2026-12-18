@@ -484,8 +484,8 @@ public sealed partial class LanguageAnalysisTests
             string root = ".org $6000\n.scope Native\n__m10_0 = $42\n.endscope\n"
                 + ".scope Outer\n.include \"include.mac\" dialect=macro10\n.endscope\n";
 
-            string text = "LONG$NAME=3\nLONG%NAME=4\nLONG.NAME=5\n.CPU=7\n"
-                + "; Uses <LONG$N>, <long$name>, <outer::long$name>, <long%name>, <long.name> and <.cpu>.\n";
+            string text = "LONG$NAME=3\nLONG%NAME=4\nLONG.NAME=5\n.CPU=7\n.A8=6\n"
+                + "; Uses <LONG$N>, <long$name>, <outer::long$name>, <long%name>, <long.name>, <.a8> and <.cpu>.\n";
 
             File.WriteAllText(path, root);
             File.WriteAllText(include, text);
@@ -501,16 +501,17 @@ public sealed partial class LanguageAnalysisTests
             HoverHandler handler = new(workspace, new BasicDocuments(client));
             DocumentUri uri = DocumentUri.FromFileSystemPath(include);
             foreach ((string link, string value) in ((string, string)[])
-                [("<LONG$N>", "$03"), ("<long$name>", "$03"), ("<outer::long$name>", "$03"), ("<long%name>", "$04"), ("<long.name>", "$05")])
+                [("<LONG$N>", "$03"), ("<long$name>", "$03"), ("<outer::long$name>", "$03"),
+                ("<long%name>", "$04"), ("<long.name>", "$05"), ("<.a8>", "$06")])
             {
-                int column = text.Split('\n')[4].IndexOf(link, StringComparison.Ordinal) + 1;
-                Hover? hover = await handler.Handle(Request(uri, 4, column));
+                int column = text.Split('\n')[5].IndexOf(link, StringComparison.Ordinal) + 1;
+                Hover? hover = await handler.Handle(Request(uri, 5, column));
                 hover.Should().NotBeNull(link);
                 hover?.Contents.Value.Should().Contain(value);
             }
 
-            int directiveColumn = text.Split('\n')[4].IndexOf("<.cpu>", StringComparison.Ordinal) + 1;
-            Hover? directive = await handler.Handle(Request(uri, 4, directiveColumn));
+            int directiveColumn = text.Split('\n')[5].IndexOf("<.cpu>", StringComparison.Ordinal) + 1;
+            Hover? directive = await handler.Handle(Request(uri, 5, directiveColumn));
             directive.Should().NotBeNull();
             directive?.Contents.Value.Should().Contain("Selects the CPU");
         }

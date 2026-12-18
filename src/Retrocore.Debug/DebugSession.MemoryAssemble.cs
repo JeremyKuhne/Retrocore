@@ -47,8 +47,8 @@ internal sealed partial class DebugSession
 
         string line = Required(args, "line").Trim();
         if (line.Length == 0) { throw new ArgumentException("Type an instruction, such as NOP."); }
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        IDebugMemory memory = bank is null ? Target.Processor : new BankMemory(bank);
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         byte[] bytes = AssembleLine(set, address, line, memory, HintSpace(bank));
         byte[] nop = AssembleLine(set, address, "NOP", memory, HintSpace(bank));
         string? text = null;

@@ -53,7 +53,7 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
     internal override void Run(int cycles) => _target.RunCycles(cycles);
 
     /// <inheritdoc/>
-    internal override void Step() => _target.StepCycle();
+    internal override void Step() => _target.Processor.StepCycle();
 
     /// <inheritdoc/>
     internal override void Key(char key)
@@ -71,7 +71,7 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
             : throw new InvalidOperationException("The machine's display state has no text rows.");
 
     /// <inheritdoc/>
-    internal override byte Peek(ushort address) => _target.Peek(address);
+    internal override byte Peek(ushort address) => _target.Processor.Peek(address);
 
     /// <inheritdoc/>
     internal override void Poke(ushort address, byte value) => _target.Poke(address, value);

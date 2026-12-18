@@ -29,7 +29,7 @@ internal sealed partial class DebugSession
     {
         string reference = Required(args, "memoryReference");
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Int("offset") ?? 0);
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         bool bankedProgram = bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
         if (!bankedProgram) { RequireLinearDebugSpace(bank); }
         int skip = args.Int("instructionOffset") ?? 0;
@@ -44,7 +44,7 @@ internal sealed partial class DebugSession
         if (bankedProgram) { return DisassembleBankedProgram(set, (uint)start, skip, count, symbols); }
 
         // A bank disassembles as if it were mapped, with the lines and labels of the modules whose code is there.
-        IDebugMemory memory = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory memory = bank is null ? Target.Processor : new BankMemory(bank);
         List<JsonNode?> instructions = [];
         long address = start;
         if (skip < 0)
@@ -85,7 +85,7 @@ internal sealed partial class DebugSession
 
     private JsonObject DisassembleBankedProgram(InstructionSet set, uint start, int skip, int count, bool symbols)
     {
-        IDebugProcessor cpu = Target;
+        IDebugProcessor cpu = Target.Processor;
         IDebugMemory sourceMemory = _debug.Modules.Count == 0 ? cpu : new DisassemblyMemory(cpu);
         uint pcMask = uint.MaxValue >> (32 - set.PcWrapBits);
         uint end = (start | pcMask) + 1;
@@ -243,7 +243,7 @@ internal sealed partial class DebugSession
 
     // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
     private InstructionSet SetOf(IDebugMemory memory) =>
-        memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.InstructionSet;
+        memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.Processor.InstructionSet;
 
     // Decodes the instruction at an address, or a byte that does not start one, or a word on a CPU whose instructions
     // are words; it reads no further than the end.

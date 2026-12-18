@@ -94,7 +94,7 @@ public sealed class Trs80TapeSkipTests
             // Each arrival at GETDT, the last after the last block; the skip's is the one it completes at.
             RunUntil(machine, () =>
             {
-                if (machine.Target.ProgramCounter == Blocks)
+                if (machine.Target.Processor.ProgramCounter == Blocks)
                 {
                     if (transfer is not null && machine.Target.CycleCount >= transfer.EarliestCycle)
                     {
@@ -109,7 +109,7 @@ public sealed class Trs80TapeSkipTests
                     Array.Clear(memoryAtBlocks, atBlocks.SP - PushedBelowStack - 0x3C00, PushedBelowStack);
                 }
 
-                return machine.Target.ProgramCounter == Prompt && machine.Target.CycleCount - began > 1000;
+                return machine.Target.Processor.ProgramCounter == Prompt && machine.Target.CycleCount - began > 1000;
             });
 
             completed.Should().Be(skip, "a fallback is not a skip");
@@ -127,7 +127,7 @@ public sealed class Trs80TapeSkipTests
             // The prompt takes / and runs the program from its entry.
             RunUntil(machine, () => Count(machine, "*?") == 2);
             Type(machine, "/\r");
-            RunUntil(machine, () => machine.Target.ProgramCounter == start);
+            RunUntil(machine, () => machine.Target.Processor.ProgramCounter == start);
             return loaded;
         }
     }
@@ -194,7 +194,7 @@ public sealed class Trs80TapeSkipTests
         bool tried = false;
         RunUntil(machine, () =>
         {
-            if (!tried && transfer is not null && machine.Target.ProgramCounter == transfer.Boundary)
+            if (!tried && transfer is not null && machine.Target.Processor.ProgramCounter == transfer.Boundary)
             {
                 tried = true;
                 Z80Registers before = machine.Registers();
@@ -209,7 +209,7 @@ public sealed class Trs80TapeSkipTests
         tried.Should().BeTrue();
         for (int index = 0; index < program.Length; index++)
         {
-            machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
+            machine.Target.Processor.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
         }
     }
 
@@ -227,7 +227,7 @@ public sealed class Trs80TapeSkipTests
         Boot(machine, model3: false);
         ITapeSkip transfer = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
         Type(machine, "HELLO\r");
-        RunUntil(machine, () => machine.Target.ProgramCounter == transfer.Boundary);
+        RunUntil(machine, () => machine.Target.Processor.ProgramCounter == transfer.Boundary);
 
         Trs80DebugTarget target = (Trs80DebugTarget)machine.Target;
         Z80Registers at = machine.Registers();
@@ -273,7 +273,7 @@ public sealed class Trs80TapeSkipTests
         bool skipped = false;
         RunUntil(machine, () =>
         {
-            if (skip is not null && machine.Target.ProgramCounter == skip.Boundary)
+            if (skip is not null && machine.Target.Processor.ProgramCounter == skip.Boundary)
             {
                 arrivals++;
                 if (arrivals == 1)
@@ -306,7 +306,7 @@ public sealed class Trs80TapeSkipTests
         skipped.Should().BeTrue("the second arrival skips");
         for (int index = 0; index < program.Length; index++)
         {
-            machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
+            machine.Target.Processor.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
         }
     }
 
@@ -322,7 +322,7 @@ public sealed class Trs80TapeSkipTests
         Boot(machine, model3: false);
         ITapeSkip skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
         Type(machine, "HELLO\r");
-        RunUntil(machine, () => machine.Target.ProgramCounter == skip.Boundary);
+        RunUntil(machine, () => machine.Target.Processor.ProgramCounter == skip.Boundary);
         skip.Expired.Should().BeFalse("the head is at or before the name's end");
         RunUntil(machine, () => Count(machine, "*?") == 2);
         skip.Expired.Should().BeTrue("the ROM read the blocks itself");
@@ -385,7 +385,7 @@ public sealed class Trs80TapeSkipTests
         byte[] memory = new byte[0x10000 - 0x3C00];
         for (int index = 0; index < memory.Length; index++)
         {
-            memory[index] = machine.Target.Peek((ushort)(0x3C00 + index));
+            memory[index] = machine.Target.Processor.Peek((ushort)(0x3C00 + index));
         }
 
         return memory;
@@ -413,7 +413,7 @@ public sealed class Trs80TapeSkipTests
         char[] screen = new char[64 * 16];
         for (int index = 0; index < screen.Length; index++)
         {
-            int value = machine.Target.Peek((ushort)(0x3C00 + index)) & 0x7F;
+            int value = machine.Target.Processor.Peek((ushort)(0x3C00 + index)) & 0x7F;
             screen[index] = (char)(value < 0x20 ? value + 0x40 : value);
         }
 

@@ -382,8 +382,12 @@ internal sealed partial class DebugSession
     private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels)
     {
         IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? SecondProcessor : null;
-        uint mask = (bank?.InstructionSet ?? Target.InstructionSet).AddressMask;
-        if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
+        uint mask = (bank?.InstructionSet ?? Target.Processor.InstructionSet).AddressMask;
+        if (runner?.Processor is { } processor && processor.Registers.Value(processor.Frame, ProgramCounter) is { } pc)
+        {
+            yield return (int)(pc & mask);
+        }
+
         foreach (int label in codeLabels) { yield return label; }
     }
 }

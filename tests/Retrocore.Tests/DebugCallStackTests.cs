@@ -299,14 +299,14 @@ public class DebugCallStackTests
         for (int slice = 0; reference.CycleCount < 1_000_000; slice++)
         {
             int cycles = slices[slice % slices.Length];
-            for (int i = 0; i < cycles; i++) { reference.StepCycle(); }
+            for (int i = 0; i < cycles; i++) { reference.Processor.StepCycle(); }
             run(cycles);
 
             batched.CycleCount.Should().Be(reference.CycleCount);
-            batched.IsInstructionBoundary.Should().Be(reference.IsInstructionBoundary);
-            Registers(batched.Frame).Should().Equal(Registers(reference.Frame));
-            DebugFrame[] expected = reference.CallStack.Frames(reference.Frame);
-            DebugFrame[] actual = batched.CallStack.Frames(batched.Frame);
+            batched.Processor.IsInstructionBoundary.Should().Be(reference.Processor.IsInstructionBoundary);
+            Registers(batched.Processor.Frame).Should().Equal(Registers(reference.Processor.Frame));
+            DebugFrame[] expected = reference.Processor.CallStack.Frames(reference.Processor.Frame);
+            DebugFrame[] actual = batched.Processor.CallStack.Frames(batched.Processor.Frame);
             actual.Select(Registers).Should().BeEquivalentTo(expected.Select(Registers), options => options.WithStrictOrdering());
             deepest = Math.Max(deepest, expected.Length - 1);
         }

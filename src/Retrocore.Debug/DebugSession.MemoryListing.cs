@@ -245,7 +245,7 @@ internal sealed partial class DebugSession
     // the window) and the hints file's marks.
     private SpaceAnalysis AnalyzeSpace(DebugMemoryBank? bank, JsonObject args, long origin)
     {
-        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
         HashSet<int> forced = [];
         if (args["starts"] is JsonArray starts)
         {
@@ -277,7 +277,7 @@ internal sealed partial class DebugSession
 
         // Each byte is read once, and each address's position found once, as a long data statement's would otherwise
         // be checked against memory again at every byte of it.
-        IDebugMemory modules = bank is null ? Target : new BankMemory(bank);
+        IDebugMemory modules = bank is null ? Target.Processor : new BankMemory(bank);
         ListingMemory memory = new(modules, address => MemoryByte(bank, address), origin);
         Dictionary<int, DebugPosition?> positions = [];
         DebugPosition? Position(int address)
@@ -393,8 +393,8 @@ internal sealed partial class DebugSession
     private int? DirectPage(InstructionSet set)
     {
         if (!set.Description.Registers.Any(register => register.Name == DirectPageRegister)) { return null; }
-        bool own = ReferenceEquals(set.Description, Target.InstructionSet.Description);
-        long? page = own ? Target.Registers.Value(Target.Frame, DirectPageRegister) : null;
+        bool own = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
+        long? page = own ? Target.Processor.Registers.Value(Target.Processor.Frame, DirectPageRegister) : null;
         return page is { } value ? (int)(value & 0xFF) : -1;
     }
 
@@ -405,7 +405,7 @@ internal sealed partial class DebugSession
     private JsonArray? BreakpointsAt(DebugMemoryBank? bank, IDebugMemory memory, InstructionSet set, int address)
     {
         if (!_breakpoints.TryGetValue((uint)address, out List<BreakpointSite>? sites)) { return null; }
-        bool machineCode = ReferenceEquals(set.Description, Target.InstructionSet.Description);
+        bool machineCode = ReferenceEquals(set.Description, Target.Processor.InstructionSet.Description);
         bool Stops(BreakpointSite site) => site switch
         {
             { Bank: { } banked } => bank is not null && string.Equals(banked.Name, bank.Name, StringComparison.Ordinal),

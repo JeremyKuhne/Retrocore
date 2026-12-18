@@ -326,7 +326,8 @@ public sealed class T64Tests
 
             int address = (page << 8) | 1;
             byte[] program = Program((byte)page);
-            Enumerable.Range(address, program.Length).Select(at => target.Peek((ushort)at)).Should().Equal(program);
+            Enumerable.Range(address, program.Length).Select(at => target.Processor.Peek((ushort)at))
+                .Should().Equal(program);
 
             tape.Record(tape.Pulses.Count, 352);
             JsonObject? Act(string action, JsonObject args) =>
@@ -428,7 +429,8 @@ public sealed class T64Tests
             }
 
             int address = BinaryPrimitives.ReadUInt16LittleEndian(prg);
-            Enumerable.Range(address, prg.Length - 2).Select(at => target.Peek((ushort)at)).Should().Equal(prg[2..]);
+            Enumerable.Range(address, prg.Length - 2).Select(at => target.Processor.Peek((ushort)at))
+                .Should().Equal(prg[2..]);
         }
         finally
         {

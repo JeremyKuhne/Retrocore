@@ -17,7 +17,7 @@ namespace Retrocore.Hosting;
 ///   cycle counts and contracts; a target holds what depends on the CPU or the machine.
 ///  </para>
 /// </remarks>
-internal interface IDebugTarget : IDebugProcessor
+internal interface IDebugTarget
 {
     /// <summary>
     ///  Gets the processors that run code on the machine, each shown as its own thread: the machine's own CPU first,
@@ -69,6 +69,12 @@ internal interface IDebugTarget : IDebugProcessor
     ///  launch id, such as the PET's <c>pet2001-basic2</c>; null when the state names none.
     /// </summary>
     string? MachineModel { get; }
+
+    /// <summary>
+    ///  Gets the processor this target debugs: the machine's CPU, or, for another processor's view, such as the
+    ///  SoftCard's Z80, that processor.
+    /// </summary>
+    IDebugProcessor Processor { get; }
 
     /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another

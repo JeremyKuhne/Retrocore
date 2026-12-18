@@ -6,11 +6,10 @@ using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
-// Instructions of a set whose opcodes are 16-bit words given as bit patterns, as the 68000's are: operands go into
-// the opcode word's bits and into extension words the set's codec parses and encodes.
+// Instructions of a set whose opcodes are 8- or 16-bit words given as bit patterns, as the 68000's are: operands go
+// into the opcode word's bits and into extension words the set's codec parses and encodes.
 internal static partial class AssemblyCompiler
 {
-    private const int OpcodeWordSize = 2;
 
     /// <summary>
     ///  Finds the first of a mnemonic's forms whose syntax matches and whose ext fields have a codec that parses them.
@@ -246,14 +245,13 @@ internal static partial class AssemblyCompiler
         IsaEncoding opcode = codes.Encodings[encoding];
         OperandForm form = codes.Forms[opcode.Form];
         bool big = codes.Endianness == Endianness.Big;
-        uint word = big
-            ? (uint)(opcode.OpcodeByte(0) << 8 | opcode.OpcodeByte(1))
-            : (uint)(opcode.OpcodeByte(0) | opcode.OpcodeByte(1) << 8);
+        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1)];
+        codes.TryReadOpcodeWord(opcodeBytes, out uint word);
 
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];
         PatternHoles(matcher, statement.EncodingOperand, form, holes);
         int line = statement.Line;
-        int position = OpcodeWordSize;
+        int position = codes.OpcodeWordSize;
         IReadOnlyList<int> order = form.ExtensionOrder;
         for (int index = 0; index < form.FieldCount; index++)
         {
@@ -312,7 +310,7 @@ internal static partial class AssemblyCompiler
             throw new AssemblyError(line, $"{codes.MnemonicName(statement.Mnemonic)} cannot take '{statement.EncodingOperand}'.");
         }
 
-        PutPatternWord(destination, word, big);
+        codes.WriteOpcodeWord(destination, word);
     }
 
     private static void PutPatternWord(Span<byte> destination, uint value, bool big)

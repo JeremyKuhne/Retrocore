@@ -9,7 +9,7 @@ namespace Retrocore.Isa;
 public static partial class IsaParser
 {
     // Bit-pattern opcode lines describe a CPU whose opcodes are 16-bit words with operand fields in their bits,
-    // such as the 68000's:
+    // such as the 68000's, or 8-bit ones, such as GPL's:
     //
     //   0111_DDD_0_iiiiiiii  MOVEQ  Quick  $1=i $2=D
     //
@@ -18,21 +18,24 @@ public static partial class IsaParser
     // order named, so $1=MR reads M's bits above R's wherever they are in the word. An ext field names its class
     // after a colon, such as $1=MR:alterable, which the set's ExtensionWordCodec knows. The options of an opcode
     // line follow as usual. A word that two lines match decodes as the line that fixes more bits; one where the
-    // two fix as many is an error, found when the set is built.
+    // two fix as many is an error, found when the set is built, as is a set whose patterns differ in length.
     private const int PatternBits = 16;
 
-    // A pattern token: sixteen 0, 1 or letter characters, with underscores between groups.
-    private static bool IsPattern(string token)
+    // A pattern token: eight or sixteen 0, 1 or letter characters, with underscores between groups.
+    private static bool IsPattern(string token) => PatternLength(token) is 8 or PatternBits;
+
+    // The bits of a token of 0, 1, letter and underscore characters, or 0 for any other token.
+    private static int PatternLength(string token)
     {
         int bits = 0;
         foreach (char character in token)
         {
             if (character == '_') { continue; }
-            if (character is not ('0' or '1') && !IsLetter(character)) { return false; }
+            if (character is not ('0' or '1') && !IsLetter(character)) { return 0; }
             bits++;
         }
 
-        return bits == PatternBits;
+        return bits;
     }
 
     private static bool IsLetter(char character) => character is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z');
@@ -68,7 +71,8 @@ public static partial class IsaParser
         uint value = 0;
         uint mask = 0;
         Dictionary<char, List<int>> letters = [];
-        int bit = PatternBits;
+        int width = PatternLength(tokens[0]);
+        int bit = width;
         foreach (char character in tokens[0])
         {
             if (character == '_') { continue; }
@@ -126,11 +130,12 @@ public static partial class IsaParser
         if (!listed.Add((section, key))) { throw Error(number, "The section lists this pattern twice."); }
         bindings.Sort((left, right) => left.Field.CompareTo(right.Field));
         // The set puts the word into bytes once the description's byte order is known.
-        entries[key] = new(value, 2, tokens[1], formName, undocumented)
+        int size = width / 8;
+        entries[key] = new(value, (byte)size, tokens[1], formName, undocumented)
         {
             Cycles = cycles,
             CyclesTaken = taken,
-            Pattern = new((ushort)value, (ushort)mask, [.. bindings])
+            Pattern = new((ushort)value, (ushort)mask, [.. bindings], size)
         };
     }
 

@@ -2,12 +2,13 @@
 
 What changes in the SDK's major version 1: its `RC_` defines, its headers, the names they bring in from the ROM sources
 they include, and its memory maps. Within a major version the SDK only adds ([Versions of the
-SDK](../../docs/backlog/Sdk.md#versions-of-the-sdk)): a name keeps its value, and a map keeps its load and high
-addresses and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds` checks that against
-[`Baselines/Sdk1.txt`](../../tests/Retrocore.Tests/Baselines/Sdk1.txt): each value name a target's build defines but the
-linker's `__BSS_` names (macros are not checked yet), with its historical names, and each map's addresses, free memory
-and zero page. A change that adds updates the baseline; a fix that changes a value or takes memory back is listed here,
-under the version of the tool that carries it, with the reason.
+SDK](../../docs/backlog/Sdk.md#versions-of-the-sdk)): a name keeps its value, a macro its parameters, and a map keeps
+its load and high addresses and frees at least the memory and zero page it did. `SdkCompatibilityTests.SdkOneOnlyAdds`
+checks that against [`Baselines/Sdk1.txt`](../../tests/Retrocore.Tests/Baselines/Sdk1.txt): each value name a target's
+build defines but the linker's `__BSS_` names, with its historical names, each macro a target's `.inc` headers define,
+with its parameters, and each map's addresses, free memory and zero page. A change that adds updates the baseline; a fix
+that changes a value or a macro's parameters, or takes memory back, is listed here, under the version of the tool that
+carries it, with the reason.
 
 ## Unreleased (previews from the local feed)
 

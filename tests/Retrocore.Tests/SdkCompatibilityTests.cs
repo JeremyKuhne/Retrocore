@@ -13,9 +13,10 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Within a major version the SDK only adds: every value a target's build names, the tool's <c>RC_</c> defines and its
-///  headers' equates and labels (not yet their macros), historical names included, keeps its value, and every memory
-///  map keeps its load and high addresses and frees at least the memory and zero page it did. <c>Baselines/Sdk1.txt</c> records SDK 1 so far; a change that
-///  adds updates it, and one that changes a value is a fix listed in <c>sdk/1/CHANGELOG.md</c>.
+///  headers' equates and labels, historical names included, keeps its value, every macro a target's <c>.inc</c> headers
+///  define keeps its parameters, and every memory map keeps its load and high addresses and frees at least the memory
+///  and zero page it did. <c>Baselines/Sdk1.txt</c> records SDK 1 so far; a change that adds updates it, and one that
+///  changes a value or a macro's parameters, or takes memory back, is a fix listed in <c>sdk/1/CHANGELOG.md</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -86,9 +87,12 @@ public sealed class SdkCompatibilityTests
         ("coco3", "diskbasic", "cpu machine"),
     ];
 
-    private const string Promise = "within SDK 1 a name keeps its value and a map keeps its load and high addresses "
-        + "and frees at least the memory and zero page it did; a fix that changes one is listed in sdk/1/CHANGELOG.md "
-        + "and the baseline updated (RETROCORE_UPDATE_SDK_BASELINE=1)";
+    // The constants the test adds to each target's source to ask which of the SDK's macros its headers define.
+    private const string MacroProbe = "__RC_MACRO_";
+
+    private const string Promise = "within SDK 1 a name keeps its value, a macro its parameters, and a map keeps its "
+        + "load and high addresses and frees at least the memory and zero page it did; a fix that changes one is "
+        + "listed in sdk/1/CHANGELOG.md and the baseline updated (RETROCORE_UPDATE_SDK_BASELINE=1)";
 
     private string _folder = "";
 
@@ -112,8 +116,8 @@ public sealed class SdkCompatibilityTests
     }
 
     /// <summary>
-    ///  Every name and map the baseline records is still there with the same value, and the baseline lists what the
-    ///  SDK has now, so an addition is recorded as it is made.
+    ///  Every name, macro and map the baseline records is still there with the same value, and the baseline lists what
+    ///  the SDK has now, so an addition is recorded as it is made.
     /// </summary>
     [TestMethod]
     public void SdkOneOnlyAdds()
@@ -124,7 +128,7 @@ public sealed class SdkCompatibilityTests
         if (Environment.GetEnvironmentVariable("RETROCORE_UPDATE_SDK_BASELINE") == "1")
         {
             IEnumerable<string> lines = current.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key} = {pair.Value}");
-            File.WriteAllLines(path, ["# SDK 1's names and maps, which a change within the major keeps. See SdkCompatibilityTests.", .. lines]);
+            File.WriteAllLines(path, ["# SDK 1's names, macros and maps, which a change within the major keeps. See SdkCompatibilityTests.", .. lines]);
             Assert.Fail($"Rewrote {path}: review its diff, then run again without RETROCORE_UPDATE_SDK_BASELINE.");
         }
 
@@ -186,6 +190,8 @@ public sealed class SdkCompatibilityTests
     private Dictionary<string, string> Current(string root)
     {
         Dictionary<string, string> entries = [];
+        Dictionary<string, string> macros = Macros(root);
+        string probes = string.Concat(macros.Keys.Select(macro => $"{MacroProbe}{macro} = .definedmacro({macro})\n"));
         foreach ((string machine, string environment, string? headers) in s_targets)
         {
             // CP/M runs on a Z80, a SoftCard's on the Apple II, and the Altair's 8080 is its catalog CPU.
@@ -197,13 +203,21 @@ public sealed class SdkCompatibilityTests
                 """);
 
             string includes = string.Concat((headers ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(header => $".include <{header}.inc>\n"));
-            File.WriteAllText(Path.Join(folder, "main.s"), $"{includes}.include <environment.inc>\n");
+            File.WriteAllText(Path.Join(folder, "main.s"), $"{includes}.include <environment.inc>\n{probes}");
             AssemblyResult result = SourceAnalysis.Assemble(ProjectSources.RootFor(RetrocoreProject.Load(folder).Target("t")), _ => null).Result;
             result.Success.Should().BeTrue($"{machine}/{environment}'s headers assemble: {string.Join("; ", result.Diagnostics.Select(error => error.Message))}");
             // The linker's __BSS_ names say where the headers' output goes, and they emit none; they are not the SDK's.
             foreach ((string name, long value) in result.SymbolsWithHistoricalNames.Where(pair => !pair.Key.StartsWith("__BSS_", StringComparison.Ordinal)))
             {
-                entries[$"name {machine}/{environment} {name}"] = "$" + value.ToString("X", CultureInfo.InvariantCulture);
+                if (!name.StartsWith(MacroProbe, StringComparison.Ordinal))
+                {
+                    entries[$"name {machine}/{environment} {name}"] = "$" + value.ToString("X", CultureInfo.InvariantCulture);
+                }
+                else if (value != 0)
+                {
+                    string macro = name[MacroProbe.Length..];
+                    entries[$"macro {machine}/{environment} {macro}"] = $"({macros[macro]})";
+                }
             }
         }
 
@@ -218,6 +232,43 @@ public sealed class SdkCompatibilityTests
         }
 
         return entries;
+    }
+
+    // Each macro the SDK's .inc headers define, by its name, with its parameters as "a, b", whatever the spacing, a
+    // comma after the name or a comment on the line. The name is read as .macro reads it; the parameters are only split
+    // at their commas, as .macro checks them when a target includes the header. A name two headers define must take the
+    // same parameters in each, which a target that includes either is promised.
+    private static Dictionary<string, string> Macros(string root)
+    {
+        const string Directive = ".macro";
+        Dictionary<string, string> macros = [];
+        string sdk = Path.Join(root, "sdk", "1");
+        foreach (string header in Directory.EnumerateFiles(sdk, "*.inc", SearchOption.AllDirectories))
+        {
+            foreach (string line in File.ReadLines(header))
+            {
+                string text = line.Split(';', 2)[0].Trim();
+                if (!text.StartsWith(Directive, StringComparison.OrdinalIgnoreCase)
+                    || (text.Length > Directive.Length && AssemblySyntax.IsWord(text[Directive.Length])))
+                {
+                    continue;
+                }
+
+                string rest = text[Directive.Length..].Trim();
+                int length = AssemblySyntax.IdentifierSegmentLength(rest);
+                length.Should().BePositive($"a .macro line names its macro: {header}: {line}");
+                string name = rest[..length];
+                string list = rest[length..].Trim();
+                if (list.StartsWith(',')) { list = list[1..]; }
+                string parameters = list.Trim().Length == 0 ? "" : string.Join(", ", list.Split(',').Select(parameter => parameter.Trim()));
+                if (!macros.TryAdd(name, parameters))
+                {
+                    macros[name].Should().Be(parameters, $"each header that defines {name} gives it the same parameters ({header})");
+                }
+            }
+        }
+
+        return macros;
     }
 
     // Whether a map's value now keeps the baseline's load and high addresses and frees at least the memory and zero

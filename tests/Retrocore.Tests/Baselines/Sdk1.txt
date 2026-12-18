@@ -1,4 +1,9 @@
-# SDK 1's names and maps, which a change within the major keeps. See SdkCompatibilityTests.
+# SDK 1's names, macros and maps, which a change within the major keeps. See SdkCompatibilityTests.
+macro apple2-iie-enhanced/prodos MliCall = (number, parameters)
+macro apple2-iie/prodos MliCall = (number, parameters)
+macro apple2-iiplus/prodos MliCall = (number, parameters)
+macro apple3/sos SosCall = (number, parameters)
+macro trs80-model4/trsdos Svc = (number)
 map bare/apple1-16k.map.json = load $0300 high - free $0280-$3FFF zeroPage $00-$23 $2C-$FF
 map bare/apple1-32k.map.json = load $0300 high - free $0280-$7FFF zeroPage $00-$23 $2C-$FF
 map bare/apple1-4k.map.json = load $0300 high - free $0280-$0FFF zeroPage $00-$23 $2C-$FF

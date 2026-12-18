@@ -1393,11 +1393,11 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
 
 - **D3a, the board in the 1541 mode** (built): `Cbm1571` and `Cbm1571Roms` (310654-03 or -05) on the map the 64H157
   decodes (`Cbm1571Bus`): RAM, VIA 1 and 2, the WD1770 (the shared `WesternDigitalFloppyDiskController`, with no disk
-  yet), the CIA and the 32K ROM. VIA 1's port A reads the track 0 sensor and BYTE READY and drives the fast bus's
-  direction, the side and the mode; PA5 high runs the processor, VIAs and CIA at 2 MHz. `ISerialDrive` lets
-  `C128Machine` hold 1541s and 1571s alike. `Cbm1571Tests`: the map, DOS 3.0's version message, and a format, save and
-  load in each of the 128's modes, the drive staying in the 1541 mode. Open: VIA 1's PA6, which the DOS makes an output,
-  is not modelled.
+  yet), the CIA and the 32K ROM. VIA 1's port A reads the track 0 sensor and BYTE READY, and PA5, the mode, high runs
+  the processor, VIAs and CIA at 2 MHz. `ISerialDrive` lets `C128Machine` hold 1541s and 1571s alike. `Cbm1571Tests`:
+  the map, DOS 3.0's version message, and a format, save and load in each of the 128's modes, the drive staying in the
+  1541 mode. PA1, the fast bus's direction, waits for D3b and PA2, the side, for D3c; PA6, which the DOS also makes an
+  output, is open.
 - **D3b, the fast serial bus**: the CIA's SP and CNT on DATA and SRQ through VIA 1's PA1 in the drive, and CIA 1's
   through the MMU's FSDIR in the 128 (input direction off in C64 mode); the 1571 mode and burst loads in C128 mode, with
   the 40-pin gate array's TED input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin

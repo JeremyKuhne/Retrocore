@@ -43,7 +43,8 @@ public class Cbm1571Tests
         Assert.AreEqual(0xFF, bus.Read(0x1403));
         Assert.AreEqual(0x66, bus.Read(0x1803), "VIA 1 and VIA 2 are apart");
 
-        // The WD1770's track register, at $2001, again at $3FFD; the CIA's timer A latch through $7FF4.
+        // The WD1770's track register, at $2001, again at $3FFD; the CIA's timer A latch, low at $4004 and high
+        // through $7FF5.
         bus.Write(0x2001, 0x22);
         Assert.AreEqual(0x22, bus.Read(0x3FFD));
         bus.Write(0x4004, 0x34);

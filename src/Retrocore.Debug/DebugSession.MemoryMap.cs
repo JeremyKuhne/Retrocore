@@ -81,7 +81,7 @@ internal sealed partial class DebugSession
     private (string Name, string Kind, bool Mapped, bool Written) MapArea(DebugMemoryBank? bank, uint inSpace)
     {
         Enum read = Target.Processor.ReadArea(inSpace);
-        if (bank is null) { return (AreaName(read), Target.KindAt(inSpace), true, true); }
+        if (bank is null) { return (AreaName(read), Target.Processor.KindAt(inSpace), true, true); }
         ushort address = (ushort)inSpace;
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
         bool reads = bank.ReadBy(Target.Processor, address), writes = bank.WrittenBy(Target.Processor, address);

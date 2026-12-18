@@ -26,12 +26,13 @@ internal sealed record ProcessorAddressSpace(IDebugTarget View, string Name, str
     /// <inheritdoc/>
     public bool Write(uint address, uint value)
     {
-        if (address > View.Processor.InstructionSet.AddressMask || value > byte.MaxValue || !View.CanPoke(address))
+        IDebugProcessor cpu = View.Processor;
+        if (address > cpu.InstructionSet.AddressMask || value > byte.MaxValue || !cpu.CanPoke(address))
         {
             return false;
         }
 
-        View.Poke(address, (byte)value);
+        cpu.Poke(address, (byte)value);
         return true;
     }
 }

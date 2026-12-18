@@ -1,0 +1,16 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Xerox Alto's emulated instruction set, the Nova-like one that task 0's standard microcode runs, as a debugger
+# sees it: its registers. Memory is 16-bit words, addressed by word, and the instructions are one word each, so this
+# description has no encodings; AltoEmulatorDisassembler writes them in the notation of the Alto's assembler, ASM.
+# Reference: Alto Hardware Manual (Xerox, May 1979), section 3.1 and appendix E.
+#
+# PC, AC0-AC3 and CARRY are the emulator's registers (3.1): the standard microcode keeps PC in R6 and AC0-AC3 in R3-R0;
+# CARRY is the emulator's carry flip-flop. Numbers are octal, as the Alto's documents write them.
+
+[isa]
+endian big
+address-bits 16
+registers PC:16 AC0:16 AC1:16 AC2:16 AC3:16 CARRY:1

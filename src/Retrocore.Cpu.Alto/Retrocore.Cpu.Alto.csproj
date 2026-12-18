@@ -9,6 +9,7 @@
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <EmbeddedResource Include="Roms\*.mu" LogicalName="Retrocore.Cpu.Alto.Roms.%(Filename)%(Extension)" />
     <AdditionalFiles Include="AltoMicrocodeIsa.txt" RetrocoreIsaClass="Retrocore.Cpu.Alto.AltoMicrocodeIsa" />
+    <AdditionalFiles Include="AltoEmulatorIsa.txt" RetrocoreIsaClass="Retrocore.Cpu.Alto.AltoEmulatorIsa" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Generators\Retrocore.Generators.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />

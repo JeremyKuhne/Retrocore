@@ -544,3 +544,12 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   (now in the plans repository) and runs a 74181 model on its outputs against `AltoAlu.Compute`. The image gives ALUF
   16B and 17B as BUS (logical A), as the engine already had, and shows TSELECT taking T from the bus for ALUF 0 and
   from the ALU for 16B and 17B: the same value either way, so `LoadsTFromAlu` keeps section 2.1's marks.
+- **Phase 2d-1, the emulator's instruction set and disassembler** (2026-12-18): `AltoEmulatorIsa` (registers PC,
+  AC0-AC3 and CARRY, section 3.1) and `AltoEmulatorDisassembler`, which writes the emulator's instructions in the
+  notation of the Alto's assembler, ASM, as section 3.1's examples do: `LDA 0 4,2`, `STA 3 .+4`, `JMP @3`, `ADCL# 1 0
+  SZC`, with octal numbers, and the S group by appendix E and section 3 (`CYCLE n`, `JSRII`, `JSRIS`, `CONVERT` and
+  the parameterless 61000B-61026B by name; a word the manual names no instruction for, a trap, or a CYCLE with bits
+  8-11 set, as its octal value). The instruction set description has no encodings, as the microcode's hasn't: the
+  description format's encodings are byte-addressed, and the Alto's memory is 16-bit words addressed by word, so the
+  disassembler and the assembler (2d-2) stand alone, as the microcode's do, and the shared instruction set tables are
+  unchanged. `AltoEmulatorDisassemblerTests` checks the manual's examples and the S group.

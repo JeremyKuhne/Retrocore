@@ -1465,6 +1465,8 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   byte-identical to 390059-01 (`C128RomSourceTests`).
 - D5b, **built**: the Z80 BIOS, `C128/Z80Bios.asm`, `$D000-$DFFF` of 318020 (the same in -03 and -05), with the 8502's
   boot code (BIOS02) as 6502 code under `.logicalorg`, byte-identical to both (`C128RomSourceTests`).
+- D5c, **built**: the monitor, `C128/MachineLanguageMonitor.asm`, `$B000-$BFFF` of 318019 with `REVISION` 2 or 4,
+  named from *Mapping the Commodore 128*, byte-identical to both (`C128RomSourceTests`).
 
 #### D6. The debugger and clients
 

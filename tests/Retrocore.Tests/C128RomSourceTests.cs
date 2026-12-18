@@ -8,7 +8,8 @@ using Retrocore.Hosting;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, and the Z80 BIOS.
+///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01, the Z80 BIOS and the
+///  monitor.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,6 +23,10 @@ public sealed class C128RomSourceTests
     private const string CharactersDigest = "F08D8F525B44F5CBB3F5776739FCDFF737886E1813F1EB7A20AEDB128DB1D4A8";
 
     private const string Z80BiosDigest = "39C7656B326E4AD724FF4B50C995CB3B2B8FF9ED3BB2B4D277EB0ECD3CAC062F";
+
+    private const string Monitor02Digest = "F3CDD1B3C5C7D81C4978AAD988D2DAD7CAFE87032F7DB7DF3BD81A2128415895";
+
+    private const string Monitor04Digest = "8C377DA290F9BC30ECA9F2451A6EBA582E8E6271AF52DFB0EF85B38B5EB8DC75";
 
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
 
@@ -87,6 +92,44 @@ public sealed class C128RomSourceTests
         byte[] image = C128SdkModules.AssembleZ80Bios(Sources);
         File.ReadAllBytes(early).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-03 carries it");
         File.ReadAllBytes(late).AsSpan(0x1000, 0x1000).SequenceEqual(image).Should().BeTrue("318020-05 carries it");
+    }
+
+    /// <summary>
+    ///  Each revision of the monitor builds byte-identically to the last 4K of its chip, 318019-02 or -04.
+    /// </summary>
+    /// <param name="revision">The chip's revision.</param>
+    /// <param name="digest">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(2, Monitor02Digest)]
+    [DataRow(4, Monitor04Digest)]
+    public void MonitorMatchesTheChip(int revision, string digest)
+    {
+        byte[] image = C128SdkModules.AssembleMonitor(Sources, revision);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == digest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, $"318019-0{revision}.u34");
+        if (File.Exists(chip))
+        {
+            int first = image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip).AsSpan(0x3000, 0x1000));
+            because = $"the first difference is at ${0xB000 + first:X4}";
+        }
+
+        hash.Should().Be(digest, because);
+    }
+
+    /// <summary>
+    ///  The two revisions differ only in the unused space from <c>$BFC0</c> on.
+    /// </summary>
+    [TestMethod]
+    public void MonitorRevisionsDifferOnlyAtTheEnd()
+    {
+        byte[] early = C128SdkModules.AssembleMonitor(Sources, 2);
+        byte[] late = C128SdkModules.AssembleMonitor(Sources, 4);
+        early.AsSpan(0, 0xFC0).SequenceEqual(late.AsSpan(0, 0xFC0)).Should().BeTrue("the monitor's code is the same");
+        early.AsSpan(0xFC0).SequenceEqual(late.AsSpan(0xFC0)).Should().BeFalse("-04 adds a copyright notice");
     }
 
     /// <summary>

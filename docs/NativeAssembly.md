@@ -537,8 +537,7 @@ For disassembly, `--hints` can give the known mode at exact instruction addresse
 `"modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }`. The flags are CPU bits:
 `m: false` selects a 16-bit accumulator immediate in native mode, and `x: true` selects an 8-bit index immediate.
 Omitted bits are unknown, and `e: true` fixes both widths to eight bits. A hint does not mark its address as an
-entry point or carry to the next instruction. The exporter still emits state-dependent instructions as `.byte`,
-since the native assembler does not interpret these hints.
+entry point or carry to the next instruction. The assembler reads the exported width directives, not the hints.
 
 With `"inferModes": true`, W65C816 flow analysis can infer widths along statically known paths in the same bank.
 It tracks carry for `XCE` and the width changes from `REP` and `SEP`. Paths must agree at joins. An unknown

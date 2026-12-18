@@ -96,12 +96,20 @@ size and hash. The text beside each scan is OCR, so each number taken from it is
 20. `mac-technical-notes-1986` and `mac-technical-notes-1987`: Apple's *Macintosh Technical Notes* for those years.
 21. `classic-mac-tech-info-2002` (third party, a secondary source): the analog board's video, sweep and power circuits.
 22. `apple-drive-command-and-status-codes` (written from the SWIM3 driver; secondary): the Sony drives' registers.
+23. `inside-macintosh-vol3-1985`: *Inside Macintosh* Volume III (1985): its chapter 2, "The Macintosh Hardware",
+    supersedes [2].
+24. `inside-macintosh-vol4-1986`: *Inside Macintosh* Volume IV (1986): the Plus and 512K enhanced, their 128 KB ROM,
+    SCSI Manager, 800K disks, HFS, the new keyboard and the new clock chip.
+25. `inside-macintosh-vol5-1986`: *Inside Macintosh* Volume V (1986): the SE and II, the ADB Manager (text only in
+    the plans repository; its 127 MB scan is fetched from the URL its README gives).
+26. `designing-cards-drivers-mac-ii-se-1987`: *Designing Cards and Drivers for the Macintosh II and Macintosh SE*
+    (Apple, 1987): the SE's expansion bus, the 96-pin processor-direct slot.
+27. `pic-series-data-manual-1983`: *PIC Series Microcomputer Data Manual* (General Instrument, 1983): the PIC1650
+    family, including the PIC1654 (512 × 12 ROM, 32 × 8 RAM).
 
-Still to find (phase 0): *Inside Macintosh* Volumes III-V (archive.org's copies are lending-only; IV covers the Plus's
-SCSI Manager and 800K disks, V the SE and the ADB Manager), the *Macintosh Family Hardware Reference* (1988), the
-SE's developer notes, the real-time clock's own specification, the ADB transceiver's (General Instrument PIC1654S)
-data sheet, the M0110, M0110A and M0120's documents, and the PALs' equations (Bitsavers has JEDEC dumps of the 1983
-prototypes' PALs and notes on the Plus's HAL, which are hardware evidence to decode).
+Still to find (phase 0): the *Macintosh Family Hardware Reference* (1988), the SE's developer notes, the real-time
+clock's own specification, the M0110, M0110A and M0120's documents, and the PALs' equations (Bitsavers has JEDEC dumps
+of the 1983 prototypes' PALs and notes on the Plus's HAL, which are hardware evidence to decode).
 
 ## The hardware
 
@@ -125,7 +133,7 @@ From the documents above, cited by number and section. Phase 0 answers the quest
 | Real-time clock | Apple's custom chip on PB0-PB2: a 4-byte seconds counter, parameter RAM kept by a battery (20 bytes on the 128K and 512K, 256 bytes on the 512Ke, Plus and SE), a write-protect register, a serial command protocol clocked by software, and a one-second interrupt on CA2 [2 The Real-Time Clock] [1 ch. 3]. |
 | Keyboard (128K-Plus) | A serial keyboard on the VIA's CB1 (clock) and CB2 (data): the keyboard clocks every bit both ways, eight 330 µs cycles to the Mac and eight 400 µs cycles from it, after the Mac pulls the data line low; commands Inquiry, Instant, Model Number and Test, and the key transitions; the M0120 keypad sits between the keyboard and the Mac [2 The Keyboard and Keypad] [6] [1 ch. 7]. |
 | Mouse (128K-Plus) | Quadrature on the SCC's DCDs and the VIA's PB4-PB5, button on PB3 [2] [1 ch. 7]. |
-| ADB (SE) | A transceiver microcontroller, clocked at 3.672 MHz [1 ch. 3] (its part is not in the documents; MAME's device list names a General Instrument PIC1654S, to confirm in phase 0) between the VIA's shift register and the single-wire bus: the VIA drives its state on ST0/ST1, it raises the ADB interrupt on PB3, and the bus carries Talk, Listen, SendReset and Flush to up to 16 addressed devices with their registers 0-3, service requests and collision detection [1 ch. 8]. The Apple Standard Keyboard and Mouse are the devices [1 ch. 8]. |
+| ADB (SE) | A transceiver microcontroller, clocked at 3.672 MHz [1 ch. 3] (Apple's documents don't name the part; MAME's device list names a General Instrument PIC1654S, whose family [27] describes, to confirm in phase 0) between the VIA's shift register and the single-wire bus: the VIA drives its state on ST0/ST1, it raises the ADB interrupt on PB3, and the bus carries Talk, Listen, SendReset and Flush to up to 16 addressed devices with their registers 0-3, service requests and collision detection [1 ch. 8]. The Apple Standard Keyboard and Mouse are the devices [1 ch. 8]. |
 | SCSI (Plus, SE) | An NCR 5380 [17] at `$580000`, its registers on A4-A6, with a pseudo-DMA access that the Plus's software paces by polling and the SE's BBU paces with DTACK [1 ch. 3, 11]. |
 | Expansion | The SE's 68000 processor-direct slot [1 ch. 14]; nothing on the classic machines beyond the serial ports and the floppy port (where the Hard Disk 20 also attaches [16]). |
 | Switches | Reset and the programmer's interrupt switch [1 ch. 3]. |
@@ -168,12 +176,12 @@ records their file names and hashes in the plans repository's `RetroCore/assets/
 4. **Keyboards at the protocol level; the ADB transceiver runs its firmware.** The serial keyboards and keypad are
    modeled from their protocol [2] [6] [1 ch. 7], which is all the Mac sees of them; their 8021 firmware is not run.
    The SE's ADB transceiver sits between the ROM's ADB Manager and the bus with timing the ROM depends on, so it runs
-   its 1 KB firmware on a new PIC1654S core, as the Lisa's COP421 runs its firmware, once the PIC165x data sheet is
-   found (phase 0); until then, or if it isn't, the transceiver is modeled from the ADB chapter [1 ch. 8]. The ADB
-   keyboard and mouse are modeled as devices from the same chapter.
+   its 1 KB firmware on a new PIC1654S core built from GI's data manual [27], as the Lisa's COP421 runs its firmware;
+   if phase 0 finds the part is not a PIC1654, the transceiver is modeled from the ADB chapters [1 ch. 8] [25]. The ADB
+   keyboard and mouse are modeled as devices from the same chapters.
 5. **The 68000 debugger learns the Toolbox.** Line-A instructions disassemble with their trap names, the call stack
    steps through a trap's dispatch, and a step over a trap stops after it, with the names from *Inside Macintosh* [3]
-   [4] (and IV-V when found). The low-memory globals get names in memory views.
+   [4] [23] [24] [25]. The low-memory globals get names in memory views.
 6. **ROMs outside the repository, sources later.** Tests that need Apple's ROMs read them from `RETROCORE_MAC_ROMS`,
    as the Lisa's read `RETROCORE_LISA_ROMS`, and are Inconclusive without it; hardware tests use synthetic programs
    written here. The Mac's ROMs are 64-256 KB of Toolbox, far larger than the Lisa's boot ROM, so their SDK sources
@@ -258,8 +266,9 @@ Then, from the documents (and the dumps where they hold the answer):
   RAM.
 - The 400K drive's speed: how the PWM byte maps to the motor's speed [12], and how the ROM's speed table finds it.
 - The keyboards: the M0110 and M0110A's key codes, the keypad's protocol and the timing of Inquiry [2] [6] [1 ch. 7].
-- The ADB transceiver: the PIC1654S data sheet (General Instrument's PIC1650 series), the transceiver's state codes
-  on ST0/ST1 [1 ch. 8], and whether its 1 KB firmware runs without anything else.
+- The ADB transceiver: that it is a PIC1654 (its 1 KB dump, if it holds 512 12-bit words in 16 bits each, against the
+  PIC1654's 512 × 12 ROM [27]), its state codes on ST0/ST1 [1 ch. 8], and whether its firmware runs without anything
+  else.
 - The SCC: which vector modes the ROM uses, and whether the SE's PCLK is 3.672 MHz or the CPU clock (MAME runs the
   SE's at 7.83 MHz).
 - Whether MAME's `mac128k`, `mac512k`, `macplus` and `macse` each reach the Finder (their status is the oracle's

@@ -72,8 +72,8 @@ internal interface IDebugTarget
     string? MachineModel { get; }
 
     /// <summary>
-    ///  Gets the processor this target debugs: the machine's CPU, or, for another processor's view, such as the
-    ///  SoftCard's Z80, that processor.
+    ///  Gets the processor this target debugs, the same one for the target's lifetime: the machine's CPU, or, for
+    ///  another processor's view, such as the SoftCard's Z80, that processor.
     /// </summary>
     IDebugProcessor Processor { get; }
 

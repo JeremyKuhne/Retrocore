@@ -476,9 +476,18 @@ Steps, one PR each:
    do). Stepping a 6801 runs the whole machine until that 6801 finishes its instruction. Built (2026-12-18): each
    6801's view counts the boundaries it reaches (`IBesideProcessor`), and the run checks a 6801's breakpoints
    between the Z80's cycles whenever there are breakpoints; each boundary is met once, a loop's every time round,
-   and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at.
+   and not again where an interrupt taken there returns. Continuing or stepping passes the boundaries it starts at,
+   unless a stop in the middle of the Z80's cycles left them unchecked.
    A 6801 step goes through the session's existing step for a processor without the bus, which runs the machine
-   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before.
+   until that processor has left its boundary and come back to one. Pausing stops the whole machine, as before. Done
+   (PR #865).
 3. **Tests and the oracle.** Session tests that stop in each firmware's main loop by source line, and a check that
    a 6801 stop doesn't change what the machine does (a run with and without the stop ends in the same state).
+   Built (2026-12-18, `Adam6801StopTests`): each 6801 stops at a breakpoint on the first line of its firmware's
+   main loop (a disk line stops whichever drive gets there first), and a run from reset until SmartWriter first
+   draws a SMART key's label ends with every register of the Z80 and the six 6801s the same whether or not the
+   master and the keyboard stopped at the start of their main loops on the way (registers only, not memory). MAME
+   is not needed here, as the check compares the machine with itself; the keyboard's 6801 is traced against MAME
+   on its own (`M6801OracleTests`), the master, Data Pack and disk 6801s only through the whole machine's boot,
+   Data Pack and disk oracle tests, and the printer's not at all.
 

@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 public class Tms9901Tests
 {
     /// <summary>
-    ///  A new chip is as RST1 leaves it: nothing interrupts, every port is an input that reads its pin, the chip is in
-    ///  interrupt mode and the clock is disabled (§2.6).
+    ///  A new chip is as RST1 leaves it: nothing interrupts, every port is an input that reads its pin and the clock
+    ///  is disabled (§2.6); it is also in interrupt mode, which the manual leaves unstated.
     /// </summary>
     [TestMethod]
     public void ResetLeavesAKnownState()

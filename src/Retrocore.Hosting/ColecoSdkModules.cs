@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
 ///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer, Digital Data Pack and disk
-///  drive 6801s, each byte-identical to its ROM.
+///  the second half of EOS's chip, and for the firmware of the Adam's ADAMnet master, keyboard, printer, Digital Data
+///  Pack and disk drive 6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -29,6 +29,11 @@ internal static class ColecoSdkModules
     ///  Gets SmartWriter's source file name.
     /// </summary>
     internal const string SmartWriterSource = "SmartWriter.asm";
+
+    /// <summary>
+    ///  Gets the ADAMnet master firmware's source file name.
+    /// </summary>
+    internal const string MasterSource = "Master.asm";
 
     /// <summary>
     ///  Gets the keyboard firmware's source file name.
@@ -115,6 +120,15 @@ internal static class ColecoSdkModules
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to SmartWriter's ROMs.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterImageSize);
+
+    /// <summary>
+    ///  Assembles the ADAMnet master 6801's firmware.
+    /// </summary>
+    /// <param name="path">The <c>Master.asm</c> source.</param>
+    /// <returns>The 2K assembly at <see cref="FirmwareOrigin"/>, byte-identical to the master's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleMaster(string path) =>
+        Assemble(path, FirmwareOrigin, AdamRoms.MicrocontrollerSize, "M6801");
 
     /// <summary>
     ///  Assembles the keyboard 6801's firmware.

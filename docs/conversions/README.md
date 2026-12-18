@@ -40,6 +40,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The Adam printer's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Printer.asm`), with the SDK's names | Named, not converted | [Printer.md](Printer.md) |
 | The Adam Digital Data Pack drives' 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/DataPack.asm`), with the SDK's names | Named, not converted | [DataPack.md](DataPack.md) |
 | The Adam disk drive's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Disk.asm`), with the SDK's names | Named, not converted | [Disk.md](Disk.md) |
+| The Adam's ADAMnet master 6801's firmware (`src/Retrocore.Machines.Coleco/Roms/Master.asm`), with the SDK's names | Named, not converted | [Master.md](Master.md) |
 
 Each decision has an ID, which commit messages and comments may cite.
 

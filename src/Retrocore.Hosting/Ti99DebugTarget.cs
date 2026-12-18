@@ -58,7 +58,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Ti99Machine Machine => _machine;
+    internal Ti99Machine Machine => _machine;
 
     /// <inheritdoc/>
     public override string ThreadName => "TI-99/4A TMS 9900";

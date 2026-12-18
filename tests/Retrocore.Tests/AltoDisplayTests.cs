@@ -231,7 +231,11 @@ public class AltoDisplayTests
         alto.Engine.R[4].Should().Be(0, "NWW, R4, is moved to WW");
     }
 
-    private static AltoMachine StartIdle()
+    /// <summary>
+    ///  Creates a machine whose emulator is about to run <c>JMP .</c> at 1000B, PC in R6, from ROM0's main loop.
+    /// </summary>
+    /// <returns>The machine, not yet stepped.</returns>
+    internal static AltoMachine StartIdle()
     {
         AltoMachine alto = new();
 
@@ -256,7 +260,12 @@ public class AltoDisplayTests
         alto.Display.Fields.Should().Be(target);
     }
 
-    private static void RunFor(AltoMachine alto, int cycles)
+    /// <summary>
+    ///  Runs a machine for a number of cycles.
+    /// </summary>
+    /// <param name="alto">The machine.</param>
+    /// <param name="cycles">The cycles.</param>
+    internal static void RunFor(AltoMachine alto, int cycles)
     {
         for (int i = 0; i < cycles; i++)
         {

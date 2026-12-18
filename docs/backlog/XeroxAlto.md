@@ -6,8 +6,8 @@ documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of
 oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
 assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
-display (3b) shows ROM0's picture; the other devices are next. The proposed decisions below go ahead as written
-unless Jeremy changes them; each phase ends in a review.
+display (3b) shows ROM0's picture, and the keyboard, mouse and keyset (3c) answer; the disk is next. The proposed
+decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
 
@@ -72,10 +72,10 @@ versions I:24 and II:3), section numbers in brackets. Phase 0 checks each row ag
 | Disk | Up to two Diablo Model 31 drives or one Model 44 [1]: 203 (Model 44: 406) cylinders, 2 tracks a cylinder, 12 sectors a track, 4,872 (9,744) sectors, each a 2-word header, an 8-word label and 256 data words [6]. The controller is a shift register and sector timing; KSEC and KWD's microcode moves every word, working through disk command blocks from KBLK (521B) [6, 6.1]. |
 | Trident | An option for file and print servers: the TriCon controller and T-80 or T-300 drives, its microcode in the RAM. From its own documents (`Tricon.pdf`, `TriconDoc.pdf`). |
 | Ethernet | The 3 Mb/s Ethernet, up to 256 hosts, interconnected by gateways [1, 7]. The Ethernet task's microcode in ROM0 moves each word; EPLOC-EHLOC (600B-610B) are its post location, counts, pointers and host address [App. B]. |
-| Keyboard | An unencoded 64-key keyboard [1], read as four words at KBDAD (177034B-177037B), a 0 for a key held [5.1]. Software polls; nothing interrupts. |
+| Keyboard | The Microswitch keyboard (61 keys in figure 6; the manual's "61 or 64" covers the earlier, larger ADL keyboard) [1], read as four words at KBDAD (177034B-177037B), a 0 for a key held [5.1]. Software polls; nothing interrupts. |
 | Mouse and keyset | The mouse's buttons and the five-finger keyset are bits of UTILIN (177030B) [5.2, 5.3]. The mouse's motion goes to the microcode, which keeps MOUSEX and MOUSEY (424B, 425B) [5.2, App. B]. |
 | Boot | The button at the rear of the keyboard, or `SIO`, resets every task's micro PC [3.3]. The emulator stores the PC in location 0, turns the display off, disables interrupts and reads KBDAD: without BS held, the keys held are a disk address (0 if none), whose sector's data goes to 1-400B and label to 402B-411B, and the emulator starts at 1; with BS held it waits for an Ethernet "breath of life" packet to host 377B and starts at 3. |
-| Options | UTILOUT (177016B, the Diablo HyType printer [5.4.1]), the Orbit and its printers, a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
+| Options | UTILOUT (177016B-177017B, the Diablo HyType printer [5.4.1]), the Orbit and its printers, a Versatec, tape controllers, and BBN-1822, SDLC, BiSync and async communications [1]. |
 
 ### The ROMs
 
@@ -90,7 +90,7 @@ the plans repository. None may be committed.
 | ROM1 microcode (`XM51.U52`, `U54`, `U70`-`U75`) | 1K × 32 bits | XM Mesa 5.1, by the dumpers' checksum file: the Mesa emulator for the 2K ROM configuration. The zip also has a second eight-chip ROM1 set (`XM652.41`, `XM654.41`, `XM670.41`-`XM675.41`) that its checksum file doesn't list, and ContrAlto 2 ships a set whose `U70` differs from the dump; phase 0 identifies each. |
 | Constant PROMs (`C0.3`-`C3.3`, also dumped as `MADR.A3`-`A6`) | 256 × 16 bits | Four 256 × 4 PROMs. |
 | Control PROMs (`2KCTL.U3`, `U38`, `U76`, `3KCRAM.A37`, `SW1_U51_0180`, `SW2_U51_0240`, `SW3K_U51_0783`) | 256 × 4 and 32 × 8 | The 2K control board's and 3K CRAM board's PROMs. The bank-switch PROM sits in position 51: SW2K if ROM1 exists, SW1K if not, and the other one is kept in unused socket 76 [8.4]; this dump's `2KCTL.U76` is the SW1K chip (`SW1_U51_0180`, checksum 0180), so the 2K ROM's is `SW2_U51_0240`. Section 8.4 names only SW1K and SW2K; `SW3K_U51_0783` is the 3K RAM board's (phase 2c-3a); the zip's `C03.BIN` and `CTR.BIN` are copies of `2KCTL.U3` and `U38`. `U3` is the emulator's dispatch on IR and `U38` the task counter, which gives each task's starting address (phase 2c-3a). |
-| Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. |
+| Memory PROMs (`MADR.A32`, `A64`, `A65`, `A90`, `A91`) | 256 × 4 | On the XM memory address interface board. `A32` is the mouse's, built from the board's schematic and matching the dump (phase 3c); `A90` and `A91` decode an encoded keyboard on the XM board's "Keyboard Logic" sheet (sheet 13), the path the ADL keyboard takes; the Microswitch keyboard doesn't use them. |
 | Display PROMs (`DISPL.A38`, `A63`, `A66`) | 256 × 4 and 32 × 8 | On the display control board: the FIFO's control and the horizontal and vertical timing. Built from the board's schematic and matching the dumps (phase 3b). |
 | ALU and Ethernet PROMs (`alu.a10`, `enet.a41`, `a42`, `a49`) | 32 × 8 and 256 × 4 | Not in the Bitsavers dump; the Salto simulator's PROM folder on Bitsavers has images of them (the plans repository's `alto-roms/Salto_roms`), which its checksum lists don't name. The ALU PROM is built from section 2.1's table and matches `alu.a10` (phase 2c-3b); the Ethernet board's come from its schematic, checked against those images. |
 | Alto I (`00_23`-`37_23`, `C0_23`-`C3_23`, `DP14`) | 32 × 256 × 4 | The Alto I's microcode and constants (Bitsavers' `Alto_I_Firmware.zip`), PROMs marked 23 while the manual documents version 24; phase 0 compares them. For the later Alto I variant. |
@@ -150,8 +150,8 @@ code.
    machine runs only what those build, with the logic PROMs below modelled in code from their schematics; the dumps
    check them. Until phase 4 gives ROM1 its source, the machine runs the 1K ROM configuration (ROM0 and the RAM), and
    the 2K ROM becomes its default then. The Ethernet PROMs are modelled in code until phase 5 gives them sources, and
-   the memory and 3K RAM PROMs until phase 6 (the display's are built from its schematic in phase 3b), so no phase
-   needs a dump to run.
+   the memory and 3K RAM PROMs until phase 6 (the display's and the mouse's are built from their schematics in phases
+   3b and 3c), so no phase needs a dump to run.
    - **The microassembler.** Section 9 and the manual's examples use the notation of Mu, Xerox's microassembler: a
      statement is the microinstruction's operations (`L<- MD`, `MAR<- L<- DASTART+1`), its functions (`TASK`,
      `BUS=0`) and its successor (`:label`), with predefinitions that place dispatch targets at aligned addresses and
@@ -325,7 +325,7 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
 ### 6. The rest of the PROMs and options
 
 - The 3K RAM control and memory PROMs as sources, replacing the logic modelled in code, so every PROM the machine
-  has is built from the SDK (the display's are built from its schematic in phase 3b).
+  has is built from the SDK (the display's and the mouse's are built from their schematics in phases 3b and 3c).
 - The 3K RAM configuration.
 - The Trident controller and T-80 and T-300 packs from the TriCon documents; the Orbit and Dover, printing to PDF or
   PNG; the audio DAC (the Smalltalk-72 music system that uses it runs on the Alto I, in phase 7).
@@ -593,3 +593,16 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   every word alike, aren't modeled. `AltoDisplayTests` runs ROM0 on `AltoMachine`: the fields' 874 and 876 half
   lines, MRT every 224 cycles, a full-screen bitmap, low resolution, white on black, tabs and empty blocks, the cursor
   and its x = -1, and the field interrupt reaching WW.
+- **Phase 3c, the keyboard, mouse and keyset** (2026-12-18): `AltoKeyboard` gives KBDAD's four words (177034B-177037B),
+  a bit a key, 0 while down, with `AltoKey` naming the Microswitch keyboard's 61 keys by figure 6's word and bit.
+  `AltoMouse` gives UTILIN (177030B-177033B: the keyset in bits 8-12, the red, blue and yellow buttons in 13-15, the
+  memory configuration switch's bit 6 at 0, normal) and UTILOUT (177016B-177017B), and answers `<-MOUSE`. The mouse
+  logic is on the memory address module (drawing 217173G, `AIM.SIL-1`, PDF page 5): one 74174 samples the encoders' MX1,
+  MX2, MY1 and MY2 as `<-MOUSE` reads, a second keeps the last sample, and the 3601 A32 turns the two into the code;
+  `AltoMouseProm` builds A32 from that, byte-identical to `MADR.A32`. The code is a step of each quadrature axis between
+  reads, as ROM0's `MrtMouse1`-`8` take it; ROM0 adds the MY lines' step to MOUSEX and MX's to MOUSEY. A move given to
+  the machine is taken a step an axis a read, once a scan line. ROM0's code 5 (left and down at once) adds 2 to MOUSEY,
+  not 1 (its `L<- 177777 XOR T`); the tests record it. Choices the documents leave open: the external interface's UTILIN
+  bits read 1 with nothing connected, and the memory configuration switch stays normal. `AltoInputTests` checks A32
+  against the dump, its codes for every step pair, KBDAD through memory and an emulator program, UTILIN, and ROM0 moving
+  MOUSEX and MOUSEY.

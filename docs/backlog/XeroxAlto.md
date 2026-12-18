@@ -671,4 +671,11 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   middle and right buttons are the Alto's red, yellow and blue (`alto/mouse`), with Ctrl+F12 as the boot button.
   `AltoDebugTargetTests` launch it through the debugger. Run and Debug, Start Machine and the Desktop list the
   machines of the host's catalog (`CatalogMachine`), which also names the machines projects target with their CPU; the
-  Alto has no project CPU, so it joins them in 3f-3b, with the Desktop.
+  Alto has no project CPU, so it joins them in 3f-3c, with the Desktop.
+- **Phase 3f-3b, the drives as devices** (2026-12-18): the two Diablo drives are the machine's devices (`disk0`,
+  `disk1`), so the Drives view and `retro/media` load, unload, write-protect and save packs, and the
+  recovery journal keeps a changed one. A pack is a medium (`DiabloPack`, snapshot `alto-dsk`, `DiabloPackCodec` for
+  `.dsk`): a write that changes a bit marks it changed. A write-protected pack keeps its bits, as the Diablo's write
+  protect option "prevents writing by inhibiting Write Current" (81503-03, option 005); the Alto Hardware Manual
+  shows no status bit for it, so the command completes as if written. Next, 3f-3c: the host's catalog, Start Machine,
+  Run and Debug and the Desktop.

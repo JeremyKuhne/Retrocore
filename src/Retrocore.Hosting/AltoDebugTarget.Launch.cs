@@ -21,7 +21,8 @@ internal sealed partial class AltoDebugTarget
     /// <exception cref="ArgumentException">There are more than two images, or one is not a pack image.</exception>
     /// <remarks>
     ///  <para>
-    ///   The packs are read into memory; what the machine writes to them is not saved to their files.
+    ///   What the machine writes to a pack stays in memory until a save (the Drives view's Save) writes it back to its
+    ///   file.
     ///  </para>
     /// </remarks>
     internal static AltoDebugTarget Launch(JsonObject args)
@@ -33,26 +34,23 @@ internal sealed partial class AltoDebugTarget
             throw new ArgumentException("The Alto has two disk drives: disks takes at most two images.");
         }
 
+        AltoDebugTarget target = new(machine);
         for (int number = 0; number < disks.Length; number++)
         {
-            if (disks[number] is not { } path)
+            if (disks[number] is { } path)
             {
-                continue;
+                try
+                {
+                    Insert(machine.Disk.Drives[number], path);
+                }
+                catch (ArgumentException e)
+                {
+                    throw new ArgumentException($"disks[{number}]: {e.Message}", e);
+                }
             }
-
-            path = Path.GetFullPath(path);
-            byte[] image = File.ReadAllBytes(path);
-            if (image.Length != DiabloPack.ImageBytes)
-            {
-                throw new ArgumentException(
-                    $"disks[{number}], {path}, is {image.Length} bytes; a Diablo pack image is "
-                        + $"{DiabloPack.ImageBytes}.");
-            }
-
-            machine.Disk.Drives[number].Pack = DiabloPack.FromImage(image);
         }
 
         machine.Boot();
-        return new AltoDebugTarget(machine);
+        return target;
     }
 }

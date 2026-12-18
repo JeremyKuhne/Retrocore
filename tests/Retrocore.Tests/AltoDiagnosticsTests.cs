@@ -217,7 +217,7 @@ public class AltoDiagnosticsTests
     {
         DiabloPack pack = DiabloPack.FromImage(File.ReadAllBytes(AltoDiskTests.MediaFile("diags.dsk")));
         AltoMachine alto = new();
-        alto.Disk.Drives[0].Pack = pack;
+        alto.Disk.Drives[0].Insert(pack, "diags.dsk", DiabloPackCodec.Name);
         alto.Boot();
         AltoDisplayTests.RunFor(alto, 60_000_000);
         return alto;

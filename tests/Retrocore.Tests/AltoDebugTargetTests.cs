@@ -205,6 +205,69 @@ public class AltoDebugTargetTests
     }
 
     /// <summary>
+    ///  The Diablo drives are devices: retro/media loads a pack into either, write-protects it and saves a change to
+    ///  it back to its file, and a file that isn't a pack leaves the drive's pack in.
+    /// </summary>
+    [TestMethod]
+    public void TheDrivesTakePacks()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-packs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string dsk = Path.Join(folder, "blank.dsk");
+            File.WriteAllBytes(dsk, new DiabloPack().ToImage());
+            string small = Path.Join(folder, "small.dsk");
+            File.WriteAllBytes(small, new byte[100]);
+
+            using AltoDebugTarget target = AltoDebugTarget.Launch([]);
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+            target.InstalledDevices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("dsk"));
+            Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+
+            // A retro/media action on drive 1, with its argument.
+            JsonObject Drive1(string action, string key = "", JsonNode? value = null)
+            {
+                JsonObject args = new() { ["device"] = "disk", ["action"] = action, ["drive"] = 1 };
+                if (key.Length != 0)
+                {
+                    args[key] = value;
+                }
+
+                return media(args);
+            }
+
+            JsonObject state = Drive1("insert", "path", dsk);
+            state["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+            state["disks"]?[1]?["path"]?.GetValue<string>().Should().Be(dsk);
+            DiabloPack pack = target.Machine.Disk.Drives[1].Pack ?? throw new AssertFailedException("Drive 1 is empty.");
+
+            Action wrong = () => Drive1("insert", "path", small);
+            wrong.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+            target.Machine.Disk.Drives[1].Pack.Should().BeSameAs(pack, "a file that isn't a pack leaves the pack in");
+
+            Drive1("writeProtect", "writeProtected", value: true);
+            pack.IsWriteProtected.Should().BeTrue();
+            Drive1("writeProtect", "writeProtected", value: false);
+
+            ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+            words[0] = 0x5A5A;
+            pack.SetWords(DiabloPack.Index(100, 0, 7), words);
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeTrue();
+            Drive1("save");
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeFalse();
+            DiabloPack.FromImage(File.ReadAllBytes(dsk)).Words(DiabloPack.Index(100, 0, 7))[0].Should().Be(0x5A5A);
+
+            Drive1("eject");
+            target.Machine.Disk.Drives[1].Pack.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The display panel's mouse moves the Alto's and presses its buttons: 0 red (left), 1 yellow (middle), 2 blue
     ///  (right).
     /// </summary>

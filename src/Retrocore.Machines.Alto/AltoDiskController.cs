@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Alto;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Alto;
 
@@ -138,9 +139,14 @@ public sealed class AltoDiskController
     private int _strobeCycles;
 
     /// <summary>
+    ///  Creates the controller, with its two drives empty.
+    /// </summary>
+    public AltoDiskController() => Drives = [new(this, 0), new(this, 1)];
+
+    /// <summary>
     ///  The drives.
     /// </summary>
-    public DiabloDrive[] Drives { get; } = [new(), new()];
+    public DiabloDrive[] Drives { get; }
 
     /// <summary>
     ///  The sector under the heads.
@@ -207,11 +213,37 @@ public sealed class AltoDiskController
         }
     }
 
+    /// <summary>
+    ///  The head <c>KADR&lt;-</c> selected, 0 or 1.
+    /// </summary>
+    public int Head => _head;
+
     private bool FatalError => _seekFailed || _notReady || _late;
 
     private int Action => _record < 3 ? (_actions >> (4 - (2 * _record))) & 3 : 0;
 
     private bool Writing => Action >= 2;
+
+    /// <summary>
+    ///  What a drive's heads are doing: seeking while its arm settles, and, on the selected drive, reading or writing
+    ///  while the controller's transfer gate is open (a write to a write-protected pack shows as writing too).
+    /// </summary>
+    /// <param name="drive">The drive.</param>
+    /// <returns>The activity.</returns>
+    internal DeviceActivity ActivityOf(DiabloDrive drive)
+    {
+        if (drive.Seeking)
+        {
+            return DeviceActivity.Seeking;
+        }
+
+        if (drive != SelectedDrive || !drive.Ready || _transfersOff || FatalError || _sectorWake)
+        {
+            return DeviceActivity.Idle;
+        }
+
+        return Writing ? DeviceActivity.Writing : DeviceActivity.Reading;
+    }
 
     /// <summary>
     ///  Resets what the boot resets: sheet 16's RESET sets the sector task's wakeup, so KSEC runs its reset code
@@ -382,20 +414,20 @@ public sealed class AltoDiskController
 
         // The data: the cell is read into the shift register, or written from it.
         DiabloPack? pack = drive.Seeking ? null : drive.Pack;
-        DiabloTrack? track = pack?.Track(DiabloPack.Index(drive.Cylinder, _head, Sector));
+        int index = DiabloPack.Index(drive.Cylinder, _head, Sector);
         bool gate = !_transfersOff && !FatalError && !_sectorWake;
         bool writing = gate && Writing;
         int bit;
         if (writing)
         {
             bit = (_shift >> 15) & 1;
-            track?[_cell] = bit;
+            pack?.Write(index, _cell, bit);
 
             _shift = (_shift << 1) & 0xFFFF;
         }
         else
         {
-            bit = gate && track is not null ? track[_cell] : 0;
+            bit = gate && pack is not null ? pack.Track(index)[_cell] : 0;
             _shift = ((_shift << 1) | bit) & 0xFFFF;
         }
 

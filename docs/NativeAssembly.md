@@ -1241,5 +1241,16 @@ Reassembly of wrapped output needs a mapped-load path, which is not part of the 
 | `.using` | [Using a scope's names](#using-a-scopes-names) |
 | `.word` | [Data](#data) |
 
-ca65's `.debuginfo`, `.list`, `.smart` and `.feature ubiquitous_idents` are accepted and ignored, so shared
-sources assemble.
+ca65's `.debuginfo`, `.list` and `.feature ubiquitous_idents` are accepted and ignored, so shared sources assemble.
+In ca65 source, `.p816` or `.setcpu "65816"` selects W65C816 from that line (`.ifp816` tests for it). Its
+accumulator and index immediates start at eight bits and keep their declared widths across CPU switches.
+Labels in absolute segments use word operands where available; zero-page declarations allow byte operands.
+Relocations add offsets linearly. A near word relocation keeps the low word; it does not turn a `JSR` into
+a cross-bank call. `.addr` retains the low word in 65816 mode and checks the ordinary word range on 6502.
+`z:`, `a:` and `f:` override the address size where a form supports it. Use `JML` and `JSL` for long
+jumps and calls; ca65 also accepts `JMP [pointer]` for the long-indirect jump. In `MVN` and `MVP`,
+an address operand contributes its bank and a `#` operand gives the bank byte directly.
+With `.smart on`, known `REP` and `SEP` masks update the widths in source order; `.smart off` stops those updates.
+Masks can use a stable absolute counter or a label defined there. Masks that still need relocation or native
+layout relaxation leave the widths unchanged and produce a warning. This does not follow runtime control flow
+or track status changes through other instructions.

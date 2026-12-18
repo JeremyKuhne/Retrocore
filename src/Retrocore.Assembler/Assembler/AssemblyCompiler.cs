@@ -63,6 +63,7 @@ internal static partial class AssemblyCompiler
         // Sizing by labels rather than statements keeps the table off the large-object heap for ROM sources.
         int labels = 0;
         bool scoped = false;
+        bool smart = false;
 
         // Only a change of dialect between statements resets local labels, so a single-dialect source starts there.
         AssemblyDialect dialect = project.Statements.Count == 0 ? AssemblyDialect.Native : project.Statements[0].Dialect;
@@ -70,6 +71,7 @@ internal static partial class AssemblyCompiler
         {
             if (node.Label is not null) { labels++; }
             if (!scoped) { scoped = node.Dialect != dialect || AssemblyNameResolver.RequiresResolution(node); }
+            smart |= node.Ca65StatusSet is not null;
             dialect = node.Dialect;
         }
 
@@ -84,15 +86,17 @@ internal static partial class AssemblyCompiler
         // Every name is declared before layout, so an expression recorded before its target is laid out
         // still refers to the symbol a later definition sets.
         AssemblySymbols symbols = new(labels);
+        AssemblySymbols? smartConstants = smart ? new(labels) : null;
         try
         {
-            AssemblyImage? image = Assemble(project, options, sets, symbols, labels, names?.Exports, errors, cancellationToken);
+            AssemblyImage? image = Assemble(project, options, sets, symbols, labels, names?.Exports, errors, cancellationToken, smartConstants);
             if (image is not null) { names?.Publish(image); }
             return image;
         }
         finally
         {
             symbols.Programs.Release();
+            smartConstants?.Programs.Release();
         }
     }
 
@@ -107,6 +111,7 @@ internal static partial class AssemblyCompiler
     /// <param name="exportNames">Optional plain-to-qualified export bindings.</param>
     /// <param name="errors">Receives every independent statement error.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="smartConstants">Source-order constants for smart masks, if the compilation uses them.</param>
     /// <returns>The compiled image, or null when <paramref name="errors"/> received any error.</returns>
     private static AssemblyImage? Assemble(
         AssemblyProject project,
@@ -116,7 +121,8 @@ internal static partial class AssemblyCompiler
         int symbolCapacity,
         Dictionary<string, string>? exportNames,
         List<AssemblyError> errors,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AssemblySymbols? smartConstants)
     {
         // Metadata directives consume model indices but do not occupy entries in the layout array.
         LayoutStatement[] statements = new LayoutStatement[project.Statements.Count];
@@ -139,6 +145,20 @@ internal static partial class AssemblyCompiler
         List<InstructionSet>? cpuSettings = null;
         byte cpuIndex = 0;
         IsaDecodeState immediateWidths = default;
+        // With .smart, remember only explicit changes here; first layout applies them in source order.
+        IsaDecodeState ca65Widths = smartConstants is null ? s_ca65DefaultWidths : default;
+        List<(int Symbol, int Program, int Length, int Line, int Address, ExpressionAddressKind Location)>? smartEquates = null;
+        List<AssemblyDiagnostic>? smartWarnings = null;
+        if (smartConstants is not null)
+        {
+            smartEquates = [];
+            smartWarnings = [];
+            foreach (AssemblyStatement node in project.Statements)
+            {
+                if (node.Label is { } name) { smartConstants.Declare(name); }
+            }
+        }
+
         List<(int Line, byte CpuIndex)>? widthAssertions = null;
         int sectionCount = 0;
         bool noOutputRegions = false;
@@ -232,10 +252,12 @@ internal static partial class AssemblyCompiler
                 else
                 {
                     (widthAssertions ??= []).Add((line, cpuIndex));
+                    bool ca65 = node.Dialect == AssemblyDialect.Ca65;
+                    IsaDecodeState widths = ca65 ? ca65Widths : immediateWidths;
                     bool narrow = mnemonic[^1] == '8';
-                    immediateWidths = mnemonic[1] is 'a' or 'A'
-                        ? immediateWidths with { M = narrow }
-                        : immediateWidths with { X = narrow };
+                    widths = mnemonic[1] is 'a' or 'A' ? widths with { M = narrow } : widths with { X = narrow };
+                    if (ca65) { ca65Widths = widths; }
+                    else { immediateWidths = widths; }
                 }
 
                 continue;
@@ -292,16 +314,23 @@ internal static partial class AssemblyCompiler
                 _ => throw new AssemblyError(line, $"Unsupported directive '{mnemonic}'.")
             };
 
-            IsaDecodeState widths = node.Dialect == AssemblyDialect.Merlin
-                ? new(E: null, immediateWidths.M ?? true, immediateWidths.X ?? true) : immediateWidths;
+            IsaDecodeState statementWidths = node.Dialect switch
+            {
+                AssemblyDialect.Ca65 => ca65Widths,
+                AssemblyDialect.Merlin => new(E: null, immediateWidths.M ?? true, immediateWidths.X ?? true),
+                _ => immediateWidths
+            };
 
             statements[statementCount++] = new(line, label, operation, operand)
             {
                 Location = node.Location,
                 CpuIndex = cpuIndex,
-                ImmediateWidths = widths,
+                Ca65AddressSize = node.Dialect == AssemblyDialect.Ca65 ? (byte)2 : (byte)0,
+                ImmediateWidths = statementWidths,
                 SourceOrder = (node.WidthPolicy ?? options.WidthPolicy) == AssemblyWidthPolicy.SourceOrder
             };
+
+            if (smartConstants is not null && node.Dialect == AssemblyDialect.Ca65) { ca65Widths = default; }
 
             if (operation == LayoutOperation.Section) { sectionCount++; }
             noOutputRegions |= operation == LayoutOperation.DummyStart;
@@ -339,6 +368,8 @@ internal static partial class AssemblyCompiler
 
             if (IsBanked(set)) { symbols.BankPcWidth = Math.Max(symbols.BankPcWidth ?? 0, set.PcWrapBits); }
         }
+
+        smartConstants?.BankPcWidth = symbols.BankPcWidth;
 
         int addressSpace = InstructionEncoding.AddressSpace(widest);
         int imageBankSize = AssemblyAddressRange.BankSize(widest);
@@ -393,6 +424,10 @@ internal static partial class AssemblyCompiler
         bool needsBoundsCheck = false;
         List<(int Line, string Message)>? clamped = null;
         List<AssemblyError> placementErrors = [];
+        IsaDecodeState smartWidths = s_ca65DefaultWidths;
+        bool smartPcKnown = false;
+        bool smartOutputKnown = true;
+        int smartClamps = 0;
         for (int pass = 0; pass < MaximumLayoutPasses; pass++)
         {
             placementErrors.Clear();
@@ -428,7 +463,44 @@ internal static partial class AssemblyCompiler
                 {
                     ref LayoutStatement statement = ref statements[index];
                     InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
-                    SetLocationKind(symbols, selected);
+                    if (statement.Ca65Syntax)
+                    {
+                        bool absoluteLocation = statement.Kind == LayoutOperation.LogicalOrigin
+                            ? !statement.EncodingOperand.IsEmpty : context.Logical;
+
+                        statement.Ca65AddressSize = absoluteLocation ? AbsoluteCa65Location : sections[current].Ca65LocationSize;
+                    }
+
+                    SetLocationKind(symbols, selected, statement.Ca65AddressSize);
+                    int? absoluteAddress = null;
+                    if (pass == 0 && smartConstants is not null && smartEquates is not null && smartWarnings is not null)
+                    {
+                        smartConstants.LocationKind = symbols.LocationKind;
+                        if (statement.Ca65Syntax)
+                        {
+                            IsaDecodeState asserted = statement.ImmediateWidths;
+                            smartWidths = smartWidths with
+                            {
+                                M = asserted.M ?? smartWidths.M,
+                                X = asserted.X ?? smartWidths.X
+                            };
+
+                            statement.ImmediateWidths = smartWidths;
+                        }
+
+                        absoluteAddress = smartPcKnown && context.Logical && !context.Provisional ? context.Address : null;
+                        TrackCa65Widths(
+                            project.Statements[statement.Line],
+                            statement.Line,
+                            smartConstants,
+                            smartEquates,
+                            absoluteAddress,
+                            selected.Name == "W65C816",
+                            errors,
+                            smartWarnings,
+                            ref smartWidths);
+                    }
+
                     if (statement.Kind == LayoutOperation.Section)
                     {
                         if (context.DummyLine >= 0)
@@ -444,6 +516,8 @@ internal static partial class AssemblyCompiler
                         statement.Offset = context.Offset;
                         if (statement.Label is { } sectionLabel)
                         {
+                            byte size = statement.Ca65Syntax ? sections[current].Ca65LocationSize : (byte)0;
+                            SetLocationKind(symbols, selected, size);
                             changed |= symbols.SetLocation(sectionLabel, context.Address);
                         }
                     }
@@ -465,6 +539,28 @@ internal static partial class AssemblyCompiler
                             ref context,
                             allowShrink,
                             pass == 0);
+                    }
+
+                    if (pass == 0 && smartConstants is not null && smartEquates is not null)
+                    {
+                        int clamps = context.Clamped?.Count ?? 0;
+                        (smartPcKnown, smartOutputKnown) = clamps == smartClamps
+                            ? Ca65LayoutStability(
+                                smartOutputKnown,
+                                RelativeAlignment(in statement, in context),
+                                in statement,
+                                selected,
+                                smartConstants,
+                                smartEquates,
+                                absoluteAddress,
+                                errors)
+                            : (false, false);
+
+                        smartClamps = clamps;
+                        if (smartPcKnown && statement.Kind == LayoutOperation.LogicalOrigin && statement.Label is { } originLabel)
+                        {
+                            smartConstants.SetValue(smartConstants.Declare(originLabel), statement.Address, smartConstants.LocationKind);
+                        }
                     }
                 }
                 catch (AssemblyError error) when (pass == 0)
@@ -542,7 +638,7 @@ internal static partial class AssemblyCompiler
             {
                 ref LayoutStatement statement = ref statements[index];
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
-                SetLocationKind(symbols, selected);
+                SetLocationKind(symbols, selected, statement.Ca65AddressSize);
                 OperandFormMatcher selectedMatcher = matchers?[statement.CpuIndex] ?? matcher;
                 Emit(
                     in statement, selected, selectedMatcher, symbols, statement.NoOutput ? scratch : images[statement.Section],
@@ -586,6 +682,7 @@ internal static partial class AssemblyCompiler
 
         return new(output, exported, symbols.Snapshot(), declared, statements, statementCount, project)
         {
+            AdditionalWarnings = smartWarnings,
             InstructionSets = cpuSettings is null ? [codes] : [.. cpuSettings],
             HistoricalNames = HistoricalNames(symbols, declared, versions)
         };
@@ -620,6 +717,7 @@ internal static partial class AssemblyCompiler
     private static LayoutOperation DataOperation(ReadOnlySpan<char> mnemonic) => mnemonic.Length switch
     {
         5 when mnemonic.Equals(".WORD", StringComparison.OrdinalIgnoreCase) => LayoutOperation.Word,
+        5 when mnemonic.Equals(".ADDR", StringComparison.OrdinalIgnoreCase) => LayoutOperation.Ca65Address,
         5 when mnemonic.Equals(".DBYT", StringComparison.OrdinalIgnoreCase) => LayoutOperation.BigEndianWord,
         5 => LayoutOperation.Byte,
         6 => LayoutOperation.Dword,
@@ -789,6 +887,10 @@ internal static partial class AssemblyCompiler
             {
                 changed = symbols.SetValue(constantId, constant, kind);
             }
+            else if (kind.Ca65Size != 0)
+            {
+                changed = symbols.RecordAddressKind(constantId, kind);
+            }
 
             // A .set version becomes visible only after its own operand reads the previous version.
             symbols.Bind(constantId);
@@ -804,6 +906,10 @@ internal static partial class AssemblyCompiler
             {
                 changed |= symbols.SetValue(anchor, context.DummyLine < 0 ? offset : context.DummyOffset);
             }
+        }
+        else if (statement.Ca65Syntax && statement.Label is { } unplaced)
+        {
+            changed = symbols.RecordAddressKind(symbols.Declare(unplaced), symbols.LocationKind);
         }
 
         // Data and assertions evaluate only at emission, which other errors skip. Checking them in the first
@@ -845,6 +951,7 @@ internal static partial class AssemblyCompiler
                 length = (int)(statement.LiteralValue ??= DataLength(statement.EncodingOperand, statement.Line, allowStrings: true));
                 break;
             case LayoutOperation.Word:
+            case LayoutOperation.Ca65Address:
             case LayoutOperation.BigEndianWord:
                 length = (int)(statement.LiteralValue ??= checked(
                     DataLength(statement.EncodingOperand, statement.Line, allowStrings: false) * 2));
@@ -895,12 +1002,13 @@ internal static partial class AssemblyCompiler
                         $".align requires a power-of-two alignment within the {AddressSpaceText(context.AddressSpace)} address space.");
                 }
 
-                // As in ld65, a linker segment aligns relative to its own start; an absolute counter aligns itself.
-                length = context.SegmentRelative && !context.Logical
+                // ca65 aligns the segment offset even while .org overrides the logical PC.
+                bool relativeAlignment = RelativeAlignment(in statement, in context);
+                length = relativeAlignment
                     ? AlignAddress(offset, (int)alignment) - offset
                     : AlignAddress(address, (int)alignment) - address;
 
-                if ((!context.SegmentRelative || context.Logical) && bankSize != 0 && alignment > bankSize && length != 0)
+                if (!relativeAlignment && bankSize != 0 && alignment > bankSize && length != 0)
                 {
                     int toEnd = AssemblyAddressRange.BytesToBankEnd(address, bankSize);
                     int bankOrigin = AssemblyAddressRange.Advance(address, toEnd, bankSize);
@@ -1084,6 +1192,7 @@ internal static partial class AssemblyCompiler
             case LayoutOperation.Byte:
             case LayoutOperation.HighAscii:
             case LayoutOperation.Word:
+            case LayoutOperation.Ca65Address:
             case LayoutOperation.Dword:
             case LayoutOperation.BigEndianWord:
             case LayoutOperation.FarAddress:
@@ -1111,8 +1220,13 @@ internal static partial class AssemblyCompiler
                     {
                         image[offset++] = (byte)(Byte(value, statement.Line) | high);
                     }
-                    else if (statement.Kind is LayoutOperation.Word or LayoutOperation.BigEndianWord)
+                    else if (statement.Kind is LayoutOperation.Word or LayoutOperation.BigEndianWord or LayoutOperation.Ca65Address)
                     {
+                        if (statement.Kind == LayoutOperation.Ca65Address && codes.Name == "W65C816")
+                        {
+                            value &= ushort.MaxValue;
+                        }
+
                         int word = Word(value, statement.Line);
 
                         bool bigEndian = statement.Kind == LayoutOperation.BigEndianWord;
@@ -1204,7 +1318,8 @@ internal static partial class AssemblyCompiler
             form,
             statement.Line,
             statement.ForcesAbsolute,
-            statement.ForcesZeroPage);
+            statement.ForcesZeroPage,
+            statement.Ca65Syntax);
 
         if (matcher.HasHoles(form.Id))
         {
@@ -1305,7 +1420,7 @@ internal static partial class AssemblyCompiler
         if (IsBanked(fields.Codes))
         {
             string? error = BankedOperandError(
-                fields.Codes, fields.Form, fieldIndex, fields.Address, kind, fields.ForcesAbsolute, fields.ForcesZeroPage, ref value);
+                fields.Codes, fields.Form, fieldIndex, fields.Address, kind, fields.ForcesAbsolute, fields.ForcesZeroPage, ref value, fields.Ca65Syntax);
 
             if (error is not null) { throw new AssemblyError(line, error); }
         }
@@ -1974,6 +2089,7 @@ internal static partial class AssemblyCompiler
         LayoutOperation.Byte => true,
         LayoutOperation.HighAscii => true,
         LayoutOperation.Word => true,
+        LayoutOperation.Ca65Address => true,
         LayoutOperation.Dword => true,
         LayoutOperation.BigEndianWord => true,
         LayoutOperation.FarAddress => true,
@@ -2282,8 +2398,9 @@ internal static partial class AssemblyCompiler
     ///  Decides whether a dialect's first CPU directive also selects the CPU for preceding statements.
     /// </summary>
     /// <param name="dialect">The syntax of the CPU directive.</param>
-    /// <returns>False for Merlin's source-order selections.</returns>
-    internal static bool SelectsInitialInstructionSet(AssemblyDialect dialect) => dialect != AssemblyDialect.Merlin;
+    /// <returns>False for source-order CPU selections in ca65 and Merlin.</returns>
+    internal static bool SelectsInitialInstructionSet(AssemblyDialect dialect) =>
+        dialect is not (AssemblyDialect.Ca65 or AssemblyDialect.Merlin);
 
     /// <summary>
     ///  Maps a .cpu operand to its instruction set, such as <c>Mos6502</c> or the subset <c>65SC02</c>.

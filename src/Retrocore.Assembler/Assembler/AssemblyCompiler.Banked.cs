@@ -8,14 +8,18 @@ namespace Retrocore.Assembler;
 
 internal static partial class AssemblyCompiler
 {
+    private const byte AbsoluteCa65Location = 3;
+
     private static bool IsBanked(InstructionSet set) => set.PcWrapBits < set.AddressBits;
 
     private static uint PcMask(InstructionSet set) => uint.MaxValue >> (32 - set.PcWrapBits);
 
-    private static void SetLocationKind(AssemblySymbols symbols, InstructionSet set)
+    private static void SetLocationKind(AssemblySymbols symbols, InstructionSet set, byte ca65Size)
     {
         if (!symbols.BankPcWidth.HasValue) { return; }
-        symbols.LocationKind = IsBanked(set) ? new(1 << set.PcWrapBits) : ExpressionAddressKind.Qualified;
+        symbols.LocationKind = ca65Size == AbsoluteCa65Location
+            ? ExpressionAddressKind.Scalar
+            : new(IsBanked(set) && ca65Size == 0 ? 1 << set.PcWrapBits : -1, ca65Size);
     }
 
     private static void ResolveInstructionMnemonic(
@@ -120,17 +124,33 @@ internal static partial class AssemblyCompiler
         ReadOnlyMemory<char> expression = matcher.Expression(statement.EncodingOperand, form);
         bool known = TryLayoutValue(ref statement, expression, symbols, address, out long value, out ExpressionAddressKind kind);
         if (statement.SourceOrder && statement.Encoding is { } first) { return set.Encodings[first].Form; }
-        if (!known) { return form; }
+        if (!known && !statement.Ca65Syntax) { return form; }
 
         int minimumSize = !allowShrink && statement.Encoding is { } previous ? set.Forms[set.Encodings[previous].Form].Size : 0;
+        int minimumOperandSize = 0;
+        if (statement.Ca65Syntax)
+        {
+            minimumOperandSize = known || kind.Ca65Size != 0 ? kind.Ca65Size
+                : symbols.Programs.ProducesByte(statement.ProgramStart, statement.ProgramLength) ? 1 : 2;
+        }
+
         while (OperandFormMatcher.AvailableNarrowForm(set, statement.Mnemonic, form) is int narrow and >= 0)
         {
             OperandForm candidate = set.Forms[narrow];
             long operand = value;
+            int operandSize = OperandForm.FieldSize(candidate.Field(0));
+            bool fits = true;
+            if (known)
+            {
+                string? error = BankedOperandError(
+                    set, candidate, 0, address, kind, forcesAbsolute: false, forcesZeroPage: false, ref operand, statement.Ca65Syntax);
+
+                fits = error is null && FitsNarrowOperand(operandSize, operand);
+            }
+
             if (candidate.Size < minimumSize
-                || BankedOperandError(
-                    set, candidate, 0, address, kind, forcesAbsolute: false, forcesZeroPage: false, ref operand) is not null
-                || !FitsNarrowOperand(OperandForm.FieldSize(candidate.Field(0)), operand))
+                || operandSize < minimumOperandSize
+                || !fits)
             {
                 break;
             }
@@ -190,7 +210,8 @@ internal static partial class AssemblyCompiler
         ExpressionAddressKind kind,
         bool forcesAbsolute,
         bool forcesZeroPage,
-        ref long value)
+        ref long value,
+        bool ca65)
     {
         OperandFieldKind field = form.Field(fieldIndex);
         // The form's bank metadata describes its leading address or a relative target, not trailing values.
@@ -199,8 +220,9 @@ internal static partial class AssemblyCompiler
             return null;
         }
 
-        bool qualified = kind != ExpressionAddressKind.Scalar;
-        if (fieldIndex == 0 && qualified && form.IsRegisterRelative && !forcesZeroPage)
+        bool qualified = kind.BankSize != 0;
+        bool ca65Direct = ca65 && kind.Ca65Size == 1 && field == OperandFieldKind.Byte;
+        if (fieldIndex == 0 && qualified && form.IsRegisterRelative && !forcesZeroPage && !ca65Direct)
         {
             return "A bank-qualified address cannot be used as an implicit register-relative offset.";
         }
@@ -208,6 +230,27 @@ internal static partial class AssemblyCompiler
         IsaBankSource bank = fieldIndex == 0 && form.Role == OperandRole.Pointer ? form.PointerBank : form.AddressBank;
         uint pcMask = PcMask(set);
         uint bankMask = set.AddressMask & ~pcMask;
+        if (ca65
+            && field == OperandFieldKind.Word
+            && ((form.Role != OperandRole.Pointer && bank is IsaBankSource.Program or IsaBankSource.Data)
+                || form.Name is "StackAbsolute" or "AbsoluteIndexedIndirect"))
+        {
+            if (kind.Ca65Size > 2)
+            {
+                return "Far expression is outside the ca65 near address range.";
+            }
+
+            if (kind.Ca65Size != 0)
+            {
+                value &= pcMask;
+                qualified = false;
+            }
+            else if (value > pcMask)
+            {
+                return "Constant is outside the ca65 near address range.";
+            }
+        }
+
         switch (bank)
         {
             case IsaBankSource.Program
@@ -233,7 +276,7 @@ internal static partial class AssemblyCompiler
                 if (value > pcMask) { return "Operand is outside bank zero."; }
                 break;
             case IsaBankSource.Data when field == OperandFieldKind.Word:
-                if (forcesAbsolute)
+                if (forcesAbsolute || (ca65 && kind.Ca65Size != 0))
                 {
                     if (value < 0 || (ulong)value > set.AddressMask)
                     {

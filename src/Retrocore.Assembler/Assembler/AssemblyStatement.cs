@@ -113,6 +113,16 @@ public sealed class AssemblyStatement
     public AssemblyDialect Dialect { get; set; }
 
     /// <summary>
+    ///  Gets or sets the explicit ca65 address size, in bytes, on a section declaration.
+    /// </summary>
+    internal byte Ca65SectionAddressSize { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether ca65 smart mode tracks this status instruction: true for SEP, false for REP.
+    /// </summary>
+    internal bool? Ca65StatusSet { get; set; }
+
+    /// <summary>
     ///  Gets whether the statement is a <c>.scope</c> line lowered to the scope's hidden start label.
     /// </summary>
     internal bool OpensScope { get; init; }

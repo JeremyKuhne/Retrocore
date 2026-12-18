@@ -22,9 +22,11 @@ internal static class Ca65Frontend
     /// <param name="text">The original line.</param>
     /// <param name="time">The reproducible build timestamp.</param>
     /// <param name="isMacro">Whether an operation names a macro defined so far.</param>
+    /// <param name="sectionAddressSize">A section's explicit address size in bytes, or zero when absent.</param>
     /// <returns>Native syntax for the shared preprocessor and compiler.</returns>
-    internal static string Translate(ReadOnlySpan<char> text, DateTimeOffset time, Func<string, bool> isMacro)
+    internal static string Translate(ReadOnlySpan<char> text, DateTimeOffset time, Func<string, bool> isMacro, out byte sectionAddressSize)
     {
+        sectionAddressSize = 0;
         ReadOnlySpan<char> source = AssemblySyntax.WithoutComment(text).Trim();
         if (source.IsEmpty) { return ""; }
         int labelLength = AssemblySyntax.IdentifierLength(source);
@@ -79,6 +81,7 @@ internal static class Ca65Frontend
                     // ca65 2.19's 65C02 is the Rockwell set: bit instructions without WAI and STP.
                     "\"65C02\"" => "Rockwell65C02",
                     "\"65SC02\"" => "65SC02",
+                    "\"65816\"" => "W65C816",
                     _ => operand
                 };
 
@@ -89,6 +92,8 @@ internal static class Ca65Frontend
                 return $"{prefix}.cpu {RequireEmpty(operand, "Rockwell65C02")}";
             case ".PSC02":
                 return $"{prefix}.cpu {RequireEmpty(operand, "65SC02")}";
+            case ".P816":
+                return $"{prefix}.cpu {RequireEmpty(operand, "W65C816")}";
             case ".CODE":
                 return $"{prefix}.section {RequireEmpty(operand, "CODE")}";
             case ".RODATA":
@@ -100,7 +105,7 @@ internal static class Ca65Frontend
             case ".ZEROPAGE":
                 return $"{prefix}.section {RequireEmpty(operand, "ZEROPAGE")}";
             case ".SEGMENT":
-                return $"{prefix}.section {Segment(operand)}";
+                return $"{prefix}.section {Segment(operand, out sectionAddressSize)}";
             case ".ORG":
                 return $"{prefix}.logicalorg {Expression(operand, time)}";
             case ".RELOC":
@@ -138,7 +143,6 @@ internal static class Ca65Frontend
                     : throw new AssemblyError(0, ".macpack requires a package name.");
 
             case ".ADDR":
-                return $"{prefix}.word {Expressions(operand, time, first: 0)}";
             case ".BYTE":
             case ".WORD":
             case ".DWORD":
@@ -157,8 +161,24 @@ internal static class Ca65Frontend
                 return $"{prefix}.assert {Assertion(operand, time)}";
         }
 
-        return operation[0] == '.' ? $"{prefix}{operation} {operand}" : $"{prefix}{operation} {Instruction(operand, time)}";
+        if (operation[0] == '.') { return $"{prefix}{operation} {operand}"; }
+        string normalized = operation.ToUpperInvariant();
+        if (normalized is "MVN" or "MVP")
+        {
+            List<string> banks = Split(operand);
+            if (banks.Count == 2)
+            {
+                return $"{prefix}{operation} {MoveBank(banks[0], time)},{MoveBank(banks[1], time)}";
+            }
+        }
+
+        string instruction = Instruction(operand, time);
+        if (normalized == "JMP" && instruction.StartsWith('[')) { operation = "JML"; }
+        return $"{prefix}{operation} {instruction}";
     }
+
+    private static string MoveBank(string operand, DateTimeOffset time) =>
+        operand.StartsWith('#') ? Expression(operand[1..], time) : $".bankbyte({Expression(operand, time)})";
 
     private static string RequireEmpty(string operand, string replacement) =>
         operand.Length == 0 ? replacement : $"\"{operand}\"";
@@ -182,21 +202,22 @@ internal static class Ca65Frontend
         return string.Join(", ", names);
     }
 
-    private static string Segment(string operand)
+    private static string Segment(string operand, out byte size)
     {
+        size = 0;
         if (!AssemblySyntax.IsStringLiteral(operand))
         {
             // An address-size suffix only describes how ca65 sizes symbols; the linker type still governs placement.
             int close = operand.Length > 1 && operand[0] == '"' ? operand.IndexOf('"', 1) : -1;
             string suffix = close < 0 ? "" : operand[(close + 1)..].Trim();
             if (suffix.Length < 2 || suffix[0] != ':') { return operand; }
-            string size = suffix[1..].Trim();
-            if (!size.Equals("zeropage", StringComparison.OrdinalIgnoreCase)
-                && !size.Equals("absolute", StringComparison.OrdinalIgnoreCase)
-                && !size.Equals("direct", StringComparison.OrdinalIgnoreCase))
+            string name = suffix[1..].Trim();
+            size = name.ToUpperInvariant() switch
             {
-                throw new AssemblyError(0, $"Unsupported segment address size '{size}'.");
-            }
+                "ZEROPAGE" or "DIRECT" => 1,
+                "ABSOLUTE" => 2,
+                _ => throw new AssemblyError(0, $"Unsupported segment address size '{name}'.")
+            };
 
             operand = operand[..(close + 1)];
         }
@@ -231,34 +252,36 @@ internal static class Ca65Frontend
         string width = "";
         if (text.Length > 2 && text[1] == ':' && text[2] != ':' && text[0] is 'a' or 'A' or 'z' or 'Z' or 'f' or 'F')
         {
-            width = text[..2];
+            width = text[0] is 'f' or 'F' ? "l:" : text[..2];
             text = text[2..].TrimStart();
         }
 
-        if (text.Length != 0 && text[0] == '(')
+        if (text.Length != 0 && text[0] is '(' or '[')
         {
-            int close = Close(text);
+            char opening = text[0];
+            char closing = opening == '(' ? ')' : ']';
+            int close = Close(text, opening, closing);
             string inner = text[1..close];
             string after = text[(close + 1)..].Trim();
-            if (after.Length == 0)
+            List<string> parts = Split(inner);
+            bool indexedY = after.Length > 1 && after[0] == ',' && after.AsSpan(1).Trim().Equals("y", StringComparison.OrdinalIgnoreCase);
+            if (parts.Count == 1 && (after.Length == 0 || indexedY))
             {
-                List<string> parts = Split(inner);
-                if (parts.Count == 1) { return $"{width}({Expression(inner, time)})"; }
-                if (parts.Count == 2 && parts[1].Equals("x", StringComparison.OrdinalIgnoreCase))
-                {
-                    return $"{width}({Expression(parts[0], time)},{parts[1]})";
-                }
-            }
-            else if (after[0] == ',' && after.AsSpan(1).Trim().Equals("y", StringComparison.OrdinalIgnoreCase))
-            {
-                return $"{width}({Expression(inner, time)}),{after.AsSpan(1).Trim()}";
+                return $"{width}{opening}{Expression(inner, time)}{closing}{(indexedY ? ",y" : "")}";
             }
 
-            // ca65 always reads a leading parenthesis as indirect addressing.
+            if (opening == '('
+                && parts.Count == 2
+                && ((after.Length == 0 && parts[1].Equals("x", StringComparison.OrdinalIgnoreCase))
+                    || (indexedY && parts[1].Equals("s", StringComparison.OrdinalIgnoreCase))))
+            {
+                return $"{width}({Expression(parts[0], time)},{parts[1]}){(indexedY ? ",y" : "")}";
+            }
+
+            // A leading group is indirect addressing, not expression grouping.
             throw new AssemblyError(0, "Illegal addressing mode.");
         }
 
-        if (text.Length != 0 && text[0] == '[') { return width + text; }
         List<string> items = Split(text);
         for (int index = 0; index < items.Count; index++)
         {
@@ -292,7 +315,7 @@ internal static class Ca65Frontend
         return trimmed.Length == 0 ? trimmed : Ca65Expression.Translate(trimmed, time) ?? trimmed;
     }
 
-    private static int Close(string text)
+    private static int Close(string text, char opening, char closing)
     {
         int depth = 0;
         for (int index = 0; index < text.Length; index++)
@@ -304,17 +327,17 @@ internal static class Ca65Frontend
                 if (close < 0) { break; }
                 index = close;
             }
-            else if (character == '(')
+            else if (character == opening)
             {
                 depth++;
             }
-            else if (character == ')' && --depth == 0)
+            else if (character == closing && --depth == 0)
             {
                 return index;
             }
         }
 
-        throw new AssemblyError(0, "Unbalanced parentheses.");
+        throw new AssemblyError(0, opening == '(' ? "Unbalanced parentheses." : "Unbalanced brackets.");
     }
 
     /// <summary>

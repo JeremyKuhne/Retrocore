@@ -37,6 +37,16 @@ internal sealed class ExpressionPrograms
     internal int Count { get; private set; }
 
     /// <summary>
+    ///  Tests whether the expression has an explicitly byte-sized result even if its value is not known.
+    /// </summary>
+    /// <param name="start">The program's first step.</param>
+    /// <param name="length">The number of steps in the program.</param>
+    /// <returns>Whether the last step extracts a byte.</returns>
+    internal bool ProducesByte(int start, int length) =>
+        length > 0 && _operations[start + length - 1].Kind is
+            ExpressionOperationKind.LowByte or ExpressionOperationKind.HighByte or ExpressionOperationKind.BankByte;
+
+    /// <summary>
     ///  Appends one step to the program being recorded.
     /// </summary>
     /// <param name="operation">The step.</param>
@@ -96,6 +106,7 @@ internal sealed class ExpressionPrograms
         Span<ExpressionAddressKind> kinds = !banked ? []
             : length <= StackBufferSize ? stackalloc ExpressionAddressKind[StackBufferSize] : new ExpressionAddressKind[length];
 
+        Span<bool> resolved = !banked ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
         int top = 0;
         bool known = true;
         foreach (ExpressionOperation operation in _operations.AsSpan(start, length))
@@ -103,18 +114,34 @@ internal sealed class ExpressionPrograms
             switch (operation.Kind)
             {
                 case ExpressionOperationKind.Constant:
-                    if (banked) { kinds[top] = operation.AddressKind; }
+                    if (banked)
+                    {
+                        kinds[top] = operation.AddressKind;
+                        resolved[top] = true;
+                    }
+
                     stack[top++] = operation.Value;
                     break;
                 case ExpressionOperationKind.Address:
-                    if (banked) { kinds[top] = symbols.LocationKind; }
+                    if (banked)
+                    {
+                        kinds[top] = symbols.LocationKind;
+                        resolved[top] = true;
+                    }
+
                     stack[top++] = address;
                     break;
                 case ExpressionOperationKind.Symbol:
                     // Zero is a placeholder for an unresolved symbol, as in the interpreter.
                     int id = (int)operation.Value;
-                    known &= symbols.TryGetValue(id, out long symbol);
-                    if (banked) { kinds[top] = symbols.AddressKind(id); }
+                    bool found = symbols.TryGetValue(id, out long symbol);
+                    known &= found;
+                    if (banked)
+                    {
+                        kinds[top] = symbols.AddressKind(id);
+                        resolved[top] = found;
+                    }
+
                     stack[top++] = symbol;
                     break;
                 case ExpressionOperationKind.Negate:
@@ -128,7 +155,17 @@ internal sealed class ExpressionPrograms
                     break;
                 default:
                     long right = stack[--top];
-                    if (!known)
+                    if (banked && (!resolved[top - 1] || !resolved[top]))
+                    {
+                        kinds[top - 1] = OffsetKind(
+                            operation.Kind, kinds[top - 1], kinds[top], resolved[top - 1] ? stack[top - 1] : null, resolved[top] ? right : null);
+
+                        resolved[top - 1] = false;
+                        stack[top - 1] = 0;
+                        break;
+                    }
+
+                    if (!banked && !known)
                     {
                         stack[top - 1] = 0;
                         break;
@@ -143,8 +180,45 @@ internal sealed class ExpressionPrograms
         }
 
         value = stack[0];
-        addressKind = banked && known ? kinds[0] : default;
+        addressKind = banked && (known || kinds[0].Ca65Size != 0) ? kinds[0] : default;
         return known;
+    }
+
+    /// <summary>
+    ///  Sizes a ca65 address with a known scalar offset, even when its placement is still unresolved.
+    /// </summary>
+    /// <param name="operation">The binary operator.</param>
+    /// <param name="left">The left operand's provenance.</param>
+    /// <param name="right">The right operand's provenance.</param>
+    /// <param name="leftValue">The left value, if available.</param>
+    /// <param name="rightValue">The right value, if available.</param>
+    /// <returns>The address kind, or no known declaration size.</returns>
+    internal static ExpressionAddressKind OffsetKind(
+        ExpressionOperationKind operation,
+        ExpressionAddressKind left,
+        ExpressionAddressKind right,
+        long? leftValue,
+        long? rightValue) => operation switch
+        {
+            ExpressionOperationKind.Add or ExpressionOperationKind.Subtract
+                when rightValue is long offset && IsUnsizedOffset(right) && left.Ca65Size != 0 => OffsetSize(left, offset),
+            ExpressionOperationKind.Add
+                when leftValue is long offset && IsUnsizedOffset(left) && right.Ca65Size != 0 => OffsetSize(right, offset),
+            _ => default
+        };
+
+    private static bool IsUnsizedOffset(ExpressionAddressKind kind) => kind.BankSize <= 0 && kind.Ca65Size == 0;
+
+    private static ExpressionAddressKind OffsetSize(ExpressionAddressKind address, long offset)
+    {
+        byte size = offset switch
+        {
+            >= sbyte.MinValue and <= byte.MaxValue => 1,
+            >= short.MinValue and <= ushort.MaxValue => 2,
+            _ => 3
+        };
+
+        return address with { Ca65Size = Math.Max(address.Ca65Size, size) };
     }
 
     /// <summary>
@@ -184,19 +258,22 @@ internal sealed class ExpressionPrograms
     {
         long value = Binary(kind, left, right, line);
         long basis = left;
-        if (kind == ExpressionOperationKind.Add && leftKind == ExpressionAddressKind.Scalar)
+        byte ca65Size = OffsetKind(kind, leftKind, rightKind, left, right).Ca65Size;
+        int bankSize = leftKind.BankSize;
+        if (kind == ExpressionOperationKind.Add && bankSize == 0)
         {
             basis = right;
-            leftKind = rightKind;
+            bankSize = rightKind.BankSize;
         }
         else if (kind is not (ExpressionOperationKind.Add or ExpressionOperationKind.Subtract)
-            || rightKind != ExpressionAddressKind.Scalar)
+            || rightKind.BankSize != 0)
         {
-            leftKind = default;
+            bankSize = 0;
         }
 
-        if (leftKind.BankSize <= 0) { return value; }
-        long mask = leftKind.BankSize - 1L;
+        leftKind = new(bankSize, ca65Size);
+        if (bankSize <= 0) { return value; }
+        long mask = bankSize - 1L;
         return (basis & ~mask) | (value & mask);
     }
 

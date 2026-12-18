@@ -33,6 +33,7 @@ internal ref struct ExpressionEvaluator
     private readonly ReadOnlyMemory<char> _text;
     private readonly AssemblySymbols _symbols;
     private readonly int _address;
+    private readonly bool _addressAvailable;
     private readonly int _line;
     private readonly int _bankDigits;
     private int _position;
@@ -50,16 +51,19 @@ internal ref struct ExpressionEvaluator
     /// <param name="address">The current assembly address.</param>
     /// <param name="line">The diagnostic statement index.</param>
     /// <param name="recording">Receives the expression's postfix steps while it evaluates, when supplied.</param>
+    /// <param name="addressAvailable">Whether the location counter is available to this evaluation.</param>
     internal ExpressionEvaluator(
         ReadOnlyMemory<char> text,
         AssemblySymbols symbols,
         int address,
         int line,
-        ExpressionPrograms? recording = null)
+        ExpressionPrograms? recording = null,
+        bool addressAvailable = true)
     {
         _text = text;
         _symbols = symbols;
         _address = address;
+        _addressAvailable = addressAvailable;
         _line = line;
         _recording = recording;
         _bankDigits = symbols.BankPcWidth is int pcWidth ? (pcWidth + 3) / 4 + 1 : 0;
@@ -102,12 +106,12 @@ internal ref struct ExpressionEvaluator
     internal bool TryEvaluate(out long value) => TryEvaluate(out value, out _);
 
     /// <inheritdoc cref="TryEvaluate(out long)"/>
-    /// <param name="addressKind">The address kind if fully resolved.</param>
+    /// <param name="addressKind">The address kind, including any independently known ca65 declaration size.</param>
     internal bool TryEvaluate(out long value, out ExpressionAddressKind addressKind)
     {
         bool known = true;
         value = Parse(minimum: 0, ref known, out addressKind);
-        if (!known) { addressKind = default; }
+        if (!known && addressKind.Ca65Size == 0) { addressKind = default; }
         return _tokenLength != 0 ? throw new AssemblyError(_line, "Unexpected expression suffix.") : known;
     }
 
@@ -134,12 +138,17 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
-            long right = Parse(Precedence(operation) + 1, ref known, out ExpressionAddressKind rightKind);
+            bool rightKnown = true;
+            long right = Parse(Precedence(operation) + 1, ref rightKnown, out ExpressionAddressKind rightKind);
             _recording?.Add(new(kind));
-            if (!known)
+            if (!known || !rightKnown)
             {
                 // Consume syntax, but do not divide or shift using unresolved symbols' placeholder values.
+                addressKind = ExpressionPrograms.OffsetKind(
+                    kind, addressKind, rightKind, known ? left : null, rightKnown ? right : null);
+
                 left = 0;
+                known = false;
                 continue;
             }
 
@@ -220,6 +229,7 @@ internal ref struct ExpressionEvaluator
         {
             _contextual = true;
             _readsAddress = true;
+            known &= _addressAvailable;
             addressKind = _symbols.LocationKind;
             _recording?.Add(new(ExpressionOperationKind.Address));
             return _address;
@@ -260,9 +270,9 @@ internal ref struct ExpressionEvaluator
         }
 
         _recording?.Add(new(ExpressionOperationKind.Symbol, id));
+        if (_bankDigits != 0) { addressKind = _symbols.AddressKind(id); }
         if (_symbols.TryGetValue(id, out long symbol))
         {
-            if (_bankDigits != 0) { addressKind = _symbols.AddressKind(id); }
             return symbol;
         }
 

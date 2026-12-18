@@ -501,6 +501,8 @@ internal sealed partial class AssemblyNameResolver
                 Location = node.Location,
                 WidthPolicy = node.WidthPolicy,
                 Dialect = node.Dialect,
+                Ca65SectionAddressSize = node.Ca65SectionAddressSize,
+                Ca65StatusSet = node.Ca65StatusSet,
                 OpensScope = opensScope
             });
         }

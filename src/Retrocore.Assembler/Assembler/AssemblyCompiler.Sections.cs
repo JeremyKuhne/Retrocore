@@ -82,7 +82,24 @@ internal static partial class AssemblyCompiler
                     }
 
                     statement.Section = found;
-                    if (found >= 0) { current = found; }
+                    if (found >= 0)
+                    {
+                        current = found;
+                        byte size = project.Statements[statement.Line].Ca65SectionAddressSize;
+                        if (size != 0)
+                        {
+                            LayoutSection section = sections[current];
+                            if (section.Ca65AddressSize != 0 && section.Ca65AddressSize != size)
+                            {
+                                errors.Add(new(statement.Line, $"Conflicting ca65 address sizes for segment '{name}'."));
+                            }
+                            else
+                            {
+                                section.Ca65AddressSize = size;
+                                sections[current] = section;
+                            }
+                        }
+                    }
                 }
                 catch (AssemblyError)
                 {
@@ -410,6 +427,9 @@ internal static partial class AssemblyCompiler
 
     private static int AlignAddress(int address, int alignment) => checked((address + alignment - 1) / alignment * alignment);
 
+    private static bool RelativeAlignment(in LayoutStatement statement, in LayoutContext context) =>
+        statement.Ca65Syntax || (context.SegmentRelative && !context.Logical);
+
     private static void SaveSection(List<LayoutSection> sections, int index, in LayoutContext context)
     {
         LayoutSection section = sections[index];
@@ -429,8 +449,8 @@ internal static partial class AssemblyCompiler
         {
             if (section.SizeSymbol == AssemblySymbols.Undeclared) { continue; }
             changed |= symbols.SetValue(section.SizeSymbol, section.UsedSize);
-            changed |= symbols.SetBusAddress(section.LoadSymbol, section.Origin);
-            changed |= symbols.SetBusAddress(section.RunSymbol, section.RunOrigin);
+            changed |= symbols.SetLinkerAddress(section.LoadSymbol, section.Origin);
+            changed |= symbols.SetLinkerAddress(section.RunSymbol, section.RunOrigin);
         }
 
         return changed;

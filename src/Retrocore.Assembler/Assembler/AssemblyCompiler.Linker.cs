@@ -65,6 +65,7 @@ internal static partial class AssemblyCompiler
                 long? value = LinkerValue(symbol.Expression, symbols, firstPass, $"linker symbol '{symbol.Name}'", out ExpressionAddressKind kind);
                 if (value is { } known)
                 {
+                    if (symbols.BankPcWidth.HasValue) { kind = kind with { Ca65Size = 2 }; }
                     changed |= symbols.SetValue(symbol.Id, known, kind);
                 }
             }
@@ -75,7 +76,7 @@ internal static partial class AssemblyCompiler
         {
             // As in ld65, __NAME_START__ is defined before the size, so the size expression may read it.
             long? start = LinkerValue(memory.StartExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' start", out _);
-            if (memory.Define && start is { } known) { changed |= symbols.SetBusAddress(memory.StartSymbol, known); }
+            if (memory.Define && start is { } known) { changed |= symbols.SetLinkerAddress(memory.StartSymbol, known); }
             long? size = LinkerValue(memory.SizeExpression, symbols, firstPass, $"MEMORY region '{memory.Name}' size", out _);
             if (start is not { } first || size is not { } length)
             {
@@ -139,7 +140,7 @@ internal static partial class AssemblyCompiler
 
             if (memory.Define)
             {
-                changed |= symbols.SetBusAddress(memory.LastSymbol, memory.Start + level);
+                changed |= symbols.SetLinkerAddress(memory.LastSymbol, memory.Start + level);
                 changed |= symbols.SetValue(memory.FileOffsetSymbol, offset);
             }
         }

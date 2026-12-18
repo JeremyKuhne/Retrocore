@@ -241,6 +241,15 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
         SetValue(id, value, BankPcWidth.HasValue ? ExpressionAddressKind.Qualified : default);
 
     /// <summary>
+    ///  Records a linker-supplied address: it is linear, but ca65 can emit a word relocation for it.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="value">The address.</param>
+    /// <returns>Whether the value or its provenance changed.</returns>
+    internal bool SetLinkerAddress(int id, long value) =>
+        SetValue(id, value, BankPcWidth.HasValue ? new(-1, Ca65Size: 2) : default);
+
+    /// <summary>
     ///  Records both the value and its provenance; either can change during relaxation.
     /// </summary>
     /// <param name="id">The declared symbol's ID.</param>
@@ -250,8 +259,19 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     internal bool SetValue(int id, long value, ExpressionAddressKind kind)
     {
         bool changed = SetValue(id, value);
-        if (kind == ExpressionAddressKind.Scalar) { return (_addresses?.Remove(id) == true) || changed; }
-        if (AddressKind(id) == kind) { return changed; }
+        return RecordAddressKind(id, kind) || changed;
+    }
+
+    /// <summary>
+    ///  Records a declared address size even when a label's placement is still provisional.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="kind">The address provenance and size.</param>
+    /// <returns>Whether the recorded kind changed.</returns>
+    internal bool RecordAddressKind(int id, ExpressionAddressKind kind)
+    {
+        if (kind == ExpressionAddressKind.Scalar) { return _addresses?.Remove(id) == true; }
+        if (AddressKind(id) == kind) { return false; }
         (_addresses ??= [])[id] = kind;
         return true;
     }

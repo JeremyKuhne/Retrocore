@@ -126,8 +126,8 @@ red, yellow and blue. Start Machine and Run and Debug start it, bare or with a p
 instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
 targets it. The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
 `ti99-roms/extract`; the SDK can't build it yet. It starts bare: its only RAM is the 256-byte scratchpad, and
-cartridges come later. Typed letters, digits and the SHIFT symbols press its keys; the FCTN symbols can't be typed
-yet.
+cartridges come later. Typed letters, digits, most SHIFT symbols and FCTN's `{ } [ ]` press its keys; FCTN's
+editing keys and the symbols on 1, 6, 8, `/` and the keys' fronts can't be typed yet.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80

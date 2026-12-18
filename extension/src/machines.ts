@@ -62,7 +62,8 @@ export interface Machine {
     /**
      * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
      * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs. The
-     * TI-99/4A's only RAM is its 256-byte scratchpad, which the console's ROM uses, until cartridges come.
+     * TI-99/4A has no room worth building for until the memory expansion and cartridges come: only the 256-byte
+     * scratchpad.
      */
     programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
@@ -1179,8 +1180,8 @@ export const machines: readonly Machine[] = [
         choices: []
     },
     // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract); the SDK can't build them yet. It has no cartridges, disks or tapes here yet, and
-    // its only RAM is the 256-byte scratchpad, so it starts the console's own title screen.
+    // cache's ti99-roms/extract); the SDK can't build them yet. It has no cartridges, disks or tapes here yet, so it
+    // starts the console's own title screen, and no program: its only RAM is the 256-byte scratchpad.
     {
         id: "ti99-4a",
         label: "TI-99/4A",

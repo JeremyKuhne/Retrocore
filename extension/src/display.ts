@@ -235,7 +235,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam ti99-4a">
 <button id="sound" title="Audio output">Sound: speaker</button>
 <label class="volume" title="Audio volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -629,7 +629,8 @@ const keys={
     // LOCK; its smart keys, WILD CARD, UNDO and HOME are the buttons, as F1-F11 stay with VS Code.
     'adam':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowUp:192,ArrowRight:193,ArrowDown:194,ArrowLeft:195,Insert:189,Home:190,
         PageUp:191,Delete:197,End:198,PageDown:199,CapsLock:216},
-    // The TI-99/4A types Enter; its other keys are characters, or FCTN chords not typed yet.
+    // The TI-99/4A types Enter; its other keys are characters. FCTN's editing keys (the arrows, ERASE, DEL...) and the
+    // symbols the guide's scan doesn't show are not typed yet.
     'ti99-4a':{Enter:13},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
@@ -672,7 +673,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
-    'ti99-4a':'Letters, digits and SHIFT symbols type; FCTN symbols not yet · Ctrl+F12: Power cycle',
+    'ti99-4a':'Letters, digits and most symbols type; FCTN keys and some symbols not yet · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard

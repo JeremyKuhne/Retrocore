@@ -643,7 +643,7 @@ test("the PET's key bar has Stop and Clr, the shifted HOME", () => {
     assert.match(bar, /data-code="3"[^>]*>Stop</);
     assert.match(bar, /data-code="147"[^>]*>Clr</);
     assert.match(bar, /id="pet-reset"[^>]*>Reset</);
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam"/, "the machines with sound, the Lisa among them, have the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam ti99-4a"/, "the machines with sound, the Lisa among them, have the Sound button");
 });
 
 test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, HOME, the Commodore key and f1-f8", () => {
@@ -1148,7 +1148,7 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     for (const [code, name] of [[240, "Start"], [241, "Select"], [242, "Option"], [243, "Break"], [244, "System Reset"]] as const) {
         assert.match(bar.slice(0, bar.indexOf("</span>")), new RegExp(`data-code="${code}"[^>]*>${name}<`), name);
     }
-    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam"/, "the Atari has the Sound button");
+    assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800 lisa colecovision adam ti99-4a"/, "the Atari has the Sound button");
 });
 
 test("the Adam's keys that type nothing are 128 plus their place in its matrix, and its smart keys are buttons", () => {
@@ -1185,7 +1185,7 @@ test("the TI-99/4A types Enter and its characters, and its key bar power cycles 
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: key === "A" });
     }
     assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [13, 97, 65]);
-    assert.match((byId.get("hint") as Element).textContent, /FCTN symbols not yet/);
+    assert.match((byId.get("hint") as Element).textContent, /FCTN keys and some symbols not yet/);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

@@ -113,6 +113,7 @@ public class C128MachineTests
         string screen = string.Join("\n", machine.ReadTextScreen());
         Assert.IsTrue(ready, screen);
         StringAssert.Contains(screen, "COMMODORE BASIC V7.0");
+        StringAssert.Contains(screen, "122365 BYTES FREE");
     }
 
     /// <summary>
@@ -151,11 +152,105 @@ public class C128MachineTests
         Assert.IsTrue(locked);
     }
 
+    /// <summary>
+    ///  With the 40/80 key down at power-on, the kernal starts on the 80-column screen (<em>Mapping</em>'s
+    ///  <c>$D505</c>: bit 7 reads the key) and BASIC's banner and <c>READY.</c> appear in the VDC's RAM, drawn from the
+    ///  character set the kernal copies there. Both ROM years.
+    /// </summary>
+    /// <param name="year">The ROMs' year.</param>
+    [TestMethod]
+    [DataRow(1986)]
+    [DataRow(1985)]
+    public void BasicIsReadyOnTheEightyColumnScreen(int year)
+    {
+        C128Machine machine = Machine(year);
+        machine.Mmu.Key4080Down = true;
+        C128Vdc vdc = machine.Bus.Vdc;
+        bool ready = machine.RunUntil(static m => m.Cycles % 10_000 == 0 && ReadyAtEighty(m), 5_000_000);
+        string screen = vdc.Rows == 0 ? string.Empty : string.Join("\n", vdc.ReadTextScreen());
+        Assert.IsTrue(ready, screen);
+        StringAssert.Contains(screen, "COMMODORE BASIC V7.0");
+        StringAssert.Contains(screen, "122365 BYTES FREE");
+        Assert.AreEqual(80, vdc.Columns);
+        Assert.AreEqual(25, vdc.Rows);
+
+        // The rendered picture draws each character from the set in the VDC's RAM: find the banner's C and compare its
+        // scan lines with the set's bytes for its pointer.
+        byte[] pixels = new byte[vdc.Width * vdc.Height];
+        vdc.Render(pixels);
+        string[] lines = vdc.ReadTextScreen();
+        int row = Array.FindIndex(lines, static line => line.Contains("COMMODORE BASIC", StringComparison.Ordinal));
+        int column = lines[row].IndexOf('C', StringComparison.Ordinal);
+        int background = vdc.PeekRegister(26) & 0x0F;
+        int cell = (row * (vdc.Columns + vdc.PeekRegister(27))) + column;
+        int pointer = vdc.Ram[(vdc.DisplayStart + cell) & 0x3FFF];
+        int attribute = vdc.Ram[(vdc.AttributeStart + cell) & 0x3FFF];
+        Assert.AreEqual(0x40, vdc.PeekRegister(25) & 0xC0, "Text mode with attributes.");
+        Assert.AreEqual(0, attribute & 0x70, "No blink, underline or reverse on the C.");
+        Assert.AreEqual(0, vdc.PeekRegister(24) & 0x40, "No reversed screen.");
+        int glyph = ((vdc.PeekRegister(28) & 0xE0) << 8) + ((pointer + ((attribute & 0x80) << 1)) * 16);
+        int drawn = 0;
+        for (int scan = 0; scan < 8; scan++)
+        {
+            int start = (((row * vdc.CharacterHeight) + scan) * vdc.Width) + (column * 8);
+            int bits = 0;
+            for (int dot = 0; dot < 8; dot++)
+            {
+                if (pixels[start + dot] != background)
+                {
+                    bits |= 0x80 >> dot;
+                }
+            }
+
+            Assert.AreEqual(vdc.Ram[(glyph + scan) & 0x3FFF], bits, $"Scan line {scan}.");
+            drawn |= bits;
+        }
+
+        Assert.AreNotEqual(0, drawn, "The C draws no dots.");
+    }
+
+    /// <summary>
+    ///  The kernal's VDC set-up gives about 60 frames a second (59.65) from a 16 MHz dot clock, and VBLANK comes and
+    ///  goes: a check of the timing model's assumed clock against the kernal's NTSC register values.
+    /// </summary>
+    [TestMethod]
+    public void TheVdcScansAboutSixtyFramesASecond()
+    {
+        C128Machine machine = ReadyMachine();
+        C128Vdc vdc = machine.Bus.Vdc;
+        long frames = vdc.Frames;
+        bool blank = false;
+        bool shown = false;
+        for (int cycle = 0; cycle < 1_022_727; cycle++)
+        {
+            machine.Step();
+            blank |= vdc.VerticalBlank;
+            shown |= !vdc.VerticalBlank;
+        }
+
+        long rate = vdc.Frames - frames;
+        Assert.IsTrue(rate is >= 59 and <= 61, $"{rate} frames a second.");
+        Assert.IsTrue(blank && shown);
+        Assert.AreEqual(vdc.VerticalBlank, (vdc.Peek(0) & 0x20) != 0, "VBLANK in the status register matches.");
+    }
+
     private static C128Machine ReadyMachine()
     {
         C128Machine machine = Machine();
         Assert.IsTrue(machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000));
         return machine;
+    }
+
+    private static bool ReadyAtEighty(C128Machine machine)
+    {
+        if (machine.Bus.Vdc.Rows == 0)
+        {
+            return false;
+        }
+
+        return Array.Exists(
+            machine.Bus.Vdc.ReadTextScreen(),
+            static line => line.StartsWith("READY.", StringComparison.Ordinal));
     }
 
     private static bool Ready(C128Machine machine) =>

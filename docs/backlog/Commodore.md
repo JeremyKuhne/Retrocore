@@ -1281,7 +1281,13 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
     guide's chapter 16 keyboard table and the kernal's key table, from `$FAC0`), and CAPS LOCK on the port's bit 6.
     `C128KeyboardTests` checks the matrix; `C128MachineTests` presses keypad, TAB and cursor keys into the kernal's
     buffer and checks CAPS LOCK reaches `$D3`.
-- **D1d, the VDC**, the 80-column screen and the 40/80 key.
+- **D1d, the VDC** (built): `C128Vdc`'s frame timing from R0-R9 and R22/R25 (VBLANK and the version in the status
+  register) and its display: text mode with attributes, the alternate set, underline, reverse, blink and the cursor, and
+  bitmap mode, drawn as RGBI by `Render`, without pixel double width, smooth scrolling, semigraphics, interlace or the
+  borders. The dot clock is taken as 16 MHz, which no document here states; with the kernal's NTSC registers it gives
+  about 60 frames a second (`TheVdcScansAboutSixtyFramesASecond`). The 40/80 key is `C128Mmu.Key4080Down`: down at
+  power-on, both ROM years start on the 80-column screen to `READY.` (`BasicIsReadyOnTheEightyColumnScreen`).
+  `C128VdcDisplayTests` checks the renderer without dumps. Showing either screen in the desktop is phase D6's.
 
 What D1 needs as a whole:
 

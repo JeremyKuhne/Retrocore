@@ -5,15 +5,16 @@
 namespace Retrocore.Machines.Commodore.C128;
 
 /// <summary>
-///  The 8563 VDC's registers and its own RAM, as the processor reaches them: the address and data registers at
-///  <c>$D600</c> and <c>$D601</c>, the update address, the data register's reads and writes, and block write and block
-///  copy. The display is step D1d's.
+///  The 8563 VDC: its registers and its own RAM, as the processor reaches them through the address and data registers
+///  at <c>$D600</c> and <c>$D601</c> (the update address, the data register's reads and writes, block write and block
+///  copy), its frame timing, and its display, which <see cref="Render"/> draws.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   From the guide's chapter 10 ("Programming the 80-column (8563) chip": "Block write and block copy", and the
 ///   register descriptions after it). <c>$D600</c> written selects a register; read, it is the status register, whose
-///   bit 7 (update ready) is always 1 here, since every access completes at once. <c>$D601</c> reads and writes the
+///   bit 7 (update ready) is always 1 here, since every access completes at once; bit 6 (light pen) is 0, as nothing
+///   drives the light pen; bit 5 is VBLANK; bits 0-2 are the version. <c>$D601</c> reads and writes the
 ///   selected register.
 ///  </para>
 ///  <para>
@@ -24,10 +25,7 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   locations, stepping R18/R19 (and R32/R33) past them. The guide says both that the chip reads the next location
 ///   into R31 after a write and that a block write writes "the data in R31", so the byte written last is kept apart
 ///   from the byte read, and a block write repeats the former (inferred). The guide's note that "one write cycle will
-///   follow the initial write of data to R31" is why it says to write one less than the count wanted. The status
-///   register's other bits (VBLANK, the light pen and the version in bits 0-2) read 0 until D1d; version 0 is the
-///   8563-R7A in the guide's version table. The kernal (318020, at <c>$E17E</c>) reads the version and, when it is not
-///   0, writes a further register table.
+///   follow the initial write of data to R31" is why it says to write one less than the count wanted.
 ///  </para>
 ///  <para>
 ///   The RAM is the flat 128's 16K of 4416s (<c>parts.txt</c>: U23 and U25; R28 bit 4 is 0 for them, the guide
@@ -35,6 +33,33 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   count all 16 bits, and the RAM sees the low 14, whatever R28 says: an inference from the 16K, since the guide's
 ///   row and column table for 4416s does not settle which address lines reach the RAM. A word count of 0 is taken as
 ///   256 (inferred: R30 is eight bits and a write starts the operation).
+///  </para>
+///  <para>
+///   The version: the guide's table gives 0 for the 8563-R7A and 1 for the R8 and R9, and the kernal (318020, at
+///   <c>$E17E</c>) reads it and, when it is not 0, writes a further register table. The default is 1, for the later
+///   chips (an assumption about which chip a given 128 has).
+///  </para>
+///  <para>
+///   The frame, from the timing registers (the guide's register reference): a scan line is R0 + 1 characters of
+///   R22(7-4) + 1 dots, or with R25 bit 4 (pixel double width; the guide's heading says R25(5), its text bit 4) of
+///   R22(7-4) pixels of two dots each; a frame is R4 + 1 character rows of R9 + 1 scan lines, plus R5 lines; the
+///   displayed rows are R6, and the status register's VBLANK is set from the end of the displayed rows to the end of
+///   the frame (inferred: the guide says only that the bit is high in vertical blanking). The dot clock is taken as 16
+///   MHz, which the documents here do not state (an assumption to check against the schematics).
+///  </para>
+///  <para>
+///   The display (the guide's chapter 10, R12-R15 and R20-R29, and its attribute table): in text mode (R25 bit 7 clear)
+///   each of R6 rows of R1 characters takes a pointer from R12/R13 on, and with attributes (R25 bit 6) an attribute
+///   from R20/R21 on, each row stepping R1 + R27 bytes. A character's scan lines are 16 bytes from the character set at
+///   R28(7-5) (32 from R28(7-6) with R9 above 15), the alternate attribute (bit 7) taking the next 256. Bits 0-3 of an
+///   attribute are the foreground RGBI, bit 4 blinks, bit 5 underlines on R29's scan line, bit 6 reverses; without
+///   attributes the foreground is R26(7-4). R26(3-0) is the background, R24 bit 6 reverses the screen, and R24 bit 5
+///   picks the blink rate (1/16 or 1/32 of the frame rate). The cursor at R14/R15 reverses scan lines R10(4-0) to
+///   R11(4-0) - 1, as R10(6-5) has it: solid, none, or blinking at 1/16 or 1/32 of the frame rate. In bitmap mode (R25
+///   bit 7) each scan line takes R1 bytes from R12/R13 on, stepping R1 + R27, in the character cell's attribute's
+///   colours, foreground bits 0-3 and background bits 4-7 (the guide's bitmap R12/R13 entry), or R26's. <see
+///   cref="Render"/> draws R22(3-0) + 1 of a character's 8 dots (all 8 when that is more), and leaves out pixel double
+///   width, smooth scrolling, semigraphics, interlace and the borders.
 ///  </para>
 /// </remarks>
 internal sealed class C128Vdc
@@ -48,12 +73,81 @@ internal sealed class C128Vdc
     private const int SourceLow = 33;
     private const int AddressMask = 0x3FFF;
 
+    // The dot clock, 16 MHz (assumed).
+    private const double DotHertz = 16_000_000;
+
     private readonly byte[] _ram = new byte[0x4000];
+    private readonly double _cpuHertz;
+    private readonly int _version;
+    private double _dotPhase;
+    private int _dot;
+    private int _line;
     private readonly byte[] _registers = new byte[0x40];
     private int _selected;
 
     // The byte last written to R31, which a block write repeats; R31's reads return the location the chip read last.
     private byte _written;
+
+    /// <summary>
+    ///  Creates the VDC at power-on.
+    /// </summary>
+    /// <param name="cpuHertz">The processor's 1 MHz clock, against which <see cref="Tick"/> runs the dot clock.</param>
+    /// <param name="version">The status register's version: 0 for the 8563-R7A, 1 for the R8 and R9.</param>
+    public C128Vdc(double cpuHertz = 1_022_727, int version = 1)
+    {
+        _cpuHertz = cpuHertz;
+        _version = version & 7;
+    }
+
+    /// <summary>
+    ///  Gets the frames the chip has scanned since power-on.
+    /// </summary>
+    public long Frames { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the scan is in the vertical blanking interval.
+    /// </summary>
+    public bool VerticalBlank => _line >= DisplayedLines;
+
+    /// <summary>
+    ///  Gets the characters on each displayed row, R1.
+    /// </summary>
+    public int Columns => _registers[1];
+
+    /// <summary>
+    ///  Gets the displayed character rows, R6.
+    /// </summary>
+    public int Rows => _registers[6];
+
+    /// <summary>
+    ///  Gets the scan lines in a character row, R9 + 1.
+    /// </summary>
+    public int CharacterHeight => (_registers[9] & 0x1F) + 1;
+
+    /// <summary>
+    ///  Gets the width of <see cref="Render"/>'s picture: 8 dots for each displayed character.
+    /// </summary>
+    public int Width => Columns * 8;
+
+    /// <summary>
+    ///  Gets the height of <see cref="Render"/>'s picture: the displayed rows' scan lines.
+    /// </summary>
+    public int Height => Rows * CharacterHeight;
+
+    /// <summary>
+    ///  Gets the address of the top-left character's pointer, R12/R13.
+    /// </summary>
+    public int DisplayStart => (_registers[12] << 8) | _registers[13];
+
+    /// <summary>
+    ///  Gets the address of the top-left character's attribute, R20/R21.
+    /// </summary>
+    public int AttributeStart => (_registers[20] << 8) | _registers[21];
+
+    /// <summary>
+    ///  Gets the cursor's address, R14/R15.
+    /// </summary>
+    public int CursorAddress => (_registers[14] << 8) | _registers[15];
 
     /// <summary>
     ///  Gets the VDC's RAM.
@@ -74,7 +168,7 @@ internal sealed class C128Vdc
     {
         if ((offset & 1) == 0)
         {
-            return 0x80;
+            return Status;
         }
 
         byte value = _registers[_selected];
@@ -91,7 +185,158 @@ internal sealed class C128Vdc
     /// </summary>
     /// <param name="offset">The offset from <c>$D600</c>; bit 0 is decoded.</param>
     /// <returns>The status register, or the selected register.</returns>
-    public byte Peek(int offset) => (offset & 1) == 0 ? (byte)0x80 : _registers[_selected];
+    public byte Peek(int offset) => (offset & 1) == 0 ? Status : _registers[_selected];
+
+    /// <summary>
+    ///  Reads a register without side effects.
+    /// </summary>
+    /// <param name="register">The register, 0-63.</param>
+    /// <returns>Its value as last written or set.</returns>
+    public byte PeekRegister(int register) => _registers[register & 0x3F];
+
+    /// <summary>
+    ///  Runs the dot clock for one of the processor's 1 MHz cycles.
+    /// </summary>
+    public void Tick()
+    {
+        _dotPhase += DotHertz / _cpuHertz;
+        int dots = (int)_dotPhase;
+        _dotPhase -= dots;
+        _dot += dots;
+        int lineDots = LineDots;
+        while (_dot >= lineDots)
+        {
+            _dot -= lineDots;
+            _line++;
+            if (_line >= FrameLines)
+            {
+                _line = 0;
+                Frames++;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Reads the displayed text as characters: the pointers from R12/R13 as screen codes, <c>$00-$1F</c> as
+    ///  <c>@A-Z[£]↑←</c> (£ as <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves,
+    ///  <c>$80-$FF</c> as their <c>$00-$7F</c> codes, and the rest as spaces, as the kernal's character set draws them.
+    /// </summary>
+    /// <returns>The displayed rows.</returns>
+    public string[] ReadTextScreen()
+    {
+        string[] lines = new string[Rows];
+        char[] line = new char[Columns];
+        int stride = Columns + _registers[27];
+        for (int row = 0; row < Rows; row++)
+        {
+            for (int column = 0; column < Columns; column++)
+            {
+                int code = _ram[(DisplayStart + (row * stride) + column) & AddressMask] & 0x7F;
+                line[column] = code switch
+                {
+                    < 0x20 => (char)(code + 0x40),
+                    < 0x40 => (char)code,
+                    _ => ' '
+                };
+            }
+
+            lines[row] = new string(line);
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    ///  Draws the displayed part of the frame as RGBI colours, 0-15 (bit 3 red, 2 green, 1 blue, 0 intensity), one byte
+    ///  a dot, <see cref="Width"/> by <see cref="Height"/>.
+    /// </summary>
+    /// <param name="pixels">The picture, at least <see cref="Width"/> × <see cref="Height"/> bytes.</param>
+    public void Render(Span<byte> pixels)
+    {
+        int width = Width;
+        int height = CharacterHeight;
+        int stride = Columns + _registers[27];
+        bool bitmap = (_registers[25] & 0x80) != 0;
+        bool attributes = (_registers[25] & 0x40) != 0;
+        bool reverseScreen = (_registers[24] & 0x40) != 0;
+        int background = _registers[26] & 0x0F;
+        int plainForeground = _registers[26] >> 4;
+        int displayed = (_registers[23] & 0x1F) + 1;
+        int underline = _registers[29] & 0x1F;
+        int dots = Math.Min(8, (_registers[22] & 0x0F) + 1);
+        bool blinkOn = (Frames & ((_registers[24] & 0x20) != 0 ? 16 : 8)) != 0;
+        int cursorMode = (_registers[10] >> 5) & 3;
+        bool cursorOn = cursorMode switch
+        {
+            0 => true,
+            1 => false,
+            2 => (Frames & 8) == 0,
+            _ => (Frames & 16) == 0
+        };
+
+        bool tall = (_registers[9] & 0x1F) > 15;
+        int characterSet = tall ? (_registers[28] & 0xC0) << 8 : (_registers[28] & 0xE0) << 8;
+        int characterBytes = tall ? 32 : 16;
+        for (int row = 0; row < Rows; row++)
+        {
+            for (int column = 0; column < Columns; column++)
+            {
+                int cell = (row * stride) + column;
+                int attribute = attributes ? _ram[(AttributeStart + cell) & AddressMask] : plainForeground;
+                int foreground = attribute & 0x0F;
+                int cellBackground = bitmap && attributes ? attribute >> 4 : background;
+                bool reverse = !bitmap && attributes && (attribute & 0x40) != 0;
+                bool hidden = attributes && (attribute & 0x10) != 0 && blinkOn;
+                int pointer = DisplayStart + cell;
+                bool cursor = cursorOn && !bitmap && (pointer & 0xFFFF) == CursorAddress;
+                int character = _ram[pointer & AddressMask];
+                if (attributes && (attribute & 0x80) != 0)
+                {
+                    character += 256;
+                }
+
+                int glyph = characterSet + (character * characterBytes);
+                for (int scan = 0; scan < height; scan++)
+                {
+                    int bits;
+                    if (bitmap)
+                    {
+                        bits = _ram[(DisplayStart + ((((row * height) + scan) * stride) + column)) & AddressMask];
+                    }
+                    else
+                    {
+                        bits = scan < displayed ? _ram[(glyph + scan) & AddressMask] : 0;
+                        if (attributes && (attribute & 0x20) != 0 && scan == underline)
+                        {
+                            bits = 0xFF;
+                        }
+
+                        if (hidden)
+                        {
+                            bits = 0;
+                        }
+
+                        if (cursor && scan >= (_registers[10] & 0x1F) && scan < (_registers[11] & 0x1F))
+                        {
+                            bits ^= 0xFF;
+                        }
+                    }
+
+                    if (reverse ^ reverseScreen)
+                    {
+                        bits ^= 0xFF;
+                    }
+
+                    int start = ((((row * height) + scan) * width) + (column * 8));
+                    for (int dot = 0; dot < 8; dot++)
+                    {
+                        bool on = dot < dots && (bits & (0x80 >> dot)) != 0;
+                        pixels[start + dot] = (byte)(on ? foreground : cellBackground);
+                    }
+                }
+            }
+        }
+    }
 
     /// <summary>
     ///  Writes <c>$D600</c> (even, selecting a register) or <c>$D601</c> (odd, the selected register).
@@ -164,6 +409,20 @@ internal sealed class C128Vdc
         _registers[UpdateLow] = (byte)address;
         Fetch();
     }
+
+    private byte Status => (byte)(0x80 | (VerticalBlank ? 0x20 : 0) | _version);
+
+    // R22(7-4) is the character's dots minus 1, or in pixel double width its pixels, each two dots.
+    private int CharacterDots => (_registers[25] & 0x10) != 0
+        ? Math.Max(1, _registers[22] >> 4) * 2
+        : (_registers[22] >> 4) + 1;
+
+    // A scan line's dots; never less than one character's, so a chip not yet set up still scans.
+    private int LineDots => Math.Max(1, (_registers[0] + 1) * CharacterDots);
+
+    private int DisplayedLines => _registers[6] * CharacterHeight;
+
+    private int FrameLines => Math.Max(1, (((_registers[4] + 1) * CharacterHeight) + (_registers[5] & 0x1F)));
 
     // The chip reads the update address into R31.
     private void Fetch() => _registers[Data] = _ram[UpdateAddress & AddressMask];

@@ -20,6 +20,7 @@ public class Ti99DebugTargetTests
     private const ushort ResetEntry = 0x0024;
     private const ushort JumpToSelf = 0x10FF;
     private const ushort Idle = 0x0340;
+    private const byte InterruptEntry = 0x60;
 
     /// <summary>
     ///  A launch interleaves the ROM's halves, high bytes even, loads the GROMs and runs RESET's sequence to the
@@ -161,9 +162,49 @@ public class Ti99DebugTargetTests
     private static Ti99DebugTarget Launch(string folder) =>
         Ti99DebugTarget.Launch(new() { ["romDirectory"] = folder, ["sound"] = "off" });
 
+    /// <summary>
+    ///  Through the debugger: a continue stops at a breakpoint on an interrupt handler's first instruction, which the
+    ///  step that takes the interrupt reaches.
+    /// </summary>
+    [TestMethod]
+    public void StopsAtAnInterruptHandlersBreakpoint()
+    {
+        string folder = RomFolder(subfolder: null, interrupts: true);
+        try
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "ti99-4a",
+                ["romDirectory"] = folder,
+                ["sound"] = "off",
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = $"0x{InterruptEntry:X4}" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            string? pc = (trace["stackFrames"] as JsonArray)?[0]?["instructionPointerReference"]?.GetValue<string>();
+            Convert.ToUInt32(pc, 16).Should().Be(InterruptEntry);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // A folder of synthetic dumps: the ROM's halves, whose first words are the reset vector and whose word at the
-    // entry is JMP $, and three GROMs, each byte its GROM's number and offset.
-    private static string RomFolder(string? subfolder)
+    // entry is JMP $, and three GROMs, each byte its GROM's number and offset. With interrupts, the entry instead runs
+    // a program that lets the VDP's interrupt in, and level 1's vector goes to a handler at InterruptEntry.
+    private static string RomFolder(string? subfolder, bool interrupts = false)
     {
         string root = Directory.CreateTempSubdirectory().FullName;
         string folder = subfolder is null ? root : Directory.CreateDirectory(Path.Join(root, subfolder)).FullName;
@@ -174,6 +215,35 @@ public class Ti99DebugTargetTests
         rom[3] = ResetEntry & 0xFF;
         rom[ResetEntry] = JumpToSelf >> 8;
         rom[ResetEntry + 1] = JumpToSelf & 0xFF;
+        if (interrupts)
+        {
+            ushort[] program =
+            [
+                0x0300, 0x0002,         // LIMI 2
+                0x020C, 0x0000,         // LI R12,0: the 9901's CRU base
+                0x1D02,                 // SBO 2: unmask INT2, the VDP's interrupt
+                0x0200, 0xE081,         // LI R0,>E081: VDP register 1 = >E0, its interrupt enabled
+                0xD800, 0x8C02,         // MOVB R0,@>8C02
+                0x06C0,                 // SWPB R0
+                0xD800, 0x8C02,         // MOVB R0,@>8C02
+                JumpToSelf
+            ];
+
+            for (int index = 0; index < program.Length; index++)
+            {
+                rom[ResetEntry + (index * 2)] = (byte)(program[index] >> 8);
+                rom[ResetEntry + (index * 2) + 1] = (byte)program[index];
+            }
+
+            // Level 1's vector, and its handler: JMP $+2, which leaves the handler's entry, then JMP $.
+            rom[4] = 0x83;
+            rom[5] = 0xC0;
+            rom[6] = 0;
+            rom[7] = InterruptEntry;
+            rom[InterruptEntry] = 0x10;
+            rom[InterruptEntry + 2] = JumpToSelf >> 8;
+            rom[InterruptEntry + 3] = JumpToSelf & 0xFF;
+        }
 
         File.WriteAllBytes(Path.Join(folder, "994a_rom_hb.u610"), [.. rom.Where((_, index) => index % 2 == 0)]);
         File.WriteAllBytes(Path.Join(folder, "994a_rom_lb.u611"), [.. rom.Where((_, index) => index % 2 == 1)]);

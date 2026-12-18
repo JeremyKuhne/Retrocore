@@ -22,8 +22,16 @@ internal sealed partial class Ti99DebugTarget
     /// <param name="machine">The machine.</param>
     internal struct ProcessorStepper(Ti99Machine machine) : IStepper
     {
+        private bool _entered;
+
         /// <inheritdoc/>
         public readonly IDebugCallStack CallStack => NoCallStack.Instance;
+
+        /// <summary>
+        ///  Gets whether the last step was an interrupt's or LOAD's sequence, which ends at its handler's first
+        ///  instruction, as <see cref="IDebugProcessor.IsTakingInterrupt"/>.
+        /// </summary>
+        public readonly bool IsTakingInterrupt => _entered;
 
         /// <inheritdoc/>
         public readonly bool InInstruction => false;
@@ -53,10 +61,11 @@ internal sealed partial class Ti99DebugTarget
         ///   state. The sequences, the idle state's passes and the hold state's clocks fetch none.
         ///  </para>
         /// </remarks>
-        public readonly bool Step()
+        public bool Step()
         {
             bool running = !machine.Console.Processor.IsIdle && !machine.Console.Processor.Hold;
             StepStop stop = machine.Console.Step();
+            _entered = stop == StepStop.InterruptEntered;
             return stop == StepStop.InstructionRetired || (running && stop == StepStop.Waiting);
         }
 
@@ -66,6 +75,10 @@ internal sealed partial class Ti99DebugTarget
         ///   The cycles are processor clocks; the run ends after the step that reaches them.
         ///  </para>
         /// </remarks>
-        public readonly void Run(int cycles) => machine.Console.Run((ulong)Math.Max(cycles, 0));
+        public void Run(int cycles)
+        {
+            machine.Console.Run((ulong)Math.Max(cycles, 0));
+            _entered = false;
+        }
     }
 }

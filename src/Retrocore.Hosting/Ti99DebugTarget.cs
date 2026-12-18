@@ -17,10 +17,10 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
-///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST and its flag byte STF;
-///   the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the console's only RAM
-///   until the memory expansion and cartridges come. A launch runs the RESET sequence, so a program loaded then runs
-///   with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
+///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP, ST
+///   and its flag byte STF; the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad,
+///   the console's only RAM until the memory expansion and cartridges come. A launch runs the RESET sequence, so a
+///   program loaded then runs with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
 internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>
@@ -117,7 +117,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
         {
             if (_machine.Console.Processor.IsResetPending)
             {
-                throw new InvalidOperationException("PC can be set once the RESET sequence has run.");
+                throw new InvalidOperationException("PC can be set once the RESET sequence has run: step once first.");
             }
 
             Tms9900Registers registers = _machine.Console.Processor.Registers;
@@ -128,6 +128,9 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
 
     /// <inheritdoc/>
     public override bool IsHeld => _machine.Console.Processor.IsHeld;
+
+    /// <inheritdoc/>
+    public override bool IsTakingInterrupt => Stepper.IsTakingInterrupt;
 
     /// <inheritdoc/>
     public override bool Accelerated => false;

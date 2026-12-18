@@ -14,15 +14,22 @@ review, is a later step.
   tape's direction, speed, stopping, track and reading and writing, watches for a data pack and talks on ADAMnet; its
   1K of RAM; the drive's signals and their polarities (SPEED SELECT, STOP, GO FWD, GO REV, BRAKE, MSENSE, CIP, DATA
   IN, DATA OUT, TRACK A/B, WRENABLE); the two speeds; bi-phase mark recording on two tracks; 1K blocks. Chapter 3:
-  ADAMnet's messages and the status message's transmit code (block mode). The EOS chapter and listings: `TAPE_ID`,
-  that a block is given up after three retries, and the status codes (OK, checksum failed, block not found, no tape, no drive).
+  ADAMnet's messages and the status message's transmit code (block mode), and the two kinds of tape (section 5:
+  "Type GW tapes have block 0 at the end. Type HE tapes have block 0 in the middle"), which the firmware tells
+  apart by the mark in each block's header (`GW_MARK`, `HE_MARK`). The EOS chapter and listings: `TAPE_ID`,
+  that a block is read in at most three attempts, and the status codes (OK, checksum failed, block not found, no
+  tape, no drive).
 - **MC6801RM**: the 6801's registers and their bits, as for the keyboard, and port 4's address lines in the
   expanded multiplexed mode (3.4.4).
 - **SDK**: every routine, label, constant and variable name, made for this source in the style of the keyboard's.
 - ADAMTRM names the signals but not which port line carries each. That comes from what the firmware does with each
   line (which changes with the drive, which is low to go forward, which is polled while the tape moves, which is
-  toggled to write), read with ADAMTRM's polarities, and was checked against `AdamDataPackPins`. No other firmware
-  listing or emulator source was read.
+  toggled to write), read with ADAMTRM's polarities (the firmware reads CIP inverted: a high `PACK_IN` line means a
+  pack is in). ADAMTRM lists one drive's signals; the second drive's STOP, WRENABLE, MSENSE and CIP lines were
+  found the same way. The port map was then checked against Retrocore's own `AdamDataPackPins`, whose wiring follows
+  MAME's `ddp.cpp` (BSD-3-Clause, credited there) from phase 6; the check found nothing the firmware and ADAMTRM
+  had not already shown, so it is fact checking and needs no further credit.
+  No other firmware listing or emulator source was read.
 
 ## How it was done
 
@@ -43,9 +50,10 @@ The IDs are DDP.
 - DDP-2. The drives' lines are named after ADAMTRM's signals (`GO_FORWARD` for GO FWD, `MOTION_SENSE_0` for drive 0's
   MSENSE), and port 1's values as the lines they set (`FAST_REVERSE_0 = WRITE_ENABLES | GO_FORWARD | STOP_1 |
   SPEED_SELECT`), so each value reads as which lines are high. A routine whose name a line took is named for what it
-  does instead (`START_FORWARD`, `READ_BLOCK`).
+  does instead: the routines that would have been `GO_FORWARD` and `READ_DATA` are `START_FORWARD` and
+  `READ_BLOCK`.
 - DDP-3. A word variable's second byte is written as the first's name plus 1 (`HEADER_PLACE + 1`), except
-  `NET_COUNT_LOW`, as in the keyboard's and printer's sources.
+  `NET_COUNT_LOW`, as in the printer's source.
 - DDP-4. The timing padding stays as it is: `BRN *` (a 3-cycle instruction that never branches) and `NOP`s time
   the bit cells in `READ_BYTES` and `WRITE_BYTE`.
 - DDP-5. What the code does that a reader might not expect is said where it happens: `WRITE_BYTE` shifts each byte

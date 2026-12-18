@@ -1,16 +1,18 @@
 ;; COLECO ADAM DIGITAL DATA PACK FIRMWARE ($F800-$FFFF)
 ;;
 ;; The program of the data drives' 6801 (tape rev a 8865.u24), an MC6801 on the Memory and I/O Board that runs both
-;; drives, with 1K of external RAM at $0400 (ADAMTRM: two 1024 x 4 RAMs) for a block, running at 1 MHz (ADAMTRM).
+;; drives, with 1K of external RAM at $0400 for a block (ADAMTRM: "two 1024 x 4" chips), running at 1 MHz (ADAMTRM).
 ;; Port 4's low three lines are that RAM's high address lines (P4DDR, MC6801RM 3.4.4) and the rest inputs. It is
 ;; ADAMnet device 8 (TAPE_ID): NET_INTERRUPT takes the master's request for a block of a drive and its data, answers
 ;; its status, and hands each read, write or reset to MAIN_LOOP, which runs it with interrupts off.
 ;;
-;; The drives are worked through the signals ADAMTRM lists (2.3.5): port 1 drives SPEED SELECT, each drive's STOP and
-;; WRENABLE, GO FWD, GO REV and BRAKE; port 2 drives TRACK A/B and the data to write; port 4 reads each drive's
-;; MSENSE and the data read, and ports 2 and 4 read whether each drive has a pack. Which line is which is worked out
-;; from what the firmware does with each, with ADAMTRM's polarities. The data is in bi-phase mark (ADAMTRM):
-;; READ_BYTES and WRITE_BYTE time each bit cell by their instructions.
+;; The drives are worked through the signals ADAMTRM lists (2.3.5): port 1 drives SPEED SELECT, GO FWD, GO REV and
+;; BRAKE, and a STOP and a WRENABLE for each drive; port 2 drives TRACK A/B and the data to write; port 4 reads each
+;; drive's MSENSE and the data read, and ports 2 and 4 read whether each drive has a pack (CIP). ADAMTRM lists one
+;; drive's signals; which line is which, for which drive, is worked out from what the firmware does with each, with
+;; ADAMTRM's polarities, except CIP: ADAMTRM gives it as low with a pack in, and the firmware reads a pack as high,
+;; so the board inverts it. The data is in bi-phase mark (ADAMTRM): READ_BYTES and WRITE_BYTE time each bit cell by
+;; their instructions.
 ;;
 ;; Coleco documented none of the firmware's names, so they are the SDK's own, after what each routine does; the
 ;; MC6801's registers and their bits have MC6801RM's names, and the drives' signals ADAMTRM's.
@@ -119,7 +121,7 @@ BRAKE_REVERSE_1 = WRITE_ENABLES | BRAKE | GO_FORWARD | STOP_0
 ; Port 2's lines.
 ;; The data written (an output), ADAMTRM's DATA IN to the drive.
 WRITE_DATA = $01
-;; High while drive 1 has a pack (an input).
+;; Drive 1's CIP, inverted (an input): high while it has a pack.
 PACK_IN_1 = $02
 ;; TRACK A/B (an output): high for track A.
 TRACK_A_B = $04
@@ -131,7 +133,7 @@ TRANSMIT_LINE = $10
 MOTION_SENSE_0 = $08
 ;; Drive 1's MSENSE.
 MOTION_SENSE_1 = $10
-;; High while drive 0 has a pack.
+;; Drive 0's CIP, inverted: high while it has a pack.
 PACK_IN_0 = $20
 ;; The data read, ADAMTRM's DATA OUT from the drive.
 READ_DATA = $80
@@ -179,9 +181,9 @@ NET_COMMAND_STATE = 0
 NET_LENGTH_HIGH_STATE = 1
 ;; Its low byte.
 NET_LENGTH_LOW_STATE = 2
-;; Its first byte of data.
+;; A data message's first byte.
 NET_FIRST_BYTE_STATE = 3
-;; The rest.
+;; A request's bytes, or a data message's after its first.
 NET_BYTE_STATE = 4
 ;; Its checksum.
 NET_CHECKSUM_STATE = 5
@@ -225,13 +227,13 @@ NO_BLOCK = $FF
 ; The tape.
 ;; The byte that comes before each part of a block on the tape.
 SYNC = $16
-;; A header's mark, "GW".
-PLAIN_MARK = ('G' << 8) | 'W'
-;; The other mark, "HE": track B's blocks are half a track on (SHIFTED_TRACK_B).
-SHIFTED_MARK = ('H' << 8) | 'E'
+;; The mark of a type GW tape's headers (ADAMTRM: block 0 at the end).
+GW_MARK = ('G' << 8) | 'W'
+;; The mark of a type HE tape's (ADAMTRM: block 0 in the middle): track B's blocks are half a track on (HE_TAPE).
+HE_MARK = ('H' << 8) | 'E'
 ;; A header's bytes (HEADER).
 HEADER_LENGTH = 9
-;; How many times READ_COMMAND reads a block before BAD_SUM (ADAMTRM: "after three retries").
+;; How many times READ_COMMAND reads a block before BAD_SUM (ADAMTRM: "a maximum of three attempts").
 READ_TRIES_ALLOWED = 3
 ;; How many times SEEK tries.
 SEEK_TRIES_ALLOWED = 6
@@ -313,9 +315,9 @@ TRACK_A = $00AA
 TARGET_PLACE = $00AB
 ;; MAIN_LOOP's ticks left before it stops the tape.
 IDLE_TICKS = $00AD
-;; Nonzero when the last header's mark was SHIFTED_MARK: block n of track B is then at place n + PLACES / 2, round
-;; the track (SHIFT_PLACE).
-SHIFTED_TRACK_B = $00AE
+;; Nonzero when the last header's mark was HE_MARK, a type HE tape: block n of track B is then at place n + PLACES /
+;; 2, round the track (SHIFT_PLACE).
+HE_TAPE = $00AE
 ;; The places on a track, from the headers, high byte first; 0 until a header is read.
 PLACES = $00AF
 ;; SEEK's tries left.
@@ -324,7 +326,7 @@ SEEK_TRIES = $00B1
 READ_TRIES = $00B2
 ;; The block's 16-bit sum, high byte first: as read from the tape, or taken for writing.
 BLOCK_SUM = $00B3
-;; The header last read (HEADER_LENGTH bytes after a SYNC): its mark (PLAIN_MARK or SHIFTED_MARK).
+;; The header last read (HEADER_LENGTH bytes after a SYNC): its mark (GW_MARK or HE_MARK).
 HEADER = $00B5
 ;; Its place, high byte first.
 HEADER_PLACE = $00B7
@@ -561,7 +563,7 @@ NET_RECEIVE_WRITE:
 
 ;; Sends a SEND response: RESPONSE_SEND, NET_COUNT high byte first, the bytes and their checksum.
 ;; In: X = the bytes, NET_COUNT = how many
-;; Out: carry = set if it gave up
+;; Out: carry = set if SEND_BYTE gave up; DROP_ECHO giving up leaves it clear
 SEND_MESSAGE:
     LDAA #RESPONSE_SEND | TAPE_ID
     JSR SEND_BYTE
@@ -576,7 +578,7 @@ SEND_MESSAGE:
 
 ;; Sends NET_COUNT bytes, each XORed into NET_CHECKSUM, then NET_CHECKSUM, and drops the echo.
 ;; In: X = the bytes, NET_COUNT = how many, NET_CHECKSUM = its start
-;; Out: carry = set if it gave up
+;; Out: carry = set if SEND_BYTE gave up; DROP_ECHO giving up leaves it clear
 SEND_BYTES:
     LDAA $00,X
     JSR SEND_BYTE
@@ -605,7 +607,8 @@ NET_RETURN:
     LDAA TRCS
     LDAA RX
 
-;; Returns from the interrupt as it is, after SEND_BYTE gave up.
+;; Returns from the interrupt: NET_RETURN's end, and where the answers go when SEND_BYTE gave up, leaving the receive
+;; interrupt as it is.
 NET_RETURN_NOW:
     RTI
 
@@ -683,7 +686,8 @@ SEND_BYTE_DONE:
 
 ;; Waits for the byte sent to start going out (TDRE) and drops what the receiver holds, then waits for the byte
 ;; received after it and drops it: the data line is both the 6801's RxD and TxD (ADAMTRM), so it receives what it
-;; sends. Gives up (NET_ABORT) if it takes too long.
+;; sends. Gives up (NET_ABORT) if it takes too long, which it doesn't report: carry stays as it was, and its callers'
+;; checks of it after a SEND_BYTE never branch.
 ;; Keeps: X
 DROP_ECHO:
     PSHX
@@ -762,8 +766,8 @@ RESET_CLEAR_RAM:
 
 ;; Waits for work, with interrupts on. It counts IDLE_TICKS down on the output compare flag, stopping the tape when
 ;; they run out; keeps each drive's status up to date with its pack: OK when a pack comes back after NO_PACK or
-;; NO_DRIVE, and without one NO_PACK, or NO_DRIVE while the motion sense is high, emptying BLOCK_BUFFER if the work
-;; was last for that drive; and runs the work NET_INTERRUPT asks for (REQUEST).
+;; NO_DRIVE; without one, NO_DRIVE while its motion sense is high, else NO_PACK, which also empties BLOCK_BUFFER if
+;; the work was last for that drive; and runs the work NET_INTERRUPT asks for (REQUEST).
 MAIN_LOOP:
     TST IDLE_TICKS
     BEQ CHECK_PACK_1
@@ -944,9 +948,9 @@ START_IDLE:
 
 ;; Finds the header of place TARGET_PLACE on DRIVE's tape, on TRACK_A's track, so that the block's data comes next.
 ;; On a new drive or track it reads a header first to learn where the tape is. A place fewer than NEAR_PLACES ahead
-;; it reads its way to; for one farther, or behind, it winds fast forward or in reverse a STEP_DELAY for each place,
-;; reads a header and tries again, up to SEEK_TRIES_ALLOWED times. When a header can't be read it winds back PLACES -
-;; TARGET_PLACE steps, or to the start of the tape.
+;; it reads its way to; for one farther, or behind, it winds fast forward or in reverse, a STEP_DELAY a place, to
+;; NEAR_PLACES - 1 places before it, reads a header and tries again, up to SEEK_TRIES_ALLOWED times. When a header
+;; can't be read it winds back PLACES - TARGET_PLACE steps, or to the start of the tape.
 ;; Out: carry = set if it wasn't found
 SEEK:
     LDAA #SEEK_TRIES_ALLOWED
@@ -1048,7 +1052,7 @@ SEEK_FOUND:
     CLC
     RTS
 
-;; Winds DRIVE's tape fast in reverse until it stops at its start, brakes, waits and sets TAPE_PLACE to 0.
+;; Winds DRIVE's tape fast in reverse until it stops at its start, stops the drives, waits and sets TAPE_PLACE to 0.
 ;; Keeps: A, B, X
 REWIND:
     PSHB
@@ -1257,7 +1261,7 @@ WRITE_DELAY_WAIT:
     PULB
     RTS
 
-;; Waits STEP_PARTS times STEP_PART_CYCLES, 224 ms: SEEK winds the tape one of these for each place it has to go.
+;; Waits STEP_PARTS times STEP_PART_CYCLES, 224 ms: SEEK winds the tape one of these a place.
 ;; Keeps: A, B, X
 STEP_DELAY:
     PSHA
@@ -1286,8 +1290,8 @@ STEP_DELAY_PART_WAIT:
     RTS
 
 ;; Works out where REQUESTED_BLOCK is: DRIVE becomes REQUESTED_DRIVE, and when PLACES isn't known yet a header is
-;; read first. Blocks below PLACES are on track B at their own place, half a track on when SHIFTED_TRACK_B; the rest
-;; are on track A at the block less PLACES.
+;; read first. Blocks below PLACES are on track B at their own place, half a track on when HE_TAPE; the rest are on
+;; track A at the block less PLACES.
 ;; Out: TARGET_PLACE, TRACK_A, carry = set if no header could be read
 ;; Keeps: A, B
 LOCATE:
@@ -1329,9 +1333,9 @@ LOCATE_FAILED:
     SEC
     RTS
 
-;; When SHIFTED_TRACK_B, moves TARGET_PLACE on by PLACES / 2, round the track.
+;; When HE_TAPE, moves TARGET_PLACE on by PLACES / 2, round the track.
 SHIFT_PLACE:
-    TST SHIFTED_TRACK_B
+    TST HE_TAPE
     BEQ SHIFT_PLACE_DONE
     LDD PLACES
     LSRD
@@ -1394,7 +1398,7 @@ CHECK_MOVING_YES:
 
 ;; Reads a block's data after a SYNC into BLOCK_BUFFER, then its sum after the next SYNC into BLOCK_SUM, and checks
 ;; it. It doesn't check whether READ_BYTES gave up.
-;; Out: carry = set if the tape stopped (then it is braked) or the sum is wrong
+;; Out: carry = set if the tape stopped (then the drives are stopped) or the sum is wrong
 READ_BLOCK:
     LDX #BLOCK_BUFFER + BLOCK_SIZE
     STX READ_END
@@ -1418,9 +1422,9 @@ READ_BLOCK_FAILED:
     RTS
 
 ;; Starts the tape forward (START_FORWARD) and reads headers until one is right: its mark, its place and the place's
-;; complement, and its sum. SHIFTED_TRACK_B follows its mark; then TAPE_PLACE is its place plus 1 and PLACES its
-;; count of places.
-;; Out: carry = set if the tape stopped (then it is braked) or READ_BYTES gave up
+;; complement, and its sum. HE_TAPE follows its mark; then TAPE_PLACE is its place plus 1 and PLACES its count of
+;; places.
+;; Out: carry = set if the tape stopped (then the drives are stopped) or READ_BYTES gave up
 READ_HEADER:
     JSR START_FORWARD
 READ_HEADER_NEXT:
@@ -1431,14 +1435,14 @@ READ_HEADER_NEXT:
     LDX #HEADER
     JSR READ_BYTES
     BCS READ_HEADER_FAILED
-    CLR SHIFTED_TRACK_B
+    CLR HE_TAPE
     LDD >HEADER
-    SUBD #PLAIN_MARK
+    SUBD #GW_MARK
     BEQ READ_HEADER_CHECK
     LDD HEADER
-    SUBD #SHIFTED_MARK
+    SUBD #HE_MARK
     BNE READ_HEADER_NEXT
-    INC SHIFTED_TRACK_B
+    INC HE_TAPE
 READ_HEADER_CHECK:
     LDD HEADER_PLACE
     COMA
@@ -1471,10 +1475,11 @@ READ_HEADER_FAILED:
     RTS
 
 ;; Reads bytes from DRIVE's tape, on TRACK_A's track: waits for a SYNC, then stores the bytes after it from X up to
-;; READ_END. Each bit cell starts with a change of the data read (bi-phase mark, ADAMTRM). The routine samples port 4
-;; a fixed time after each change, then waits for the next: if the sample already differs from the port just after
-;; the last change, the cell had a change in its middle, a 1. When the motion sense drops it stops the tape and, with
-;; PLACES unknown, rewinds; else it winds back PLACES - TARGET_PLACE steps, or to the start, and brakes.
+;; READ_END. In bi-phase mark each bit cell starts with a change of the data read and a 1 has another within it
+;; (ADAMTRM: the clock is embedded, and a 1 is a flux change in the cell). The routine samples port 4 a fixed time
+;; after each change, then waits for the next: if the sample already differs from the port just after the last
+;; change, the cell had a change in its middle, a 1. When the motion sense drops it stops the tape and, with PLACES
+;; unknown, rewinds; else it winds back PLACES - TARGET_PLACE steps, or to the start, and brakes.
 ;; In: X = where the bytes go, READ_END = where they stop
 ;; Out: carry = set if it gave up
 READ_BYTES:
@@ -1566,7 +1571,7 @@ READ_BYTES_FAILED:
 
 ;; Writes a block's data on DRIVE's tape, on TRACK_A's track, after the header SEEK found: with WRENABLE low, four
 ;; zeros, a SYNC, BLOCK_BUFFER, two zeros, a SYNC, BLOCK_SUM and a zero. WRITE_BYTE leaves each byte it writes 0.
-;; Out: carry = set if the tape stopped (then it is braked)
+;; Out: carry = set if the tape stopped (then the drives are stopped)
 WRITE_BLOCK:
     LDAB P2DATA
     ANDB #<~TRACK_A_B
@@ -1661,7 +1666,7 @@ WRITE_BLOCK_STOPPED:
 
 ;; Writes a byte in bi-phase mark: each bit cell starts with a change of WRITE_DATA, and a 1 adds one in its middle.
 ;; It shifts the byte out of memory, leaving 0 there.
-;; In: X = the byte, B = P2DATA's value
+;; In: X = where the byte is, B = P2DATA's value
 ;; Out: B = P2DATA's value
 ;; Keeps: X
 WRITE_BYTE:

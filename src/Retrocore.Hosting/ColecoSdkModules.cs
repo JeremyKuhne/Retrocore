@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
 ///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer and Digital Data Pack 6801s, each byte-identical to its
-///  ROM.
+///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer and Digital Data Pack
+///  6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {

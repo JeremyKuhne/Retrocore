@@ -244,7 +244,8 @@ public sealed class AdamDebugTargetTests
 
     /// <summary>
     ///  Each 6801 counts a boundary for every E cycle that ends at one, an instruction's, an interrupt response's or a
-    ///  reset's, and none for a cycle that leaves it waiting in <c>WAI</c>, as the debugger's breakpoints need.
+    ///  reset's, and none for a cycle it ends waiting in <c>WAI</c>, as the debugger's breakpoints need; the
+    ///  keyboard's timer interrupts are among them.
     /// </summary>
     [TestMethod]
     public void Each6801CountsTheBoundariesItReaches()
@@ -265,14 +266,20 @@ public sealed class AdamDebugTargetTests
                 // From reset, one E cycle at a time, as each one ends.
                 ulong first = view.Boundaries;
                 int reached = 0;
+                int interrupts = 0;
                 for (int cycle = 0; cycle < 20_000; cycle++)
                 {
                     view.StepCycle();
+                    if (view.IsTakingInterrupt) { interrupts++; }
                     if (view.IsInstructionBoundary && !view.IsWaiting) { reached++; }
                 }
 
                 (view.Boundaries - first).Should().Be((ulong)reached, view.ThreadName);
                 reached.Should().BeGreaterThan(1000, view.ThreadName);
+                if (view.Area == Adam6801Area.Keyboard)
+                {
+                    interrupts.Should().BePositive("the keyboard's TICK runs on its timer");
+                }
             }
         }
         finally

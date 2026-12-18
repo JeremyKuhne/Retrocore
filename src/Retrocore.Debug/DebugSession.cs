@@ -2489,6 +2489,10 @@ internal sealed partial class DebugSession
             bool wasHeld = Held(cpu);
             instruction |= cpu.Processor.StepCycle();
             CountZ80Tail();
+
+            // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
+            // reaches them ends, so none is left over for a breakpoint set while stopped.
+            if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
             ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null

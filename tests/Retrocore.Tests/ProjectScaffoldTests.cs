@@ -40,8 +40,8 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
-    ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the Apple II under
-    ///  DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under Color BASIC and Disk BASIC; and
+    ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the 64 and the
+    ///  VIC-20, the Apple II under DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under Color BASIC and Disk BASIC; and
     ///  the Z80 template for the TRS-80 under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
     [TestMethod]
@@ -59,6 +59,8 @@ public sealed class ProjectScaffoldTests
             "apple2:apple2-iiplus:dos33@apple2-iiplus,prodos@apple2-iiplus",
             "apple3:apple3:sos@apple3",
             "pet:pet4032:basic@pet4032",
+            "c64:c64:basic@c64",
+            "vic20:vic20:basic@vic20",
             "bbc:bbcb:dfs@bbcb");
 
         Families(templates[1]).Should().Equal("coco:coco2:colorbasic@coco2,diskbasic@coco2");
@@ -84,12 +86,13 @@ public sealed class ProjectScaffoldTests
         (int code, string output, string error) = Run(init: false, "6502", "greeting", "--output", Path.Join(_folder, "greeting"));
         code.Should().Be(0, error);
         string project = Path.Join(_folder, "greeting");
-        output.Should().Contain("greeting: 5 targets, apple1-wozmon, apple2-dos, apple3-sos, pet-basic, bbc-dfs.");
+        output.Should().Contain("greeting: 7 targets, apple1-wozmon, apple2-dos, apple3-sos, pet-basic, c64-basic, vic20-basic, bbc-dfs.");
 
         Files(project).Should().BeEquivalentTo(
             ".config/dotnet-tools.json", ".github/workflows/build.yml", ".gitignore", ".vscode/extensions.json", "README.md",
             "retrocore.json", "src/main.s", "tests/hello.transcript",
             "src/platform/apple1/console.s", "src/platform/apple2/console.s", "src/platform/pet/console.s",
+            "src/platform/c64/console.s", "src/platform/vic20/console.s",
             "src/platform/bbc/console.s", "src/platform/sos/console.s",
             "src/platform/bare/exit.s", "src/platform/wozmon/exit.s", "src/platform/dos33/exit.s", "src/platform/sos/exit.s",
             "src/platform/basic/exit.s", "src/platform/dfs/exit.s");
@@ -122,7 +125,7 @@ public sealed class ProjectScaffoldTests
         string[] built = [.. loaded.Targets.Select(target => $"{target.Name}:{target.Machine.Id}:{target.Environment}")];
         built.Should().Equal(
             "apple1-wozmon:apple1:wozmon", "apple2-dos:apple2-iiplus:dos33", "apple3-sos:apple3:sos", "pet-basic:pet4032:basic",
-            "bbc-dfs:bbcb:dfs");
+            "c64-basic:c64:basic", "vic20-basic:vic20:basic", "bbc-dfs:bbcb:dfs");
 
         foreach (ProjectTarget target in loaded.Targets)
         {
@@ -135,7 +138,7 @@ public sealed class ProjectScaffoldTests
         using StringWriter played = new();
         using StringWriter failures = new();
         TestCommand.Run(["--project", project], played, failures).Should().Be(0, failures.ToString());
-        played.ToString().ReplaceLineEndings("\n").Should().EndWith("5 passed, 0 failed, 0 skipped.\n");
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith("7 passed, 0 failed, 0 skipped.\n");
     }
 
     /// <summary>
@@ -150,7 +153,7 @@ public sealed class ProjectScaffoldTests
         string[] machines =
         [
             "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple3", "pet", "pet2001", "pet2001-basic2",
-            "pet4032-business", "bbc", "bbca", "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
+            "pet4032-business", "c64", "vic20", "bbc", "bbca", "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
         ];
 
         foreach (string machine in machines)

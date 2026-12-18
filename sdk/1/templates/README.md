@@ -14,8 +14,8 @@ dotnet retrocore new --list                               # the templates and th
 
 There are three templates, each a hello world:
 
-- `6502`: the Apple-1 (`wozmon`), the Apple II (`dos33`, or `prodos`), the Apple III (`sos`), the PET (`basic`) and
-  the BBC Micro (`dfs`).
+- `6502`: the Apple-1 (`wozmon`), the Apple II (`dos33`, or `prodos`), the Apple III (`sos`), the PET, the
+  Commodore 64 and the VIC-20 (`basic`), and the BBC Micro (`dfs`).
 - `z80`: the TRS-80 (`level2` on the Model I, `trsdos` on the Model III, `cpm` on the Model 4), the Kaypro II (`cpm`)
   and the Apple II with the Z-80 SoftCard (`cpm`). Its sources are the [Z80 sample](../../../sample/z80/)'s.
 - `6809`: the Color Computer 1, 2 and 3 (`colorbasic`, or `diskbasic`). Its sources are the

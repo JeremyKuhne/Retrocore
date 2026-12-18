@@ -13,8 +13,8 @@
 ;;
 ;; | Machine | `LOWERCASE` | The greeting |
 ;; | --- | --- | --- |
-;; | The Apple-1, the Apple II and II Plus, the PETs but the business one | 0 (the project's define) | `HELLO, WORLD!` |
-;; | The Apple IIe, the Apple III, the business PET, the BBC Micro | 1 (the target's define) | `Hello, world!` |
+;; | The Apple-1, II and II Plus, 64, VIC-20, the PETs but the business one | 0 (the project's) | `HELLO, WORLD!` |
+;; | The Apple IIe, the Apple III, the business PET, the BBC Micro | 1 (the target's) | `Hello, world!` |
 
 .assert LOWERCASE = 0 || LOWERCASE = 1, "LOWERCASE is 1 for a machine that shows lowercase or 0 for capitals only."
 

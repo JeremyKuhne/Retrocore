@@ -849,9 +849,9 @@ catalog machine carries its RAM, screen, environments and whether the SDK has it
 before. The maps stay in their environments' folders, since each is for a machine in one environment. Then the
 Commodore 64's `basic` target: its `<machine.inc>`, the `c64` map, and its PRG at `$0801` on a tape and a 1541 disk,
 which a launch boots, and the VIC-20's: its `<machine.inc>`, whose screen follows its RAM, and a map for each RAM
-expansion, with BASIC at `$1001`, `$0401` or `$1201`. Then, also built, the run-time memory guard, the rest of phase 10, with
-the maps marking the areas a program writes. Proposed next: phases 6, 8 and 9, and publishing the tool and extension once the
-local flow is right.
+expansion, with BASIC at `$1001`, `$0401` or `$1201`; the 6502 template's `c64` and `vic20` families, whose consoles
+write with the kernal's CHROUT; and the run-time memory guard, the rest of phase 10, with the maps marking the areas a
+program writes. Proposed next: phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 

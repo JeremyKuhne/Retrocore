@@ -40,7 +40,7 @@ const lowercase = "Hello, world!";
 const cpm = /^A>.?$/;
 const projects = {
     "6502": {
-        machines: "apple1,apple2,apple2-iie-enhanced,apple3,pet,pet4032-business,bbc,apple2:prodos",
+        machines: "apple1,apple2,apple2-iie-enhanced,apple3,pet,pet4032-business,c64,vic20,bbc,apple2:prodos",
         greetings: {
             "apple1-wozmon": [capitals, 0xFF00],
             "apple2-dos": [capitals, "]"],
@@ -48,6 +48,8 @@ const projects = {
             "apple3-sos": [lowercase, null],
             "pet-basic": [capitals, "READY."],
             "pet4032-business-basic": [lowercase, "ready."],
+            "c64-basic": [capitals, "READY."],
+            "vic20-basic": [capitals, "READY."],
             "bbc-dfs": [lowercase, ">"],
             "apple2-prodos": [capitals, { shows: "RETURN:SELECT" }]
         }

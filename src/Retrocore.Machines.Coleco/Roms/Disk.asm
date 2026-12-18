@@ -4,8 +4,8 @@
 ;; (an MC6803) in the drive, with a WD2793 floppy disk controller and 1K of external RAM for a block. Its chip holds
 ;; 4K, but only the upper 2K, from $F800, is the program; the lower half is blank ($FF). It is ADAMnet device 4, or 5
 ;; for a second drive (ADAMTRM's device numbers, FIRST_DISK_ID): NET_INTERRUPT takes the master's request for a block
-;; and its data, answers its status, and hands each read, write or reset to MAIN_LOOP, which runs it with interrupts
-;; off.
+;; and its data, answers its status, and hands each read, write or reset to MAIN_LOOP, which runs a read or a write
+;; with interrupts off.
 ;;
 ;; The WD2793's registers are on the external bus (FDC_STATUS to FDC_DATA, WD279X), and its INTRQ is the 6801's NMI:
 ;; each WD2793 command is started with NMI_RETURN set to where the work goes on, and NMI ends the command by
@@ -146,7 +146,7 @@ WRITE_SECTOR_COMMAND = $A0
 WRITE_TRACK_COMMAND = $F0
 ;; FORCE INTERRUPT with no condition: ends the command at once, without INTRQ.
 FORCE_INTERRUPT_COMMAND = $D0
-;; Types I: verify the track at the end (V).
+;; Type I: verify the track at the end (V).
 VERIFY = $04
 ;; Type I: stepping rate 2, 20 ms a step at the WD2793's 1 MHz (table 3).
 STEP_20_MS = $02
@@ -553,7 +553,7 @@ NET_STATUS_DONE:
     JMP NET_RETURN_NOW
 
 ;; CLR: sends BLOCK_BUFFER when the drive's status is below NO_DISK, else DISK_STATUS as one byte; after a BAD_CRC it
-;; empties the buffer (NO_BLOCK).
+;; marks the buffer empty (NO_BLOCK).
 NET_CLEAR_COMMAND:
     TST REQUESTED_DRIVE
     BEQ NET_CLEAR_DRIVE_0
@@ -643,8 +643,9 @@ NET_RECEIVE_BYTE:
     STAA NET_STATE
     BRA NET_RETURN
 
-;; Takes the checksum: if it doesn't match, sets the drive's status to NOT_FOUND and refuses (NACK); else
-;; acknowledges (ACK), after asking MAIN_LOOP to write when NET_POINTER says the message was a block's data.
+;; Takes the checksum: if it doesn't match, sets DRIVE_0_STATUS to NOT_FOUND, whichever drive the message was for,
+;; and refuses (NACK); else acknowledges (ACK), after asking MAIN_LOOP to write when NET_POINTER says the message was
+;; a block's data.
 NET_RECEIVE_CHECKSUM:
     LDAB #NET_COMMAND_STATE
     STAB NET_STATE
@@ -701,8 +702,10 @@ SEND_BYTES:
 SEND_MESSAGE_DONE:
     RTS
 
-;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off and drops
-;; what the receiver holds, so the master's messages go unanswered until the work is done.
+;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off, drops
+;; what the receiver holds and calls DROP_ECHO; with nothing sent, that usually gives up, and its NET_ABORT turns the
+;; receive interrupt back on. Either way NET_INTERRUPT drops every byte while REQUEST is set, so the master's
+;; messages go unanswered until the work is done or dropped.
 NET_RETURN:
     TST REQUEST
     BEQ NET_RETURN_NOW
@@ -740,8 +743,9 @@ STATUS_MESSAGE:
     .byte $00
 
 ;; Reads the byte received.
-;; Out: A = the byte, carry = set to act on it: a byte of a message, or a command for this drive; clear for an
-;; overrun or framing error (then overflow = set) or another device's command (then overflow = clear)
+;; Out: A = the byte (for another device's command, only its address bits), carry = set to act on it: a byte of a
+;; message, or a command for this drive; clear for an overrun or framing error (then overflow = set) or another
+;; device's command (then overflow = clear)
 ;; Keeps: X
 NET_READ_BYTE:
     SEC
@@ -847,8 +851,8 @@ REQUEST_WORK_DONE:
     RTS
 
 ;; Power-on and reset, and the end of a RESET command: sets up the ports, the serial interface and the internal RAM,
-;; clears RAM, empties BLOCK_BUFFER (NO_BLOCK), marks the head's place unknown (NEEDS_RESTORE), takes NODE from SW3
-;; and starts MAIN_LOOP.
+;; clears RAM, marks BLOCK_BUFFER empty (NO_BLOCK), marks the head's place unknown (NEEDS_RESTORE), takes NODE from
+;; SW3 and starts MAIN_LOOP.
 RESET:
     SEI
     LDS #STACK_TOP
@@ -887,9 +891,9 @@ RESET_CLEAR_RAM:
 
 ;; Waits for work, with interrupts on. Each pass reads the WD2793's status, which clears its INTRQ, and makes NMI
 ;; return here; counts MOTOR_TICKS down on the output compare flag, turning the motor and select off when they run
-;; out; keeps the drive's status up to date: NO_DISK while there is none (which also empties BLOCK_BUFFER and sets
-;; NEEDS_RESTORE), and OK, with the motor started, once a disk is in after NO_DISK or NO_DRIVE; and runs the work
-;; NET_INTERRUPT asks for (REQUEST).
+;; out; while there is no work, keeps the drive's status up to date: NO_DISK while there is no disk (which also marks
+;; BLOCK_BUFFER empty, NO_BLOCK, and sets NEEDS_RESTORE), and OK, with the motor started, once a disk is in after
+;; NO_DISK or NO_DRIVE; and runs the work NET_INTERRUPT asks for (REQUEST).
 MAIN_LOOP:
     LDX #FDC_STATUS
     LDAB $00,X
@@ -950,7 +954,7 @@ CHECK_REQUEST:
     BEQ MAIN_LOOP
 
 ;; Runs the work asked for: a reset recalibrates and restarts; a read or a write for a drive other than 0 is dropped,
-;; unanswered.
+;; unanswered: no status changes, and the master's messages are answered again.
 RUN_WORK:
     CMPA #RESET_WORK
     BEQ RUN_RESET
@@ -959,9 +963,10 @@ RUN_WORK:
     CLR REQUEST
     BRA MAIN_LOOP
 
-;; Runs a read or a write, with interrupts off. With no disk it goes back to MAIN_LOOP leaving REQUEST set, so the
-;; work waits until a disk is put in. It starts the motor, pauses, recalibrates if NEEDS_RESTORE, then writes to
-;; READY_BLOCK and FORMAT_BLOCK are handled here; other blocks are found (LOCATE) and read or written.
+;; Runs a read or a write, with interrupts off. With no disk it goes back through START_IDLE to MAIN_LOOP leaving
+;; REQUEST set, so it runs again and again, restarting MOTOR_TICKS each time, until a disk is put in. It starts the
+;; motor, pauses, recalibrates if NEEDS_RESTORE, then writes to READY_BLOCK and FORMAT_BLOCK are handled here; other
+;; blocks are found (LOCATE) and read or written.
 RUN_COMMAND:
     SEI
     LDAA P1DATA
@@ -987,8 +992,8 @@ CHECK_SPECIAL_BLOCK:
     BNE CHECK_FORMAT_BLOCK
     BRA SPECIAL_BLOCK_DONE
 
-;; FORMAT_BLOCK: formats the disk, then empties BLOCK_BUFFER (NO_BLOCK) and sets REQUESTED_BLOCK's low two bytes to
-;; $FF, storing them more than once.
+;; FORMAT_BLOCK: formats the disk, then marks BLOCK_BUFFER empty (NO_BLOCK) and sets REQUESTED_BLOCK's low two bytes
+;; to $FF, storing them more than once.
 CHECK_FORMAT_BLOCK:
     CPX #(<FORMAT_BLOCK << 8) | >FORMAT_BLOCK
     BNE LOCATE_COMMAND
@@ -1087,9 +1092,10 @@ READ_DONE:
     STAA BUFFER_DRIVE
     BRA COMMAND_OK
 
-;; Writes BLOCK_BUFFER as REQUESTED_BLOCK's two sectors, seeking the track once a try, emptying the buffer first
-;; (NO_BLOCK), up to BLOCK_TRIES_ALLOWED times with a RESTORE between; after the last try a RESULT_NO_DISK gives
-;; NO_DISK, a RESULT_PROTECTED WRITE_PROTECTED, and the rest NOT_FOUND.
+;; Writes BLOCK_BUFFER as REQUESTED_BLOCK's two sectors, seeking the track once a try, up to BLOCK_TRIES_ALLOWED
+;; times with a RESTORE between; after the last try a RESULT_NO_DISK gives NO_DISK, a RESULT_PROTECTED
+;; WRITE_PROTECTED, and the rest NOT_FOUND. With a disk in, it first marks the buffer empty (NO_BLOCK); with none it
+;; gives NO_DISK at once.
 WRITE_COMMAND:
     LDAA P1DATA
     BITA #NO_DISK_LINE
@@ -1134,7 +1140,8 @@ WRITE_RETRY:
     BRA WRITE_TRY
 
 ;; Records the work's result as the drive's status, then listens again (START_IDLE). COMMAND_NO_DISK also names
-;; REQUESTED_BLOCK and REQUESTED_DRIVE as BUFFER_BLOCK and BUFFER_DRIVE, though BLOCK_BUFFER doesn't hold that block.
+;; REQUESTED_BLOCK and REQUESTED_DRIVE as BUFFER_BLOCK and BUFFER_DRIVE: after a read BLOCK_BUFFER doesn't hold that
+;; block, and after a write it holds the data that wasn't written.
 COMMAND_OK:
     LDAA #OK
     BRA COMMAND_DONE
@@ -1175,7 +1182,7 @@ START_IDLE:
     JMP MAIN_LOOP
 
 ;; Works out where REQUESTED_BLOCK is from its low ten bits: TRACK is the block / 4 and FIRST_SECTOR 2 x (block AND
-;; 3) + 1. It also turns the motor, select and side select on.
+;; 3) + 1. It also sets port 1 to the motor, select and side select, which clears ENP.
 ;; Out: carry = set if TRACK is TRACKS or more
 ;; Keeps: A, B
 LOCATE:
@@ -1428,8 +1435,8 @@ START_MOTOR_TICKS:
     STAA MOTOR_TICKS
     RTS
 
-;; Not reached: sets the drive's status to NO_DISK, then forces the command to end (FORCE_INTERRUPT).
-SET_DRIVE_1_STATUS:
+;; Not reached: sets DRIVE_0_STATUS to NO_DISK, then forces the command to end (FORCE_INTERRUPT).
+SET_NO_DISK:
     LDAA #NO_DISK
     STAA >DRIVE_0_STATUS
 

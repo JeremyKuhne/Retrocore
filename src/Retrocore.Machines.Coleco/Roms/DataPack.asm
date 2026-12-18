@@ -636,8 +636,8 @@ STATUS_MESSAGE:
     .byte $00
 
 ;; Reads the byte received.
-;; Out: A = the byte, carry = set to act on it: a byte of a message, or a command for TAPE_ID; clear for an overrun
-;; or framing error or another device's command
+;; Out: A = the byte (for another device's command, only its address bits), carry = set to act on it: a byte of a
+;; message, or a command for TAPE_ID; clear for an overrun or framing error or another device's command
 ;; Keeps: X
 NET_READ_BYTE:
     SEC

@@ -26,7 +26,7 @@ review, is a later step.
   track, sector and data registers written at `$3800`, `$5800` and `$7800`, blocks received at `$0400` and sent from
   `$1400`, and a load at `$6C00`/`$7C00` on each DRQ whose value is thrown away), read with WD279X's register select:
   A11 selects the WD2793, A13 and A14 are its A0 and A1, A10 the RAM, and A12 the direction. The port lines the
-  firmware reads or sets by what they do (the disk-out line it polls with DRQ, DRQ itself, the motor) come from its
+  firmware reads or sets by what they do (the no-disk line it polls with DRQ, DRQ itself, the motor) come from its
   use. ENP on port 1 line 1 is inferred: the firmware sets it from track 18 in, as write precompensation is, and the
   source says so. What the firmware can't show, which of port 1's lines 4, 5 and 7 are the side select, the drive
   select and SW3, and that line 3 is _DDEN, is from Retrocore's own `AdamDiskPins`, which phase 6 derived from MAME's
@@ -68,11 +68,11 @@ The IDs are DSK.
 - DSK-5. The chip's blank lower half is a `.res $0800, $FF` before the program, so the source assembles to the whole
   4K chip at `$F000`, as AdamRoms loads it.
 - DSK-6. What the code does that a reader might not expect is said where it happens: a read or write for a second
-  drive is dropped unanswered; with no disk a read or write waits in MAIN_LOOP until one is put in; `LOCATE` uses
+  drive is dropped unanswered; with no disk a read or write runs again and again until one is put in; `LOCATE` uses
   only the block number's low ten bits, so blocks 1024 apart are the same; SEEK's own status isn't checked; a bad
-  checksum on a received message sets the drive's status to NOT_FOUND; `COMMAND_NO_DISK` names the requested block
-  as the buffer's though it isn't there; `CHECK_FORMAT_BLOCK` stores `REQUESTED_BLOCK` more than once; the second
-  half of a read loads `TRACK` for nothing; `STATUS_SENT` is never read; and `MOTOR_OFF`, `SET_DRIVE_1_STATUS`,
-  `COMMAND_DONE_DRIVE_1` and `IGNORE_NMI` are never reached.
+  checksum on a received message sets drive 0's status to NOT_FOUND, whichever drive it was for; `COMMAND_NO_DISK`
+  names the requested block as the buffer's, though after a read it isn't there; `CHECK_FORMAT_BLOCK` stores
+  `REQUESTED_BLOCK` more than once; the second half of a read loads `TRACK` for nothing; `STATUS_SENT` is never read;
+  and `MOTOR_OFF`, `SET_NO_DISK`, `COMMAND_DONE_DRIVE_1` and `IGNORE_NMI` are never reached.
 - DSK-7. As for the keyboard (KB-5), the Adam runs the disk drive's dump; this source is for reading and for the
   tests.

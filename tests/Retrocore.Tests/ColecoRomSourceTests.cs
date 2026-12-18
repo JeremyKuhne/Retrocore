@@ -36,6 +36,7 @@ public sealed class ColecoRomSourceTests
     private const string PrinterHash = "D0A34BBF31A7C1C2E38CC94AACCEE9B4AFD703845A68A0C216C37943F40CCA5A";
 
     private const string DataPackHash = "EBE5543871078B8ABFFC8DB93E139744648EABCAAEC93E17B04F2DBAA9764DE4";
+
     private const string DiskHash = "1DA7DA84FF6FF8F147E847A351DEA0E47B93487618690415967C8EFF94918111";
 
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");

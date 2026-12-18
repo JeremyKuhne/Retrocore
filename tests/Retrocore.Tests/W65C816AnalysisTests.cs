@@ -618,6 +618,37 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A reachable path outside the available code can still return with a different data bank.
+    /// </summary>
+    /// <param name="blockedFallthrough">Whether the blocked edge is fallthrough rather than a branch.</param>
+    /// <param name="clip">Whether the missing code is beyond the image rather than marked as data.</param>
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    public void ModeFlowWithholdsBankFactsWhenAReachableSuccessorIsUnavailable(bool blockedFallthrough, bool clip)
+    {
+        byte[] image = blockedFallthrough
+            ? [0xD0, 0x05, 0x44, 0x35, 0x56, 0x80, 0x03, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB]
+            : [0xD0, 0x08, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB, 0xEA, 0x44, 0x35, 0x56, 0x80, 0xF6];
+
+        AnalysisProject project = new(image.AsSpan(0, clip ? 10 : image.Length), 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        if (!clip) { project.Regions.Add(new(blockedFallthrough ? 0x128002 : 0x12800A, 3, AnalysisRegionKind.Data)); }
+        uint load = blockedFallthrough ? 0x12800Au : 0x128005u;
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(load, out _).Should().BeTrue();
+        result.References.Should().NotContain(reference =>
+            reference.Source == load && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
     /// <param name="pinCall">Whether the call instruction has a code reservation.</param>

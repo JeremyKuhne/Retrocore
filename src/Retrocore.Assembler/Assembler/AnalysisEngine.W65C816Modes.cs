@@ -143,7 +143,7 @@ internal sealed partial class AnalysisEngine
                 uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
-                    if (carryTaken != false) { Add(destination, after, afterAddresses); }
+                    if (carryTaken != false) { Add(destination, after, afterAddresses, successor: true); }
                 }
                 else if (flow is DisassemblyFlow.IndirectJump or DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
                 {
@@ -165,7 +165,12 @@ internal sealed partial class AnalysisEngine
 
                         int inline = InlineLength(call, _map.StorageOffset(start + distance));
                         if (inline != 0) { AddLinearContinuation(start, instruction.Size); }
-                        if (inline < 0) { continue; }
+                        if (inline < 0)
+                        {
+                            opaqueAddressExit = true;
+                            continue;
+                        }
+
                         distance += inline;
                     }
 
@@ -180,7 +185,12 @@ internal sealed partial class AnalysisEngine
                 }
 
                 int next = _map.StorageOffset(start + distance);
-                if (next >= _length || _pins[next] == AnalysisRegionKind.Data) { continue; }
+                if (next >= _length || _pins[next] == AnalysisRegionKind.Data)
+                {
+                    opaqueAddressExit = true;
+                    continue;
+                }
+
                 if (pinRemaining == 0 || distance < pinRemaining || reached[next] != 0)
                 {
                     Add(_map.AddressAtOffset(next), after, afterAddresses);
@@ -200,9 +210,14 @@ internal sealed partial class AnalysisEngine
         if (!opaqueAddressExit && reservationExits is null or { Count: 0 }) { _inferredAddresses = addresses; }
         return reached;
 
-        void Add(uint address, ulong modes, W65C816AddressFacts facts = default)
+        void Add(uint address, ulong modes, W65C816AddressFacts facts = default, bool successor = false)
         {
-            if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data) { return; }
+            if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data)
+            {
+                opaqueAddressExit |= successor;
+                return;
+            }
+
             if (reservationExits?.Remove(offset, out var exit) == true)
             {
                 modes |= exit.Modes;

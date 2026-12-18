@@ -145,7 +145,16 @@ internal static class C64SdkModules
     internal static byte[] AssembleCharacters(string directory) =>
         Assemble(Path.Join(directory, "CharacterGenerator.asm"), 0, CharacterRomSize, []).Sections[0].Bytes.ToArray();
 
-    private static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
+    /// <summary>
+    ///  Assembles a Commodore ROM source, with the shared Microsoft modules beside it in the SDK's layout.
+    /// </summary>
+    /// <param name="path">The root source.</param>
+    /// <param name="origin">The first address of the build.</param>
+    /// <param name="size">The build's size.</param>
+    /// <param name="symbols">The switches.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult Assemble(string path, int origin, int size, Dictionary<string, long> symbols)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)

@@ -1,0 +1,74 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Hosting;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Verifies the SDK's sources for the 128's ROMs: so far the character ROM, 390059-01.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Digests pin each build, so no ROM is needed. With the dumps (see <see cref="C128MachineTests"/>), a build that
+///   differs names its first different byte.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class C128RomSourceTests
+{
+    private const string CharactersDigest = "F08D8F525B44F5CBB3F5776739FCDFF737886E1813F1EB7A20AEDB128DB1D4A8";
+
+    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C128");
+
+    /// <summary>
+    ///  The character ROM builds byte-identically to 390059-01.
+    /// </summary>
+    [TestMethod]
+    public void CharactersMatchTheChip()
+    {
+        byte[] image = C128SdkModules.AssembleCharacters(Sources);
+        image.Length.Should().Be(0x2000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == CharactersDigest) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C128MachineTests.RomDirectory, "390059-01.u18");
+        if (File.Exists(chip))
+        {
+            because = $"the first difference is at ${image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X4}";
+        }
+
+        hash.Should().Be(CharactersDigest, because);
+    }
+
+    /// <summary>
+    ///  The first half is the 64's 901225-01, and the second differs from it only in the sixteen redrawn lowercase
+    ///  letters of its second set and their reversed copies, and in that set's reversed @, whose sixth row,
+    ///  <c>$1C05</c>, is the true reverse, <c>$9D</c>.
+    /// </summary>
+    [TestMethod]
+    public void TheSecondHalfRedrawsOnlySixteenLetters()
+    {
+        byte[] image = C128SdkModules.AssembleCharacters(Sources);
+        byte[] sixtyFour = C64SdkModules.AssembleCharacters(Path.Join(BasicNames.Inputs, "Pet", "C64"));
+        image.AsSpan(0, 0x1000).SequenceEqual(sixtyFour).Should().BeTrue("C64 mode's half is 901225-01");
+
+        int[] redrawn = [.. "bcdefhijklmstuwy".Select(static letter => letter - 0x60)];
+        for (int i = 0; i < 0x1000; i++)
+        {
+            int code = (i >> 3) & 0x7F;
+            bool letter = (i & 0x800) != 0 && redrawn.Contains(code);
+            if (i == 0xC05)
+            {
+                image[0x1000 + i].Should().Be((byte)~image[0x1805], "the second set's reversed @ is a true reverse");
+            }
+            else if (!letter)
+            {
+                image[0x1000 + i].Should().Be(sixtyFour[i], $"${0x1000 + i:X4} is the 64's");
+            }
+        }
+    }
+}

@@ -22,10 +22,10 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The 8502's port at <c>$00</c> (direction) and <c>$01</c> (data), from <em>Mapping</em>'s entries for those
 ///   locations and the guide's chapter 16 ("Other functions"): bit 0 (LORAM) picks the colour RAM bank the processor
-///   sees and bit 1 (HIRAM) the one the VIC-IIe sees; bit 2 (CHAREN), low, shows the VIC-IIe the character ROM;
-///   bits 3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is
-///   up; bit 7 has no line and reads 0. Inputs read high here, as nothing yet pulls them low. A write to <c>$00</c>
-///   or <c>$01</c> also writes the RAM there, as on the 64.
+///   sees and bit 1 (HIRAM) the one the VIC-IIe sees; bit 2 (CHAREN), low, shows the VIC-IIe the character ROM; bits
+///   3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is up; bit 7
+///   has no line and reads 0. The other inputs read high here, as nothing yet pulls them low. A write to <c>$00</c> or
+///   <c>$01</c> also writes the RAM there, as on the 64.
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000-$DFFF</c> (the CP/M BIOS's equates in the guide's appendix K and <em>Mapping</em>'s chapter
@@ -33,8 +33,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   colour RAM at <c>$D800</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c>, and the expansion port's I/O 1 and
 ///   I/O 2 at <c>$DE00</c> and <c>$DF00</c>. The VIC-IIe, the SID and the CIAs are the 64's chips (<see cref="VicII"/>,
 ///   <see cref="Sid"/>, <see cref="Cia6526"/>); the VIC-IIe's two registers the VIC-II lacks are here
-///   (<em>Mapping</em>'s <c>$D02F</c> and <c>$D030</c>): XSCAN, whose bits 0-2 are the keyboard's K0-K2 lines (which
-///   step D1c-2 connects) and read back, the rest reading 1, and CLKRATE, whose bit 0 asks for 2 MHz and bit 1 is the
+///   (<em>Mapping</em>'s <c>$D02F</c> and <c>$D030</c>): XSCAN, whose bits 0-2 are the keyboard's K0-K2 lines (<see
+///   cref="C128Keyboard"/>) and read back, the rest reading 1, and CLKRATE, whose bit 0 asks for 2 MHz and bit 1 is the
 ///   test bit, the rest reading 1. The VDC's registers and RAM are <see cref="C128Vdc"/>'s; its display is step D1d's.
 ///  </para>
 ///  <para>
@@ -95,7 +95,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Cia2 = new(_ciaClock, Cia6526Revision.Mos6526);
         Vic = new(this, model);
         Sid = new(SidModel.Mos6581, Vic.CpuHertz);
-        Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
+        Keyboard = new(Vic.CpuHertz);
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Z80 = new(this);
         SerialPort = Serial.Attach();
@@ -143,9 +143,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     internal Func<ushort>? ProgramCounter { get; set; }
 
     /// <summary>
-    ///  Gets the keyboard's 64-key matrix, the 64's keys in the 64's places.
+    ///  Gets the keyboard: the 64's matrix, the 128's keys on K0-K2, and CAPS LOCK.
     /// </summary>
-    public CommodoreKeyboard Keyboard { get; }
+    public C128Keyboard Keyboard { get; }
 
     /// <summary>
     ///  Gets the levels XSCAN drives on the keyboard's K0-K2 lines, in bits 0-2.
@@ -203,10 +203,17 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public Span<byte> Ram => _ram;
 
     /// <summary>
-    ///  Gets the port's level on each line: the data register where a line is an output, high where it is an input,
-    ///  but bit 7, which has no line.
+    ///  Gets the port's level on each line: the data register where a line is an output, and where it is an input,
+    ///  high but for bit 6 while CAPS LOCK is down; bit 7 has no line and reads 0.
     /// </summary>
-    public byte PortLines => (byte)(((_portData & _portDirection) | ~_portDirection) & 0x7F);
+    public byte PortLines
+    {
+        get
+        {
+            int inputs = Keyboard.CapsLock ? 0x3F : 0x7F;
+            return (byte)(((_portData & _portDirection) | (inputs & ~_portDirection)) & 0x7F);
+        }
+    }
 
     /// <summary>
     ///  Gets the colour RAM bank the processor sees: LORAM, the port's bit 0.
@@ -446,9 +453,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         }
 
         // RESTORE triggers a 556 timer, whose short pulse is the NMI, as on the 64.
-        if (_restore != Keyboard.Restore)
+        if (_restore != Keyboard.Main.Restore)
         {
-            _restore = Keyboard.Restore;
+            _restore = Keyboard.Main.Restore;
             if (_restore)
             {
                 _restorePulse = 64;
@@ -463,8 +470,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     /// <param name="lightPen">Whether to move the VIC-IIe's light pen pin too, which a peek does not.</param>
     internal void UpdateInputs(bool lightPen = true)
     {
-        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
-        Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput, _keyLines);
+        Cia1.PortAInput = Keyboard.Main.ReadColumns(Cia1.PortBOutput);
 
         // The VIC-IIe's light pen pin is CIA 1's PB4, as on the 64.
         if (lightPen)

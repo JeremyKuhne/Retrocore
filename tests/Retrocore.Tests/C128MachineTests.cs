@@ -115,6 +115,49 @@ public class C128MachineTests
         StringAssert.Contains(screen, "COMMODORE BASIC V7.0");
     }
 
+    /// <summary>
+    ///  A key on K0-K2 reaches the kernal's keyboard buffer (<em>Mapping</em>: <c>$034A</c>, its count at <c>$D0</c>)
+    ///  as the kernal's key table (<c>$FA80</c>, its 128 entries from <c>$FAC0</c>) decodes it.
+    /// </summary>
+    /// <param name="key">The 128's key.</param>
+    /// <param name="code">The PETSCII code the buffer should get.</param>
+    [TestMethod]
+    [DataRow(C128Key.Keypad1, 0x31)]
+    [DataRow(C128Key.Keypad9, 0x39)]
+    [DataRow(C128Key.KeypadPeriod, 0x2E)]
+    [DataRow(C128Key.Tab, 0x09)]
+    [DataRow(C128Key.Up, 0x91)]
+    public void TheKernalReadsTheExtraKeys(C128Key key, int code)
+    {
+        C128Machine machine = ReadyMachine();
+        machine.Bus.Keyboard.Set(key, pressed: true);
+        bool typed = machine.RunUntil(static m => m.Bus.Ram[0xD0] != 0, 200_000);
+        Assert.IsTrue(typed, "No key reached the buffer.");
+        Assert.AreEqual(code, machine.Bus.Ram[0x034A]);
+    }
+
+    /// <summary>
+    ///  CAPS LOCK down reads 0 on the port's bit 6, and the kernal's scan sets bit 4 of <c>$D3</c> to the opposite
+    ///  (<em>Mapping</em>'s <c>$01</c>).
+    /// </summary>
+    [TestMethod]
+    public void TheKernalReadsCapsLock()
+    {
+        C128Machine machine = ReadyMachine();
+        Assert.AreEqual(0, machine.Bus.Ram[0xD3] & 0x10);
+        machine.Bus.Keyboard.CapsLock = true;
+        Assert.AreEqual(0, machine.Bus.PortLines & 0x40);
+        bool locked = machine.RunUntil(static m => (m.Bus.Ram[0xD3] & 0x10) != 0, 100_000);
+        Assert.IsTrue(locked);
+    }
+
+    private static C128Machine ReadyMachine()
+    {
+        C128Machine machine = Machine();
+        Assert.IsTrue(machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000));
+        return machine;
+    }
+
     private static bool Ready(C128Machine machine) =>
         Array.Exists(machine.ReadTextScreen(), static line => line.StartsWith("READY.", StringComparison.Ordinal));
 }

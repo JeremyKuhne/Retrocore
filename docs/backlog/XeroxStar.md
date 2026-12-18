@@ -17,10 +17,11 @@ differently:
   floppy disk, keyboard, mouse, maintenance panel, clock and serial ports, and boots the machine by loading the CP's
   control store.
 
-The CP has no ROM of its own. The IOP's EPROM holds its boot code and a first, small CP microcode; everything else (the
-boot microcode, the Mesa emulator and device microcode, the IOP's control program and the Pilot operating system) comes
-from the rigid disk, a floppy or the Ethernet. So the ROMs that hold code are the IOP's four EPROMs (the others are a
-host address PROM and logic PROMs), and the CP's microcode is software, as the Alto's ROM1-less RAM microcode would be.
+The CP has no microcode ROM (its PROMs are logic). The IOP's EPROM holds its boot code and a first, small CP microcode;
+everything else (the boot microcode, the Mesa emulator and device microcode, the IOP's control program and the Pilot
+operating system) comes from the rigid disk, a floppy or the Ethernet. So the ROMs that hold code are the IOP's four
+EPROMs (the others are a host address PROM and logic PROMs), and the CP's microcode is software, as the Alto's ROM1-less
+RAM microcode would be.
 
 The goal is the Alto's and the Lisa's level of support:
 
@@ -95,16 +96,16 @@ None is committed. Software is on media: the rigid disk images and floppies belo
 
 ### Software and media
 
-Bitsavers `bits/Xerox/8010`, listed 2026-12-18 (`star_os_5.0`, `xde_4.0`, `XDE_5.0_imd` and the
-Languages and Expert zips listed but not opened):
+Bitsavers `bits/Xerox/8010`, listed 2026-12-18 (the contents of `star_os_5.0`, `xde_4.0`, `XDE_5.0_imd`
+and the Languages and Expert zips not listed):
 
 | Archive | What it holds |
 | --- | --- |
 | `8010_hd_images.zip` | Three rigid disk images of 65,433,601 bytes each: ViewPoint 2.0 (1990), XDE 5.0 and Interlisp-D Harmony. Their format and the drive geometry they assume are pinned in phase 0 from the bytes and the disk chapter, not from code. |
 | `star_os_5.2.zip` | The 8010 Workstation (Star) 5.2 floppies as DMK images, and their files extracted: `Mesa.db`, `SAx000Initial.db`, `MoonBoot.db`, `DLion.germ`, `StarDLion.boot`, `SetTimeDLion.boot`, `Prometheus.script`, `FDConversionConfig.autoload`. |
-| `Star-4.3.zip`, `star_os_5.0.zip` (+ help and training) | Star 4.3 floppies (IMD): workstation (`WS-1`-`WS-6`), XCU and diagnostics disks; Star 5.0's, by the name. |
-| `8010_ViewPoint_2.0.6_2Q89.zip`, `…_Languages_3Q89.zip`, `Xerox_VP_2.0_Expert_4.0.zip` | ViewPoint 2.0.6 installation floppies (IMD, with label photos), diagnostics and install disks included; the other two, by their names, its languages and Expert add-ons. |
-| `xde_4.0.zip`, `xde_5.0.zip`, `XDE_5.0_imd.zip`, `star_os_3.3.zip` | XDE (the Mesa development environment) floppies (`xde_5.0` opened, the others by name); `star_os_3.3.zip` actually holds XDE 3.0. |
+| `Star-4.3.zip`, `star_os_5.0.zip` (+ help and training) | Star 4.3 floppies (IMD): workstation (`WS-1`-`WS-6`), XCU and diagnostics disks; the 5.0 zip, by its name, Star 5.0's. |
+| `8010_ViewPoint_2.0.6_2Q89.zip`, `…_Languages_3Q89.zip`, `Xerox_VP_2.0_Expert_4.0.zip` | ViewPoint 2.0.6 installation floppies (IMD, with label photos), diagnostics and install disks included; the other two are, by their names, its languages and Expert add-ons. |
+| `xde_4.0.zip`, `xde_5.0.zip`, `XDE_5.0_imd.zip`, `star_os_3.3.zip` | XDE (the Mesa development environment) floppies (`xde_5.0` listed, the others by name); `star_os_3.3.zip` actually holds XDE 3.0. |
 
 `Retrocore.Media` already reads IMD (`ImdFormat`) and DMK (`DmkFormat`), so the floppies open as they are.
 
@@ -251,7 +252,7 @@ any code is read for them.
 - The MASS-notation disassembler and the debug view (task, each task's PC, R, RH, Q, U, links, IB, stackP, MAR).
 - Then, with the engine designed and tested, a Darkstar runner for the CP alone (in the plans repository's
   `tools/darkstar-oracle`), reading only Darkstar's CP code, and a single-step suite from it. The runner grows to the
-  IOP and the devices only as phases 3 and 4 design them.
+  IOP and the devices only as later phases design them.
 
 ### 2. MASS and the EPROM's source
 

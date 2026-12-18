@@ -121,11 +121,12 @@ internal sealed partial class DebugSession
             });
         }
 
-        if (SecondProcessor is { } second)
+        int thread = SoftCardThread;
+        foreach (IDebugTarget coprocessor in Coprocessors)
         {
             threads.Add((JsonNode)new JsonObject
             {
-                ["id"] = SoftCardThread, ["name"] = second.Processor.ThreadName
+                ["id"] = thread++, ["name"] = coprocessor.Processor.ThreadName
             });
         }
 

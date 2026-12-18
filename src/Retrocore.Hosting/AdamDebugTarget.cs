@@ -45,6 +45,9 @@ internal sealed partial class AdamDebugTarget
     {
         _machine = machine;
         Stepper = new(new Core(machine), this);
+
+        // The 6801s' views follow their instructions from the start, for their call stacks.
+        _ = Network;
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _input = new(machine.Bus.Controller1, machine.Bus.Controller2);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -221,6 +224,7 @@ internal sealed partial class AdamDebugTarget
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
         ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
         AddSmartBasic(debug, directory);
+        AddFirmware(debug, directory);
     }
 
     /// <inheritdoc/>

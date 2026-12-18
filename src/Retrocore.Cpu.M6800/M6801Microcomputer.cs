@@ -31,7 +31,7 @@ namespace Retrocore.Cpu.M6800;
 /// </remarks>
 /// <typeparam name="TBus">The external bus, used in the expanded modes.</typeparam>
 /// <typeparam name="TPins">What the ports' pins connect to.</typeparam>
-public sealed partial class M6801Microcomputer<TBus, TPins>
+public sealed partial class M6801Microcomputer<TBus, TPins> : IM6801View
     where TBus : IBus<ushort, byte>
     where TPins : IM6801Pins
 {
@@ -119,6 +119,31 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         }
     }
 
+    /// <inheritdoc/>
+    public M6800Registers Registers
+    {
+        get => _cpu.Registers;
+        set => _cpu.Registers = value;
+    }
+
+    /// <inheritdoc/>
+    public bool IsInstructionBoundary => _cpu.IsInstructionBoundary;
+
+    /// <inheritdoc/>
+    public bool IsWaiting => _cpu.IsWaiting;
+
+    /// <inheritdoc/>
+    public bool IsTakingInterrupt => _cpu.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    public bool IsResetting => _cpu.IsResetting;
+
+    /// <inheritdoc/>
+    public ProcessorCycle LastCycle => _cpu.LastCycle;
+
+    /// <inheritdoc/>
+    public Action? Stepped { get; set; }
+
     /// <summary>
     ///  Resets the processor and the on-chip peripherals, reading the mode from port 2's pins.
     /// </summary>
@@ -138,12 +163,15 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         if (resetting)
         {
             ResetPeripherals();
-            return;
+        }
+        else
+        {
+            TickTimer();
+            TickSerial();
+            UpdateSignals();
         }
 
-        TickTimer();
-        TickSerial();
-        UpdateSignals();
+        Stepped?.Invoke();
     }
 
     /// <summary>
@@ -230,6 +258,31 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
             case M6801Region.External: return _bus.Read(address);
             default: return 0xFF;
         }
+    }
+
+    /// <summary>
+    ///  Reads a byte as the processor would, without a read's side effects: for a debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>
+    ///  The byte: a register's value as reading it would give it, but flags stay armed and counters unlatched;
+    ///  outside the chip, the bus's byte when the bus implements <see cref="IM6801PeekBus"/>, else $FF.
+    /// </returns>
+    public byte Peek(ushort address) => Decode(address) switch
+    {
+        M6801Region.Register => PeekRegister(address),
+        M6801Region.Ram => _ram[address & 0x7F],
+        M6801Region.Rom => _rom[address - RomStart],
+        M6801Region.External when _bus is IM6801PeekBus peek => peek.Peek(address),
+        _ => 0xFF
+    };
+
+    /// <inheritdoc/>
+    public bool PokeRam(ushort address, byte value)
+    {
+        if (Decode(address) != M6801Region.Ram) { return false; }
+        _ram[address & 0x7F] = value;
+        return true;
     }
 
     /// <summary>

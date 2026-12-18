@@ -60,8 +60,8 @@ internal sealed partial class DebugSession
     private int _firstSdkModule = int.MaxValue;
     private DebugFrame[]? _frames;
     private DisplayFrame[]? _display;
-    private DebugFrame[]? _coprocessorFrames;
-    private DisplayFrame[]? _coprocessorDisplay;
+    private readonly Dictionary<int, DebugFrame[]> _coprocessorFrames = [];
+    private readonly Dictionary<int, DisplayFrame[]> _coprocessorDisplay = [];
 
     // How many innermost macro levels at the PC the top frame hides: a stop on a macro call line shows that line
     // until stepping in moves inward without running anything.
@@ -1749,12 +1749,30 @@ internal sealed partial class DebugSession
 
     private DebugFrame[] Frames => _frames ??= Target.Processor.CallStack.Frames(Target.Processor.Frame);
 
-    private DebugFrame[] FramesOf(int thread) => thread == SoftCardThread
-        ? _coprocessorFrames ??= ThreadTarget(thread).Processor.CallStack.Frames(ThreadTarget(thread).Processor.Frame)
-        : Frames;
+    private DebugFrame[] FramesOf(int thread)
+    {
+        if (!IsCoprocessorThread(thread)) { return Frames; }
+        if (!_coprocessorFrames.TryGetValue(thread, out DebugFrame[]? frames))
+        {
+            IDebugProcessor processor = ThreadTarget(thread).Processor;
+            frames = processor.CallStack.Frames(processor.Frame);
+            _coprocessorFrames[thread] = frames;
+        }
 
-    private DisplayFrame[] DisplayOf(int thread) =>
-        thread == SoftCardThread ? _coprocessorDisplay ??= BuildDisplay(thread) : Display;
+        return frames;
+    }
+
+    private DisplayFrame[] DisplayOf(int thread)
+    {
+        if (!IsCoprocessorThread(thread)) { return Display; }
+        if (!_coprocessorDisplay.TryGetValue(thread, out DisplayFrame[]? display))
+        {
+            display = BuildDisplay(thread);
+            _coprocessorDisplay[thread] = display;
+        }
+
+        return display;
+    }
 
     /// <summary>
     ///  Gets the stack as shown: each CPU frame expands into one frame per macro level at its PC, innermost first.
@@ -1790,8 +1808,8 @@ internal sealed partial class DebugSession
     {
         _frames = null;
         _display = null;
-        _coprocessorFrames = null;
-        _coprocessorDisplay = null;
+        _coprocessorFrames.Clear();
+        _coprocessorDisplay.Clear();
     }
 
     private DebugFrame FrameRegisters(int frameId)
@@ -1808,10 +1826,10 @@ internal sealed partial class DebugSession
         int start = args.Int("startFrame") ?? 0;
         int levels = args.Int("levels") ?? 0;
         if (start < 0 || levels < 0) { throw new ArgumentOutOfRangeException(nameof(args)); }
-        int thread = args.Int("threadId") == SoftCardThread && SecondProcessor is not null ? SoftCardThread : 1;
+        int thread = args.Int("threadId") is int asked && IsCoprocessorThread(asked) ? asked : 1;
         IDebugTarget view = ThreadTarget(thread);
         DisplayFrame[] display = DisplayOf(thread);
-        int frameBase = thread == SoftCardThread ? SoftCardFrameBase : 0;
+        int frameBase = FrameBase(thread);
         List<JsonNode?> frames = [];
         int end = levels == 0 ? display.Length : (int)Math.Min(display.Length, (long)start + levels);
         // The shown stack pointer, which a request may one day change while stopped, judges the callers. But a step

@@ -263,6 +263,40 @@ internal static class ColecoSdkModules
     }
 
     /// <summary>
+    ///  Adds a 6801's firmware source when the SDK's build of it is the ROM the 6801 has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="source">The source's file name, such as <see cref="KeyboardSource"/>.</param>
+    /// <param name="assemble">Assembles the source.</param>
+    /// <param name="memory">The 6801's memory, which holds the ROM.</param>
+    /// <param name="origin">Where the ROM starts in the 6801's address space.</param>
+    /// <param name="size">The ROM's size.</param>
+    /// <param name="area">The area that names the 6801's memory.</param>
+    internal static void AddFirmware(
+        DebugInfo debug,
+        string? directory,
+        string source,
+        Func<string, AssemblyResult> assemble,
+        IDebugMemory memory,
+        int origin,
+        int size,
+        Enum area)
+    {
+        string path = Path.Join(SourceDirectory(directory), source);
+        if (!File.Exists(path)) { return; }
+        AssemblyResult result = assemble(path);
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        if (built.Length != size) { return; }
+        for (int index = 0; index < size; index++)
+        {
+            if (memory.Peek((uint)(origin + index)) != built[index]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(result, area));
+    }
+
+    /// <summary>
     ///  Adds EOS's source to a session's debug information when the Adam's EOS chip holds the EOS it assembles to. EOS
     ///  runs from RAM, where SmartWriter copies it, so the source applies wherever memory holds its bytes.
     /// </summary>

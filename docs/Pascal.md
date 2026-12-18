@@ -353,8 +353,8 @@ so no ROM dump is needed. For 1.2, build its disks from 1.1's and the update wit
 disks say.
 
 A source of several files, compiled with `--includes`, goes on a ProFile instead: a volume /WORK of 4,096 blocks
-in slot 4 holds the main file as SOURCE.TEXT, the files it may include, the `--unit` code files and the code file the
-Compiler writes. Each of the main file's `(*$I NAME.TEXT*)` and `{$I NAME.TEXT}` directives is given /WORK's name,
+in slot 4 holds the main file as SOURCE.TEXT, every text file in the `--includes` folders, the `--unit` code files
+and the code file the Compiler writes. Each of the main file's `(*$I NAME.TEXT*)` and `{$I NAME.TEXT}` directives is given /WORK's name,
 as 1.0's Filer, on its damaged first disk, cannot set the prefix; a `$U` unit is found through the prefix, so units
 need 1.1 or 1.2. SOS reaches the ProFile through the SDK's `.PROFILE` 1.30, which Apple's Pascal disks lack: the
 emulator builds it and puts it in /PASCAL1's `SOS.DRIVER` in memory, instead of `.SILENTYPE`; Apple's images

@@ -108,7 +108,7 @@ internal static partial class EmulatedApple3PascalTools
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ProFile, in slot 4, holds /WORK: the main file, as <c>SOURCE.TEXT</c>, the files it includes and the code
+    ///   The ProFile, in slot 4, holds /WORK: the main file, as <c>SOURCE.TEXT</c>, the text files given and the code
     ///   files it uses; the code file goes there too. The main file's <c>(*$I NAME.TEXT*)</c> and
     ///   <c>{$I NAME.TEXT}</c> directives name the included files without a volume, and each is given /WORK's, which
     ///   1.0 needs: its Filer, on its damaged first disk, cannot set the prefix. The Compiler includes no file from an
@@ -164,7 +164,7 @@ internal static partial class EmulatedApple3PascalTools
         }
         catch (InvalidOperationException full)
         {
-            throw new IOException($"The files do not fit on /WORK: {full.Message}", full);
+            throw new IOException($"The files do not fit: {full.Message}", full);
         }
         catch (ArgumentException name)
         {

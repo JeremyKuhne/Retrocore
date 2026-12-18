@@ -48,7 +48,7 @@ internal sealed partial class DebugSession
     // instruction is abandoned, by a reset that starts the Z80 from zero or the card's replacement, so they are kept
     // with the card's view, its count of finished instructions and its restarts when the first was hit.
     private readonly List<(BreakpointState Breakpoint, string Description)> _coprocessorDataHits = [];
-    private SoftCardDebugTarget? _coprocessorHitsOf;
+    private IDebugTarget? _coprocessorHitsOf;
     private ulong _coprocessorHitsAfter;
     private int _coprocessorHitsRestarts;
     private JsonObject? _functionRequest;
@@ -724,7 +724,7 @@ internal sealed partial class DebugSession
                 }
                 else if (state.Problem is null)
                 {
-                    _watches.Add(new(start, length, port, access != "write", access != "read", state, bank));
+                    _watches.Add(new(start, length, port, access != "write", access != "read", state, bank, bank is not null && IsTakersSpace(bank)));
                 }
             }
 
@@ -1110,18 +1110,35 @@ internal sealed partial class DebugSession
         return stops.Count == 0 ? null : new(stops[0].Kind, [.. stops.Select(state => state.Id)], hidden, description);
     }
 
+    // Whether a bank is the own address space of a processor that takes the bus, such as z80: for the SoftCard's Z80,
+    // by its areas, so a replaced card's space is still the Z80's.
+    private bool IsTakersSpace(DebugMemoryBank bank)
+    {
+        foreach (IDebugTarget view in Coprocessors)
+        {
+            if (view is IBusTakingProcessor
+                && view.Processor.Memory is DebugMemoryBank space
+                && space.Areas.Any(bank.Areas.Contains))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
     private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle, List<(BreakpointState Breakpoint, string Description)> hits)
     {
         foreach (DataWatch watch in _watches)
         {
-            bool own = watch.Bank is { } watched && watched.Areas.Contains(SoftCardMemoryArea.Z80);
+            bool own = watch.Own;
             ProcessorCycle cycle = hostCycle;
             if (own)
             {
-                if (ownCycle is not { } z80) { continue; }
-                cycle = z80;
+                if (ownCycle is not { } taker) { continue; }
+                cycle = taker;
             }
 
             if (!watch.Matches(cycle, out bool write) || Noted(hits, watch.Breakpoint))
@@ -1167,7 +1184,7 @@ internal sealed partial class DebugSession
     private bool DataStop(IDebugTarget cpu)
     {
         List<(BreakpointState Breakpoint, string Description)> hits =
-            cpu is SoftCardDebugTarget z80 ? CoprocessorHits(z80) : _dataHits;
+            cpu is IBusTakingProcessor taker ? CoprocessorHits(cpu, taker) : _dataHits;
 
         if (hits.Count == 0) { return true; }
         List<BreakpointState> stops = [];
@@ -1203,22 +1220,22 @@ internal sealed partial class DebugSession
     // so a hit on an instruction's last T-state is stamped with the count after it: CoprocessorDataStop waits for the
     // next instruction to end, and that hit stops instead where the Z80's own Execute returns at the boundary
     // (instruction && cpu.IsInstructionBoundary). Moving that return, or this read, breaks it.
-    private void WatchCoprocessor(SoftCardDebugTarget z80)
+    private void WatchCoprocessor(IDebugTarget view, IBusTakingProcessor taker)
     {
-        List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(z80);
+        List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(view, taker);
         bool first = hits.Count == 0;
-        Watch(z80.LastCycle, z80.Card.Processor.LastCycle, hits);
+        Watch(view.Processor.LastCycle, taker.OwnLastCycle, hits);
         if (!first || hits.Count == 0) { return; }
-        _coprocessorHitsOf = z80;
-        _coprocessorHitsAfter = z80.Instructions;
-        _coprocessorHitsRestarts = z80.Card.Restarts;
+        _coprocessorHitsOf = view;
+        _coprocessorHitsAfter = taker.Instructions;
+        _coprocessorHitsRestarts = taker.Restarts;
     }
 
     // The data breakpoints the Z80's current instruction has hit: none once a reset has started it from zero since,
     // or for another card.
-    private List<(BreakpointState Breakpoint, string Description)> CoprocessorHits(SoftCardDebugTarget z80)
+    private List<(BreakpointState Breakpoint, string Description)> CoprocessorHits(IDebugTarget view, IBusTakingProcessor taker)
     {
-        if (!ReferenceEquals(z80, _coprocessorHitsOf) || z80.Card.Restarts != _coprocessorHitsRestarts)
+        if (!ReferenceEquals(view, _coprocessorHitsOf) || taker.Restarts != _coprocessorHitsRestarts)
         {
             _coprocessorDataHits.Clear();
         }
@@ -1231,13 +1248,13 @@ internal sealed partial class DebugSession
     private bool CoprocessorDataStop()
     {
         if (_coprocessorDataHits.Count == 0) { return true; }
-        if (SecondProcessor is not SoftCardDebugTarget z80)
+        if (_coprocessorHitsOf is not { } view || view is not IBusTakingProcessor taker || !IsCoprocessor(view))
         {
             _coprocessorDataHits.Clear();
             return true;
         }
 
-        return CoprocessorHits(z80).Count == 0 || z80.Instructions == _coprocessorHitsAfter || DataStop(z80);
+        return CoprocessorHits(view, taker).Count == 0 || taker.Instructions == _coprocessorHitsAfter || DataStop(view);
     }
 
     // The CPU a breakpoint's condition and message are evaluated on: the one data breakpoints are being applied for,

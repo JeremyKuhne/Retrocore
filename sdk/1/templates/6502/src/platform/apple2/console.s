@@ -1,9 +1,9 @@
 ; retrocore: style=strict
 ;; The Apple II's console: the Monitor's screen output
 ;;
-;; It uses the Monitor's routines alone, so it serves a bare Apple II and one running DOS 3.3 alike: with DOS, the
-;; Monitor's output goes through DOS, which passes it on to the screen. The Apple II and II Plus show capitals only,
-;; so their targets leave `LOWERCASE` 0; the IIe's set it to 1.
+;; It uses the Monitor's routines alone, so it serves a bare Apple II and one running DOS 3.3 or a ProDOS system file
+;; alike: with DOS, the Monitor's output goes through DOS, which passes it on to the screen. The Apple II and II Plus
+;; show capitals only, so their targets leave `LOWERCASE` 0; the IIe's set it to 1.
 
 .include <machine.inc>
 .include <ascii.inc>

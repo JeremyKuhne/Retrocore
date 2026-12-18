@@ -5,11 +5,14 @@
   "entry": "Main",
   "defines": { "LOWERCASE": 0 },
   "families": {
-    "apple1": { "machine": "apple1", "environment": "wozmon", "suffix": "wozmon" },
-    "apple2": { "machine": "apple2-iiplus", "environment": "dos33", "suffix": "dos" },
-    "apple3": { "machine": "apple3", "environment": "sos", "suffix": "sos" },
-    "pet": { "machine": "pet4032", "environment": "basic", "suffix": "basic" },
-    "bbc": { "machine": "bbcb", "environment": "dfs", "suffix": "dfs" }
+    "apple1": { "machine": "apple1", "environments": [{ "environment": "wozmon", "suffix": "wozmon" }] },
+    "apple2": {
+      "machine": "apple2-iiplus",
+      "environments": [{ "environment": "dos33", "suffix": "dos" }, { "environment": "prodos", "suffix": "prodos" }]
+    },
+    "apple3": { "machine": "apple3", "environments": [{ "environment": "sos", "suffix": "sos" }] },
+    "pet": { "machine": "pet4032", "environments": [{ "environment": "basic", "suffix": "basic" }] },
+    "bbc": { "machine": "bbcb", "environments": [{ "environment": "dfs", "suffix": "dfs" }] }
   },
   "machineDefines": {
     "apple2-iie": { "LOWERCASE": 1 },

@@ -120,6 +120,12 @@ internal sealed class CpmEnvironment : TargetEnvironment
     internal override bool TakesBootImage => true;
 
     /// <inheritdoc/>
+    internal override bool NeedsUsersMedia => true;
+
+    /// <inheritdoc/>
+    internal override bool BuildsFor(CatalogMachine machine) => s_systems.ContainsKey(machine.Id);
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine boots CP/M and the CCP loads the program, which the disk's few K free keep small, in a few of the
@@ -135,7 +141,7 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// <inheritdoc/>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
     {
-        if (!s_systems.ContainsKey(target.Machine.Id))
+        if (!BuildsFor(target.Machine))
         {
             yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
         }

@@ -223,7 +223,8 @@ in the overview ruler; both move when you pick another target. The colors are
 `retrocore.inactiveCode.shade` turns the shading off.
 
 **Retrocore: New Project...** starts a repository: pick the template when there is more
-than one, the machines to build for (each becomes a target in its usual environment), a
+than one, the machines to build for (each becomes a target in its usual environment; a
+family's other environments, such as ProDOS for the Apple II, follow it unticked), a
 name and a folder, and it runs `retrocore new` from the same templates as the command
 line, then offers to open the folder. The project pins the `retrocore` tool at the
 version of the host that made it.

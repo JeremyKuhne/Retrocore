@@ -44,6 +44,7 @@ internal sealed partial class AnalysisEngine
         Stack<int> pending = new();
         int[]? linearPinBytes = null;
         SortedSet<int>? continuations = null;
+        Dictionary<int, (ulong Modes, W65C816AddressFacts Addresses)>? reservationExits = null;
         foreach (AnalysisRegion region in _project.Regions)
         {
             if (region.Kind != AnalysisRegionKind.Code) { continue; }
@@ -173,10 +174,19 @@ internal sealed partial class AnalysisEngine
                     afterAddresses = default;
                 }
 
-                if (pinRemaining == 0 || distance < pinRemaining)
+                int next = _map.StorageOffset(start + distance);
+                if (next >= _length || _pins[next] == AnalysisRegionKind.Data) { continue; }
+                if (pinRemaining == 0 || distance < pinRemaining || reached[next] != 0)
                 {
-                    int next = _map.StorageOffset(start + distance);
-                    if (next < _length) { Add(_map.AddressAtOffset(next), after, afterAddresses); }
+                    Add(_map.AddressAtOffset(next), after, afterAddresses);
+                }
+                else
+                {
+                    // A reservation does not discover code beyond its bounds, but can contribute to an existing join.
+                    reservationExits ??= [];
+                    reservationExits[next] = reservationExits.TryGetValue(next, out var previous)
+                        ? (previous.Modes | after, previous.Addresses.Join(afterAddresses))
+                        : (after, afterAddresses);
                 }
             }
         }
@@ -187,6 +197,12 @@ internal sealed partial class AnalysisEngine
         void Add(uint address, ulong modes, W65C816AddressFacts facts = default)
         {
             if (!_map.TryOffset(address, out int offset) || _pins[offset] == AnalysisRegionKind.Data) { return; }
+            if (reservationExits?.Remove(offset, out var exit) == true)
+            {
+                modes |= exit.Modes;
+                facts = facts.Join(exit.Addresses);
+            }
+
             if (_project.DecodeModeHints?.TryGetValue(address, out IsaDecodeState hint) == true)
             {
                 modes = ApplyHint(modes, hint);

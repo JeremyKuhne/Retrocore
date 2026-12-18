@@ -24,7 +24,8 @@ internal sealed partial class AnalysisEngine
 
         byte? dataBank = opcode switch
         {
-            0x44 or 0x54 => instruction.GetByte(1),
+            // A move into PBR can overwrite the bank operand it refetches on the next iteration.
+            0x44 or 0x54 => instruction.GetByte(1) != (byte)(instruction.Address >> 16) ? instruction.GetByte(1) : null,
             0xAB => native && before.PushedProgramBank ? (byte)(instruction.Address >> 16) : null,
             _ => before.DataBank
         };
@@ -48,7 +49,7 @@ internal sealed partial class AnalysisEngine
         }
 
         if (facts.DirectPage is ushort direct
-            && form.Name is "DirectPage" or "DirectPageIndirect" or "DirectPageIndirectLong")
+            && form.Name is "DirectPage" or "DirectPageIndirect" or "DirectPageIndirectLong" or "StackDirectIndirect")
         {
             return unchecked((ushort)(direct + instruction.Operand));
         }

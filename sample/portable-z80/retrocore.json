@@ -1,0 +1,20 @@
+// The SDK's portable macros on the Z80: one program, which writes, reads a line and a key, and ends through <rc.inc>,
+// built for each machine the macros serve. `retrocore test` plays tests/echo.transcript on every target whose system
+// it can start: the TRSDOS and CP/M disks are the user's own, so without them those targets build their program alone.
+{
+  "sdk": "1",
+  "name": "echo",
+  "cpu": "z80",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "model1": { "machine": "trs80-model1-level2", "environment": "level2" },
+    "model3": { "machine": "trs80-model3", "environment": "level2" },
+    "model3-ldos": { "machine": "trs80-model3", "environment": "trsdos" },
+    "model4-trsdos": { "machine": "trs80-model4", "environment": "trsdos" },
+    "model4p-trsdos": { "machine": "trs80-model4p", "environment": "trsdos" },
+    "model4-cpm": { "machine": "trs80-model4", "environment": "cpm" },
+    "kaypro": { "machine": "kaypro2", "environment": "cpm" },
+    "softcard": { "machine": "apple2-iiplus", "environment": "cpm" }
+  }
+}

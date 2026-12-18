@@ -49,6 +49,8 @@
     jmp Rc::Exit
 .endmacro
 
+.include <machine.inc>
+
 ;; The routines the portable macros call.
 .scope Rc
 

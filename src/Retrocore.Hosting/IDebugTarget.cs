@@ -65,6 +65,12 @@ internal interface IDebugTarget : IDebugProcessor
     IReadOnlyList<IAudioOutput> Audio { get; }
 
     /// <summary>
+    ///  Gets the model the machine names itself, such as <c>Apple II Plus</c>, or null for a machine with no model
+    ///  name of its own.
+    /// </summary>
+    string? MachineModel { get; }
+
+    /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
     ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
     /// </summary>

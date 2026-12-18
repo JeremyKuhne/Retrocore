@@ -483,6 +483,15 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <returns>A new object.</returns>
     public abstract JsonObject MachineState();
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The <c>model</c> of <see cref="MachineState"/>.
+    ///  </para>
+    /// </remarks>
+    public virtual string? MachineModel =>
+        MachineState()["model"] is JsonValue model && model.TryGetValue(out string? text) ? text : null;
+
     /// <inheritdoc cref="IDisplay.State"/>
     public abstract JsonObject ScreenState();
 

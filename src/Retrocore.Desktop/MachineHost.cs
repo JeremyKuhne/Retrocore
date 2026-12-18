@@ -290,7 +290,7 @@ internal sealed class MachineHost : DisposableBase
             using (Gate())
             {
                 return SoundRequest() is not null
-                    && _target.DisplayState(running: true)["mockingboard"] is JsonValue board
+                    && _target.Devices.State()["mockingboard"] is JsonValue board
                     && board.TryGetValue(out bool installed)
                     && installed
                         ? ["off", "speaker", "mockingboard"]
@@ -311,9 +311,8 @@ internal sealed class MachineHost : DisposableBase
             using (Gate())
             {
                 return SoundRequest() is not null
-                    && _target.DisplayState(running: true)["sound"] is JsonValue mode
-                    && mode.TryGetValue(out string? text)
-                        ? text
+                    && _target.MainAudio.Mode is { } mode
+                        ? mode
                         : SoundOn ? "speaker" : "off";
             }
         }
@@ -520,7 +519,7 @@ internal sealed class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                return _target.DisplayState(running: Running)["model"] is JsonValue model && model.TryGetValue(out string? text) ? text : null;
+                return _target.MachineModel;
             }
         }
     }
@@ -534,7 +533,7 @@ internal sealed class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                return _target.DisplayState(running: Running)["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
+                return _target.Devices.State()["mouse"] is JsonValue slot && slot.TryGetValue(out int number) ? number : 0;
             }
         }
     }
@@ -1218,7 +1217,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            return _target.DisplayState(running: true)["rows"] is JsonArray rows
+            return _target.MainDisplay.State()["rows"] is JsonArray rows
                 ? string.Join('\n', rows.Select(row => row?.GetValue<string>() ?? ""))
                 : "";
         }

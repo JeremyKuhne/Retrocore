@@ -20,6 +20,9 @@ internal sealed class TargetAudio(DebugTargetBase target) : IAudioOutput
     public string Name => "Sound";
 
     /// <inheritdoc/>
+    public string? Mode => target.SoundState is JsonValue mode && mode.TryGetValue(out string? text) ? text : null;
+
+    /// <inheritdoc/>
     public JsonObject? Take() => target.TakeAudio();
 
     /// <inheritdoc/>

@@ -1,8 +1,9 @@
-(** TYPES2.TEXT: part 2 of 3 of TYPES: a type's entry, the Linker's symbols, an
-    option's value, the system's globals' head, files and powers of ten,
-    operands, the lexical stack and a routine's view, scopes, jumps and labels,
-    the code file's segment dictionary and blocks, the units' checks, the
-    Linker's references, and the conditional compilation's nesting and names.
+(** TYPES2.TEXT: part 2 of 3 of TYPES: a type's entry, an identifier's linked
+    view, an option's value, the system's globals' head, files and powers of
+    ten, operands, the lexical stack and a routine's view, scopes, jumps and
+    labels, the code file's segment dictionary and blocks, the units' checks,
+    the Linker's references, and the conditional compilation's nesting and
+    names.
 
     Included by COMPILER.TEXT after TYPES1.TEXT and before TYPES3.TEXT. *)
 

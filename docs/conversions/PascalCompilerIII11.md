@@ -46,8 +46,9 @@ where `EXTFILEM.TEXT`, the interface of a system unit it uses, is too. One build
   `CondExpression` and the routines under it), the option words (`ReadOptionWord`), the target (`TargetApple`,
   `FileWords`, `UntypedWords`), the unit checks (`UnitSums`), `SwapLess`, `PutNumber`, and the views of identifiers the
   decompiler made for III 1.1's code (`RoutineView`, NUMTOSTR's parameters). Five of 1.3's names change: the segment
-  dictionary's three records' `Number` is `NumberOfSegment`, and a label's `LabelNumber`, as the segment `NUMBER`, whose
-  name the code file keeps, is `Number` to the Compiler, and Retrocore's model of the source read the fields as it.
+  dictionary's three records' `Number` is `NumberOfSegment`, and a label's `Number` is `LabelNumber`. The segment
+  `NUMBER`, whose name the code file keeps, is `Number` to the Compiler, and Retrocore's model of the source read the
+  fields as it.
   `ScanString`'s buffer is `ScannedChars`, not 1.3's `Characters`, which is the first 8 letters of a name that
   `NextToken`, holding it here, has. A name a used unit declares is in the program's scope too, so EXTFILEM's are
   distinct from the Compiler's in 8 letters (`FirstDataWord`, not `UnitDataWord`, which is `UnitDataSegment`); the lint

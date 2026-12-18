@@ -37,7 +37,7 @@ source's.
 | `CTEXPR`, `EXPRVAL`, `RELOPER` | `CondExpression`, `ExpressionValue`, `RelOperator` | `$IFC`'s expression |
 | `CTSIMPLE`, `SIMPVAL`, `NEGATED`, `SIMPOP` | `CondSimple`, `SumValue`, `IsNegated`, `AddOperator` | its simple expression |
 | `CTTERM`, `TERMVAL`, `TERMOP` | `CondTerm`, `TermValue`, `MulOperator` | its term |
-| `CTFACTOR`, `CTVALUE` | `CondFactor`, `CondValue` | its factor, and an option's expression's value |
+| `CTFACTOR`, `CTVALUE` | `CondFactor`, `CondValue` | its factor, and the value of an option's whole expression |
 | `OPTENDCH`, `OSTART` | `EndCharacter`, `NameStart` | `EndOptions`'s parameter; `ScanOptionName`'s local |
 | `PUTNUM`, `PNUM`, `PNCOL`, `PNSTARTED`, `PNDIGIT`, `PNPOWER` | `PutNumber`, `Shown`, `Column`, `Started`, `DigitCharacter`, `Power` | `WriteListingLine`'s: a number into the listing's line |
 | `LINDENT` | `Indent` | `WriteListingLine`'s local: the line's indent |

@@ -535,7 +535,7 @@ block move with a destination outside PBR establishes DBR. Analysis uses those f
 and pointer references only where every modeled incoming path agrees and no code reservation has an
 unmodeled exit. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
-default behavior and it does not model register values or call/return summaries.
+default behavior and it does not generally track register values or infer call/return summaries.
 
 For library callers, `Disassembler.AnalyzeBanks` can follow code references across disjoint program-bank images
 without allocating the unmapped addresses between them. Supply one flow project per bank, with explicit mode hints

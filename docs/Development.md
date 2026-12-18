@@ -82,6 +82,11 @@ Additional debug-adapter scripts exercise optional external media when present, 
 `node tools/Test-ProDosBasicDap.mjs` (uses ProDOS 2.4.3 from `tools\Fetch-M1Dependencies.ps1`), and
 `node tools/Test-PascalDap.mjs`.
 
+`tools\Publish-LocalFeed.ps1` packs the `retrocore` tool into a folder feed on this machine and adds it as a NuGet
+source of the user, so SDK projects in other repositories restore it with a plain `dotnet tool restore` while it is on
+no public feed; `-Update <repository>` pins the packed version there, which a project made by another build of the tool
+needs.
+
 For working on the VS Code extension itself, `tools\Install-Extension.ps1` packages and installs a VSIX, and
 `tools\Start-SelfHost.ps1` launches the in-repo extension in an isolated VS Code profile
 ([extension README](../extension/README.md#installing-and-self-hosting)).

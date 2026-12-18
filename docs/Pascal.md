@@ -530,7 +530,11 @@ with the system's globals and the interface of the system's unit EXTFILEM, which
 [`Sdk/System/apple3-1.1`](../src/Retrocore.Pascal/Sdk/System/apple3-1.1): 1.3's with what Apple III Pascal changed,
 conditional compilation and options by name among it, with 1.3's names for what both have. It compiles with its own
 Compiler on the Apple III, from a ProFile, to the same segments
-([PascalCompilerIII11.md](conversions/PascalCompilerIII11.md)).
+([PascalCompilerIII11.md](conversions/PascalCompilerIII11.md)). Apple III Pascal 1.0's is in
+[`Sdk/Compiler/apple3-1.0`](../src/Retrocore.Pascal/Sdk/Compiler/apple3-1.0) and
+[`Sdk/System/apple3-1.0`](../src/Retrocore.Pascal/Sdk/System/apple3-1.0): III 1.1's without what 1.1 added, the
+listing file's prompt and EXTFILEM among it, so it uses no unit, with III 1.1's names. It compiles the same way
+([PascalCompilerIII10.md](conversions/PascalCompilerIII10.md)).
 
 ## Testing
 

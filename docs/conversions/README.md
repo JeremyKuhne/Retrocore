@@ -27,6 +27,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | Apple Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.1/`) | Converted | [PascalCompiler11.md](PascalCompiler11.md), [renames](PascalCompiler11Renames.md) |
 | Apple Pascal 1.0's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple2-1.0/`) | Converted | [PascalCompiler10.md](PascalCompiler10.md), [renames](PascalCompiler10Renames.md) |
 | Apple III Pascal 1.1's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple3-1.1/`) | Converted | [PascalCompilerIII11.md](PascalCompilerIII11.md), [renames](PascalCompilerIII11Renames.md) |
+| Apple III Pascal 1.0's Compiler, SYSTEM.COMPILER (`src/Retrocore.Pascal/Sdk/Compiler/apple3-1.0/`) | Converted | [PascalCompilerIII10.md](PascalCompilerIII10.md) |
 | The VIC-20's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/Vic20/`) | BASIC, the kernal and the character ROM converted | [Vic20.md](Vic20.md), [kernal renames](Vic20KernalRenames.md) |
 | The 64's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/C64/`) | BASIC, the kernal and the character ROM converted | [C64.md](C64.md), [kernal renames](C64KernalRenames.md) |
 | The 128's ROMs (`src/Retrocore.Machines.Commodore/Roms/C128/`) | The character ROM converted; BASIC 7.0, the monitor, the kernal, the screen editor and the Z80 BIOS to come | [C128.md](C128.md) |

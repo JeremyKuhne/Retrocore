@@ -1,0 +1,578 @@
+(** PASCALCO2A.TEXT: part 1 of 3 of PASCALCO2: PASCALCO's procedures and body.
+
+    Included by COMPILER.TEXT after FINISHUP.TEXT and before PASCALCO2B.TEXT.
+
+    Procedures here, nested ones indented:
+        Error
+        ReadSourcePage
+        CompileProgram
+        WriteListingLine
+          PutNumber
+        EnterIdentifier
+        EndLine
+        NextToken
+          SkipComment
+          ScanString *)
+
+  (** Reports error ErrorCode at the current line: shows the line and waits
+      for a key to continue, stop or edit (with its prompt only when Noisy;
+      when not, an error not fatal only goes to the listing, if there is
+      one); a fatal error (above 400) or the escape key, CHR(27), stops the
+      Compiler, and E goes to the Editor at the error. *)
+  PROCEDURE Error;
+    VAR
+      (** The key pressed.
+          Also: CH (UCSD20) *)
+      Key: CHAR;
+      (** Where the line shown starts. *)
+      ShownStart: INTEGER;
+      (** The line. *)
+      Line: ErrorLine;
+  BEGIN
+    IF (ErrorOffset <> SourceCursor) OR (ErrorBlock <> SourceBlock) THEN
+    BEGIN
+      ErrorBlock := SourceBlock;
+      ErrorOffset := SourceCursor;
+      ErrorNumber := ErrorCode;
+      IF EditOnError THEN
+        Key := 'E'
+      ELSE
+      BEGIN
+        IF Noisy THEN
+          WRITELN(OUTPUT)
+        ELSE
+          IF Listing AND (ErrorCode <= 400) THEN
+            EXIT(Error);
+        IF LineStart = 0 THEN
+        BEGIN
+          WRITE(SourceBuffer^:SourceCursor)
+        END
+        ELSE
+        BEGIN
+          ShownStart := SCAN(-(LineStart - 1), = CHR(13),
+              SourceBuffer^[LineStart - 2]) + LineStart - 1;
+          MOVELEFT(SourceBuffer^[ShownStart], Line, SourceCursor - ShownStart);
+          WRITE(Line:SourceCursor - ShownStart)
+        END;
+        WRITELN(' <<<<');
+        WRITE('Line ', LinesRead, ', error ', ErrorCode, ':');
+        IF Noisy THEN
+        BEGIN
+          WRITE(' <sp>(continue), <esc>(terminate), E(dit')
+        END;
+        WRITE(CHR(7));
+        REPEAT
+          READ(KEYBOARD, Key)
+        UNTIL (Key = ' ') OR (Key = 'E') OR (Key = 'e') OR (Key = EscapeKey)
+      END;
+      IF (Key = 'E') OR (Key = 'e') THEN
+      BEGIN
+        ErrorBlock := SourceBlock - 2;
+        EXIT(PASCALCO)
+      END;
+      IF (ErrorCode > 400) OR (Key = CHR(27)) THEN
+      BEGIN
+        ErrorBlock := 0;
+        CLOSE(ListingFile, LOCK);
+        EXIT(PASCALCO)
+      END;
+      WRITELN(OUTPUT);
+      IF Noisy THEN
+      BEGIN
+        WRITE('<', LinesRead:4, '>')
+      END
+    END
+  END;
+
+  (** Reads the source's next page, two blocks, into SourceBuffer: from a
+      unit's interface, an include file or the source; in a unit's interface,
+      first writes the page's interface text to the code file.
+      Also: GETNEXTPAGE (UCSD20) *)
+  PROCEDURE ReadSourcePage;
+  BEGIN
+    SourceCursor := 0;
+    LineStart := 0;
+    IF InUnit THEN
+      IF InInterface AND NOT ReadingInterface THEN
+      BEGIN
+        MOVELEFT(SourceBuffer^[StartOfInterface], CodeBuffer^, 1024);
+        WriteCode(TRUE);
+        StartOfInterface := 0
+      END;
+    IF ReadingInterface THEN
+    BEGIN
+      IF UnitFile = WorkUnitFile THEN
+      BEGIN
+        IF BLOCKREAD(WorkCodeFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+          ReadingInterface := FALSE
+      END
+      ELSE
+        IF BLOCKREAD(LibraryFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+          ReadingInterface := FALSE;
+      IF ReadingInterface THEN
+      BEGIN
+      END
+      ELSE
+      BEGIN
+        SourceBlock := UsesBlock;
+        SourceCursor := UsesCursor;
+        LineStart := UsesLineStart
+      END
+    END;
+    IF NOT ReadingInterface THEN
+      IF Including THEN
+        IF BLOCKREAD(IncludeFile, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        BEGIN
+          IF IORESULT <> 0 THEN
+            Error(403);
+          CLOSE(IncludeFile);
+          Including := FALSE;
+          SourceBlock := IncludeBlock;
+          SourceCursor := IncludeCursor;
+          LineStart := IncludeLineStart
+        END;
+    IF NOT (Including OR ReadingInterface) THEN
+      IF BLOCKREAD(WorkTextFile^, SourceBuffer^, 2, SourceBlock) <> 2 THEN
+        Error(401);
+    IF SourceCursor = 0 THEN
+      IF SourceBuffer^[0] = CHR(16) THEN
+        SourceCursor := 2;
+    SourceBlock := SourceBlock + 2
+  END;
+
+  PROCEDURE CompileProgram; FORWARD;
+
+  (** Writes the line to the listing, with its line number, segment,
+      procedure, level (S on a line $IFC skips), and DataCounter or
+      CodeCounter.
+      Also: PRINTLINE (UCSD20) *)
+  PROCEDURE WriteListingLine;
+    VAR
+      (** Also: LENG (UCSD20) *)
+      LineLength: INTEGER;
+      (** The line's indent, the count after its DLE (CHR(16)), written as
+          blanks. *)
+      Indent: INTEGER;
+      (** The line.
+          Also: A (UCSD20) *)
+      Line: ListingLine;
+
+    (** Puts Shown in Line, up to five digits right-aligned so its last is at
+        Column, by the system's powers of ten (PowersOfTen). *)
+    PROCEDURE PutNumber(Shown: INTEGER; Column: INTEGER);
+      VAR
+        (** A digit is written: zeros are written after it, blanks before. *)
+        Started: BOOLEAN;
+        (** A digit's character. *)
+        DigitCharacter: INTEGER;
+        (** The power of ten, 4 down to 1. *)
+        Power: INTEGER;
+    BEGIN
+      IF Shown >= 10 THEN
+      BEGIN
+        Column := Column - 4;
+        Started := FALSE;
+        FOR Power := 4 DOWNTO 1 DO
+        BEGIN
+          DigitCharacter := Shown DIV PowersOfTen[Power] + 48;
+          IF (DigitCharacter <> 48) OR Started THEN
+          BEGIN
+            Started := TRUE;
+            Line[Column] := CHR(DigitCharacter);
+            IF DigitCharacter <> 48 THEN
+              Shown := Shown MOD PowersOfTen[Power]
+          END;
+          Column := Column + 1
+        END
+      END;
+      Line[Column] := CHR(Shown + 48)
+    END;
+
+  BEGIN
+    FILLCHAR(Line, 24, ' ');
+    PutNumber(LinesRead, 5);
+    PutNumber(CurrentSegment, 9);
+    PutNumber(CurrentRoutine, 14);
+    IF BreakpointOnLine THEN
+      Line[15] := '*'
+    ELSE
+      Line[15] := ':';
+    IF CondStates[CondDepth] >= 3 THEN
+      Line[16] := 'S'
+    ELSE
+      IF InDeclarations THEN
+        Line[16] := 'D'
+      ELSE
+        Line[16] := CHR(LineNestingDepth MOD 10 + 48);
+    PutNumber(ListedCounter, 22);
+    WRITE(ListingFile, Line:24);
+    IF IORESULT <> 0 THEN
+      Listing := FALSE
+    ELSE
+    BEGIN
+      IF SourceBuffer^[LineStart] = CHR(16) THEN
+      BEGIN
+        Indent := ORD(SourceBuffer^[LineStart + 1]) - 32;
+        IF Indent > 0 THEN
+        BEGIN
+          WRITE(ListingFile, ' ':Indent);
+          IF IORESULT <> 0 THEN
+            Listing := FALSE
+        END;
+        LineStart := LineStart + 2
+      END;
+      LineLength := SourceCursor - LineStart;
+      IF LineLength > 100 THEN
+        LineLength := 100;
+      MOVELEFT(SourceBuffer^[LineStart], Line, LineLength);
+      Line[LineLength - 1] := CHR(13);
+      WRITE(ListingFile, Line:LineLength);
+      IF IORESULT <> 0 THEN
+        Listing := FALSE;
+      IF (ErrorBlock = SourceBlock) AND (ErrorOffset > LineStart) THEN
+      BEGIN
+        WRITELN(ListingFile, '>>>>>> Error # ', ErrorNumber)
+      END;
+      ErrorBlock := 0
+    END
+  END;
+
+  (** Enters an identifier in the innermost scope's tree; error 101 for one
+      already there.
+      Also: ENTERID (UCSD20) *)
+  PROCEDURE EnterIdentifier;
+    VAR
+      (** UCSD Pascal II.0 calls it LCP1 (UCSD20). *)
+      Node: SymbolLink;
+      (** UCSD Pascal II.0 calls it LCP (UCSD20). *)
+      Root: SymbolLink;
+      (** TREESEARCH's answer.
+          Also: I (UCSD20) *)
+      Direction: INTEGER;
+  BEGIN
+    Root.Entry := Display[DisplayTop].Tree.Entry;
+    IF Root.Entry = NIL THEN
+      Display[DisplayTop].Tree.Entry := Declared
+    ELSE
+    BEGIN
+      Direction := TREESEARCH(Root.Entry, Node, Declared^);
+      WHILE Direction = 0 DO
+      BEGIN
+        Error(101);
+        IF Node.Entry^.Right.Entry = NIL THEN
+          Direction := 1
+        ELSE
+          Direction := TREESEARCH(Node.Entry^.Right.Entry, Node, Declared^)
+      END;
+      IF Direction = 1 THEN
+        Node.Entry^.Right.Entry := Declared
+      ELSE
+        Node.Entry^.Left.Entry := Declared
+    END;
+    Declared^.Left.Entry := NIL;
+    Declared^.Right.Entry := NIL
+  END;
+
+  (** Ends a line: counts it, shows a dot, lists it, and reads the next page
+      at the page's end (II.0: INSYMBOL's CHECKEND). *)
+  PROCEDURE EndLine;
+  BEGIN
+    LinesRead := LinesRead + 1;
+    SourceCursor := SourceCursor + 1;
+    IF Noisy THEN
+    BEGIN
+      WRITE('.');
+      IF (LinesRead - LinesAtStart) MOD 50 = 0 THEN
+      BEGIN
+        WRITELN(OUTPUT);
+        WRITE('<', LinesRead:4, '>')
+      END
+    END;
+    IF Listing THEN
+      WriteListingLine;
+    BreakpointOnLine := FALSE;
+    IF SourceBuffer^[SourceCursor] = CHR(0) THEN
+    BEGIN
+      IF NOT ReadingInterface THEN
+      BEGIN
+        SourceCursor := SCAN(1024 - SourceCursor, <> CHR(0),
+            SourceBuffer^[SourceCursor]) + SourceCursor;
+        IF SourceCursor <> 1024 THEN
+          Error(400)
+      END;
+      ReadSourcePage
+    END
+    ELSE
+      LineStart := SourceCursor;
+    IF SourceBuffer^[SourceCursor] = CHR(12) THEN
+      SourceCursor := SourceCursor + 1;
+    IF SourceBuffer^[SourceCursor] = CHR(16) THEN
+      SourceCursor := SourceCursor + 2
+    ELSE
+    BEGIN
+      SourceCursor := SourceCursor + SCAN(80, <> CHR(9),
+          SourceBuffer^[SourceCursor]);
+      SourceCursor := SourceCursor + SCAN(80, <> ' ',
+          SourceBuffer^[SourceCursor])
+    END;
+    IF InDeclarations THEN
+      ListedCounter := DataCounter
+    ELSE
+      ListedCounter := CodeCounter
+  END;
+
+  (** The scanner: reads the next symbol into Token, and Operator, TokenName,
+      TokenValue or TokenLength, skipping blanks and comments, and reading
+      the options in a comment with COMPOPTI.
+      Also: INSYMBOL (UCSD20) *)
+  PROCEDURE NextToken;
+    LABEL 1;
+    VAR
+      (** UCSD Pascal II.0 calls it LVP (UCSD20). *)
+      Kept: ScannedValue;
+      (** Not used. *)
+      Unused: INTEGER;
+      (** A short integer's value. *)
+      ShortValue: INTEGER;
+      (** Its digits. *)
+      Digits: INTEGER;
+      (** The next character. *)
+      Character: INTEGER;
+
+    (** Skips a comment to its end, } or * ), after reading the options it
+        starts with (II.0: INSYMBOL's comments). *)
+    PROCEDURE SkipComment(Closer: INTEGER);
+      VAR
+        (** Not used. *)
+        Unused: INTEGER;
+    BEGIN
+      IF SourceBuffer^[SourceCursor + 1] = '$' THEN
+        COMPOPTI(Closer)
+      ELSE
+      BEGIN
+        REPEAT
+          REPEAT
+            SourceCursor := SourceCursor + 1;
+            WHILE SourceBuffer^[SourceCursor] = CHR(13) DO
+              EndLine
+          UNTIL ORD(SourceBuffer^[SourceCursor]) = Closer
+        UNTIL (SourceBuffer^[SourceCursor + 1] = ')') OR (Closer = 125);
+        SourceCursor := SourceCursor + 1;
+        IF Closer = 42 THEN
+          SourceCursor := SourceCursor + 1
+      END
+    END;
+
+    (** Scans a string constant into TokenConstant, or a character into
+        TokenValue (II.0: INSYMBOL's). *)
+    PROCEDURE ScanString(VAR UnusedConstant: ScannedValue);
+      LABEL 1;
+      VAR
+        (** Its characters. *)
+        ScannedChars: StringCharacters;
+        (** Its length. *)
+        Count: INTEGER;
+        (** After a quote, which a second quote doubles. *)
+        AfterQuote: BOOLEAN;
+    BEGIN
+      AfterQuote := FALSE;
+      Count := 0;
+      REPEAT
+        IF AfterQuote THEN
+          SourceCursor := SourceCursor + 1;
+        REPEAT
+          SourceCursor := SourceCursor + 1;
+          Count := Count + 1;
+          IF SourceBuffer^[SourceCursor] = CHR(13) THEN
+          BEGIN
+            Error(202);
+            EndLine;
+            GOTO 1
+          END;
+          ScannedChars[Count - 1] := SourceBuffer^[SourceCursor]
+        UNTIL SourceBuffer^[SourceCursor] = '''';
+        AfterQuote := TRUE
+      UNTIL SourceBuffer^[SourceCursor + 1] <> '''';
+      1:
+      Count := Count - 1;
+      Token := StringToken;
+      Operator := NoneOperator;
+      TokenLength := Count;
+      IF Count = 1 THEN
+        TokenValue.Ordinal := ORD(ScannedChars[1 - 1])
+      ELSE
+      BEGIN
+        WITH TokenConstant^ DO
+        BEGIN
+          Kind := StringKind;
+          StringLength := Count;
+          MOVELEFT(ScannedChars[1 - 1], Contents[1 - 1], Count)
+        END;
+        TokenValue.Entry := TokenConstant
+      END
+    END;
+
+  BEGIN
+    IF TakeNestingDepth THEN
+    BEGIN
+      LineNestingDepth := NestingDepth;
+      TakeNestingDepth := FALSE
+    END;
+    Operator := NoneOperator;
+    1:
+    Token := OtherToken;
+    CASE ORD(SourceBuffer^[SourceCursor]) OF
+      39:
+        ScanString(Kept);
+      48, 49, 50, 51, 52, 53, 54, 55, 56, 57:
+      BEGIN
+        Character := ORD(SourceBuffer^[SourceCursor]);
+        Digits := 0;
+        ShortValue := 0;
+        WHILE (Character IN [48..57]) AND (Digits < 4) DO
+        BEGIN
+          ShortValue := ShortValue * 10 + (Character - 48);
+          Digits := Digits + 1;
+          Character := ORD(SourceBuffer^[SourceCursor + Digits])
+        END;
+        IF Character IN [46, 48..57, 69] THEN
+          NUMBER(Kept)
+        ELSE
+        BEGIN
+          SourceCursor := SourceCursor + Digits - 1;
+          Token := IntegerToken;
+          Operator := NoneOperator;
+          TokenValue.Ordinal := ShortValue
+        END
+      END;
+      65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82,
+          83, 84, 85, 86, 87, 88, 89, 90, 97, 98,
+          99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112,
+              113, 114, 115, 116, 117, 118, 119, 120,
+          121, 122:
+        IDSEARCH(SourceCursor, SourceBuffer^);
+      123:
+      BEGIN
+        SkipComment(125);
+        GOTO 1
+      END;
+      125:
+        IF InOption THEN
+          Token := 55;
+      40:
+        IF SourceBuffer^[SourceCursor + 1] = '*' THEN
+        BEGIN
+          SourceCursor := SourceCursor + 1;
+          SkipComment(42);
+          GOTO 1
+        END
+        ELSE
+          Token := LeftParenthesisToken;
+      41:
+        Token := RightParenthesisToken;
+      44:
+        Token := CommaToken;
+      9, 32:
+      BEGIN
+        SourceCursor := SourceCursor + 1;
+        GOTO 1
+      END;
+      46:
+        IF SourceBuffer^[SourceCursor + 1] = '.' THEN
+        BEGIN
+          SourceCursor := SourceCursor + 1;
+          Token := ColonToken
+        END
+        ELSE
+          Token := PeriodToken;
+      58:
+        IF SourceBuffer^[SourceCursor + 1] = '=' THEN
+        BEGIN
+          SourceCursor := SourceCursor + 1;
+          Token := BecomesToken
+        END
+        ELSE
+          Token := ColonToken;
+      59:
+        Token := SemicolonToken;
+      94:
+        Token := ArrowToken;
+      91:
+        Token := LeftBracketToken;
+      93:
+        Token := RightBracketToken;
+      42:
+        IF InOption AND (SourceBuffer^[SourceCursor + 1] = ')') THEN
+        BEGIN
+          Token := 55;
+          SourceCursor := SourceCursor + 1
+        END
+        ELSE
+        BEGIN
+          Token := MultiplicativeToken;
+          Operator := MultiplyOperator
+        END;
+      43:
+      BEGIN
+        Token := AdditiveToken;
+        Operator := PlusOperator
+      END;
+      45:
+      BEGIN
+        Token := AdditiveToken;
+        Operator := MinusOperator
+      END;
+      47:
+      BEGIN
+        Token := MultiplicativeToken;
+        Operator := DivideOperator
+      END;
+      60:
+      BEGIN
+        Token := RelationalToken;
+        Operator := LessOperator;
+        CASE SourceBuffer^[SourceCursor + 1] OF
+          '>':
+          BEGIN
+            Operator := UnequalOperator;
+            SourceCursor := SourceCursor + 1
+          END;
+          '=':
+          BEGIN
+            Operator := AtMostOperator;
+            SourceCursor := SourceCursor + 1
+          END
+        END
+      END;
+      61:
+      BEGIN
+        Token := RelationalToken;
+        Operator := EqualOperator
+      END;
+      62:
+      BEGIN
+        Token := RelationalToken;
+        IF SourceBuffer^[SourceCursor + 1] = '=' THEN
+        BEGIN
+          Operator := AtLeastOperator;
+          SourceCursor := SourceCursor + 1
+        END
+        ELSE
+          Operator := GreaterOperator
+      END
+    END;
+    IF Token = OtherToken THEN
+      IF SourceBuffer^[SourceCursor] = CHR(13) THEN
+      BEGIN
+        EndLine;
+        TakeNestingDepth := TRUE;
+        GOTO 1
+      END
+      ELSE
+      BEGIN
+        SourceCursor := SourceCursor + 1;
+        Error(400)
+      END
+    ELSE
+      SourceCursor := SourceCursor + 1
+  END;

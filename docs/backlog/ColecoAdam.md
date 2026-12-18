@@ -409,7 +409,18 @@ Steps, one PR each:
    tape when the media are present. Done (2026-12-18); the tape's boot block is left for later.
 2. **`SmartBasicDialect`** in `Retrocore.Basic`: tokenizing and listing from those tables, the line format, the
    number format and the memory pointers. Tests type a broad program on the Adam (SmartBASIC loaded from the tape)
-   and compare the tokenized bytes, LIST's output and the variables with the dialect's.
+   and compare the tokenized bytes, LIST's output and the variables with the dialect's. Done (2026-12-18):
+   `SmartBasicSyntax` follows TOKENIZE_LINE and its syntax steps, `SmartBasicListing` LIST_STATEMENTS,
+   `SmartBasicNumbers` STRING_TO_FLOAT and FLOAT_TO_STRING (checked by running the program's own routines on a Z80),
+   and `SmartBasicDialect` reads a program and its symbol table from memory and reads and writes SAVE's files.
+   `SmartBasicMachineTests` types a broad program on the Adam (tokens, symbols, refused lines and their carets, LIST,
+   SAVE and LOAD); `SmartBasicDialectTests` checks the tables against the SDK's build and holds what the Adam stored.
+   Found on the way: SAVE writes the program as text, each line as LIST prints it but without its spaces before the
+   statements' words and with `?` for PRINT, and LOAD types it back in after a NEW. A REM's, DATA's or `&`'s text
+   keeps every character typed after the word, and LIST puts a space before it, so each SAVE and LOAD adds a space
+   to a REM's text. The dialect's text form leaves that space out, so it reads back to the same tokens. Writing a
+   program into memory, the dialect's memory image and clearing the variables wait for step 3, which needs
+   SmartBASIC's run-time state.
 3. **Debugging at BASIC's level**: the BASIC thread (breakpoints on lines, from the source's interpreter loop),
    variables, the extension's language for `.smart.bas` files, and a `basic` launch that loads SmartBASIC from its
    tape and then the program.

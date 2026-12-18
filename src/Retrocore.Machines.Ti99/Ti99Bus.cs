@@ -226,6 +226,47 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     /// </summary>
     public ReadOnlySpan<byte> Rom => _rom;
 
+    /// <summary>
+    ///  Gets what an address reaches.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public static Ti99MemoryArea AreaAt(ushort address) => address switch
+    {
+        < 0x2000 => Ti99MemoryArea.Rom,
+        < 0x4000 => Ti99MemoryArea.LowExpansion,
+        < 0x6000 => Ti99MemoryArea.Dsr,
+        < 0x8000 => Ti99MemoryArea.Cartridge,
+        < 0xA000 => Ti99MemoryArea.Scratchpad + ((address - 0x8000) >> 10),
+        _ => Ti99MemoryArea.HighExpansion
+    };
+
+    /// <summary>
+    ///  Gets what a write at an address reaches: as <see cref="AreaAt"/>, but a write in the speech module's or the
+    ///  GROMs' read block goes to its write port, since only a read is decoded by A5 there.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public static Ti99MemoryArea WriteAreaAt(ushort address) => AreaAt(address) switch
+    {
+        Ti99MemoryArea.SpeechRead => Ti99MemoryArea.SpeechWrite,
+        Ti99MemoryArea.GromRead => Ti99MemoryArea.GromWrite,
+        Ti99MemoryArea area => area
+    };
+
+    /// <summary>
+    ///  Reads a byte without a bus cycle: the ROM's or the scratchpad's. Everything else gives <c>&gt;FF</c>: the
+    ///  devices, the cartridge and the I/O port are reached only by bus cycles, which can have effects.
+    /// </summary>
+    /// <param name="address">The byte's address.</param>
+    /// <returns>The byte.</returns>
+    public byte Peek(ushort address) => address switch
+    {
+        < 0x2000 => _rom[address],
+        >= 0x8000 and < 0x8400 => _ram[address & (RamSize - 1)],
+        _ => OpenBus
+    };
+
     /// <inheritdoc/>
     public BusResponse Read(ushort address, Tms9900BusAccess access, out ushort value)
     {

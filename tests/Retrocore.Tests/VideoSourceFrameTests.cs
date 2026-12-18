@@ -17,6 +17,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Lisa;
+using Retrocore.Machines.Ti99;
 using Retrocore.Machines.Trs80;
 using Retrocore.Machines.Trs80Model100;
 
@@ -57,6 +58,7 @@ public class VideoSourceFrameTests
         [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
         [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),
         [typeof(Trs80Model100Lcd)] = () => new Trs80Model100Lcd(),
+        [typeof(Ti99Video)] = () => new Ti99Video(new Tms9918(Tms9918Model.Tms9918A)),
     };
 
     /// <summary>

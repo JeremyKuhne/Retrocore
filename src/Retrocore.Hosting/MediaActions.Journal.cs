@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
@@ -315,6 +316,7 @@ internal static partial class MediaActions
             (nameof(CommodoreDisk), CommodoreDisk.SnapshotKind) => G64Format.Read(image),
             (nameof(CommodoreTape), CommodoreTape.SnapshotKind) => CommodoreTape.FromSnapshot(image),
             (nameof(AltairDisk), AltairDisk.SnapshotKind) => AltairDisk.Load(image),
+            (nameof(DiabloPack), DiabloPack.SnapshotKind) => DiabloPack.FromSnapshot(image, writeProtected),
             (nameof(AtariDisk), AtariDisk.SnapshotKind) => AtariDisk.Load(image),
             (nameof(TpddDisk), TpddDisk.Tpdd1SnapshotKind or TpddDisk.Tpdd2SnapshotKind) => TpddDisk.Load(image),
             (nameof(AtariTape), AtariTape.SnapshotKind) => AtariTape.Load(image),
@@ -368,6 +370,7 @@ internal static partial class MediaActions
             ["video"] = tape.Video,
         },
         AltairDiskCodec => new() { ["kind"] = "altairDisk" },
+        DiabloPackCodec => new() { ["kind"] = "diabloPack" },
         AtariDiskCodec atari => new() { ["kind"] = "atariDisk", ["format"] = atari.Format },
         TpddDiskCodec tpdd => new() { ["kind"] = "tpddDisk", ["format"] = tpdd.Format },
         AtariTapeCodec => new() { ["kind"] = "atariTape" },
@@ -406,6 +409,7 @@ internal static partial class MediaActions
             "commodoreDisk" => new CommodoreDiskCodec(format),
             "commodoreTape" => new CommodoreTapeCodec(format, (byte)(codec.Int("machine") ?? TapFormat.PetMachine), (byte)(codec.Int("video") ?? TapFormat.Pal)),
             "altairDisk" => new AltairDiskCodec(),
+            "diabloPack" => new DiabloPackCodec(),
             "atariDisk" => AtariDiskCodec.For(format),
             "tpddDisk" => TpddDiskCodec.For(format),
             "atariTape" => new AtariTapeCodec(),

@@ -165,6 +165,172 @@ public class AltoDebugTargetTests
         target.TakeResetStop().Should().BeFalse("the reset's stop is taken once");
     }
 
+    /// <summary>
+    ///  A launch names the machine <c>alto</c>; it takes at most two images, each a whole Diablo pack.
+    /// </summary>
+    [TestMethod]
+    public void LaunchChecksTheImages()
+    {
+        DebugMachines.Require("alto").Should().Be(DebugMachines.Alto);
+        Action three = () => AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray("a.dsk", "b.dsk", "c.dsk") });
+        three.Should().Throw<ArgumentException>().WithMessage("*two disk drives*");
+
+        string small = Path.Join(Path.GetTempPath(), $"alto-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(small, new byte[100]);
+        try
+        {
+            Action wrong = () => AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray(small) });
+            wrong.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+        }
+        finally
+        {
+            File.Delete(small);
+        }
+
+        using AltoDebugTarget empty = AltoDebugTarget.Launch([]);
+        empty.Machine.Disk.Drives.Should().AllSatisfy(drive => drive.Pack.Should().BeNull());
+        empty.MachineState().String("machine").Should().Be("alto");
+    }
+
+    /// <summary>
+    ///  A launch puts each image in its drive, a null leaving one empty.
+    /// </summary>
+    [TestMethod]
+    public void LaunchMountsThePacks()
+    {
+        string diags = AltoDiskTests.MediaFile("diags.dsk");
+        using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray(null, diags) });
+        target.Machine.Disk.Drives[0].Pack.Should().BeNull();
+        target.Machine.Disk.Drives[1].Pack.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  The Diablo drives are devices: retro/media loads a pack into either, write-protects it and saves a change to
+    ///  it back to its file, and a file that isn't a pack leaves the drive's pack in.
+    /// </summary>
+    [TestMethod]
+    public void TheDrivesTakePacks()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-packs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string dsk = Path.Join(folder, "blank.dsk");
+            File.WriteAllBytes(dsk, new DiabloPack().ToImage());
+            string small = Path.Join(folder, "small.dsk");
+            File.WriteAllBytes(small, new byte[100]);
+
+            using AltoDebugTarget target = AltoDebugTarget.Launch([]);
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+            target.InstalledDevices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("dsk"));
+            Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+
+            // A retro/media action on drive 1, with its argument.
+            JsonObject Drive1(string action, string key = "", JsonNode? value = null)
+            {
+                JsonObject args = new() { ["device"] = "disk", ["action"] = action, ["drive"] = 1 };
+                if (key.Length != 0)
+                {
+                    args[key] = value;
+                }
+
+                return media(args);
+            }
+
+            JsonObject state = Drive1("insert", "path", dsk);
+            state["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+            state["disks"]?[1]?["path"]?.GetValue<string>().Should().Be(dsk);
+            DiabloPack pack = target.Machine.Disk.Drives[1].Pack ?? throw new AssertFailedException("Drive 1 is empty.");
+
+            Action wrong = () => Drive1("insert", "path", small);
+            wrong.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+            target.Machine.Disk.Drives[1].Pack.Should().BeSameAs(pack, "a file that isn't a pack leaves the pack in");
+
+            Drive1("writeProtect", "writeProtected", value: true);
+            pack.IsWriteProtected.Should().BeTrue();
+            Drive1("writeProtect", "writeProtected", value: false);
+
+            ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+            words[0] = 0x5A5A;
+            pack.SetWords(DiabloPack.Index(100, 0, 7), words);
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeTrue();
+            Drive1("save");
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeFalse();
+            DiabloPack.FromImage(File.ReadAllBytes(dsk)).Words(DiabloPack.Index(100, 0, 7))[0].Should().Be(0x5A5A);
+
+            Drive1("eject");
+            target.Machine.Disk.Drives[1].Pack.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The display panel's mouse moves the Alto's and presses its buttons: 0 red (left), 1 yellow (middle), 2 blue
+    ///  (right).
+    /// </summary>
+    [TestMethod]
+    public void TakesTheMouse()
+    {
+        AltoDebugTarget target = Start(out _);
+        Func<JsonObject, JsonObject> mouse = target.Requests["alto/mouse"];
+        mouse(new() { ["dx"] = 5, ["dy"] = -3 });
+        target.Machine.Mouse.PendingMotion.Should().Be((5, -3));
+
+        mouse(new() { ["pressed"] = true });
+        mouse(new() { ["pressed"] = true, ["button"] = 2 });
+        target.Machine.Mouse.Buttons.Should().Be(AltoMouseButtons.Red | AltoMouseButtons.Blue);
+        mouse(new() { ["pressed"] = false, ["button"] = 0 });
+        target.Machine.Mouse.Buttons.Should().Be(AltoMouseButtons.Blue);
+
+        Action wrong = () => mouse(new() { ["pressed"] = true, ["button"] = 3 });
+        wrong.Should().Throw<ArgumentException>();
+        target.Machine.Mouse.PendingMotion.Should().Be((5, -3), "a refused request doesn't move the mouse");
+    }
+
+    /// <summary>
+    ///  Through the debugger: an <c>alto</c> launch stops at entry between instructions, a step runs one, and the
+    ///  Disassembly view writes the instruction at the program counter.
+    /// </summary>
+    [TestMethod]
+    public void DebuggerLaunchesTheAlto()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(AltoDiskTests.MediaFile("diags.dsk")),
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        uint entry = Pc(client);
+
+        client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+        client.Event("stopped").String("reason").Should().Be("step");
+        uint pc = Pc(client);
+        (pc % 2).Should().Be(0, "instructions are words");
+
+        client.Request("alto/mouse", new() { ["dx"] = 3, ["pressed"] = true, ["button"] = 1 });
+
+        JsonObject[] rows = Disassemble(client, (int)pc, count: 1);
+        rows[0].String("instruction").Should().NotStartWith(".byte", $"from {entry:X} the step reached a word at {pc:X}");
+    }
+
+    private static uint Pc(DapTestClient client)
+    {
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+        JsonArray frames = trace["stackFrames"] as JsonArray ?? throw new AssertFailedException("No frames.");
+        string reference = frames[0]?["instructionPointerReference"]?.GetValue<string>()
+            ?? throw new AssertFailedException("No instruction pointer.");
+
+        return Convert.ToUInt32(reference, 16);
+    }
+
     // Places the program and starts the emulator at its start, between instructions.
     private static AltoDebugTarget Start(out AltoEmulatorAssembly assembly)
     {

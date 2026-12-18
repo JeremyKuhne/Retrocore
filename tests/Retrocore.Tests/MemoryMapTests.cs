@@ -306,7 +306,7 @@ public sealed class MemoryMapTests
                 // A map gives the bytes of zero page a program may use where the CPU has one, the 6502 family's; a cpm
                 // program runs on a Z80 or 8080, the SoftCard's on the Apple II too.
                 string name = Path.GetFileName(file)[..^".map.json".Length];
-                bool zeroPage = environment != "cpm" && CatalogMachine.All.Any(machine => machine.Cpu.Runs(ProjectCpu.Mos6502) && (name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal) || name.StartsWith(machine.Family + "-", StringComparison.Ordinal) || name == machine.Family));
+                bool zeroPage = environment != "cpm" && CatalogMachine.All.Any(machine => machine.Cpu?.Runs(ProjectCpu.Mos6502) == true && (name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal) || name.StartsWith(machine.Family + "-", StringComparison.Ordinal) || name == machine.Family));
                 if (zeroPage) { map.ZeroPage.Should().NotBeEmpty(file); }
                 else { map.ZeroPage.Should().BeEmpty(file); }
 

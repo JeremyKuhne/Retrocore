@@ -57,7 +57,8 @@ public sealed class AssemblyResult
         }
 
         SourceMap = Array.AsReadOnly(mappings);
-        Warnings = Array.AsReadOnly([.. AssemblyWarnings.Distinct([.. image.Project.Warnings, .. AssemblyWarnings.Check(mappings, image.Sections)])]);
+        Warnings = Array.AsReadOnly([.. AssemblyWarnings.Distinct(
+            [.. image.Project.Warnings, .. image.AdditionalWarnings ?? [], .. AssemblyWarnings.Check(mappings, image.Sections)])]);
     }
 
     /// <summary>

@@ -178,6 +178,9 @@ internal sealed partial class DebugSession
             // The Adam's BASIC is SmartBASIC, which loads from tape; the Z80 has no break instruction.
             DebugMachines.Adam => [reset, .. checks, .. BasicFilters],
 
+            // The Alto has no BASIC here, and the debugger stops at no break instruction of its emulator.
+            DebugMachines.Alto => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

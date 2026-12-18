@@ -65,8 +65,8 @@ public sealed partial class ProjectCatalogTests
     }
 
     /// <summary>
-    ///  The schema lists the catalog's machines, the CPUs, the environments and each object's fields as the loader
-    ///  takes them.
+    ///  The schema lists the catalog's machines a project targets, the CPUs, the environments and each object's fields
+    ///  as the loader takes them.
     /// </summary>
     [TestMethod]
     public void SchemaMatchesTheLoader()
@@ -77,7 +77,7 @@ public sealed partial class ProjectCatalogTests
         JsonNode schema = JsonNode.Parse(text) ?? throw new AssertFailedException("The schema is empty.");
 
         JsonNode definitions = schema["definitions"] ?? throw new AssertFailedException("The schema has no definitions.");
-        Strings(definitions["machine"]?["enum"]).Should().Equal(CatalogMachine.All.Select(machine => machine.Id));
+        Strings(definitions["machine"]?["enum"]).Should().Equal(CatalogMachine.Targets.Select(machine => machine.Id));
         Strings(definitions["cpu"]?["enum"]).Should().Equal(ProjectCpu.All.Select(cpu => cpu.Name));
         Strings(definitions["environment"]?["enum"]).Should().Equal(ProjectTarget.Environments);
         Strings(definitions["cpu"]?["enumDescriptions"]).Should().HaveCount(ProjectCpu.All.Count);

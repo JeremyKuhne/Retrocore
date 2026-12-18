@@ -113,6 +113,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     private readonly double _mainsHertz;
     private double _mainsPhase;
     private int _keyboardVersion;
+
+    // What CIA 1 pulls on the fast serial bus through its drivers: DATA from SP and SRQ from CNT, while FSDIR is high.
+    private bool _fastDataLow;
+    private bool _fastClockLow;
     private bool _restore;
     private int _restorePulse;
 
@@ -692,7 +696,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Keyboard.Tick();
 
         // The tape's read line is CIA 1's FLAG, whose falling edge interrupts. The motor runs while bit 5 drives low;
-        // bit 3 writes.
+        // bit 3 writes. The guide's CIA 1 map also names FLAG the serial bus's SRQ input, which is not wired here:
+        // with it the boot's fast byte sets FLAG where MAME's trace does not (C128OracleTests), so it waits for the
+        // oracle question to be settled.
         int driven = _portData & _portDirection;
         Cassette.Tick(motor: (driven & 0x20) == 0 && (_portDirection & 0x20) != 0, write: (driven & 0x08) != 0);
         if (Cia1.Flag != Cassette.Read)
@@ -700,6 +706,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
             Cia1.Flag = Cassette.Read;
         }
 
+        UpdateFastSerial();
         if (_keyboardVersion != Keyboard.Version)
         {
             _keyboardVersion = Keyboard.Version;
@@ -741,11 +748,48 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         byte serial = Cia2.PortAOutput;
         SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
         SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
-        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0);
+        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0 || _fastDataLow);
+        SerialPort.Pull(SerialLines.Srq, _fastClockLow);
         SerialLines sampled = Serial.SampledBy(SerialPort);
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    /// <summary>
+    ///  Connects CIA 1's serial port to the fast serial bus (the guide's chapter 16, "Fast hardware"): with FSDIR high
+    ///  its drivers put SP on DATA and CNT on SRQ, pulling each line while the pin is low, as the bits go out
+    ///  uninverted (<em>1571 Internals</em>, 5.2.6); with FSDIR low they bring DATA to SP and SRQ to CNT. In C64 mode
+    ///  the input direction is disabled, so CIA 1 hears nothing from the bus.
+    /// </summary>
+    internal void UpdateFastSerial()
+    {
+        bool output = Mmu.FastSerialOut;
+        bool dataLow = output && !Cia1.SerialDataOutput;
+        bool clockLow = output && !Cia1.CntOutput;
+        if (dataLow != _fastDataLow || clockLow != _fastClockLow)
+        {
+            _fastDataLow = dataLow;
+            _fastClockLow = clockLow;
+            SerialPort.Pull(SerialLines.Data, (Cia2.PortAOutput & 0x20) != 0 || dataLow);
+            SerialPort.Pull(SerialLines.Srq, clockLow);
+        }
+
+        bool dataHigh = true;
+        bool clockHigh = true;
+        if (!output && !Mmu.C64Mode)
+        {
+            SerialLines sampled = Serial.SampledBy(SerialPort);
+            dataHigh = (sampled & SerialLines.Data) == 0;
+            clockHigh = (sampled & SerialLines.Srq) == 0;
+        }
+
+        // SP is read only as CNT rises, so it is set first.
+        Cia1.SerialDataInput = dataHigh;
+        if (Cia1.Cnt != clockHigh)
+        {
+            Cia1.Cnt = clockHigh;
+        }
     }
 
     // The VIC-IIe's registers, with XSCAN and CLKRATE its own.

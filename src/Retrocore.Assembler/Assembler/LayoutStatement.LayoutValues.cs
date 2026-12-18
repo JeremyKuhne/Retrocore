@@ -90,6 +90,11 @@ internal partial struct LayoutStatement
         /// <summary>
         ///  A sixteen-bit index immediate was asserted.
         /// </summary>
-        IndexWord = 8192
+        IndexWord = 8192,
+
+        /// <summary>
+        ///  The two bits that encode the ca65 location kind.
+        /// </summary>
+        Ca65AddressSize = 3 << Ca65AddressSizeShift
     }
 }

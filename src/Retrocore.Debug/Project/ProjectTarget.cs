@@ -295,17 +295,25 @@ internal sealed class ProjectTarget
     /// <param name="machine">The machine.</param>
     /// <param name="environment">The environment.</param>
     /// <returns>The CPU.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine is not one a project targets (it has no project CPU).
+    /// </exception>
     internal static ProjectCpu MachineCpu(CatalogMachine machine, string environment) =>
-        environment == "cpm" && machine.Family == "apple2" ? ProjectCpu.Z80 : machine.Cpu;
+        environment == "cpm" && machine.Family == "apple2"
+            ? ProjectCpu.Z80
+            : machine.Cpu ?? throw new ArgumentException($"No project targets {machine.Id}.", nameof(machine));
 
     /// <summary>
     ///  Tests whether a machine runs an environment, as the SDK plan's targets table pairs them.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="environment">The environment, one of <see cref="Environments"/>.</param>
-    /// <returns>Whether it does; every machine runs <c>bare</c>.</returns>
+    /// <returns>
+    ///  Whether it does; every machine a project targets runs <c>bare</c>, and one without a project CPU runs none.
+    /// </returns>
     internal static bool Runs(CatalogMachine machine, string environment) =>
-        environment == Bare || (s_machines.TryGetValue(environment, out string[]? ids) && ids.Contains(machine.Id));
+        machine.Cpu is not null
+            && (environment == Bare || (s_machines.TryGetValue(environment, out string[]? ids) && ids.Contains(machine.Id)));
 
     /// <summary>
     ///  Gets the source files the target assembles, in order: the platform folders (<see cref="PlatformFiles"/>),

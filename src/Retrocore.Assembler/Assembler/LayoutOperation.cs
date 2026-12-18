@@ -103,5 +103,10 @@ internal enum LayoutOperation : byte
     /// <summary>
     ///  A little-endian 24-bit data list.
     /// </summary>
-    FarAddress
+    FarAddress,
+
+    /// <summary>
+    ///  A ca65 .addr list, truncating to the low word only in 65816 mode.
+    /// </summary>
+    Ca65Address
 }

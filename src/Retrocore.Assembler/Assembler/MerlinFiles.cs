@@ -88,6 +88,7 @@ internal static class MerlinFiles
             LabelSizes = source.LabelSizes,
             SymbolAliases = source.SymbolAliases,
             MerlinOutput = source.MerlinOutput,
+            Ca65ZeroPageImports = source.Ca65ZeroPageImports,
 
             // Statements keep their order, so .using file extents and conditional uses carry over.
             FileMarks = source.FileMarks,

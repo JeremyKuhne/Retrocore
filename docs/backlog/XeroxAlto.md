@@ -7,7 +7,8 @@ oracle) is built. So is phase 2: the microassembler, ROM0's source (with the con
 the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
 assembler. Phase 3, the machine, has started: its memory and core (3a) run the emulator's instructions, and the
 display (3b) shows ROM0's picture, the keyboard, mouse and keyset (3c) answer, and the disk controller and Diablo
-drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass. The proposed
+drive (3d) boot the Executive from a Bitsavers pack, where three of Xerox's diagnostics (3e) pass; it runs in the
+debugger, Start Machine and the Desktop, with its packs as drives (3f). The proposed
 decisions below go ahead as written unless Jeremy changes them; each phase ends in a review.
 Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A ([Ti99.md](Ti99.md)) after
 them; this plan follows those two and needs nothing from either.
@@ -665,3 +666,23 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   calls leave nothing on a stack, so none are followed. `AltoDebugTargetTests` checks stepping, the registers,
   disassembly and the reset stop. Next, 3f-3: Start Machine (launching `DebugMachines.Alto`, "alto"), the Desktop and
   the extension.
+- **Phase 3f-3a, the debugger and the display panel** (2026-12-18): a launch names the machine `alto`, with up to two
+  Diablo pack images in `disks` (drive 0 boots); the packs are read into memory, and what the Alto writes to them is
+  not saved yet. The extension's launch configuration takes it, and its display panel takes the mouse, whose left,
+  middle and right buttons are the Alto's red, yellow and blue (`alto/mouse`), with Ctrl+F12 as the boot button.
+  `AltoDebugTargetTests` launch it through the debugger. Run and Debug, Start Machine and the Desktop list the
+  machines of the host's catalog (`CatalogMachine`), which also names the machines projects target with their CPU; the
+  Alto has no project CPU, so it joins them in 3f-3c, with the Desktop.
+- **Phase 3f-3b, the drives as devices** (2026-12-18): the two Diablo drives are the machine's devices (`disk0`,
+  `disk1`), so the Drives view and `retro/media` load, unload, write-protect and save packs, and the
+  recovery journal keeps a changed one. A pack is a medium (`DiabloPack`, snapshot `alto-dsk`, `DiabloPackCodec` for
+  `.dsk`): a write that changes a bit marks it changed. A write-protected pack keeps its bits, as the Diablo's write
+  protect option "prevents writing by inhibiting Write Current" (81503-03, option 005); the Alto Hardware Manual
+  shows no status bit for it, so the command completes as if written. Next, 3f-3c: the host's catalog, Start Machine,
+  Run and Debug and the Desktop.
+- **Phase 3f-3c, Start Machine and the Desktop** (2026-12-18): the host's catalog (`CatalogMachine`) lists `alto`
+  with no project CPU (`Cpu` null): projects can't target it (`CatalogMachine.Targets` and the schema leave it out),
+  and Start Machine (`programs: false`) offers the bare machine and a pack, not a source or binary. Run and Debug and
+  the Desktop list it; the Desktop's keys (Return, BS, TAB, ESC, DEL), a Boot button (Ctrl+F12), the 606x808 screen
+  in its shape, and a three-button mouse that steps a dot at a time (left, middle and right are red, yellow and blue,
+  and a right click over the picture is the blue button, not the screen's menu).

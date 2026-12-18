@@ -202,7 +202,7 @@ test("named native expression operators remain distinct from symbols and literal
 });
 
 test("ca65-tagged inputs highlight the supported directives and builtins", () => {
-    for (const directive of ["setcpu", "p02", "pc02", "psc02", "segment", "code", "rodata", "data", "bss", "zeropage", "addr", "endmac", "endrep"]) {
+    for (const directive of ["setcpu", "p02", "pc02", "psc02", "p816", "segment", "code", "rodata", "data", "bss", "zeropage", "addr", "endmac", "endrep"]) {
         assertScope(`.${directive} operand`, "." + directive, scope.directive);
     }
     for (const builtin of [".sizeof", ".time", ".version"]) {

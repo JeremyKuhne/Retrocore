@@ -5,7 +5,6 @@
 using Retrocore.Cpu.Alto;
 using Retrocore.Isa;
 using Retrocore.Machines.Alto;
-using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -61,7 +60,9 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
         _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
-            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true)
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["alto/mouse"] = Mouse,
+            ["retro/media"] = Media
         };
     }
 
@@ -229,16 +230,6 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
     }
 
     /// <inheritdoc/>
-    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> InstalledDevices => [];
-
-    /// <inheritdoc/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
-
-    /// <inheritdoc/>
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Alto,
@@ -273,7 +264,13 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
             "Memory",
             _machine.Memory.Extended ? "4 banks of 64K words" : "64K words",
             "16-bit words; the debugger shows them as bytes, high byte first."),
-        new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory.")
+        new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory."),
+        new(
+            "disk",
+            "Disk",
+            "Two Diablo Model 31 drives",
+            "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
+            [.. _machine.Disk.Drives.Select(drive => drive.Id)])
     ];
 
     /// <inheritdoc/>
@@ -323,6 +320,27 @@ internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarg
 
         _resetPending = false;
         return true;
+    }
+
+    // The mouse: dx and dy move it, in points of the display, right and down; pressed presses or lets go of button,
+    // 0 (the default) for the left, red, 1 the middle, yellow, and 2 the right, blue.
+    private JsonObject Mouse(JsonObject args)
+    {
+        AltoMouseButtons button = (args.Int("button") ?? 0) switch
+        {
+            0 => AltoMouseButtons.Red,
+            1 => AltoMouseButtons.Yellow,
+            2 => AltoMouseButtons.Blue,
+            _ => throw new ArgumentException("button must be 0 (red, left), 1 (yellow, middle) or 2 (blue, right).")
+        };
+
+        _machine.Mouse.Move(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed)
+        {
+            _machine.Mouse.SetButtons(button, pressed);
+        }
+
+        return [];
     }
 
     // The word the emulator fetches next: R6, plus 1 when SKIP is set.

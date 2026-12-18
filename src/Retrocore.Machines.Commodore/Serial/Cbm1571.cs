@@ -34,11 +34,19 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   reaches the processor's SO, as on the 1541. The VIAs' and the CIA's interrupts are the IRQ.
 ///  </para>
 ///  <para>
-///   This is phase D3a: the drive works in the 1541 mode, on one side of a GCR disk. The fast bus's wiring of the
-///   CIA's SP and CNT to DATA and SRQ, the second side, and the WD1770's MFM disks are D3's later steps; until then
-///   the CIA's serial pins are left unconnected and the WD1770 has no disk. In the 1571 mode both of a
-///   microsecond's processor cycles meet the serial bus at the microsecond's time, as the computer steps it a
-///   microsecond at a time; the fast bus's timing is D3b's.
+///   The CIA (<c>$4000</c>) is the fast bus: with PA1 high its SP drives DATA and its CNT drives SRQ, uninverted; with
+///   PA1 low the bus's DATA and SRQ reach SP and CNT (<em>1571 Internals</em>, 5.2.6). Once the 128 has sent its fast
+///   byte the DOS here turns to the 1571 mode (seen in the tests; <em>1571 Internals</em>, 5.2.5, says only
+///   <c>U0&gt;M1</c> selects it and that the 128 sends that at reset, which is not checked). In that mode the gate
+///   array's TED input clears BYTE READY at 2 MHz, which is modelled as PA7 held low from BYTE's fall until the
+///   processor next reaches VIA 2, the access the DOS makes after each byte (inferred from DOS 3.0's loops at
+///   <c>$9B73</c> and <c>$9D76</c>).
+///  </para>
+///  <para>
+///   This is phase D3b: the drive works in both modes on one side of a GCR disk. PA2's second side has no surface
+///   until double-sided disks (D3c), so the 1571 mode's formatting, which writes both sides, waits for them; the
+///   WD1770's MFM disks are D3d, and until then it has no disk. In the 1571 mode both of a microsecond's processor
+///   cycles meet the serial bus at the microsecond's time, as the computer steps it a microsecond at a time.
 ///  </para>
 /// </remarks>
 public sealed class Cbm1571 : ISerialDrive
@@ -65,9 +73,16 @@ public sealed class Cbm1571 : ISerialDrive
     private byte _modeDrive;
     private uint _via1Version;
     private uint _via2Version;
+    private uint _ciaVersion;
+    private bool _fastData;
+    private bool _fastClock;
+
+    // Whether BYTE has fallen in the 1571 mode since the processor last reached VIA 2, which holds it low till then.
+    private bool _byteHeld;
 
     // The VIAs' output versions last carried to the bus and to the mechanism and gate array.
     private uint _busOutputs;
+    private uint _fastOutputs;
     private uint _diskOutputs;
     private bool _diskOutputsKnown;
 
@@ -195,6 +210,7 @@ public sealed class Cbm1571 : ISerialDrive
         _releaseOverflow = false;
         _diskOutputsKnown = false;
         _modeDrive = 0;
+        _byteHeld = false;
         UpdateInputs();
         UpdateOutputs();
     }
@@ -276,6 +292,13 @@ public sealed class Cbm1571 : ISerialDrive
         if (Via1.PortBInput != portB) { Via1.PortBInput = portB; }
         if (Via1.CA1 != atn) { Via1.CA1 = atn; }
         LookAtChips();
+
+        // With PA1 low the fast bus's drivers bring DATA to the CIA's SP and SRQ to its CNT; SP is read only as CNT
+        // rises, so it is set first.
+        bool input = (_modeDrive & 0x02) == 0;
+        Cia.SerialDataInput = !input || (low & SerialLines.Data) == 0;
+        bool clockHigh = !input || (low & SerialLines.Srq) == 0;
+        if (Cia.Cnt != clockHigh) { Cia.Cnt = clockHigh; }
     }
 
     /// <summary>
@@ -286,7 +309,7 @@ public sealed class Cbm1571 : ISerialDrive
         // The bus works the XOR gate out from ATN as it changes, so the bus's outputs only need carrying again if VIA
         // 1's changed since they were last carried.
         LookAtChips();
-        if (_via1Version != _busOutputs)
+        if (_via1Version != _busOutputs || _ciaVersion != _fastOutputs)
         {
             UpdateBusOutputs();
         }
@@ -328,6 +351,9 @@ public sealed class Cbm1571 : ISerialDrive
         _via1Version = Via1.OutputVersion;
         _via2Version = Via2.OutputVersion;
         _busDrive = Via1.PortBOutput;
+        _ciaVersion = Cia.OutputVersion;
+        _fastData = Cia.SerialDataOutput;
+        _fastClock = Cia.CntOutput;
 
         // A pin of port A the DOS has not made an output drives nothing; Peek(3) is the direction register.
         _modeDrive = (byte)(Via1.PortAOutput & Via1.Peek(3));
@@ -336,14 +362,19 @@ public sealed class Cbm1571 : ISerialDrive
         _clock.Wake(Cia.NextEventCycle);
     }
 
-    // DATA is pulled by PB1 and CLK by PB3; PB4 is ATNA, which the bus's XOR gate compares with ATN held. The chips
-    // have been looked at.
+    // DATA is pulled by PB1 and CLK by PB3; PB4 is ATNA, which the bus's XOR gate compares with ATN held. With PA1
+    // high the fast bus's drivers put the CIA's SP on DATA and CNT on SRQ, uninverted (1571 Internals, 5.2.6). The
+    // chips have been looked at. PA2, an output of VIA 1, also picks the mechanism's side here.
     private void UpdateBusOutputs()
     {
         _busOutputs = _via1Version;
+        _fastOutputs = _ciaVersion;
         byte bus = _busDrive;
-        SerialLines low = (bus & 0x02) != 0 ? SerialLines.Data : SerialLines.None;
+        bool output = (_modeDrive & 0x02) != 0;
+        Drive.Side = Side;
+        SerialLines low = (bus & 0x02) != 0 || (output && !_fastData) ? SerialLines.Data : SerialLines.None;
         if ((bus & 0x08) != 0) { low |= SerialLines.Clock; }
+        if (output && !_fastClock) { low |= SerialLines.Srq; }
         Port.Drive(low, atnAcknowledge: (bus & 0x10) != 0);
     }
 
@@ -360,10 +391,22 @@ public sealed class Cbm1571 : ISerialDrive
         Via1PortA();
     }
 
-    // VIA 1's port A: PA0 the track 0 sensor, PA7 BYTE READY; the other pins are outputs or unused, and read high.
+    /// <summary>
+    ///  Lets BYTE go again, as an access to VIA 2 does through the 40-pin gate array's TED input in the 1571 mode.
+    /// </summary>
+    internal void ReleaseByte()
+    {
+        if (!_byteHeld) { return; }
+        _byteHeld = false;
+        Via1PortA();
+    }
+
+    // VIA 1's port A: PA0 the track 0 sensor, PA7 BYTE READY, held low in the 1571 mode; the other pins are outputs or
+    // unused, and read high.
     private void Via1PortA()
     {
-        byte portA = (byte)(0x7E | (Drive.Position == 0 ? 0 : 0x01) | (GateArray.ByteReady ? 0x80 : 0));
+        bool byteHigh = GateArray.ByteReady && !_byteHeld;
+        byte portA = (byte)(0x7E | (Drive.Position == 0 ? 0 : 0x01) | (byteHigh ? 0x80 : 0));
         Via1.PortAInput = portA;
     }
 
@@ -374,6 +417,9 @@ public sealed class Cbm1571 : ISerialDrive
         int changes = GateArray.ByteReadyChanges;
         if (changes == 0) { return; }
         bool high = GateArray.ByteReady;
+
+        // In the 1571 mode the gate array holds BYTE low from its fall until TED clears it.
+        if (FastMode && (!high || changes >= 2)) { _byteHeld = true; }
         Via2.PortAInput = GateArray.ByteData;
         if (changes % 2 == 0)
         {

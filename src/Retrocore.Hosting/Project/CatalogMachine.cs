@@ -21,12 +21,15 @@ namespace Retrocore.Hosting.Project;
 /// <param name="Family">
 ///  The family's platform folder, <c>src/platform/&lt;family&gt;/</c>, such as <c>apple2</c>.
 /// </param>
-/// <param name="Cpu">The machine's CPU.</param>
+/// <param name="Cpu">
+///  The CPU a project's code for the machine is assembled for, or null for a machine no project targets: the Xerox
+///  Alto, whose programs are its emulator's instructions and microcode, which the project build does not assemble.
+/// </param>
 /// <param name="LoadAddress">
 ///  Where a bare program loads when no linker configuration or <c>.org</c> places it: the launch's default load
 ///  address for the machine, such as <c>$6000</c> on the Apple II.
 /// </param>
-internal sealed record CatalogMachine(string Id, string Machine, string? Model, string? Rom, string Family, ProjectCpu Cpu, int LoadAddress)
+internal sealed record CatalogMachine(string Id, string Machine, string? Model, string? Rom, string Family, ProjectCpu? Cpu, int LoadAddress)
 {
     /// <summary>
     ///  Gets every machine in the catalog, in its order.
@@ -69,8 +72,15 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100),
         Of("lisa", "lisa", "lisa", ProjectCpu.M68000, 0x2_0000),
         Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000),
-        Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000)
+        Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000),
+        // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
+        Of("alto", "alto", "alto", cpu: null, 0x400)
     ];
+
+    /// <summary>
+    ///  Gets every machine a project can target: the catalog's, but the ones without a project CPU.
+    /// </summary>
+    internal static IEnumerable<CatalogMachine> Targets => All.Where(machine => machine.Cpu is not null);
 
     /// <summary>
     ///  Finds a machine by its catalog id.
@@ -106,7 +116,7 @@ internal sealed record CatalogMachine(string Id, string Machine, string? Model, 
         string id,
         string machine,
         string family,
-        ProjectCpu cpu,
+        ProjectCpu? cpu,
         int loadAddress,
         string? model = null,
         string? rom = null) => new(id, machine, model, rom, family, cpu, loadAddress);

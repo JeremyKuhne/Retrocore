@@ -1396,12 +1396,20 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   yet), the CIA and the 32K ROM. VIA 1's port A reads the track 0 sensor and BYTE READY, and PA5, the mode, high runs
   the processor, VIAs and CIA at 2 MHz. `ISerialDrive` lets `C128Machine` hold 1541s and 1571s alike. `Cbm1571Tests`:
   the map, DOS 3.0's version message, and a format, save and load in each of the 128's modes, the drive staying in the
-  1541 mode. PA1, the fast bus's direction, waits for D3b and PA2, the side, for D3c; PA6, which the DOS also makes an
-  output, is open.
-- **D3b, the fast serial bus**: the CIA's SP and CNT on DATA and SRQ through VIA 1's PA1 in the drive, and CIA 1's
-  through the MMU's FSDIR in the 128 (input direction off in C64 mode); the 1571 mode and burst loads in C128 mode, with
-  the 40-pin gate array's TED input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin
-  list), for the BYTE READY that VIA 1's PA7 polls.
+  1541 mode (D3b replaced the C128-mode test). PA6, which the DOS also makes an output, is open.
+- **D3b, the fast serial bus** (built): the CIA's SP and CNT on DATA and SRQ through VIA 1's PA1 in the drive, and CIA
+  1's through the MMU's FSDIR in the 128 (`C128Bus.UpdateFastSerial`, input direction off in C64 mode); after the 128's
+  fast byte the DOS turns to the 1571 mode (seen in the tests; *1571 Internals* 5.2.5 says only `U0>M1` selects it,
+  which the 128 sends at reset: not checked), and burst loads work in C128 mode (a 19-block file took 6.65 million
+  cycles against the 1541's 16.55 million when measured; the test asks for under half). The 40-pin gate array's TED
+  input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin list), is modelled as VIA 1's
+  PA7 held low from BYTE's fall until the processor next reaches VIA 2 (inferred from DOS 3.0's loops at `$9B73` and
+  `$9D76`). The 6526 now keeps each bit on SP from CNT's fall to the next fall and holds the last bit after the byte
+  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side, but the second
+  has no surface yet, so formatting in the 1571 mode, which writes both sides, waits for D3c; `Cbm1571Tests` uses
+  formatted D64 images in C128 mode. CIA 1's FLAG, which the guide's map also names the SRQ input, still follows only
+  the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not (`C128OracleTests`), an open
+  question for the oracle.
 - **D3c, the second side**: double-sided GCR disks and `.d71` images.
 - **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
 

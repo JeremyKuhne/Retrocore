@@ -26,6 +26,11 @@ recorded on 2026-12-18 with:
 - **The Commodore 64:** its `machine.inc`, for `bare` and `basic` targets, and the `basic` environment on it, with
   the `c64` map: a PRG at `$0801` whose BASIC line SYSes the program's entry, the program loaded at `$0810`, on a tape
   and a 1541 disk. `BASIC_START` is `$0801` there; it stays `$0401` on every PET.
+- **The VIC-20:** its `machine.inc`, for `bare` and `basic` targets, whose screen and colour RAM follow `RC_RAM_KB`,
+  and the `basic` environment on it, with a map for each `ramExpansion`, `vic20-5k` to `vic20-32k`: a PRG at BASIC's
+  start, `$1001` with no expansion, `$0401` with the 3K alone and `$1201` with RAM in block 1, the program 15 bytes
+  after it, on a tape and a 1541 disk. The 64's and the VIC-20's TAP tapes now name the target's `video`, NTSC unless
+  it is `pal`.
 
 ### Fixes
 

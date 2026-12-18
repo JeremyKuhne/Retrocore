@@ -624,16 +624,16 @@ public sealed class ProjectFileTests
         Write("retrocore.json", """
             { "sdk": "1", "cpu": "6502", "targets": {
                 "iiplus": { "machine": "apple2-iiplus", "environment": "bare" },
-                "vic20": { "machine": "vic20", "environment": "bare" },
-                "linked": { "machine": "vic20", "environment": "bare", "linkerConfiguration": "vic20.cfg" } } }
+                "atari800": { "machine": "atari800", "environment": "bare" },
+                "linked": { "machine": "atari800", "environment": "bare", "linkerConfiguration": "atari.cfg" } } }
             """);
 
         RetrocoreProject project = RetrocoreProject.Load(_folder);
         string sdk = SdkModules.SdkDirectory;
         project.Target("iiplus").SdkGaps(sdk).Should().BeEmpty();
-        string map = "the SDK has no memory map for vic20 in the 'bare' environment yet, so it links at $1400 with no check against the memory the machine keeps";
-        string header = "the SDK has no machine header, <machine.inc>, for vic20 yet";
-        project.Target("vic20").SdkGaps(sdk).Should().Equal(map, header);
+        string map = "the SDK has no memory map for atari800 in the 'bare' environment yet, so it links at $2000 with no check against the memory the machine keeps";
+        string header = "the SDK has no machine header, <machine.inc>, for atari800 yet";
+        project.Target("atari800").SdkGaps(sdk).Should().Equal(map, header);
         project.Target("linked").SdkGaps(sdk).Should().Equal(header);
     }
 }

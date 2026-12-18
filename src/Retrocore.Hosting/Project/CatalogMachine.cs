@@ -101,7 +101,7 @@ internal sealed record CatalogMachine(
         Of("pet2001", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet2001", ram: 8, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032-business", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032-business", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
-        Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400, ram: 5, screen: (22, 23)),
+        Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400, ram: 5, screen: (22, 23), environments: ["basic"], header: true),
         Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000, ram: 64, screen: (40, 25), environments: ["basic"], header: true),
         Of("bbcb", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbcb", ram: 32, screen: (40, 25), environments: ["dfs"], header: true),
         Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca", ram: 16, screen: (40, 25), environments: ["dfs"], header: true),

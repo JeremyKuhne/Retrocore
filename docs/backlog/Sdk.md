@@ -244,7 +244,7 @@ make.
 | `dos33` | the Apple II, II Plus and IIe | DOS 3.3's file manager and RWTS, and the Monitor | a B file on a DOS 3.3 disk whose `HELLO` BRUNs it |
 | `prodos` | the Apple II Plus with 64K, and the IIe | the ProDOS MLI | a SYS file at `$2000`, or a BIN file with its aux type |
 | `sos` | the Apple III | SOS calls (`BRK`, a call number, its parameters) | a `SOS.INTERP` on a boot disk with the SDK's SOS 1.3 kernel and drivers |
-| `basic` | the PET and the Commodore 64 | the Kernal and BASIC | a PRG with a BASIC `SYS` line, on a TAP tape and a 4040 disk (the 64's 1541) |
+| `basic` | the PET, the Commodore 64 and the VIC-20 | the Kernal and BASIC | a PRG with a BASIC `SYS` line, on a TAP tape and a 4040 disk (the 64's and VIC-20's 1541) |
 | `dfs` | the BBC Micro | the MOS (`OSWRCH`, `OSRDCH`, `OSFILE`, …) | a `*RUN` file on a DFS disk (`.ssd`) whose `!BOOT` runs it, and a UEF tape of the same files |
 | `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
@@ -459,7 +459,8 @@ first [boot media](../../sdk/1/README.md#environments) lookup, by the SHA-1s MAM
 MAME's sets give SHA-1), in `bootImage`, the launch's `romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`.
 Without them, and with no `bootImage`, the drive runs the SDK's build of its ROMs (since 2026-12-06). Since 2026-12-18
 `basic` builds for the Commodore 64 too: its PRG at `$0801` with the program from `$0810`, a TAP tape that names the
-64, and a 1541 disk, which a launch boots the same way, the disk in a 1541 on MAME's `c1541` set or the SDK's build. The adventure's
+64, and a 1541 disk, which a launch boots the same way, the disk in a 1541 on MAME's `c1541` set or the SDK's build;
+and for the VIC-20, whose PRG loads at BASIC's start for its RAM expansion, `$1001`, `$0401` or `$1201`. The adventure's
 `pet-basic` target plays both Pirate transcripts from its tape, and `pet-disk` plays from the disk. `sos` writes the
 program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a
 SOS 1.3 boot disk built from the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN
@@ -841,10 +842,10 @@ test that holds it to adding only ([Versions of the SDK](#versions-of-the-sdk)),
 catalog machine carries its RAM, screen, environments and whether the SDK has its header, where three tables kept them
 before. The maps stay in their environments' folders, since each is for a machine in one environment. Then the
 Commodore 64's `basic` target: its `<machine.inc>`, the `c64` map, and its PRG at `$0801` on a tape and a 1541 disk,
-which a launch boots. Proposed next, in order:
+which a launch boots, and the VIC-20's: its `<machine.inc>`, whose screen follows its RAM, and a map for each RAM
+expansion, with BASIC at `$1001`, `$0401` or `$1201`. Proposed next, in order:
 
-1. The VIC-20's `basic` environment, with its header and its maps for each RAM expansion, whose BASIC starts at
-   `$1001`, `$0401` or `$1201`; then the template's `c64` and `vic20` families.
+1. The template's `c64` and `vic20` families.
 2. The run-time memory guard, the rest of phase 10.
 3. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 

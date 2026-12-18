@@ -242,7 +242,7 @@ internal sealed class C128Machine
         }
 
         // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At
-        // 2 MHz the 8502 reaches the serial lines only through CIA 2, a 1 MHz chip, whose access lands at the cycle's
+        // 2 MHz the 8502 reaches the slow serial lines through CIA 2, a 1 MHz chip, whose access lands at the cycle's
         // end either way (stretched in the first half, or in the second), which is the time StepDisks gives the bus.
         if (_disks.Length != 0)
         {

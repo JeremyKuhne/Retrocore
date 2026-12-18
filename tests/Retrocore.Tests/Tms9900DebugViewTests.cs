@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 public class Tms9900DebugViewTests
 {
     /// <summary>
-    ///  PC, WP and ST, set by name in either case, hold their own values; ST keeps only its implemented bits.
+    ///  PC, WP, ST and STF, set by name in either case, hold their own values; ST keeps only its implemented bits.
     /// </summary>
     [TestMethod]
     public void RegistersHoldTheirOwnValues()
@@ -37,6 +37,14 @@ public class Tms9900DebugViewTests
         view.StackAddress.Should().Be(0x83E0u);
         view.TryGetRegister("st", out uint status).Should().BeTrue();
         status.Should().Be(Tms9900Status.Implemented);
+
+        // STF is ST's high byte: setting it keeps the mask.
+        view.TrySetRegister("STF", 0x20).Should().BeTrue();
+        view.TryGetRegister("STF", out uint flags).Should().BeTrue();
+        flags.Should().Be(0x20u);
+        core.Processor.Registers.Status.Should().Be((ushort)0x200F);
+        Action wideFlags = () => view.TrySetRegister("STF", 0x100);
+        wideFlags.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     /// <summary>
@@ -55,7 +63,7 @@ public class Tms9900DebugViewTests
     }
 
     /// <summary>
-    ///  The view reports the instruction set, the clocks and the idle state, and refuses to set a register while
+    ///  The view reports the instruction set, the clocks and the idle state, and throws on setting a register while
     ///  idle or with a RESET pending.
     /// </summary>
     [TestMethod]

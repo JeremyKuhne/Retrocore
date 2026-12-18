@@ -39,7 +39,7 @@ public sealed partial class Tms9900ExtensionCodec
             return false;
         }
 
-        if (fieldClass != General)
+        if (!IsGeneral(fieldClass))
         {
             operand = new() { FieldClass = fieldClass, Expression = text };
             return true;
@@ -127,10 +127,18 @@ public sealed partial class Tms9900ExtensionCodec
         error = null;
         if (operand.FieldClass == Jump)
         {
-            long distance = value - extensionAddress;
+            if (value is < short.MinValue or > ushort.MaxValue)
+            {
+                error = $"The jump target {value} is not a 16-bit address.";
+                return false;
+            }
+
+            // The program counter wraps, so a jump near $FFFF reaches the bottom of memory.
+            long distance = (short)(ushort)(value - extensionAddress);
             if ((distance & 1) != 0 || distance < -256 || distance > 254)
             {
-                error = $"The jump to ${value:X4} is out of range: it must be an even distance of -256 to 254 bytes.";
+                ushort target = (ushort)value;
+                error = $"The jump to ${target:X4} is out of range: it must be an even distance of -256 to 254 bytes.";
                 return false;
             }
 

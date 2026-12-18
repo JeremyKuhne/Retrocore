@@ -138,6 +138,10 @@ public class Tms9900AssemblerTests
     [DataRow("STCR @$2000,8", "36202000")]
     [DataRow("XOP *R5,15", "2FD5")]
     [DataRow("CI R0,-1", "0280FFFF")]
+    [DataRow("SBO 1", "1D01")]
+    [DataRow("TB -1", "1FFF")]
+    [DataRow("JMP *", "10FF")]
+    [DataRow("JMP -2", "10FE")]
     public void OtherSpellingsAssemble(string text, string hex)
     {
         AssemblyResult result = new NativeAssembler().Assemble(
@@ -149,6 +153,20 @@ public class Tms9900AssemblerTests
     }
 
     /// <summary>
+    ///  A jump near the top of memory reaches the bottom, as the program counter wraps, and back.
+    /// </summary>
+    [TestMethod]
+    public void JumpsWrapAroundTheAddressSpace()
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource("JMP $0000\nJMP $FFFC"),
+            new AssemblyOptions(Tms9900Isa.Name, 0xFFFC, 4));
+
+        result.Diagnostics.Should().BeEmpty();
+        Convert.ToHexString(result.Sections[0].Bytes.Span).Should().Be("100110FE");
+    }
+
+    /// <summary>
     ///  Operands an instruction cannot take are reported at their line.
     /// </summary>
     /// <param name="text">The instruction.</param>
@@ -156,6 +174,7 @@ public class Tms9900AssemblerTests
     [TestMethod]
     [DataRow("JMP $0101", "out of range")]
     [DataRow("JMP $0200", "out of range")]
+    [DataRow("JMP 70000", "not a 16-bit address")]
     [DataRow("MOV @2(R0),R1", "R0 cannot index")]
     [DataRow("SBO 128", "does not fit")]
     [DataRow("SLA R1,16", "does not fit")]

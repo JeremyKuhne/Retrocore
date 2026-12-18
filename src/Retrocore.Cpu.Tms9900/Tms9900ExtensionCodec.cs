@@ -15,8 +15,9 @@ namespace Retrocore.Cpu.Tms9900;
 ///   A general operand's bits are its two mode bits, T, above its four register bits (§3.5.1): mode 0 is the
 ///   workspace register <c>Rn</c>, 1 <c>*Rn</c>, 3 <c>*Rn+</c>, and 2 an address in the word after the instruction,
 ///   <c>@address</c> with register 0 (symbolic) or <c>@address(Rn)</c> indexed by any other. The other classes are
-///   <c>immediate</c>, a word after the instruction, and <c>jump</c>, the signed count of words in an opcode's low
-///   byte from the next instruction (§3.2.7).
+///   <c>immediate</c>, a word after the instruction; <c>jump</c>, the signed count of words in an opcode's low
+///   byte from the next instruction (§3.2.7); and <c>vector</c>, BLWP's general operand, which addresses the new WP
+///   and PC rather than code, so it gives no code address.
 ///  </para>
 /// </remarks>
 public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
@@ -24,6 +25,9 @@ public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
     private const byte General = 0;
     private const byte Immediate = 1;
     private const byte Jump = 2;
+
+    // A general operand that addresses BLWP's two-word vector, the new WP then the new PC: no code address.
+    private const byte Vector = 3;
 
     private const uint RegisterMode = 0;
     private const uint IndirectMode = 1;
@@ -51,6 +55,7 @@ public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
             "general" => (true, General),
             "immediate" => (true, Immediate),
             "jump" => (true, Jump),
+            "vector" => (true, Vector),
             _ => (false, (byte)0)
         };
 
@@ -66,6 +71,9 @@ public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
         size = Size(fieldClass, bits);
         return extension.Length >= size;
     }
+
+    // Whether a class takes the general addressing modes: general operands and BLWP's vector.
+    private static bool IsGeneral(byte fieldClass) => fieldClass is General or Vector;
 
     private static int Size(byte fieldClass, uint bits) => fieldClass switch
     {
@@ -87,7 +95,7 @@ public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
     /// <remarks>
     ///  <para>
     ///   A jump's target, and a symbolic operand's address; an indexed address depends on its register, so it is
-    ///   no static address.
+    ///   no static address. BLWP's vector is none either: the code it calls is at the vector's second word.
     ///  </para>
     /// </remarks>
     public override ExtensionReference GetReference(byte fieldClass, uint bits) => fieldClass switch
@@ -112,7 +120,7 @@ public sealed partial class Tms9900ExtensionCodec : ExtensionWordCodec
         Span<char> buffer,
         ref int length)
     {
-        if (fieldClass != General)
+        if (!IsGeneral(fieldClass))
         {
             AppendHex(buffer, ref length, Decode(fieldClass, bits, extension, extensionAddress));
             return;

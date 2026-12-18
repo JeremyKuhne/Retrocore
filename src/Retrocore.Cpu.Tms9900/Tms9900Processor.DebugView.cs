@@ -45,7 +45,8 @@ public sealed partial class Tms9900Processor<TBus> : ICpuDebugView
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The names are the instruction set's: <c>PC</c>, <c>WP</c> and <c>ST</c>. The workspace registers
+    ///   The names are the instruction set's: <c>PC</c>, <c>WP</c>, <c>ST</c> and <c>STF</c> (the status
+    ///   register's high byte, ST0-ST7, which holds the flags). The workspace registers
     ///   <c>R0</c>-<c>R15</c> are memory at WP + 2R, so a debugger reads them from memory rather than through the
     ///   processor, whose reads would be bus cycles.
     ///  </para>
@@ -57,6 +58,7 @@ public sealed partial class Tms9900Processor<TBus> : ICpuDebugView
             "PC" => _pc,
             "WP" => _wp,
             "ST" => _st,
+            "STF" => (uint)(_st >> 8),
             _ => null
         };
 
@@ -68,18 +70,19 @@ public sealed partial class Tms9900Processor<TBus> : ICpuDebugView
     /// <remarks>
     ///  <para>
     ///   Only the register changes: a pending LOAD or interrupt stays pending. <c>ST</c> keeps only the bits the
-    ///   TMS 9900 implements. Registers can't be set while a RESET is pending or in the idle state.
+    ///   TMS 9900 implements, and <c>STF</c> replaces only the high byte. Registers can't be set while a RESET is
+    ///   pending or in the idle state.
     ///  </para>
     /// </remarks>
     bool ICpuDebugView.TrySetRegister(string name, uint value)
     {
         string upper = name.ToUpperInvariant();
-        if (upper is not ("PC" or "WP" or "ST"))
+        if (upper is not ("PC" or "WP" or "ST" or "STF"))
         {
             return false;
         }
 
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, ushort.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, upper == "STF" ? byte.MaxValue : ushort.MaxValue);
         if (_resetPending || _idle)
         {
             throw new InvalidOperationException("Registers can only be set at a running instruction boundary.");
@@ -93,8 +96,11 @@ public sealed partial class Tms9900Processor<TBus> : ICpuDebugView
             case "WP":
                 _wp = (ushort)value;
                 break;
-            default:
+            case "ST":
                 _st = (ushort)(value & Tms9900Status.Implemented);
+                break;
+            default:
+                _st = (ushort)(((value << 8) | (uint)(_st & 0xFF)) & Tms9900Status.Implemented);
                 break;
         }
 

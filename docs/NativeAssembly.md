@@ -826,7 +826,7 @@ The other operands are as TI writes them: an immediate is a plain expression, as
 jump takes its target within -256 to 254 bytes of the next instruction, as `JNE Loop`; `SBO`, `SBZ` and `TB` take a
 signed CRU bit displacement, -128 to 127; a shift count is 0 (the count in `R0`) to 15, as `SRC R5,0`; `LDCR` and
 `STCR` take a count of 1 to 16, which the disassembler writes as 16 where the encoding has 0; and `XOP` takes 0 to 15.
-Encodings whose bits the TMS 9900 ignores, such as the register field of `LWPI` or the low bits of `RTWP`, are
+Encodings whose bits the TMS 9900 ignores, such as the low five bits of `LWPI` and `RTWP`, are
 listed only with those bits clear, so the disassembler writes those words as data. `.word` keeps its little-endian
 order; `.dbyt` writes the TMS 9900's big-endian words.
 

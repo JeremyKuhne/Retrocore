@@ -9,8 +9,8 @@ using Retrocore.Isa;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The TMS 9900's description decodes its opcode words as the TMS 9900 Microprocessor Data Manual's Table 3
-///  encodes them, with the extension words its addresses take, and decodes nothing the manual leaves undefined.
+///  The TMS 9900's description decodes its opcode words as the TMS 9900 Microprocessor Data Manual
+///  encodes them in §3.5's formats, with the extension words its addresses take, and decodes nothing else.
 /// </summary>
 [TestClass]
 public class Tms9900IsaTests
@@ -36,6 +36,7 @@ public class Tms9900IsaTests
     [DataRow("3001", "LDCR", "GeneralCount", 2, "LDCR R1,16")]
     [DataRow("3620", "STCR", "GeneralCount", 4, "STCR @$2000,8")]
     [DataRow("0420", "BLWP", "General", 4, "BLWP @$2000")]
+    [DataRow("0460", "B", "General", 4, "B @$2000")]
     [DataRow("045B", "B", "General", 2, "B *R11")]
     [DataRow("0601", "DEC", "General", 2, "DEC R1")]
     [DataRow("0B05", "SRC", "Shift", 2, "SRC R5,0")]
@@ -66,14 +67,15 @@ public class Tms9900IsaTests
     }
 
     /// <summary>
-    ///  Words the data manual leaves undefined decode as nothing.
+    ///  Words the data manual leaves undefined decode as nothing, and so do the words that differ from an instruction
+    ///  only in don't-care bits, which the processor runs as that instruction.
     /// </summary>
     /// <param name="hex">The opcode word, in hex.</param>
     [TestMethod]
     [DataRow("0000")]
     [DataRow("01FF")]
     [DataRow("0210")] // LI with bit 11 set.
-    [DataRow("0301")] // LIMI with register bits.
+    [DataRow("0301")] // LIMI with its don't-care bits set.
     [DataRow("0361")] // RSET with its don't-care bits set: the description lists them clear.
     [DataRow("0780")]
     [DataRow("0C00")]
@@ -84,10 +86,10 @@ public class Tms9900IsaTests
     }
 
     /// <summary>
-    ///  The description decodes exactly Table 3's opcode words, with the don't-care bits clear.
+    ///  The description decodes exactly the instructions of §3.5's formats, with the don't-care bits clear.
     /// </summary>
     [TestMethod]
-    public void TheDescriptionCoversTableThree()
+    public void TheDescriptionCoversEveryInstruction()
     {
         InstructionSet set = Tms9900Isa.InstructionSet;
         int decoded = 0;
@@ -104,5 +106,26 @@ public class Tms9900IsaTests
         // 14 single-operand at 64; 4 shifts, 13 jumps and 3 CRU bit instructions at 256; 5 immediates, STWP and
         // STST at 16; LWPI, LIMI and the 6 control instructions at 1.
         decoded.Should().Be((12 * 4096) + (8 * 1024) + (14 * 64) + (20 * 256) + (7 * 16) + 8);
+    }
+
+    /// <summary>
+    ///  <c>BL</c> and <c>B</c> go to their operand's address, but <c>BLWP</c>'s operand is a vector, the new WP and
+    ///  PC, so the call has no direct target; jumps go to their displacement's target.
+    /// </summary>
+    /// <param name="hex">The instruction's bytes, in hex.</param>
+    /// <param name="target">The direct target, or -1 for none.</param>
+    [TestMethod]
+    [DataRow("06A02000", 0x2000)]
+    [DataRow("04602000", 0x2000)]
+    [DataRow("04202000", -1)]
+    [DataRow("045B", -1)]
+    [DataRow("16FE", 0x0FFE)]
+    public void DirectTargetsFollowTheOperands(string hex, int target)
+    {
+        Disassembler.TryDecode(Convert.FromHexString(hex), 0x1000, Tms9900Isa.InstructionSet, out DisassembledInstruction instruction)
+            .Should().BeTrue();
+
+        uint? actual = instruction.DirectTarget;
+        (actual is null ? -1 : (int)actual.Value).Should().Be(target);
     }
 }

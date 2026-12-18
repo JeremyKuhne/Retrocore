@@ -8,8 +8,9 @@
 # Opcodes are 16-bit words given as bit patterns (see IsaParser), written with the most significant bit first; TI
 # numbers that bit 0. A general operand is an ext field, ts for its mode and register, read by Tms9900ExtensionCodec:
 # Rn, *Rn, *Rn+, @address and @address(Rn), the address in the word after the instruction (the source's before the
-# destination's). The codec's other classes are immediate, the word after the instruction, and jump, a signed word
-# displacement from the next instruction.
+# destination's). The codec's other classes are immediate, the word after the instruction; jump, a signed word
+# displacement from the next instruction; and vector, BLWP's general operand, which addresses a two-word vector (the
+# new WP, then the new PC) rather than code, so it gives the call no target.
 #
 # Native syntax keeps TI's operand forms with the registers named: MOV @$8300(R2),*R3+, LI R1,$1234, SBO -1,
 # LDCR *R1+,8. A count of 16 for LDCR and STCR is encoded as 0, as is a shift count taken from R0 written as 0.
@@ -20,8 +21,9 @@
 [isa]
 endian big
 address-bits 16
-registers PC:16 WP:16 ST:16
-flags ST L=15 A=14 E=13 C=12 O=11 P=10 X=9
+# STF is ST's high byte, ST0-ST7, where the flags are: the analysis keeps flags in a byte, as the 68000's in CCR.
+registers PC:16 WP:16 ST:16 STF:8
+flags STF L=7 A=6 E=5 C=4 O=3 P=2 X=1
 flag L logical-greater "ST0: set when a result is not zero, or a comparison's first operand is greater unsigned."
 flag A arithmetic-greater "ST1: set when a result is positive, or a comparison's first operand is greater signed."
 flag E equal "ST2: set when a result is zero, a comparison finds equality, COC or CZC match, or TB reads a one."
@@ -84,7 +86,7 @@ Immediate            "{}"              fields=ext
 0011_11DD_DDtt_ssss  DIV   GeneralToRegister $1=ts:general $2=D
 
 # Single operand instructions (§3.5.4).
-0000_0100_00tt_ssss  BLWP  General           $1=ts:general
+0000_0100_00tt_ssss  BLWP  General           $1=ts:vector
 0000_0100_01tt_ssss  B     General           $1=ts:general
 0000_0100_10tt_ssss  X     General           $1=ts:general
 0000_0100_11tt_ssss  CLR   General           $1=ts:general

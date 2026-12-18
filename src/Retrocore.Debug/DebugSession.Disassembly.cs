@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
@@ -13,17 +14,18 @@ namespace Retrocore.Debug;
 // The disassemble request, which VS Code's Disassembly view reads, and where instruction breakpoints are set.
 internal sealed partial class DebugSession
 {
-    // The longest instruction of any 16-bit CPU the debugger runs: a 6809 page 2 or 3 instruction with an extended
-    // indirect postbyte, such as CMPD [$1234].
+    // The longest instruction of any other 16-bit CPU the debugger runs: a 6809 page 2 or 3 instruction with an
+    // extended indirect postbyte, such as CMPD [$1234].
     private const int LongestInstruction = 5;
 
     // The longest instruction of a CPU: a wider one's, such as the 68000's ten-byte MOVE.L #imm,abs.l, as long as an
-    // instruction can be.
-    private static int LongestOf(InstructionSet set) =>
-        set.AddressBits > 16 ? DisassembledInstruction.MaximumSize : LongestInstruction;
+    // instruction can be, and the TMS 9900's six-byte MOV @a,@b.
+    private static int LongestOf(InstructionSet set) => set.AddressBits > 16
+        ? DisassembledInstruction.MaximumSize
+        : set.Name == Tms9900Isa.Name ? 6 : LongestInstruction;
 
-    // The bytes a CPU's instructions are aligned to: the 68000's start on even addresses, as words.
-    private static int AlignmentOf(InstructionSet set) => set.Name == M68000Isa.Name ? 2 : 1;
+    // The bytes a CPU's instructions are aligned to: the 68000's and the TMS 9900's start on even addresses, as words.
+    private static int AlignmentOf(InstructionSet set) => set.Name is M68000Isa.Name or Tms9900Isa.Name ? 2 : 1;
 
     private JsonObject Disassemble(JsonObject args)
     {

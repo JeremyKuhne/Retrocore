@@ -846,9 +846,23 @@ public sealed class AltairDiskTests
     }
 
     // Boots an image in drive 0 through DBL from the SDK's source, with the terminal on the 88-2SIO.
-    private static AltairMachine Booted(string image)
+    private static AltairMachine Booted(string image) => Booted(Fixture(image), image);
+
+    /// <summary>
+    ///  Gets an Altair disk file, or makes the test inconclusive without it.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <returns>Its bytes.</returns>
+    internal static byte[] Fixture(string name) => Fixture(name, folder: null);
+
+    /// <summary>
+    ///  Boots a disk in drive 0 through DBL, from the SDK's source, with the terminal in capitals.
+    /// </summary>
+    /// <param name="bytes">The disk's image.</param>
+    /// <param name="image">Its label.</param>
+    /// <returns>The machine, four seconds on.</returns>
+    internal static AltairMachine Booted(byte[] bytes, string image)
     {
-        byte[] bytes = Fixture(image);
         AssemblyResult dbl = AltairSdkModules.AssembleDbl(Path.Join(Inputs, AltairSdkModules.DblSource));
         AltairRoms roms = new() { Dbl = dbl.Sections[0].Bytes.ToArray() };
         AltairMachine machine = new(new AltairConfiguration { DiskDrives = 4, UpperCase = true }, roms);
@@ -860,17 +874,27 @@ public sealed class AltairDiskTests
         return machine;
     }
 
-    private static void Type(AltairMachine machine, string line)
+    /// <summary>
+    ///  Types a line and Return on the terminal, and runs three seconds.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="line">The line.</param>
+    internal static void Type(AltairMachine machine, string line)
     {
         foreach (char key in line) { machine.Terminal.Type((byte)key); }
         machine.Terminal.Type(13);
         machine.Run(3 * AltairTiming.ClockHertz);
     }
 
-    private static string Screen(AltairMachine machine) =>
+    /// <summary>
+    ///  Gets the terminal's lines.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The lines, their trailing spaces left out.</returns>
+    internal static string Screen(AltairMachine machine) =>
         string.Join("\n", Enumerable.Range(0, AltairTerminal.Rows).Select(row => machine.Terminal.Line(row).TrimEnd()));
 
-    private static byte[] Fixture(string name, string? folder = null)
+    private static byte[] Fixture(string name, string? folder)
     {
         // The folder given when it holds the file, else the disk files' folder.
         string path = Path.Join(folder ?? "", name);

@@ -102,9 +102,10 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     public CommodoreDisk? Disk => _disk;
 
     /// <summary>
-    ///  Gets the head's half-track position, 0 (track 1) to 83.
+    ///  Gets the head's half-track position, 0 (track 1) to 83. Set, it puts the head where an earlier session left
+    ///  it.
     /// </summary>
-    public int Position { get; private set; }
+    public int Position { get; internal set; }
 
     /// <summary>
     ///  Gets whether the spindle motor runs.

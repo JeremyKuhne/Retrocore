@@ -132,11 +132,12 @@ internal sealed partial class DebugSession
     /// </remarks>
     /// <param name="args">The request, with its <c>memoryReference</c>.</param>
     /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
+    /// <param name="requireLinearProgramSpace">Whether the operation relies on linear instruction addresses.</param>
     /// <returns>The window's first address.</returns>
-    private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank)
+    private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank, bool requireLinearProgramSpace = true)
     {
         long address = MemoryReference(Required(args, "memoryReference"), out bank);
-        RequireLinearDebugSpace(bank);
+        if (requireLinearProgramSpace) { RequireLinearDebugSpace(bank); }
         return CheckedAddress(address, bank) & ~(long)(ViewSize - 1);
     }
 

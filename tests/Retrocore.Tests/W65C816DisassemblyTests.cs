@@ -19,6 +19,34 @@ namespace Retrocore.Tests;
 public sealed partial class W65C816DisassemblyTests
 {
     /// <summary>
+    ///  A physical mapping request preserves the selected bus bank and returns window-relative runs.
+    /// </summary>
+    /// <param name="address">The last address of the memory view's bank.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF)]
+    [DataRow(0xFFFFFF)]
+    public void MemoryMapUsesTheSelectedPhysicalBank(int address)
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x8000, status: 0x04, emulation: false);
+        JsonArray areas = client.Request("retro/memory/map", new JsonObject { ["memoryReference"] = $"0x{address:X6}" })
+            .Array("areas") ?? throw new AssertFailedException("Expected memory map areas.");
+
+        areas.Should().HaveCount(2);
+        JsonObject first = areas[0].Should().BeOfType<JsonObject>().Which;
+        JsonObject last = areas[1].Should().BeOfType<JsonObject>().Which;
+        first.Int("start").Should().Be(0);
+        first.Int("length").Should().Be(0xFFFF);
+        last.Int("start").Should().Be(0xFFFF);
+        last.Int("length").Should().Be(1);
+        last.String("kind").Should().Be("rom");
+        target.MappingReads.Should().HaveCount(0x10000);
+        target.MappingReads[0].Should().Be((uint)address & 0xFF0000);
+        target.MappingReads[^1].Should().Be((uint)address);
+        target.Reads.Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  The instruction at PC uses the stopped width and wraps operand reads within PBR, not the listing.
     /// </summary>
     /// <param name="pc">The program address at a bank seam.</param>

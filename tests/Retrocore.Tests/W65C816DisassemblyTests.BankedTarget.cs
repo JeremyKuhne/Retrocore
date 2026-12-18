@@ -34,6 +34,11 @@ public sealed partial class W65C816DisassemblyTests
         internal List<uint> Reads { get; } = [];
 
         /// <summary>
+        ///  Gets the bus addresses queried for their mapping, in order.
+        /// </summary>
+        internal List<uint> MappingReads { get; } = [];
+
+        /// <summary>
         ///  Gets or sets the live register values.
         /// </summary>
         internal W65C816Registers State { get; set; }
@@ -53,13 +58,24 @@ public sealed partial class W65C816DisassemblyTests
                 "get_ProgramCounter" => ((uint)State.ProgramBank << 16) | State.ProgramCounter,
                 "get_IsInstructionBoundary" => AtBoundary,
                 "get_Findings" => null,
+                "get_Regions" => Array.Empty<DebugRegion>(),
+                "get_Banks" => Array.Empty<DebugMemoryBank>(),
+                "get_AddressSpaces" => Array.Empty<IAddressSpace>(),
                 "get_Devices" => Create<IDeviceService, BankedTarget>(),
                 "get_Installed" => Array.Empty<IDevice>(),
                 nameof(IDeviceService.Hardware) => Array.Empty<HardwareRow>(),
                 nameof(IDeviceService.Cards) => null,
+                nameof(IDebugMemory.ReadArea) when args is [uint address] => ReadArea(address),
+                nameof(IDebugTarget.KindAt) when args is [uint address] => (address & 0xFFFF) == 0xFFFF ? "rom" : "ram",
                 nameof(IDebugMemory.Peek) when args is [uint address] => Peek(address),
                 _ => throw new NotSupportedException($"The test target does not implement {targetMethod?.Name}.")
             };
+
+        private BankedArea ReadArea(uint address)
+        {
+            MappingReads.Add(address);
+            return (address & 0xFFFF) == 0xFFFF ? BankedArea.Rom : BankedArea.Ram;
+        }
 
         private byte Peek(uint address)
         {

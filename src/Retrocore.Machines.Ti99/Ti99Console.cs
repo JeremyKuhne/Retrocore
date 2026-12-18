@@ -26,7 +26,9 @@ namespace Retrocore.Machines.Ti99;
 ///     marked 10.7 MHz [8, sheet 1], which the data manual designs for 10.738635 MHz [22]. The sound chip's clock
 ///     is the VDP's CPUCLK output, that over 3 [22] [8, sheet 1], which the Editor/Assembler manual gives as
 ///     3.579545 MHz, the chip's counters stepping at it over 16 [5 §20.1.2] [12]: one step each 48 master clocks.
-///     Each step converts the processor's clocks into master clocks, carrying the remainder.
+///     (The schematic's note gives an SN94624 447 kHz instead [8]; if that chip lacks the divide-by-eight, as the
+///     SN76494 does [12], it steps at the same rate.) Each step converts the processor's clocks into master clocks,
+///     carrying the remainder.
 ///    </description>
 ///   </item>
 ///   <item>

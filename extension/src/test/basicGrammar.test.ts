@@ -318,6 +318,12 @@ test("SmartBASIC finds its words only as whole words", () => {
     assert.ok(has(scopes("smartbasic", line, "GOTO"), "keyword.control"));
     assert.ok(has(scopes("smartbasic", "20 GO TO 10", "GO"), "variable.other"), "GOTO is one word");
     assert.ok(has(scopes("smartbasic", "30 FORI=1TO 9", "FORI"), "variable.other"), "FOR must be set apart");
+    assert.ok(has(scopes("smartbasic", "30 FORI=1TO 9", "TO"), "keyword.control"), "a number ends at a letter");
+    assert.ok(has(scopes("smartbasic", "35 IF X=1THEN 60", "THEN"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", "35 A1TO=2", "A1TO"), "variable.other"), "a name's digits are part of it");
+    assert.ok(has(scopes("smartbasic", "36 PRINT.5", "PRINT"), "keyword.other"), "a full stop ends a word");
+    assert.ok(has(scopes("smartbasic", "37 X=USR1(2)", "USR1"), "variable.other"), "USR1 is a name");
+    assert.ok(has(scopes("smartbasic", "10REM hi", "hi"), "comment.line"), "REM right after the line number");
     assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "LEFT$"), "support.function"));
     assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "CHR$"), "support.function"));
     assert.ok(has(scopes("smartbasic", "50 N%=ERRNUM(0)", "N%"), "variable.other"));

@@ -50,11 +50,20 @@ function pattern(word) {
 // An operator needs no separator.
 const before = "(?<![A-Za-z0-9.])";
 const after = "(?![A-Za-z0-9.])";
-// SmartBASIC's words are written as they are (literal): its GOTO is one word, so GO TO is not GOTO.
+// SmartBASIC's words are written as they are (literal): its GOTO is one word, so GO TO is not GOTO. A word there is
+// letters, then letters and digits, so a number's digits or a full stop may be next to one, as in 1TO or PRINT.5; a
+// name such as A1TO is matched whole by the name pattern at its first letter, before TO could be. Only FN is taken
+// before a name (FNA); USR1 is a name.
+const smartBefore = "(?<![A-Za-z])";
+const smartAfter = "(?![A-Za-z0-9])";
 function separated(word, literal = false) {
-    const written = literal ? escape(word) : pattern(word);
-    if (!/^[A-Za-z]/.test(word)) return written;
-    return /[A-Za-z0-9$]$/.test(word) && word !== "FN" && word !== "USR" ? `${before}${written}${after}` : `${before}${written}`;
+    if (literal) {
+        if (!/^[A-Za-z]/.test(word)) return escape(word);
+        return word === "FN" ? `${smartBefore}FN` : `${smartBefore}${escape(word)}${/[A-Za-z0-9]$/.test(word) ? smartAfter : ""}`;
+    }
+
+    if (!/^[A-Za-z]/.test(word)) return pattern(word);
+    return /[A-Za-z0-9$]$/.test(word) && word !== "FN" && word !== "USR" ? `${before}${pattern(word)}${after}` : `${before}${pattern(word)}`;
 }
 
 // BBC BASIC's keyword table: each word in the order the tokeniser searches it, which a test checks against the ROM,
@@ -122,12 +131,14 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
     const written = (word, full) => abbreviated.has(word)
         ? `(?:${full}|(?:${abbreviated.get(word).map(escape).join("|")})\\.)`
         : full;
+    // The boundaries a separated word needs: SmartBASIC's (literal) differ from Business BASIC's and MBASIC's.
+    const [wordBefore, wordAfter] = literal ? [smartBefore, smartAfter] : [before, after];
     // MBASIC sets REM apart from names, as Business BASIC does, so REMAIN is a variable; its remark may also be '.
     // SmartBASIC keeps the text after & as REM's, to the end of the line.
     const remark = words.includes("'") && separate ? `(?i:${before}(REM)${after}|(')).*$`
         : words.includes("'") ? `${matching("(REM)|(')")}.*$`
             : business ? `(?i:${before}(REM)${after}|(!)).*$`
-                : separate ? `(?i:${before}(REM)${after}|(&)).*$`
+                : separate ? `(?i:${wordBefore}(REM)${wordAfter}|(&)).*$`
                     : `${matching(`(${written("REM", "REM")})`)}.*$`;
     // A dialect's own control words come first, over the shared sets: the CoCo 3's ERR is ON ERR's, not MBASIC's ERR.
     // Its own functions are functions too: SmartBASIC's SPC and TAB are names without a ( in them, as ERRNUM is.
@@ -236,7 +247,7 @@ function grammar(dialect, name, words, { names = "[A-Za-z][0-9]*[$%!#]?", ignore
                 captures: { "1": { name: `keyword.other.remark.${scope}` }, "2": { name: `keyword.other.remark.${scope}` } }
             },
             data: {
-                begin: separate ? `(?i:${before}(DATA)${after})` : matching(`(${written("DATA", "DATA")})`),
+                begin: separate ? `(?i:${wordBefore}(DATA)${wordAfter})` : matching(`(${written("DATA", "DATA")})`),
                 beginCaptures: { "1": { name: `keyword.other.${scope}` } },
                 end: wholeLineData ? "(?=$)" : "(?=:|$)",
                 contentName: `string.unquoted.data.${scope}`,

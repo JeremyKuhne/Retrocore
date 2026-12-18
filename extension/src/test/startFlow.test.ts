@@ -183,6 +183,13 @@ test("cartridge setups round trip without adding a BASIC cartridge to CoCo or Co
     }
 });
 
+test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
+    const setup: Setup = { machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} };
+    const configuration = setupConfiguration(setup);
+    assert.equal(configuration.dataPack1, "smartbas.ddp");
+    assert.deepEqual(setupFromConfiguration(configuration), setup);
+});
+
 test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {
     for (const [id, extension] of [["trs80-model100", "pdd1"], ["tandy102", "pdd2"]]) {
         const setup: Setup = { machineId: id, kind: "disk", path: `work.${extension}`, options: {} };

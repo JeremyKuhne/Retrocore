@@ -394,7 +394,11 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const program = text("program");
     if (program !== undefined) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
-    if (basic !== undefined) return { machineId: machine.id, kind: "basic", path: basic, options };
+    if (basic !== undefined) {
+        // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
+        const tape = machine.basicTape !== undefined ? text(machine.tapeOption ?? "cassette") : undefined;
+        return { machineId: machine.id, kind: "basic", path: basic, options, ...tape !== undefined ? { basicTape: tape } : {} };
+    }
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };
     // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice.

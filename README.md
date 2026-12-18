@@ -125,8 +125,8 @@ dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ### CLI and multi-target builds
 
 [`Retrocore.Debug`](src/Retrocore.Debug) also runs from the command line (and packs as the `retrocore` .NET tool) to
-build `retrocore.json` projects, assemble or disassemble files, work with BASIC files and tapes, and build DOS or
-Pascal disks:
+build `retrocore.json` projects and play their transcripts under emulation (`retrocore test`), assemble or disassemble
+files, work with BASIC files and tapes, and build DOS or Pascal disks:
 
 ```powershell
 dotnet build Retrocore.slnx -c Release

@@ -27,6 +27,7 @@ and every ROM they run is an SDK source, except (until 2026-12-06) the PET's 404
 - [Headers and defines](#headers-and-defines)
 - [Memory maps](#memory-maps)
 - [Building](#building)
+- [Testing under emulation](#testing-under-emulation)
 - [Debugging in VS Code](#debugging-in-vs-code)
 - [The first sample: a Scott Adams interpreter](#the-first-sample-a-scott-adams-interpreter)
 - [Dialects](#dialects)
@@ -112,8 +113,8 @@ The workflow a developer follows, and the one this plan's sample is built with:
    builds it, starts its machine and stops at the entry point. No launch.json is needed.
 
 5. **CI.** The generated workflow sets up .NET, runs `dotnet tool restore`, and runs `dotnet retrocore build --all`,
-   keeping each target's disk or tape image as a build artifact. Running the tests under emulation (`retrocore test`)
-   comes later.
+   keeping each target's disk or tape image as a build artifact. `dotnet retrocore test` plays the project's
+   transcripts on its targets under emulation ([Testing under emulation](#testing-under-emulation)).
 
 **Delivery.** `retrocore` is a .NET tool carrying the SDK majors it supports. A repository pins its version in
 `.config/dotnet-tools.json`, so everyone, CI included, builds with the same tool and headers. The VS Code extension
@@ -547,6 +548,46 @@ space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos` and `trs80-model4
 the DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive;
 they passed locally.
 
+## Testing under emulation
+
+`retrocore test [--target <name>] [--project <path>] [--allow-missing-media]` builds each target a transcript plays on,
+as `retrocore build` does, and plays the project's transcripts on it with no window (built 2026-12-18; phase 10's first
+part). A transcript is a text file in the project's `tests/` folder, `<name>.transcript`:
+
+```text
+# The greeting, then BASIC still answers.
+targets: apple2-dos pet-basic
+HELLO, WORLD!
+> PRINT 2+3
+5
+```
+
+Each line is a step, its trailing spaces dropped. A line that starts `> `, or is `>` alone, is typed, with Return;
+any other line is text a row of the screen must show before the next step. Blank lines and `#` lines are left out,
+and a leading `\` is dropped, so `\>` expects that character, and a first step that looks like a header does not read
+as one. Before the first step, `targets:` names the targets it plays on (every target without it), `timeout:` gives
+the seconds of the machine's time each step has, 1 to 3600 and 60 by default, and `input: keys` types every line as
+keys. `--target` plays one target's.
+
+Each play is a launch of its own through the debug adapter, in the host's process: the machine boots the target's image
+as F5 does, stops at the program's entry, and runs unthrottled from there, through `retro/runUntil`
+([DebugAdapter.md](../DebugAdapter.md)). An expected line runs until the screen's text shows it; text already on the
+screen counts, so a transcript expects what the new output brings. Where the debugger has an input profile for the
+machine (the Apple-1's Woz Monitor and BASIC, the Apple II and III, the PET and the BBC Micro), a typed line goes in as
+the machine asks for it, and the step ends when it asks again. A program that reads the keyboard itself is not
+recognized, and is not detected, so its transcript says `input: keys`. Elsewhere (the TRS-80s, the CoCo, the Kaypro and
+the rest), or with `input: keys`, a typed line is typed as keys, which go in as the machine runs for the expected line
+after it. That line must be there, and must be new output (the line's echo will do): a typed line with no expected line
+after it, or one already on the screen, fails the play, as it could not say when the keys were read. The screen's text
+is the machine's text page where the debugger reads one, and otherwise the rows the display panel shows. A step that
+runs out of time fails the play at its line, showing the screen. Missing boot media fails the target's plays, as for
+`retrocore build`, and `--allow-missing-media` skips them. The command prints each play that passed, each failure on
+standard error, and `N passed, N failed, N skipped.`, counting plays (a transcript that cannot be read counts as one
+failure), and exits 1 when anything failed.
+
+Not yet: a transcript matched character for character against a console (only the Apple-1 has a console sink), the
+memory guard, and the template's workflow and the adventure running their transcripts this way.
+
 ## Debugging in VS Code
 
 - **The active target** shows in the status bar (`adventure · apple2-dos ▾`) and in the Retrocore view. It is the
@@ -743,7 +784,8 @@ media writers can go alongside them, each in its own change.
    target, grown out of the adventure's console layer.
 9. **BASIC sources**, which load routines the same project assembles.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
-    project's scripted transcripts under emulation.
+    project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
+    ([Testing under emulation](#testing-under-emulation)); the memory guard is not started.
 
 ## Decisions (agreed 2026-11-16)
 

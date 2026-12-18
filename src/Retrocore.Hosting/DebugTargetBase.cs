@@ -509,7 +509,23 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     public virtual JsonNode? SoundState => null;
 
     /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
-    public virtual DebugTextSurface? ReadTextSurface(string surface) => null;
+    /// <remarks>
+    ///  <para>
+    ///   By default only <c>visibleText</c>, and only where <see cref="ScreenState"/> gives the screen's text as
+    ///   <c>rows</c>, as the debugger's display shows it: those rows, decoded as <c>displayRows</c>, with its
+    ///   <c>columns</c>, or the longest row's length.
+    ///  </para>
+    /// </remarks>
+    public virtual DebugTextSurface? ReadTextSurface(string surface)
+    {
+        if (surface != "visibleText") { return null; }
+        JsonObject screen = ScreenState();
+        if (screen["rows"] is not JsonArray { Count: > 0 } rows) { return null; }
+        string[] text = [.. rows.Select(row => row is JsonValue value && value.TryGetValue(out string? line) ? line : "")];
+        JsonObject machine = MachineState();
+        int columns = screen.Int("columns") ?? text.Max(line => line.Length);
+        return new(machine.String("machine") ?? "", machine.String("model"), "text", columns, text.Length, 0, text, "displayRows");
+    }
 
     /// <inheritdoc cref="IDisplay.Video"/>
     public virtual JsonObject? VideoState() => ScreenState().Object("video")?.DeepClone().AsObject();

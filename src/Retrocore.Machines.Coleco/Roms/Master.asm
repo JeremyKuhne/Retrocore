@@ -4,8 +4,8 @@
 ;; mode with its 2K ROM and 128 bytes of RAM (ADAMTRM 2.1.2). It is ADAMnet's master: the Z80 leaves work for it in
 ;; its own RAM, in the PCB (processor control block) and the DCBs (device communication blocks, ADAMTRM 3.8; 3.9 says
 ;; device control blocks) after it, and the master reads and writes that RAM by DMA through the MIOC (DMA_READ,
-;; DMA_WRITE). MAIN_LOOP looks at the PCB's command (RUN_PCB_COMMAND), then at each DCB's (RUN_DCB), and runs each: a
-;; DCB's command as network transactions (NET_TRANSACTION), after which it sets the DCB's status. It uses no
+;; DMA_WRITE). MAIN_LOOP looks at the PCB's command (RUN_PCB_COMMAND), then at each DCB's (RUN_DCB), and runs what it
+;; finds, mostly as network transactions (NET_TRANSACTION); after a DCB's, it sets the DCB's status. It uses no
 ;; interrupts.
 ;;
 ;; Port 1 gives the Z80's address lines BA8-BA15 and port 4 BA0-BA7, port 3 the data; port 2's line 0 is _DMA, which
@@ -111,7 +111,7 @@ PCB_RESET = 4
 ;; Wait: stop looking at the DCBs until the next command.
 PCB_WAIT = 5
 
-; A DCB, a device control block (ADAMTRM 3.8): its fields' offsets. Words are low byte first.
+; A DCB, a device communication block (ADAMTRM 3.8): its fields' offsets. Words are low byte first.
 ;; The command, and the status when DONE is set.
 DCB_CMD_STAT = 0
 ;; The buffer's address.
@@ -122,8 +122,8 @@ DCB_BUF_LEN_LO = 3
 DCB_SEC_NUM_0 = 5
 ;; The device's drive or unit, sent after the block's number.
 DCB_DEV_NUM = 9
-;; The tries a failed command has: each error counts it down, and the error is set when it reaches 0 (so 0 and 1 both
-;; set the first error); $FFFF tries until it works.
+;; The tries a failed command has: each error SET_DCB_STATUS sets counts it down, and the error is set when it
+;; reaches 0 (so 0 and 1 both set the first error); $FFFF tries until it works.
 DCB_RETRY_LO = 14
 ;; The device's ADAMnet address.
 DCB_ADD_CODE = 16
@@ -201,7 +201,7 @@ BLOCK_NUMBER_LENGTH = 5
 ADDRESS_FLAG = $80
 
 ; NET_REQUEST's values: the entries of NET_REQUESTS.
-;; Nothing: NET_RESULT is left as NET_TRANSACTION's restart left it.
+;; Nothing: NET_RESULT keeps its value, unless NET_TRANSACTION's restart set an error.
 IDLE_REQUEST = 0
 ;; Reset the device (NET_RESET).
 RESET_REQUEST = 1
@@ -1025,7 +1025,7 @@ IGNORE_INTERRUPT:
 ;; more. By the last read of the status, NET_RESULT is TRANSMITTER_BUSY if the transmitter isn't empty, LINE_BUSY if
 ;; a byte has come in, LINE_ERROR after an overrun or framing error. Else it runs the request from NET_REQUESTS, or
 ;; sets BAD_REQUEST.
-;; Out: NET_RESULT, NET_ADDRESS = NET_DEVICE's address
+;; Out: NET_RESULT; NET_ADDRESS = NET_DEVICE's address when the restart's checks pass
 NET_TRANSACTION:
     LDAA TRCS
     LDAA RX

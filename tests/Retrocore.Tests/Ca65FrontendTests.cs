@@ -727,6 +727,28 @@ public class Ca65FrontendTests
     }
 
     /// <summary>
+    ///  The final value of a byte relocation cannot widen the operand, regardless of linker evaluation order.
+    /// </summary>
+    /// <param name="value">The linker's expression for the value outside direct page.</param>
+    [TestMethod]
+    [DataRow("$0110")]
+    [DataRow("__CODE_RUN__")]
+    public void Ca65RejectsOutOfRangeZeroPageImports(string value)
+    {
+        string config = $$"""
+            SYMBOLS { Slot: type=export, value={{value}}; }
+            MEMORY { ROM: start=$0110, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro, define=yes; }
+            """;
+
+        AssemblyResult result = Assemble(".p816\n.importzp Slot\n.code\nlda Slot\n", config);
+
+        result.Success.Should().BeFalse();
+        result.Files.Should().BeEmpty();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("byte range", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///  A declared zero-page label stays byte-sized when its linker region does not yet have a resolved origin.
     /// </summary>
     [TestMethod]
@@ -797,10 +819,12 @@ public class Ca65FrontendTests
     ///  A fresh absolute origin remains known when padding cannot depend on a relaxable instruction.
     /// </summary>
     /// <param name="separateSection">Whether the load can shrink in DATA rather than CODE.</param>
+    /// <param name="fixedLoad">Whether the load's operand fixes its size before any absolute origin.</param>
     [TestMethod]
-    [DataRow(data: false)]
-    [DataRow(data: true)]
-    public void Ca65SmartStatusKeepsAnIndependentAlignedPc(bool separateSection)
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void Ca65SmartStatusKeepsAnIndependentAlignedPc(bool separateSection, bool fixedLoad)
     {
         const string Config = """
             MEMORY { ROM: start=$1000, size=$100, file=%O; }
@@ -814,11 +838,17 @@ public class Ca65FrontendTests
         };
 
         string prefix = separateSection ? ".p816\n.smart on\n.data" : ".p816\n.smart on";
-        string tail = separateSection ? ".code\n.org $20\n.align $10" : ".org $20\n.align 1";
+        string tail = (separateSection, fixedLoad) switch
+        {
+            (true, _) => ".code\n.org $20\n.align $10",
+            (_, true) => ".org $12\n.align $10",
+            _ => ".org $20\n.align 1"
+        };
+
         AssemblyParseResult parsed = NativeAssembler.Parse(
             [
                 new AssemblySource(prefix, "origin.s", AssemblyDialect.Ca65),
-                new AssemblySource("lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
+                new AssemblySource(fixedLoad ? "lda $00" : "lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
                 new AssemblySource($"{tail}\nrep #<*\nlda #$12", "mask.s", AssemblyDialect.Ca65)
             ],
             options);
@@ -826,7 +856,13 @@ public class Ca65FrontendTests
         parsed.Diagnostics.Should().BeEmpty();
         AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
         result.Diagnostics.Should().BeEmpty();
-        byte[] expected = separateSection ? [0xC2, 0x20, 0xA9, 0x12, 0] : [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0];
+        byte[] expected = (separateSection, fixedLoad) switch
+        {
+            (true, _) => [0xC2, 0x20, 0xA9, 0x12, 0],
+            (_, true) => [0xA5, 0, .. new byte[14], 0xC2, 0x20, 0xA9, 0x12, 0],
+            _ => [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0]
+        };
+
         result.Sections.Single(section => section.Name == "CODE").Bytes.ToArray().Should().Equal(expected);
         result.Warnings.Should().NotContain(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal));
     }

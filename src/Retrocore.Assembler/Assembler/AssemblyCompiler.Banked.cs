@@ -140,7 +140,8 @@ internal static partial class AssemblyCompiler
             long operand = value;
             int operandSize = OperandForm.FieldSize(candidate.Field(0));
             bool fits = true;
-            if (known)
+            // A declared byte relocation stays a byte; emission checks the final range.
+            if (known && !(statement.Ca65Syntax && kind.Ca65Size == 1 && operandSize == 1))
             {
                 string? error = BankedOperandError(
                     set, candidate, 0, address, kind, forcesAbsolute: false, forcesZeroPage: false, ref operand, statement.Ca65Syntax);

@@ -1254,4 +1254,5 @@ an address operand contributes its bank and a `#` operand gives the bank byte di
 With `.smart on`, known `REP` and `SEP` masks update the widths in source order; `.smart off` stops those updates.
 Masks can use a stable absolute counter or a label defined there. Masks that still need relocation or native
 layout relaxation leave the widths unchanged and produce a warning. This does not follow runtime control flow
-or track status changes through other instructions.
+or track status changes through other instructions. In ca65 source, `.align` pads the segment offset even
+when `.org` sets an absolute logical PC.

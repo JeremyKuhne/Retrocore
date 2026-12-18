@@ -41,7 +41,7 @@ internal static partial class AssemblyCompiler
                 break;
             case LayoutOperation.Instruction:
                 sizeKnown = ShrinkBytes(in statement, codes) == 0
-                    || (previousAddress.HasValue && statement.HasNarrowForm && statement.LiteralValue.HasValue && !codes.HasOpcodePatterns);
+                    || FixedLiteralAddressSize(in statement, codes, previousAddress.HasValue);
 
                 break;
             default:
@@ -50,6 +50,22 @@ internal static partial class AssemblyCompiler
         }
 
         return (previousAddress.HasValue && sizeKnown, outputKnown && sizeKnown, sizeKnown);
+    }
+
+    private static bool FixedLiteralAddressSize(in LayoutStatement statement, InstructionSet codes, bool pcKnown)
+    {
+        if (!statement.HasNarrowForm || !statement.LiteralValue.HasValue || codes.HasOpcodePatterns) { return false; }
+        if (pcKnown || !IsBanked(codes)) { return true; }
+        for (int form = statement.Form; form >= 0; form = OperandFormMatcher.AvailableNarrowForm(codes, statement.Mnemonic, form))
+        {
+            OperandForm candidate = codes.Forms[form];
+            if (candidate.AddressBank == IsaBankSource.Program || candidate.PointerBank == IsaBankSource.Program)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryCa65LayoutConstant(

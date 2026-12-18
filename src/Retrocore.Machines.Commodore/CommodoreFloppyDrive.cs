@@ -9,8 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Machines.Commodore;
 
 /// <summary>
-///  A Commodore drive's mechanism, one of a dual drive's two or a single drive's one: a 5¼-inch single-sided drive with a stepper that moves the head
-///  a half track at a step, and its disk turning at 300 rpm while its motor runs.
+///  A Commodore drive's mechanism, one of a dual drive's two or a single drive's one: a 5¼-inch drive, single-sided or
+///  with a 1571's two heads, with a stepper that moves the head a half track at a step, and its disk turning at 300
+///  rpm while its motor runs.
 /// </summary>
 public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
 {
@@ -55,7 +56,16 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="saveFormats">The formats its disks save as, the lossless one first.</param>
     /// <param name="drive">Its number in its unit, 0 for a single drive.</param>
     /// <param name="formats">The formats it takes, D64 and G64 for a serial drive unless given.</param>
-    internal CommodoreFloppyDrive(string id, string name, string description, string controller, string[] saveFormats, int drive, string[]? formats = null)
+    /// <param name="sides">Its heads: 1, or 2 for a 1571's.</param>
+    internal CommodoreFloppyDrive(
+        string id,
+        string name,
+        string description,
+        string controller,
+        string[] saveFormats,
+        int drive,
+        string[]? formats = null,
+        int sides = 1)
     {
         Drive = drive;
         Id = id;
@@ -68,7 +78,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             SaveFormats = saveFormats,
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
             Tracks = 35,
-            Sides = 1
+            Sides = sides
         };
     }
 
@@ -92,9 +102,10 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     public CommodoreDisk? Disk => _disk;
 
     /// <summary>
-    ///  Gets the head's half-track position, 0 (track 1) to 83.
+    ///  Gets the head's half-track position, 0 (track 1) to 83. Set, it puts the head where an earlier session left
+    ///  it.
     /// </summary>
-    public int Position { get; private set; }
+    public int Position { get; internal set; }
 
     /// <summary>
     ///  Gets whether the spindle motor runs.
@@ -112,7 +123,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal long Angle { get; private set; }
 
     /// <inheritdoc/>
-    public DiskHead Head => new(Motor, Selected, (Position / 2.0) + 1, 0, Sector: null);
+    public DiskHead Head => new(Motor, Selected, (Position / 2.0) + 1, Side, Sector: null);
 
     /// <inheritdoc/>
     public MediaState? Media => _disk is null ? null : new(_label, _format, _disk.IsWriteProtected, _disk.IsDirty);
@@ -207,10 +218,10 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal int Side { get; set; }
 
     /// <summary>
-    ///  Gets the disk's surface under the selected head: the disk on side 0. Disks are single-sided until the 1571's
-    ///  second side (phase D3c), so side 1 has no surface, and reads no flux and keeps nothing written.
+    ///  Gets the disk's surface under the selected head: the disk on side 0, its <see cref="CommodoreDisk.Back"/> on
+    ///  side 1, which any disk has, blank on one read from a single-sided image.
     /// </summary>
-    internal CommodoreDisk? Surface => Side == 0 ? _disk : null;
+    internal CommodoreDisk? Surface => Side == 0 ? _disk : _disk?.TakeBack();
 
     /// <summary>
     ///  Drives the stepper's two phases: a step to the next phase up moves the head inward a half track, down

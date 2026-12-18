@@ -77,7 +77,13 @@ internal sealed partial class DebugSession
                 device = apple3.BootDrive.Id;
                 break;
             case PetDebugTarget pet:
-                BootPet(build, pet, bytes, label);
+                BootCommodore(build, bytes, label, pet.BootDeck, () => pet.BootDiskDrive, () => pet.ShowsReady, pet, pet.RunTapeBootCycles);
+                return;
+            case C64DebugTarget c64:
+                BootCommodore(build, bytes, label, c64.BootDeck, () => c64.BootDiskDrive, () => c64.ShowsReady, pet: null, fastTape: null);
+                return;
+            case Vic20DebugTarget vic20:
+                BootCommodore(build, bytes, label, vic20.BootDeck, () => vic20.BootDiskDrive, () => vic20.ShowsReady, pet: null, fastTape: null);
                 return;
             case Trs80DebugTarget model1:
                 BootLevel2(build, model1.BootDeck, model3: false, bytes, label, model1.RunTapeBootCycles);
@@ -148,22 +154,32 @@ internal sealed partial class DebugSession
         RecordImageLoad(tape: false, mode, device, skipped: false, start, began);
     }
 
-    // Boots a PET from a basic target's tape, in cassette 1 with PLAY down, or its disk, in unit 8: at BASIC's prompt
-    // the launch types LOAD, or LOAD"<NAME>",8, then RUN once the program is in memory and the tape or the drive has
-    // stopped, so the keys are not typed while the load has the keyboard's interrupt.
-    private void BootPet(TargetBuild build, PetDebugTarget pet, byte[] bytes, string label)
+    // Boots a PET, a 64 or a VIC-20 from a basic target's tape, in its Datasette with PLAY down, or its disk, in device
+    // 8: at BASIC's prompt the launch types LOAD, or LOAD"<NAME>",8, then RUN once the program is in memory and the
+    // tape or the drive has stopped, so the keys are not typed while the load has the keyboard's interrupt. The PET's
+    // tape can skip its pulses, and its Fast mode runs in slices of its own; the 64's and the VIC-20's run unthrottled
+    // in either.
+    private void BootCommodore(
+        TargetBuild build,
+        byte[] bytes,
+        string label,
+        CommodoreDatasette deck,
+        Func<CommodoreFloppyDrive> diskDrive,
+        Func<bool> showsReady,
+        PetDebugTarget? pet,
+        Action<int>? fastTape)
     {
         ProjectTarget target = build.Target;
         string name = BasicEnvironment.ProgramName(target);
         bool cassette = target.ImageBoot != "disk";
         MediaSpeed mode = MediaSpeedSettings.Boot(cassette);
-        PetTapeSkip? skip = null;
+        ITapeSkip? tapeSkip = null;
         Machines.Devices.IDevice drive;
         string load;
         if (target.ImageBoot == "disk")
         {
             CommodoreDisk disk = CbmDosDisk.FromD64(bytes).ToDisk();
-            CommodoreFloppyDrive floppy = pet.BootDiskDrive;
+            CommodoreFloppyDrive floppy = diskDrive();
             MediaActions.KeepReplaced(floppy, $"the build's {build.Media.ImageKind} took its place");
             floppy.Insert(disk, label, "D64");
             drive = floppy;
@@ -172,15 +188,10 @@ internal sealed partial class DebugSession
         else
         {
             (CommodoreTape tape, _) = CommodoreTapeCodec.Load(bytes);
-            CommodoreDatasette deck = pet.BootDeck;
             MediaActions.KeepReplaced(deck, $"the build's {build.Media.ImageKind} took its place");
             deck.Insert(tape, label, "TAP");
             deck.Play();
-            if (mode == MediaSpeed.Skip)
-            {
-                skip = PetTapeSkip.Prepare(pet, name, BasicEnvironment.Program(build));
-            }
-
+            tapeSkip = pet is null ? null : PetSkip(pet, build, mode);
             drive = deck;
             load = "LOAD\r";
         }
@@ -189,20 +200,25 @@ internal sealed partial class DebugSession
         ForgetBoundaries();
         long limit = (long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz;
         long used = 0;
-        RunUntil(build, () => pet.ShowsReady, "BASIC's READY prompt", limit, ref used);
+        RunUntil(build, showsReady, "BASIC's READY prompt", limit, ref used);
         long began = Stopwatch.GetTimestamp();
         ulong before = Target.CycleCount;
         foreach (char key in load) { Target.Input.Key(key); }
         bool skipped = RunUntil(
             build, () => drive.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program),
-            "the program loaded", limit, ref used, skip,
+            "the program loaded", limit, ref used, tapeSkip,
             mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
-            fastTape: cassette && mode == MediaSpeed.Fast ? pet.RunTapeBootCycles : null);
+            fastTape: cassette && mode == MediaSpeed.Fast ? fastTape : null);
 
         RecordImageLoad(cassette, mode, drive.Id, skipped, before, began);
         foreach (char key in "RUN\r") { Target.Input.Key(key); }
         RunToEntry(build, limit - used);
     }
+
+    // The PET's skip of a basic target's tape in Skip mode, which completes the load without playing its pulses.
+    private static PetTapeSkip? PetSkip(PetDebugTarget pet, TargetBuild build, MediaSpeed mode) => mode == MediaSpeed.Skip
+        ? PetTapeSkip.Prepare(pet, BasicEnvironment.ProgramName(build.Target), BasicEnvironment.Program(build))
+        : null;
 
     // Boots a Color Computer from a colorbasic target's tape in its cassette recorder, as a user would: CLOADM"<NAME>"
     // at BASIC's OK, then EXEC once the program is in memory, the tape has stopped and OK is back, which jumps to the

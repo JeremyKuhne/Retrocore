@@ -12,21 +12,22 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>trsdos</c> environment: a TRS-80 program as a <c>/CMD</c> load module, which the DOS loads and runs when its
-///  name is typed at the DOS's prompt: LDOS 5.1.3 on the Model III, and TRSDOS 6 or LS-DOS 6.3 on the Model 4.
+///  name is typed at the DOS's prompt: LDOS 5.1.3 on the Model III, and TRSDOS 6 or LS-DOS 6.3 on the Model 4 and 4P.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Its file, <c>&lt;name&gt;.cmd</c>, is the program as a load module (<see cref="LoadModule"/>): its bytes at their
-///   address, from the map's load address (<c>$5200</c> under LDOS on the Model III, <c>$3000</c> under TRSDOS 6 on
-///   the Model 4), and its entry, where the DOS starts it. The DOSes are not SDK sources, so the disk,
+///   address, from the map's load address (<c>$5200</c> under LDOS on the Model III, <c>$3000</c> under TRSDOS 6 on the
+///   Model 4 and 4P), and its entry, where the DOS starts it. The DOSes are not SDK sources, so the disk,
 ///   <c>&lt;name&gt;.dmk</c>, is the machine's DOS disk, found by its hash (<see cref="BootMedia"/>), with the program
 ///   added as <c>&lt;NAME&gt;/CMD</c> and the target's <c>files</c> under their names (<see cref="LdosDisk"/>); the
 ///   Model 4's is the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's, which have 46K, 16K and
-///   3K free. Without one the build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes the
-///   program alone. A
-///   launch fits the disk controller, puts the disk in drive 0, gives the DOS its date and time, and at its prompt
-///   types the program's name. The Model I and the 4P need a DOS disk of their own, which the SDK does not list yet,
-///   and TRSDOS 1.3's file system, on the Model III, is not written yet.
+///   3K free; the 4P's the first found of TRSDOS 6.2's and LS-DOS 6.3's, as TRSDOS 6.0's does not boot on Retrocore's
+///   4P (it does not show its date prompt within 20 seconds of the machine's time; no document the plans repository has
+///   says whether a real 4P boots it). Without one the build fails naming it, as a launch does, or with
+///   <c>--allow-missing-media</c> writes the program alone. A launch fits the disk controller, puts the disk in drive
+///   0, gives the DOS its date and time, and at its prompt types the program's name. The Model I needs a DOS disk of
+///   its own, which the SDK does not list yet, and TRSDOS 1.3's file system, on the Model III, is not written yet.
 ///  </para>
 /// </remarks>
 internal sealed class TrsdosEnvironment : TargetEnvironment
@@ -45,7 +46,12 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
     private static readonly Dictionary<string, string[]> s_systems = new(StringComparer.Ordinal)
     {
         ["trs80-model3"] = [Model3System],
-        ["trs80-model4"] = ["trsdos60-model4", "trsdos60-model4-imd", "trsdos62-model4", "lsdos63-model4"]
+        ["trs80-model4"] = ["trsdos60-model4", "trsdos60-model4-imd", "trsdos62-model4", "lsdos63-model4"],
+
+        // TRSDOS 6.0's disk does not show its date prompt within 20 seconds of the machine's time on Retrocore's 4P, as
+        // the other DOSes' do (Trs80Model3RomTests.Model4PDoesNotBootTrsdos60). No document the plans repository has
+        // says whether a real 4P boots it.
+        ["trs80-model4p"] = ["trsdos62-model4", "lsdos63-model4"]
     };
 
     // The DOSes' library commands, which they run before they look for a file of the name.
@@ -96,7 +102,7 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
     {
         if (!BuildsFor(target.Machine))
         {
-            yield return $"the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; {target.Machine.Id} needs one of its own";
+            yield return $"the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; {target.Machine.Id} needs one of its own";
         }
 
         // The DOS runs its own commands of these names rather than a file's.

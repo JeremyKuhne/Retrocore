@@ -24,8 +24,12 @@ namespace Retrocore.Hosting;
 /// </param>
 /// <param name="Path">The file it runs.</param>
 /// <param name="BasicDisk">For <c>basic</c>, the disk the machine's BASIC boots from, when it is not in ROM.</param>
+/// <param name="BasicTape">
+///  For <c>basic</c>, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is; it goes
+///  in the machine's tape option.
+/// </param>
 /// <param name="Dos">For <c>dosSource</c>, <c>3.2</c> for a 13-sector DOS 3.2 disk; DOS 3.3 otherwise.</param>
-internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk = null, string? Dos = null)
+internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk = null, string? Dos = null, string? BasicTape = null)
 {
     // The kinds a run can be; the bare machine is no run.
     private static readonly string[] s_kinds = ["source", "program", "basic", "disk", "tape", "executable", "cartridge", "dosSource"];
@@ -43,7 +47,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
     internal static MachineRun Read(JsonObject run, bool strict = true)
     {
         string kind = Text(run, "kind") ?? throw new InvalidDataException("run has no kind.");
-        MachineRun read = new(kind, Text(run, "path"), Text(run, "basicDisk"), Text(run, "dos"));
+        MachineRun read = new(kind, Text(run, "path"), Text(run, "basicDisk"), Text(run, "dos"), Text(run, "basicTape"));
         if (strict && Refusal(read) is { } refusal)
         {
             throw new InvalidDataException(refusal);
@@ -61,6 +65,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
         JsonObject run = new() { ["kind"] = Kind };
         if (Path is not null) { run["path"] = Path; }
         if (BasicDisk is not null) { run["basicDisk"] = BasicDisk; }
+        if (BasicTape is not null) { run["basicTape"] = BasicTape; }
         if (Dos is not null) { run["dos"] = Dos; }
         return run;
     }
@@ -95,6 +100,7 @@ internal sealed record MachineRun(string Kind, string? Path, string? BasicDisk =
                 launch["basic"] = Path;
                 launch["stopOnEntry"] = true;
                 if (BasicDisk is not null) { launch["disks"] = new JsonArray(BasicDisk); }
+                if (BasicTape is not null) { launch[machine.TapeOption] = BasicTape; }
                 break;
             case "disk":
                 if (machine.DiskOption == "disks")

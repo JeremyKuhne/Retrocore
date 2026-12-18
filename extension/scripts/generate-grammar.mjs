@@ -421,7 +421,7 @@ const grammar = {
                     end: "$",
                     patterns: [
                         { include: "#comments" },
-                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "M6809", "M68000", "TMS9900", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
+                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "M6800", "M6801", "M6809", "M68000", "TMS9900", "GPL", "I8080", "I8085"])}\\b`, name: "constant.language.processor.retrocore" },
                         ...operands
                     ]
                 },

@@ -1,8 +1,8 @@
 # Native assembly language reference
 
 The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
-8080, 8085, 68000 and TMS 9900 sources share their directives, expressions, preprocessing and scopes, and differ only in their
-instructions. The SDK's ROM sources are written in it.
+8080, 8085, 68000 and TMS 9900 sources, and the TI-99/4A's GPL byte code, share their directives, expressions,
+preprocessing and scopes, and differ only in their instructions. The SDK's ROM sources are written in it.
 
 Native borrows ca65's preprocessing (macros, `.define`, `.struct`, `.charmap` and its functions) but has its own
 expression syntax, and it writes Z80 and 68000 memory operands in brackets so that parentheses always group.
@@ -25,6 +25,7 @@ checks them.
 - [8080 and 8085 operands](#8080-and-8085-operands)
 - [68000 operands](#68000-operands)
 - [TMS 9900 operands](#tms-9900-operands)
+- [GPL operands](#gpl-operands)
 - [Macros](#macros)
 - [Conditionals](#conditionals)
 - [Repeats](#repeats)
@@ -462,6 +463,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
+| `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
 
 An instruction is a mnemonic and its operand. Where one instruction has several encodings, such as the Z80's
@@ -844,6 +846,49 @@ Loop:   dec r1
         src r5,0
         ldcr @Table,8
 Table:  .dbyt $1234, $5678
+```
+
+## GPL operands
+
+GPL is the byte code the TI-99/4A's console ROM interprets from GROM. Its instructions and operands follow the GPL
+Programmer's Guide (May 1979), with the native `$` for hexadecimal. A general operand (the guide's GS or GD) addresses
+CPU RAM or VDP RAM:
+
+| Operand | Addressing |
+| --- | --- |
+| `@a` | CPU RAM at `a`, an offset in the interpreter's CPU RAM. |
+| `*a` | Indirect: the address is in CPU RAM at `a`. |
+| `RAM(a)` `RAM(@a)` | VDP RAM at `a`, and VDP RAM at the address in CPU RAM at `a`. |
+| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the byte in CPU RAM at `i`, a number, is added. |
+
+The address's text picks its encoding (the guide's forms I-V): a number takes the shortest form that holds it,
+unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form), and any other
+expression takes the 16-bit form, since its value is not known when the instruction's length is. The disassembler
+writes the digits of the form it read, so its text assembles back to the same bytes.
+
+Format 1 instructions take a source then a destination, as `ADD 3,@$4A`; a plain value is an immediate, one byte, or two
+in the `D` forms (`DADD`), and an optional `#` may mark it, which does not change its width (the guide requires `#` on a
+double-byte value only in `DATA`). The shifts take the destination first, as the guide writes them, as `SRL @$4A,2`. `B`
+and `CALL` take any GROM address; `BR` and `BS` one in the same 8K. `MOVE` writes its count, source and destination with
+commas for the guide's `FROM` and `TO`, as `MOVE 8,ROM(Table),RAM($0300)`, where `ROM(a)` is a GROM source; the guide's
+`I/O` is written `IO`; `COINC` takes the mapping byte and GROM table address that follow its operands as two more, as
+`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `FMT`'s format codes, and the `MOVE` forms with
+a GROM or VDP register destination or an I=1 source, are not encoded, since the guide gives no encoding for them. The
+guide's macros (`RB`, `SB`, `TBR`, `POP`, `HOME` and Appendix A's) and its `TOP` operand are not supported. Appendix J's
+`A`, `S`, `M` and `D` assemble as `ADD`, `SUB`, `MUL` and `DIV`.
+
+```asm
+.cpu GPL
+Start:  ST 3,@$4A
+Loop:   DEC @$4A
+        CZ @$4A
+        BR Loop
+        CALL Sub
+        MOVE 2,ROM(Table),RAM($0300)
+        DADD #$0100,RAM(@$7E)
+        B Start
+Sub:    RTN
+Table:  .byte 1, 2
 ```
 
 ## Macros

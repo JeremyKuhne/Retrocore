@@ -43,75 +43,6 @@ internal static class TargetDefines
     /// </summary>
     internal const string TargetName = "RC_TARGET";
 
-    // Each machine's RAM, in kilobytes, when its target gives no ramKilobytes: the launch's own default, counted as the
-    // option counts it, so the Apple II's is the RAM on its board, 48K, without a language card or auxiliary memory.
-    private static readonly Dictionary<string, int> s_ram = new()
-    {
-        ["apple2-iie-enhanced"] = 48,
-        ["apple2-iie"] = 48,
-        ["apple2-iiplus"] = 48,
-        ["apple2-ii"] = 48,
-        ["apple3"] = 256,
-        ["trs80-model1-level2"] = 48,
-        ["trs80-model1-level1"] = 4,
-        ["trs80-model3"] = 48,
-        ["trs80-model3-level1"] = 48,
-        ["trs80-model4"] = 128,
-        ["trs80-model4p"] = 128,
-        ["trs80-model2"] = 64,
-        ["trs80-model12"] = 64,
-        ["trs80-model16"] = 64,
-        ["trs80-model100"] = 32,
-        ["tandy102"] = 32,
-        ["apple1"] = 4,
-        ["coco1"] = 16,
-        ["coco2"] = 64,
-        ["coco3"] = 128,
-        ["pet2001-basic2"] = 8,
-        ["pet2001"] = 8,
-        ["pet4032"] = 32,
-        ["pet4032-business"] = 32,
-        ["vic20"] = 5,
-        ["c64"] = 64,
-        ["bbcb"] = 32,
-        ["bbca"] = 16,
-        ["atari800"] = 48,
-        ["atari400"] = 16,
-        ["altair"] = 64,
-        ["osi400-6502"] = 1,
-        ["osi400-6800"] = 1,
-        ["kaypro2"] = 64,
-        ["lisa"] = 1024,
-        ["colecovision"] = 1,
-        ["adam"] = 64
-    };
-
-    // Each family's text screen as its ROM starts it, columns by rows: the Model 4 and 4P start in the Model III's
-    // 64 by 16, the Model II, 12 and 16 in 80 by 24, the Altair's, Model 400's and Kaypro's terminals are 80 by 24,
-    // and the Model 100's LCD is 40 by 8. The Lisa has no text screen: by convention it is 90 columns of 8 dots by 30
-    // rows of 12 of its 720 by 364 bitmap's lines. The ColecoVision's is the video chip's 32 by 24 pattern names.
-    private static readonly Dictionary<string, (int Columns, int Rows)> s_screens = new()
-    {
-        ["apple1"] = (40, 24),
-        ["apple2"] = (40, 24),
-        ["apple3"] = (40, 24),
-        ["trs80"] = (64, 16),
-        ["coco"] = (32, 16),
-        ["pet"] = (40, 25),
-        ["vic20"] = (22, 23),
-        ["c64"] = (40, 25),
-        ["bbc"] = (40, 25),
-        ["atari"] = (40, 24),
-        ["altair"] = (80, 24),
-        ["osi"] = (80, 24),
-        ["kaypro"] = (80, 24),
-        ["trs80-model100"] = (40, 8),
-        ["lisa"] = (90, 30),
-        ["coleco"] = (32, 24)
-    };
-
-    private static readonly HashSet<string> s_eightyColumns = ["trs80-model2", "trs80-model12", "trs80-model16"];
-
     /// <summary>
     ///  Gets the SDK's defines for a target.
     /// </summary>
@@ -133,9 +64,8 @@ internal static class TargetDefines
         symbols[$"RC_MODEL_{Part(target.Machine.Id)}"] = 1;
         symbols[$"RC_ENV_{Part(target.Environment)}"] = 1;
         symbols["RC_RAM_KB"] = RamKilobytes(target);
-        (int columns, int rows) = Screen(target.Machine);
-        symbols["RC_SCREEN_COLUMNS"] = columns;
-        symbols["RC_SCREEN_ROWS"] = rows;
+        symbols["RC_SCREEN_COLUMNS"] = target.Machine.Columns;
+        symbols["RC_SCREEN_ROWS"] = target.Machine.Rows;
         return symbols;
     }
 
@@ -267,11 +197,8 @@ internal static class TargetDefines
             return expansion ? 48 : level1 ? 4 : 16;
         }
 
-        return s_ram.GetValueOrDefault(target.Machine.Id);
+        return target.Machine.RamKilobytes;
     }
-
-    private static (int Columns, int Rows) Screen(CatalogMachine machine) =>
-        s_eightyColumns.Contains(machine.Id) ? (80, 24) : s_screens.GetValueOrDefault(machine.Family);
 
     // The CPU whose folder holds the family's shared header: the NMOS 6502 for every 65C02, the 8080 for the 8085.
     private static ProjectCpu CpuFamily(ProjectCpu cpu) =>

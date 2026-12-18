@@ -9,7 +9,7 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A machine that takes a Z80 card, such as the Apple II with the Z80 SoftCard or the Apple III with the SoftCard ///,
-///  as the Z80's view (<see cref="SoftCardDebugTarget"/>) sees it.
+///  as the Z80's view (<see cref="SoftCardDebugProcessor"/>) sees it.
 /// </summary>
 internal interface IZ80CardHost : IDebugTarget
 {

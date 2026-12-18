@@ -54,7 +54,7 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Trs80Model3Machine Machine => _machine;
+    internal Trs80Model3Machine Machine => _machine;
 
     /// <summary>
     ///  Gets the cassette recorder, which a level2 target's tape goes in; null on the Model 4P, which has none.
@@ -127,10 +127,10 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </summary>
     internal bool FastCassette { get; set; } = true;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x7000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model3MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -189,7 +189,7 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)

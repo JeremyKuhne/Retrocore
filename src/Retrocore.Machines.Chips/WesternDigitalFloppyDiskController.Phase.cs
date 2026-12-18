@@ -54,6 +54,12 @@ public sealed partial class WesternDigitalFloppyDiskController
         /// <summary>
         ///  Write track takes bytes until the next index hole.
         /// </summary>
-        WritingTrack
+        WritingTrack,
+
+        /// <summary>
+        ///  A WD1770 refuses a command, such as a write to a protected disk, once its sync delay has passed, so the busy
+        ///  bit shows first.
+        /// </summary>
+        Refusing
     }
 }

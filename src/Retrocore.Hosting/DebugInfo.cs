@@ -74,19 +74,24 @@ internal sealed class DebugInfo
     internal uint AddressMask { get; set; } = 0xFFFF;
 
     /// <summary>
-    ///  Tests whether a module describes the memory an address reads under the current memory map.
+    ///  Tests whether a module describes the memory an address reads under the current memory map: a module that
+    ///  names no area describes any memory but one that <see cref="IAreaScopedMemory.ScopesAreas"/>.
     /// </summary>
     /// <param name="module">The module.</param>
     /// <param name="memory">The machine's memory.</param>
     /// <param name="address">The address.</param>
     /// <returns>Whether the module applies.</returns>
     internal static bool Active(IDebugModule module, IDebugMemory memory, uint address) =>
-        module.Area is not { } area || area.Equals(memory.ReadArea(address));
+        module.Area is not { } area
+            ? memory is not IAreaScopedMemory { ScopesAreas: true }
+            : area.Equals(memory.ReadArea(address));
 
     // Whether a module applies, reading the address's area only for the first module that names one: a lookup
     // searches many modules, and reading the area boxes it.
     private static bool Active(IDebugModule module, IDebugMemory memory, uint address, ref Enum? read) =>
-        module.Area is not { } area || area.Equals(read ??= memory.ReadArea(address));
+        module.Area is not { } area
+            ? memory is not IAreaScopedMemory { ScopesAreas: true }
+            : area.Equals(read ??= memory.ReadArea(address));
 
     /// <summary>
     ///  Gets the source behind an address from the first module that applies to it.

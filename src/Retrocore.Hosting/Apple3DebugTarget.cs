@@ -85,7 +85,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Apple3Machine Machine => _machine;
+    internal Apple3Machine Machine => _machine;
 
     /// <summary>
     ///  Gets the built-in drive, .D1, which the boot ROM boots.
@@ -261,10 +261,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Apple3MemoryArea.Bank0;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -295,12 +295,12 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
     private List<DebugMemoryBank>? _banks;
     private DebugMemoryBank[]? _softCardBanks;
-    private SoftCardDebugTarget? _softCard;
+    private SoftCardDebugProcessor? _softCard;
 
     /// <summary>
     ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
     /// </summary>
-    internal SoftCardDebugTarget? SoftCard
+    internal SoftCardDebugProcessor? SoftCard
     {
         get
         {
@@ -320,7 +320,22 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     ///   This CPU, then the SoftCard's Z80 while one is installed.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<IDebugProcessor> Processors => SoftCard is { } z80 ? [this, z80] : [this];
+    public override IReadOnlyList<IDebugProcessor> Processors
+    {
+        get
+        {
+            SoftCardDebugProcessor? z80 = SoftCard;
+            if (_processors is null || (_processors.Length == 2 ? _processors[1] != z80 : z80 is not null))
+            {
+                _processors = z80 is null ? [this] : [this, z80];
+            }
+
+            return _processors;
+        }
+    }
+
+    // The last list of processors, kept while the SoftCard's Z80 is the same.
+    private IDebugProcessor[]? _processors;
 
     /// <inheritdoc/>
     public override IDebugProcessor ActiveProcessor =>
@@ -501,7 +516,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0x0200 || address + bytes.Length > 0xC000)

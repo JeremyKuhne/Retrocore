@@ -113,7 +113,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
 
     const run = await pickRun(machine);
     if (run === undefined) return undefined;
-    let setup: Setup = { machineId: machine.id, kind: run.kind, path: run.path, basicDisk: run.basicDisk, options: {} };
+    let setup: Setup = { machineId: machine.id, kind: run.kind, path: run.path, basicDisk: run.basicDisk, basicTape: run.basicTape, options: {} };
 
     // Start or save, after any options. A change of ROM makes it the other Level's machine.
     for (;;) {
@@ -133,7 +133,7 @@ async function pickSetup(list: MachineList | undefined): Promise<{ setup: Setup;
 
 // What the machine runs: a choice, and the file for every choice but the bare machine. The active editor's file comes
 // first when the machine can run it.
-async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; path?: string; basicDisk?: string } | undefined> {
+async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; path?: string; basicDisk?: string; basicTape?: string } | undefined> {
     const active = vscode.window.activeTextEditor?.document.uri;
     const activeExtension = active?.scheme === "file" ? path.extname(active.fsPath).slice(1).toLowerCase() : "";
     const items: RunItem[] = [];
@@ -159,16 +159,23 @@ async function pickRun(machine: Machine): Promise<{ kind: RunChoice["kind"]; pat
         if (file === undefined) return undefined;
     }
 
-    // A BASIC loaded from disk, as the Apple III's Business BASIC is, needs that disk as well.
-    if (picked.choice.kind !== "basic" || machine.basicDisk === undefined) return { kind: picked.choice.kind, path: file };
-    const disks = await vscode.window.showOpenDialog({
-        title: machine.basicDisk,
+    // A BASIC loaded from disk, as the Apple III's Business BASIC is, or from tape, as the Adam's SmartBASIC is, needs
+    // that disk or tape as well.
+    if (picked.choice.kind !== "basic") return { kind: picked.choice.kind, path: file };
+    const title = machine.basicDisk ?? machine.basicTape;
+    if (title === undefined) return { kind: picked.choice.kind, path: file };
+    const media = await vscode.window.showOpenDialog({
+        title,
         canSelectMany: false,
         defaultUri: folder()?.uri,
-        filters: { [machine.basicDisk]: machine.diskFormats }
+        filters: { [title]: machine.basicDisk !== undefined ? machine.diskFormats : machine.tapeFormats }
     });
 
-    return disks?.[0] === undefined ? undefined : { kind: picked.choice.kind, path: file, basicDisk: disks[0].fsPath };
+    const medium = media?.[0]?.fsPath;
+    if (medium === undefined) return undefined;
+    return machine.basicDisk !== undefined
+        ? { kind: picked.choice.kind, path: file, basicDisk: medium }
+        : { kind: picked.choice.kind, path: file, basicTape: medium };
 }
 
 // One option at a time: which, then its value; back to Start when nothing more is picked.

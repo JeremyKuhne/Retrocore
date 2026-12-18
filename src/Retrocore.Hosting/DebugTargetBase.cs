@@ -4,45 +4,29 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
-using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
-
-using Touki;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The base of every debug target: it implements <see cref="IDebugTarget"/>, and is also the
-///  <see cref="IDebugProcessor"/> its <see cref="Processor"/> returns, with abstract members for what each
-///  target must give and virtual members holding the defaults, so a target overrides them and the compiler checks
-///  every override's name and signature.
+///  <see cref="IDebugProcessor"/> its <see cref="Processor"/> returns (<see cref="DebugProcessorBase"/>), with abstract
+///  members for what each target must give and virtual members holding the defaults, so a target overrides them and
+///  the compiler checks every override's name and signature.
 /// </summary>
-internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugProcessor
+internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
 {
-    /// <inheritdoc/>
-    public abstract byte Peek(uint address);
-
-    /// <inheritdoc/>
-    public abstract Enum ReadArea(uint address);
-
-    /// <inheritdoc/>
-    public virtual Enum WriteArea(uint address) => ReadArea(address);
-
-    /// <inheritdoc/>
-    public virtual Dictionary<object, bool>? Findings => null;
-
-    /// <inheritdoc/>
-    public abstract string ThreadName { get; }
-
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   This target's CPU alone; a machine with another processor overrides it.
     ///  </para>
     /// </remarks>
-    public virtual IReadOnlyList<IDebugProcessor> Processors => [this];
+    public virtual IReadOnlyList<IDebugProcessor> Processors => _ownProcessor ??= [this];
+
+    private IDebugProcessor[]? _ownProcessor;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -84,6 +68,14 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// </remarks>
     public virtual IProgramService Program => _program ??= new TargetProgram(this);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The target's own <see cref="Program"/>.
+    ///  </para>
+    /// </remarks>
+    public override IProgramLoader? Loader => Program;
+
     private TargetProgram? _program;
 
     /// <inheritdoc/>
@@ -118,80 +110,13 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine's memory as this CPU reads it, under the name <c>cpu</c> that expressions use for it.
-    ///  </para>
-    /// </remarks>
-    public virtual IAddressSpace Memory => _memory ??= new ProcessorAddressSpace(this, "cpu", "The CPU's memory");
-
-    private IAddressSpace? _memory;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
     ///   This CPU's memory, then <see cref="Banks"/>.
     ///  </para>
     /// </remarks>
     public virtual IReadOnlyList<IAddressSpace> AddressSpaces => [Memory, .. Banks];
 
     /// <inheritdoc/>
-    public virtual IDebugTarget Machine => this;
-
-    /// <inheritdoc/>
     public virtual IDebugProcessor ActiveProcessor => this;
-
-    /// <inheritdoc/>
-    public abstract string Cpu { get; }
-
-    /// <inheritdoc/>
-    public abstract InstructionSet InstructionSet { get; }
-
-    /// <inheritdoc/>
-    public virtual bool HasPorts => false;
-
-    /// <inheritdoc/>
-    public abstract DebugRegisters Registers { get; }
-
-    /// <inheritdoc/>
-    public abstract ProcessorCycle LastCycle { get; }
-
-    /// <inheritdoc/>
-    public abstract DebugFrame Frame { get; }
-
-    /// <inheritdoc/>
-    public abstract uint ProgramCounter { get; set; }
-
-    /// <inheritdoc/>
-    public virtual int StackPointer => Frame.StackPointer;
-
-    /// <inheritdoc/>
-    public abstract bool IsInstructionBoundary { get; }
-
-    /// <inheritdoc/>
-    public virtual bool IsTakingInterrupt => false;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The instruction set's address mask, as a stack pointer as wide as an address wraps within the address space;
-    ///   a target whose stack pointer is narrower, as the 6502's page-one stack, overrides it.
-    ///  </para>
-    /// </remarks>
-    public virtual int StackMask => (int)InstructionSet.AddressMask;
-
-    /// <inheritdoc/>
-    public virtual int InstructionSteps => 64;
-
-    /// <inheritdoc/>
-    public abstract bool InInstruction { get; }
-
-    /// <inheritdoc/>
-    public virtual bool IsIdle => false;
-
-    /// <inheritdoc/>
-    public virtual bool IsWaiting => IsIdle;
-
-    /// <inheritdoc/>
-    public virtual bool IsHeld => false;
 
     /// <inheritdoc/>
     public abstract ulong CycleCount { get; }
@@ -223,30 +148,21 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <inheritdoc/>
     public abstract bool Accelerated { get; }
 
-    /// <inheritdoc/>
-    public abstract IDebugCallStack CallStack { get; }
-
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public abstract int DefaultLoadAddress { get; }
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public abstract Enum ProgramArea { get; }
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
     public abstract string ContractModel { get; }
 
     /// <inheritdoc/>
-    public abstract IReadOnlyList<string> UsedRegisters { get; }
-
-    /// <inheritdoc/>
-    public abstract (string Name, ushort Start, int Length) MemoryScope { get; }
-
-    /// <inheritdoc/>
     public virtual IReadOnlyList<DebugRegion> Regions =>
         [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
 
     /// <inheritdoc/>
-    public virtual string KindAt(uint address)
+    public override string KindAt(uint address)
     {
         IMemoryInspection memory = MemoryInspection;
         return IDebugTarget.KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
@@ -359,53 +275,13 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     public virtual void EnterBasicPrompt(BasicRom rom) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   A register at least as wide as an address points into the address space, masked to the instruction set's
-    ///   address width; a narrower one points nowhere. A target whose registers hold addresses another way overrides
-    ///   it.
-    ///  </para>
-    /// </remarks>
-    public virtual int? PointsTo(IsaRegister register, long value) =>
-        register.Bits >= InstructionSet.AddressBits ? (int)(value & InstructionSet.AddressMask) : null;
-
-    /// <inheritdoc/>
-    public abstract bool StepCycle();
-
-    /// <inheritdoc/>
     public virtual void RunCycles(int cycles)
     {
         for (int count = 0; count < cycles; count++) { StepCycle(); }
     }
 
     /// <inheritdoc/>
-    public abstract (uint Target, int Length)? CallAt(uint address);
-
-    /// <inheritdoc/>
-    public abstract string? Trap(uint address);
-
-    /// <inheritdoc/>
-    public virtual (string Name, byte Number)? SystemCall(uint address) => null;
-
-    /// <inheritdoc/>
-    public virtual string? DescribeSystemCall(uint address) => null;
-
-    /// <inheritdoc/>
     public virtual bool HasBeam => false;
-
-    /// <inheritdoc/>
-    public virtual void SetBeamBreaks(IReadOnlyCollection<int> positions)
-    {
-    }
-
-    /// <inheritdoc/>
-    public virtual int? CycleBreak() => null;
-
-    /// <inheritdoc/>
-    public abstract void Poke(uint address, byte value);
-
-    /// <inheritdoc/>
-    public abstract bool CanPoke(uint address);
 
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public virtual ICharacterSet? CharacterSet => null;
@@ -427,7 +303,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <param name="value">The value.</param>
     public virtual void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public abstract void Load(int address, ReadOnlySpan<byte> bytes);
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
@@ -436,7 +312,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     public virtual bool AddLoadedModules(DebugInfo debug) => false;
 
-    /// <inheritdoc cref="IProgramService.CollapsesMacros"/>
+    /// <inheritdoc cref="IProgramLoader.CollapsesMacros"/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

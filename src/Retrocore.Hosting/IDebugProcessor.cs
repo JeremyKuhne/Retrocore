@@ -33,6 +33,12 @@ internal interface IDebugProcessor : IDebugMemory
     IAddressSpace Memory { get; }
 
     /// <summary>
+    ///  Gets where a program built for the processor loads, for a launch; null when none can be launched on it, as on
+    ///  one of the Adam's 6801s, whose code is in ROM.
+    /// </summary>
+    IProgramLoader? Loader { get; }
+
+    /// <summary>
     ///  Gets the block of memory the variables view lists beside the registers, such as the 6502's zero page.
     /// </summary>
     (string Name, ushort Start, int Length) MemoryScope { get; }
@@ -195,8 +201,9 @@ internal interface IDebugProcessor : IDebugMemory
     int? CycleBreak();
 
     /// <summary>
-    ///  Gets what the CPU reads at an address now, as the machine's <see cref="IDebugTarget.MemoryInspection"/>
-    ///  says: the video's own memory, or its kind.
+    ///  Gets what the processor reads at an address now: the video's own memory, or its kind. The machine's CPU
+    ///  answers as the machine's <see cref="IDebugTarget.MemoryInspection"/> says; another answers from its own
+    ///  memory, or, on a card such as the SoftCard, as its host's CPU does at the address the card translates to.
     /// </summary>
     /// <param name="address">The CPU address.</param>
     /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>

@@ -1,0 +1,30 @@
+(** EXTFILEM.TEXT: the interface of Apple III Pascal 1.1's system unit
+    EXTFILEM, as far as the Compiler uses it.
+
+    The unit is segments 62 (its code) and 63 (its data) of SYSTEM.PASCAL,
+    which keeps no interface text for it; its code is 6502 code. Compile this
+    file, to EXTFILEM.CODE, before the Compiler, for the Compiler's USES only:
+    it is never linked, so only the numbers of its procedures and the size of
+    its data matter, and the names are for what they do. *)
+UNIT EXTFILEM;
+INTRINSIC CODE 62 DATA 63;
+INTERFACE
+  VAR
+    (** The unit's data segment's first word, which the Compiler doesn't use;
+        a program reads 1 there. *)
+    FirstDataWord: INTEGER;
+
+  (** The unit's procedure 2, which the Compiler doesn't call: declared so
+      that TranslateDevice is procedure 3. *)
+  PROCEDURE SecondRoutine;
+
+  (** Rewrites a title that starts with a SOS device's name as the device's
+      Pascal unit, with the rest of the title after it (.D1/X.TEXT as
+      #4:X.TEXT) or, for a device alone, a ! (.CONSOLE as #1:!, .D1 as #4:!,
+      .PRINTER as #6:!). It leaves other titles, and devices with no unit
+      (.PROFILE, .RS232), as they are. Seen on an emulated Apple III. *)
+  PROCEDURE TranslateDevice(VAR Title: STRING);
+IMPLEMENTATION
+  PROCEDURE SecondRoutine; EXTERNAL;
+  PROCEDURE TranslateDevice; EXTERNAL;
+END.

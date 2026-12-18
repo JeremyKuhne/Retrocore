@@ -76,7 +76,7 @@ public class EnumStorageTests
     {
         Unsafe.SizeOf<OpCode>().Should().Be(3 * sizeof(byte));
         Unsafe.SizeOf<DisassemblyReference>().Should().Be(2 * sizeof(uint));
-        Unsafe.SizeOf<DisassembledInstruction>().Should().Be(5 * sizeof(uint));
+        Unsafe.SizeOf<DisassembledInstruction>().Should().Be(6 * sizeof(uint));
         Unsafe.SizeOf<ProcessorCycle>().Should().BeLessThanOrEqualTo(2 * sizeof(ulong));
     }
 

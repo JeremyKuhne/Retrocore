@@ -7,9 +7,22 @@ make the same files.
 ```text
 dotnet retrocore new 6502 adventure --machines apple1,apple2,apple3,pet,bbc
 dotnet retrocore new 6502 greeting --machines apple2,apple2:prodos   # the Apple II under DOS 3.3 and under ProDOS
+dotnet retrocore new z80 greeting --machines trs80,trs80:trsdos,kaypro  # Level II, TRSDOS and the Kaypro's CP/M
 dotnet retrocore init 6502 --machines apple2,bbc          # in a folder of a repository that is already there
 dotnet retrocore new --list                               # the templates and their machines (--json for tools)
 ```
+
+There are three templates, each a hello world:
+
+- `6502`: the Apple-1 (`wozmon`), the Apple II (`dos33`, or `prodos`), the Apple III (`sos`), the PET (`basic`) and
+  the BBC Micro (`dfs`).
+- `z80`: the TRS-80 (`level2` on the Model I, `trsdos` on the Model III, `cpm` on the Model 4), the Kaypro II (`cpm`)
+  and the Apple II with the Z-80 SoftCard (`cpm`). Its sources are the [Z80 sample](../../../sample/z80/)'s.
+- `6809`: the Color Computer 1, 2 and 3 (`colorbasic`, or `diskbasic`). Its sources are the
+  [6809 sample](../../../sample/6809/)'s.
+
+`ProjectScaffoldTests` checks that the `z80` and `6809` templates' sources are their samples', which
+`ProjectLaunchTests` boots on each target.
 
 ## A template
 
@@ -23,6 +36,9 @@ starts with:
   "sources": ["src/*.s"],                 // the project's sources
   "entry": "Main",                        // the project's entry, if it gives one
   "defines": { "LOWERCASE": 0 },          // the project's defines: build switches every target gets
+  "notes": ["`LOWERCASE` is ..."],         // the README's notes on the layout, if any: a line starting with a
+                                          // space goes on the bullet before it
+  "example": "\"apple2-bare\": { ... }",   // the README's example of a target to add
   "families": {                           // the machine families it builds for, in order
     "apple2": {
       "machine": "apple2-iiplus",         // the machine the family's name means
@@ -48,23 +64,28 @@ starts with:
   `machine` is the default. `retrocore new --list` shows each environment's machines, and `--json` gives them to tools,
   the family's first environment also as the family's own fields.
 - Every file but `template.json` is copied, except that of `src/platform/`'s folders only those the targets use go:
-  each target's family's, its model's (its catalog id) and its environment's, and always `bare/`, so a bare target can
-  be added by hand for a family with a console of its own (not the Apple III, whose console is SOS's). This is the
+  each target's family's, its model's (its catalog id) and its environment's, and always `bare/` where the template
+  has one, as the 6502 template does, so a bare target can be added by hand for a family with a console of its own
+  (not the Apple III, whose console is SOS's). This is the
   build's own [platform folder](../README.md) order: family, model, environment.
 - The 6502 template's convention, which a new template follows: a family's folder holds the machine's console
   (`Console::Start`, `Console::Write`, `Console::NewLine`), and an environment's folder holds how a program ends
   there (`Exit`): back to the Woz Monitor, to BASIC through DOS's warm start, to `SYS`'s or `*RUN`'s caller, to
   ProDOS's quit code through its QUIT call, or a wait under SOS and on a bare machine. Where an environment starts a
   program at its first byte, as ProDOS does, its folder's `start.s` puts a `JMP` to the entry in the `STARTUP` section,
-  which the build links there. Where the environment owns the screen, as SOS does, the console is the
-  environment's, and the family has no folder. `LOWERCASE` is a build switch in the style of the adventure's
+  which the build links there. Where the environment owns the screen, as SOS, TRSDOS and CP/M do, the console is
+  the environment's: the family has no folder, as the Apple III has none, or the environment's `console.s` replaces
+  the family's, as TRSDOS's and CP/M's replace the TRS-80's. The generated README's layout says this of no family
+  or environment by name; each template's `notes` do, for its own. `LOWERCASE` is a build switch in the style of the adventure's
   `GAME_LINKED`: the project gives it 0, a target whose machine shows lowercase sets it to 1, and `main.s` asserts it is
   one or the other.
 - A template's sources pass the editor's lint (`SdkDocumentationTests`), and every machine of every family builds
   (`ProjectScaffoldTests`). Under the debugger, `tools/Test-NewProjectDap.mjs` runs one machine of each family, and
   the enhanced IIe and the business PET for the `LOWERCASE` switch, to its greeting and back to its environment (under
   SOS, where the program waits, to its greeting), and the II Plus under ProDOS to its greeting and Bitsy Bye, where
-  its QUIT goes, when ProDOS 2.4.3's disk is found. Each family's every environment builds there too.
+  its QUIT goes, when ProDOS 2.4.3's disk is found; then the `z80` and `6809` templates' targets that need no disk of
+  the user's own (`trs80-level2`, `coco-colorbasic`, `coco-diskbasic`) and, when their disks are found, those that do
+  (`trs80-trsdos`, `trs80-cpm`, `kaypro-cpm`, `apple2-cpm`).
 
 ## The repository's files
 
@@ -73,7 +94,7 @@ starts with:
 These placeholders in the text files are filled in: `{{name}}`, `{{cpu}}`, `{{version}}` (the tool's), `{{targets}}`
 (the README's rows), `{{firstTarget}}`, `{{workflow}}` (the workflow's path in the repository), `{{projectOption}}`
 (` --project <folder>` when the project is below the repository's root), `{{projectFolder}}` (that folder and a
-`/`), `{{buildOptions}}` (` --allow-missing-media` when a target's image is built on the user's own boot media, as
+`/`), `{{notes}}` and `{{example}}` (the template's), `{{buildOptions}}` (` --allow-missing-media` when a target's image is built on the user's own boot media, as
 `prodos`, `trsdos` and `cpm` images are, which a CI runner has not) and `{{media}}` (the README's paragraph naming
 those targets, or nothing).
 

@@ -410,7 +410,7 @@ public sealed class ColecoRomSourceTests
 
         using (AdamDebugTarget adam = AdamDebugTarget.Launch(Args(directory)))
         {
-            Modules(adam).Should().Be(3);
+            Modules(adam).Should().Be(4, "OS 7, EOS, SmartWriter and SmartBASIC");
 
             // EOS's source applies where SmartWriter has copied EOS to RAM, at EOS_START ($F832).
             DebugInfo debug = new();
@@ -422,6 +422,7 @@ public sealed class ColecoRomSourceTests
             // SmartWriter's source applies in its ROMs, at WP_START ($0100), and where it copies its paging code to
             // RAM, at BLOCK_TO_BUFFER ($A7C3), once it has started.
             debug.Modules[2].Position(adam, 0x0100).Should().NotBeNull("SmartWriter's ROMs are the lower half");
+            debug.Modules[3].Position(adam, 0x0100).Should().BeNull("SmartBASIC's source applies only once loaded");
             debug.Modules[2].Position(adam, 0xA7C3).Should().BeNull("SmartWriter hasn't copied its paging code yet");
             adam.Machine.Run(ColecoTiming.ClockHertz * 3);
             debug.Modules[2].Position(adam, 0xA7C3).Should().NotBeNull("SmartWriter has copied its paging code");

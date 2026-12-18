@@ -38,6 +38,14 @@ public abstract partial class BasicDialect
     internal virtual byte[] MemoryImage(BasicProgram program, int start) => program.ToImage(start);
 
     /// <summary>
+    ///  Gets where each line of the program in memory starts, by number, for a BASIC whose lines are not laid out one
+    ///  after another in order from <see cref="ProgramBounds"/>'s start.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <returns>The addresses, or null when the lines follow one another in order.</returns>
+    internal virtual IReadOnlyDictionary<int, int>? LineAddresses(IBasicMemory memory) => null;
+
+    /// <summary>
     ///  Gets the address the variables and arrays must end by, below the strings or the stack.
     /// </summary>
     /// <param name="memory">The memory.</param>

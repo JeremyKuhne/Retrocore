@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 public class DebugTargetVideoSizeTests
 {
     /// <summary>
-    ///  Each target's main <see cref="IDisplay.Size"/>, the CoCo 3's and the SoftCard's among them, is its display
-    ///  state's video width and height, and its rendered frame is that size.
+    ///  Each target's main <see cref="IDisplay.Size"/>, the CoCo 3's and an Apple II's with a SoftCard among them, is
+    ///  its display state's video width and height, and its rendered frame is that size.
     /// </summary>
     /// <param name="machine">The target to launch.</param>
     [TestMethod]
@@ -42,17 +42,16 @@ public class DebugTargetVideoSizeTests
         IDebugTarget launched = Launch(machine);
         try
         {
-            // The SoftCard's target is the Apple II's second processor, which shows the Apple's display.
-            IDebugTarget? second = launched.Processors.ElementAtOrDefault(1) as IDebugTarget;
-            IDebugTarget? target = machine == "softcard" ? second : launched;
-            target.Should().NotBeNull();
-            JsonObject? video = target.DisplayState(running: true)["video"] as JsonObject;
-            (int width, int height) = target.MainDisplay.Size;
+            // With a SoftCard, the Z80 is the Apple II's second processor and the display stays the Apple's.
+            if (machine == "softcard") { launched.Processors.Should().HaveCount(2); }
+
+            JsonObject? video = launched.DisplayState(running: true)["video"] as JsonObject;
+            (int width, int height) = launched.MainDisplay.Size;
             width.Should().Be(video?["width"]?.GetValue<int>());
             height.Should().Be(video?["height"]?.GetValue<int>());
             width.Should().BePositive();
             height.Should().BePositive();
-            target.MainDisplay.Render().Length.Should().Be(width * height * 4);
+            launched.MainDisplay.Render().Length.Should().Be(width * height * 4);
         }
         finally
         {

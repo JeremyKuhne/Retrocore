@@ -212,6 +212,38 @@ internal static class SmartBasicNumbers
     }
 
     /// <summary>
+    ///  Makes a number's five bytes from a value: its mantissa rounded to 32 bits, the top one implied and its place
+    ///  holding the sign.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The number; 0 for a value too small for the exponent.</returns>
+    /// <exception cref="OverflowException">The value is too big, or not a number.</exception>
+    internal static byte[] FromDouble(double value)
+    {
+        if (!double.IsFinite(value)) { throw new OverflowException("?Overflow Error: the number is not finite."); }
+        byte[] number = new byte[Size];
+        if (value == 0) { return number; }
+        double magnitude = Math.Abs(value);
+        int exponent = Math.ILogB(magnitude) + 1;
+        ulong mantissa = (ulong)Math.Round(Math.ScaleB(magnitude, 32 - exponent), MidpointRounding.AwayFromZero);
+        if (mantissa >> 32 != 0)
+        {
+            mantissa >>= 1;
+            exponent++;
+        }
+
+        int biased = exponent + Bias;
+        if (biased > byte.MaxValue) { throw new OverflowException("?Overflow Error: the number is too big."); }
+        if (biased < 1) { return number; }
+        number[0] = (byte)mantissa;
+        number[1] = (byte)(mantissa >> 8);
+        number[2] = (byte)(mantissa >> 16);
+        number[3] = (byte)(((mantissa >> 24) & 0x7F) | (value < 0 ? 0x80u : 0));
+        number[4] = (byte)biased;
+        return number;
+    }
+
+    /// <summary>
     ///  Writes a number in text that <see cref="Parse"/> reads back to the same bytes: as <see cref="Format"/> writes
     ///  it when that reads back, or else in the fewest digits that do: the value's own digits, or digits a few units
     ///  of the last away, with up to four zeros after them.

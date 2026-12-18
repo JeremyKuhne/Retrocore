@@ -57,7 +57,7 @@ internal sealed partial class PetDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new PetMachine Machine => _machine;
+    internal PetMachine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while a Datasette's motor runs with a key down.
@@ -142,7 +142,7 @@ internal sealed partial class PetDebugTarget
     public override bool Accelerated => FastCassette
         && (_machine.Bus.Cassette1.Activity != DeviceActivity.Idle || _machine.Bus.Cassette2.Activity != DeviceActivity.Idle);
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$0800</c> is RAM on every PET, the 4K one included, above where a small BASIC program ends.
@@ -150,7 +150,7 @@ internal sealed partial class PetDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x0800;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => PetMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -259,7 +259,7 @@ internal sealed partial class PetDebugTarget
         _machine.Bus.Area((ushort)address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
             || InChrget((ushort)address);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)

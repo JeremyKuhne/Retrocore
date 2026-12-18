@@ -125,18 +125,31 @@ public class Vic20DiskOracleTests
         }
     }
 
-    // The controller's routine, which the interrupt handler calls at $FE7C for VIA 2's timer, and where it returns.
+    // The controller's routine, which DOS 2.6's interrupt handler calls at $FE7C for VIA 2's timer, and where it returns.
     private const ushort Controller = 0xF2B0;
     private const ushort ControllerReturn = 0xFE7F;
 
-    // Takes the interrupt handlers' rows out of the main program's: from the IRQ vector's target to the RTI. Of the
-    // handlers, the controller's passes are kept, each its own list; the rest only sets the ATN flag, at a moment the
-    // VIC-20 decides. MAME
-    // logs the instruction it takes an interrupt at, then again after the RTI, so that repeat is dropped; ours takes the
-    // interrupt with the handler's first instruction, so the target's row is left out of the handlers. Each stream's
-    // loops are collapsed, and the main program's rows from the first interrupt or the first port read are loose.
-    private static Streams Split(IEnumerable<Row> rows, ushort irq, Func<ushort, byte> peek)
+    /// <summary>
+    ///  Takes the interrupt handlers' rows out of the main program's: from the IRQ vector's target to the RTI. Of the
+    ///  handlers, the controller's passes are kept, each its own list; in DOS 2.6 the rest only sets the ATN flag, at a
+    ///  moment the computer decides. MAME logs the instruction it takes an interrupt at, then again after the RTI, so
+    ///  that repeat is dropped; ours takes the interrupt with the handler's first instruction, so the target's row is
+    ///  left out of the handlers. Each stream's loops are collapsed, and the main program's rows from the first
+    ///  interrupt or the first port read are loose. In DOS 2.6 the controller starts at <c>$F2B0</c> and its calls
+    ///  return to <c>$FE7F</c>; another DOS names its own.
+    /// </summary>
+    /// <param name="rows">The trace.</param>
+    /// <param name="irq">The IRQ vector's target.</param>
+    /// <param name="peek">Reads the drive's memory.</param>
+    /// <param name="entries">Where the controller starts, if not DOS 2.6's <c>$F2B0</c>.</param>
+    /// <param name="returns">Where the handlers' calls of the controller return, if not DOS 2.6's <c>$FE7F</c>.</param>
+    /// <returns>The main program and the controller's passes.</returns>
+    internal static Streams Split(IEnumerable<Row> rows, ushort irq, Func<ushort, byte> peek,
+        IReadOnlySet<ushort>? entries = null,
+        IReadOnlySet<ushort>? returns = null)
     {
+        entries ??= new HashSet<ushort> { Controller };
+        returns ??= new HashSet<ushort> { ControllerReturn };
         List<Row> main = [];
         List<List<Row>> handlers = [];
         List<Row> pass = [];
@@ -155,8 +168,8 @@ public class Vic20DiskOracleTests
             if (inside)
             {
                 // The controller's pass: from its start to its return into the handler.
-                if (row.Pc == Controller) { controller = true; }
-                if (controller && row.Pc == ControllerReturn)
+                if (entries.Contains(row.Pc)) { controller = true; }
+                if (controller && returns.Contains(row.Pc))
                 {
                     controller = false;
                     handlers.Add(Collapse(pass));
@@ -186,9 +199,14 @@ public class Vic20DiskOracleTests
         return (DropWaitPasses(Collapse(LooseFromTheFirstPortRead(main, peek)), peek), handlers);
     }
 
-    // The controller's passes agree by address. Where they part, up to 100 passes (1.5 seconds) are skipped on either
-    // side to the first place two in a row agree again: a job taken sooner on one side, as MAME types at its own pace.
-    private static void MatchPasses(List<List<Row>> expected, List<List<Row>> actual)
+    /// <summary>
+    ///  The controller's passes agree by address. Where they part, up to 100 passes (1.5 seconds at the 1541's rate)
+    ///  are skipped on either side to the first place two in a row agree again: a job taken sooner on one side, as MAME
+    ///  types at its own pace.
+    /// </summary>
+    /// <param name="expected">MAME's passes.</param>
+    /// <param name="actual">Ours.</param>
+    internal static void MatchPasses(List<List<Row>> expected, List<List<Row>> actual)
     {
         const int Window = 100;
         int i = 0;

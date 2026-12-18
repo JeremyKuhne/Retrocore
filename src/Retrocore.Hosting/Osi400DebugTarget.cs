@@ -46,7 +46,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public new Osi400Machine Machine => _machine;
+    public Osi400Machine Machine => _machine;
 
     /// <inheritdoc/>
     public override abstract string ThreadName { get; }
@@ -75,7 +75,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   Page 2: the 65A keeps its addresses in page 0 (<c>$FC-$FF</c>) and its stack and registers in page 1, and the
@@ -84,7 +84,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// </remarks>
     public override int DefaultLoadAddress => 0x0200;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Osi400MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -132,7 +132,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         for (int cycle = 0; cycle < 64 && !IsInstructionBoundary; cycle++) { StepCycle(); }
     }
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   The 1 KB of RAM answers every 1 KB through <c>$EFFF</c>, so a program must fit within <c>$0000-$03FF</c>, or

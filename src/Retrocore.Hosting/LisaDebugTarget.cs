@@ -69,7 +69,7 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new LisaMachine Machine => _machine;
+    internal LisaMachine Machine => _machine;
 
     /// <summary>
     ///  Gets whether the launch built the ROMs from the SDK's sources rather than loading the dumps.
@@ -123,7 +123,7 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   The LisaTest disk's program starts there, in main memory.
@@ -131,7 +131,7 @@ internal sealed partial class LisaDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x02_0000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => LisaMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -156,7 +156,7 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   A program loads into main memory at its physical address, past the MMU, whatever the MMU maps there now; it

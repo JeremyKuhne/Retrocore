@@ -177,10 +177,7 @@ public sealed partial class BasicProgram
     /// </remarks>
     /// <param name="memory">The memory.</param>
     /// <exception cref="InvalidOperationException">
-    ///  The program does not fit below the interpreter's memory limit.
-    /// </exception>
-    /// <exception cref="NotSupportedException">
-    ///  The dialect is SmartBASIC, whose programs cannot be written yet.
+    ///  The program does not fit below the interpreter's memory limit, or SmartBASIC's symbol table is not in memory.
     /// </exception>
     public void Write(IBasicMemory memory)
     {
@@ -217,7 +214,8 @@ public sealed partial class BasicProgram
 
         if (Dialect is SmartBasicDialect)
         {
-            throw new NotSupportedException("Writing a SmartBASIC program into memory is not supported yet.");
+            SmartBasicDialect.Write(this, memory);
+            return;
         }
 
         if (Dialect is Model100Dialect model100)

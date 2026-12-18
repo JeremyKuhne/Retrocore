@@ -5,26 +5,27 @@
 namespace Retrocore.Media.Commodore;
 
 /// <summary>
-///  Writes a Commodore GCR disk as a G64 image, which holds every cell, or as an image of its sectors, D64 for DOS 2
-///  or D67 for DOS 1, which loses anything else on the disk and any sector the drive could not read.
+///  Writes a Commodore GCR disk as a G64 image, which holds every cell of one side, a G71, which holds both sides,
+///  or as an image of its sectors, D64 for DOS 2, D67 for DOS 1 or D71 for both sides of a 1571's disk, which loses
+///  anything else on the disk and any sector the drive could not read.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   A sector image lists as losses the sectors that do not read, the good sectors its layout has no place for (a
 ///   DOS 1 disk's 20th sector on tracks 18-24, in a D64), and anything at a half-track or past track 35, so a save
-///   asks before dropping them.
+///   asks before dropping them. A single-sided image lists anything written on the disk's second side.
 ///  </para>
 /// </remarks>
-/// <param name="format"><c>G64</c>, <c>D64</c> or <c>D67</c>.</param>
+/// <param name="format"><c>G64</c>, <c>G71</c>, <c>D64</c>, <c>D67</c> or <c>D71</c>.</param>
 public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
 {
     /// <inheritdoc/>
-    public string Format { get; } = format is "G64" or "D64" or "D67"
+    public string Format { get; } = format is "G64" or "G71" or "D64" or "D67" or "D71"
         ? format
-        : throw new ArgumentException("A Commodore disk is written as G64, D64 or D67.", nameof(format));
+        : throw new ArgumentException("A Commodore disk is written as G64, G71, D64, D67 or D71.", nameof(format));
 
     /// <summary>
-    ///  Reads a disk image, G64, D64 or D67, by its contents.
+    ///  Reads a disk image, G64, G71, D64, D67 or D71, by its contents.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <returns>The disk, and the codec that writes it back.</returns>
@@ -32,9 +33,11 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
     public static (CommodoreDisk Disk, CommodoreDiskCodec Codec) Load(ReadOnlySpan<byte> image)
     {
         if (G64Format.IsG64(image)) { return (G64Format.Read(image), new("G64")); }
+        if (G64Format.IsG71(image)) { return (G64Format.Read(image), new("G71")); }
         if (D64Format.IsD64(image)) { return (D64Format.Read(image), new("D64")); }
         if (D67Format.IsD67(image)) { return (D67Format.Read(image), new("D67")); }
-        throw new InvalidDataException("The file is neither a G64 image nor a D64 or D67 image's size.");
+        if (D71Format.IsD71(image)) { return (D71Format.Read(image), new("D71")); }
+        throw new InvalidDataException("The file is neither a G64 or G71 image nor a D64, D67 or D71 image's size.");
     }
 
     /// <inheritdoc/>
@@ -47,15 +50,43 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
         }
 
         // None of the formats keeps the write-protect tab, as bare block images keep no lock.
-        if (Format == "G64") { return new(snapshot.Image.ToArray(), Losses: []); }
         CommodoreDisk disk = G64Format.Read(snapshot.Image.Span);
+        if (Format == "G64" && disk.Back is null) { return new(snapshot.Image.ToArray(), Losses: []); }
+        if (Format == "G71")
+        {
+            disk.TakeBack();
+            return new(G64Format.Write(disk, both: true), Losses: []);
+        }
+
+        List<string> backLost = [];
+        if (disk.Back is { HasWriting: true })
+        {
+            backLost.Add($"side 1 (tracks 36-70), which a {Format} image has no place for.");
+        }
+
+        if (Format == "G64") { return new(G64Format.Write(FrontOf(disk)), Losses: backLost); }
+        if (Format == "D71")
+        {
+            (byte[] both, IReadOnlyList<string> lost) = D71Format.Write(disk);
+            return new(both,
+            [
+                .. lost.Select(sector => $"{sector}, which does not read, written as zeros."),
+                .. D64Format.Omitted(disk, CommodoreDos.Dos2, side: 0, sided: true).Select(place => $"{place}, which a D71 image has no place for."),
+                .. (disk.Back is { } other ? D64Format.Omitted(other, CommodoreDos.Dos2, side: 1, sided: true) : [])
+                    .Select(place => $"{place}, which a D71 image has no place for."),
+                .. D64Format.Conflicting(disk, CommodoreDos.Dos2).Select(Conflict),
+                .. (disk.Back is { } again ? D64Format.Conflicting(again, CommodoreDos.Dos2, side: 1) : []).Select(Conflict)
+            ]);
+        }
+
         CommodoreDos dos = Format == "D67" ? CommodoreDos.Dos1 : CommodoreDos.Dos2;
         (byte[] image, IReadOnlyList<string> unreadable) = D64Format.WriteSectors(disk, dos, out IReadOnlyList<string> unwritten);
         return new(image,
         [
             .. unreadable.Select(sector => $"{sector}, which does not read, written as zeros."),
             .. D64Format.Omitted(disk, dos).Select(place => $"{place}, which a {Format} image has no place for."),
-            .. D64Format.Conflicting(disk, dos).Select(sector => $"{sector}, which holds two good copies that differ; the first is kept.")
+            .. D64Format.Conflicting(disk, dos).Select(Conflict),
+            .. backLost
         ])
         {
             // DOS 1 formats a sector's header alone; its zeros are what the sector holds until it is first written.
@@ -63,5 +94,21 @@ public sealed class CommodoreDiskCodec(string format = "G64") : IImageCodec
                 ? []
                 : [$"{unwritten.Count} sector{(unwritten.Count == 1 ? "" : "s")} DOS 1 formatted but never wrote, kept as zeros."]
         };
+    }
+
+    private static string Conflict(string sector) => $"{sector}, which holds two good copies that differ; the first is kept.";
+
+    // The disk's first side alone, for an image that holds one side.
+    private static CommodoreDisk FrontOf(CommodoreDisk disk)
+    {
+        if (disk.Back is null) { return disk; }
+        CommodoreDisk front = new();
+        for (int position = 0; position < CommodoreDisk.Positions; position++)
+        {
+            int bits = disk.BitCount(position);
+            if (bits != 0) { front.SetTrack(position, disk.Track(position), bits, disk.Zone(position)); }
+        }
+
+        return front;
     }
 }

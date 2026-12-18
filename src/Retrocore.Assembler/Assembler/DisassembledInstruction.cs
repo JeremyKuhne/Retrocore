@@ -18,11 +18,13 @@ namespace Retrocore.Assembler;
 /// </remarks>
 public readonly struct DisassembledInstruction
 {
-    // An instruction is at most ten bytes, as a 68000's is: bytes 0-3 in _low, 4-7 in _middle and 8-9 in _high,
-    // each first byte in the low eight bits.
+    // An instruction is at most fourteen bytes: a GPL MOVE whose count, destination and source are each in form V,
+    // four bytes, takes thirteen (GPL Programmer's Guide, Table 3.2, format 9), and a 68000's at most ten. Bytes
+    // 0-3 are in _low, 4-7 in _middle, 8-11 in _high and 12-13 in _top, each first byte in the low eight bits.
     private readonly uint _low;
     private readonly uint _middle;
-    private readonly ushort _high;
+    private readonly uint _high;
+    private readonly ushort _top;
     private readonly ushort _set;
     private readonly ushort _encoding;
     private readonly byte _size;
@@ -30,7 +32,7 @@ public readonly struct DisassembledInstruction
     /// <summary>
     ///  The most bytes an instruction takes.
     /// </summary>
-    public const int MaximumSize = 10;
+    public const int MaximumSize = 14;
 
     /// <summary>
     ///  The most bytes a postbyte field and the bytes it selects take, in an MC6809 instruction of at most five bytes.
@@ -53,7 +55,8 @@ public readonly struct DisassembledInstruction
         _size = (byte)size;
         _low = Pack(bytes, 0, size);
         _middle = size > 4 ? Pack(bytes, 4, size) : 0;
-        _high = size > 8 ? (ushort)Pack(bytes, 8, size) : (ushort)0;
+        _high = size > 8 ? Pack(bytes, 8, size) : 0;
+        _top = size > 12 ? (ushort)Pack(bytes, 12, size) : (ushort)0;
     }
 
     /// <summary>
@@ -194,7 +197,16 @@ public readonly struct DisassembledInstruction
     /// <returns>The byte.</returns>
     public byte GetByte(int index) => (uint)index >= (uint)Size
         ? throw new ArgumentOutOfRangeException(nameof(index))
-        : (byte)((index < 4 ? _low : index < 8 ? _middle : _high) >> ((index & 3) * InstructionEncoding.BitsPerByte));
+        : (byte)(Quad(index >> 2) >> ((index & 3) * InstructionEncoding.BitsPerByte));
+
+    // The four bytes from index 4 * quad, as packed.
+    private uint Quad(int quad) => quad switch
+    {
+        0 => _low,
+        1 => _middle,
+        2 => _high,
+        _ => _top
+    };
 
     // Up to four bytes from a start, first byte in the low eight bits.
     private static uint Pack(ReadOnlySpan<byte> bytes, int start, int size)
@@ -386,7 +398,7 @@ public readonly struct DisassembledInstruction
     private uint OpcodeBits(InstructionSet set, int index) =>
         (uint)set.OpcodeFieldValue(_encoding, index, OpcodeWord(set));
 
-    private uint OpcodeWord(InstructionSet set) => Word(set, 0);
+    private uint OpcodeWord(InstructionSet set) => set.OpcodeWordSize == 1 ? GetByte(0) : Word(set, 0);
 
     // The whole instruction's bytes.
     private ReadOnlySpan<byte> CopyBytes(Span<byte> buffer)

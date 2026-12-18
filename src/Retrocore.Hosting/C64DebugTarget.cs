@@ -90,7 +90,7 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new C64Machine Machine => _machine;
+    internal C64Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets the kernal's revision, 1-3, for the Machine view.
@@ -172,7 +172,7 @@ internal sealed partial class C64DebugTarget
     /// </remarks>
     public override bool Accelerated => false;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$C000</c>, the 4K of RAM that BASIC leaves alone and no ROM covers, where machine code on the 64
@@ -181,7 +181,7 @@ internal sealed partial class C64DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0xC000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => C64MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -264,7 +264,7 @@ internal sealed partial class C64DebugTarget
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is C64MemoryArea.Basic or C64MemoryArea.Kernal || InChrget((ushort)address);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   Into RAM, under whatever the PLA maps over it, as the kernal's LOAD puts a program; not over the 6510's port
@@ -519,6 +519,19 @@ internal sealed partial class C64DebugTarget
     ///  Gets whether BASIC's screen shows its READY prompt on a line of its own.
     /// </summary>
     internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
+
+    /// <summary>
+    ///  Gets the Datasette, which a <c>basic</c> target's tape plays in.
+    /// </summary>
+    internal CommodoreDatasette BootDeck => _machine.Cassette;
+
+    /// <summary>
+    ///  Gets device 8's drive, which a <c>basic</c> target's disk boots from.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No drive is connected as device 8.</exception>
+    internal CommodoreFloppyDrive BootDiskDrive =>
+        _machine.Disks.FirstOrDefault(unit => unit.Address == 8)?.Drive
+            ?? throw new InvalidOperationException("No disk drive is connected as device 8.");
 
     /// <summary>
     ///  Lets go of the key held down once it has been held long enough.

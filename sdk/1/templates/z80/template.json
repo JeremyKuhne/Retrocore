@@ -1,0 +1,27 @@
+{
+  "description": "Z80 assembly: a hello world for the TRS-80 under Level II BASIC, TRSDOS and CP/M, the Kaypro II under CP/M, and the Apple II's Z-80 SoftCard under CP/M",
+  "cpu": "z80",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "notes": [
+    "The DOS owns the console under TRSDOS and CP/M, so a `trsdos` target's console is `src/platform/trsdos/`'s, which",
+    "  replaces the TRS-80's, and a `cpm` target's is `src/platform/cpm/`'s on every machine, beside its `start.s`, as",
+    "  the CCP starts a command at its first byte, `$0100`."
+  ],
+  "example": "\"trs80-model3-level2\": { \"machine\": \"trs80-model3\", \"environment\": \"level2\" }",
+  "families": {
+    "trs80": {
+      "machine": "trs80-model1-level2",
+      "environments": [
+        { "environment": "level2", "suffix": "level2" },
+        { "environment": "trsdos", "suffix": "trsdos", "machine": "trs80-model3" },
+        { "environment": "cpm", "suffix": "cpm", "machine": "trs80-model4" }
+      ]
+    },
+    "kaypro": { "machine": "kaypro2", "environments": [{ "environment": "cpm", "suffix": "cpm" }] },
+    "apple2": {
+      "machine": "apple2-iiplus",
+      "environments": [{ "environment": "cpm", "suffix": "cpm", "machine": "apple2-iie-enhanced" }]
+    }
+  }
+}

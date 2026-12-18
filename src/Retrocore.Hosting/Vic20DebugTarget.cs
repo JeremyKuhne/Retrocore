@@ -67,7 +67,7 @@ internal sealed partial class Vic20DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Vic20Machine Machine => _machine;
+    internal Vic20Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the Datasette's motor runs with a key down.
@@ -140,7 +140,7 @@ internal sealed partial class Vic20DebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$1400</c> is the built-in RAM on every VIC-20, above where a small BASIC program ends and below the
@@ -150,7 +150,7 @@ internal sealed partial class Vic20DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x1400;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     /// <remarks>
     ///  <para>
     ///   All RAM, the built-in 5K and the expansion's, as <see cref="ReadArea"/> reports it.
@@ -220,7 +220,7 @@ internal sealed partial class Vic20DebugTarget
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget((ushort)address);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)

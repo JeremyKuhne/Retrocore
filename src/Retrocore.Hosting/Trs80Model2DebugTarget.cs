@@ -80,7 +80,7 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Trs80Model2Machine Machine => _machine;
+    internal Trs80Model2Machine Machine => _machine;
 
     private string ModelName => _machine.Configuration.Variant switch
     {
@@ -139,10 +139,10 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     internal bool FastDisk { get; set; } = true;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x7000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model2MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -179,7 +179,7 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)

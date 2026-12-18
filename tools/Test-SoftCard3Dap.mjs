@@ -25,8 +25,8 @@ const cpm = join(fixtures, "Apple Softcard III CPM Master Diskette (076-0002) Ap
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("SoftCard /// DAP integration timed out.")), 180000);
 
-// The Z80 thread's frames are numbered from 1001.
-const z80Frame = 1001;
+// The Z80 thread's frames are numbered from 8193.
+const z80Frame = 8193;
 const top = async threadId => (await request("stackTrace", { threadId })).stackFrames[0];
 const register = async (frameId, name) => {
     const scopes = (await request("scopes", { frameId })).scopes;

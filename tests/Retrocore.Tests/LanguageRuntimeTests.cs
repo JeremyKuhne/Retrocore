@@ -58,21 +58,6 @@ public sealed class LanguageRuntimeTests
     }
 
     /// <summary>
-    ///  The SoftCard's Z80 view lists the machine's languages, as its host gives them, each still hosted by the 6502.
-    /// </summary>
-    [TestMethod]
-    public void SoftCardListsTheMachinesRuntimes()
-    {
-        Apple2Machine machine = Apple2();
-        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).Runtimes.Should().BeSameAs(target.Runtimes);
-        softCard.Runtimes.Should().HaveCount(2);
-        softCard.Runtimes.Should().AllSatisfy(runtime => runtime.Host.Should().BeSameAs(target));
-    }
-
-    /// <summary>
     ///  An Apple-1 lists its BASIC before BASIC is loaded, with no dialect and not active; once the interpreter is
     ///  in its high RAM, the same runtime names it.
     /// </summary>

@@ -318,6 +318,7 @@ public class Trs80Model3RomTests
     [DataRow(Trs80Model3Variant.Model4, "TRSDOS62.imd", "TRSDOS Ready", "REPAIR/CMD")]
     [DataRow(Trs80Model3Variant.Model4, "LSDOS63J.dsk", "LS-DOS Ready", "REPAIR/CMD")]
     [DataRow(Trs80Model3Variant.Model4P, "LSDOS63J.dsk", "LS-DOS Ready", "REPAIR/CMD")]
+    [DataRow(Trs80Model3Variant.Model4P, "TRSDOS62.imd", "TRSDOS Ready", "REPAIR/CMD")]
     public void BootsItsDos(Trs80Model3Variant variant, string image, string ready, string listed)
     {
         string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
@@ -333,6 +334,31 @@ public class Trs80Model3RomTests
         ShowsWithin(machine, ready, seconds: 20);
         Type(machine, "DIR\r");
         ShowsWithin(machine, listed, seconds: 20);
+    }
+
+    /// <summary>
+    ///  TRSDOS 6.0's disk, as DMK and as IMD, booted on the 4P as <see cref="BootsItsDos"/> boots the others, does not
+    ///  show its date prompt within 20 seconds of the machine's time, so a <c>trsdos</c> target on the 4P takes TRSDOS
+    ///  6.2's or LS-DOS 6.3's. No document the plans repository has says whether a real 4P boots it; if this fails
+    ///  because it now boots, add its disks to the 4P's in <c>TrsdosEnvironment</c>. The test is inconclusive without
+    ///  the image.
+    /// </summary>
+    /// <param name="image">The image's file name.</param>
+    [TestMethod]
+    [DataRow("TRSDOS60.dmk")]
+    [DataRow("TRSDOS60.imd")]
+    public void Model4PDoesNotBootTrsdos60(string image)
+    {
+        string path = Path.Join(ExternalTestData.Root, "trs80-disks", image);
+        if (!File.Exists(path)) { Assert.Inconclusive($"{path} is missing."); }
+
+        Trs80Model3Machine machine = Model3(Trs80Model3Variant.Model4P, diskController: true);
+        (FloppyDisk disk, string format) = Trs80DiskImage.Read(File.ReadAllBytes(path), Path.GetExtension(path));
+        machine.Drives[0].Insert(disk, image, format);
+
+        // The machine runs on to the end of its budget without the prompt, not stalled, which fails otherwise.
+        Action boot = () => ShowsWithin(machine, "Date", seconds: 20);
+        boot.Should().Throw<AssertFailedException>().WithMessage("*containing 'Date' was not reached within *");
     }
 
     /// <summary>

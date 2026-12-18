@@ -56,7 +56,7 @@ internal sealed partial class Apple1DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Apple1Machine Machine => _machine;
+    internal Apple1Machine Machine => _machine;
 
     /// <summary>
     ///  Launches an Apple-1 from a launch request's arguments.
@@ -221,10 +221,10 @@ internal sealed partial class Apple1DebugTarget
     public override bool Accelerated =>
         FastCassette && _machine.CassetteDrive?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0300;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Apple1MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -279,7 +279,7 @@ internal sealed partial class Apple1DebugTarget
         _machine.Bus.Area((ushort)address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
             || (address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)

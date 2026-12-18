@@ -4,6 +4,7 @@
 
 using Retrocore.Debug.Language;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Machines.Apple1;
 using Retrocore.Media;
@@ -388,6 +389,255 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A Commodore 64 <c>basic</c> target's PRG loads at the 64's BASIC start, <c>$0801</c>, with the line that SYSes
+    ///  its entry, zeros to the map's load address, <c>$0810</c>, then the program; its TAP tape names the 64, and its
+    ///  disk is for the 1541.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnThe64LoadsAtItsBasicStart()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": { "c64": { "machine": "c64", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", ".include <environment.inc>\n.assert BASIC_START = $0801, \"the 64's\"\nDATA:\n    .byte 1\nSTART:\n    rts\n");
+        Project("");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64"));
+        string output = Path.Join(_folder, "artifacts", "c64");
+        build.Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.tap"), "64 tape (TAP)",
+            "LOAD and RUN from the tape; the 1541 disk is adventure.d64"));
+
+        byte[] prg = File.ReadAllBytes(Path.Join(output, "adventure.prg"));
+        byte[] stub = PetSysProgram.Stub(0x0811, basicStart: 0x0801);
+        stub[..2].Should().Equal(0x01, 0x08);
+        prg.AsSpan(0, stub.Length).ToArray().Should().Equal(stub);
+        prg.AsSpan(stub.Length, 2 + 0x0810 - 0x0801 - stub.Length).ToArray().Should().OnlyContain(value => value == 0);
+        prg[(2 + 0x0810 - 0x0801)..].Should().Equal(1, 0x60);
+
+        byte[] tap = TapFormat.Write(PetSysProgram.ToTape("ADVENTURE", prg).Pulses, TapFormat.C64Machine, TapFormat.Ntsc);
+        File.ReadAllBytes(Path.Join(output, "adventure.tap")).Should().Equal(tap);
+        CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(output, "adventure.d64"))).ReadFile("ADVENTURE").Should().Equal(prg);
+
+        Project(""", "image": { "boot": "disk" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64")).Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.d64"), "1541 disk (D64)",
+            "LOAD\"ADVENTURE\",8 and RUN, in a 1541 with its ROMs; the tape is adventure.tap"));
+    }
+
+    /// <summary>
+    ///  A VIC-20 <c>basic</c> target's PRG loads at the start its RAM gives BASIC, with the line that SYSes its entry,
+    ///  zeros to the map's load address, then the program; its TAP tape names the VIC-20 and its video, and its disk is
+    ///  for the 1541.
+    /// </summary>
+    /// <param name="options">The target's options.</param>
+    /// <param name="basic">BASIC's start.</param>
+    /// <param name="load">The map's load address.</param>
+    /// <param name="video">The TAP's video byte.</param>
+    [TestMethod]
+    [DataRow("{}", 0x1001, 0x1010, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"3k\" }", 0x0401, 0x0410, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"8k\", \"video\": \"pal\" }", 0x1201, 0x1210, TapFormat.Pal)]
+    [DataRow("{ \"ramExpansion\": \"16k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"24k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    [DataRow("{ \"ramExpansion\": \"32k\" }", 0x1201, 0x1210, TapFormat.Ntsc)]
+    public void BasicOnTheVic20LoadsAtItsBasicStart(string options, int basic, int load, byte video)
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic", "options": {{options}}{{image}} } } }
+            """);
+
+        Write("main.s", $".include <environment.inc>\n.assert BASIC_START = ${basic:X4}, \"the VIC-20's\"\nDATA:\n    .byte 1\nSTART:\n    rts\n");
+        Project("");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20"));
+        build.Entry.Should().Be(load + 1);
+        string output = Path.Join(_folder, "artifacts", "vic20");
+        build.Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.tap"), "VIC-20 tape (TAP)",
+            "LOAD and RUN from the tape; the 1541 disk is adventure.d64"));
+
+        byte[] prg = File.ReadAllBytes(Path.Join(output, "adventure.prg"));
+        byte[] stub = PetSysProgram.Stub(load + 1, basicStart: basic);
+        stub[..2].Should().Equal((byte)basic, (byte)(basic >> 8));
+        prg.AsSpan(0, stub.Length).ToArray().Should().Equal(stub);
+        prg.AsSpan(stub.Length, 2 + load - basic - stub.Length).ToArray().Should().OnlyContain(value => value == 0);
+        prg[(2 + load - basic)..].Should().Equal(1, 0x60);
+
+        byte[] tap = TapFormat.Write(PetSysProgram.ToTape("ADVENTURE", prg).Pulses, TapFormat.Vic20Machine, video);
+        File.ReadAllBytes(Path.Join(output, "adventure.tap")).Should().Equal(tap);
+        CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(output, "adventure.d64"))).ReadFile("ADVENTURE").Should().Equal(prg);
+
+        Project(""", "image": { "boot": "disk" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20")).Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.d64"), "1541 disk (D64)",
+            "LOAD\"ADVENTURE\",8 and RUN, in a 1541 with its ROMs; the tape is adventure.tap"));
+    }
+
+    /// <summary>
+    ///  A VIC-20 <c>basic</c> launch, like the 64's, connects no drive for its tape and a 1541 as device 8 for its disk,
+    ///  and refuses the media options it decides; it runs the RAM expansion the program was built for, and refuses
+    ///  another.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnTheVic20LaunchesItsOwnMedia()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", "    rts\n");
+        // The target's options go into a launch that does not give them, as ProjectLaunch puts them.
+        JsonObject Launch(JsonObject launch)
+        {
+            ProjectTarget target = RetrocoreProject.Load(_folder).Target("vic20");
+            foreach ((string option, JsonNode? value) in target.Options)
+            {
+                if (!launch.ContainsKey(option)) { launch[option] = value?.DeepClone(); }
+            }
+
+            target.Built?.Launch(target, launch);
+            return launch;
+        }
+
+        Project("");
+        Launch([])["diskUnits"]?.AsArray().Should().BeEmpty();
+        JsonObject cassette = new()
+        {
+            ["cassette"] = "x"
+        };
+
+        Action given = () => Launch(cassette);
+        given.Should().Throw<ProjectException>().WithMessage("*so its options and its launch cannot give 'cassette'.");
+        Project(""", "image": { "boot": "disk" }""");
+        Launch([])["diskUnits"]?.ToJsonString().Should().Be("[8]");
+        JsonObject expanded = new()
+        {
+            ["ramExpansion"] = "8k"
+        };
+
+        Action other = () => Launch(expanded);
+        other.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's 'none' RAM expansion*cannot give another 'ramExpansion'.");
+        JsonObject none = new()
+        {
+            ["ramExpansion"] = null
+        };
+
+        Launch(none);
+
+        // A machine file that saved another expansion, which a launch that gives none would run, is refused too.
+        string file = Path.Join(_folder, "vic.machine.retrocore");
+        MachineFile machine = MachineFile.Create("vic", "vic20");
+        machine.Options = new JsonObject
+        {
+            ["ramExpansion"] = "8k"
+        };
+
+        machine.Save(file).Should().BeTrue();
+        JsonObject saved = new()
+        {
+            ["machineFile"] = file
+        };
+
+        Action onFile = () => Launch(saved);
+        onFile.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's 'none' RAM expansion*but its machine file runs '8k'*");
+        JsonObject relative = new()
+        {
+            ["machineFile"] = "vic.machine.retrocore",
+            ["workspaceFolder"] = _folder
+        };
+
+        Action inWorkspace = () => Launch(relative);
+        inWorkspace.Should().Throw<ProjectException>().WithMessage("*but its machine file runs '8k'*", "a relative path is the workspace's");
+
+        // A launch's own null is no expansion over the file's, as the program was built for.
+        JsonObject overFile = new()
+        {
+            ["machineFile"] = file,
+            ["ramExpansion"] = null
+        };
+
+        Launch(overFile);
+
+        Project(""", "options": { "ramExpansion": "8k" }""");
+        Launch([])["ramExpansion"]?.GetValue<string>().Should().Be("8k");
+        JsonObject onExpanded = new()
+        {
+            ["machineFile"] = file
+        };
+
+        Launch(onExpanded);
+        foreach (JsonNode? lesser in (JsonNode?[])["none", null])
+        {
+            JsonObject fewer = new()
+            {
+                ["ramExpansion"] = lesser
+            };
+
+            Action refused = () => Launch(fewer);
+            refused.Should().Throw<ProjectException>().WithMessage("*built for the VIC-20's '8k' RAM expansion*");
+        }
+
+        Project(""", "options": { "video": {} }""");
+        Action badVideo = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("vic20"));
+        badVideo.Should().Throw<ProjectException>().WithMessage("*target vic20: video must be a value*");
+    }
+
+    /// <summary>
+    ///  A Commodore 64 <c>basic</c> launch connects no drive for its tape and a 1541 as device 8 for its disk, refuses
+    ///  the media options it decides, and takes the 1541's ROMs from the target's <c>bootImage</c> only when the folder
+    ///  holds them.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnThe64LaunchesItsOwnMedia()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "c64": { "machine": "c64", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", "    rts\n");
+        JsonObject Launch(JsonObject launch)
+        {
+            ProjectTarget target = RetrocoreProject.Load(_folder).Target("c64");
+            target.Built?.Launch(target, launch);
+            return launch;
+        }
+
+        Project("");
+        Launch([])["diskUnits"]?.AsArray().Should().BeEmpty();
+        foreach (string option in (string[])["cassette", "disks", "diskUnits", "diskModel"])
+        {
+            JsonObject launch = new()
+            {
+                [option] = "x"
+            };
+
+            Action given = () => Launch(launch);
+            given.Should().Throw<ProjectException>().WithMessage($"*so its options and its launch cannot give '{option}'.");
+        }
+
+        Project(""", "image": { "boot": "disk" }""");
+        JsonObject disk = Launch([]);
+        disk["diskUnits"]?.ToJsonString().Should().Be("[8]");
+        disk.ContainsKey("driveRomDirectory").Should().BeFalse("the launch finds the 1541's ROMs, or builds the SDK's");
+
+        string empty = Path.Join(_folder, "roms");
+        Directory.CreateDirectory(empty);
+        Project(", \"image\": { \"boot\": \"disk\" }, \"bootImage\": \"roms\"");
+        Action noRoms = () => Launch([]);
+        noRoms.Should().Throw<ProjectException>().WithMessage("*its 'bootImage', *roms, does not hold MAME's c1541 set*");
+        JsonObject drives = new()
+        {
+            ["driveRomDirectory"] = empty
+        };
+
+        Launch(drives)["driveRomDirectory"]?.GetValue<string>().Should().Be(empty);
+    }
+
+    /// <summary>
     ///  A <c>basic</c> program's name on its tape and disk keeps the project name's letters, digits, <c>-</c> and
     ///  <c>.</c>, which CBM DOS takes and the PET types, so a project named with <c>_</c> builds.
     /// </summary>
@@ -632,6 +882,83 @@ public sealed class ProjectEnvironmentTests
 
         Fails(""", "files": [{ "path": "data.bin", "name": "prodos" }]""", Starts).Should().EndWith("two files on the disk are named PRODOS.");
         Fails(""", "files": [{ "path": "data.bin", "name": "Game.System" }]""", Starts).Should().EndWith("two files on the disk are named GAME.SYSTEM.");
+    }
+
+    /// <summary>
+    ///  A <c>prodos</c> target whose image boots <c>basic</c> is the BIN form: ProDOS's disk's boot blocks and
+    ///  <c>PRODOS</c>, then its <c>BASIC.SYSTEM</c>, the first system file, which ProDOS runs, then <c>STARTUP</c>, the
+    ///  AppleSoft program BASIC.SYSTEM runs, which <c>BRUN</c>s the program, a BIN file named for the project and cut
+    ///  to 15, whose aux type is its load address, then the target's files. Its map, BASIC.SYSTEM's, loads it at
+    ///  <c>$2000</c> and ends its free RAM below HIMEM, <c>$9600</c>; a program whose entry is not its first byte is
+    ///  <c>BLOAD</c>ed and called there, and may load elsewhere.
+    /// </summary>
+    [TestMethod]
+    public void ProdosBasicDiskHoldsBasicSystemStartupAndTheProgram()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "my-longer-adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": {
+                "bin": { "machine": "apple2-iiplus", "environment": "prodos", "image": { "boot": "basic" },
+                  "files": [{ "path": "data.bin", "name": "GAME.DAT", "address": "$4000" }] },
+                "called": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" }, "memoryMap": { "load": "$6000" } } } }
+            """);
+
+        Write("data.bin", "XYZ");
+        Write("main.s", "START:\n    rts\n");
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        TargetBuild build = ProjectBuild.Build(project.Target("bin"));
+        MemoryMap map = MemoryMap.Find(project.Target("bin"), Retrocore.Hosting.SdkModules.SdkDirectory) ?? throw new AssertFailedException("prodos has a map");
+        (map.Load, map.LoadArea.End).Should().Be((0x2000, 0x95FF), "BASIC.SYSTEM's map loads at $2000, below HIMEM");
+
+        SosVolume volume = SosVolume.Read(ProdosEnvironment.Disk(build, ProDosDisk()), proDosOrder: true);
+        volume.Block(0).Should().OnlyContain(value => value == 0xB0, "block 0 is ProDOS's boot loader");
+        volume.Files.Select(file => (file.Name, file.FileType, file.AuxType)).Should().Equal(
+            ("PRODOS", 0xFF, 0), ("BASIC.SYSTEM", 0xFF, 0x2000), ("STARTUP", 0xFC, 0x0801), ("MYLONGERADVENTU", 0x06, 0x2000),
+            ("GAME.DAT", 0x06, 0x4000));
+
+        volume.ReadFile("BASIC.SYSTEM").Should().Equal("BASIC"u8.ToArray());
+        volume.ReadFile("MYLONGERADVENTU").Should().Equal(0x60);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("STARTUP")).ToText().Should().Contain("BRUN MYLONGERADVENTU");
+
+        Write("main.s", "DATA:\n    .byte 1\nSTART:\n    rts\n");
+        build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("called"));
+        volume = SosVolume.Read(ProdosEnvironment.Disk(build, ProDosDisk()), proDosOrder: true);
+        volume.Files.Single(file => file.Name == "MYLONGERADVENTU").AuxType.Should().Be(0x6000);
+        Basic.BasicProgram.FromImage(Basic.BasicDialect.AppleSoft, volume.ReadFile("STARTUP")).ToText().Should().Contain("BLOAD MYLONGERADVENTU").And.Contain("CALL 24577");
+    }
+
+    /// <summary>
+    ///  A <c>prodos</c> target's image boots <c>system</c> or <c>basic</c>, and the BIN form's program cannot take the
+    ///  name of a file BASIC.SYSTEM needs.
+    /// </summary>
+    [TestMethod]
+    public void ProdosBasicRefusesWhatItCannotStart()
+    {
+        Write("main.s", "rts\n");
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "dos" } } } }
+            """);
+
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        build.Should().Throw<ProjectException>().Which.Message.Should().Contain("the 'prodos' environment boots 'system' or 'basic', not 'dos'");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "startup", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        build = () => ProdosEnvironment.Disk(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")), ProDosDisk());
+        build.Should().Throw<ProjectException>().Which.Message.Should().EndWith(
+            "the program would be STARTUP on the disk, a file ProDOS or BASIC.SYSTEM needs; give the project another 'name'.");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "prodos", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iie", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        build.Should().Throw<ProjectException>().Which.Message.Should().EndWith(
+            "the program would be PRODOS on the disk, a file ProDOS or BASIC.SYSTEM needs; give the project another 'name'.");
     }
 
     /// <summary>
@@ -895,11 +1222,11 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
-    ///  A <c>trsdos</c> target links at its map's load address, <c>$5200</c> under LDOS on the Model III, and writes its
-    ///  <c>/CMD</c> load module, which starts at its entry wherever that is; with the DOS's disk found by its hash, it
-    ///  writes that disk, as DMK, with the program and its files added, and without it, the module alone with a note
+    ///  A <c>trsdos</c> target links at its map's load address, <c>$5200</c> under LDOS on the Model III, and writes
+    ///  its <c>/CMD</c> load module, which starts at its entry wherever that is; with the DOS's disk found by its hash,
+    ///  it writes that disk, as DMK, with the program and its files added, and without it, the module alone with a note
     ///  naming the disk; the Model 4's links at <c>$3000</c> onto its own DOS's disk. A file on the disk keeps no load
-    ///  address, the program's name is not a DOS library command's, and only the Model III and 4 build yet.
+    ///  address, the program's name is not a DOS library command's, and only the Model III, 4 and 4P build yet.
     /// </summary>
     [TestMethod]
     public void TrsdosWritesItsCommandAndDisk()
@@ -957,7 +1284,7 @@ public sealed class ProjectEnvironmentTests
         }
 
         Action model1 = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model1"));
-        model1.Should().Throw<ProjectException>().WithMessage("*the 'trsdos' environment builds only for the Model III and the Model 4 yet*");
+        model1.Should().Throw<ProjectException>().WithMessage("*the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet*");
 
         Write("retrocore.json", """
             { "sdk": "1", "name": "dir", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model4", "environment": "trsdos" } } }
@@ -977,6 +1304,8 @@ public sealed class ProjectEnvironmentTests
         builder.BootFrom(boot);
         builder.Add("README", 0x04, 0, "R"u8);
         builder.Add("PRODOS", 0xFF, 0, "SYSTEM"u8);
+        builder.Add("BITSY.BOOT", 0xFF, 0x2000, "B"u8);
+        builder.Add("BASIC.SYSTEM", 0xFF, 0x2000, "BASIC"u8);
         return builder.Build(proDosOrder: true);
     }
 
@@ -994,6 +1323,23 @@ public sealed class ProjectEnvironmentTests
         Write("hello.s", ".include <environments/wozmon/environment.inc>\nrts");
         Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("bare"));
         build.Should().Throw<ProjectException>().WithMessage("*environment.inc for wozmon is for targets whose environment is wozmon.*");
+    }
+
+    /// <summary>
+    ///  The TRS-80's <c>machine.inc</c> refuses a <c>cpm</c> target, whose Model 4 system pages the ROM it calls out;
+    ///  the environment's own header, which names the same <c>RETURN</c>, is the one such a target includes.
+    /// </summary>
+    [TestMethod]
+    public void Trs80HeaderIsNotForCpm()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "hello", "cpu": "z80", "sources": ["hello.s"],
+              "targets": { "cpm": { "machine": "trs80-model4", "environment": "cpm" } } }
+            """);
+
+        Write("hello.s", ".include <machine.inc>\n.include <environment.inc>\n    RET\n");
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("cpm"));
+        build.Should().Throw<ProjectException>().WithMessage("*machine.inc for the TRS-80 is not for cpm, which pages the ROM out.*");
     }
 
     private static byte[] Bytes(Apple1Machine machine, int address, int count) =>

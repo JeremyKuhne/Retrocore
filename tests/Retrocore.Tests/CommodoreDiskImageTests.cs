@@ -9,7 +9,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Commodore disk images: a D64's sectors laid out as GCR and read back, and a G64's cells kept as they are.
+///  Commodore disk images: a D64's or D71's sectors laid out as GCR and read back, and a G64's or G71's cells kept as
+///  they are.
 /// </summary>
 [TestClass]
 public class CommodoreDiskImageTests
@@ -77,6 +78,91 @@ public class CommodoreDiskImageTests
         blank.Losses[0].Should().Be("track 1, sector 0, which does not read, written as zeros.");
 
         FluentActions.Invoking(() => CommodoreDiskCodec.Load(new byte[1000])).Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  A D71's 1,366 sectors read back the same: each side laid out as a D64's, the second side's headers naming
+    ///  tracks 36-70 (the VICE manual, 17.7; the 1571 User's Guide, appendix C).
+    /// </summary>
+    [TestMethod]
+    public void D71RoundTrips()
+    {
+        byte[] image = RandomImage(D71Format.Size);
+        CommodoreDisk disk = D71Format.Read(image);
+        disk.Back.Should().NotBeNull();
+        (byte[] written, IReadOnlyList<string> unreadable) = D71Format.Write(disk);
+        unreadable.Should().BeEmpty();
+        written.Should().Equal(image);
+
+        // Track 36 is the second side's first track, at its position 0, and its headers name it.
+        byte[] sectors = new byte[21 * GcrLayout.SectorSize];
+        CommodoreDisk back = disk.TakeBack();
+        bool[] found = GcrLayout.ReadTrack(back.Track(0), back.BitCount(0), 1, sectors, CommodoreDos.Dos2, side: 1);
+        found.Should().AllBeEquivalentTo(expectation: true);
+        GcrLayout.ReadTrack(back.Track(0), back.BitCount(0), 1, sectors).Should().AllBeEquivalentTo(expectation: false);
+        sectors.AsSpan(0, 21 * GcrLayout.SectorSize).ToArray().Should().NotEqual(new byte[21 * GcrLayout.SectorSize]);
+    }
+
+    /// <summary>
+    ///  A G71 keeps both sides' cells: the second side as half-tracks 85-168, signed <c>GCR-1571</c> (the VICE manual,
+    ///  17.3.2); the codec reads it, and D71 and G71 by their contents.
+    /// </summary>
+    [TestMethod]
+    public void G71RoundTrips()
+    {
+        byte[] image = RandomImage(D71Format.Size);
+        byte[] g71 = G64Format.Write(D71Format.Read(image));
+        G64Format.IsG71(g71).Should().BeTrue();
+        g71[9].Should().Be(168);
+        CommodoreDisk disk = G64Format.Read(g71);
+        G64Format.Write(disk).Should().Equal(g71);
+        D71Format.Write(disk).Image.Should().Equal(image);
+        CommodoreDiskCodec.Load(g71).Codec.Format.Should().Be("G71");
+        CommodoreDiskCodec.Load(image).Codec.Format.Should().Be("D71");
+    }
+
+    /// <summary>
+    ///  Any disk has a second side, blank on one read from a single-sided image and not a change; what is written
+    ///  there is the disk's change, and a single-sided image lists it as a loss, while a D71 keeps it and writes a
+    ///  missing second side as zeros.
+    /// </summary>
+    [TestMethod]
+    public void TheSecondSideIsTheDisks()
+    {
+        byte[] image = RandomImage();
+        CommodoreDisk disk = D64Format.Read(image);
+        long version = disk.Version;
+        disk.Back.Should().BeNull();
+        new CommodoreDiskCodec("D71").Encode(disk.Snapshot()).Losses.Should().Equal(
+            "every sector of side 1 (tracks 36-70), which does not read, written as zeros.");
+
+        CommodoreDisk back = disk.TakeBack();
+        disk.TakeBack().Should().BeSameAs(back);
+        disk.IsDirty.Should().BeFalse();
+        disk.Version.Should().Be(version);
+        G64Format.IsG64(disk.Snapshot().Image.Span).Should().BeTrue("a side only looked at leaves the snapshot a G64");
+        back.IsWriteProtected.Should().BeFalse();
+        disk.IsWriteProtected = true;
+        back.IsWriteProtected.Should().BeTrue();
+        disk.IsWriteProtected = false;
+
+        (byte[] bits, int count) = GcrLayout.WriteTrack(1, new byte[21 * GcrLayout.SectorSize], (0x41, 0x42), side: 1);
+        back.SetTrack(0, bits, count, 3);
+        disk.IsDirty.Should().BeTrue();
+        disk.Version.Should().BeGreaterThan(version);
+        G64Format.IsG71(disk.Snapshot().Image.Span).Should().BeTrue();
+
+        EncodedImage d64 = new CommodoreDiskCodec("D64").Encode(disk.Snapshot());
+        d64.Bytes.Should().Equal(image);
+        d64.Losses.Should().Equal("side 1 (tracks 36-70), which a D64 image has no place for.");
+        EncodedImage g64 = new CommodoreDiskCodec("G64").Encode(disk.Snapshot());
+        G64Format.IsG64(g64.Bytes).Should().BeTrue();
+        g64.Losses.Should().HaveCount(1);
+
+        EncodedImage d71 = new CommodoreDiskCodec("D71").Encode(disk.Snapshot());
+        d71.Bytes.AsSpan(0, D64Format.Size).ToArray().Should().Equal(image);
+        d71.Losses.Should().HaveCount(GcrLayout.Sectors - 21, "only track 36 was written");
+        d71.Losses[0].Should().Be("track 37, sector 0, which does not read, written as zeros.");
     }
 
     /// <summary>

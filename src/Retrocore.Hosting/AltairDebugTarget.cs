@@ -192,7 +192,7 @@ internal sealed partial class AltairDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new AltairMachine Machine => _machine;
+    internal AltairMachine Machine => _machine;
 
     /// <inheritdoc/>
     public override string ThreadName => "Altair 8080";
@@ -237,10 +237,10 @@ internal sealed partial class AltairDebugTarget
     /// </summary>
     internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => AltairMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -310,7 +310,7 @@ internal sealed partial class AltairDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)

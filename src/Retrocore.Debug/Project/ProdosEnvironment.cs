@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Basic;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 using Retrocore.Media;
@@ -11,19 +12,30 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>prodos</c> environment: an Apple II program as a ProDOS system file, <c>&lt;NAME&gt;.SYSTEM</c>, on a disk
-///  with ProDOS 2.4.3, which ProDOS loads at <c>$2000</c> and starts at its first byte as the disk boots.
+///  with ProDOS 2.4.3, which ProDOS loads at <c>$2000</c> and starts at its first byte as the disk boots; or as a BIN
+///  file that BASIC.SYSTEM's <c>STARTUP</c> runs.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   ProDOS is not an SDK source, so the disk is built from ProDOS 2.4.3's own disk, found by its hash (<see
-///   cref="BootMedia"/>): its boot blocks and its <c>PRODOS</c> file, then the program as a SYS file (type <c>$FF</c>)
-///   loading at <c>$2000</c>, named for the project, and the target's <c>files</c>, each a BIN file (type <c>$06</c>)
-///   whose aux type is its <c>address</c>, or 0, for a program to read with the MLI's OPEN and READ. ProDOS runs the
-///   volume's first system file whose name ends <c>.SYSTEM</c>, the program, as it starts, at <c>$2000</c>, so the
-///   program's entry is its first byte, or its first byte is a <c>JMP</c>, as under SOS. The disk is
-///   <c>&lt;name&gt;.po</c>, in ProDOS's block order, and the binary is the SYS file's bytes. Without ProDOS 2.4.3 the
-///   build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes the binary and leaves the
-///   disk out. <c>"image": false</c> leaves the disk out. A launch boots the disk in slot 6, drive 1.
+///   cref="BootMedia"/>): its boot blocks and its <c>PRODOS</c> file, then, in the system form, the default, the
+///   program as a SYS file (type <c>$FF</c>) loading at <c>$2000</c>, named for the project, and the target's
+///   <c>files</c>, each a BIN file (type <c>$06</c>) whose aux type is its <c>address</c>, or 0, for a program to read
+///   with the MLI's OPEN and READ. ProDOS runs the volume's first system file whose name ends <c>.SYSTEM</c>, the
+///   program, as it starts, at <c>$2000</c>, so the program's entry is its first byte, or its first byte is a
+///   <c>JMP</c>, as under SOS. The disk is <c>&lt;name&gt;.po</c>, in ProDOS's block order, and the binary is the
+///   program's file's bytes. Without ProDOS 2.4.3 the build fails naming it, as a launch does, or with
+///   <c>--allow-missing-media</c> writes the binary and leaves the disk out. <c>"image": false</c> leaves the disk out.
+///   A launch boots the disk in slot 6, drive 1.
+///  </para>
+///  <para>
+///   A target whose <c>image</c> gives <c>"boot": "basic"</c> is the BIN form instead: the disk has ProDOS's own
+///   <c>BASIC.SYSTEM</c> as its system file, which runs the AppleSoft program <c>STARTUP</c> as it starts, and
+///   <c>STARTUP</c> <c>BRUN</c>s the program, as DOS 3.3's <c>HELLO</c> does, or, where its entry is not its first
+///   byte, <c>BLOAD</c>s it and <c>CALL</c>s its entry. The program is a BIN file whose aux type is its load address,
+///   named for the project (cut to 15). Its map, <c>apple2-48k-basic</c>, leaves out what BASIC.SYSTEM and
+///   <c>STARTUP</c> keep, and loads the program at <c>$2000</c>, above <c>STARTUP</c>, which goes on running once the
+///   program returns.
 ///  </para>
 /// </remarks>
 internal sealed class ProdosEnvironment : TargetEnvironment
@@ -49,6 +61,31 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     internal const int BinaryType = 0x06;
 
     /// <summary>
+    ///  ProDOS's file type of an AppleSoft program, which <c>STARTUP</c> is: BAS.
+    /// </summary>
+    internal const int AppleSoftType = 0xFC;
+
+    /// <summary>
+    ///  Where AppleSoft programs load, <c>STARTUP</c>'s aux type.
+    /// </summary>
+    internal const int AppleSoftAddress = 0x0801;
+
+    /// <summary>
+    ///  The image a target's <c>image.boot</c> gives for the BIN form, which BASIC.SYSTEM's <c>STARTUP</c> runs.
+    /// </summary>
+    internal const string BasicBoot = "basic";
+
+    /// <summary>
+    ///  ProDOS's BASIC, the system file the BIN form's disk boots.
+    /// </summary>
+    internal const string BasicSystem = "BASIC.SYSTEM";
+
+    /// <summary>
+    ///  The AppleSoft program BASIC.SYSTEM runs as it starts.
+    /// </summary>
+    internal const string Startup = "STARTUP";
+
+    /// <summary>
     ///  The name a system file ends in, which ProDOS looks for as it starts.
     /// </summary>
     internal const string SystemSuffix = ".SYSTEM";
@@ -67,6 +104,15 @@ internal sealed class ProdosEnvironment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override bool BuildsImage => true;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   <c>system</c>, the program as ProDOS's system file, and <c>basic</c>, the BIN form, which BASIC.SYSTEM's
+    ///   <c>STARTUP</c> runs.
+    ///  </para>
+    /// </remarks>
+    internal override IReadOnlyList<string> Boots { get; } = ["system", BasicBoot];
 
     /// <inheritdoc/>
     internal override bool BootsImage => true;
@@ -138,34 +184,42 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     {
         ProjectTarget target = build.Target;
         string program = ProgramName(target);
-        (int start, byte[] bytes) = SystemProgram(build);
+        bool basic = target.ImageBoot == BasicBoot;
+        (int start, byte[] bytes) = basic ? ProjectBuild.Image(build) : SystemProgram(build);
+        string binary = basic
+            ? $"the binary is the BIN file {program}, which STARTUP loads at ${start:X4}"
+            : $"the binary is the system file {program}, which ProDOS loads at ${start:X4}";
+
         if (!target.BuildsImage)
         {
-            return new(File: null, FileKind: null, Image: null, ImageKind: null, $"the binary is the system file {program}, which ProDOS loads at ${start:X4}");
+            return new(File: null, FileKind: null, Image: null, ImageKind: null, binary);
         }
 
         if (Find(target) is not { } system)
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, BootSet);
-            return new(File: null, FileKind: null, Image: null, ImageKind: null,
-                $"the binary is the system file {program}, which ProDOS loads at ${start:X4}",
+            return new(File: null, FileKind: null, Image: null, ImageKind: null, binary,
                 BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
         }
 
         string disk = Beside(build, ".po");
         File.WriteAllBytes(disk, Disk(build, File.ReadAllBytes(system)));
-        return new(File: null, FileKind: null, disk, "ProDOS disk", $"boot the disk, and ProDOS starts {program}");
+        return new(File: null, FileKind: null, disk, "ProDOS disk", basic
+            ? $"boot the disk, and BASIC.SYSTEM's {Startup} runs {program}"
+            : $"boot the disk, and ProDOS starts {program}");
     }
 
     /// <summary>
     ///  Builds a target's ProDOS disk from ProDOS's own: its boot blocks and <c>PRODOS</c>, then the program as its
-    ///  system file, then the target's files.
+    ///  system file, then the target's files; or, for the BIN form, <c>BASIC.SYSTEM</c>, <c>STARTUP</c> and the
+    ///  program as a BIN file before the target's files.
     /// </summary>
     /// <param name="build">The build.</param>
     /// <param name="system">ProDOS 2.4.3's disk, in ProDOS order.</param>
     /// <returns>The disk's 143,360 bytes, in ProDOS order.</returns>
     /// <exception cref="ProjectException">
-    ///  ProDOS's disk has no <c>PRODOS</c>, a file's name is not a ProDOS name or is taken, or the files do not fit.
+    ///  ProDOS's disk has no <c>PRODOS</c> (or, for the BIN form, <c>BASIC.SYSTEM</c>), a file's name is not a ProDOS
+    ///  name or is taken, or the files do not fit.
     /// </exception>
     /// <exception cref="IOException">A file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
@@ -173,14 +227,24 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     {
         ProjectTarget target = build.Target;
         string where = $"{target.Project.File}: target {target.Name}";
-        (int start, byte[] bytes) = SystemProgram(build);
+        bool basic = target.ImageBoot == BasicBoot;
+        (int start, byte[] bytes) = basic ? ProjectBuild.Image(build) : SystemProgram(build);
         string program = ProgramName(target);
+        if (basic && program is ProDosFile or BasicSystem or Startup)
+        {
+            throw new ProjectException(
+                $"{where}: the program would be {program} on the disk, a file ProDOS or BASIC.SYSTEM needs; give the project another 'name'.");
+        }
+
         SosVolumeBuilder builder = new(SosEnvironment.VolumeName(target));
         try
         {
             SosVolume source = SosVolume.Read(system, proDosOrder: true);
             builder.BootFrom(source);
             builder.Add(source, ProDosFile);
+
+            // ProDOS runs the volume's first system file, so BASIC.SYSTEM comes before any other.
+            if (basic) { builder.Add(source, BasicSystem); }
         }
         catch (Exception exception) when (exception is InvalidDataException or FileNotFoundException)
         {
@@ -190,7 +254,17 @@ internal sealed class ProdosEnvironment : TargetEnvironment
         HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase), ProDosFile, program];
         try
         {
-            builder.Add(program, SystemType, start, bytes);
+            if (basic)
+            {
+                names.UnionWith([BasicSystem, Startup]);
+                builder.Add(Startup, AppleSoftType, AppleSoftAddress, StartupProgram(build, start, program));
+                builder.Add(program, BinaryType, start, bytes);
+            }
+            else
+            {
+                builder.Add(program, SystemType, start, bytes);
+            }
+
             foreach (TargetFile data in target.Files)
             {
                 string name = data.Name ?? Path.GetFileName(data.Path).ToUpperInvariant();
@@ -244,14 +318,37 @@ internal sealed class ProdosEnvironment : TargetEnvironment
 
     /// <summary>
     ///  Gets the name of a target's program on its disk: its project's name in capitals, its letters, digits and
-    ///  periods, from a letter, cut to eight, then <c>.SYSTEM</c>.
+    ///  periods, from a letter, cut to eight, then <c>.SYSTEM</c>; or for the BIN form, cut to 15.
     /// </summary>
     /// <param name="target">The target.</param>
-    /// <returns>The name, such as <c>ADVENTUR.SYSTEM</c>.</returns>
+    /// <returns>The name, such as <c>ADVENTUR.SYSTEM</c>, or <c>ADVENTURE</c>.</returns>
     internal static string ProgramName(ProjectTarget target)
     {
         string name = SosEnvironment.VolumeName(target);
-        return name[..Math.Min(name.Length, NameLength - SystemSuffix.Length)] + SystemSuffix;
+        return target.ImageBoot == BasicBoot
+            ? name[..Math.Min(name.Length, NameLength)]
+            : name[..Math.Min(name.Length, NameLength - SystemSuffix.Length)] + SystemSuffix;
+    }
+
+    /// <summary>
+    ///  Builds the BIN form's <c>STARTUP</c>: one AppleSoft line that <c>BRUN</c>s the program, or <c>BLOAD</c>s it and
+    ///  <c>CALL</c>s its entry where that is not its first byte.
+    /// </summary>
+    /// <param name="build">The build.</param>
+    /// <param name="start">The program's load address.</param>
+    /// <param name="program">The program's name on the disk.</param>
+    /// <returns>The program's bytes, as AppleSoft keeps it at <c>$0801</c>.</returns>
+    /// <exception cref="ProjectException">The line does not parse.</exception>
+    internal static byte[] StartupProgram(TargetBuild build, int start, string program)
+    {
+        string text = build.Entry == start
+            ? $"10 PRINT CHR$(4);\"BRUN {program}\"\n"
+            : $"10 PRINT CHR$(4);\"BLOAD {program}\":CALL {build.Entry}\n";
+
+        BasicProgram startup = BasicProgram.Parse(text, BasicDialect.AppleSoft).Program
+            ?? throw new ProjectException($"{build.Target.Project.File}: target {build.Target.Name}: {Startup} does not parse.");
+
+        return startup.ToImage(address: AppleSoftAddress);
     }
 
     // The disk of ProDOS 2.4.3, found by its hash, or null.

@@ -4262,6 +4262,9 @@ REPORT_ERROR:
     EXX
     CP $14
     JR NC,PRINT_ERROR
+;; An error ONERR can take: every error below $14, Break ($13) among them. STOP ($14) and Can't Continue ($15)
+;; go straight to PRINT_ERROR.
+REPORT_TRAPPABLE_ERROR:
     EXX
     BIT 0,B
     EXX

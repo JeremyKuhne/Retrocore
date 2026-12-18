@@ -37,11 +37,12 @@ namespace Retrocore.Basic;
 ///  </para>
 ///  <para>
 ///   SAVE writes a program as text, each line as SmartBASIC lists it with LIST_SPACE 0, and LOAD types the file's
-///   lines in after a NEW (<see cref="FromImage"/>, <see cref="Image"/>). Writing a program into memory, clearing the
-///   variables and the running line are left for BASIC-level debugging, which needs SmartBASIC's run-time state.
+///   lines in after a NEW (<see cref="FromImage"/>, <see cref="Image"/>). <see cref="Write"/> puts a program into memory
+///   as typing it after a NEW would; the running line is in the Z80's alternate registers, which the debug target
+///   reads.
 ///  </para>
 /// </remarks>
-internal sealed class SmartBasicDialect : BasicDialect
+internal sealed partial class SmartBasicDialect : BasicDialect
 {
     /// <summary>
     ///  LINE_INDEX: the program's line index, its lowest byte (2 bytes).
@@ -90,7 +91,7 @@ internal sealed class SmartBasicDialect : BasicDialect
     internal const int StringsTop = 0x3EEF;
 
     /// <summary>
-    ///  STRINGS_START: the strings' start, just past the arrays (2 bytes).
+    ///  STRINGS_START: the strings' start, at ARRAYS_END, just past the names area (2 bytes).
     /// </summary>
     internal const int StringsStart = 0x3EF3;
 
@@ -116,6 +117,16 @@ internal sealed class SmartBasicDialect : BasicDialect
     internal const int ProgramTop = 0xD180;
 
     /// <summary>
+    ///  The top of SmartBASIC's stack, which RESET_STACK sets SP to.
+    /// </summary>
+    internal const int StackTop = 0xD380;
+
+    /// <summary>
+    ///  FOR_FRAME's address, the first word of each FOR loop's frame on the stack, which NEXT returns into.
+    /// </summary>
+    internal const int ForFrame = 0x2231;
+
+    /// <summary>
     ///  The bytes of a symbol table entry.
     /// </summary>
     internal const int SymbolSize = 5;
@@ -129,6 +140,11 @@ internal sealed class SmartBasicDialect : BasicDialect
     ///  The symbols NEW keeps: the built-in functions.
     /// </summary>
     internal const int BuiltinCount = 29;
+
+    /// <summary>
+    ///  The symbol number of USR, which calls machine code, among the built-in functions.
+    /// </summary>
+    internal const int UsrSymbol = 26;
 
     // The most lines the index can hold: a line is at least 4 bytes of index and 3 of tokens.
     private const int MaximumLines = 0x10000 / 7;
@@ -295,7 +311,8 @@ internal sealed class SmartBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   SmartBASIC keeps the running line in a register, so whether it is running is left for BASIC-level debugging.
+    ///   SmartBASIC keeps the running line in a register, out of memory's reach: the Adam's debug target answers it
+    ///   from the registers.
     ///  </para>
     /// </remarks>
     /// <exception cref="NotSupportedException">Always.</exception>
@@ -505,43 +522,6 @@ internal sealed class SmartBasicDialect : BasicDialect
 
         return [.. bytes];
     }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   From the line index to the end of the highest line's tokens.
-    ///  </para>
-    /// </remarks>
-    internal override (int Start, int End) ProgramBounds(IBasicMemory memory)
-    {
-        int index = BasicProgram.Word(memory, LineIndex);
-        int count = Math.Min(BasicProgram.Word(memory, LineCount), MaximumLines);
-        int end = index + (count * IndexEntrySize);
-        for (int line = 0; line < count; line++)
-        {
-            int at = BasicProgram.Word(memory, index + (line * IndexEntrySize) + 2);
-            int limit = at + 0x10000;
-            while (at < 0xFFFF && at < limit && memory.Read(at) != 0) { at += memory.Read(at) + 1; }
-            end = Math.Max(end, Math.Min(at + 1, 0x10000));
-        }
-
-        return (index, end);
-    }
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
-    internal override byte[] MemoryImage(BasicProgram program, int start) =>
-        throw new NotSupportedException($"Laying out {DisplayName}'s program in memory is not supported yet.");
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
-    internal override int WriteLimit(IBasicMemory memory) =>
-        throw new NotSupportedException($"Writing {DisplayName}'s program into memory is not supported yet.");
-
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: clearing is left for BASIC-level debugging.</exception>
-    internal override void Clear(IBasicMemory memory) =>
-        throw new NotSupportedException($"Clearing {DisplayName}'s variables is not supported yet.");
 
     /// <inheritdoc/>
     internal override CrunchOutput Crunch(ReadOnlySpan<int> text)

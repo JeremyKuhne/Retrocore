@@ -20,9 +20,10 @@ namespace Retrocore.Debug.Project;
 ///   The SDK ships a map for each machine and environment, with RAM size variants:
 ///   <c>Sdk/1/environments/&lt;environment&gt;/&lt;name&gt;.map.json</c>, where the name is the first of
 ///   <c>&lt;catalog id&gt;-&lt;RAM&gt;k</c>, <c>&lt;catalog id&gt;</c>, <c>&lt;family&gt;-&lt;RAM&gt;k</c> and
-///   <c>&lt;family&gt;</c> that exists, the RAM being the target's <c>RC_RAM_KB</c>. A machine with no map at all
-///   builds as before, at its launch's load address with no checks; one whose family has maps but none for its RAM is
-///   an error.
+///   <c>&lt;family&gt;</c> that exists, the RAM being the target's <c>RC_RAM_KB</c>; where the target's
+///   <c>image.boot</c> gives a boot, those four names with <c>-&lt;boot&gt;</c> after them come first. A machine with
+///   no map at all builds as before, at its launch's load address with no checks; one whose family has maps but none
+///   for its RAM is an error.
 ///  </para>
 ///  <para>
 ///   Every address from <c>$0100</c> up is in a free area or a reserved one, never both; the zero page is given as
@@ -128,6 +129,13 @@ internal sealed class MemoryMap
         [
             $"{target.Machine.Id}-{kilobytes}k", target.Machine.Id, $"{target.Machine.Family}-{kilobytes}k", target.Machine.Family
         ];
+
+        // A target whose image.boot names a boot, as prodos's BIN form's does, has its own map where the SDK gives one:
+        // each name with the boot after it, before the names alone.
+        if (target.ImageBoot is { } boot)
+        {
+            names = [.. names.Select(name => $"{name}-{boot}"), .. names];
+        }
 
         foreach (string name in names)
         {

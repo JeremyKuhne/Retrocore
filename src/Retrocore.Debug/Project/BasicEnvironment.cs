@@ -10,19 +10,19 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  The <c>basic</c> environment: a PET program as a PRG whose BASIC line <c>SYS</c>es it, loaded from a tape, or from
-///  a 4040 disk when the drive's ROMs are found, and started with <c>RUN</c>.
+///  The <c>basic</c> environment: a PET, Commodore 64 or VIC-20 program as a PRG whose BASIC line <c>SYS</c>es it,
+///  loaded from a tape, or from a disk, and started with <c>RUN</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Its file, <c>&lt;name&gt;.prg</c>, loads at BASIC's start, <c>$0401</c>: the line <c>10 SYS&lt;entry&gt;</c>, then
-///   zeros to the map's load address, <c>$0410</c>, then the program. It goes on a TAP tape, <c>&lt;name&gt;.tap</c>,
-///   which plays from the SDK's sources alone, and on a CBM DOS 2 disk for the 4040, <c>&lt;name&gt;.d64</c>, each
-///   under the name <see cref="ProgramName"/> gives. A launch boots the tape: it types <c>LOAD</c> at BASIC's prompt with
-///   PLAY down, and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c>
-///   boots the disk instead, in unit 8's drive 0, with <c>LOAD"&lt;NAME&gt;",8</c>; that needs the 4040's ROMs, which
-///   the launch finds by their hashes (<see cref="BootMedia"/>). <c>"image": false</c> leaves the tape and the disk
-///   out.
+///   Its file, <c>&lt;name&gt;.prg</c>, loads at BASIC's start (<see cref="BasicStart"/>), <c>$0401</c> on a PET,
+///   <c>$0801</c> on the 64 and <c>$1001</c>, <c>$0401</c> or <c>$1201</c> on a VIC-20, by its RAM: the line <c>10 SYS&lt;entry&gt;</c>, then zeros to the map's load address, then the
+///   program. It goes on a TAP tape, <c>&lt;name&gt;.tap</c>, which plays from the SDK's sources alone, and on a CBM DOS
+///   2 disk, <c>&lt;name&gt;.d64</c>, for the PET's 4040 or the 64's or VIC-20's 1541, each under the name
+///   <see cref="ProgramName"/> gives. A launch boots the tape: it types <c>LOAD</c> at BASIC's prompt with PLAY down,
+///   and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c> boots the disk
+///   instead, in device 8, with <c>LOAD"&lt;NAME&gt;",8</c>; the drive runs MAME's dumps of its ROMs where the launch
+///   finds them, and the SDK's build of them otherwise. <c>"image": false</c> leaves the tape and the disk out.
 ///  </para>
 /// </remarks>
 internal sealed class BasicEnvironment : TargetEnvironment
@@ -36,6 +36,27 @@ internal sealed class BasicEnvironment : TargetEnvironment
     ///  The disk's ID, which CBM DOS writes beside its name.
     /// </summary>
     internal const string DiskId = "RC";
+
+    /// <summary>
+    ///  Where BASIC's program starts on the Commodore 64, which its PRG loads at.
+    /// </summary>
+    internal const int C64BasicStart = 0x0801;
+
+    /// <summary>
+    ///  Where BASIC's program starts on a VIC-20 with no expansion, in its own RAM.
+    /// </summary>
+    internal const int Vic20BasicStart = 0x1001;
+
+    /// <summary>
+    ///  Where BASIC's program starts on a VIC-20 with the 3K expansion alone, in the 3K.
+    /// </summary>
+    internal const int Vic20With3KBasicStart = 0x0401;
+
+    /// <summary>
+    ///  Where BASIC's program starts on a VIC-20 with RAM in block 1, after the screen, which that RAM moves to
+    ///  <c>$1000</c>.
+    /// </summary>
+    internal const int Vic20ExpandedBasicStart = 0x1201;
 
     // The most characters a CBM file name, and a tape's, has.
     private const int NameLength = 16;
@@ -82,10 +103,69 @@ internal sealed class BasicEnvironment : TargetEnvironment
     ///   Without them, and with no <c>bootImage</c>, the drive runs the SDK's build of its ROMs. BASIC 1's PET, whose
     ///   IEEE-488 routines stop disk drives working, boots only its tape.
     ///  </para>
+    ///  <para>
+    ///   On the 64 and the VIC-20 the tape goes in the Datasette with no drive connected, and the disk in a 1541
+    ///   connected as device 8, which runs MAME's <c>c1541</c> set from the launch's <c>driveRomDirectory</c>, else
+    ///   the target's <c>bootImage</c>, which must hold it, else the folders the machine's launch searches, and the
+    ///   SDK's build of its ROMs otherwise. A VIC-20's <c>ramExpansion</c> places BASIC, so a launch that gives
+    ///   another expansion than the target's is refused; a target that gives one runs it over its machine file's, and
+    ///   one that gives none is refused when its machine file saved one.
+    ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
     {
         string where = $"{target.Project.File}: target {target.Name}";
+        if (SerialBus(target))
+        {
+            foreach (string option in (string[])["cassette", "disks", "diskUnits", "diskModel"])
+            {
+                if (launch.ContainsKey(option))
+                {
+                    throw new ProjectException(
+                        $"{where}: a basic target boots its own tape or disk, so its options and its launch cannot give '{option}'.");
+                }
+            }
+
+            // A VIC-20's RAM places BASIC, so the machine runs the expansion the program was built for: a launch may
+            // not give another. The launch has the target's where it gives none, as ProjectLaunch copies the target's
+            // options in, and none or null is no expansion, as the VIC-20's launch reads it. Where the launch has no
+            // ramExpansion at all, the target's machine file's applies, which must be the same.
+            if (target.Machine.Family == "vic20")
+            {
+                string built = Text(target.Options, "ramExpansion", where) ?? "none";
+                string given = Text(launch, "ramExpansion", where) ?? "none";
+                if (given != built)
+                {
+                    throw new ProjectException(
+                        $"{where}: its program is built for the VIC-20's '{built}' RAM expansion, which places BASIC, so its launch cannot give another 'ramExpansion'.");
+                }
+
+                if (!launch.ContainsKey("ramExpansion") && SavedExpansion(launch, where) is { } saved && saved != built)
+                {
+                    throw new ProjectException(
+                        $"{where}: its program is built for the VIC-20's '{built}' RAM expansion, which places BASIC, but its machine file runs '{saved}'; set the target's 'ramExpansion' option to '{saved}', or change the machine file.");
+                }
+            }
+
+            JsonArray units = [];
+            if (target.ImageBoot == "disk") { units.Add((JsonNode)8); }
+            launch["diskUnits"] = units;
+            if (target.ImageBoot != "disk" || launch.String("driveRomDirectory") is { Length: > 0 }) { return; }
+            if (target.BootImage is { } folder)
+            {
+                // A folder the target names must hold the 1541's ROMs, as a PET's must hold the 4040's.
+                if (Vic20DebugTarget.LoadDiskRoms(folder).GetValueOrDefault("1541") is null)
+                {
+                    throw new ProjectException(
+                        $"{where}: it boots its 1541 disk, but its 'bootImage', {folder}, does not hold MAME's c1541 set (325302-01 and 901229-06).");
+                }
+
+                launch["driveRomDirectory"] = folder;
+            }
+
+            return;
+        }
+
         foreach (string option in (string[])["cassette1", "disks", "diskUnits", "diskModel"])
         {
             if (launch.ContainsKey(option))
@@ -125,7 +205,8 @@ internal sealed class BasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   BASIC 1's PET cannot boot the disk, as its IEEE-488 routines have the bug that stops disk drives working, and a
-    ///   target that boots the disk names a folder, of the 4040's ROMs, in <c>bootImage</c>; a tape target never reads it.
+    ///   target that boots the disk may name a folder, of its drive's ROMs, in <c>bootImage</c>; a tape target never
+    ///   reads it.
     ///  </para>
     /// </remarks>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
@@ -137,7 +218,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
 
         if (target.ImageBoot == "disk" && target.BootImage is { } folder && !Directory.Exists(folder))
         {
-            yield return $"its 'bootImage', {folder}, is not a folder of the 4040's ROMs";
+            yield return $"its 'bootImage', {folder}, is not a folder of the {Drive(target)}'s ROMs";
         }
     }
 
@@ -146,6 +227,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
     {
         ProjectTarget target = build.Target;
         string name = ProgramName(target);
+        byte video = Text(target.Options, "video", $"{target.Project.File}: target {target.Name}") == "pal" ? TapFormat.Pal : TapFormat.Ntsc;
         byte[] prg = Program(build);
         string file = Beside(build, ".prg");
         File.WriteAllBytes(file, prg);
@@ -154,20 +236,58 @@ internal sealed class BasicEnvironment : TargetEnvironment
             return new(file, "PRG", Image: null, ImageKind: null, "load it as a program file, and RUN it");
         }
 
+        // The tape's TAP image names the machine it is for, and its video, whose clock its pulses are counted in: the
+        // 64's and the VIC-20's launches default to NTSC.
         string tap = Beside(build, ".tap");
-        File.WriteAllBytes(tap, PetSysProgram.ToTap(name, prg));
+        CommodoreTape tape = PetSysProgram.ToTape(name, prg);
+        byte[] tapBytes = target.Machine.Family switch
+        {
+            "c64" => TapFormat.Write(tape.Pulses, TapFormat.C64Machine, video),
+            "vic20" => TapFormat.Write(tape.Pulses, TapFormat.Vic20Machine, video),
+            _ => TapFormat.Write(tape.Pulses)
+        };
+
+        File.WriteAllBytes(tap, tapBytes);
         CbmDosDisk disk = CbmDosDisk.Format(name, DiskId);
         disk.AddProgram(name, prg);
         string d64 = Beside(build, ".d64");
         File.WriteAllBytes(d64, disk.ToD64());
+        string drive = Drive(target);
+        string machine = target.Machine.Family switch
+        {
+            "c64" => "64",
+            "vic20" => "VIC-20",
+            _ => "PET"
+        };
+
         return target.ImageBoot == "disk"
-            ? new(file, "PRG", d64, "4040 disk (D64)", $"LOAD\"{name}\",8 and RUN, in a 4040 with its ROMs; the tape is {Path.GetFileName(tap)}")
-            : new(file, "PRG", tap, "PET tape (TAP)", $"LOAD and RUN from the tape; the 4040 disk is {Path.GetFileName(d64)}");
+            ? new(file, "PRG", d64, $"{drive} disk (D64)", $"LOAD\"{name}\",8 and RUN, in a {drive} with its ROMs; the tape is {Path.GetFileName(tap)}")
+            : new(file, "PRG", tap, $"{machine} tape (TAP)", $"LOAD and RUN from the tape; the {drive} disk is {Path.GetFileName(d64)}");
     }
 
     /// <summary>
+    ///  Gets where BASIC's program starts on a target's machine, which its PRG loads at.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns>
+    ///  <c>$0801</c> on the 64; on a VIC-20 <c>$1201</c> with RAM in block 1, <c>$0401</c> with the 3K expansion alone
+    ///  and <c>$1001</c> with none; and <c>$0401</c> on every PET.
+    /// </returns>
+    internal static int BasicStart(ProjectTarget target) => target.Machine.Family switch
+    {
+        "c64" => C64BasicStart,
+        "vic20" => TargetDefines.RamKilobytes(target) switch
+        {
+            > 8 => Vic20ExpandedBasicStart,
+            > 5 => Vic20With3KBasicStart,
+            _ => Vic20BasicStart
+        },
+        _ => PetSysProgram.BasicStart
+    };
+
+    /// <summary>
     ///  Builds a target's program file: BASIC's line that SYSes its entry, then zeros to its load address, then its
-    ///  bytes, behind the load address <c>$0401</c>.
+    ///  bytes, behind the load address, BASIC's start (<see cref="BasicStart"/>).
     /// </summary>
     /// <param name="build">The build.</param>
     /// <returns>The PRG's bytes.</returns>
@@ -175,23 +295,64 @@ internal sealed class BasicEnvironment : TargetEnvironment
     internal static byte[] Program(TargetBuild build)
     {
         (int start, byte[] bytes) = ProjectBuild.Image(build);
-        byte[] stub = PetSysProgram.Stub(build.Entry);
-        int end = PetSysProgram.StubEnd(build.Entry);
+        int basic = BasicStart(build.Target);
+        byte[] stub = PetSysProgram.Stub(build.Entry, basicStart: basic);
+        int end = PetSysProgram.StubEnd(build.Entry, basicStart: basic);
         if (start < end)
         {
             throw new ProjectException(
                 $"{build.Target.Project.File}: target {build.Target.Name}: the program starts at ${start:X4}, inside the BASIC line that SYSes it, which ends at ${end - 1:X4}.");
         }
 
-        byte[] prg = new byte[2 + start + bytes.Length - PetSysProgram.BasicStart];
+        byte[] prg = new byte[2 + start + bytes.Length - basic];
         stub.CopyTo(prg, 0);
-        bytes.CopyTo(prg, 2 + start - PetSysProgram.BasicStart);
+        bytes.CopyTo(prg, 2 + start - basic);
         return prg;
+    }
+
+    // Whether a target's machine has the serial bus, the 64 or the VIC-20, whose disk is a 1541's, not the PET's 4040's.
+    private static bool SerialBus(ProjectTarget target) => target.Machine.Family is "c64" or "vic20";
+
+    // The drive a target's disk is for: the PET's 4040, or the 64's or VIC-20's 1541.
+    private static string Drive(ProjectTarget target) => SerialBus(target) ? "1541" : "4040";
+
+    // An option's text, null when it is missing or null, or a number's or a boolean's JSON.
+    private static string? Text(JsonObject options, string name, string where)
+    {
+        try
+        {
+            return options.String(name);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ProjectException($"{where}: {exception.Message}");
+        }
+    }
+
+    // The RAM expansion a launch's machine file saved, "none" for one that saved none, or null with no file to read; a
+    // file that cannot be read, or whose expansion is not a value, is the launch's to report. A relative path is the
+    // workspace's, as MachineFileStart reads it.
+    private static string? SavedExpansion(JsonObject launch, string where)
+    {
+        if (Text(launch, "machineFile", where) is not { } given) { return null; }
+        string path = Path.IsPathFullyQualified(given)
+            ? given
+            : Path.GetFullPath(given, Text(launch, "workspaceFolder", where) ?? Environment.CurrentDirectory);
+
+        if (!File.Exists(path)) { return null; }
+        try
+        {
+            return MachineFile.Read(path).Options.String("ramExpansion") ?? "none";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
     ///  Gets the name of a target's program on its tape and disk: its project's name in capitals, its letters, digits,
-    ///  <c>-</c> and <c>.</c>, which CBM DOS takes in a name and a PET's keyboard types, cut to 16.
+    ///  <c>-</c> and <c>.</c>, which CBM DOS takes in a name and a PET's, 64's or VIC-20's keyboard types, cut to 16.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The name, or <c>PROGRAM</c> when none of the project's name is left.</returns>

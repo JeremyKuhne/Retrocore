@@ -57,6 +57,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     private readonly int _indexPulseCycles;
     private readonly bool _sensorsWired;
     private readonly bool _fd1771At1Megahertz;
+    private readonly bool _wd1770;
     private bool _externalIndex;
     private bool _motorHeld;
     private int _selected = -1;
@@ -107,6 +108,13 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  comes from <see cref="IndexPulse"/>, its stepper is driven from outside (<see cref="SetCylinder"/>), READY is
     ///  always true, and there is no track 0 sensor.
     /// </param>
+    /// <param name="wd1770">
+    ///  Whether the controller is a WD1770, which takes a command only after its internal sync cycles: the data sheet
+    ///  has a program wait 24 µs in MFM (48 µs in FM) after writing a command before it reads the busy bit (WD177X-00,
+    ///  programmed I/O delays). The busy bit is set at once, and the command starts after that delay. Its settling
+    ///  delay (the E flag, and before a verify) is 30 ms. Its status bits 7 and 5 (motor on, spin-up done) and its
+    ///  spin-up sequence are not modelled.
+    /// </param>
     /// <param name="fd1771At1Megahertz">
     ///  Whether an FD1771's step rates and head-load delay are its data sheet's 1 MHz figures (12-40 ms and 20 ms), as
     ///  the Atari 810's are, rather than the 2 MHz step rates (6-20 ms) and the 15 ms delay the controller otherwise
@@ -118,13 +126,15 @@ public sealed partial class WesternDigitalFloppyDiskController
         bool eightInch = false,
         int rotationsPerMinute = 0,
         bool sensorsWired = true,
-        bool fd1771At1Megahertz = false)
+        bool fd1771At1Megahertz = false,
+        bool wd1770 = false)
     {
         _clockHertz = clockHertz;
         _wd179x = wd179x;
         _eightInch = eightInch;
         _sensorsWired = sensorsWired;
         _fd1771At1Megahertz = fd1771At1Megahertz;
+        _wd1770 = wd1770;
         _cyclesPerMillisecond = clockHertz / 1000;
         int usual = eightInch ? clockHertz / 6 : 200 * _cyclesPerMillisecond;
         _rotationCycles = rotationsPerMinute == 0 ? usual : (int)((long)clockHertz * 60 / rotationsPerMinute);
@@ -522,15 +532,18 @@ public sealed partial class WesternDigitalFloppyDiskController
 
     private bool Index => _sensorsWired ? Ready && _rotation < _indexPulseCycles : _externalIndex;
 
+    // A WD1770's internal sync cycles before it starts a command; none for the other chips.
+    private int SyncCycles => _wd1770 ? (_doubleDensity ? 24 : 48) * _cyclesPerMillisecond / 1000 : 0;
+
     private int ByteCycles => (_doubleDensity ? _clockHertz / 31250 : _clockHertz / 15625) / (_eightInch ? 2 : 1);
 
     // Whether the chip reading now behaves as a WD179x: always for an FD179x or WD179x, and with a doubler's WD1791
     // selected beside an FD1771.
     private bool Is179x => _wd179x || _doubleDensity;
 
-    // The head-load delay: 15 ms, or for an FD1771 at 1 MHz its 10 ms at 2 MHz doubled (FD1771 manual; Altirra 10.8,
-    // Table 58).
-    private int SettleCycles => (_fd1771At1Megahertz && !Is179x ? 20 : 15) * _cyclesPerMillisecond;
+    // The head-load delay: 15 ms, a WD1770's 30 ms settling delay (WD177X-00: the E flag and verify), or for an
+    // FD1771 at 1 MHz its 10 ms at 2 MHz doubled (FD1771 manual; Altirra 10.8, Table 58).
+    private int SettleCycles => (_wd1770 ? 30 : _fd1771At1Megahertz && !Is179x ? 20 : 15) * _cyclesPerMillisecond;
 
     private byte Status()
     {

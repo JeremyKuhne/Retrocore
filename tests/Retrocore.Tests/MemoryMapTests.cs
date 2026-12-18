@@ -268,20 +268,20 @@ public sealed class MemoryMapTests
             // The BBC Micro model B, and the model A with the disk interface.
             ["dfs"] = 2,
 
-            // The PET at 4 sizes.
-            ["basic"] = 4,
+            // The PET at 4 sizes, the 64, and the VIC-20 at 6, one for each RAM expansion.
+            ["basic"] = 11,
 
             // The Apple III.
             ["sos"] = 1,
 
-            // The II Plus with its language card and the IIe.
-            ["prodos"] = 1,
+            // The II Plus with its language card and the IIe, as a system file and as the BIN file BASIC.SYSTEM runs.
+            ["prodos"] = 2,
 
             // The TRS-80 Model I with Level II and the Model III, each at 3 sizes.
             ["level2"] = 6,
 
-            // The Model III with 48K, under LDOS, and the Model 4, under TRSDOS 6.
-            ["trsdos"] = 2,
+            // The Model III with 48K, under LDOS, and the Model 4 and 4P, under TRSDOS 6.
+            ["trsdos"] = 3,
 
             // Five map files: the CoCo 1 and 2 share the 16K and 64K ones, the CoCo 1 has a 32K one, and the CoCo 3 two.
             ["colorbasic"] = 5,

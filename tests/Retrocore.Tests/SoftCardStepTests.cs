@@ -229,7 +229,7 @@ public class SoftCardStepTests
             JsonObject resumed = client.Event("stopped");
             resumed.String("reason").Should().Be("step");
             resumed.Int("threadId").Should().Be(4);
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be(apple3 ? "z80:0x0006" : "z80:0x0007");
 
             client.Request("readMemory", new() { ["memoryReference"] = "0x0300", ["count"] = 1 })
@@ -257,7 +257,7 @@ public class SoftCardStepTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));
         Z80Card card = machine.Bus.InstallSoftCard(slot: 4);
         using Apple2DebugTarget host = new(machine, Apple2Model.IIeEnhanced);
-        SoftCardDebugTarget target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
+        SoftCardDebugProcessor target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugProcessor
             ?? throw new AssertFailedException("No SoftCard target.");
 
         machine.Bus.Write(0x0200, 0xAD);
@@ -444,7 +444,7 @@ public class SoftCardStepTests
             JsonObject hostStop = client.Event("stopped");
             hostStop.String("reason").Should().Be("instruction breakpoint");
             hostStop.Int("threadId").Should().Be(1);
-            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 8193 })
                 .String("result").Should().StartWith("$1");
 
             if (update != "none")
@@ -486,7 +486,7 @@ public class SoftCardStepTests
                     .Should().Be(watchId);
             }
 
-            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 8193 })
                 .String("result").Should().StartWith("$0");
         }
         finally
@@ -715,7 +715,7 @@ public class SoftCardStepTests
             IDebugTarget host = typeof(DebugSession).GetField("_target", flags)?.GetValue(session) as IDebugTarget
                 ?? throw new AssertFailedException("No host target.");
 
-            SoftCardDebugTarget z80 = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
+            SoftCardDebugProcessor z80 = host.Processors.ElementAtOrDefault(1) as SoftCardDebugProcessor
                 ?? throw new AssertFailedException("No SoftCard target.");
 
             var pending = typeof(DebugSession).GetField("_coprocessorDataHits", flags)?.GetValue(session) as System.Collections.ICollection
@@ -747,7 +747,7 @@ public class SoftCardStepTests
             if (!reset)
             {
                 stopped["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().Contain(watchId);
-                client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                     .String("memoryReference").Should().Be(apple3 ? "z80:0x0006" : "z80:0x0007");
             }
 
@@ -826,12 +826,12 @@ public class SoftCardStepTests
             JsonObject hostStop = client.Event("stopped");
             hostStop.String("reason").Should().Be("instruction breakpoint");
             hostStop.Int("threadId").Should().Be(1);
-            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 8193 })
                 .String("result").Should().StartWith("$1");
 
             client.Request("retro/hardware", new() { ["id"] = "slot4", ["action"] = "removeCard" });
             client.Request("retro/hardware", new() { ["id"] = "slot4", ["action"] = "addSoftCard" });
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be("z80:0x0000");
 
             client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
@@ -839,7 +839,7 @@ public class SoftCardStepTests
             JsonObject stop = client.Event("stopped");
             stop.String("reason").Should().Be("step");
             stop.Int("threadId").Should().Be(1);
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be("z80:0x0000");
         }
         finally
@@ -1317,7 +1317,7 @@ public class SoftCardStepTests
             Step(1).String("reason").Should().Be("step");
             Step(4).String("reason").Should().Be("step");
             Step(4).String("reason").Should().Be("step");
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be("z80:0x0002", "the Z80 has halted");
 
             client.Request("retro/reset", []);
@@ -1326,7 +1326,7 @@ public class SoftCardStepTests
             if (release)
             {
                 stop.String("reason").Should().Be("step");
-                client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                     .String("memoryReference").Should().Be("z80:0x0001", "the Z80 started over and ran its NOP");
             }
             else
@@ -1457,14 +1457,14 @@ public class SoftCardStepTests
             JsonObject beside = Step(4);
             beside.String("reason").Should().Be("instruction breakpoint");
             beside.Int("threadId").Should().Be(4);
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be("z80:0x0007");
 
             client.Request("continue", new() { ["threadId"] = 1 });
             JsonObject next = client.Event("stopped");
             next.String("reason").Should().Be("instruction breakpoint");
             next.Int("threadId").Should().Be(4);
-            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 8193 })
                 .String("memoryReference").Should().Be("z80:0x0008", "the breakpoint at $0007 was met once");
 
             void Breakpoints(params string[] addresses) => client.Request("setInstructionBreakpoints", new()

@@ -85,7 +85,7 @@ chips' data sheets. Each machine's first phase confirms its rows.
 
 | Part | What it is |
 | --- | --- |
-| Processors | 8502 (a 6510 that can run at 2 MHz) and a Z80 at 4 MHz, which runs with wait states at about 2 MHz. One runs at a time; the MMU switches them. |
+| Processors | 8502 (a 6510 that can run at 2 MHz) and a Z80 at 4 MHz, clocked only in half of each cycle, so about 2 MHz. One runs at a time; the MMU switches them. |
 | RAM | 128 KB in two 64 KB banks, with shared "common" RAM at either end and relocatable zero and stack pages. 122,365 BASIC bytes free. |
 | MMU 8722 | The configuration register and its four presets, the mode (C128, C64, Z80), the common RAM, the page pointers, and the 40/80 key and the GAME and EXROM lines. With the 8721 PLA, which MAME has only as a bad dump, so it is built from the reference guide's memory maps and chip-select descriptions (zimmers.net's equations file is unlicensed code, and not read). |
 | VIC-IIe | 8564 (NTSC) or 8566 (PAL): the VIC-II with two more keyboard lines and the 2 MHz bit. At 2 MHz the 40-column screen goes blank. |
@@ -1328,8 +1328,8 @@ them: it is code with no license, so it is not read. D1 is built in steps, each 
   40/80 key down, and its RAM powers up as 64 bytes of `$00` and 64 of `$FF` in turn (the kernal's check for `CBM` at
   bank 1's `$FFF5`-`$FFF7` reads `$FFF7` before writing it). What it can't settle: MAME runs the Z80 at a flat 4 MHz
   with no wait states, and its 8502's FAST mode doesn't keep the chip's time (a 400-cycle loop reads about 21 counts on
-  CIA 1's timer at 2 MHz, where 200 are expected), so the Z80's wait states and which chips stretch at 2 MHz stay as D1b
-  and D1e inferred them.
+  CIA 1's timer at 2 MHz, where 200 are expected), so the Z80's clock and which chips stretch at 2 MHz stay as D1b
+  and D1e inferred them (for D4, schematic 310378 shows the Z80's WAIT pulled up, so no wait states).
 
 What D1 needs as a whole:
 
@@ -1389,7 +1389,7 @@ Built in steps:
 
 References: the plans repository's `RetroCore/assets/docs/c1571` (the 1571 service manual 314002-04 with the 310420
 board's schematic, Abacus's *1571 Internals*, the 1571 User's Guide and the WD177X-00 data sheet), with the 128
-guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps:
+guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps (D3d in two parts):
 
 - **D3a, the board in the 1541 mode** (built): `Cbm1571` and `Cbm1571Roms` (310654-03 or -05) on the map the 64H157
   decodes (`Cbm1571Bus`): RAM, VIA 1 and 2, the WD1770 (the shared `WesternDigitalFloppyDiskController`, with no disk
@@ -1405,18 +1405,52 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin list), is modelled as VIA 1's
   PA7 held low from BYTE's fall until the processor next reaches VIA 2 (inferred from DOS 3.0's loops at `$9B73` and
   `$9D76`). The 6526 now keeps each bit on SP from CNT's fall to the next fall and holds the last bit after the byte
-  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side, but the second
-  has no surface yet, so formatting in the 1571 mode, which writes both sides, waits for D3c; `Cbm1571Tests` uses
-  formatted D64 images in C128 mode. CIA 1's FLAG, which the guide's map also names the SRQ input, still follows only
-  the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not (`C128OracleTests`), an open
-  question for the oracle.
-- **D3c, the second side**: double-sided GCR disks and `.d71` images.
-- **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
+  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side; formatting in
+  the 1571 mode, which writes both sides, waited for D3c. CIA 1's FLAG, which the guide's map also names the SRQ input,
+  still follows only the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not
+  (`C128OracleTests`), an open question for the oracle.
+- **D3c, the second side** (built): `CommodoreDisk.Back` is a disk's second side, which any disk has (blank, and not
+  a change, until written; its changes and write protection are the disk's), and VIA 1's PA2 picks it as the
+  mechanism's surface. `GcrLayout` names side 1's tracks 36-70 in its headers (the 1571 User's Guide, appendix C).
+  `D71Format` (1,366 sectors, optional error table) and G71 (`G64Format`, signed `GCR-1571`, half-tracks 85-168 the
+  second side) follow the VICE manual (3.9's `doc/vice.pdf`, 17.3.2 and 17.7, read from archive.org's copy of the
+  Windows build; VICE's code not read). Single-sided images list a written second side as a loss. The 1571 takes D64,
+  D71, G64 and G71 and saves G71 first. `Cbm1571Tests`: the 1571 mode formats both sides of a blank disk (BAM byte 3
+  `$80`, track 53's map), saves it as a D71 and loads it in another 128.
+- **D3d, MFM and the traces**, in two parts:
+  - **D3d-1, the traces** (built): `C128DiskOracleTests.PowerOnMatchesMame` traces the 1571's 6502 against MAME's
+    `c1571` on its `c128` from power-on for three seconds, through the DOS's tests, the 128's start-up and its fast byte
+    into the 1571 mode, compared as `Vic20DiskOracleTests` compares the 1541's; it matches with the head started at
+    half-track 2, where MAME's DOS finds it off track 0. `Cbm1571` calls `ProcessorCycled` after each of its processor's
+    cycles, two a microsecond in the 1571 mode, for the trace. A directory read is not compared: on MAME the DOS's first
+    jobs after the motor starts end with `$03` (no sync) and are retried, where ours succeed at once after the same
+    instructions, MAME's mechanism not yet giving flux; no document here gives the 1571 motor's start time.
+  - **D3d-2, MFM** (built): `Cbm1571.InsertFloppy` puts a `FloppyDisk` (the shared MFM sector model, read from a Kaypro
+    `.img`, IMD, DMK and the like) in an empty drive; a GCR disk put in takes it out. The WD1770's stepper lines are not
+    wired (*1571 Internals* 5.2.3), so it reads the head where VIA 2's stepper put it (half-track position / 2), on the
+    side PA2 picks, while VIA 2's motor runs; the index sensor's pulse (a hole of 4 ms of the 200 ms turn, assumed)
+    reaches it from the mechanism with either kind of disk in, and its DDEN is grounded, so it is always MFM. The
+    controller gains `wd1770`: busy is set at once and the command starts after the data sheet's 24 µs (MFM) sync delay,
+    which DOS 3.0's wait for busy at `$8859` needs; a command it refuses (a write to a protected disk) also shows busy
+    for that delay. Its settling delay is the WD1770's 30 ms. `Cbm1571Tests`, through BASIC and the USER 0 commands
+    (*1571 Internals* 3.1.4, 4.2.3): a Kaypro II disk's next header and a sector read into the drive's buffer, a Kaypro
+    4 disk's second side, a sector written, a write to a protected disk refused, an MFM read of a GCR disk ended by the
+    index, and three IBM System 34 tracks formatted on a blank disk. Left open: the WD1770's status bit 7 (motor on),
+    its spin-up sequence, bit 5 as spin-up done (it shows the WD179x's head loaded) and its track 0 input, which DOS 3.0
+    has not needed; choosing MFM image files for the 1571 waits for the 128's debugger (D6), which must also keep an MFM
+    disk that a GCR disk put in takes out (the drive hands it to no one). The 128's own CP/M disks (MAME's `c128_flop`
+    `cpm` set) are GCR D64 and D71 images, which D3c reads.
 
 #### D4. CP/M mode
 
-- The Z80 on the 128's bus, its wait states, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.
+- The Z80 on the 128's bus, its timing, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.
 - **Done when** CP/M 3.0 from `c128_flop` boots on a 1571 and runs its utilities in 40 and 80 columns.
+- D4 (`C128CpmTests`): the Z80's INT is the system IRQ (schematic 310378, sheet 1), and the tests type into CP/M
+  through it; its WAIT is pulled up, so there are no wait states, only the 2 MHz clock of AEC's low halves. Its memory
+  cycles at `$1000-$13FF` reach the colour RAM while the configuration register selects I/O (inferred: the BIOS
+  writes the 40-column attributes there with `LD` under `$3E` and keeps its key tables in bank 0's RAM there under
+  `$3F`). The 8 DEC 85 system disk boots in 40 and 80 columns, `DIR` and `HELP` run, and `SHOW` runs from the
+  utilities disk. CP/M's 80-column screen is ASCII, its 40-column one the lower-case set.
 
 #### D5. ROM sources
 

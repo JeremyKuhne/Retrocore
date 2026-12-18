@@ -1,0 +1,461 @@
+(** COMPINIT2.TEXT: part 2 of 2 of COMPINIT, segment 7: starting a compile.
+
+    Included by COMPILER.TEXT after COMPINIT1.TEXT and before DECLARAT1.TEXT.
+
+    Procedures here, nested ones indented:
+          EnterSystemRoutines
+          SetGlobals
+          MakeTokenSets
+          StartConditions *)
+
+    (** Enters the standard procedures and functions that are calls of the
+        system's (CSP), with their parameters; and STRTONUM and NUMTOSTR,
+        which CompileUserCall calls as segment 31's procedures 7 and 8.
+        Also: ENTSTDPROCS (UCSD20) *)
+    PROCEDURE EnterSystemRoutines;
+      LABEL 1;
+      VAR
+        (** Not used. *)
+        Unused: INTEGER;
+        (** Its parameters' descriptions. *)
+        FormalList: StandardFormal;
+        (** The identifier. *)
+        Entered: SymbolLink;
+        (** A function's type. *)
+        ResultType: Structure;
+        (** A pointer type for MARK and RELEASE. *)
+        AnyPointer: PointerStructure;
+        (** Its number. *)
+        CallNumber: INTEGER;
+        (** It is a procedure. *)
+        IsProcedure: BOOLEAN;
+        (** Its name. *)
+        RoutineSpelling: Spelling;
+    BEGIN
+      NamesEnd := 0;
+      AddNames('ODD.CHR.X.ROUND.X.MARK.RELEASE.');
+      AddNames('IORESULT.UNITBUSY.PWROFTEN.UNITWAIT.UNITCLEA.HALT.MEMAVAIL.');
+      AddNames('STRTONUM.NUMTOSTR.');
+      NamesCursor := 0;
+      CallNumber := 0;
+      WHILE NamesCursor < NamesEnd DO
+      BEGIN
+        NextName(RoutineSpelling);
+        CallNumber := CallNumber + 1;
+        IsProcedure := CallNumber IN [6, 7, 11..13, 16];
+        CASE CallNumber OF
+          1:
+          BEGIN
+            ResultType := BooleanStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := IntegerStructure;
+              Class := ActualClass
+            END
+          END;
+          2:
+            ResultType := CharStructure;
+          3:
+            GOTO 1;
+          4:
+          BEGIN
+            ResultType := IntegerStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := RealStructure;
+              Class := ActualClass
+            END
+          END;
+          5:
+            GOTO 1;
+          6:
+          BEGIN
+            NEW(FormalList);
+            NEW(AnyPointer);
+            WITH AnyPointer^ DO
+            BEGIN
+              Size := 1;
+              Form := PointerForm;
+              BaseType := NIL
+            END;
+            WITH FormalList^ DO
+            BEGIN
+              PointerDataType := AnyPointer;
+              Class := FormalClass
+            END
+          END;
+          8:
+          BEGIN
+            ResultType := IntegerStructure;
+            FormalList := NIL
+          END;
+          9:
+          BEGIN
+            ResultType := BooleanStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := IntegerStructure;
+              Class := ActualClass
+            END
+          END;
+          10:
+            ResultType := RealStructure;
+          11:
+            ResultType := NIL;
+          13:
+          BEGIN
+            ResultType := NIL;
+            FormalList := NIL
+          END;
+          14:
+            ResultType := IntegerStructure;
+          15:
+          BEGIN
+            ResultType := RealStructure;
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := StringStructure;
+              Class := FormalClass;
+              NEW(Next);
+              WITH Next^ DO
+              BEGIN
+                DataType := IntegerStructure;
+                Class := 3;
+                Next := NIL
+              END
+            END
+          END;
+          16:
+          BEGIN
+            NEW(FormalList);
+            WITH FormalList^ DO
+            BEGIN
+              DataType := RealStructure;
+              Class := ActualClass;
+              NEW(Next);
+              WITH NextNumFormal^ DO
+              BEGIN
+                DataType := BooleanStructure;
+                Class := 3;
+                NEW(Next);
+                WITH Next^ DO
+                BEGIN
+                  DataType := IntegerStructure;
+                  Class := 3;
+                  NEW(Next);
+                  WITH Next^ DO
+                  BEGIN
+                    DataType := StringStructure;
+                    Class := 2;
+                    NEW(Next);
+                    WITH Next^ DO
+                    BEGIN
+                      DataType := IntegerStructure;
+                      Class := 2;
+                      Next := NIL
+                    END
+                  END
+                END
+              END
+            END
+          END
+        END;
+        IF IsProcedure THEN
+          NEW(Entered.Entry, SimpleVariableSize)
+        ELSE
+          NEW(Entered.Entry, SimpleVariableSize);
+        WITH Entered.Entry^ DO
+        BEGIN
+          Name := RoutineSpelling;
+          StaticLevel := 0;
+          IF CallNumber <= 5 THEN
+            Offset := CallNumber + 20
+          ELSE
+            Offset := CallNumber + 26;
+          IF IsProcedure THEN
+            Class := ProperProcedureClass
+          ELSE
+            Class := ValueFunctionClass;
+          IF (CallNumber < 15) AND (FormalList <> NIL) THEN
+            FormalList^.Next := NIL;
+          DataType := ResultType;
+          Formals := FormalList
+        END;
+        EnterIdentifier(Entered.Entry);
+        1:
+      END
+    END;
+
+    (** Sets the Compiler's globals and options as they start.
+        Also: INITSCALARS (UCSD20) *)
+    PROCEDURE SetGlobals;
+    BEGIN
+      IF (MEMAVAIL < 0) OR (MEMAVAIL > 9950) THEN
+        Swapping := FALSE
+      ELSE
+        Swapping := TRUE;
+      SwapMore := FALSE;
+      SwapLess := FALSE;
+      ForwardPointers.Entry := NIL;
+      CompiledUnits.Entry := NIL;
+      ComparedPairs := NIL;
+      LineStart := 0;
+      ListedCounter := 1;
+      Listing := FALSE;
+      SourceBlock := 2;
+      LinesRead := 0;
+      LinesAtStart := 0;
+      FOR ClearedSlot := 0 TO 15 DO
+        WITH SegmentDictionary[ClearedSlot] DO
+        BEGIN
+          FirstBlock := 0;
+          CodeLength := 0;
+          NameOfSegment := '        ';
+          Kind := LinkedSegment;
+          TextBlock := 0;
+          NumberOfSegment := 0
+        END;
+      UsedUnits.Entry := NIL;
+      LibraryName := '*';
+      DataCounter := 1;
+      CheckInputOutput := TRUE;
+      InDeclarations := TRUE;
+      LastSegmentSlot := 0;
+      SegmentOffset := 0;
+      NextJumpSlot := 1;
+      NextRoutine := 2;
+      CurrentRoutine := 1;
+      NEW(TokenConstant);
+      NEW(SourceBuffer);
+      CodeBuffer := NIL;
+      NeedsLinker := FALSE;
+      InIntrinsicUnit := FALSE;
+      UsesIntrinsic := FALSE;
+      CheckVarStrings := TRUE;
+      CurrentSegment := 1;
+      NextSegment := 7;
+      CodeFileBlock := 1;
+      BlockByte := 0;
+      Noisy := NOT SlowTerminal;
+      AllowUnitFiles := FALSE;
+      Debugging := FALSE;
+      BreakpointOnLine := FALSE;
+      InUnit := FALSE;
+      OmitUnitStartup := FALSE;
+      GotoAllowed := FALSE;
+      CheckRanges := TRUE;
+      CompilingSystem := FALSE;
+      Tiny := FALSE;
+      SegmentHasCode := FALSE;
+      ReportUndeclared := TRUE;
+      Including := FALSE;
+      ReadingInterface := FALSE;
+      Comment := NIL;
+      LibraryClosed := TRUE;
+      TakeNestingDepth := TRUE;
+      LineNestingDepth := 0;
+      FlipBytes := FALSE;
+      LibrarySegments := []
+    END;
+
+    (** Sets the symbol sets.
+        Also: INITSETS (UCSD20) *)
+    PROCEDURE MakeTokenSets;
+    BEGIN
+      SignedConstantStarters := [NameToken, IntegerToken..StringToken,
+          AdditiveToken, LongNumberToken];
+      SimpleStarters := [LeftParenthesisToken] + SignedConstantStarters;
+      TypeStarters := [ArrowToken, SetToken..FileToken] + SimpleStarters;
+      CompositeStarters := [SetToken, ArrayToken..FileToken];
+      BlockStarters := [BeginToken, LabelToken..ProgramToken, UsesToken];
+      SelectionStarters := [LeftBracketToken, ArrowToken, PeriodToken];
+      FactorStarters := [NameToken, LeftParenthesisToken, LeftBracketToken,
+          IntegerToken..NotToken, LongNumberToken];
+      StartersOfStatement := [BeginToken..GotoToken];
+      ClassesOfVariable := [FormalClass, ActualClass]
+    END;
+
+    (** Starts conditional compilation: no $IFC open, and the compile-time
+        variables APPLE = 3, FALSE = 0 and TRUE = 1. *)
+    PROCEDURE StartConditions;
+    BEGIN
+      CondDepth := 0;
+      CondStates[CondDepth] := 0;
+      InOption := FALSE;
+      NEW(CondTree);
+      WITH CondTree^ DO
+      BEGIN
+        Name := 'APPLE   ';
+        Value := 3;
+        Left := NIL;
+        NEW(Right);
+        WITH Right^ DO
+        BEGIN
+          Name := 'FALSE   ';
+          Value := 0;
+          Left := NIL;
+          NEW(Right);
+          WITH Right^ DO
+          BEGIN
+            Name := 'TRUE    ';
+            Value := 1;
+            Left := NIL;
+            Right := NIL
+          END
+        END
+      END
+    END;
+
+  BEGIN
+    StartConditions;
+    SetGlobals;
+    MakeTokenSets;
+    Level := 0;
+    DisplayTop := 0;
+    ListingToConsole := FALSE;
+    IF Noisy THEN
+    BEGIN
+      REPEAT
+        WRITELN(OUTPUT);
+        WRITE('Listing file (<ret> for none or option in source): ');
+        READLN(ListingName);
+        IF ListingName <> '' THEN
+        BEGIN
+          IF ORD(ListingName[1]) = 27 THEN
+            EXIT(PASCALCO);
+          TranslateDevice(ListingName);
+          PrepareTitle(ListingName, 1, 80);
+          IF (ListingName = '.CONSOLE') OR (ListingName = 'CONSOLE:') OR
+              (ListingName = '#1: !') OR (ListingName = '#2: !') THEN
+          BEGIN
+            Noisy := FALSE;
+            ListingToConsole := TRUE
+          END;
+          REWRITE(ListingFile, ListingName);
+          ListingChosen := IORESULT = 0;
+          IF IORESULT = 0 THEN
+          BEGIN
+            ListingOpen := TRUE;
+            Listing := TRUE
+          END
+        END
+        ELSE
+          ListingOpen := FALSE;
+        ListingChosen := IORESULT = 0
+      UNTIL ListingChosen;
+      IF Noisy THEN
+      BEGIN
+        FOR CodeCounter := 1 TO 4 DO
+          WRITELN(OUTPUT);
+        WRITELN('Apple /// Pascal Compiler [A3/1.1]');
+        WRITE('<   0>')
+      END
+    END;
+    WITH Display[0] DO
+    BEGIN
+      Tree.Entry := NIL;
+      Files.Entry := NIL;
+      Labels.Entry := NIL;
+      Kind := BlockScope
+    END;
+    LeastMemory := MEMAVAIL;
+    ReadSourcePage;
+    NextToken;
+    MakeStandardTypes;
+    EnterStandardNames;
+    MakeDummies;
+    EnterSpecialRoutines;
+    EnterSystemRoutines;
+    IF CompilingSystem THEN
+    BEGIN
+      ProgramIdentifier.Entry := NIL;
+      CurrentSegment := 0;
+      NextSegment := 1;
+      GlobalLevel := 1;
+      BlockStarters := BlockStarters + [UnitToken]
+    END
+    ELSE
+    BEGIN
+      DisplayTop := 1;
+      Level := 1;
+      WITH Display[1] DO
+      BEGIN
+        Tree.Entry := NIL;
+        Files.Entry := NIL;
+        Labels.Entry := NIL;
+        Kind := BlockScope
+      END;
+      DataCounter := DataCounter + 2;
+      GlobalLevel := 3;
+      SegmentDictionary[LastSegmentSlot].NumberOfSegment := CurrentSegment;
+      NEW(ProgramIdentifier.Entry, RoutineIdentifierSize);
+      WITH ProgramIdentifier.Entry^ DO
+      BEGIN
+        Next.Entry := NIL;
+        LocalsStart := DataCounter;
+        Name := 'PROGRAM ';
+        DataType := NIL;
+        Class := ProperProcedureClass;
+        StaticLevel := 1;
+        Offset := 0;
+        RoutineNumber := 1;
+        CodeSegment := CurrentSegment;
+        RoutineKind := 0;
+        IsForward := FALSE;
+        IsExternal := FALSE;
+        IsOpen := TRUE
+      END
+    END;
+    SlotOfSegment[CurrentSegment] := LastSegmentSlot;
+    FILLCHAR(UnitSums, 64, CHR(0));
+    UnitSums[31] := 'L';
+    UnitSums[30] := 'd';
+    IF Token = ProgramToken THEN
+    BEGIN
+      NextToken;
+      IF Token = NameToken THEN
+      BEGIN
+        SegmentDictionary[LastSegmentSlot].NameOfSegment := TokenName;
+        IF ProgramIdentifier.Entry <> NIL THEN
+        BEGIN
+          ProgramIdentifier.Entry^.Name := TokenName;
+          EnterIdentifier(ProgramIdentifier.Entry)
+        END
+      END
+      ELSE
+        Error(2);
+      NextToken;
+      IF Token = LeftParenthesisToken THEN
+      BEGIN
+        REPEAT
+          NextToken
+        UNTIL Token IN [SemicolonToken, RightParenthesisToken] + BlockStarters;
+        IF Token = RightParenthesisToken THEN
+          NextToken
+        ELSE
+          Error(4)
+      END;
+      IF Token = SemicolonToken THEN
+        NextToken
+      ELSE
+        Error(14)
+    END;
+    MARK(HeapMark);
+    NEW(LexicalStack);
+    WITH LexicalStack^ DO
+    BEGIN
+      OuterLevel := NIL;
+      EndingToken := PeriodToken;
+      RoutineEntry.Entry := ProgramIdentifier.Entry;
+      SavedDataCounter := DataCounter;
+      SavedLevel := Level;
+      SavedTop := DisplayTop;
+      SavedRoutine := CurrentRoutine;
+      IsSegment := FALSE;
+      ReleaseMark := HeapMark
+    END
+  END;

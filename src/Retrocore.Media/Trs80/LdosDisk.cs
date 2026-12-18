@@ -8,7 +8,7 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Media.Trs80;
 
 /// <summary>
-///  A disk in the file system of LDOS 5 and its successors, TRSDOS 6 and LS-DOS 6, on the TRS-80 Model I, III and 4:
+///  A disk in the file system of LDOS 5 and its successors, TRSDOS 6 and LS-DOS 6, on the TRS-80 Model I, III, 4 and 4P:
 ///  files in granules of a cylinder's sectors, named in a directory on a cylinder of its own.
 /// </summary>
 /// <remarks>

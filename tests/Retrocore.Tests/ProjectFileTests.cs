@@ -338,7 +338,7 @@ public sealed class ProjectFileTests
             """);
 
         Error(RetrocoreProject.Load(_folder).Target("disk").RequireSupported).Should().EndWith(
-            "target disk: the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
+            "target disk: the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
     }
 
     /// <summary>
@@ -624,16 +624,16 @@ public sealed class ProjectFileTests
         Write("retrocore.json", """
             { "sdk": "1", "cpu": "6502", "targets": {
                 "iiplus": { "machine": "apple2-iiplus", "environment": "bare" },
-                "c64": { "machine": "c64", "environment": "bare" },
-                "linked": { "machine": "c64", "environment": "bare", "linkerConfiguration": "c64.cfg" } } }
+                "atari800": { "machine": "atari800", "environment": "bare" },
+                "linked": { "machine": "atari800", "environment": "bare", "linkerConfiguration": "atari.cfg" } } }
             """);
 
         RetrocoreProject project = RetrocoreProject.Load(_folder);
         string sdk = SdkModules.SdkDirectory;
         project.Target("iiplus").SdkGaps(sdk).Should().BeEmpty();
-        string map = "the SDK has no memory map for c64 in the 'bare' environment yet, so it links at $C000 with no check against the memory the machine keeps";
-        string header = "the SDK has no machine header, <machine.inc>, for c64 yet";
-        project.Target("c64").SdkGaps(sdk).Should().Equal(map, header);
+        string map = "the SDK has no memory map for atari800 in the 'bare' environment yet, so it links at $2000 with no check against the memory the machine keeps";
+        string header = "the SDK has no machine header, <machine.inc>, for atari800 yet";
+        project.Target("atari800").SdkGaps(sdk).Should().Equal(map, header);
         project.Target("linked").SdkGaps(sdk).Should().Equal(header);
     }
 }

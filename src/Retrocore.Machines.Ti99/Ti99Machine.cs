@@ -1,0 +1,228 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+
+namespace Retrocore.Machines.Ti99;
+
+/// <summary>
+///  The TI-99/4A (1981): a 3 MHz TMS 9900 with the 8 KB console ROM and 256 bytes of scratchpad RAM, three console
+///  GROMs, a TMS9918A video display processor with 16 KB of its own memory, an SN76489 sound chip, the TMS 9901 with
+///  the keyboard and joysticks, a cartridge port and the I/O port.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The chips run together as <see cref="Ti99Console"/>, designed from TI's documents (docs/backlog/Ti99.md). Each
+///   <see cref="StepCycle"/> is one processor step, an instruction or a sequence of several clocks (one clock
+///   while HOLD keeps the processor off the bus), which the chips then catch up on; <see cref="Run"/> and the
+///   machine's clock count processor clocks.
+///  </para>
+/// </remarks>
+public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IMemoryInspection
+{
+    private static readonly string[] s_memoryAreas = Enum.GetNames<Ti99MemoryArea>();
+
+    /// <summary>
+    ///  Creates the machine with its console ROM and GROMs and an empty cartridge port, as the power switch leaves it.
+    /// </summary>
+    /// <param name="roms">The console ROM and GROMs.</param>
+    /// <param name="video">The video display processor: the 9918A (NTSC), or the 9929A for a PAL console.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="roms"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="video"/> is not the 9918A or the 9929A.</exception>
+    public Ti99Machine(Ti99Roms roms, Tms9918Model video = Tms9918Model.Tms9918A)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        if (video is not (Tms9918Model.Tms9918A or Tms9918Model.Tms9929A))
+        {
+            throw new ArgumentException("A TI-99/4A has a TMS9918A or TMS9929A.", nameof(video));
+        }
+
+        Tmc0430[] groms = new Tmc0430[Ti99Roms.ConsoleGroms];
+        for (int number = 0; number < groms.Length; number++)
+        {
+            groms[number] = new(number, roms.Groms[number]);
+        }
+
+        Console = new(roms.Rom.Span, groms, video);
+        Video = new(Console.Bus.Video);
+    }
+
+    /// <summary>
+    ///  Gets the console's chips.
+    /// </summary>
+    public Ti99Console Console { get; }
+
+    /// <summary>
+    ///  Gets the picture.
+    /// </summary>
+    public Ti99Video Video { get; }
+
+    /// <summary>
+    ///  Gets the devices: none yet, as cartridges and the peripheral cards are later phases.
+    /// </summary>
+    public IReadOnlyList<IDevice> Devices { get; } = [];
+
+    /// <summary>
+    ///  Gets nothing: a step is a whole instruction or sequence, not one bus cycle.
+    /// </summary>
+    public ProcessorCycle LastCycle => default;
+
+    /// <summary>
+    ///  Runs one processor step and the clocks it took on the other chips.
+    /// </summary>
+    public void StepCycle() => Console.Step();
+
+    /// <summary>
+    ///  Runs steps until at least a number of processor clocks have passed.
+    /// </summary>
+    /// <param name="cycles">The processor clocks.</param>
+    public void Run(ulong cycles) => Console.Run(cycles);
+
+    /// <summary>
+    ///  Runs to the end of the instruction, or of the RESET, LOAD or interrupt sequence, or one pass of the idle state;
+    ///  while HOLD keeps the processor off the bus, steps until it reaches one of those or the budget runs out.
+    /// </summary>
+    /// <param name="maximumCycles">The most processor clocks to run.</param>
+    /// <returns>What the step reached and the clocks it took.</returns>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = 128)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = Console.Processor.Clocks;
+        while (true)
+        {
+            StepStop stop = Console.Step();
+            ulong cycles = Console.Processor.Clocks - start;
+            if (stop != StepStop.BudgetExhausted || cycles >= (ulong)maximumCycles)
+            {
+                return new() { Stop = stop, Cycles = cycles };
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
+    ///  video display processor, the scratchpad is cleared and the sound chip silenced. The console has no reset
+    ///  button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD are
+    ///  left as they were.
+    /// </summary>
+    public void PowerOn()
+    {
+        Console.Bus.Ram.Clear();
+        Console.Bus.Sound.SetAllAttenuations(0x0F);
+        Console.Reset();
+    }
+
+    string IMachine.Id => "ti99-4a";
+
+    ICpuDebugView IMachine.Cpu => Console.Processor;
+
+    IVideoSource IMachine.Video => Video;
+
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    byte IMachine.Peek(uint address) => Console.Bus.Peek((ushort)address);
+
+    int IMachine.MemoryArea(uint address) => (int)Ti99Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => Kind((Ti99MemoryArea)area);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Typing is not built yet, so a key goes nowhere; <see cref="Ti99Console.Keyboard"/> takes the keys.
+    ///  </para>
+    /// </remarks>
+    void IMachine.QueueKey(byte code)
+    {
+    }
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Console.Processor.Clocks;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz((int)Ti99Console.ProcessorHz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => (int)Ti99Console.ProcessorHz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.PowerOn;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.PowerOn, kind);
+        PowerOn();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry
+    {
+        get
+        {
+            ReadOnlySpan<byte> rom = Console.Bus.Rom;
+            return IMachineLifecycle.AtEntry(Console.Processor, (rom[2] << 8) | rom[3]);
+        }
+    }
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Console.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Console.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Console.Audio.Flush();
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(uint address) => Ti99Bus.AreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(uint address) => Ti99Bus.WriteAreaAt((ushort)address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(uint address) => Kind(Ti99Bus.AreaAt((ushort)address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Ti99MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(uint address) => Ti99Bus.AreaAt((ushort)address) == Ti99MemoryArea.Scratchpad;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(uint address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address))
+        {
+            throw new ArgumentException($">{address:X4} is not the scratchpad.", nameof(address));
+        }
+
+        Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
+    }
+
+    // The cartridge's and the I/O port's spaces, the speech module's included, are unknown: a cartridge's writes can
+    // page it, a card's contents are its own, and a peek reaches neither (Ti99Bus.Peek). The sound chip, the video
+    // display processor and the GROMs are the console's devices.
+    private static MemoryKind Kind(Ti99MemoryArea area) => area switch
+    {
+        Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
+        Ti99MemoryArea.Rom => MemoryKind.Rom,
+        Ti99MemoryArea.Sound => MemoryKind.Io,
+        Ti99MemoryArea.VideoRead or Ti99MemoryArea.VideoWrite => MemoryKind.Io,
+        Ti99MemoryArea.GromRead or Ti99MemoryArea.GromWrite => MemoryKind.Io,
+        _ => MemoryKind.None
+    };
+}

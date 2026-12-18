@@ -21,7 +21,8 @@ internal interface IDebugTarget
 {
     /// <summary>
     ///  Gets the processors that run code on the machine, each shown as its own thread: the machine's own CPU first,
-    ///  then any other, such as a Z80 SoftCard's while one is installed. The list changes as cards come and go.
+    ///  then any other, such as a Z80 SoftCard's while one is installed. The list changes as cards come and go; while
+    ///  its processors stay the same it is the same list, so a caller can keep what it built from one.
     /// </summary>
     IReadOnlyList<IDebugProcessor> Processors { get; }
 
@@ -72,16 +73,9 @@ internal interface IDebugTarget
     string? MachineModel { get; }
 
     /// <summary>
-    ///  Gets the processor this target debugs, the same one for the target's lifetime: the machine's CPU, or, for
-    ///  another processor's view, such as the SoftCard's Z80, that processor.
+    ///  Gets the machine's own CPU, the same one for the target's lifetime; <see cref="Processors"/> lists it first.
     /// </summary>
     IDebugProcessor Processor { get; }
-
-    /// <summary>
-    ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
-    ///  processor's, such as the SoftCard's Z80, whose is the machine it sits in.
-    /// </summary>
-    IDebugTarget Machine { get; }
 
     /// <summary>
     ///  Gets the processor in <see cref="Processors"/> that has the bus now, so its instructions are the ones running:

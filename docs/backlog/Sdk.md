@@ -9,15 +9,15 @@ The first project built this way is an assembly-language interpreter for Scott A
 as its game. It builds for the Apple-1, the Apple II, the Apple III, the Commodore PET and the BBC Micro.
 
 **Status:** proposed 2026-11-16 and revised the same day after walking through its open questions. Revised again
-2026-11-25 against main, once the PET and BBC Micro had landed. [Phases](#phases) 1 to 5 are built, and phase 7
-in part; phases 6 and 8 to 10 are not started. Since 2026-12-06 the PET's 4040 and 2040 drives' ROMs are SDK sources,
-and a PET target's disk runs on their build when their dumps are not found and it names no `bootImage`
-(`BasicEnvironment`); this page's text on the PET's drives needing dumps predates that. The
+2026-11-25 against main, once the PET and BBC Micro had landed. [Phases](#phases) 1 to 5 are built, phases 7 and 10 in
+part; phases 6, 8 and 9 are not started; [the order from here](#order-from-here-2026-12-18) was proposed on 2026-12-18.
+Since 2026-12-06 the PET's 4040 and 2040 drives' ROMs are SDK sources too, so a PET target's disk boots from their build
+when MAME's dumps are not found and the target names no `bootImage` (`BasicEnvironment`). The
 [decisions](#decisions-agreed-2026-11-16) were agreed on 2026-11-16, with [corrections](#revised-2026-11-25) on
 2026-11-25.
 
 **What it builds on:** the [Commodore PET](../Pet.md) and the [BBC Micro](../BbcMicro.md) are Retrocore machines now,
-and every ROM they run is an SDK source, except (until 2026-12-06) the PET's 4040 and 2040 disk drives. Phases
+and every ROM they run is an SDK source, the PET's 4040 and 2040 disk drives included since 2026-12-06. Phases
 1 to 3 can start on main as it is. The starting environments need the [media writers](#media-writers) first.
 
 - [What there is](#what-there-is)
@@ -125,7 +125,7 @@ workflow restores the tool only once it is given a source for them.
 
 **As built so far (phase 5).** `retrocore new <template> <name> [--machines list] [--output folder]` and
 `retrocore init <template> [--name name] [--machines list] [--output folder]`, from the templates in
-[`sdk/1/templates/`](../../sdk/1/templates/README.md), which is their contract. The one template so far is `6502`: the
+[`sdk/1/templates/`](../../sdk/1/templates/README.md), which is their contract. Phase 5 built the `6502` template: the
 Apple-1 (`wozmon`), the Apple II (`dos33`), the Apple III (`sos`), the PET (`basic`) and the BBC Micro (`dfs`), any of
 their machines by catalog id, with a family's console in `src/platform/<family>/` (SOS's in `src/platform/sos/`,
 as SOS owns the screen), each environment's `Exit` in `src/platform/<environment>/`, and a `LOWERCASE` build switch
@@ -146,6 +146,10 @@ In phase 7 a template's family gained environments beyond its first: `--machines
 `apple2-iie:prodos`) gives a target under ProDOS, whose `Exit` is its QUIT call, and a machine named alone gets the
 family's first environment that builds for it. A project with a target built on the user's own boot media
 (`prodos`, `trsdos`, `cpm`) gets a workflow and README that build with `--allow-missing-media`, as CI has no such disk.
+The `z80` template builds the TRS-80 under Level II (`level2`, the Model I), TRSDOS (`trsdos`, the Model III) and
+CP/M (`cpm`, the Model 4), the Kaypro II and the Apple II's SoftCard under CP/M, and the `6809` template the Color
+Computer under Color BASIC and Disk BASIC (`colorbasic`, `diskbasic`). Their sources are the Z80 and 6809 samples',
+which `ProjectScaffoldTests` keeps them equal to; a template gives the README's layout notes and its example target.
 
 In VS Code, *Retrocore: New Project* asks for the machines, a name and a folder and runs the host's `retrocore new`;
 a family's other environments follow its first, unticked.
@@ -206,6 +210,15 @@ A target's `machine` is a machine as the extension's catalog names it ([`machine
 the same names Start Machine and machine files use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
 `bbcb` and the rest. The build maps it to the launch's `machine` and `model`, as `startFlow.ts` does today.
 
+**One descriptor per machine.** The host's copy of the catalog,
+[`CatalogMachine`](../../src/Retrocore.Hosting/Project/CatalogMachine.cs), is also where the SDK's facts about a machine
+live (since 2026-12-18): its CPU, its default RAM and its text screen (`RC_RAM_KB`, `RC_SCREEN_*`), the environments a
+target may pair it with besides `bare`, and whether it has a `machine.inc`. Adding a machine to the SDK is one entry
+there, then its files: `ProjectCatalogTests` holds the extension's catalog (`machines.ts`, the launch options), the
+schema's machine list and the SDK's headers to the entries, and `SdkCompatibilityTests` records what the new machine's
+targets define. Two copies stay apart: the Desktop's own catalog (`MachineCatalog`), and the template families, which
+name machines and their `LOWERCASE` define.
+
 **Sources for each target.** Besides `sources`, every target gets its family's folder `src/platform/<family>/`,
 then its model's folder `src/platform/<model>/`, then its environment's folder `src/platform/<environment>/`. A later
 folder's file replaces an earlier one's of the same name, so `platform/apple2-iie/console.s` replaces
@@ -231,11 +244,11 @@ make.
 | `dos33` | the Apple II, II Plus and IIe | DOS 3.3's file manager and RWTS, and the Monitor | a B file on a DOS 3.3 disk whose `HELLO` BRUNs it |
 | `prodos` | the Apple II Plus with 64K, and the IIe | the ProDOS MLI | a SYS file at `$2000`, or a BIN file with its aux type |
 | `sos` | the Apple III | SOS calls (`BRK`, a call number, its parameters) | a `SOS.INTERP` on a boot disk with the SDK's SOS 1.3 kernel and drivers |
-| `basic` | the PET | the Kernal and BASIC | a PRG with a BASIC `SYS` line, on a TAP tape; also on a 4040 disk when the drive's ROM dumps are found |
+| `basic` | the PET, the Commodore 64 and the VIC-20 | the Kernal and BASIC | a PRG with a BASIC `SYS` line, on a TAP tape and a 4040 disk (the 64's and VIC-20's 1541) |
 | `dfs` | the BBC Micro | the MOS (`OSWRCH`, `OSRDCH`, `OSFILE`, …) | a `*RUN` file on a DFS disk (`.ssd`) whose `!BOOT` runs it, and a UEF tape of the same files |
 | `cpm` | the Apple II and IIe with a SoftCard, the Model 4, the Altair, the Kaypro II | the BDOS at `$0005` | a `.COM` file at `$0100` |
 | `level2` | the Model I and III | Level II's routines | a SYSTEM tape (CAS) |
-| `trsdos` | the Model I, III and 4 | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
+| `trsdos` | the Model I, III, 4 and 4P | TRSDOS, LDOS and LS-DOS SVCs | a `/CMD` load module |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 | Color BASIC's and Disk BASIC's routines | a DECB `.BIN` for `LOADM`, on a CAS tape or a JVC disk |
 
 The first five starting targets use `wozmon`, `dos33`, `sos`, `basic` and `dfs`. The rest follow.
@@ -246,14 +259,15 @@ target a machine whose CPU lacks its instructions. Each build starts at the targ
 assembler already rejects a 65C02 opcode under `.cpu Mos6502`. What is new is that a `.cpu` in the source naming a CPU
 the target lacks is an error naming the target, where today it silently replaces the launch's CPU.
 
-**Boot media.** An environment whose system is an SDK source boots with nothing external: DOS 3.3, SOS, DFS, and
-the ROM environments. The SDK lists the known images of every other environment (title, source, SHA-1), and the
-dumps a device needs: so far ProDOS 2.4.3's disk and the PET's 4040 ROMs, with CP/M's and TRSDOS's to come with their
-environments. A PET target therefore builds its tape by default, which runs from SDK sources alone, and adds a disk
-only when the 4040's dumps are found. The build and F5 look for them by hash
-in the user's [libraries](MachineFiles.md#libraries) and `RETROCORE_CACHE`. A target can name one with `bootImage`.
-When none is found, the error names the image, says where to put it, and offers a Fetch command where a legal source
-exists, as `Fetch-M1Dependencies.ps1` does for ProDOS 2.4.3.
+**Boot media.** An environment whose system is an SDK source boots with nothing external: DOS 3.3, SOS, DFS, and the ROM
+environments. The SDK lists the known images of every other environment (title, source, SHA-1) in
+`sdk/1/boot-media.json`: ProDOS 2.4.3's disk, CP/M's, LDOS's, TRSDOS's and LS-DOS's disks, and the dumps a device may
+use, MAME's 4040 ROMs, which a PET target's disk uses when they are found and otherwise boots from the SDK's build of
+the drive's ROMs; only a launch looks for those, and fails without them only when the target names a `bootImage`. The
+build and F5 look for the disks by hash in the target's `bootImage`, the folder the set's variable names (such as
+`RETROCORE_KAYPRO`) and `RETROCORE_CACHE` (the user's [libraries](MachineFiles.md#libraries) are not searched yet). When
+a disk is not found, the build fails (`--allow-missing-media` builds the program without the image) and the error names
+the image, its hash, where it looked and where it comes from, such as `Fetch-M1Dependencies.ps1` for ProDOS 2.4.3.
 
 ## Headers and defines
 
@@ -412,7 +426,7 @@ What each starting environment's image needs, and what is there:
 | `wozmon` | ACI tape (WAV) and hex text | `Apple1Tape.FromData` and `ToWave`; `WozMonitorHex.ToText` for the hex text (`0300: A9 C1 …` lines, then `0300R`) | |
 | `dos33` | DOS 3.3 disk | `DosDisk.Create` takes any files, and the launch's `dos: "3.3"` builds the disk with `HELLO` and a B file | more files than `HELLO` and the program, such as `PIRATE.DAT`. The launch's disk is documented for the IIe, so a test should show it boots a II Plus. |
 | `sos` | SOS boot disk | `Apple3SdkModules.BuildSosBootDisk`, in the debug host, where the build runs, builds a bootable disk from the SDK's sources around a program at a fixed address: the boot block, SOS.KERNEL, SOS.DRIVER (`SosDriverFile.Write`, the console by default) and the program as SOS.INTERP (`SosInterpreterFile.Write`). `SosVolumeBuilder` adds the other files. A test boots it under emulation | |
-| `basic` | PET TAP tape, and a 4040 disk with dumps | [`PetSysProgram`](../../src/Retrocore.Media/Commodore/PetSysProgram.cs) builds the PRG with its `SYS` line and its TAP tape (through `CommodoreTapeBuilder.FromPrg` and `TapFormat.Write`); [`CbmDosDisk`](../../src/Retrocore.Media/Commodore/CbmDosDisk.cs) formats a DOS 2 disk and adds PRG and SEQ files; a `.prg` already loads and RUNs from a launch | |
+| `basic` | PET or 64 TAP tape and a 4040 or 1541 disk | [`PetSysProgram`](../../src/Retrocore.Media/Commodore/PetSysProgram.cs) builds the PRG with its `SYS` line and its TAP tape (through `CommodoreTapeBuilder.FromPrg` and `TapFormat.Write`); [`CbmDosDisk`](../../src/Retrocore.Media/Commodore/CbmDosDisk.cs) formats a DOS 2 disk and adds PRG and SEQ files; a `.prg` already loads and RUNs from a launch | |
 | `dfs` | DFS `.ssd` | `AcornDfsDisk` writes the files with their load and exec addresses, the title, `!BOOT` and the `*OPT 4` boot option, and boots under DNFS; `AcornTapeBuilder.BuildUef` writes the tape | nothing |
 
 Each writer reads back through the existing readers in its tests, and boots under emulation.
@@ -435,24 +449,28 @@ checks that its hex stores the bytes the launch loaded. `dos33` writes `<name>.d
 boots it in slot 6, after the saved machine's and the journal's media, and runs to the program's entry. It boots the II
 Plus, the enhanced IIe, and the II with the Autostart ROM. The adventure's `apple2-dos` target loads `PIRATE.DAT` from
 its disk with `BLOAD`, printed through `COUT`, and plays both of Pirate Adventure's transcripts. `dfs` writes
-`<name>.ssd`, the program as a `*RUN` file with the target's `files` and a `!BOOT` that runs it, and a UEF tape of
-the same files; a launch fits the disk interface, puts the disk in drive 0 and boots it holding SHIFT, on the model B
-and on a model A. The adventure's `bbc-dfs` target loads `$.PIRATE` with OSFILE and plays both transcripts. `basic`
-writes `<name>.prg` (its `SYS` line, then the program from `$0410`), its TAP tape and a 4040 disk; a launch puts the
-tape in with PLAY down, types `LOAD` and then `RUN`, on BASIC 4, 2 and 1. A target whose image boots the disk (BASIC 2
-and 4: BASIC 1's IEEE-488 bug stops disk drives) needs the
-4040's ROMs, which the launch finds by hash: the SDK's first [boot media](../../sdk/1/README.md#environments) lookup,
-by the SHA-1s MAME publishes (the plan said SHA-256; MAME's sets give SHA-1), in `bootImage`, the launch's
-`romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`. The disk is written even without them, as the writer is the host's. The adventure's `pet-basic`
-target plays both Pirate transcripts from its tape; `pet-disk` plays from the disk with the dumps, and the DAP test
-reports it skipped without them. `sos` writes the program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a SOS 1.3 boot disk built from
-the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN files; SOS starts the
-interpreter at its first byte, which is the entry or a `JMP`. A launch boots the disk in `.D1`, and maps the program's
-lines in the memory SOS runs it in, the switched bank below `$A000` and the system RAM above, not bank 0. SOS leaves bits set in the interpreter's X-bytes (`$1600`), so a
-program clears those of its pointers before using them. The adventure's `apple3-sos` target, with a console of its
-own over `.CONSOLE` (new-line mode; Return and line feed, as the console's automatic line feed is off), reads
-`PIRATE.DAT` from the disk and plays both transcripts: the Apple III is played at last. A target's `bootImage` names the folder its boot media is looked for in
-first, by hash, as the `basic` environment's 4040 disk, above, uses it.
+`<name>.ssd`, the program as a `*RUN` file with the target's `files` and a `!BOOT` that runs it, and a UEF tape of the
+same files; a launch fits the disk interface, puts the disk in drive 0 and boots it holding SHIFT, on the model B and on
+a model A. The adventure's `bbc-dfs` target loads `$.PIRATE` with OSFILE and plays both transcripts. `basic` writes
+`<name>.prg` (its `SYS` line, then the program from `$0410`), its TAP tape and a 4040 disk; a launch puts the tape in
+with PLAY down, types `LOAD` and then `RUN`, on BASIC 4, 2 and 1. A target whose image boots the disk (BASIC 2 and 4:
+BASIC 1's IEEE-488 bug stops disk drives) runs the 4040 on MAME's dumps where the launch finds them by hash: the SDK's
+first [boot media](../../sdk/1/README.md#environments) lookup, by the SHA-1s MAME publishes (the plan said SHA-256;
+MAME's sets give SHA-1), in `bootImage`, the launch's `romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`.
+Without them, and with no `bootImage`, the drive runs the SDK's build of its ROMs (since 2026-12-06). Since 2026-12-18
+`basic` builds for the Commodore 64 too: its PRG at `$0801` with the program from `$0810`, a TAP tape that names the
+64, and a 1541 disk, which a launch boots the same way, the disk in a 1541 on MAME's `c1541` set or the SDK's build;
+and for the VIC-20, whose PRG loads at BASIC's start for its RAM expansion, `$1001`, `$0401` or `$1201`. The adventure's
+`pet-basic` target plays both Pirate transcripts from its tape, and `pet-disk` plays from the disk. `sos` writes the
+program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a
+SOS 1.3 boot disk built from the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN
+files; SOS starts the interpreter at its first byte, which is the entry or a `JMP`. A launch boots the disk in `.D1`,
+and maps the program's lines in the memory SOS runs it in, the switched bank below `$A000` and the system RAM above, not
+bank 0. SOS leaves bits set in the interpreter's X-bytes (`$1600`), so a program clears those of its pointers before
+using them. The adventure's `apple3-sos` target, with a console of its own over `.CONSOLE` (new-line mode; Return and
+line feed, as the console's automatic line feed is off), reads `PIRATE.DAT` from the disk and plays both transcripts:
+the Apple III is played at last. A target's `bootImage` names the folder its boot media is looked for in first, by hash,
+as the `basic` environment's 4040 disk, above, uses it.
 
 **As built so far (phase 7).** `prodos` writes `<name>.po`, a ProDOS disk named for the project: ProDOS 2.4.3's boot
 blocks and `PRODOS`, from its release disk found by hash (`sdk/1/boot-media.json`; `tools/Fetch-M1Dependencies.ps1`
@@ -461,14 +479,19 @@ a SYS file at `$2000`, and the target's `files` as BIN files. ProDOS runs the vo
 `.SYSTEM` at its first byte, so a program starts with its entry or a `JMP`, which the made linker configuration's new
 `STARTUP` section puts first. Without ProDOS 2.4.3 the build fails saying what it needs, and with
 `--allow-missing-media` writes the binary alone, and the launch fails naming the disk. A launch boots the disk in slot 6
-on the II Plus with its language card and on both IIe models. The BIN-file form the targets table names, a program
-`BRUN` from BASIC.SYSTEM, is not built. The adventure's `apple2-prodos` target reads `PIRATE.DAT` through the MLI and
-plays both transcripts. Two bugs this found are fixed: the SOS and ProDOS volume reader missed the files in a
-directory's later blocks, and a routine's `Keeps:` contract was checked wherever its module's memory was mapped, so
-Integer BASIC's, mapped in a language card, fired on ProDOS's code there; a routine's contract from a source map, as the
-SDK's ROM sources and a project's are, now holds only where memory holds the routine's first instruction (for a whole
-image, every statement's), as its source lines do, so a routine whose first instruction a program patches is no longer
-checked.
+on the II Plus with its language card and on both IIe models. The BIN-file form the targets table names is a target
+whose image boots `basic` (`"image": { "boot": "basic" }`): the disk has ProDOS's own `BASIC.SYSTEM` as its system file,
+whose `STARTUP`, an AppleSoft line, runs the program, a BIN file whose aux type is its load address: as DOS 3.3's
+`HELLO` does, it `BRUN`s it, or `BLOAD`s it and `CALL`s its entry where that is not its first byte; and its map,
+BASIC.SYSTEM's, ends free RAM at HIMEM, `$9600`, where BASIC.SYSTEM's file buffer starts; once the program returns,
+BASIC.SYSTEM's prompt shows. The map's areas are read from BASIC.SYSTEM running, as the ProDOS 8 manuals are not yet in
+the plans repository, and its zero page, the system form's, is not yet checked against AppleSoft's. The adventure's
+`apple2-prodos` target reads `PIRATE.DAT` through the MLI and plays both transcripts. Two bugs this found are fixed: the
+SOS and ProDOS volume reader missed the files in a directory's later blocks, and a routine's `Keeps:` contract was
+checked wherever its module's memory was mapped, so Integer BASIC's, mapped in a language card, fired on ProDOS's code
+there; a routine's contract from a source map, as the SDK's ROM sources and a project's are, now holds only where memory
+holds the routine's first instruction (for a whole image, every statement's), as its source lines do, so a routine whose
+first instruction a program patches is no longer checked.
 
 `level2` writes `<name>.cas`, a 500 baud SYSTEM tape (`SystemTape` in the media layer, which also reads one back,
 more strictly than Level II's loader): the bytes from the load address in blocks of 256, under the project's name cut to 6, and the entry.
@@ -542,18 +565,22 @@ HIT. It works on the disk an image reads into, whatever its format; the tests us
 1.3's file system, on the Model III, is different and is not written yet, and no Model I DOS disk is in the cache to test
 with.
 
-The environment, `TrsdosEnvironment`, writes `<name>.cmd` and, with the machine's DOS disk found by its hash, `<name>.dmk`:
-the disk with the program added as `<NAME>/CMD` and the target's `files`. The Model III's disk is LDOS 5.1.3's; the
-Model 4's the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's. Its maps load a program at `$5200` on the Model III
-and `$3000` on the Model 4, each with free RAM to `$FFFF` (TRSDOS 6's `@HIGH$` gives `$FFFF` with nothing loaded high).
-Its header gives LDOS 5's exit and display routines at their fixed addresses on the Model III, and TRSDOS 6's SVCs, with
-an `Svc` macro, on the Model 4. A launch fits the disk controller, puts the disk in drive 0, answers the DOS's date and
-time half a second after each prompt shows (TRSDOS 6 clears keys typed ahead of its line input), and at its `Ready`
-types the program's name, reading the screen from the video RAM, as the Model 4's 80 columns are not in the address
-space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos` and `trs80-model4-trsdos` targets, with a console in
-`src/platform/trsdos/` that writes through the ROM on the Model III and the `@DSP` SVC on the Model 4. CI has none of
-the DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive;
-they passed locally.
+The environment, `TrsdosEnvironment`, writes `<name>.cmd` and, with the machine's DOS disk found by its hash,
+`<name>.dmk`: the disk with the program added as `<NAME>/CMD` and the target's `files`. The Model III's disk is LDOS
+5.1.3's; the Model 4's the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's, and the 4P's the
+first found of 6.2's and LS-DOS 6.3's, as 6.0's does not show its date prompt within 20 seconds of the machine's time on
+Retrocore's 4P, booted as `BootsItsDos` boots the others (`Model4PDoesNotBootTrsdos60`; no document the plans repository
+has says whether a real 4P boots it). Its maps load a program at `$5200` on the Model III and `$3000` on the Model 4 and
+4P (whose map is the Model 4's), each with free RAM to `$FFFF` (TRSDOS 6's `@HIGH$` gives `$FFFF` with nothing loaded
+high). Its header gives LDOS 5's exit and display routines at their fixed addresses on the Model III, and TRSDOS 6's
+SVCs, with an `Svc` macro, on the Model 4 and 4P, and `TRSDOS6` says which. A launch fits the disk controller, puts the
+disk in drive 0, answers the DOS's date and time half a second after each prompt shows (TRSDOS 6 clears keys typed ahead
+of its line input), and at its `Ready` types the program's name, reading the screen from the video RAM, as the Model 4's
+80 columns are not in the address space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos`, `trs80-model4-trsdos`
+and `trs80-model4p-trsdos` targets, with a console in `src/platform/trsdos/` that writes through the ROM on the Model
+III and the `@DSP` SVC on the Model 4 and 4P, where it leaves out `machine.inc`, as the 4P has none. CI has none of the
+DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive; they
+passed locally.
 
 ## Testing under emulation
 
@@ -593,8 +620,8 @@ runs out of time fails the play at its line, showing the screen. Missing boot me
 standard error, and `N passed, N failed, N skipped.`, counting plays (a transcript that cannot be read counts as one
 failure), and exits 1 when anything failed.
 
-`retrocore new`'s template has `tests/hello.transcript`, which its workflow plays, and the adventure has its games'
-openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
+Each of `retrocore new`'s templates has `tests/hello.transcript`, which its workflow plays, and the adventure has its
+games' openings in `tests/`, which Retrocore's CI plays. Not yet: a transcript matched character for character against a
 console (only the Apple-1 has a console sink), and the memory guard.
 
 ## Debugging in VS Code
@@ -670,7 +697,8 @@ The packer also holds a C# reference engine for the same format, which the [test
 **Linked or loaded.**
 
 - **The tape targets** link the packed game into the program (`GAME_LINKED`, `.incbin "${obj}/pirate.bin"`): the
-  Apple-1 in its 32K, and the PET 4032 in its 32K, since its tape is the image that needs no dumps.
+  Apple-1 in its 32K, and the PET 4032 in its 32K, since its tape was the image that needed no dumps (before 2026-12-06,
+  when the 4040's ROMs became SDK sources).
 - **The disk targets** put `PIRATE.DAT` beside the interpreter (the target's `files`) and load it at start, so another
   game runs without rebuilding.
 
@@ -727,25 +755,35 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 - **The tool and the extension ship the current and previous majors.** A project on the previous one builds, with a
   warning that names the next.
 - A bug fix that changes a header's value, such as a wrong soft-switch address, goes into the current major and is
-  listed in the SDK's change log.
+  listed in the SDK's change log, [`sdk/1/CHANGELOG.md`](../../sdk/1/CHANGELOG.md).
+- **A test holds the major to it.** `SdkCompatibilityTests.SdkOneOnlyAdds` compares, on each machine every
+  environment runs on (but `trsdos` on the Model I and `cpm` on the Model 4P, which have no memory
+  map yet) and bare on each machine a `machine.inc` is for, every value a target's build names (but the linker's
+  `__BSS_` names): the tool's `RC_` defines and the equates and labels its headers define, those they include from the
+  ROM sources too, with the historical names their `;; Also:` sections give. It compares each map's load and high
+  addresses, free memory and zero page too, with `tests/Retrocore.Tests/Baselines/Sdk1.txt`. A removed or changed
+  name, a changed address or less free memory or zero page fails it; an addition fails it until the baseline records
+  it (`RETROCORE_UPDATE_SDK_BASELINE=1` rewrites it and fails the run, for review in the diff). So a renamed ROM label
+  that a header reaches is caught too, and keeps its old name with `;; Also:`. Each macro a target's headers define
+  (`MliCall`, `SosCall`, `Svc`) is recorded with its parameters, which it keeps; its body may change.
 
 ## Tests
 
 | What | How |
 | --- | --- |
 | The manifest | Schema tests: every field, root files with projects, bad targets, CPU lowering, unknown machines and environments. |
-| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone`, the Apple II under ProDOS without its disk), and the 6502 template's II Plus under ProDOS boots, shows its greeting and quits to Bitsy Bye (`Test-NewProjectDap.mjs`, skipped without ProDOS 2.4.3's disk). |
+| Repository setup | `retrocore new` with every template and machine set builds at once, and its generated CI workflow passes. As built in phase 7: every environment of every family builds (`ProjectScaffoldTests.EachMachineBuildsAlone` and `EachEnvironmentBuilds`, those on the user's own disk without it), and a target of each template's environments boots, shows its greeting and goes back to its environment: the II Plus under ProDOS to Bitsy Bye, the TRS-80 to Level II's, LDOS's and CP/M's prompts, the Kaypro and the SoftCard to CP/M's, and the Color Computer to BASIC's (`Test-NewProjectDap.mjs`, each on the user's own disk skipped without it). |
 | Platform folders | A model's file replaces its family's; a target's own sources add after both. |
 | Steps | A step reruns only when its inputs or tool change, and its output feeds `.incbin` and `files`. |
 | Generated headers | Regenerating them changes nothing (checked by digest), and every entry point matches its ROM source's address. |
 | Hardware equates | Each one matches the emulator's device map for its machine. |
 | CPU checks | A 65C02 opcode fails the 6502 targets and builds for the enhanced IIe; a Z80 opcode fails an 8080 project. |
 | Memory maps | A section in a reserved area fails with the target's name; a `memoryMap` override frees it; the generated linker configuration places a sample in free RAM on every target. As built in phase 7: the `level2`, `colorbasic`, `diskbasic` and `cpm` maps have no zero page and check a section from `$0000`. |
-| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target without the 4040's dumps builds its tape and no disk. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk builds its binary and no disk, saying what it needs, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models. A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
-| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks). |
+| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target builds its tape and its 4040 disk, which boots on the SDK's drive ROMs without the dumps. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk fails its build naming the disk, or with `--allow-missing-media` builds its binary and no disk, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models, and a target whose image boots `basic` boots BASIC.SYSTEM, whose `STARTUP` `BRUN`s the program, which returns to BASIC.SYSTEM's prompt (`ProdosBasicLaunchBrunsTheProgram`). A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
+| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks); a `trsdos` target's disk boots on the 4P too, under TRSDOS 6.2 or LS-DOS 6.3, and its program runs (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`). |
 | The Apple-1's RAM | 16K and 32K boot the Woz Monitor and run a program above `$1FFF`; other sizes are still rejected. |
 | Dialects | ca65 and Merlin samples include the native headers and build byte-identically to their native twin. |
-| The adventure | It builds for all five targets. A scripted walkthrough of the test adventure, and an opening of Pirate Adventure, run on each target under the debug adapter, in the style of the `tools/Test-*Dap.mjs` scripts, and each transcript must match the packer's reference engine. As built in phase 3: Pirate Adventure's win, from start to finish, and its death play on the bare Apple-1, PET, Apple II and BBC Micro, and the test game's three transcripts on a second Apple II target; the Apple III builds but is not played until it has a character set. As built in phase 4: both play on each machine's own environment too, from its disk or tape, or its hex as typed in (`apple1-wozmon`, `apple2-dos`, `apple3-sos`, `pet-basic`, `bbc-dfs`), loading the game from the disk on the Apple II, the Apple III and the BBC Micro; the bare Apple III is still not played, and `pet-disk` plays only with the 4040's dumps, reported as skipped without them. As built in phase 7: both play on `apple2-prodos`, from its ProDOS disk, reading the game through the MLI; reported as skipped without ProDOS 2.4.3, as in CI. |
+| The adventure | It builds for all five targets. A scripted walkthrough of the test adventure, and an opening of Pirate Adventure, run on each target under the debug adapter, in the style of the `tools/Test-*Dap.mjs` scripts, and each transcript must match the packer's reference engine. As built in phase 3: Pirate Adventure's win, from start to finish, and its death play on the bare Apple-1, PET, Apple II and BBC Micro, and the test game's three transcripts on a second Apple II target; the Apple III builds but is not played until it has a character set. As built in phase 4: both play on each machine's own environment too, from its disk or tape, or its hex as typed in (`apple1-wozmon`, `apple2-dos`, `apple3-sos`, `pet-basic`, `bbc-dfs`), loading the game from the disk on the Apple II, the Apple III and the BBC Micro; the bare Apple III is still not played, and `pet-disk` plays from its disk, on the SDK's 4040 ROMs without the dumps. As built in phase 7: both play on `apple2-prodos`, from its ProDOS disk, reading the game through the MLI; reported as skipped without ProDOS 2.4.3, as in CI. |
 | VS Code | The active target picker, F5 without a launch.json, the `project` launch, and the language server switching targets. |
 | Versions | A project on the previous major builds with its deprecation warnings; a removed name fails on the current major. |
 
@@ -781,9 +819,10 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
-   Model III and 4, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
-   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II
-   ([setting up a repository](#setting-up-a-repository)); its Z80 and 6809 templates follow.
+   Model III, 4 and 4P, and `cpm` on the Model 4, the Altair and the Apple II's SoftCard (as built under
+   [media writers](#media-writers)). `retrocore new`'s 6502 template offers `prodos` for the Apple II, its Z80
+   template `level2`, `trsdos` and `cpm` (on the TRS-80, the Kaypro II and the SoftCard), and its 6809 template
+   `colorbasic` and `diskbasic` ([setting up a repository](#setting-up-a-repository)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory
@@ -796,6 +835,23 @@ media writers can go alongside them, each in its own change.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
     ([Testing under emulation](#testing-under-emulation)); the memory guard is not started.
+
+### Order from here (2026-12-18)
+
+The tool is not published to NuGet.org, or any public feed, until the whole flow has been tried locally from end to end
+and works well; until then `tools/Publish-LocalFeed.ps1` packs it into a local folder feed. Done on 2026-12-17 and 18:
+the local feed, load errors that name their target, missing boot media failing the build (`--allow-missing-media` opts
+out), `retrocore test`, which the template's workflow and the adventure's run, and the change log for `sdk/1/` with the
+test that holds it to adding only ([Versions of the SDK](#versions-of-the-sdk)), and one descriptor per machine: each
+catalog machine carries its RAM, screen, environments and whether the SDK has its header, where three tables kept them
+before. The maps stay in their environments' folders, since each is for a machine in one environment. Then the
+Commodore 64's `basic` target: its `<machine.inc>`, the `c64` map, and its PRG at `$0801` on a tape and a 1541 disk,
+which a launch boots, and the VIC-20's: its `<machine.inc>`, whose screen follows its RAM, and a map for each RAM
+expansion, with BASIC at `$1001`, `$0401` or `$1201`. Proposed next, in order:
+
+1. The template's `c64` and `vic20` families.
+2. The run-time memory guard, the rest of phase 10.
+3. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 
@@ -853,7 +909,8 @@ Checked against main once the PET and BBC Micro had landed:
   their warnings.
 - **The `RC_` defines are build switches** and follow the style guide's asserts.
 - **A PET target builds a tape by default**, which needs no dumps. A 4040 disk is added when the drive's dumps are
-  found. The PET links the game in, like the Apple-1.
+  found. (As built, the disk is always written instead; since 2026-12-06 it boots on the SDK's drive ROMs without the
+  dumps.) The PET links the game in, like the Apple-1.
 - **The media writers are their own work** ahead of the starting environments: Woz Monitor hex, more DOS 3.3 files,
   the PET's `SYS` stub, the DFS catalogue, the SOS boot disk, and later CBM DOS.
 - **The Apple II target reuses the launch's `dos: "3.3"` disk**, extended to more files.

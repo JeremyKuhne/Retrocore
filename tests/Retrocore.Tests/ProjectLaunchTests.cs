@@ -386,7 +386,7 @@ public sealed class ProjectLaunchTests
             { "sdk": "1", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model1-level2", "environment": "trsdos" } } }
             """);
 
-        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
+        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment builds only for the Model III, the Model 4 and the 4P yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
         Write("retrocore.json", project);
 
         // The machine the launch names gives way to the target's.
@@ -493,6 +493,54 @@ public sealed class ProjectLaunchTests
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
         client.Event("stopped").String("reason").Should().Be("breakpoint", "the program's lines are mapped where ProDOS loads it");
+    }
+
+    /// <summary>
+    ///  A <c>prodos</c> target whose image boots <c>basic</c> boots ProDOS, which runs BASIC.SYSTEM, which runs
+    ///  <c>STARTUP</c>, which <c>BRUN</c>s the program, on the II Plus and the enhanced IIe: the launch stops at its
+    ///  entry, the program's first byte, and once it returns BASIC.SYSTEM's prompt shows below what it wrote. Without
+    ///  ProDOS 2.4.3 the test is inconclusive.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    [TestMethod]
+    [DataRow("apple2-iiplus")]
+    [DataRow("apple2-iie-enhanced")]
+    public void ProdosBasicLaunchBrunsTheProgram(string machine)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "bin": { "machine": "{{machine}}", "environment": "prodos", "image": { "boot": "basic" } } } }
+            """);
+
+        // The Monitor's COUT, which BASIC.SYSTEM's output hook passes on to the screen.
+        Write("src/main.s", "START:\n    lda #$C8\n    jsr $FDED\n    lda #$C9\n    jsr $FDED\n    rts\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Launch("bin");
+        launch["checkContracts"] = "stop";
+        JsonObject? launched = client.TryRequest("launch", launch, out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("ProDOS 2.4.3's disk").And.Contain("was not found by its hash");
+            Assert.Inconclusive($"ProDOS 2.4.3's disk was not found: {failure}");
+        }
+
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(0x2000);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith("$2000");
+
+        SosVolume volume = SosVolume.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "bin", "game.po")), proDosOrder: true);
+        volume.Files.Select(file => file.Name).Should().Equal("PRODOS", "BASIC.SYSTEM", "STARTUP", "GAME");
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        string Screen() => string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()?.TrimEnd() ?? ""));
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Screen().Contains("HI\n]", StringComparison.Ordinal); Thread.Sleep(100))
+        {
+            DateTime.UtcNow.Should().BeBefore(end, $"the program writes HI and BASIC.SYSTEM's prompt follows it:\n{Screen()}");
+        }
     }
 
     /// <summary>
@@ -1153,7 +1201,8 @@ public sealed class ProjectLaunchTests
     /// <summary>
     ///  A <c>trsdos</c> target's launch fits the disk controller, puts its disk, the DOS's disk with the program added,
     ///  in drive 0, answers the DOS's date and time, types the program's name at its prompt, and stops at the
-    ///  program's entry: under LDOS on the Model III at <c>$5200</c>, under TRSDOS 6 on the Model 4 at <c>$3000</c>.
+    ///  program's entry: under LDOS on the Model III at <c>$5200</c>, under TRSDOS 6 on the Model 4 and 4P at
+    ///  <c>$3000</c>.
     ///  Its target cannot give the disks. Without the DOS's disk the test is inconclusive.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
@@ -1161,6 +1210,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("trs80-model3", 0x5200)]
     [DataRow("trs80-model4", 0x3000)]
+    [DataRow("trs80-model4p", 0x3000)]
     public void TrsdosLaunchBootsItsDisk(string machine, int entry)
     {
         Write("retrocore.json", $$"""
@@ -1192,13 +1242,15 @@ public sealed class ProjectLaunchTests
 
     /// <summary>
     ///  The Z80 sample's <c>trsdos</c> targets boot their DOS, and the program shows its greeting, through the ROM under
-    ///  LDOS on the Model III and the display SVC under TRSDOS 6 on the Model 4, and goes back to the DOS's prompt.
+    ///  LDOS on the Model III and the display SVC under TRSDOS 6 on the Model 4 and 4P, and goes back to the DOS's
+    ///  prompt.
     ///  Without the DOS's disk the test is inconclusive.
     /// </summary>
     /// <param name="target">The sample's target.</param>
     [TestMethod]
     [DataRow("trs80-model3-trsdos")]
     [DataRow("trs80-model4-trsdos")]
+    [DataRow("trs80-model4p-trsdos")]
     public void Z80SampleRunsUnderTrsdos(string target)
     {
         string sample = Path.Join(RepositoryRoot(), "sample", "z80");
@@ -1384,6 +1436,68 @@ public sealed class ProjectLaunchTests
         {
             ["expression"] = "PC"
         }).String("result").Should().StartWith("$411 ");
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+    }
+
+    /// <summary>
+    ///  A Commodore 64 <c>basic</c> target's launch puts its tape in the Datasette with PLAY down, or its disk in a
+    ///  1541 as device 8, types LOAD, or LOAD"GAME",8, at BASIC's prompt and RUN once the program is in, and stops at
+    ///  its entry, behind the BASIC line at <c>$0801</c>.
+    /// </summary>
+    /// <param name="boot">The image the target boots, <c>tape</c> or <c>disk</c>.</param>
+    [TestMethod]
+    [DataRow("tape")]
+    [DataRow("disk")]
+    public void C64BasicLaunchLoadsItsImage(string boot)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "c64": { "machine": "c64", "environment": "basic", "image": { "boot": "{{boot}}" } } } }
+            """);
+
+        Write("src/main.s", ".include <machine.inc>\n.include <environment.inc>\nDATA:\n    nop\nSTART:\n    lda #CLEAR_SCREEN\n    jsr KernalCharacterOut\nLoop:\n    jmp Loop\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launched = client.Request("launch", Launch("c64"));
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(0x0811);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith("$811 ");
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+    }
+
+    /// <summary>
+    ///  A VIC-20 <c>basic</c> target's launch puts its tape in the Datasette with PLAY down, or its disk in a 1541 as
+    ///  device 8, types LOAD, or LOAD"GAME",8, at BASIC's prompt and RUN once the program is in, and stops at its entry,
+    ///  behind the BASIC line at the start its RAM gives BASIC: <c>$1001</c> with no expansion, <c>$1201</c> with 8K.
+    /// </summary>
+    /// <param name="boot">The image the target boots, <c>tape</c> or <c>disk</c>.</param>
+    /// <param name="expansion">The target's <c>ramExpansion</c>.</param>
+    /// <param name="entry">The program's entry.</param>
+    [TestMethod]
+    [DataRow("tape", "none", 0x1011)]
+    [DataRow("disk", "8k", 0x1211)]
+    public void Vic20BasicLaunchLoadsItsImage(string boot, string expansion, int entry)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "vic20": { "machine": "vic20", "environment": "basic", "options": { "ramExpansion": "{{expansion}}" }, "image": { "boot": "{{boot}}" } } } }
+            """);
+
+        Write("src/main.s", ".include <machine.inc>\n.include <environment.inc>\nDATA:\n    nop\nSTART:\n    lda #CLEAR_SCREEN\n    jsr KernalCharacterOut\nLoop:\n    jmp Loop\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launched = client.Request("launch", Launch("vic20"));
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(entry);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith($"${entry:X} ");
 
         client.Request("configurationDone", []);
         client.Event("stopped").String("reason").Should().Be("entry");

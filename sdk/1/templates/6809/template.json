@@ -1,0 +1,16 @@
+{
+  "description": "6809 assembly: a hello world for the Color Computer 1, 2 and 3, from cassette under Color BASIC and from disk under Disk BASIC",
+  "cpu": "6809",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "example": "\"coco3-diskbasic\": { \"machine\": \"coco3\", \"environment\": \"diskbasic\" }",
+  "families": {
+    "coco": {
+      "machine": "coco2",
+      "environments": [
+        { "environment": "colorbasic", "suffix": "colorbasic" },
+        { "environment": "diskbasic", "suffix": "diskbasic" }
+      ]
+    }
+  }
+}

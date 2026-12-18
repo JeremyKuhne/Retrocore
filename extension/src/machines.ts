@@ -51,6 +51,8 @@ export interface Machine {
     basicDialects: string[];
     /** The disk a basic launch boots for its BASIC, as the open dialog asks for it; none when BASIC is in ROM. */
     basicDisk?: string;
+    /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
+    basicTape?: string;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
@@ -1143,7 +1145,9 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk", "imd", "dmk"],
         tapeFormats: ["ddp"],
         tapeOption: "dataPack1",
-        basicDialects: [],
+        basicDialects: ["smartbasic"],
+        // EOS boots SmartBASIC from the first Data Pack drive, and the launch puts the program in once it is running.
+        basicTape: "SmartBASIC's Data Pack",
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
         choices: [adamExpander, adamSound]

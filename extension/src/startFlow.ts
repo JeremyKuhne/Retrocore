@@ -34,6 +34,8 @@ export interface Setup {
     path?: string;
     /** For a basic launch, the disk the machine's BASIC boots from, when it is not in ROM. */
     basicDisk?: string;
+    /** For a basic launch, the tape the machine's BASIC loads from, when it is on one, as the Adam's SmartBASIC is. */
+    basicTape?: string;
     /** For a source on a fresh DOS disk, DOS 3.2 (13-sector) rather than 3.3. */
     dos?: "3.2";
     /** The machine's choices changed from their defaults, by launch option. */
@@ -160,6 +162,7 @@ function dialectName(dialect: string, machine: Machine): string {
         }
         case "bbcbasic": return "BBC BASIC";
         case "atari": return "Atari BASIC";
+        case "smartbasic": return "SmartBASIC";
         default: return dialect;
     }
 }
@@ -226,6 +229,7 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
         case "basic":
             Object.assign(configuration, { basic: path, stopOnEntry: true });
             if (setup.basicDisk !== undefined) configuration.disks = [setup.basicDisk];
+            if (setup.basicTape !== undefined) configuration[machine.tapeOption ?? "cassette"] = setup.basicTape;
             break;
         case "disk": {
             const diskOption = machine.diskOption ?? "disks";
@@ -390,7 +394,11 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const program = text("program");
     if (program !== undefined) return { machineId: machine.id, kind: "program", path: program, options };
     const basic = text("basic");
-    if (basic !== undefined) return { machineId: machine.id, kind: "basic", path: basic, options };
+    if (basic !== undefined) {
+        // SmartBASIC's Data Pack, which the Adam loads BASIC from, goes with the file it runs.
+        const tape = machine.basicTape !== undefined ? text(machine.tapeOption ?? "cassette") : undefined;
+        return { machineId: machine.id, kind: "basic", path: basic, options, ...tape !== undefined ? { basicTape: tape } : {} };
+    }
     const executable = text("executable");
     if (executable !== undefined && machine.executableFormats !== undefined) return { machineId: machine.id, kind: "executable", path: executable, options };
     // Atari's cartridge launch takes BASIC out itself, so the setup does not keep that as a choice.

@@ -12,8 +12,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  A machine's services read what its target says: <see cref="IDebugTarget.Input"/> types through the target's
 ///  keyboard, <see cref="IDebugTarget.Devices"/> lists its devices and hardware, <see cref="IDebugTarget.Program"/> loads
-///  into its memory, <see cref="IDebugTarget.Displays"/> shows its video, and the SoftCard's Z80 view shares its
-///  machine's input, devices and displays but loads into its own memory.
+///  into its memory, <see cref="IDebugTarget.Displays"/> shows its video, and the SoftCard's Z80 loads into its own
+///  memory.
 /// </summary>
 [TestClass]
 public sealed class DebugTargetServicesTests
@@ -38,21 +38,6 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The SoftCard's Z80 view types through its machine's keyboard.
-    /// </summary>
-    [TestMethod]
-    public void SoftCardSharesTheMachinesInput()
-    {
-        Apple2Machine machine = Apple2();
-        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).Input.Should().BeSameAs(((IDebugTarget)target).Input);
-        ((IDebugTarget)softCard).Input.Key('Z').Should().BeTrue();
-        machine.Bus.Peek(0xC000).Should().Be(0xDA, "the key reaches the Apple's keyboard");
-    }
-
-    /// <summary>
     ///  The Apple IIe's device service lists what the target lists and carries out its requests.
     /// </summary>
     [TestMethod]
@@ -68,21 +53,6 @@ public sealed class DebugTargetServicesTests
         devices.Cards()?.ToJsonString().Should().Be(target.Cards()?.ToJsonString());
         devices.Requests.Should().BeSameAs(target.Requests);
         devices.Requests.Should().ContainKey("apple2/sound");
-    }
-
-    /// <summary>
-    ///  The SoftCard's Z80 view lists its machine's devices and hardware.
-    /// </summary>
-    [TestMethod]
-    public void SoftCardSharesTheMachinesDevices()
-    {
-        Apple2Machine machine = Apple2();
-        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).Devices.Should().BeSameAs(((IDebugTarget)target).Devices);
-        softCard.InstalledDevices.Should().BeSameAs(target.InstalledDevices);
-        softCard.Hardware().Select(row => row.Id).Should().Equal(target.Hardware().Select(row => row.Id));
     }
 
     /// <summary>
@@ -106,20 +76,21 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The SoftCard's Z80 view has its own program service: a program loads by default at the Z80's 0100h.
+    ///  The SoftCard's Z80 has its own loader: a program loads by default at the Z80's 0100h, while the 6502 loads
+    ///  through the machine's program service.
     /// </summary>
     [TestMethod]
-    public void SoftCardHasItsOwnProgram()
+    public void SoftCardHasItsOwnLoader()
     {
         Apple2Machine machine = Apple2();
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        ((IDebugProcessor)target).Loader.Should().BeSameAs(((IDebugTarget)target).Program);
         machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        IProgramService program = ((IDebugTarget)softCard).Program;
-        program.Should().NotBeSameAs(((IDebugTarget)target).Program);
-        program.DefaultLoadAddress.Should().Be(0x0100);
-        program.ContractModel.Should().Be("SoftCard");
-        program.CharacterSet.Should().BeSameAs(target.CharacterSet, "the Z80 shows the Apple's characters");
+        SoftCardDebugProcessor softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        IProgramLoader loader = softCard.Loader ?? throw new AssertFailedException("No SoftCard loader.");
+        loader.Should().NotBeSameAs(((IDebugTarget)target).Program);
+        loader.DefaultLoadAddress.Should().Be(0x0100);
+        loader.ProgramArea.Should().Be(SoftCardMemoryArea.Z80);
     }
 
     /// <summary>
@@ -147,19 +118,6 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The SoftCard's Z80 view shows its machine's displays.
-    /// </summary>
-    [TestMethod]
-    public void SoftCardSharesTheMachinesDisplays()
-    {
-        Apple2Machine machine = Apple2();
-        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).Displays.Should().BeSameAs(((IDebugTarget)target).Displays);
-    }
-
-    /// <summary>
     ///  The Apple IIe's display state is its machine, display, device and sound parts, then its displays and whether
     ///  it runs.
     /// </summary>
@@ -184,24 +142,10 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The SoftCard's Z80 view's display state is its machine's.
+    ///  The Apple IIe has one sound output.
     /// </summary>
     [TestMethod]
-    public void SoftCardDisplayStateIsTheMachines()
-    {
-        Apple2Machine machine = Apple2();
-        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).DisplayState(running: false).ToJsonString()
-            .Should().Be(((IDebugTarget)target).DisplayState(running: false).ToJsonString());
-    }
-
-    /// <summary>
-    ///  The Apple IIe has one sound output, which the SoftCard's Z80 view shares.
-    /// </summary>
-    [TestMethod]
-    public void AudioHasOneOutputTheSoftCardShares()
+    public void AudioHasOneOutput()
     {
         Apple2Machine machine = Apple2();
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
@@ -210,15 +154,10 @@ public sealed class DebugTargetServicesTests
         audio.Should().BeSameAs(((IDebugTarget)target).Audio, "the list is made once");
         audio[0].Id.Should().Be("main");
         audio[0].Take().Should().BeNull("nothing has run");
-
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).Audio.Should().BeSameAs(audio);
     }
 
     /// <summary>
-    ///  The machine's model is its state's, and its sound mode follows the sound request, on the SoftCard's view
-    ///  too.
+    ///  The machine's model is its state's, and its sound mode follows the sound request.
     /// </summary>
     [TestMethod]
     public void ModelAndSoundModeComeFromTheMachineState()
@@ -229,11 +168,6 @@ public sealed class DebugTargetServicesTests
         target.MainAudio.Mode.Should().Be("speaker");
         target.Devices.Requests["apple2/sound"](new JsonObject { ["mode"] = "off" });
         target.MainAudio.Mode.Should().Be("off");
-
-        machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        ((IDebugTarget)softCard).MachineModel.Should().Be(target.MachineModel, "the SoftCard is in the same machine");
-        softCard.MainAudio.Mode.Should().Be("off");
     }
 
     /// <summary>

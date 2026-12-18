@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
 ///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer and Digital Data Pack
-///  6801s, each byte-identical to its ROM.
+///  the second half of EOS's chip, and for the firmware of the Adam's keyboard, printer, Digital Data Pack and disk
+///  drive 6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -46,9 +46,19 @@ internal static class ColecoSdkModules
     internal const string DataPackSource = "DataPack.asm";
 
     /// <summary>
+    ///  Gets the disk drive firmware's source file name.
+    /// </summary>
+    internal const string DiskSource = "Disk.asm";
+
+    /// <summary>
     ///  Gets where a 2K 6801 firmware ROM is: the top of the 6801's memory.
     /// </summary>
     internal const int FirmwareOrigin = 0xF800;
+
+    /// <summary>
+    ///  Gets where the disk drive's 4K firmware ROM is: the top of the 6801's memory.
+    /// </summary>
+    internal const int DiskFirmwareOrigin = 0xF000;
 
     /// <summary>
     ///  Gets the size of SmartWriter: its three 8K ROMs and the second half of EOS's chip, the lower 32K at power-on.
@@ -132,6 +142,15 @@ internal static class ColecoSdkModules
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleDataPack(string path) =>
         Assemble(path, FirmwareOrigin, AdamRoms.MicrocontrollerSize, "M6801");
+
+    /// <summary>
+    ///  Assembles the disk drive's 6801 firmware.
+    /// </summary>
+    /// <param name="path">The <c>Disk.asm</c> source.</param>
+    /// <returns>The 4K assembly at <see cref="DiskFirmwareOrigin"/>, byte-identical to the disk drive's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleDisk(string path) =>
+        Assemble(path, DiskFirmwareOrigin, AdamRoms.DiskSize, "M6801");
 
     private static AssemblyResult Assemble(string path, int origin, int size, string cpu = "Z80")
     {

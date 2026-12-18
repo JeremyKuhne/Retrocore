@@ -68,7 +68,7 @@ The IDs are DSK.
 - DSK-5. The chip's blank lower half is a `.res $0800, $FF` before the program, so the source assembles to the whole
   4K chip at `$F000`, as AdamRoms loads it.
 - DSK-6. What the code does that a reader might not expect is said where it happens: a read or write for drive 1 is
-  dropped unanswered and, if a byte came while the request was being taken, leaves the receive interrupt off until
+  dropped unanswered and, if a byte came during NET_RETURN's DROP_ECHO wait, leaves the receive interrupt off until
   the drive is powered on again; with no disk a read or write runs again and again until one is put in; `LOCATE` uses
   only the block number's low ten bits, so blocks 1024 apart are the same; SEEK's own status isn't checked; a bad
   checksum on a received message sets drive 0's status to NOT_FOUND, whichever drive it was for; `COMMAND_NO_DISK`

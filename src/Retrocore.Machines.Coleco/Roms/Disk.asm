@@ -357,7 +357,7 @@ STATUS_BUFFER = $008F
 DISK_STATUS = $0093
 ;; The drive's status (OK to WRITE_PROTECTED).
 DRIVE_0_STATUS = $0094
-;; Drive 1's (REQUESTED_DRIVE nonzero), which no Adam disk drive has: MAIN_LOOP keeps it NO_DRIVE.
+;; Drive 1's (REQUESTED_DRIVE nonzero), which this one doesn't have: MAIN_LOOP keeps it NO_DRIVE.
 DRIVE_1_STATUS = $0095
 ;; Set when a status has been sent; nothing reads it.
 STATUS_SENT = $0096
@@ -705,9 +705,9 @@ SEND_MESSAGE_DONE:
 ;; Returns from the interrupt. While MAIN_LOOP has work to do (REQUEST), it turns the receive interrupt off, drops
 ;; what the receiver holds and calls DROP_ECHO. With nothing sent, DROP_ECHO gives up if no byte comes in its time,
 ;; and its NET_ABORT then turns the receive interrupt back on; if a byte does come, DROP_ECHO returns and the
-;; interrupt stays off until START_IDLE (after the work, or on RUN_COMMAND's no-disk exit) or RESET turns it on, and
-;; for good after a dropped read or write for drive 1 (RUN_WORK). While REQUEST is set NET_INTERRUPT drops every
-;; byte, so the master's messages go unanswered.
+;; interrupt stays off until START_IDLE (after the work, or on RUN_COMMAND's no-disk exit) or RESET turns it on;
+;; after a dropped read or write for drive 1 (RUN_WORK), until the drive is powered on again. While REQUEST is set
+;; NET_INTERRUPT drops every byte, so the master's messages go unanswered.
 NET_RETURN:
     TST REQUEST
     BEQ NET_RETURN_NOW
@@ -895,7 +895,7 @@ RESET_CLEAR_RAM:
 ;; return here; counts MOTOR_TICKS down on the output compare flag, turning the motor and select off when they run
 ;; out; while there is no work, keeps the drive's status up to date: NO_DISK while there is no disk (which also marks
 ;; BLOCK_BUFFER empty, NO_BLOCK, and sets NEEDS_RESTORE), and OK, with the motor started, once a disk is in after
-;; NO_DISK or NO_DRIVE; and runs the work NET_INTERRUPT asks for (REQUEST).
+;; NO_DISK; and runs the work NET_INTERRUPT asks for (REQUEST).
 MAIN_LOOP:
     LDX #FDC_STATUS
     LDAB $00,X

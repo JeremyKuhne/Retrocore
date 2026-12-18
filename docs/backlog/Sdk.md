@@ -328,8 +328,7 @@ the values it accepts, so a build for a target it does not support fails at once
 Every host gets the same symbols. The build passes them as `PredefinedSymbols`, which today only `--assemble`'s
 `--define` and the SDK's own ROM builds set. The `project` launch builds through the same code, and the language
 server gets the active target's symbols with its SDK paths and CPU. The `rc_` namespace is
-also kept for the portable macros that come [later](#phases). The adventure's console layer is where they will be
-proven first.
+also used by the portable macros, `<rc.inc>` ([phase 8](#phases)).
 
 ## Memory maps
 
@@ -831,7 +830,10 @@ media writers can go alongside them, each in its own change.
    `$2000-$9FFF` as the bank, so one crossing `$A000` is read into the next bank (Pirate Adventure's game was); the
    system RAM above is `SYSTEM_RAM`, the program's by address.
 8. **Portable macros.** A small `rc_` set (`rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls`, `rc_exit`) for every
-   target, grown out of the adventure's console layer.
+   target, grown out of the adventure's console layer. As built on 2026-12-18: `<rc.inc>` on the 6502 machines (the
+   Apple-1, the Apple II family, the PET, the 64, the VIC-20 and the BBC Micro), through each one's ROM or system
+   console ([the SDK's README](../../sdk/1/README.md#portable-macros)), with `sample/portable` building and testing one
+   program on twelve targets; the Apple III, the Z80 machines and the 6809's are next.
 9. **BASIC sources**, which load routines the same project assembles.
 10. **Run-time memory guard and `retrocore test`.** The debugger warns on writes into reserved areas, and CI can run a
     project's scripted transcripts under emulation. As built on 2026-12-18: `retrocore test` plays `tests/*.transcript`
@@ -851,7 +853,8 @@ Commodore 64's `basic` target: its `<machine.inc>`, the `c64` map, and its PRG a
 which a launch boots, and the VIC-20's: its `<machine.inc>`, whose screen follows its RAM, and a map for each RAM
 expansion, with BASIC at `$1001`, `$0401` or `$1201`; the 6502 template's `c64` and `vic20` families, whose consoles
 write with the kernal's CHROUT; and the run-time memory guard, the rest of phase 10, with the maps marking the areas a
-program writes. Proposed next: phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
+program writes. Then the portable macros of phase 8 on the 6502 machines. Proposed next: phase 8 on the Apple III,
+the Z80 and the 6809, then phases 6 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 

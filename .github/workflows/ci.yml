@@ -127,6 +127,14 @@ jobs:
             dotnet run tools/packer.cs -- play obj/pirate.bin "games/$transcript.in" --echo --expect "games/$transcript.out"
           done
 
+      # The portable macros' sample builds one program for each 6502 machine the macros serve, then plays its
+      # transcript on each target under emulation.
+      - name: Build the portable sample and play its transcript
+        working-directory: Retrocore/sample/portable
+        run: |
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test
+
       - name: Debug adapter tests
         run: |
           node tools/Test-Trs80Dap.mjs

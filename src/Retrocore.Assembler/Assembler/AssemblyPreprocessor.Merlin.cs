@@ -329,7 +329,7 @@ internal sealed partial class AssemblyPreprocessor
                 '<' => $"<({expression})",
                 '>' => $">({expression})",
                 '/' or '^' => $".bankbyte({expression})",
-                _ => w65C816 ? expression : $"<({expression})"
+                _ => expression
             };
 
             if (w65C816 && operation is "REP" or "SEP")

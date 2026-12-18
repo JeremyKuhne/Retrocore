@@ -430,6 +430,29 @@ public partial class MerlinFrontendTests
     }
 
     /// <summary>
+    ///  A Merlin include before the first native CPU declaration retains the complete immediate expression.
+    /// </summary>
+    [TestMethod]
+    public void MerlinRetainsTheHighByteForALaterNativeCpuDefault()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-wide-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "load.s"), "        LDA #$1234\n");
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(".a16\n.include \"load.s\" dialect=merlin\n.cpu W65C816\n", Path.Join(directory, "main.asm")),
+                new("Mos6502", 0x1000, 0x1000) { SourceResolver = new FileAssemblySourceResolver() });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34, 0x12);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  Alias and output snapshots stay independent of subsequent model edits.
     /// </summary>
     [TestMethod]

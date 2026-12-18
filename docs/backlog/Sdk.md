@@ -206,6 +206,15 @@ A target's `machine` is a machine as the extension's catalog names it ([`machine
 the same names Start Machine and machine files use: `apple1`, `apple2-iiplus`, `apple3`, `pet2001-basic2`, `pet4032`,
 `bbcb` and the rest. The build maps it to the launch's `machine` and `model`, as `startFlow.ts` does today.
 
+**One descriptor per machine.** The host's copy of the catalog,
+[`CatalogMachine`](../../src/Retrocore.Hosting/Project/CatalogMachine.cs), is also where the SDK's facts about a machine
+live (since 2026-12-18): its CPU, its default RAM and its text screen (`RC_RAM_KB`, `RC_SCREEN_*`), the environments a
+target may pair it with besides `bare`, and whether it has a `machine.inc`. Adding a machine to the SDK is one entry
+there, then its files: `ProjectCatalogTests` holds the extension's catalog (`machines.ts`, the launch options), the
+schema's machine list and the SDK's headers to the entries, and `SdkCompatibilityTests` records what the new machine's
+targets define. Two copies stay apart: the Desktop's own catalog (`MachineCatalog`), and the template families, which
+name machines and their `LOWERCASE` define.
+
 **Sources for each target.** Besides `sources`, every target gets its family's folder `src/platform/<family>/`,
 then its model's folder `src/platform/<model>/`, then its environment's folder `src/platform/<environment>/`. A later
 folder's file replaces an earlier one's of the same name, so `platform/apple2-iie/console.s` replaces
@@ -816,12 +825,14 @@ The tool is not published to NuGet.org, or any public feed, until the whole flow
 and works well; until then `tools/Publish-LocalFeed.ps1` packs it into a local folder feed. Done on 2026-12-17 and 18:
 the local feed, load errors that name their target, missing boot media failing the build (`--allow-missing-media` opts
 out), `retrocore test`, which the template's workflow and the adventure's run, and the change log for `sdk/1/` with the
-test that holds it to adding only ([Versions of the SDK](#versions-of-the-sdk)). Proposed next, in order:
+test that holds it to adding only ([Versions of the SDK](#versions-of-the-sdk)), and one descriptor per machine: each
+catalog machine carries its RAM, screen, environments and whether the SDK has its header, where three tables kept them
+before. The maps stay in their environments' folders, since each is for a machine in one environment. Proposed next,
+in order:
 
-1. One machine descriptor, so a machine's header, map and environments come from one place, before more machines.
-2. The C64's and VIC-20's `basic` environments, with their headers and maps.
-3. The run-time memory guard, the rest of phase 10.
-4. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
+1. The C64's and VIC-20's `basic` environments, with their headers and maps.
+2. The run-time memory guard, the rest of phase 10.
+3. Then phases 6, 8 and 9, and publishing the tool and extension once the local flow is right.
 
 ## Decisions (agreed 2026-11-16)
 

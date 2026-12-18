@@ -15,7 +15,8 @@ test("a machine file's entry is the setup it was made from, and back", () => {
         { machineId: "apple2-iiplus", kind: "machine", options: { ramKilobytes: 32 } },
         { machineId: "apple2-iiplus", kind: "source", path: "C:\\work\\main.s", options: {} },
         { machineId: "apple2-iie-enhanced", kind: "dosSource", path: "C:\\work\\main.s", dos: "3.2", options: {} },
-        { machineId: "apple3", kind: "basic", path: "C:\\work\\hello.bas", basicDisk: "C:\\work\\business.dsk", options: {} }
+        { machineId: "apple3", kind: "basic", path: "C:\\work\\hello.bas", basicDisk: "C:\\work\\business.dsk", options: {} },
+        { machineId: "adam", kind: "basic", path: "C:\\work\\hello.smartbasic.bas", basicTape: "C:\\work\\smartbas.ddp", options: {} }
     ];
     for (const setup of setups) {
         const entry = { path: "C:\\Machines\\Work\\Work.machine.retrocore", name: "Work", ...setupFields(setup), run: setupFields(setup).run ?? undefined };

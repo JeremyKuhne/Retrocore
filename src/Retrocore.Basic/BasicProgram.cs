@@ -53,18 +53,22 @@ public sealed partial class BasicProgram
     /// <remarks>
     ///  <para>
     ///   Links are not trusted: lines are read up to each zero byte, and the program ends at a zero link. A Level II
-    ///   Disk BASIC file's leading $FF is skipped when the links show it is not part of the first line.
+    ///   Disk BASIC file's leading $FF is skipped when the links show it is not part of the first line. A SmartBASIC
+    ///   file is text, lines each ended by a carriage return, which are tokenized as LOAD types them.
     ///  </para>
     /// </remarks>
     /// <param name="dialect">The dialect.</param>
     /// <param name="bytes">The bytes.</param>
     /// <returns>The program.</returns>
-    /// <exception cref="InvalidDataException">The bytes end inside a line, or before the zero link.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The bytes end inside a line, or before the zero link; or a SmartBASIC line has no number or is refused.
+    /// </exception>
     public static BasicProgram FromImage(BasicDialect dialect, ReadOnlySpan<byte> bytes)
     {
         ArgumentNullException.ThrowIfNull(dialect);
         if (dialect is IntegerBasicDialect integer) { return integer.FromImage(bytes); }
         if (dialect is AtariBasicDialect) { return AtariBasicDialect.FromImage(bytes); }
+        if (dialect is SmartBasicDialect) { return SmartBasicDialect.FromImage(bytes); }
         if (dialect is BusinessBasicDialect business) { return business.FromImage(bytes); }
         if (dialect is BbcBasicDialect bbc) { return bbc.FromImage(bytes); }
         if (dialect is Level1Dialect level1) { return level1.FromImage(bytes); }
@@ -96,6 +100,7 @@ public sealed partial class BasicProgram
         ArgumentNullException.ThrowIfNull(memory);
         if (dialect is IntegerBasicDialect integer) { return integer.Read(memory); }
         if (dialect is AtariBasicDialect atari) { return atari.Read(memory); }
+        if (dialect is SmartBasicDialect smart) { return smart.Read(memory); }
         if (dialect is BusinessBasicDialect business) { return business.Read(memory); }
         if (dialect is BbcBasicDialect bbc) { return bbc.Read(memory); }
         if (dialect is Level1Dialect level1) { return level1.Read(memory); }
@@ -133,14 +138,15 @@ public sealed partial class BasicProgram
     }
 
     /// <summary>
-    ///  Gets the program as a tokenized file holds it, linked for an address.
+    ///  Gets the program as a tokenized file holds it, linked for an address; a SmartBASIC program as SAVE's text.
     /// </summary>
     /// <param name="address">Where the first line is to be; by default, the dialect's usual place.</param>
-    /// <returns>The bytes, ending with the zero link.</returns>
+    /// <returns>The bytes, ending with the zero link; for SmartBASIC, the text SAVE writes.</returns>
     public byte[] ToImage(int? address = null)
     {
         if (Dialect is IntegerBasicDialect) { return IntegerBasicDialect.Image(this); }
         if (Dialect is AtariBasicDialect) { return AtariBasicDialect.Image(this); }
+        if (Dialect is SmartBasicDialect) { return SmartBasicDialect.Image(this); }
         if (Dialect is BusinessBasicDialect) { return BusinessBasicDialect.Image(this); }
         if (Dialect is BbcBasicDialect) { return BbcBasicDialect.Image(this); }
         if (Dialect is Level1Dialect) { return Level1Dialect.Image(this); }
@@ -171,7 +177,7 @@ public sealed partial class BasicProgram
     /// </remarks>
     /// <param name="memory">The memory.</param>
     /// <exception cref="InvalidOperationException">
-    ///  The program does not fit below the interpreter's memory limit.
+    ///  The program does not fit below the interpreter's memory limit, or SmartBASIC's symbol table is not in memory.
     /// </exception>
     public void Write(IBasicMemory memory)
     {
@@ -203,6 +209,12 @@ public sealed partial class BasicProgram
         if (Dialect is Level1Dialect level1)
         {
             level1.Write(this, memory);
+            return;
+        }
+
+        if (Dialect is SmartBasicDialect)
+        {
+            SmartBasicDialect.Write(this, memory);
             return;
         }
 

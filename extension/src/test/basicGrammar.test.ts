@@ -26,7 +26,8 @@ before(async () => {
         "source.retrocore-model100": "model100.tmLanguage.json",
         "source.retrocore-cbmbasic": "cbmbasic.tmLanguage.json",
         "source.retrocore-bbcbasic": "bbcbasic.tmLanguage.json",
-        "source.retrocore-atari": "atari.tmLanguage.json"
+        "source.retrocore-atari": "atari.tmLanguage.json",
+        "source.retrocore-smartbasic": "smartbasic.tmLanguage.json"
     };
     registry = new Registry({
         onigLib: Promise.resolve({
@@ -304,6 +305,43 @@ test("Atari BASIC finds statement names where statements start, and operator and
     assert.ok(has(scopes("atari", "140 DATA 1,2:PRINT", "PRINT"), "string.unquoted.data"), "DATA runs to the end of the line");
     assert.ok(has(scopes("atari", "150 COLOR 1:PLOT 5,5:DRAWTO 10,10", "DRAWTO"), "keyword.other"));
     assert.ok(has(scopes("atari", "    PRINT \"NO NUMBER\"", "PRINT"), "keyword.other"), "a line with no number");
+});
+
+test("SmartBASIC finds its words only as whole words", () => {
+    const line = "10 IF SCORE>1 THEN PRINT TOTAL:GOTO 20";
+    assert.ok(has(scopes("smartbasic", line, "10"), "entity.name.label.line-number"));
+    assert.ok(has(scopes("smartbasic", line, "IF"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", line, "SCORE"), "variable.other"), "OR inside SCORE");
+    assert.ok(has(scopes("smartbasic", line, "THEN"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", line, "PRINT"), "keyword.other"));
+    assert.ok(has(scopes("smartbasic", line, "TOTAL"), "variable.other"), "TO inside TOTAL");
+    assert.ok(has(scopes("smartbasic", line, "GOTO"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", "20 GO TO 10", "GO"), "variable.other"), "GOTO is one word");
+    assert.ok(has(scopes("smartbasic", "30 FORI=1TO 9", "FORI"), "variable.other"), "FOR must be set apart");
+    assert.ok(has(scopes("smartbasic", "30 FORI=1TO 9", "TO"), "keyword.control"), "a number ends at a letter");
+    assert.ok(has(scopes("smartbasic", "35 IF X=1THEN 60", "THEN"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", "35 A1TO=2", "A1TO"), "variable.other"), "a name's digits are part of it");
+    assert.ok(has(scopes("smartbasic", "36 PRINT.5", "PRINT"), "keyword.other"), "a full stop ends a word");
+    assert.ok(has(scopes("smartbasic", "37 X=USR1(2)", "USR1"), "variable.other"), "USR1 is a name");
+    assert.ok(has(scopes("smartbasic", "38 PRINT 1D2", "D2"), "variable.other"), "no D exponent");
+    assert.ok(has(scopes("smartbasic", "10REM hi", "hi"), "comment.line"), "REM right after the line number");
+    assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "LEFT$"), "support.function"));
+    assert.ok(has(scopes("smartbasic", "40 A$=LEFT$(B$,2)+CHR$(65)", "CHR$"), "support.function"));
+    assert.ok(has(scopes("smartbasic", "50 N%=ERRNUM(0)", "N%"), "variable.other"));
+    assert.ok(has(scopes("smartbasic", "50 N%=ERRNUM(0)", "ERRNUM"), "support.function"));
+    assert.ok(has(scopes("smartbasic", "55 PRINT TAB(5);SPC(2)", "TAB"), "support.function"));
+    assert.ok(has(scopes("smartbasic", "55 PRINT TAB(5);SPC(2)", "SPC"), "support.function"));
+    assert.ok(has(scopes("smartbasic", "60 ONERR GOTO 100", "ONERR"), "keyword.control"));
+    assert.ok(has(scopes("smartbasic", "70 DEF FNA(X)=X*2:Y=FNA(3)", "FNA", 1), "support.function"), "FN before its name");
+    assert.ok(has(scopes("smartbasic", "80 X=1:REM A:PRINT", "PRINT"), "comment.line"), "REM runs to the end of the line");
+    assert.ok(has(scopes("smartbasic", "90 REMAIN=1", "REMAIN"), "variable.other"), "REM needs a separator after it");
+    assert.ok(has(scopes("smartbasic", "100 & HELLO:PRINT", "PRINT"), "comment.line"), "& keeps the rest of the line");
+    assert.ok(has(scopes("smartbasic", "110 DATA 1,2:PRINT", "PRINT"), "keyword.other"), "a colon ends DATA");
+    assert.ok(has(scopes("smartbasic", "120 ? \"HI\"", "?"), "keyword.other"), "? is PRINT");
+    assert.ok(has(scopes("smartbasic", "130 HCOLOR = 3:HPLOT 0,0 TO 9,9", "HPLOT"), "keyword.other"));
+    assert.ok(has(scopes("smartbasic", "140 PR #1:IN #0", "PR"), "keyword.other"));
+    assert.ok(has(scopes("smartbasic", "150 X=PEEK(5) AND NOT Y", "AND"), "keyword.operator"));
+    assert.ok(has(scopes("smartbasic", "150 X=PEEK(5) AND NOT Y", "NOT"), "keyword.operator"));
 });
 
 test("BASIC labels have label scopes", () => {

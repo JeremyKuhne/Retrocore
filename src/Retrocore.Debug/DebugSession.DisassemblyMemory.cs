@@ -12,8 +12,11 @@ internal sealed partial class DebugSession
     ///  Mapped memory whose source-byte comparisons are shared only within one disassembly request.
     /// </summary>
     /// <param name="memory">The memory view held stable by the session's request lock.</param>
-    private sealed class DisassemblyMemory(IDebugMemory memory) : IDebugMemory
+    private sealed class DisassemblyMemory(IDebugMemory memory) : IDebugMemory, IAreaScopedMemory
     {
+        /// <inheritdoc/>
+        public bool ScopesAreas => memory is IAreaScopedMemory { ScopesAreas: true };
+
         /// <inheritdoc/>
         public byte Peek(uint address) => memory.Peek(address);
 

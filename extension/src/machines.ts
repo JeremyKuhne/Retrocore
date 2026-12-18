@@ -51,12 +51,19 @@ export interface Machine {
     basicDialects: string[];
     /** The disk a basic launch boots for its BASIC, as the open dialog asks for it; none when BASIC is in ROM. */
     basicDisk?: string;
+    /** The tape a basic launch loads its BASIC from, in its tapeOption, as the open dialog asks for it; none by default. */
+    basicTape?: string;
     /** The executables it boots from a disk built for them (executable), such as the Atari's .xex; none by default. */
     executableFormats?: string[];
     /** The cartridge images it plugs in at launch (cartridge); none by default and no save-back is implied. */
     cartridgeFormats?: string[];
     /** Whether a launch can put a program on a fresh DOS disk (dos). */
     dos: boolean;
+    /**
+     * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
+     * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs.
+     */
+    programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
     choices: MachineChoice[];
 }
@@ -1138,10 +1145,26 @@ export const machines: readonly Machine[] = [
         diskFormats: ["dsk", "imd", "dmk"],
         tapeFormats: ["ddp"],
         tapeOption: "dataPack1",
-        basicDialects: [],
+        basicDialects: ["smartbasic"],
+        // EOS boots SmartBASIC from the first Data Pack drive, and the launch puts the program in once it is running.
+        basicTape: "SmartBASIC's Data Pack",
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
         choices: [adamExpander, adamSound]
+    },
+    // The Alto II XM runs its microcode from the SDK's ROM0 source and boots the Diablo pack in drive 0, as its boot
+    // button does; with no pack it waits for one.
+    {
+        id: "alto",
+        label: "Xerox Alto II",
+        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
+        configuration: { machine: "alto" },
+        diskFormats: ["dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: []
     }
 ];
 

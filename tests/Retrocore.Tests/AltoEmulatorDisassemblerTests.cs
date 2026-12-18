@@ -91,7 +91,7 @@ public class AltoEmulatorDisassemblerTests
     {
         AltoEmulatorIsa.InstructionSet.Name.Should().Be(AltoEmulatorIsa.Name);
         AltoEmulatorIsa.InstructionSet.IsMacroOnly.Should().BeTrue();
-        AltoEmulatorIsa.InstructionSet.AddressBits.Should().Be(16);
+        AltoEmulatorIsa.InstructionSet.AddressBits.Should().Be(17, "a debugger addresses the 64K words by byte");
         AltoEmulatorIsa.Description.Registers.Select(register => register.Name)
             .Should().Equal("PC", "AC0", "AC1", "AC2", "AC3", "CARRY");
     }

@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Off-the-shelf chips the machines are built from: the 6500 and 6800 families' PIAs, VIAs, CIAs, RIOTs and ACIA,
-       video and sound chips, the Western Digital floppy disk controllers with their drives, and the Z80 family's PIO,
-       SIO, CTC and DMA, and the ProFile hard disk, which the Apple II, Apple III and Lisa share. Chips made for one
-       machine stay in that machine's project. -->
+       the TMS 9901 and TI's TMC0430 GROM, video and sound chips, the Western Digital floppy disk controllers with their
+       drives, and the Z80 family's PIO, SIO, CTC and DMA, and the ProFile hard disk, which the Apple II, Apple III and
+       Lisa share. Chips made for one machine stay in that machine's project. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

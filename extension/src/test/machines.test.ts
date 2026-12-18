@@ -58,7 +58,8 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2", "ColecoVision", "Coleco Adam"
+        "Atari 800", "Atari 400", "MITS Altair 8800", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II", "Apple Lisa 2", "ColecoVision", "Coleco Adam",
+        "Xerox Alto II"
     ]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
@@ -139,6 +140,9 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(machineById("kaypro2")?.basicDisk, "A CP/M system disk with MBASIC.COM", "a BASIC file needs CP/M and MBASIC");
     assert.deepEqual(machineById("lisa")?.diskFormats, ["image", "dc42"], "DiskCopy 4.2 images, as .image or .dc42");
     assert.deepEqual(machineById("lisa")?.basicDialects, [], "the Lisa has no BASIC");
+    assert.deepEqual(machineById("adam")?.basicDialects, ["smartbasic"]);
+    assert.equal(machineById("adam")?.basicTape, "SmartBASIC's Data Pack", "a BASIC file needs SmartBASIC's tape");
+    assert.equal(machineById("adam")?.basicDisk, undefined);
     assert.deepEqual(machineById("apple1")?.tapeFormats, ["wav"]);
     assert.deepEqual(machineById("apple1")?.diskFormats, [], "the Apple-1 has no disks");
     assert.deepEqual(machineById("apple1")?.basicDialects, ["apple1"], "Apple-1 BASIC loads into its $E000 bank");
@@ -246,6 +250,7 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "kaypro2" })?.id, "kaypro2");
     assert.equal(catalogMachine({ machine: "lisa" })?.id, "lisa");
     assert.equal(catalogMachine({ machine: "adam" })?.id, "adam");
+    assert.equal(catalogMachine({ machine: "alto" })?.id, "alto");
     assert.equal(catalogMachine({ machine: "colecovision", video: "pal" })?.id, "colecovision", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "vic20", video: "pal" })?.id, "vic20", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "pdp10" }), undefined);

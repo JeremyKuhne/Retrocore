@@ -23,6 +23,8 @@ namespace Retrocore.Assembler;
 /// </remarks>
 internal partial struct LayoutStatement
 {
+    private const int Ca65AddressSizeShift = 14;
+
     private LayoutValues _values;
     private long _literalValue;
 
@@ -185,6 +187,52 @@ internal partial struct LayoutStatement
     ///  Gets or sets the index in a compilation's optional table of CPU settings.
     /// </summary>
     internal byte CpuIndex { get; set; }
+
+    /// <summary>
+    ///  Gets or sets asserted immediate widths, independently of any runtime emulation mode.
+    /// </summary>
+    internal IsaDecodeState ImmediateWidths
+    {
+        readonly get => new(
+            E: false,
+            M: Width(LayoutValues.AccumulatorByte, LayoutValues.AccumulatorWord),
+            X: Width(LayoutValues.IndexByte, LayoutValues.IndexWord));
+
+        set
+        {
+            _values &= ~(LayoutValues.AccumulatorByte | LayoutValues.AccumulatorWord | LayoutValues.IndexByte | LayoutValues.IndexWord);
+            _values |= value.M switch
+            {
+                true => LayoutValues.AccumulatorByte,
+                false => LayoutValues.AccumulatorWord,
+                _ => 0
+            };
+
+            _values |= value.X switch
+            {
+                true => LayoutValues.IndexByte,
+                false => LayoutValues.IndexWord,
+                _ => 0
+            };
+        }
+    }
+
+    private readonly bool? Width(LayoutValues narrow, LayoutValues wide) =>
+        (_values & narrow) != 0 ? true : (_values & wide) != 0 ? false : null;
+
+    /// <summary>
+    ///  Gets or sets the ca65 location kind: zero for other dialects, 1 or 2 for a segment, or 3 for absolute.
+    /// </summary>
+    internal byte Ca65AddressSize
+    {
+        readonly get => (byte)((int)(_values & LayoutValues.Ca65AddressSize) >> Ca65AddressSizeShift);
+        set => _values = (_values & ~LayoutValues.Ca65AddressSize) | (LayoutValues)(value << Ca65AddressSizeShift);
+    }
+
+    /// <summary>
+    ///  Gets whether to interpret address sizes as ca65 does.
+    /// </summary>
+    internal readonly bool Ca65Syntax => Ca65AddressSize != 0;
 
     /// <summary>
     ///  Gets or sets whether this statement belongs to a dummy region rather than BSS.

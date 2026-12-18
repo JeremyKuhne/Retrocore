@@ -80,8 +80,77 @@ public sealed class W65C816AssemblerTests
     [DataRow("bra $8082", "signed 8-bit range")]
     [DataRow("jml $1000000", "24-bit address range")]
     [DataRow("ldx #$12", "M/X CPU mode")]
+    [DataRow(".a16\nldx #$12", "assert it with .i8 or .i16")]
+    [DataRow("sep #$20\nlda #$12", "assert it with .a8 or .a16")]
+    [DataRow(".a8\nlda #$100", "byte range")]
+    [DataRow(".i16\nldy #$10000", "16-bit address range")]
+    [DataRow(".a16 $12", "takes no label or operand")]
+    [DataRow("Width: .i16", "takes no label or operand")]
+    [DataRow(".cpu W65C816\n.a16\n.cpu Mos6502\n.cpu W65C816\nlda #$12", "assert it with .a8 or .a16")]
     public void RejectsIncompatibleOperands(string source, string message) =>
         Assemble(source, 4).Diagnostics.Should().ContainSingle().Which.Message.Should().Contain(message);
+
+    /// <summary>
+    ///  Width assertions are rejected for a flat 6502 instruction set, whose immediate operands are fixed.
+    /// </summary>
+    [TestMethod]
+    public void WidthAssertionRequiresW65C816()
+    {
+        AssemblyResult result = s_assembler.Assemble(new AssemblySource("nop\n.i8"), new("Mos6502", 0x8000, 4));
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("require W65C816");
+    }
+
+    /// <summary>
+    ///  The initial CPU declaration applies to both an instruction and its width assertion before that line.
+    /// </summary>
+    [TestMethod]
+    public void FirstCpuDeclarationAlsoSelectsTheWidthAssertionCpu()
+    {
+        AssemblyResult banked = s_assembler.Assemble(
+            new AssemblySource(".a16\nlda #$1234\n.cpu W65C816"),
+            new("Mos6502", 0x8000, 3));
+
+        AssertBytes(banked, [0xA9, 0x34, 0x12]);
+
+        AssemblyResult flat = s_assembler.Assemble(
+            new AssemblySource(".a16\nlda #$12\n.cpu Mos6502"),
+            new("W65C816", 0x8000, 2));
+
+        flat.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("require W65C816");
+    }
+
+    /// <summary>
+    ///  A literal native width assertion in a Merlin source cannot silently alter surrounding native code.
+    /// </summary>
+    [TestMethod]
+    public void MerlinCannotSilentlyOverrideNativeImmediateWidth()
+    {
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".cpu W65C816\n.a16", "prefix.asm"),
+                new AssemblySource("        .a8", "width.s", AssemblyDialect.Merlin),
+                new AssemblySource("lda #$12", "suffix.asm")
+            ],
+            new("W65C816", 0x8000, 3));
+
+        AssemblyDiagnostic diagnostic = parsed.Diagnostics.Should().ContainSingle().Which;
+        diagnostic.Location?.Path.Should().Be("width.s");
+        diagnostic.Message.Should().Contain("Unsupported Merlin");
+    }
+
+    /// <summary>
+    ///  A Merlin macro still owns its name when it is also a native width directive.
+    /// </summary>
+    [TestMethod]
+    public void MerlinCanInvokeAMacroNamedLikeANativeWidthDirective()
+    {
+        AssemblyResult result = s_assembler.Assemble(
+            new AssemblySource(".A8 MAC\n        DFB $EA\n        EOM\n        .A8", "width.s", AssemblyDialect.Merlin),
+            new("Mos6502", 0x8000, 1));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files.Single().Value.ToArray().Should().Equal(0xEA);
+    }
 
     /// <summary>
     ///  Both layout policies preserve the JSR/RTS and JSL/RTL frames, independently of target placement.

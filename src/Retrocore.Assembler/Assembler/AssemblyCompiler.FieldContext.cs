@@ -19,6 +19,7 @@ internal static partial class AssemblyCompiler
     /// <param name="Line">The input-model statement index for diagnostics.</param>
     /// <param name="ForcesAbsolute">Whether an absolute operand was explicitly requested.</param>
     /// <param name="ForcesZeroPage">Whether a direct-page operand was explicitly requested.</param>
+    /// <param name="Ca65Syntax">Whether to honor ca65 segment address sizes.</param>
     private readonly record struct FieldContext(
         int OpcodeByte,
         int Next,
@@ -27,5 +28,6 @@ internal static partial class AssemblyCompiler
         OperandForm Form,
         int Line,
         bool ForcesAbsolute,
-        bool ForcesZeroPage);
+        bool ForcesZeroPage,
+        bool Ca65Syntax = false);
 }

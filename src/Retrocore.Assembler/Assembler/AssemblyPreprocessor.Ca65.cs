@@ -6,8 +6,13 @@ namespace Retrocore.Assembler;
 
 internal sealed partial class AssemblyPreprocessor
 {
+    private const int Ca65Cpu65816 = 82;
     private Ca65State? _ca65State;
     private bool _stringEscapes;
+    private Action<string>? _declareCa65ZeroPageImport;
+
+    private void DeclareCa65ZeroPageImport(string name) =>
+        (_project.Ca65ZeroPageImports ??= [with(StringComparer.Ordinal)]).Add(name);
 
     private Ca65State Ca65 => _ca65State ??= new() { Cpu = Ca65CpuNumber(_cpu ?? _options.Cpu) };
 
@@ -22,6 +27,7 @@ internal sealed partial class AssemblyPreprocessor
             _ when string.Equals(name, "65SC02", StringComparison.OrdinalIgnoreCase) => 18,
             _ when string.Equals(name, "Rockwell65C02", StringComparison.OrdinalIgnoreCase) => 50,
             _ when string.Equals(name, "Wdc65C02", StringComparison.OrdinalIgnoreCase) => 4146,
+            _ when string.Equals(name, "W65C816", StringComparison.OrdinalIgnoreCase) => Ca65Cpu65816,
             _ when string.Equals(name, "Z80", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "M6800", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "M6801", StringComparison.OrdinalIgnoreCase) => 0,
@@ -29,6 +35,8 @@ internal sealed partial class AssemblyPreprocessor
             _ when string.Equals(name, "I8080", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "I8085", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "M68000", StringComparison.OrdinalIgnoreCase) => 0,
+            _ when string.Equals(name, "TMS9900", StringComparison.OrdinalIgnoreCase) => 0,
+            _ when string.Equals(name, "GPL", StringComparison.OrdinalIgnoreCase) => 0,
             _ => 2
         };
 
@@ -93,7 +101,22 @@ internal sealed partial class AssemblyPreprocessor
             return true;
         }
 
-        if (operation is ".OUT" or ".DEBUGINFO" or ".LIST" or ".SMART") { return true; }
+        if (operation is ".OUT" or ".DEBUGINFO" or ".LIST") { return true; }
+        if (operation == ".SMART")
+        {
+            if (!_nativeSyntax)
+            {
+                Ca65.Smart = operand.ToString().ToUpperInvariant() switch
+                {
+                    "" or "+" or "ON" => true,
+                    "-" or "OFF" => false,
+                    _ => throw new AssemblyError(0, ".smart expects ON or OFF.")
+                };
+            }
+
+            return true;
+        }
+
         if (operation == ".FEATURE")
         {
             if (operand.Equals("string_escapes", StringComparison.OrdinalIgnoreCase))

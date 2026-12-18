@@ -27,6 +27,7 @@ internal sealed partial class SourceAnalysis
     private readonly Dictionary<string, Dictionary<AssemblyLocation, List<(int Line, InstructionSet Cpu)>>> _includeCpus =
         [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, AssemblyDialect> _dialects = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string>? _sourcesWithoutWidthAssertions;
     private readonly Dictionary<string, string[]> _lines = [with(StringComparer.OrdinalIgnoreCase)];
 
     // Full paths by the path as the assembly gave it, filled while the constructor runs.
@@ -68,18 +69,23 @@ internal sealed partial class SourceAnalysis
     {
         Root = root;
         Result = result;
+        InstructionSet? current = null;
         foreach (AssemblyStatement statement in project.Statements)
         {
             if (statement.Kind == AssemblyStatementKind.Cpu
                 && statement.Label is null
                 && CpuCatalog.InstructionSets.TryGetValue(statement.Operand.Text.Trim(), out InstructionSet? cpu))
             {
+                if (_cpuDirectives.Count == 0 && AssemblyCompiler.SelectsInitialInstructionSet(statement.Dialect))
+                {
+                    current = cpu;
+                }
+
                 _cpuDirectives.Add((statement.Location, cpu));
             }
         }
 
         // Each include occurrence can enter under a different CPU; its nested switches take effect after the include line.
-        InstructionSet? current = _cpuDirectives.FirstOrDefault().Cpu;
         if (current is null && startingCpu is not null)
         {
             CpuCatalog.InstructionSets.TryGetValue(startingCpu, out current);
@@ -144,6 +150,7 @@ internal sealed partial class SourceAnalysis
 
         List<string> scopes = [];
         List<string?> opened = [];
+        HashSet<(AssemblyLocation Location, string Name)>? translatedDefinitions = null;
         for (int index = 0; index < project.Statements.Count; index++)
         {
             AssemblyStatement statement = project.Statements[index];
@@ -153,6 +160,12 @@ internal sealed partial class SourceAnalysis
             if (_lines.ContainsKey(path))
             {
                 _dialects.TryAdd(path, statement.Dialect);
+            }
+
+            if (statement.Dialect is AssemblyDialect.Macro10 or AssemblyDialect.Merlin)
+            {
+                string? name = statement.Kind == AssemblyStatementKind.Procedure ? statement.Operand.Text : statement.Label;
+                if (name is not null) { (translatedDefinitions ??= []).Add((location, name)); }
             }
 
             // An included file is inside the scopes around its .include line.
@@ -224,6 +237,21 @@ internal sealed partial class SourceAnalysis
             }
         }
 
+        if (project.EffectiveDialects is { } dialects)
+        {
+            foreach ((string source, (AssemblyDialect dialect, bool widthAssertions)) in dialects)
+            {
+                string path = FullPath(source);
+                if (!_lines.ContainsKey(path)) { continue; }
+                // Include metadata also describes files that emitted no statements.
+                _dialects.TryAdd(path, dialect);
+                if (!widthAssertions)
+                {
+                    (_sourcesWithoutWidthAssertions ??= [with(StringComparer.OrdinalIgnoreCase)]).Add(path);
+                }
+            }
+        }
+
         IncludeSitesFromText();
 
         // The assembler knows native names; show the spelling the source used.
@@ -238,8 +266,7 @@ internal sealed partial class SourceAnalysis
             int scopeEnd = symbol.Name.LastIndexOf("::", StringComparison.Ordinal);
             int qualifier = scopeEnd < 0 ? 0 : scopeEnd + 2;
             string suffix = symbol.Name[qualifier..];
-            bool translated = qualifier == 0
-                || (_dialects.TryGetValue(path, out AssemblyDialect dialect) && dialect is AssemblyDialect.Macro10 or AssemblyDialect.Merlin);
+            bool translated = qualifier == 0 || translatedDefinitions?.Contains((location, suffix)) == true;
 
             string name = translated && spelling.TryGetValue(suffix, out string? source) ? symbol.Name[..qualifier] + source : symbol.Name;
             SymbolSiteKind kind = symbol.IsConstant ? SymbolSiteKind.Constant : SymbolSiteKind.Label;
@@ -704,6 +731,17 @@ internal sealed partial class SourceAnalysis
             .Where(topic => topic.Name != name)
             .SelectMany(topic => Documentation.SymbolsOf(topic, name, thisBuild: true).SelectMany(symbol => Find(symbol)))
             .Distinct()];
+    }
+
+    /// <summary>
+    ///  Gets whether the source was read only in a dialect that allows width assertions.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>Whether width assertions apply, or null for a source not parsed in this assembly.</returns>
+    internal bool? WidthAssertionsIn(string path)
+    {
+        if (_sourcesWithoutWidthAssertions?.Contains(path) == true) { return false; }
+        return _dialects.TryGetValue(path, out AssemblyDialect dialect) ? dialect is AssemblyDialect.Native or AssemblyDialect.Ca65 : null;
     }
 
     /// <summary>

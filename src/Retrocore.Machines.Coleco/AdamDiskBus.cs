@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Cpu.M6800;
 using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Coleco;
@@ -21,7 +22,7 @@ namespace Retrocore.Machines.Coleco;
 ///   <c>$8000</c>, repeated up to <c>$FFFF</c>.
 ///  </para>
 /// </remarks>
-public sealed class AdamDiskBus : IBus<ushort, byte>
+public sealed class AdamDiskBus : IBus<ushort, byte>, IM6801PeekBus
 {
     /// <summary>
     ///  The firmware's size.
@@ -76,6 +77,28 @@ public sealed class AdamDiskBus : IBus<ushort, byte>
             default:
                 return 0xFF;
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The WD2793's registers read as <see cref="WesternDigitalFloppyDiskController.Peek"/> gives them, and the
+    ///   windows at <c>$6C00</c> and <c>$7C00</c> give the data register and the RAM's byte without moving either.
+    ///  </para>
+    /// </remarks>
+    public byte Peek(ushort address)
+    {
+        if (address >= 0x8000) { return _rom[address & (RomSize - 1)]; }
+        return (address & 0xFC00) switch
+        {
+            0x0800 => _chip.Peek(0),
+            0x1400 => _ram[address & 0x3FF],
+            0x2800 => _chip.Peek(1),
+            0x4800 => _chip.Peek(2),
+            0x6800 or 0x6C00 => _chip.Peek(3),
+            0x7C00 => _ram[address & 0x3FF],
+            _ => 0xFF
+        };
     }
 
     /// <inheritdoc/>

@@ -24,6 +24,8 @@ internal sealed partial class DebugSession
     /// <param name="Data">
     ///  The sources' data statements that apply, as start and length pairs, which the analysis keeps out of.
     /// </param>
+    /// <param name="ModeAddress">The stopped opcode's address if the analysis could use its live mode.</param>
+    /// <param name="Mode">The live mode at that address.</param>
     /// <param name="Kinds">Each byte's guess, from the window's origin.</param>
     /// <param name="References">
     ///  What the instructions analysis found read, write, call or jump to, by the address they refer to.
@@ -38,6 +40,8 @@ internal sealed partial class DebugSession
         int[] Entries,
         int[] Starts,
         int[] Data,
+        uint? ModeAddress,
+        IsaDecodeState Mode,
         GuessKind[] Kinds,
         ILookup<int, DisassemblyReference> References)
     {

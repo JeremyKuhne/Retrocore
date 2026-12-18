@@ -48,6 +48,9 @@ internal static class MachineIcon
 
         // The Lisa's black on white borrows the Model I's white screen, as the extension's icon does.
         ["lisa"] = ("#2C2C2A", "#E6F1FB", false),
+
+        // The Alto's black on white too.
+        ["alto"] = ("#2C2C2A", "#E6F1FB", false),
     };
 
     /// <summary>

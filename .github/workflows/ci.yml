@@ -112,11 +112,14 @@ jobs:
           dotnet artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll --assemble sample/iie/main.s artifacts/iie-sample/main.bin --dialect ca65 --config sample/iie/link.cfg
 
       # The project builds the engine for each of its targets, a game linked into each, after its steps pack both games
-      # with the packer; then the reference engine plays each game's transcripts as their .out files show them.
+      # with the packer; then the reference engine plays each game's transcripts as their .out files show them, and
+      # retrocore test plays the openings in tests/ on the targets under emulation (apple2-prodos skipped, as below).
       - name: Build the adventure sample and play its transcripts
         working-directory: Retrocore/sample/adventure
         run: |
-          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+          # ProDOS 2.4.3, which apple2-prodos's disk needs, is not here: that target builds its program alone.
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
+          dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll test --allow-missing-media
           for transcript in test-win test-fall test-drown; do
             dotnet run tools/packer.cs -- play obj/test.bin "games/$transcript.in" --echo --expect "games/$transcript.out"
           done

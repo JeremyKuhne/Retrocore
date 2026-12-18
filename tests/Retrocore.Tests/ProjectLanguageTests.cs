@@ -214,4 +214,37 @@ public sealed class ProjectLanguageTests
         await workspace.IdleAsync(main, CancellationToken.None);
         (workspace.AnalysisOf(main)?.Members).Should().Contain(more, "the target's sources now include the new file");
     }
+
+    /// <summary>
+    ///  A target the project file gets wrong after its root was known keeps its root, with its problem as the error,
+    ///  while the file's other targets are unchanged.
+    /// </summary>
+    [TestMethod]
+    public void AnInvalidTargetsRootShowsItsProblem()
+    {
+        string file = Path.Join(_folder, "retrocore.json");
+        File.WriteAllText(file, """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s"], "targets": {
+                "a": { "machine": "apple2-iiplus", "environment": "bare" },
+                "b": { "machine": "pet4032", "environment": "bare" } } }
+            """);
+
+        File.WriteAllText(Path.Join(_folder, "main.s"), "rts\n");
+        List<string> roots = SourceIncludes.Roots(_folder);
+        string a = roots.Single(root => root.EndsWith($"game.a{ProjectSources.Extension}", StringComparison.Ordinal));
+        string b = roots.Single(root => root.EndsWith($"game.b{ProjectSources.Extension}", StringComparison.Ordinal));
+        ProjectSources.ErrorOf(b).Should().BeNull();
+
+        File.WriteAllText(file, """
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["main.s"], "targets": {
+                "a": { "machine": "apple2-iiplus", "environment": "bare" },
+                "b": { "machine": "pet4032", "environment": "wozmon" } } }
+            """);
+
+        File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(2));
+        ProjectSources.Target(b).Should().BeNull();
+        ProjectSources.ErrorOf(b).Should().Be($"{file}: target b: pet4032 does not run the 'wozmon' environment.");
+        ProjectSources.Target(a).Should().NotBeNull();
+        ProjectSources.ErrorOf(a).Should().BeNull();
+    }
 }

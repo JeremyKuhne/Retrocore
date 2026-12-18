@@ -638,36 +638,49 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's does, rather than a mouse card's.
+    ///  Gets whether the machine has a mouse that moves by steps, as the Lisa's and the Alto's do, rather than a mouse
+    ///  card's.
     /// </summary>
-    internal bool HasSteppingMouse
+    internal bool HasSteppingMouse => SteppingMouseButtons != 0;
+
+    /// <summary>
+    ///  Gets the buttons of the machine's mouse that moves by steps: the Lisa's one, the Alto's three (red, yellow and
+    ///  blue, left to right), or 0 for a machine without one.
+    /// </summary>
+    internal int SteppingMouseButtons
     {
         get
         {
             using (Gate())
             {
-                return _target.Devices.Requests.ContainsKey(LisaMouseRequest);
+                if (_target.Devices.Requests.ContainsKey(AltoMouseRequest)) { return 3; }
+                return _target.Devices.Requests.ContainsKey(LisaMouseRequest) ? 1 : 0;
             }
         }
     }
 
     /// <summary>
-    ///  Moves the Lisa's mouse by steps, and sets its button when given.
+    ///  Moves the Lisa's or the Alto's mouse by steps, and presses or lets go of a button when given.
     /// </summary>
     /// <param name="right">The steps to the right; negative to the left.</param>
     /// <param name="down">The steps down; negative up.</param>
-    /// <param name="pressed">The button, or null to leave it.</param>
-    internal void StepMouse(int right, int down, bool? pressed = null)
+    /// <param name="pressed">Whether the button is down, or null to leave it.</param>
+    /// <param name="button">
+    ///  The button, 0 the left (the Alto's red), 1 the middle (yellow) and 2 the right (blue); the Lisa has only 0.
+    /// </param>
+    internal void StepMouse(int right, int down, bool? pressed = null, int button = 0)
     {
         using (Gate())
         {
-            if (!_target.Devices.Requests.TryGetValue(LisaMouseRequest, out Func<JsonObject, JsonObject>? mouse))
+            bool alto = _target.Devices.Requests.TryGetValue(AltoMouseRequest, out Func<JsonObject, JsonObject>? mouse);
+            if (mouse is null && !_target.Devices.Requests.TryGetValue(LisaMouseRequest, out mouse))
             {
                 return;
             }
 
             JsonObject args = new() { ["dx"] = right, ["dy"] = down };
-            if (pressed is { } button) { args["pressed"] = button; }
+            if (pressed is { } isDown) { args["pressed"] = isDown; }
+            if (alto) { args["button"] = button; }
             mouse(args);
         }
     }
@@ -1263,6 +1276,9 @@ internal sealed class MachineHost : DisposableBase
 
     // The Lisa's mouse, which moves by steps (LisaDebugTarget's lisa/mouse).
     private const string LisaMouseRequest = "lisa/mouse";
+
+    // The Alto's mouse, which moves by steps and has three buttons (AltoDebugTarget's alto/mouse).
+    private const string AltoMouseRequest = "alto/mouse";
 
     // The machine's own request that changes its sound, such as apple2/sound, or null.
     private string? SoundRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/sound", StringComparison.Ordinal));

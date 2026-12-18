@@ -202,6 +202,17 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     }
 
     /// <summary>
+    ///  Gets or sets the side the head reads and writes: 0, or 1 on a 1571, whose second head this selects.
+    /// </summary>
+    internal int Side { get; set; }
+
+    /// <summary>
+    ///  Gets the disk's surface under the selected head: the disk on side 0. Disks are single-sided until the 1571's
+    ///  second side (phase D3c), so side 1 has no surface, and reads no flux and keeps nothing written.
+    /// </summary>
+    internal CommodoreDisk? Surface => Side == 0 ? _disk : null;
+
+    /// <summary>
     ///  Drives the stepper's two phases: a step to the next phase up moves the head inward a half track, down
     ///  outward. With the motor stopped the stepper is not powered, and the phases it is given count for nothing.
     /// </summary>

@@ -431,6 +431,7 @@ internal sealed partial class AssemblyNameResolver
             InitialSection = _source.InitialSection,
             SymbolAliases = _source.SymbolAliases,
             MerlinOutput = _source.MerlinOutput,
+            Ca65ZeroPageImports = _source.Ca65ZeroPageImports,
             MemoryRegions = _source.MemoryRegions,
             LinkerSymbols = _source.LinkerSymbols
         };
@@ -448,7 +449,7 @@ internal sealed partial class AssemblyNameResolver
                 && node.Label is null
                 && AssemblyCompiler.TryCpu(node.Operand.Text, sets, out InstructionSet? first))
             {
-                codes = first;
+                if (AssemblyCompiler.SelectsInitialInstructionSet(node.Dialect)) { codes = first; }
                 break;
             }
         }
@@ -501,6 +502,8 @@ internal sealed partial class AssemblyNameResolver
                 Location = node.Location,
                 WidthPolicy = node.WidthPolicy,
                 Dialect = node.Dialect,
+                Ca65SectionAddressSize = node.Ca65SectionAddressSize,
+                Ca65StatusSet = node.Ca65StatusSet,
                 OpensScope = opensScope
             });
         }

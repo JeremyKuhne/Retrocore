@@ -3,7 +3,7 @@
 ;;
 ;; The DOS loaded the program and started it on its own stack, so the program goes back to the DOS's command loop: on
 ;; the Model III by LDOS's exit, on the Model 4 by TRSDOS 6's exit SVC with no return code. The DOS names come from
-;; <environment.inc>, which console.s includes: the build assembles a platform folder's files in the order of their
+;; `environment.inc`, which console.s includes: the build assembles a platform folder's files in the order of their
 ;; names, so console.s comes before this file.
 
 .section CODE

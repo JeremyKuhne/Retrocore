@@ -15,15 +15,15 @@ namespace Retrocore.Debug.Project;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   ProDOS is not an SDK source, so the disk is built from ProDOS 2.4.3's own disk, found by its hash
-///   (<see cref="BootMedia"/>): its boot blocks and its <c>PRODOS</c> file, then the program as a SYS file (type
-///   <c>$FF</c>) loading at <c>$2000</c>, named for the project, and the target's <c>files</c>, each a BIN file (type
-///   <c>$06</c>) whose aux type is its <c>address</c>, or 0, for a program to read with the MLI's OPEN and READ. ProDOS
-///   runs the volume's first system file whose name ends <c>.SYSTEM</c>, the program, as it starts, at <c>$2000</c>, so the program's entry is its
-///   first byte, or its first byte is a <c>JMP</c>, as under SOS. The disk is <c>&lt;name&gt;.po</c>, in ProDOS's
-///   block order, and the binary is the SYS file's bytes. Without ProDOS 2.4.3 the build writes the binary and leaves
-///   the disk out, saying what it needs, and a launch fails naming it. <c>"image": false</c> leaves the disk out. A
-///   launch boots the disk in slot 6, drive 1.
+///   ProDOS is not an SDK source, so the disk is built from ProDOS 2.4.3's own disk, found by its hash (<see
+///   cref="BootMedia"/>): its boot blocks and its <c>PRODOS</c> file, then the program as a SYS file (type <c>$FF</c>)
+///   loading at <c>$2000</c>, named for the project, and the target's <c>files</c>, each a BIN file (type <c>$06</c>)
+///   whose aux type is its <c>address</c>, or 0, for a program to read with the MLI's OPEN and READ. ProDOS runs the
+///   volume's first system file whose name ends <c>.SYSTEM</c>, the program, as it starts, at <c>$2000</c>, so the
+///   program's entry is its first byte, or its first byte is a <c>JMP</c>, as under SOS. The disk is
+///   <c>&lt;name&gt;.po</c>, in ProDOS's block order, and the binary is the SYS file's bytes. Without ProDOS 2.4.3 the
+///   build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes the binary and leaves the
+///   disk out. <c>"image": false</c> leaves the disk out. A launch boots the disk in slot 6, drive 1.
 ///  </para>
 /// </remarks>
 internal sealed class ProdosEnvironment : TargetEnvironment
@@ -73,6 +73,9 @@ internal sealed class ProdosEnvironment : TargetEnvironment
 
     /// <inheritdoc/>
     internal override bool TakesBootImage => true;
+
+    /// <inheritdoc/>
+    internal override bool NeedsUsersMedia => true;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -145,7 +148,8 @@ internal sealed class ProdosEnvironment : TargetEnvironment
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, BootSet);
             return new(File: null, FileKind: null, Image: null, ImageKind: null,
-                $"no disk: {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}. The binary is the system file {program}");
+                $"the binary is the system file {program}, which ProDOS loads at ${start:X4}",
+                BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
         }
 
         string disk = Beside(build, ".po");

@@ -3,8 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 // A repository that develops with Retrocore builds from a fresh clone with nothing but the .NET SDK and the pinned
-// tool: `dotnet tool restore`, then `dotnet retrocore build --all`. Two repositories are checked, each committed to Git
-// and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
+// tool: `dotnet tool restore`, then `dotnet retrocore build --all --allow-missing-media`, and `retrocore new`'s project
+// plays its transcript on every target with `dotnet retrocore test`. Two repositories are checked, each committed to
+// Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
 // repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as it is
 // published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other package,
 // such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
@@ -64,16 +65,18 @@ function cloned(origin, name) {
 // Restores the pinned tool in a clone and builds every target, which each write their files.
 function build(clone, name, check = () => {}) {
     run("dotnet", ["tool", "restore"], clone);
-    const output = run("dotnet", ["retrocore", "build", "--all"], clone);
+    // The adventure's apple2-prodos target needs ProDOS 2.4.3's disk, which is not the SDK's: without it, its program
+    // alone. A retrocore new project's targets need no such media.
+    const output = run("dotnet", ["retrocore", "build", "--all", "--allow-missing-media"], clone);
     const project = JSON.parse(readFileSync(join(clone, "retrocore.json"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
     const targets = Object.keys(project.targets);
     for (const target of targets) {
-        assert.match(output, new RegExp(`^${project.name}/${target}: `, "m"), `${name}: ${target} built`);
+        assert.match(output, new RegExp(`^${project.name}/${target}: (?!note: )`, "m"), `${name}: ${target} built`);
         const folder = join(clone, "artifacts", target);
         assert.ok(existsSync(folder) && readdirSync(folder).length > 0, `${name}: ${target} wrote its files to artifacts/${target}/`);
     }
 
-    check(clone);
+    check(clone, targets);
     const status = git(clone, "status", "--porcelain", "--untracked-files=all");
     assert.equal(status, "", `${name}: the build leaves the clone's working tree clean:\n${status}`);
     console.log(`${name}: a fresh clone restored the tool and built ${targets.length} targets (${targets.join(", ")}).`);
@@ -120,7 +123,11 @@ try {
     run(retrocore, ["new", "6502", "starter", "--output", starter], work);
     const pinned = JSON.parse(readFileSync(join(starter, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
     assert.equal(pinned, version, "retrocore new pins the tool's own version");
-    build(cloned(starter, "starter"), "retrocore new's project");
+    // Its workflow plays its transcript on every target too: the greeting shows on each machine.
+    build(cloned(starter, "starter"), "retrocore new's project", (clone, targets) => {
+        const played = run("dotnet", ["retrocore", "test"], clone);
+        assert.match(played, new RegExp(`^${targets.length} passed, 0 failed, 0 skipped\\.$`, "m"), `retrocore new's project: every target plays its transcript:\n${played}`);
+    });
 
     // The adventure sample, its files Git tracks or would track, as its own repository: the working tree as a commit
     // of it would be, so a tracked file deleted here is left out.
@@ -135,9 +142,12 @@ try {
     const sample = JSON.parse(readFileSync(join(adventure, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
     assert.equal(sample, version, "the sample pins the version this repository builds");
     // Its step built the packer from the clone alone; the packer's reference engine plays Pirate Adventure's win, one of
-    // the transcripts its workflow plays.
-    build(cloned(adventure, "adventure"), "the adventure sample", clone => run("dotnet",
-        ["run", "tools/packer.cs", "--", "play", "obj/pirate.bin", "games/pirate-win.in", "--echo", "--expect", "games/pirate-win.out"], clone));
+    // the transcripts its workflow plays. Its openings play under emulation too, apple2-prodos skipped without ProDOS.
+    build(cloned(adventure, "adventure"), "the adventure sample", clone => {
+        run("dotnet", ["run", "tools/packer.cs", "--", "play", "obj/pirate.bin", "games/pirate-win.in", "--echo", "--expect", "games/pirate-win.out"], clone);
+        const played = run("dotnet", ["retrocore", "test", "--allow-missing-media"], clone);
+        assert.match(played, /^\d+ passed, 0 failed, 1 skipped\.$/m, `the adventure sample: its openings play:\n${played}`);
+    });
 
     console.log(`Fresh clones passed on ${process.platform}: with retrocore ${version} from a local pack, both repositories restore the tool and build every target.`);
 } finally {

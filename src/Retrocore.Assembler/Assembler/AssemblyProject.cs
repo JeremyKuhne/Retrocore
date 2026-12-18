@@ -32,6 +32,12 @@ public sealed class AssemblyProject
     public IList<AssemblySource> Sources { get; } = [];
 
     /// <summary>
+    ///  Gets or sets the first dialect selected for each source and whether all its selections allow native width
+    ///  assertions. Includes sources that emitted nothing.
+    /// </summary>
+    internal Dictionary<string, (AssemblyDialect First, bool WidthAssertions)>? EffectiveDialects { get; set; }
+
+    /// <summary>
     ///  Gets the statements in assembly order. Add, remove or edit statements to change the assembler input.
     /// </summary>
     public IList<AssemblyStatement> Statements { get; }
@@ -75,6 +81,11 @@ public sealed class AssemblyProject
     ///  Gets or sets the private symbols that hold a label's statement size for .sizeof, keyed to the statement.
     /// </summary>
     internal Dictionary<string, int>? LabelSizes { get; set; }
+
+    /// <summary>
+    ///  Gets or sets ca65 linker imports declared with zero-page address size.
+    /// </summary>
+    internal HashSet<string>? Ca65ZeroPageImports { get; set; }
 
     /// <summary>
     ///  Gets or sets the private byte-offset symbols at the bounds of scopes measured with .sizeof.

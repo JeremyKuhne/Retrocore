@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Debug.Project;
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 
 namespace Retrocore.Tests;
@@ -176,6 +177,7 @@ public sealed class ProjectFileTests
     [DataRow("""{ "sdk": "1", "cpu": "6502", "defines": { "@A": 1 }, "targets": { "t": { "machine": "apple1", "environment": "bare" } } }""", "define @A = 1 must name a symbol")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "environment": "bare" } } }""", "target t must give 'machine'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple2" , "environment": "bare" } } }""", "there is no machine 'apple2'")]
+    [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "alto", "environment": "bare" } } }""", "a project can't target alto")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1" } } }""", "target t must give 'environment'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "os9" } } }""", "there is no environment 'os9'")]
     [DataRow("""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "bare", "disk": 1 } } }""", "target t has no field 'disk'")]
@@ -209,7 +211,7 @@ public sealed class ProjectFileTests
     public void MalformedProjectsAreErrors(string json, string message)
     {
         Write("retrocore.json", json);
-        string error = Error(() => RetrocoreProject.Load(_folder));
+        string error = LoadError();
         error.Should().Contain(message);
         error.Should().StartWith(Path.Join(_folder, "retrocore.json"));
     }
@@ -256,7 +258,7 @@ public sealed class ProjectFileTests
     {
         Write("retrocore.json", """
             { "sdk": "1", "cpu": "8080", "targets": {
-                "cpm": { "machine": "apple2-iie", "environment": "cpm" },
+                "cpm": { "machine": "apple2-ii", "environment": "cpm" },
                 "cpm-z80": { "machine": "apple2-iiplus", "environment": "cpm", "cpu": "z80" } } }
             """);
 
@@ -264,7 +266,7 @@ public sealed class ProjectFileTests
         project.Target("cpm").Cpu.Should().BeSameAs(ProjectCpu.I8080);
         project.Target("cpm-z80").Cpu.Should().BeSameAs(ProjectCpu.Z80);
         Error(project.Target("cpm").RequireSupported).Should().EndWith(
-            "the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet, whose CP/M system disks the SDK lists; apple2-iie needs its own.");
+            "the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; apple2-ii needs its own.");
     }
 
     /// <summary>
@@ -349,7 +351,7 @@ public sealed class ProjectFileTests
         string Fails(string target)
         {
             Write("retrocore.json", $$"""{ "sdk": "1", "cpu": "6502", "targets": { "t": { "machine": "apple1", "environment": "wozmon", {{target}} } } }""");
-            return Error(() => RetrocoreProject.Load(_folder));
+            return LoadError();
         }
 
         Fails("\"files\": \"a.bin\"").Should().EndWith("target t's 'files' must be a list of paths and file objects.");
@@ -382,14 +384,14 @@ public sealed class ProjectFileTests
     }
 
     /// <summary>
-    ///  Each environment pairs with the machines the SDK plan gives it, and every machine runs bare.
+    ///  Each environment pairs with the machines the SDK plan gives it, and every machine a project targets runs bare.
     /// </summary>
     [TestMethod]
     public void EnvironmentsPairWithTheirMachines()
     {
         foreach (CatalogMachine machine in CatalogMachine.All)
         {
-            ProjectTarget.Runs(machine, "bare").Should().BeTrue(machine.Id);
+            ProjectTarget.Runs(machine, "bare").Should().Be(machine.Cpu is not null, machine.Id);
         }
 
         foreach (string environment in ProjectTarget.Environments)
@@ -570,4 +572,68 @@ public sealed class ProjectFileTests
     }
 
     private static string Error(Func<object> action) => Error(() => { _ = action(); });
+
+    // Why the folder's project does not load, or else its first invalid target's problem: a target the file gets wrong
+    // leaves the project loading, and is an error only for that target.
+    private string LoadError() => Error(() =>
+    {
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        if (project.InvalidTargets is [InvalidTarget invalid, ..])
+        {
+            project.Targets.Should().BeEmpty();
+            Error(() => project.Target(invalid.Name)).Should().Be(invalid.Problem);
+            throw new ProjectException(invalid.Problem);
+        }
+    });
+
+    /// <summary>
+    ///  A target the file gets wrong fails alone: the project loads with its other targets, and names the invalid one
+    ///  among its targets.
+    /// </summary>
+    [TestMethod]
+    public void InvalidTargetsLeaveTheOthers()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6502", "targets": {
+                "good": { "machine": "apple1", "environment": "bare" },
+                "bad": { "machine": "pet4032", "environment": "wozmon" },
+                "later": { "machine": "pet4032", "environment": "bare" },
+                "odd": { "machine": "apple1", "environment": "bare", "sources": [{ "path": "a.s", "dialect": "tasm" }] } } }
+            """);
+
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        project.Targets.Select(target => target.Name).Should().Equal("good", "later");
+        project.TargetNames.Should().Equal("good", "bad", "later", "odd");
+        string file = Path.Join(_folder, "retrocore.json");
+        project.InvalidTargets.Select(invalid => invalid.Name).Should().Equal("bad", "odd");
+        project.InvalidTargets[0].Problem.Should().Be($"{file}: target bad: pet4032 does not run the 'wozmon' environment.");
+
+        // A problem from a reader the project's own fields share is given the target's name.
+        project.InvalidTargets[1].Problem.Should().StartWith($"{file}: target odd: a.s: there is no dialect 'tasm'");
+        Error(() => project.Target("bad")).Should().EndWith("target bad: pet4032 does not run the 'wozmon' environment.");
+        Error(() => project.Target("none")).Should().EndWith("there is no target 'none'; the targets are good, bad, later, odd.");
+    }
+
+    /// <summary>
+    ///  A target's build notes what the SDK does not give it yet: a memory map for its machine in its environment,
+    ///  unless a linker configuration places it, and a machine header, its model's or its family's.
+    /// </summary>
+    [TestMethod]
+    public void SdkGapsAreNoted()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6502", "targets": {
+                "iiplus": { "machine": "apple2-iiplus", "environment": "bare" },
+                "c64": { "machine": "c64", "environment": "bare" },
+                "linked": { "machine": "c64", "environment": "bare", "linkerConfiguration": "c64.cfg" } } }
+            """);
+
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        string sdk = SdkModules.SdkDirectory;
+        project.Target("iiplus").SdkGaps(sdk).Should().BeEmpty();
+        string map = "the SDK has no memory map for c64 in the 'bare' environment yet, so it links at $C000 with no check against the memory the machine keeps";
+        string header = "the SDK has no machine header, <machine.inc>, for c64 yet";
+        project.Target("c64").SdkGaps(sdk).Should().Equal(map, header);
+        project.Target("linked").SdkGaps(sdk).Should().Equal(header);
+    }
 }

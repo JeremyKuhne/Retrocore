@@ -15,6 +15,104 @@ namespace Retrocore.Tests;
 public sealed partial class LanguageAnalysisTests
 {
     /// <summary>
+    ///  Native width directives resolve in documentation lint, not just hover.
+    /// </summary>
+    [TestMethod]
+    public void NativeWidthDirectiveLinksResolveInDocumentationLint()
+    {
+        string path = Path.GetFullPath("width-directive-link.asm");
+        const string Text = ".cpu W65C816\n.a8\n;; Uses <.a8> for a one-byte operand. Compare <MissingModule:.a8>.\nExample:\n    lda #$12\n";
+        SourceAnalysis analysis = SourceAnalysis.Assemble(path, member => member == path ? Text : null);
+        analysis.Result.Diagnostics.Should().BeEmpty();
+
+        LanguageWorkspace workspace = new(new RecordingLanguageClient());
+        workspace.ResolverFor(analysis).Lint()
+            .Where(diagnostic => diagnostic.Path == path && diagnostic.Rule == DocumentationRules.Link)
+            .Select(diagnostic => diagnostic.Name).Should().Equal("MissingModule:.a8");
+    }
+
+    /// <summary>
+    ///  Width links use all selected include dialects, even for an include that emitted no statements.
+    /// </summary>
+    /// <param name="shared">Whether both selected dialects support width assertions.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void WidthLinksRespectTheSelectedIncludeDialects(bool shared)
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-width-dialect-").FullName;
+        try
+        {
+            string path = Path.Join(directory, "root.asm");
+            string include = Path.Join(directory, "macros.inc");
+            string root = shared
+                ? ".cpu W65C816\n.include \"macros.inc\" dialect=native\n.include \"macros.inc\" dialect=ca65\nnop\n"
+                : ".include \"macros.inc\" dialect=macro10\nnop\n";
+
+            File.WriteAllText(path, root);
+            File.WriteAllText(include, shared ? ".a8\n" : "DEFINE .A8 <NOP>\n");
+            SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
+            analysis.Result.Diagnostics.Should().BeEmpty();
+
+            DocumentationComment comment = new()
+            {
+                Name = ".A8", Kind = DocumentationKind.Macro, Path = include, Line = 0, TargetLine = 0
+            };
+
+            DocumentationTopic from = new()
+            {
+                Name = ".A8",
+                Kind = DocumentationKind.Macro,
+                Set = analysis.Documentation,
+                Comments = [comment]
+            };
+
+            LanguageWorkspace workspace = new(new RecordingLanguageClient());
+            bool resolvesDirective = workspace.ResolverFor(analysis).Resolve(from, ".a8", comment).Kind == DocumentationTargetKind.Directive;
+            resolvesDirective.Should().Be(shared);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The dialect that emitted a definition still supplies its symbol spelling.
+    /// </summary>
+    /// <param name="text">A line that has different meanings in Native and Merlin.</param>
+    /// <param name="name">The original Merlin label.</param>
+    [TestMethod]
+    [DataRow(".out NOP", ".out")]
+    [DataRow(".a8", ".a8")]
+    public void MixedIncludeKeepsTheDefiningDialectsSymbolSpelling(string text, string name)
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-symbol-dialect-").FullName;
+        try
+        {
+            string path = Path.Join(directory, "root.asm");
+            string include = Path.Join(directory, "shared.inc");
+            File.WriteAllText(path, """
+                .cpu W65C816
+                .scope Outer
+                .include "shared.inc" dialect=native
+                .include "shared.inc" dialect=merlin
+                .endscope
+                nop
+                """);
+
+            File.WriteAllText(include, text + "\n");
+            SourceAnalysis analysis = SourceAnalysis.Assemble(path, _ => null);
+            analysis.Result.Diagnostics.Should().BeEmpty();
+            analysis.Definitions.Should().Contain(site => site.Name == $"Outer::{name}");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A stock header's documentation links resolve with the shipped ROM index, even outside a target build.
     /// </summary>
     /// <param name="section">The kind of header.</param>

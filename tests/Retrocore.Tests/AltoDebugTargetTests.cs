@@ -1,0 +1,402 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Alto;
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Isa;
+using Retrocore.Machines.Alto;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Alto's debug target: emulated instructions as the steps, the emulator's registers, and its instructions in the
+///  Disassembly view, in octal.
+/// </summary>
+[TestClass]
+public class AltoDebugTargetTests
+{
+    private const string Program = """
+        .LOC 1000
+        start:  LDA 0 count
+        loop:   JSR sub
+                DSZ count
+                JMP loop
+        halt:   JMP halt
+        sub:    ISZ calls
+                JMP 0,3
+        count:  2
+        calls:  0
+        """;
+
+    /// <summary>
+    ///  Each instruction step runs one emulated instruction: the program counter follows the program, a word
+    ///  address doubled, and the registers show the accumulators.
+    /// </summary>
+    [TestMethod]
+    public void StepsEmulatedInstructions()
+    {
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        AltoDebugTarget cpu = target;
+        int Label(string name) => assembly.Labels[name] * 2;
+
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.InInstruction.Should().BeFalse();
+        cpu.ProgramCounter.Should().Be((uint)Label("start"));
+
+        int[] expected =
+        [
+            Label("loop"), Label("sub"), Label("sub") + 2, Label("loop") + 2, Label("loop") + 4, Label("loop"),
+            Label("sub"), Label("sub") + 2, Label("loop") + 2, Label("loop") + 6, Label("halt"), Label("halt")
+        ];
+
+        foreach (int address in expected)
+        {
+            StepInstruction(cpu);
+            cpu.ProgramCounter.Should().Be((uint)address, "the step ends at the next instruction");
+        }
+
+        DebugFrame frame = cpu.Frame;
+        frame.ProgramCounter.Should().Be((uint)Label("halt"));
+        cpu.Registers.Value(frame, "PC").Should().Be(assembly.Labels["halt"], "PC shows the word address");
+        cpu.Registers.Value(frame, "AC0").Should().Be(2, "LDA 0 count loaded the count");
+        cpu.Registers.Value(frame, "AC3").Should().Be(assembly.Labels["loop"] + 1, "JSR left the return in AC3");
+        target.Machine.Memory.Bank(0)[assembly.Labels["calls"]].Should().Be(2);
+        cpu.CallStack.Frames(frame).Should().HaveCount(1);
+    }
+
+    /// <summary>
+    ///  Setting the program counter moves the emulator to the word and clears SKIP; registers that hold words point at
+    ///  twice their value.
+    /// </summary>
+    [TestMethod]
+    public void SetsTheProgramCounter()
+    {
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        AltoDebugTarget cpu = target;
+        target.Machine.Engine.Skip = true;
+        cpu.ProgramCounter.Should().Be((uint)(assembly.Labels["start"] + 1) * 2, "SKIP fetches the word after PC");
+
+        cpu.ProgramCounter = (uint)assembly.Labels["halt"] * 2;
+        target.Machine.Engine.Skip.Should().BeFalse();
+        target.Machine.Engine.R[6].Should().Be((ushort)assembly.Labels["halt"]);
+        StepInstruction(cpu);
+        cpu.ProgramCounter.Should().Be((uint)assembly.Labels["halt"] * 2, "JMP halt");
+
+        IsaRegister ac0 = AltoEmulatorIsa.Description.Registers.Single(register => register.Name == "AC0");
+        IsaRegister carry = AltoEmulatorIsa.Description.Registers.Single(register => register.Name == "CARRY");
+        cpu.PointsTo(ac0, 0x1234).Should().Be(0x2468);
+        cpu.PointsTo(carry, 1).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  With a channel waiting in NWW and interrupts on, the emulator leaves the boundary for an interrupt's response,
+    ///  not the instruction at PC; with interrupts off (NWW bit 0), it runs the instruction.
+    /// </summary>
+    [TestMethod]
+    public void TellsInterruptsFromInstructions()
+    {
+        AltoDebugTarget target = Start(out _);
+        target.Machine.Engine.R[4] = 0x0001;
+        LeaveBoundary(target).Should().BeFalse("no instruction started");
+        target.IsTakingInterrupt.Should().BeTrue();
+        target.InInstruction.Should().BeFalse();
+
+        target = Start(out _);
+        target.Machine.Engine.R[4] = 0x8001;
+        LeaveBoundary(target).Should().BeTrue("the instruction started");
+        target.IsTakingInterrupt.Should().BeFalse();
+        target.InInstruction.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The Disassembly view writes the words in ASM's notation, one word an instruction, and lists back from an
+    ///  address on word boundaries.
+    /// </summary>
+    [TestMethod]
+    public void DisassemblesWords()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []).Bool("supportsDisassembleRequest").Should().BeTrue();
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        SessionField("_target").SetValue(client.Session, target);
+        int start = assembly.Labels["start"] * 2;
+
+        JsonObject[] rows = Disassemble(client, start, count: 5);
+        string[] expected = ["LDA 0 .+7", "JSR .+4", "DSZ .+5", "JMP .-2", "JMP ."];
+        rows.Select(row => row.String("instruction")).Should().Equal(expected);
+        rows.Select(row => row.String("instructionBytes")).First().Should().Be("21 07", "LDA 0 .+7 is 020407B");
+        rows[1].String("address").Should().EndWith($"{start + 2:X}");
+
+        JsonObject[] before = Disassemble(client, start, count: 2, instructionOffset: -2);
+        JsonObject[] earlier = Disassemble(client, start - 4, count: 2);
+        before.Select(row => row.String("address")).Should().Equal(earlier.Select(row => row.String("address")));
+
+        JsonObject odd = Disassemble(client, start + 1, count: 1)[0];
+        odd.String("instruction").Should().Be(".byte 7");
+    }
+
+    /// <summary>
+    ///  A reset stops at the emulator's first instruction, within an instruction step's cycles: on a disk boot,
+    ///  the <c>JMP 1</c> that the microcode leaves at location 1 to wait in while the disk reads the boot record over
+    ///  it (Alto Hardware Manual 3.3; the SDK's ROM0, <c>EmuBootLink</c> and <c>EmuDiskBootStart</c>).
+    /// </summary>
+    [TestMethod]
+    public void ResetStopsAtTheFirstInstruction()
+    {
+        AltoMachine alto = new();
+        AltoDebugTarget target = new(alto);
+        target.Reset();
+        target.TakeResetStop().Should().BeFalse("the microcode sets up the boot first");
+
+        ulong start = target.CycleCount;
+        while (!target.TakeResetStop())
+        {
+            target.StepCycle();
+            (target.CycleCount - start).Should().BeLessThan((ulong)target.InstructionSteps);
+        }
+
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.ProgramCounter.Should().Be(2u, "location 1");
+        alto.Memory.Bank(0)[1].Should().Be(1, "1 is JMP 1: the jump group, page 0, displacement 1");
+        target.TakeResetStop().Should().BeFalse("the reset's stop is taken once");
+    }
+
+    /// <summary>
+    ///  A launch names the machine <c>alto</c>; it takes at most two images, each a whole Diablo pack.
+    /// </summary>
+    [TestMethod]
+    public void LaunchChecksTheImages()
+    {
+        DebugMachines.Require("alto").Should().Be(DebugMachines.Alto);
+        Action three = () => AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray("a.dsk", "b.dsk", "c.dsk") });
+        three.Should().Throw<ArgumentException>().WithMessage("*two disk drives*");
+
+        string small = Path.Join(Path.GetTempPath(), $"alto-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(small, new byte[100]);
+        try
+        {
+            Action wrong = () => AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray(small) });
+            wrong.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+        }
+        finally
+        {
+            File.Delete(small);
+        }
+
+        using AltoDebugTarget empty = AltoDebugTarget.Launch([]);
+        empty.Machine.Disk.Drives.Should().AllSatisfy(drive => drive.Pack.Should().BeNull());
+        empty.MachineState().String("machine").Should().Be("alto");
+    }
+
+    /// <summary>
+    ///  A launch puts each image in its drive, a null leaving one empty.
+    /// </summary>
+    [TestMethod]
+    public void LaunchMountsThePacks()
+    {
+        string diags = AltoDiskTests.MediaFile("diags.dsk");
+        using AltoDebugTarget target = AltoDebugTarget.Launch(new() { ["disks"] = new JsonArray(null, diags) });
+        target.Machine.Disk.Drives[0].Pack.Should().BeNull();
+        target.Machine.Disk.Drives[1].Pack.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  The Diablo drives are devices: retro/media loads a pack into either, write-protects it and saves a change to
+    ///  it back to its file, and a file that isn't a pack leaves the drive's pack in.
+    /// </summary>
+    [TestMethod]
+    public void TheDrivesTakePacks()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"alto-packs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string dsk = Path.Join(folder, "blank.dsk");
+            File.WriteAllBytes(dsk, new DiabloPack().ToImage());
+            string small = Path.Join(folder, "small.dsk");
+            File.WriteAllBytes(small, new byte[100]);
+
+            using AltoDebugTarget target = AltoDebugTarget.Launch([]);
+            target.InstalledDevices.Select(device => device.Id).Should().Equal("disk0", "disk1");
+            target.InstalledDevices.Should().AllSatisfy(device => device.Info.Formats.Should().Equal("dsk"));
+            Func<JsonObject, JsonObject> media = target.Requests["retro/media"];
+
+            // A retro/media action on drive 1, with its argument.
+            JsonObject Drive1(string action, string key = "", JsonNode? value = null)
+            {
+                JsonObject args = new() { ["device"] = "disk", ["action"] = action, ["drive"] = 1 };
+                if (key.Length != 0)
+                {
+                    args[key] = value;
+                }
+
+                return media(args);
+            }
+
+            JsonObject state = Drive1("insert", "path", dsk);
+            state["disks"]?[1]?["mounted"]?.GetValue<bool>().Should().BeTrue();
+            state["disks"]?[1]?["path"]?.GetValue<string>().Should().Be(dsk);
+            DiabloPack pack = target.Machine.Disk.Drives[1].Pack ?? throw new AssertFailedException("Drive 1 is empty.");
+
+            Action wrong = () => Drive1("insert", "path", small);
+            wrong.Should().Throw<ArgumentException>().WithMessage("*100 bytes*");
+            target.Machine.Disk.Drives[1].Pack.Should().BeSameAs(pack, "a file that isn't a pack leaves the pack in");
+
+            Drive1("writeProtect", "writeProtected", value: true);
+            pack.IsWriteProtected.Should().BeTrue();
+            Drive1("writeProtect", "writeProtected", value: false);
+
+            ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+            words[0] = 0x5A5A;
+            pack.SetWords(DiabloPack.Index(100, 0, 7), words);
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeTrue();
+            Drive1("save");
+            target.Machine.Disk.Drives[1].Media?.Changed.Should().BeFalse();
+            DiabloPack.FromImage(File.ReadAllBytes(dsk)).Words(DiabloPack.Index(100, 0, 7))[0].Should().Be(0x5A5A);
+
+            Drive1("eject");
+            target.Machine.Disk.Drives[1].Pack.Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The display panel's mouse moves the Alto's and presses its buttons: 0 red (left), 1 yellow (middle), 2 blue
+    ///  (right).
+    /// </summary>
+    [TestMethod]
+    public void TakesTheMouse()
+    {
+        AltoDebugTarget target = Start(out _);
+        Func<JsonObject, JsonObject> mouse = target.Requests["alto/mouse"];
+        mouse(new() { ["dx"] = 5, ["dy"] = -3 });
+        target.Machine.Mouse.PendingMotion.Should().Be((5, -3));
+
+        mouse(new() { ["pressed"] = true });
+        mouse(new() { ["pressed"] = true, ["button"] = 2 });
+        target.Machine.Mouse.Buttons.Should().Be(AltoMouseButtons.Red | AltoMouseButtons.Blue);
+        mouse(new() { ["pressed"] = false, ["button"] = 0 });
+        target.Machine.Mouse.Buttons.Should().Be(AltoMouseButtons.Blue);
+
+        Action wrong = () => mouse(new() { ["pressed"] = true, ["button"] = 3 });
+        wrong.Should().Throw<ArgumentException>();
+        target.Machine.Mouse.PendingMotion.Should().Be((5, -3), "a refused request doesn't move the mouse");
+    }
+
+    /// <summary>
+    ///  Through the debugger: an <c>alto</c> launch stops at entry between instructions, a step runs one, and the
+    ///  Disassembly view writes the instruction at the program counter.
+    /// </summary>
+    [TestMethod]
+    public void DebuggerLaunchesTheAlto()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "alto",
+            ["disks"] = new JsonArray(AltoDiskTests.MediaFile("diags.dsk")),
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        uint entry = Pc(client);
+
+        client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+        client.Event("stopped").String("reason").Should().Be("step");
+        uint pc = Pc(client);
+        (pc % 2).Should().Be(0, "instructions are words");
+
+        client.Request("alto/mouse", new() { ["dx"] = 3, ["pressed"] = true, ["button"] = 1 });
+
+        JsonObject[] rows = Disassemble(client, (int)pc, count: 1);
+        rows[0].String("instruction").Should().NotStartWith(".byte", $"from {entry:X} the step reached a word at {pc:X}");
+    }
+
+    private static uint Pc(DapTestClient client)
+    {
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+        JsonArray frames = trace["stackFrames"] as JsonArray ?? throw new AssertFailedException("No frames.");
+        string reference = frames[0]?["instructionPointerReference"]?.GetValue<string>()
+            ?? throw new AssertFailedException("No instruction pointer.");
+
+        return Convert.ToUInt32(reference, 16);
+    }
+
+    // Places the program and starts the emulator at its start, between instructions.
+    private static AltoDebugTarget Start(out AltoEmulatorAssembly assembly)
+    {
+        assembly = AltoEmulatorAssembler.Assemble(Program, "test.asm");
+        assembly.Succeeded.Should().BeTrue(string.Join("\n", assembly.Diagnostics));
+
+        AltoMachine alto = new();
+        Span<ushort> memory = alto.Memory.Bank(0);
+        for (int address = 0; address < AltoMemory.IoPage; address++)
+        {
+            if (assembly.Lines[address] != 0)
+            {
+                memory[address] = assembly.Words[address];
+            }
+        }
+
+        alto.Engine.R[6] = (ushort)assembly.Labels["start"];
+        alto.Engine.R[4] = 0;
+        alto.Engine.Skip = false;
+        ICpuDebugView view = alto.Engine;
+        view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
+        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        return new AltoDebugTarget(alto);
+    }
+
+    // Runs cycles until the emulator leaves its boundary; true if it started an instruction.
+    private static bool LeaveBoundary(AltoDebugTarget cpu)
+    {
+        bool started = false;
+        while (cpu.IsInstructionBoundary)
+        {
+            started |= cpu.StepCycle();
+        }
+
+        return started;
+    }
+
+    // Runs cycles until the emulator has started an instruction and reached the next boundary.
+    private static void StepInstruction(AltoDebugTarget cpu)
+    {
+        bool started = false;
+        for (int cycle = 0; cycle < cpu.InstructionSteps; cycle++)
+        {
+            started |= cpu.StepCycle();
+            if (started && cpu.IsInstructionBoundary)
+            {
+                return;
+            }
+        }
+
+        throw new AssertFailedException("The instruction didn't finish.");
+    }
+
+    private static JsonObject[] Disassemble(DapTestClient client, int reference, int count, int instructionOffset = 0)
+    {
+        JsonArray list = client.Request("disassemble", new JsonObject
+        {
+            ["memoryReference"] = $"0x{reference:X5}",
+            ["instructionOffset"] = instructionOffset,
+            ["instructionCount"] = count
+        }).Array("instructions") ?? throw new AssertFailedException("No disassembly listing.");
+
+        return [.. list.Select(row => row as JsonObject ?? throw new AssertFailedException("Not an instruction row."))];
+    }
+
+    private static FieldInfo SessionField(string name) =>
+        typeof(DebugSession).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new AssertFailedException($"No debugger field named {name}.");
+}

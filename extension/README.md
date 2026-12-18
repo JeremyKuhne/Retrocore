@@ -119,13 +119,18 @@ from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is na
 Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources.
+the debugger shows OS7, EOS and SmartWriter sources. The Xerox Alto II needs no dumps: its microcode is built from
+the SDK's ROM0 source. It boots the Diablo pack in its first drive (Save writes a pack back to its image), steps its
+emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
+red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
+targets it.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, and the Coleco Adam. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, and the Xerox Alto II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -137,7 +142,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
-   - a BASIC file, for the machine's own BASIC;
+   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypro II, with the disk that BASIC boots
+     from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
@@ -219,7 +225,8 @@ in the overview ruler; both move when you pick another target. The colors are
 `retrocore.inactiveCode.shade` turns the shading off.
 
 **Retrocore: New Project...** starts a repository: pick the template when there is more
-than one, the machines to build for (each becomes a target in its usual environment), a
+than one, the machines to build for (each becomes a target in its usual environment; a
+family's other environments, such as ProDOS for the Apple II, follow it unticked), a
 name and a folder, and it runs `retrocore new` from the same templates as the command
 line, then offers to open the folder. The project pins the `retrocore` tool at the
 version of the host that made it.
@@ -402,8 +409,8 @@ The native dialect, Retrocore's own, is specified in
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
 - `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6801`, `M6809`, `M68000`,
-  `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
-  [fixed-width assembly and disassembly](../docs/NativeAssembly.md#w65c816-fixed-width-tooling) and mnemonic
+  `TMS9900`, `GPL`, `I8080`, `I8085` or `W65C816`; one source may switch between families. W65C816 has
+  [assembly with explicit immediate widths and disassembly](../docs/NativeAssembly.md#w65c816-tooling) and mnemonic
   completions, but no machine launch. For standalone editor analysis of code above `$FFFF`, give it a section at
   the desired address.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
@@ -1710,7 +1717,7 @@ protocol.
 text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
-BBC BASIC II on the BBC Micro, and Atari BASIC on the Atari. It is in three places besides the Command Palette:
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, and SmartBASIC on the Adam once it is loaded. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1740,7 +1747,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 
 ### The BASIC thread
 
-A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC or Atari BASIC has a
+A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC, Atari BASIC or SmartBASIC has a
 **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress at the
 statement that called it; it shows **BASIC: ready** at the prompt.
@@ -1808,11 +1815,12 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 ### BASIC files
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
-`.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas` and `.atari.bas` files are AppleSoft, Integer BASIC,
-Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M
-BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only
-between separators, so their highlighting leaves `PRINTER` a name, and their names count in full, dots included
-(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
+`.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
+Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
+Kaypro II's CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
+which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
+between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
+full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
 Color BASIC; a machine without those ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
 `REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
 machine being debugged.

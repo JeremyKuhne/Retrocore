@@ -42,6 +42,11 @@ internal static class ListingOperands
         }
         else if ((int?)instruction.RelativeTarget is { } relative) { target = relative; }
         else if (form.IsRegisterRelative) { return (null, null); }
+        else if (form.IsBankQualified)
+        {
+            uint? known = instruction.DirectTarget ?? instruction.MemoryOperandAddress();
+            return known is uint address ? ((int)address, (int)instruction.Operand) : (null, null);
+        }
         else if (form.Role == OperandRole.None)
         {
             // A restart's text gives its number or its address, as RST 1 and RST $08 do.

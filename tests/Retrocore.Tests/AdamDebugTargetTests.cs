@@ -157,7 +157,139 @@ public sealed class AdamDebugTargetTests
 
             DebugInfo debug = new();
             target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
-            debug.Modules.Count.Should().Be(3);
+            debug.Modules.Count.Should().Be(10, "OS 7, EOS, SmartWriter, SmartBASIC and the six 6801s' firmware");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Each of the Adam's 6801s is a processor of its own, whose code its firmware's source describes and whose
+    ///  calls it follows while the machine runs.
+    /// </summary>
+    [TestMethod]
+    public void The6801sAreProcessorsWithTheirFirmwaresSource()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            });
+
+            target.Processors.Select(processor => processor.ThreadName).Should().Equal(
+                "Adam Z80",
+                "ADAMnet master 6801",
+                "Keyboard 6801",
+                "Data Pack 6801",
+                "Printer 6801",
+                "Disk 1 6801",
+                "Disk 2 6801");
+
+            target.Banks.Select(bank => bank.Name).Should().Equal("master", "keyboard", "datapack", "printer", "disk1", "disk2");
+
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
+            // Each 6801's firmware calls its routines from its main loop; the deepest stack seen while running shows
+            // that the calls are followed.
+            int[] deepest = new int[target.Network.Count];
+            for (int slice = 0; slice < 10_000; slice++)
+            {
+                target.Machine.Run(ColecoTiming.ClockHertz / 100_000);
+                for (int index = 0; index < target.Network.Count; index++)
+                {
+                    Adam6801DebugTarget running = target.Network[index];
+                    deepest[index] = Math.Max(deepest[index], running.CallStack.Frames(running.Frame).Length);
+                }
+            }
+
+            string[] sources = ["Master.asm", "Keyboard.asm", "DataPack.asm", "Printer.asm", "Disk.asm", "Disk.asm"];
+            for (int index = 0; index < target.Network.Count; index++)
+            {
+                Adam6801DebugTarget view = target.Network[index];
+                view.Cpu.Should().Be("M6801");
+                view.ProgramCounter.Should().BeGreaterThanOrEqualTo(0xF000u, view.ThreadName);
+                (debug.Position(view, view.ProgramCounter)?.Chain[0].Path ?? "").Should().EndWith(
+                    sources[index],
+                    view.ThreadName);
+
+                (debug.Position(target, view.ProgramCounter)?.Chain[0].Path ?? "").Should().NotEndWith(
+                    sources[index],
+                    "the Z80's memory there is its own, not the firmware");
+
+                deepest[index].Should().BeGreaterThan(1, view.ThreadName);
+            }
+
+            // The internal RAM is the debugger's to write, the registers and ROM are not.
+            Adam6801DebugTarget keyboard = target.Network[1];
+            keyboard.CanPoke(0x0090).Should().BeTrue();
+            keyboard.CanPoke(0x0002).Should().BeFalse();
+            keyboard.CanPoke(0xF800).Should().BeFalse();
+            byte old = keyboard.Peek(0x0090);
+            keyboard.Poke(0x0090, (byte)~old);
+            keyboard.Peek(0x0090).Should().Be((byte)~old);
+            target.Machine.Bus.Keyboard.Processor.Ram[0x10].Should().Be((byte)~old);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Each 6801 counts a boundary for every E cycle that ends at one, an instruction's, an interrupt response's or a
+    ///  reset's, but not one it ends waiting in <c>WAI</c>, nor the boundary an interrupt returns to, which it reached
+    ///  before the interrupt: the keyboard's timer interrupts are among them.
+    /// </summary>
+    [TestMethod]
+    public void Each6801CountsTheBoundariesItReaches()
+    {
+        string folder = RomFolder();
+        try
+        {
+            using AdamDebugTarget target = AdamDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = folder,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"),
+                ["controllers"] = false
+            });
+
+            foreach (Adam6801DebugTarget view in target.Network)
+            {
+                // From reset, one E cycle at a time, as each one ends.
+                ulong first = view.Boundaries;
+                int reached = 0;
+                int interrupted = 0;
+                bool wasBoundary = view.IsInstructionBoundary && !view.IsWaiting;
+                bool wasResponding = false;
+                for (int cycle = 0; cycle < 20_000; cycle++)
+                {
+                    view.StepCycle();
+
+                    // An interrupt response that starts from an instruction boundary, not from WAI's wait.
+                    if (view.IsTakingInterrupt && !wasResponding && wasBoundary) { interrupted++; }
+                    wasResponding = view.IsTakingInterrupt;
+                    wasBoundary = view.IsInstructionBoundary && !view.IsWaiting;
+                    if (wasBoundary) { reached++; }
+                }
+
+                // Each interrupt's return comes back to a boundary counted before; one still running at the end has not
+                // returned yet.
+                long counted = (long)(view.Boundaries - first);
+                counted.Should().BeInRange(reached - interrupted, reached - interrupted + 2, view.ThreadName);
+                reached.Should().BeGreaterThan(1000, view.ThreadName);
+                if (view.Area == Adam6801Area.Keyboard)
+                {
+                    interrupted.Should().BeGreaterThan(2, "the keyboard's TICK runs on its timer, more often than the margin");
+                }
+            }
         }
         finally
         {

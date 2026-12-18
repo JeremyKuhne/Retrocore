@@ -15,7 +15,7 @@ namespace Retrocore.Debug;
 ///   <c>--assemble source output.bin [--dbg file.dbg] [--dialect native|ca65|merlin] [--cpu name]
 ///   [--origin $6000] [--config link.cfg] [--define NAME=value]...</c>. The debug file defaults to the output name with a
 ///   <c>.dbg</c> extension. Each <c>--define</c> sets a symbol before the source, as a build's switch; without a value
-///   it is 1. Use <c>--cpu W65C816</c> with the origin for a fixed-width W65C816 binary above $FFFF.
+///   it is 1. Use <c>--cpu W65C816</c> with the origin for a W65C816 binary above $FFFF.
 ///  </para>
 /// </remarks>
 internal static class AssembleCommand

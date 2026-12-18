@@ -6,6 +6,7 @@ using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Machines.Commodore.C128;
 
@@ -24,8 +25,19 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   locations and the guide's chapter 16 ("Other functions"): bit 0 (LORAM) picks the colour RAM bank the processor
 ///   sees and bit 1 (HIRAM) the one the VIC-IIe sees; bit 2 (CHAREN), low, shows the VIC-IIe the character ROM; bits
 ///   3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is up; bit 7
-///   has no line and reads 0. The other inputs read high here, as nothing yet pulls them low. A write to <c>$00</c> or
-///   <c>$01</c> also writes the RAM there, as on the 64.
+///   has no line and reads 0. As inputs, bit 4 reads low while a Datasette key is down (<em>Mapping</em>'s
+///   <c>$01</c>), bit 6 while CAPS LOCK is down, and lines 0-3 and 5 read high. A write to <c>$00</c> or <c>$01</c>
+///   also writes the RAM there, as on the 64.
+///  </para>
+///  <para>
+///   The Datasette (<see cref="Cassette"/>), in both modes, as on the 64 (the guide's chapter 16: "The cassette port
+///   is implemented using the zero page ports available on the 8502"; <em>Mapping</em>'s <c>$01</c> and its CIA 1
+///   entry: "The timers and FLAG input line are used in reading from and writing to tape"): bit 3 writes, the motor
+///   runs while bit 5 drives low (<em>Mapping</em>: "Setting this bit to %0 turns on the 9-volt power supply to the
+///   motor"), and
+///   the tape's read line is CIA 1's FLAG. Bit 5 as an input reads high here and leaves the motor off; whether the
+///   128's motor driver holds the pin low as the 64's does is open, and matters little, as both kernals make it an
+///   output at reset (the port's direction <c>$2F</c>).
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000-$DFFF</c> (the CP/M BIOS's equates in the guide's appendix K and <em>Mapping</em>'s chapter
@@ -64,7 +76,8 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   A 64 cartridge (<see cref="C64Cartridge"/>) drives the expansion port's GAME and EXROM, which the MMU reads in its
 ///   MCR (<see cref="C128Mmu.GameLow"/>) and the kernal's reset tests to enter C64 mode (<em>Mapping</em>'s
 ///   <c>$E242</c>), and answers at ROML and ROMH in C64 mode and at I/O 1 and I/O 2 in either mode. Its freeze button
-///   is not wired here yet.
+///   pulls NMI and maps the cartridge in Ultimax at the processor's next read of <c>$FFFA</c>, its NMI vector fetch,
+///   as on the 64 (<see cref="FreezeCartridge"/>).
 ///  </para>
 /// </remarks>
 internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
@@ -100,6 +113,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     private readonly double _mainsHertz;
     private double _mainsPhase;
     private int _keyboardVersion;
+
+    // What CIA 1 pulls on the fast serial bus through its drivers: DATA from SP and SRQ from CNT, while FSDIR is high.
+    private bool _fastDataLow;
+    private bool _fastClockLow;
     private bool _restore;
     private int _restorePulse;
 
@@ -127,6 +144,15 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Z80 = new(this);
         SerialPort = Serial.Attach();
+        byte tapVideo = model == VicIIModel.Mos6569 ? TapFormat.Pal : TapFormat.Ntsc;
+        Cassette = new(
+            "cassette",
+            "Cassette",
+            "8502 port: bit 4 senses the keys, bit 5 runs the motor, bit 3 writes; CIA 1: FLAG reads the tape",
+            Vic.CpuHertz,
+            TapFormat.C64Machine,
+            tapVideo);
+
         UpdateInputs();
     }
 
@@ -156,7 +182,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     public Cia6526 Cia2 { get; }
 
     /// <summary>
-    ///  Gets the serial bus, with no devices on it yet (the drives are phase D3's).
+    ///  Gets the serial bus, where <see cref="C128Machine.AddDisk(Serial.Cbm1541Roms, int)"/> connects 1541s and
+    ///  <see cref="C128Machine.AddDisk(Serial.Cbm1571Roms, int)"/> 1571s.
     /// </summary>
     public SerialBus Serial { get; } = new();
 
@@ -164,6 +191,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///  Gets the 128's own port on the serial bus.
     /// </summary>
     public SerialPort SerialPort { get; }
+
+    /// <summary>
+    ///  Gets the Datasette on the cassette port. A TAP image it saves names the 64, whose format it shares, and the
+    ///  VIC-IIe's standard.
+    /// </summary>
+    public CommodoreDatasette Cassette { get; }
 
     /// <summary>
     ///  Gets or sets what reads the 8502's program counter, for the VIC-IIe's c-accesses before it has the bus.
@@ -292,19 +325,33 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
+    ///  Presses the 64 cartridge's freeze button, if it has one: it pulls NMI, and maps itself in Ultimax when the
+    ///  processor fetches the NMI vector, which C64 mode's map then shows (C128 mode's map does not follow GAME and
+    ///  EXROM).
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    public bool FreezeCartridge()
+    {
+        bool frozen = Cartridge?.Freeze() == true;
+        FollowCartridge();
+        return frozen;
+    }
+
+    /// <summary>
     ///  Gets the 128K of RAM, bank 1's from <c>$10000</c>.
     /// </summary>
     public Span<byte> Ram => _ram;
 
     /// <summary>
     ///  Gets the port's level on each line: the data register where a line is an output, and where it is an input,
-    ///  high but for bit 6 while CAPS LOCK is down; bit 7 has no line and reads 0.
+    ///  high but for bit 4 while a Datasette key is down and bit 6 while CAPS LOCK is down; bit 7 has no line and reads
+    ///  0.
     /// </summary>
     public byte PortLines
     {
         get
         {
-            int inputs = Keyboard.CapsLock ? 0x3F : 0x7F;
+            int inputs = (Keyboard.CapsLock ? 0x3F : 0x7F) & (Cassette.KeyDown ? ~0x10 : 0xFF);
             return (byte)(((_portData & _portDirection) | (inputs & ~_portDirection)) & 0x7F);
         }
     }
@@ -344,12 +391,22 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     ///   While the VIC-IIe holds BA low the 8502 is held at a read it repeats, so that read has no side effects.
     ///  </para>
     /// </remarks>
-    public byte Read(ushort address) => address switch
+    public byte Read(ushort address)
     {
-        0 => _portDirection,
-        1 => PortLines,
-        _ => ReadMemory(address, sideEffects: !Vic.BusUnavailable)
-    };
+        // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
+        if (address == 0xFFFA && Cartridge is { FreezePending: true } cartridge)
+        {
+            cartridge.EnterFreeze();
+            FollowCartridge();
+        }
+
+        return address switch
+        {
+            0 => _portDirection,
+            1 => PortLines,
+            _ => ReadMemory(address, sideEffects: !Vic.BusUnavailable)
+        };
+    }
 
     /// <summary>
     ///  Reads without a read's side effects, such as clearing a CIA's interrupt flags.
@@ -637,6 +694,19 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         Sid.Tick();
         Vdc.Tick();
         Keyboard.Tick();
+
+        // The tape's read line is CIA 1's FLAG, whose falling edge interrupts. The motor runs while bit 5 drives low;
+        // bit 3 writes. The guide's CIA 1 map also names FLAG the serial bus's SRQ input, which is not wired here:
+        // with it the boot's fast byte sets FLAG where MAME's trace does not (C128OracleTests), so it waits for the
+        // oracle question to be settled.
+        int driven = _portData & _portDirection;
+        Cassette.Tick(motor: (driven & 0x20) == 0 && (_portDirection & 0x20) != 0, write: (driven & 0x08) != 0);
+        if (Cia1.Flag != Cassette.Read)
+        {
+            Cia1.Flag = Cassette.Read;
+        }
+
+        UpdateFastSerial();
         if (_keyboardVersion != Keyboard.Version)
         {
             _keyboardVersion = Keyboard.Version;
@@ -678,11 +748,48 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
         byte serial = Cia2.PortAOutput;
         SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
         SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
-        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0);
+        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0 || _fastDataLow);
+        SerialPort.Pull(SerialLines.Srq, _fastClockLow);
         SerialLines sampled = Serial.SampledBy(SerialPort);
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    /// <summary>
+    ///  Connects CIA 1's serial port to the fast serial bus (the guide's chapter 16, "Fast hardware"): with FSDIR high
+    ///  its drivers put SP on DATA and CNT on SRQ, pulling each line while the pin is low, as the bits go out
+    ///  uninverted (<em>1571 Internals</em>, 5.2.6); with FSDIR low they bring DATA to SP and SRQ to CNT. In C64 mode
+    ///  the input direction is disabled, so CIA 1 hears nothing from the bus.
+    /// </summary>
+    internal void UpdateFastSerial()
+    {
+        bool output = Mmu.FastSerialOut;
+        bool dataLow = output && !Cia1.SerialDataOutput;
+        bool clockLow = output && !Cia1.CntOutput;
+        if (dataLow != _fastDataLow || clockLow != _fastClockLow)
+        {
+            _fastDataLow = dataLow;
+            _fastClockLow = clockLow;
+            SerialPort.Pull(SerialLines.Data, (Cia2.PortAOutput & 0x20) != 0 || dataLow);
+            SerialPort.Pull(SerialLines.Srq, clockLow);
+        }
+
+        bool dataHigh = true;
+        bool clockHigh = true;
+        if (!output && !Mmu.C64Mode)
+        {
+            SerialLines sampled = Serial.SampledBy(SerialPort);
+            dataHigh = (sampled & SerialLines.Data) == 0;
+            clockHigh = (sampled & SerialLines.Srq) == 0;
+        }
+
+        // SP is read only as CNT rises, so it is set first.
+        Cia1.SerialDataInput = dataHigh;
+        if (Cia1.Cnt != clockHigh)
+        {
+            Cia1.Cnt = clockHigh;
+        }
     }
 
     // The VIC-IIe's registers, with XSCAN and CLKRATE its own.

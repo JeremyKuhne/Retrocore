@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The TMS 9900: its memory bus sideband, its CRU, the processor and its instruction-set description, and that of
+       GPL, the byte code the TI-99/4A interprets. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <AdditionalFiles Include="Tms9900Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.Tms9900.Tms9900Isa" />
+    <AdditionalFiles Include="GplIsa.txt" RetrocoreIsaClass="Retrocore.Cpu.Tms9900.GplIsa" />
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Generators\Retrocore.Generators.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

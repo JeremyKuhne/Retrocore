@@ -45,6 +45,9 @@ internal sealed partial class AdamDebugTarget
     {
         _machine = machine;
         Stepper = new(new Core(machine), this);
+
+        // The 6801s' views follow their instructions from the start, for their call stacks.
+        _ = Network;
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         _input = new(machine.Bus.Controller1, machine.Bus.Controller2);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -107,6 +110,15 @@ internal sealed partial class AdamDebugTarget
 
     /// <inheritdoc/>
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The master 6801 takes the bus for its transfers through BUSRQ, and the Z80 gives it up at the end of a
+    ///   machine cycle, part way through an instruction or after its last, until the transfer ends.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Processor.IsBusReleased;
 
     /// <inheritdoc/>
     public override bool Accelerated => false;
@@ -211,6 +223,8 @@ internal sealed partial class AdamDebugTarget
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
         ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
+        AddSmartBasic(debug, directory);
+        AddFirmware(debug, directory);
     }
 
     /// <inheritdoc/>

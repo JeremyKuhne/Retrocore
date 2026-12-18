@@ -4,23 +4,28 @@
 
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
 
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  <c>retrocore build [--target name|--all] [--project path] [--warnings-as-errors]</c>: builds a project's targets
-///  as <see cref="ProjectBuild"/> does.
+///  <c>retrocore build [--target name|--all] [--project path] [--warnings-as-errors] [--allow-missing-media]</c>:
+///  builds a project's targets as <see cref="ProjectBuild"/> does.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The project is the <c>retrocore.json</c> that <c>--project</c> names (a file or its folder), or else the nearest
 ///   one in the current folder or above it. A root file builds its projects' targets, and <c>--target</c> takes a
-///   target's name or <c>project/target</c>. Without <c>--target</c> or <c>--all</c>, the only target there is
-///   builds. Each target's lines, its binary and what its environment wrote, or its errors, are printed as it
-///   builds; with <c>--all</c> the rest still build after one fails. The build includes the SDK beside the host;
-///   <c>--sdk-roms</c>, which the host reads for every command, is accepted but changes only where machines load
-///   their ROMs.
+///   target's name or <c>project/target</c>. Without <c>--target</c> or <c>--all</c>, the only target there is builds.
+///   Each target's lines, its binary and what its environment wrote, or its errors, are printed as it builds; with
+///   <c>--all</c> the rest still build after one fails. A target the file gets wrong (an unknown machine, an
+///   environment its machine does not run, a field it cannot have) fails alone, before the others build with
+///   <c>--all</c>, and when it is the one named; it never stops another's build. A target whose machine the SDK has no
+///   memory map or machine header for yet gets a <c>note:</c> line saying so. A target whose image needs boot media
+///   that is not found fails, naming what is missing, unless <c>--allow-missing-media</c> asks for the program alone.
+///   The build includes the SDK beside the host; <c>--sdk-roms</c>, which the host reads for every command, is accepted
+///   but changes only where machines load their ROMs.
 ///  </para>
 ///  <para>
 ///   A target that builds prints its warnings, as <c>path(line): warning rule: message</c>: the assembler's
@@ -33,7 +38,8 @@ namespace Retrocore.Debug.Project;
 /// </remarks>
 internal static class BuildCommand
 {
-    private const string Usage = "Usage: retrocore build [--target name|--all] [--project path] [--warnings-as-errors]";
+    private const string Usage =
+        "Usage: retrocore build [--target name|--all] [--project path] [--warnings-as-errors] [--allow-missing-media]";
 
     /// <summary>
     ///  Runs the command.
@@ -51,6 +57,7 @@ internal static class BuildCommand
         string? projectPath = null;
         bool all = false;
         bool warningsAsErrors = false;
+        bool allowMissingMedia = false;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -60,6 +67,9 @@ internal static class BuildCommand
                     break;
                 case "--warnings-as-errors":
                     warningsAsErrors = true;
+                    break;
+                case "--allow-missing-media":
+                    allowMissingMedia = true;
                     break;
                 case "--target" when index + 1 < args.Length:
                     targetName = args[++index];
@@ -86,6 +96,7 @@ internal static class BuildCommand
         }
 
         List<ProjectTarget> targets;
+        List<InvalidTarget> invalid = [];
         bool everyTarget;
         try
         {
@@ -96,7 +107,9 @@ internal static class BuildCommand
 
             List<RetrocoreProject> projects = RetrocoreProject.LoadAll(path);
             targets = Select(projects, targetName, all);
-            everyTarget = targets.Count == projects.Sum(project => project.Targets.Count);
+            if (all) { invalid = [.. projects.SelectMany(project => project.InvalidTargets)]; }
+            everyTarget = targets.Count == projects.Sum(project => project.Targets.Count)
+                && projects.All(project => project.InvalidTargets.Count == 0);
         }
         catch (Exception exception)
             when (exception is ProjectException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -115,6 +128,13 @@ internal static class BuildCommand
         // A target left out may need an exclusion the others don't, so none is reported unused.
         BuildLint lint = new();
         if (!everyTarget) { lint.Failed(); }
+
+        // A target the file gets wrong fails alone, first, and the rest still build.
+        foreach (InvalidTarget target in invalid)
+        {
+            error.WriteLine(target.Problem);
+            failed++;
+        }
 
         foreach (ProjectTarget target in targets)
         {
@@ -136,6 +156,15 @@ internal static class BuildCommand
                     Report(target.Project, results, output);
                 }
 
+                // A target that will not build for what it uses gets its error alone.
+                if (Supported(target))
+                {
+                    foreach (string gap in target.SdkGaps(SdkModules.SdkDirectory))
+                    {
+                        output.WriteLine($"{target.Project.Name}/{target.Name}: note: {gap}.");
+                    }
+                }
+
                 TargetBuild build = ProjectBuild.Build(target);
                 Report(target.Project, build.Steps, output);
                 (int start, byte[] bytes) = ProjectBuild.Image(build);
@@ -147,6 +176,20 @@ internal static class BuildCommand
                 if (media.File is { } file) { output.WriteLine($"{name}: {file} ({media.FileKind})"); }
                 if (media.Image is { } image) { output.WriteLine($"{name}: {image} ({media.ImageKind})"); }
                 if (media.Note is { } note) { output.WriteLine($"{name}: {note}"); }
+                if (media.Missing is { } missing)
+                {
+                    // The program built, but not the image the target boots: a failure unless only the program is wanted.
+                    if (allowMissingMedia)
+                    {
+                        output.WriteLine($"{name}: no image, as {missing}.");
+                    }
+                    else
+                    {
+                        error.WriteLine($"{name}: failed, as {missing}. Give --allow-missing-media to build the program alone.");
+                        failed++;
+                    }
+                }
+
                 if (Warn(build, output, error, lint) != 0 && warningsAsErrors)
                 {
                     error.WriteLine($"{name}: failed, as it has warnings and --warnings-as-errors was given.");
@@ -245,28 +288,43 @@ internal static class BuildCommand
     /// <param name="name">The target named, or null.</param>
     /// <param name="all">Whether every target builds.</param>
     /// <returns>The targets, in the projects' and their files' order.</returns>
-    /// <exception cref="ProjectException">No target, or more than one, is the one meant.</exception>
+    /// <exception cref="ProjectException">
+    ///  No target, or more than one, is the one meant, or the one meant is invalid (the message is its problem).
+    /// </exception>
+    /// <remarks>
+    ///  <para>
+    ///   With <paramref name="all"/>, the targets are the valid ones; the projects'
+    ///   <see cref="RetrocoreProject.InvalidTargets"/> are the rest. Otherwise an invalid target is chosen as a valid
+    ///   one is, and fails with its problem.
+    ///  </para>
+    /// </remarks>
     internal static List<ProjectTarget> Select(IReadOnlyList<RetrocoreProject> projects, string? name, bool all)
     {
         List<ProjectTarget> every = [.. projects.SelectMany(project => project.Targets)];
-        string names = string.Join(", ", every.Select(Qualified));
         if (all) { return every; }
-        if (name is null)
+
+        // Every target the files give, valid or not, in the projects' and their files' order.
+        List<(RetrocoreProject Project, string Name)> given = [];
+        foreach (RetrocoreProject project in projects)
         {
-            return every.Count == 1
-                ? every
-                : throw new ProjectException($"Give --target name or --all; the targets are {names}.");
+            given.AddRange(project.TargetNames.Select(target => (project, target)));
         }
 
-        List<ProjectTarget> named = [.. every.Where(target => target.Name == name || Qualified(target) == name)];
+        string names = string.Join(", ", given.Select(target => Qualified(target.Project, target.Name)));
+        List<(RetrocoreProject Project, string Name)> named = name is null
+            ? given
+            : [.. given.Where(target => target.Name == name || Qualified(target.Project, target.Name) == name)];
+
         return named.Count switch
         {
-            1 => named,
+            // Target throws an invalid target's problem.
+            1 => [named[0].Project.Target(named[0].Name)],
+            _ when name is null => throw new ProjectException($"Give --target name or --all; the targets are {names}."),
             0 => throw new ProjectException($"There is no target '{name}'; the targets are {names}."),
             _ => throw new ProjectException(
                 $"The projects {string.Join(" and ", named.Select(target => target.Project.Name))} each have a target '{name}'; name it as project/target, or give that project's own retrocore.json.")
         };
     }
 
-    private static string Qualified(ProjectTarget target) => $"{target.Project.Name}/{target.Name}";
+    private static string Qualified(RetrocoreProject project, string target) => $"{project.Name}/{target}";
 }

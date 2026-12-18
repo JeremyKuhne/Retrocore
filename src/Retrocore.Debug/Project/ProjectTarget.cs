@@ -18,24 +18,6 @@ internal sealed class ProjectTarget
     internal static readonly string[] Environments =
         ["bare", "wozmon", "dos33", "prodos", "sos", "basic", "dfs", "cpm", "level2", "trsdos", "colorbasic", "diskbasic"];
 
-    // The machines each environment runs on, by catalog id, as the SDK plan's targets table gives them; bare runs on
-    // every machine, and the Model 4P is listed beside the Model 4. What a machine also needs is not checked yet:
-    // ProDOS on a II Plus needs 64K, and CP/M on an Apple II needs a SoftCard.
-    private static readonly Dictionary<string, string[]> s_machines = new()
-    {
-        ["wozmon"] = ["apple1"],
-        ["dos33"] = ["apple2-ii", "apple2-iiplus", "apple2-iie", "apple2-iie-enhanced"],
-        ["prodos"] = ["apple2-iiplus", "apple2-iie", "apple2-iie-enhanced"],
-        ["sos"] = ["apple3"],
-        ["basic"] = ["pet2001-basic2", "pet2001", "pet4032", "pet4032-business"],
-        ["dfs"] = ["bbcb", "bbca"],
-        ["cpm"] = ["apple2-ii", "apple2-iiplus", "apple2-iie", "apple2-iie-enhanced", "trs80-model4", "trs80-model4p", "altair", "kaypro2"],
-        ["level2"] = ["trs80-model1-level2", "trs80-model3"],
-        ["trsdos"] = ["trs80-model1-level2", "trs80-model3", "trs80-model4", "trs80-model4p"],
-        ["colorbasic"] = ["coco1", "coco2", "coco3"],
-        ["diskbasic"] = ["coco1", "coco2", "coco3"]
-    };
-
     /// <summary>
     ///  The environment a program loaded straight into RAM runs in, with the ROM's routines only.
     /// </summary>
@@ -225,6 +207,41 @@ internal sealed class ProjectTarget
     internal List<string> SdkPaths(string sdk) => TargetDefines.SdkPaths(this, sdk);
 
     /// <summary>
+    ///  Gets what the SDK does not give the target yet, as notes for its build: no memory map for its machine in its
+    ///  environment, so it links at its machine's load address with no check of the memory the machine keeps, and no
+    ///  machine header, so <c>.include &lt;machine.inc&gt;</c> finds nothing or only its family's, which asserts it is
+    ///  not for the machine.
+    /// </summary>
+    /// <param name="sdk">The SDK's root.</param>
+    /// <returns>
+    ///  The notes, none for a machine the SDK describes; a map that cannot be read gives none, as the build reports it.
+    /// </returns>
+    internal IEnumerable<string> SdkGaps(string sdk)
+    {
+        bool mapless;
+        try
+        {
+            mapless = LinkerConfiguration is null && MemoryMap(sdk) is null;
+        }
+        catch (ProjectException)
+        {
+            mapless = false;
+        }
+
+        if (mapless)
+        {
+            yield return $"the SDK has no memory map for {Machine.Id} in the '{Environment}' environment yet, so it links at ${Machine.LoadAddress:X4} with no check against the memory the machine keeps";
+        }
+
+        if (!Machine.Header)
+        {
+            yield return $"the SDK has no machine header, <{MachineHeader}>, for {Machine.Id} yet";
+        }
+    }
+
+    private const string MachineHeader = "machine.inc";
+
+    /// <summary>
     ///  Throws when the target uses a source kind that is not supported yet, an environment that does not build yet,
     ///  or <c>files</c>, <c>image</c> or <c>bootImage</c> where its environment takes none.
     /// </summary>
@@ -260,17 +277,25 @@ internal sealed class ProjectTarget
     /// <param name="machine">The machine.</param>
     /// <param name="environment">The environment.</param>
     /// <returns>The CPU.</returns>
+    /// <exception cref="ArgumentException">
+    ///  The machine is not one a project targets (it has no project CPU).
+    /// </exception>
     internal static ProjectCpu MachineCpu(CatalogMachine machine, string environment) =>
-        environment == "cpm" && machine.Family == "apple2" ? ProjectCpu.Z80 : machine.Cpu;
+        environment == "cpm" && machine.Family == "apple2"
+            ? ProjectCpu.Z80
+            : machine.Cpu ?? throw new ArgumentException($"No project targets {machine.Id}.", nameof(machine));
 
     /// <summary>
-    ///  Tests whether a machine runs an environment, as the SDK plan's targets table pairs them.
+    ///  Tests whether a machine runs an environment: one its catalog entry lists (<see cref="CatalogMachine.Environments"/>).
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="environment">The environment, one of <see cref="Environments"/>.</param>
-    /// <returns>Whether it does; every machine runs <c>bare</c>.</returns>
+    /// <returns>
+    ///  Whether it does; every machine a project targets runs <c>bare</c>, and one without a project CPU runs none.
+    /// </returns>
     internal static bool Runs(CatalogMachine machine, string environment) =>
-        environment == Bare || (s_machines.TryGetValue(environment, out string[]? ids) && ids.Contains(machine.Id));
+        machine.Cpu is not null
+            && (environment == Bare || machine.Environments.Contains(environment));
 
     /// <summary>
     ///  Gets the source files the target assembles, in order: the platform folders (<see cref="PlatformFiles"/>),

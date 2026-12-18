@@ -1,0 +1,6 @@
+# The test game's opening, on the target that plays it. The Apple II Plus shows only capitals.
+targets: apple2-test
+case: any
+Welcome to the lighthouse!
+> go cave
+It's too dark to see.

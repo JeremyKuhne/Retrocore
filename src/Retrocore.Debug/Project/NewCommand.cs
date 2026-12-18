@@ -19,9 +19,10 @@ namespace Retrocore.Debug.Project;
 ///   empty if it is there. <c>retrocore init &lt;template&gt; [--name name] [--machines list] [--output folder]</c>
 ///   writes the project in a folder that is there, the current one unless <c>--output</c> names another, named for
 ///   the folder unless <c>--name</c> says, and adds to the repository's files at the root of the Git repository the
-///   folder is in. <c>--machines</c> is a comma-separated list of families or catalog ids; without it, every family
-///   the template has. <c>retrocore new --list</c> lists the templates and their machines, and with <c>--json</c>
-///   writes them as JSON, for tools such as an editor's New Project command.
+///   folder is in. <c>--machines</c> is a comma-separated list of families or catalog ids, each perhaps followed by
+///   <c>:</c> and another of its family's environments (<c>apple2:prodos</c>); without it, every family the template
+///   has, in its first environment. <c>retrocore new --list</c> lists the templates, their families' environments and
+///   their machines, and with <c>--json</c> writes them as JSON, for tools such as an editor's New Project command.
 ///  </para>
 /// </remarks>
 internal static class NewCommand
@@ -142,7 +143,7 @@ internal static class NewCommand
             }
 
             List<ScaffoldTarget> targets = ProjectScaffold.Targets(template, machines);
-            if (targets.Any(target => target.Family.Environment == "dos33") && Dos33Environment.ProgramName(name) == "HELLO")
+            if (targets.Any(target => target.Environment.Name == "dos33") && Dos33Environment.ProgramName(name) == "HELLO")
             {
                 throw new ProjectException(
                     $"'{name}' would name the program HELLO on the Apple II's DOS 3.3 disk, the name of the program that starts it; give the project another name.");
@@ -164,7 +165,8 @@ internal static class NewCommand
             if (relativeRepository != ".") { output.WriteLine($"  cd {relativeRepository}"); }
             output.WriteLine("  dotnet tool restore");
             string relativeProject = Path.GetRelativePath(repository, folder).Replace('\\', '/');
-            output.WriteLine($"  dotnet retrocore build --all{(relativeProject == "." ? "" : $" --project {relativeProject}")}");
+            bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
+            output.WriteLine($"  dotnet retrocore build --all{(usersMedia ? " --allow-missing-media" : "")}{(relativeProject == "." ? "" : $" --project {relativeProject}")}");
             output.WriteLine("retrocore is on no public feed yet: the restore needs a source holding");
             output.WriteLine($"retrocore.{ProjectScaffold.ToolVersion}.nupkg. In a clone of Retrocore,");
             output.WriteLine("tools/Publish-LocalFeed.ps1 -Update <this repository> packs the tool into a folder feed,");
@@ -212,10 +214,31 @@ internal static class NewCommand
             output.WriteLine($"{template.Name}: {template.Description}");
             foreach (TemplateFamily family in template.Families)
             {
-                string machines = string.Join(", ", CatalogMachine.All.Where(machine => machine.Family == family.Name).Select(machine => machine.Id));
-                output.WriteLine($"  {family.Name}: {family.Name}-{family.Suffix} ({family.Machine}, {family.Environment}); machines {machines}");
+                for (int index = 0; index < family.Environments.Count; index++)
+                {
+                    TemplateEnvironment environment = family.Environments[index];
+                    string name = index == 0 ? family.Name : $"{family.Name}:{environment.Name}";
+                    output.WriteLine(
+                        $"  {name}: {environment.Target(family.Name, environment.Machine)} ({environment.Machine}, {environment.Name}); machines {string.Join(", ", environment.Machines)}");
+                }
             }
         }
+    }
+
+    // An environment of a family's as JSON: the machine the family's name means there, the environment (unless named
+    // already), that machine's target, and the machines it builds for.
+    private static void WriteEnvironment(Utf8JsonWriter writer, TemplateFamily family, TemplateEnvironment environment, bool named = true)
+    {
+        writer.WriteString("machine", environment.Machine);
+        if (named) { writer.WriteString("environment", environment.Name); }
+        writer.WriteString("target", environment.Target(family.Name, environment.Machine));
+        writer.WriteStartArray("machines");
+        foreach (string machine in environment.Machines)
+        {
+            writer.WriteStringValue(machine);
+        }
+
+        writer.WriteEndArray();
     }
 
     // The templates as JSON, for tools to read.
@@ -236,15 +259,17 @@ internal static class NewCommand
                 writer.WriteStartArray("families");
                 foreach (TemplateFamily family in template.Families)
                 {
+                    // The family's first environment, as its own fields, and each of its environments, the first too.
                     writer.WriteStartObject();
                     writer.WriteString("name", family.Name);
-                    writer.WriteString("machine", family.Machine);
-                    writer.WriteString("environment", family.Environment);
-                    writer.WriteString("target", $"{family.Name}-{family.Suffix}");
-                    writer.WriteStartArray("machines");
-                    foreach (CatalogMachine machine in CatalogMachine.All.Where(machine => machine.Family == family.Name))
+                    WriteEnvironment(writer, family, family.Environments[0]);
+                    writer.WriteStartArray("environments");
+                    foreach (TemplateEnvironment environment in family.Environments)
                     {
-                        writer.WriteStringValue(machine.Id);
+                        writer.WriteStartObject();
+                        writer.WriteString("environment", environment.Name);
+                        WriteEnvironment(writer, family, environment, named: false);
+                        writer.WriteEndObject();
                     }
 
                     writer.WriteEndArray();

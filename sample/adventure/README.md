@@ -7,18 +7,18 @@ ScottFree `.dat` text format, once [`tools/packer.cs`](tools/packer.cs) has pack
 
 It runs on five machines as `bare` targets of its project file, [`retrocore.json`](retrocore.json): the Apple-1 with
 32K, the Apple II Plus, the Apple III, the PET 4032 and the BBC Micro model B. Every target assembles the same core,
-unchanged, with its machine's platform folder before it, and links Pirate Adventure in, packed by the project's
-step. Another target, `apple2-test`, links the test game instead (`TEST_GAME`, in `src/linked-game.s`). The targets
-in each machine's own environment follow as the SDK's environments arrive: `apple1-wozmon` builds the Apple-1's
-program as Woz Monitor hex to type in and an ACI tape, and `apple2-dos` builds a DOS 3.3 disk whose `HELLO` starts the
-engine, which loads Pirate Adventure from the disk as `PIRATE.DAT` (`GAME_LINKED` is 0 there, and
-`src/platform/dos33/game.s` loads the game), and `bbc-dfs` builds a DFS disk whose `!BOOT` runs the engine, which
-loads the game with OSFILE as `$.PIRATE` (`src/platform/dfs/game.s`). `pet-basic` builds a PRG whose BASIC line
-`SYS`es the engine, on a tape that a launch `LOAD`s and `RUN`s; `pet-disk` boots the same program from a 4040 disk,
-once the drive's ROMs are found (they are not the SDK's). `apple2-prodos` builds a ProDOS disk, once ProDOS 2.4.3's
-disk is found (ProDOS is not the SDK's), whose ProDOS starts the engine as its system file, which reads the game
-through the MLI (`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in, as the plan has it. The packer writes the game's size beside it, `obj/pirate.inc`, for the
-buffer it loads into.
+unchanged, with its machine's platform folder before it, and links Pirate Adventure in, packed by the project's step.
+Another target, `apple2-test`, links the test game instead (`TEST_GAME`, in `src/linked-game.s`). The targets in each
+machine's own environment follow as the SDK's environments arrive: `apple1-wozmon` builds the Apple-1's program as Woz
+Monitor hex to type in and an ACI tape, and `apple2-dos` builds a DOS 3.3 disk whose `HELLO` starts the engine, which
+loads Pirate Adventure from the disk as `PIRATE.DAT` (`GAME_LINKED` is 0 there, and `src/platform/dos33/game.s` loads
+the game), and `bbc-dfs` builds a DFS disk whose `!BOOT` runs the engine, which loads the game with OSFILE as `$.PIRATE`
+(`src/platform/dfs/game.s`). `pet-basic` builds a PRG whose BASIC line `SYS`es the engine, on a tape that a launch
+`LOAD`s and `RUN`s; `pet-disk` boots the same program from a 4040 disk, on MAME's dumps of the drive's ROMs where they
+are found, and on the SDK's build of them otherwise. `apple2-prodos` builds a ProDOS disk, once ProDOS 2.4.3's disk is
+found (ProDOS is not the SDK's), whose ProDOS starts the engine as its system file, which reads the game through the MLI
+(`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in, as the plan
+has it. The packer writes the game's size beside it, `obj/pirate.inc`, for the buffer it loads into.
 
 ```text
 sample/adventure/
@@ -34,6 +34,7 @@ sample/adventure/
   games/test-*.in, *.out      its transcripts: the commands, and what the screen shows
   games/pirate.dat            Pirate Adventure, by Scott and Alexis Adams (not ours: see games/README.md)
   games/pirate-*.in, *.out    its transcripts: one that wins, one that dies
+  tests/*.transcript          the openings `dotnet retrocore test` plays on the targets under emulation
   PackedFormat.md             the packed format, and the rules the engines play by
 ```
 
@@ -49,7 +50,7 @@ sample/adventure/
 | `apple3-sos` | Apple III, from a SOS boot disk, the game read from `PIRATE.DAT` | SOS's `.CONSOLE`, through SOS calls | `$2000` |
 | `pet` | PET 4032 | the kernal's jump table | `$0800` |
 | `pet-basic` | PET 4032, from a TAP tape: `LOAD`, then `RUN` | the kernal's jump table | `$0410` |
-| `pet-disk` | PET 4032, from a 4040 disk, with the drive's ROMs | the kernal's jump table | `$0410` |
+| `pet-disk` | PET 4032, from a 4040 disk | the kernal's jump table | `$0410` |
 | `bbc` | BBC Micro model B | the MOS's OSWRCH and OSWORD 0 | `$2000` |
 | `bbc-dfs` | BBC Micro model B, from a DFS disk, the game loaded from `$.PIRATE` | the MOS's OSWRCH and OSWORD 0 | `$1900` |
 
@@ -67,8 +68,11 @@ clone of it builds every target with the .NET 11 SDK and a source for the tool's
 
 ```powershell
 dotnet tool restore
-dotnet retrocore build --all
+dotnet retrocore build --all --allow-missing-media
 ```
+
+`--allow-missing-media` lets `apple2-prodos` build its program alone where ProDOS 2.4.3's disk is not found (it is not
+the SDK's); without it, a target whose image cannot be built fails the build.
 
 `retrocore` is on no public feed yet. `tools/Publish-LocalFeed.ps1 -Update sample/adventure`, run in Retrocore, packs
 the tool into a folder feed on this machine, adds it as a NuGet source of your user, and pins the version it packed
@@ -80,7 +84,7 @@ the pin would have to name). `--add-source <folder>` gives one; a `nuget.config`
 stands in for it. Here, inside Retrocore, the Release build serves as well, from this folder:
 
 ```powershell
-dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all
+dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
 ```
 
 Its own `.github/workflows/build.yml` builds every target and plays the transcripts once the sample is the root of a
@@ -120,15 +124,20 @@ dotnet run tools/packer.cs -- play obj/test.bin games/test-win.in --echo --expec
 `play` without `--expect` writes the transcript instead, and without `--echo` leaves the commands out, as the
 engine itself writes it. `--columns` sets the screen's width, 40 by default.
 
-[`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the
-win from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the
-win on `apple1-wozmon`, whose hex it checks against what the launch loaded, both on `apple2-dos` and `bbc-dfs`, each
-booted from its disk, both on `pet-basic`, from its tape, the win on `pet-disk` (reported as skipped without the 4040's
-ROMs), both on `apple2-prodos`, booted from its ProDOS disk (skipped without ProDOS 2.4.3), both on `apple3-sos`,
-booted from its SOS disk, and the test game's three on
-`apple2-test` alone, under the debug adapter, through project launches, and checks that what the
-6502 engine writes matches the transcript's `.out`, character for character. Give target names to play only those,
-such as `node tools/Test-AdventureDap.mjs apple1 pet`.
+`dotnet retrocore test --allow-missing-media` plays the openings in `tests/` on the targets under emulation, with no
+window: Pirate Adventure's flat in London and the stairs on every target that plays it, the Apple-1's typed as keys (its
+console reads the keyboard itself), and the lighthouse's welcome and its dark cave on `apple2-test`. It skips
+`apple2-prodos` without ProDOS 2.4.3. Each transcript is a line typed after `> ` or text the screen must show; see the
+SDK's [Testing under emulation](../../docs/backlog/Sdk.md#testing-under-emulation).
+
+[`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the win
+from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the win on
+`apple1-wozmon`, whose hex it checks against what the launch loaded, both on `apple2-dos` and `bbc-dfs`, each booted
+from its disk, both on `pet-basic`, from its tape, the win on `pet-disk`, from its 4040 disk, both on `apple2-prodos`,
+booted from its ProDOS disk (skipped without ProDOS 2.4.3), both on `apple3-sos`, booted from its SOS disk, and the test
+game's three on `apple2-test` alone, under the debug adapter, through project launches, and checks that what the 6502
+engine writes matches the transcript's `.out`, character for character. Give target names to play only those, such as
+`node tools/Test-AdventureDap.mjs apple1 pet`.
 
 ## The platform layer
 

@@ -11,7 +11,7 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>basic</c> environment: a PET program as a PRG whose BASIC line <c>SYS</c>es it, loaded from a tape, or from
-///  a 4040 disk when the drive's ROMs are found, and started with <c>RUN</c>.
+///  a 4040 disk, and started with <c>RUN</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,9 +20,9 @@ namespace Retrocore.Debug.Project;
 ///   which plays from the SDK's sources alone, and on a CBM DOS 2 disk for the 4040, <c>&lt;name&gt;.d64</c>, each
 ///   under the name <see cref="ProgramName"/> gives. A launch boots the tape: it types <c>LOAD</c> at BASIC's prompt with
 ///   PLAY down, and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c>
-///   boots the disk instead, in unit 8's drive 0, with <c>LOAD"&lt;NAME&gt;",8</c>; that needs the 4040's ROMs, which
-///   the launch finds by their hashes (<see cref="BootMedia"/>). <c>"image": false</c> leaves the tape and the disk
-///   out.
+///   boots the disk instead, in unit 8's drive 0, with <c>LOAD"&lt;NAME&gt;",8</c>; the 4040 runs MAME's dumps of its
+///   ROMs where the launch finds them by their hashes (<see cref="BootMedia"/>), and the SDK's build of them otherwise.
+///   <c>"image": false</c> leaves the tape and the disk out.
 ///  </para>
 /// </remarks>
 internal sealed class BasicEnvironment : TargetEnvironment
@@ -125,7 +125,8 @@ internal sealed class BasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   BASIC 1's PET cannot boot the disk, as its IEEE-488 routines have the bug that stops disk drives working, and a
-    ///   target that boots the disk names a folder, of the 4040's ROMs, in <c>bootImage</c>; a tape target never reads it.
+    ///   target that boots the disk may name a folder, of the 4040's ROMs, in <c>bootImage</c>; a tape target never
+    ///   reads it.
     ///  </para>
     /// </remarks>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)

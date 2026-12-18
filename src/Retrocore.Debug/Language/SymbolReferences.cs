@@ -135,7 +135,8 @@ internal static partial class SymbolReferences
     {
         bool macro10 = analysis.UsesMacro10(where.Path);
         IReadOnlyList<SymbolSite> sites = analysis.Find(token, where.Path, where.Line, macro10);
-        if (sites.Count == 0 && SourceText.LocalDefinition(lines, token, where.Line) is { } local)
+        if (sites.Count == 0
+            && SourceText.LocalDefinition(lines, token, where.Line, SourceText.SupportsWidthAssertions(where.Path, lines, analysis)) is { } local)
         {
             sites = [local with { Path = where.Path }];
         }

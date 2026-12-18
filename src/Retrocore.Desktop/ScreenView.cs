@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -17,7 +18,8 @@ namespace Retrocore.Desktop;
 ///  The machine's screen: draws its latest frame on each of the display's frames, scaled sharp or to fit, and types
 ///  the keys pressed while it has the focus, with the display panel's special keys: Ctrl+F12 or Ctrl+Break for reset,
 ///  the Alt keys for the Apple keys, Shift+Insert to paste, a click to give the mouse to a mouse card, and the pointer
-///  over the picture as the Lisa's mouse.
+///  over the picture as the Lisa's or the Alto's mouse (the Alto's middle and right buttons too, a right click over
+///  the picture of a running Alto being its blue button).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -40,13 +42,15 @@ internal sealed class ScreenView : Control
     private readonly bool[] _latched = new bool[2];
 
     // The mouse card's mouse: whether its button is down, and whether the pointer is hidden over the picture while
-    // the program has the mouse on and draws its own.
+    // the program has the mouse on and draws its own. The Alto's mouse has three buttons, so which are down is kept
+    // too, bit 0 the left (red), 1 the middle (yellow) and 2 the right (blue).
     private bool _mouseDown;
+    private int _buttonsDown;
     private bool _pointerHidden;
     private static readonly Cursor s_hidden = new(StandardCursorType.None);
 
-    // The Lisa's mouse: where the pointer last was over the picture, or anywhere while its button is down, and the
-    // steps not yet sent, as fractions of one.
+    // The Lisa's or the Alto's mouse: where the pointer last was over the picture, or anywhere while a button is
+    // down, and the steps not yet sent, as fractions of one.
     private Point? _lastPointer;
     private double _stepsRight;
     private double _stepsDown;
@@ -63,6 +67,8 @@ internal sealed class ScreenView : Control
         ClipToBounds = true;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        // A right click over a running Alto's picture is its blue button, not the screen's menu.
+        AddHandler(ContextRequestedEvent, KeepBlueButton, RoutingStrategies.Tunnel);
         session.Changed += (_, _) =>
         {
             if (_session.Host == _host) { return; }
@@ -76,6 +82,7 @@ internal sealed class ScreenView : Control
             // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
             _stickKeys.Clear();
             _mouseDown = false;
+            _buttonsDown = 0;
             ForgetSteps();
             HidePointer(hide: false);
             KeysChanged?.Invoke(this, EventArgs.Empty);
@@ -276,7 +283,8 @@ internal sealed class ScreenView : Control
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
     // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL; the Lisa's dots are 2 wide by 3 tall, as
-    // its screen's dots are two-thirds as wide as tall; the ColecoVision's and Adam's 280x216 frame doubles.
+    // its screen's dots are two-thirds as wide as tall; the ColecoVision's and Adam's 280x216 frame doubles; the Alto's
+    // 606x808 dots are square.
     private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
@@ -292,6 +300,7 @@ internal sealed class ScreenView : Control
         "atari800" => (752, 480),
         "lisa" => (1440, 1092),
         "colecovision" or "adam" => (560, 432),
+        "alto" => (606, 808),
         _ => (560, 384),
     };
 
@@ -315,21 +324,45 @@ internal sealed class ScreenView : Control
             or "adam" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         "lisa" => 1440.0 / 1092.0,
+        "alto" => 606.0 / 808.0,
         _ => 280.0 / 192.0,
     };
+
+    // Keeps the screen's menu from opening on a right click the Alto's mouse took as its blue button.
+    private void KeepBlueButton(object? sender, ContextRequestedEventArgs e)
+    {
+        // The blue button still down, where the request comes in the release before this view lets the button go, or
+        // a right click over the picture of a running Alto, whose press is the blue button.
+        if ((_buttonsDown & BlueButton) != 0) { e.Handled = true; }
+        if (_host.SteppingMouseButtons < 3 || !_host.Running || _bitmap is null) { return; }
+        if (e.TryGetPosition(this, out Point at) && PictureBounds.Contains(at)) { e.Handled = true; }
+    }
+
+    // The Alto's blue button, the right, in _buttonsDown.
+    private const int BlueButton = 1 << 2;
 
     /// <inheritdoc/>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         Focus();
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !OverPicture(e)) { return; }
+        int button = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonPressed => 0,
+            PointerUpdateKind.MiddleButtonPressed => 1,
+            PointerUpdateKind.RightButtonPressed => 2,
+            _ => -1,
+        };
 
-        // The left button over the picture is the mouse card's, or the Lisa's mouse's. Avalonia captures the pointer
-        // while it is down, so its release comes here wherever the pointer is.
-        if (PlaceMouse(e, pressed: true))
+        // The left button over the picture is the mouse card's, or the Lisa's or the Alto's mouse's; the middle and
+        // right are the Alto's too. Avalonia captures the pointer while one is down, so its release comes here
+        // wherever the pointer is.
+        if (button < 0 || (button > 0 && button >= _host.SteppingMouseButtons) || !OverPicture(e)) { return; }
+
+        if (PlaceMouse(e, pressed: true, button))
         {
             _mouseDown = true;
+            _buttonsDown |= 1 << button;
             e.Handled = true;
         }
     }
@@ -338,9 +371,18 @@ internal sealed class ScreenView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (!_mouseDown || e.InitialPressMouseButton != MouseButton.Left) { return; }
-        _mouseDown = false;
-        PlaceMouse(e, pressed: false);
+        int button = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonReleased => 0,
+            PointerUpdateKind.MiddleButtonReleased => 1,
+            PointerUpdateKind.RightButtonReleased => 2,
+            _ => -1,
+        };
+
+        if (button < 0 || (_buttonsDown & (1 << button)) == 0) { return; }
+        _buttonsDown &= ~(1 << button);
+        _mouseDown = _buttonsDown != 0;
+        PlaceMouse(e, pressed: false, button);
     }
 
     /// <inheritdoc/>
@@ -361,11 +403,11 @@ internal sealed class ScreenView : Control
     // The mouse card: the pointer stands for the card's mouse, its place in the picture the mouse's place within the
     // bounds the program set, so the mouse is wherever the pointer is and never drifts from it. Off the picture, as
     // over the space around it or in a drag that leaves the window, the mouse stays at the picture's nearest edge.
-    private bool PlaceMouse(PointerEventArgs e, bool? pressed = null)
+    private bool PlaceMouse(PointerEventArgs e, bool? pressed = null, int button = 0)
     {
         if (_host.Running && _bitmap is not null && _host.HasSteppingMouse)
         {
-            return StepMouse(e, _bitmap, pressed);
+            return StepMouse(e, _bitmap, pressed, button);
         }
 
         if (_host.MouseSlot == 0 || !_host.Running || _bitmap is null)
@@ -388,16 +430,18 @@ internal sealed class ScreenView : Control
 
     // The Lisa's mouse moves by steps, not to a place: the pointer's movement over the picture, or anywhere while its
     // button is down, becomes steps, each about one and a half of the screen's dots across and one down, as the Office
-    // System moves its pointer (see LisaMouse). The Lisa draws its own pointer, so the window's is hidden over the
-    // picture; the two can drift apart where the Lisa's stops at the screen's edge.
-    private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed)
+    // System moves its pointer (see LisaMouse). The Alto's steps are a dot each way (AltoMouse). The machine draws its
+    // own pointer, so the window's is hidden over the picture; the two can drift apart where the machine's stops at
+    // the screen's edge.
+    private bool StepMouse(PointerEventArgs e, WriteableBitmap bitmap, bool? pressed, int button)
     {
+        double dotsPerStepAcross = _host.SteppingMouseButtons > 1 ? 1 : LisaDotsPerStepAcross;
         Rect picture = PictureBounds;
         Point at = e.GetPosition(this);
         bool over = picture.Contains(at);
         if (_lastPointer is { } last)
         {
-            _stepsRight += (at.X - last.X) / Math.Max(1, picture.Width) * bitmap.PixelSize.Width / DotsPerStepAcross;
+            _stepsRight += (at.X - last.X) / Math.Max(1, picture.Width) * bitmap.PixelSize.Width / dotsPerStepAcross;
             _stepsDown += (at.Y - last.Y) / Math.Max(1, picture.Height) * bitmap.PixelSize.Height;
         }
 
@@ -406,13 +450,13 @@ internal sealed class ScreenView : Control
         int down = (int)Math.Truncate(_stepsDown);
         _stepsRight -= right;
         _stepsDown -= down;
-        if (right != 0 || down != 0 || pressed is not null) { _host.StepMouse(right, down, pressed); }
+        if (right != 0 || down != 0 || pressed is not null) { _host.StepMouse(right, down, pressed, button); }
         HidePointer(over);
         return true;
     }
 
     // The Lisa's dots one of its mouse's steps moves the Office System's pointer across.
-    private const double DotsPerStepAcross = 1.5;
+    private const double LisaDotsPerStepAcross = 1.5;
 
     private void ForgetSteps()
     {
@@ -442,12 +486,17 @@ internal sealed class ScreenView : Control
             ForgetSteps();
             if (_host.HasSteppingMouse)
             {
-                _host.StepMouse(0, 0, pressed: false);
+                for (int button = 0; button < 3; button++)
+                {
+                    if ((_buttonsDown & (1 << button)) != 0) { _host.StepMouse(0, 0, pressed: false, button); }
+                }
             }
             else
             {
                 _host.PlaceMouse(across: null, down: null, pressed: false);
             }
+
+            _buttonsDown = 0;
         }
 
         // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick

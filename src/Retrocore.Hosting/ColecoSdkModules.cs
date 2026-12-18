@@ -10,8 +10,9 @@ namespace Retrocore.Hosting;
 /// <summary>
 ///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip (or,
 ///  with PAL set, the PAL one), for the Adam's EOS, byte-identical to the first half of its chip, for SmartWriter,
-///  byte-identical to its three ROMs and the second half of EOS's chip, and for the firmware of the Adam's ADAMnet
-///  master, keyboard, printer, Digital Data Pack and disk drive 6801s, each byte-identical to its ROM.
+///  byte-identical to its three ROMs and the second half of EOS's chip, for SmartBASIC, byte-identical to the
+///  program its Data Pack loads, and for the firmware of the Adam's ADAMnet master, keyboard, printer, Digital Data
+///  Pack and disk drive 6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -29,6 +30,11 @@ internal static class ColecoSdkModules
     ///  Gets SmartWriter's source file name.
     /// </summary>
     internal const string SmartWriterSource = "SmartWriter.asm";
+
+    /// <summary>
+    ///  Gets SmartBASIC's source file name.
+    /// </summary>
+    internal const string SmartBasicSource = "SmartBasic.asm";
 
     /// <summary>
     ///  Gets the ADAMnet master firmware's source file name.
@@ -69,6 +75,16 @@ internal static class ColecoSdkModules
     ///  Gets the size of SmartWriter: its three 8K ROMs and the second half of EOS's chip, the lower 32K at power-on.
     /// </summary>
     internal const int SmartWriterImageSize = 0x8000;
+
+    /// <summary>
+    ///  Gets where SmartBASIC runs: its Data Pack's boot block loads it there.
+    /// </summary>
+    internal const int SmartBasicOrigin = 0x0100;
+
+    /// <summary>
+    ///  Gets the size of SmartBASIC: the 28 1K blocks of its file, <c>BASICPGM</c>.
+    /// </summary>
+    internal const int SmartBasicSize = 0x7000;
 
     /// <summary>
     ///  Gets where EOS runs: SmartWriter copies it to RAM there.
@@ -148,6 +164,14 @@ internal static class ColecoSdkModules
     /// <returns>The 32K assembly at <c>$0000</c>, byte-identical to SmartWriter's ROMs.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSmartWriter(string path) => Assemble(path, 0, SmartWriterImageSize);
+
+    /// <summary>
+    ///  Assembles SmartBASIC.
+    /// </summary>
+    /// <param name="path">The <c>SmartBasic.asm</c> source.</param>
+    /// <returns>The 28K assembly at <see cref="SmartBasicOrigin"/>, byte-identical to the file BASICPGM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleSmartBasic(string path) => Assemble(path, SmartBasicOrigin, SmartBasicSize);
 
     /// <summary>
     ///  Assembles the ADAMnet master 6801's firmware.
@@ -236,6 +260,40 @@ internal static class ColecoSdkModules
                 return;
             }
         }
+    }
+
+    /// <summary>
+    ///  Adds a 6801's firmware source when the SDK's build of it is the ROM the 6801 has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="source">The source's file name, such as <see cref="KeyboardSource"/>.</param>
+    /// <param name="assemble">Assembles the source.</param>
+    /// <param name="memory">The 6801's memory, which holds the ROM.</param>
+    /// <param name="origin">Where the ROM starts in the 6801's address space.</param>
+    /// <param name="size">The ROM's size.</param>
+    /// <param name="area">The area that names the 6801's memory.</param>
+    internal static void AddFirmware(
+        DebugInfo debug,
+        string? directory,
+        string source,
+        Func<string, AssemblyResult> assemble,
+        IDebugMemory memory,
+        int origin,
+        int size,
+        Enum area)
+    {
+        string path = Path.Join(SourceDirectory(directory), source);
+        if (!File.Exists(path)) { return; }
+        AssemblyResult result = assemble(path);
+        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        if (built.Length != size) { return; }
+        for (int index = 0; index < size; index++)
+        {
+            if (memory.Peek((uint)(origin + index)) != built[index]) { return; }
+        }
+
+        debug.Add(new SourceMapModule(result, area));
     }
 
     /// <summary>

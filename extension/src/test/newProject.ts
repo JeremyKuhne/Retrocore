@@ -46,16 +46,18 @@ export async function testNewProject(workspace: vscode.WorkspaceFolder): Promise
     const parent = fs.mkdtempSync(path.join(os.tmpdir(), "retrocore-new-project-"));
     try {
         const folder = await vscode.commands.executeCommand<string | undefined>("retrocore.newProject",
-            { template: "6502", name: "greeting", machines: ["apple2", "bbc"], parent });
+            { template: "6502", name: "greeting", machines: ["apple2", "apple2:prodos", "bbc"], parent });
         assert.equal(folder, path.join(parent, "greeting"));
 
         const project = parseJsonc(fs.readFileSync(path.join(parent, "greeting", "retrocore.json"), "utf8")) as {
             name: string; targets: Record<string, { machine: string; environment: string }>;
         };
         assert.equal(project.name, "greeting");
-        assert.deepEqual(Object.keys(project.targets), ["apple2-dos", "bbc-dfs"]);
+        assert.deepEqual(Object.keys(project.targets), ["apple2-dos", "apple2-prodos", "bbc-dfs"]);
         assert.equal(project.targets["bbc-dfs"].environment, "dfs");
-        for (const file of ["src/main.s", "src/platform/apple2/console.s", "src/platform/dos33/exit.s", "src/platform/bbc/console.s",
+        assert.equal(project.targets["apple2-prodos"].environment, "prodos");
+        for (const file of ["src/main.s", "src/platform/apple2/console.s", "src/platform/dos33/exit.s", "src/platform/prodos/exit.s",
+            "src/platform/prodos/start.s", "src/platform/bbc/console.s",
             "src/platform/dfs/exit.s", "src/platform/bare/exit.s", ".gitignore", ".vscode/extensions.json", ".github/workflows/build.yml", "README.md"]) {
             assert.ok(fs.existsSync(path.join(parent, "greeting", file)), `New Project wrote ${file}`);
         }
@@ -72,7 +74,7 @@ export async function testNewProject(workspace: vscode.WorkspaceFolder): Promise
             { template: "6502", name: "hello", machines: ["apple2"], parent });
         assert.equal(refused, undefined);
         assert.ok(!fs.existsSync(path.join(parent, "hello")), "a refused project writes nothing");
-        console.log("Isolated VS Code passed: New Project runs retrocore new from the host's templates for the machines picked, and a refused name makes nothing.");
+        console.log("Isolated VS Code passed: New Project runs retrocore new from the host's templates for the machines given, a family's other environment among them, and a refused name makes nothing.");
     } finally {
         fs.rmSync(parent, { recursive: true, force: true });
     }

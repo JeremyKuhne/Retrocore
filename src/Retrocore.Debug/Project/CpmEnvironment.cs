@@ -12,7 +12,8 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  The <c>cpm</c> environment: a CP/M 2.2 program as a <c>.COM</c> file, which the CCP loads at <c>$0100</c> and runs
-///  when its name is typed at the prompt; so far on the Kaypro II, the TRS-80 Model 4 and the Altair.
+///  when its name is typed at the prompt: on the Kaypro II, the TRS-80 Model 4, the Altair, and the Apple II Plus and
+///  IIe with the Z-80 SoftCard.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -21,10 +22,12 @@ namespace Retrocore.Debug.Project;
 ///   source, so the disk is the machine's CP/M system disk, found by its hash (<see cref="BootMedia"/>), with the
 ///   program added as <c>&lt;NAME&gt;.COM</c> and the target's <c>files</c> under their names (<see cref="CpmDisk"/>,
 ///   in the machine's sector order, <see cref="CpmSectorOrder"/>): the Kaypro II's as <c>&lt;name&gt;.img</c>, the
-///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, and the Altair's (CP/M 2.2b, 56K) as
-///   <c>&lt;name&gt;.dsk</c>. Without the system disk the build writes the program alone and says what it needs, and a
-///   launch fails naming it. A launch puts the disk in the drive CP/M boots, and once CP/M shows <c>A&gt;</c>, types
-///   the program's name. The Apple II with a SoftCard and the Model 4P are not built yet.
+///   Model 4's (Montezuma Micro's CP/M 2.2) as <c>&lt;name&gt;.dmk</c>, the Altair's (CP/M 2.2b, 56K) as
+///   <c>&lt;name&gt;.dsk</c>, and the SoftCard's (Microsoft's CP/M 2.20B, 44K) as <c>&lt;name&gt;.dsk</c> in DOS order.
+///   Without the system disk the build fails naming it, as a launch does, or with <c>--allow-missing-media</c> writes
+///   the program alone. A launch puts the disk in the drive CP/M boots, and once CP/M shows <c>A&gt;</c>, types the
+///   program's name; on the Apple II the program runs on the SoftCard's Z80. The Model 4P and the Apple II without its
+///   Plus are not built yet.
 ///  </para>
 /// </remarks>
 internal sealed class CpmEnvironment : TargetEnvironment
@@ -34,10 +37,28 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// </summary>
     internal const string KayproSystem = "cpm22-kaypro2";
 
+    // The SoftCard's CP/M disk, Microsoft's 2.20B, which shows 44K on the II Plus and both IIe models: a DOS-order
+    // image, which the launch's Disk II reads.
+    private static readonly CpmSystem s_softCard = new(
+        "cpm22-softcard",
+        CpmGeometry.SoftCard,
+        ".dsk",
+        "SoftCard CP/M disk",
+        image => CpmSectorOrder.SoftCard(image),
+        (image, records) =>
+        {
+            byte[] copy = [.. image];
+            CpmSectorOrder.SoftCard(copy, records);
+            return copy;
+        });
+
     // Each machine's system disk: its boot media set, its geometry, the file the build writes and its kind, and how
     // its image's records are read in CP/M's order and written back into a copy of it.
     private static readonly Dictionary<string, CpmSystem> s_systems = new(StringComparer.Ordinal)
     {
+        ["apple2-iiplus"] = s_softCard,
+        ["apple2-iie"] = s_softCard,
+        ["apple2-iie-enhanced"] = s_softCard,
         ["kaypro2"] = new(KayproSystem, CpmGeometry.KayproII, ".img", "Kaypro II CP/M disk", image => [.. image], (_, records) => records),
         ["trs80-model4"] = new(
             "cpm22-model4",
@@ -99,6 +120,12 @@ internal sealed class CpmEnvironment : TargetEnvironment
     internal override bool TakesBootImage => true;
 
     /// <inheritdoc/>
+    internal override bool NeedsUsersMedia => true;
+
+    /// <inheritdoc/>
+    internal override bool BuildsFor(CatalogMachine machine) => s_systems.ContainsKey(machine.Id);
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine boots CP/M and the CCP loads the program, which the disk's few K free keep small, in a few of the
@@ -114,9 +141,9 @@ internal sealed class CpmEnvironment : TargetEnvironment
     /// <inheritdoc/>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
     {
-        if (!s_systems.ContainsKey(target.Machine.Id))
+        if (!BuildsFor(target.Machine))
         {
-            yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4 and the Altair yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
+            yield return $"the 'cpm' environment builds only for the Kaypro II, the Model 4, the Altair and the Apple II Plus and IIe with the SoftCard yet, whose CP/M system disks the SDK lists; {target.Machine.Id} needs its own";
         }
 
         // The CCP runs its own commands of these names rather than a file's.
@@ -137,7 +164,9 @@ internal sealed class CpmEnvironment : TargetEnvironment
     ///   The launch puts its own disk in the drive CP/M boots and types the program's name, so a target cannot give
     ///   <c>disks</c> or <c>command</c>, nor on the Model 4 and the Altair <c>diskController</c>, which the launch fits,
     ///   nor on the Altair <c>proms</c>, as it boots through DBL, or <c>console</c>, as CP/M 2.2b's console is the
-    ///   2SIO; and it fails, naming the system disk, when the build found none.
+    ///   2SIO, nor on the Apple II <c>softCard</c> or the Disk II's options, as the launch fits the card in slot 4 and
+    ///   the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller or ProFile in slot 4, nor on the II Plus a <c>slot0</c> other than its
+    ///   language card; and it fails, naming the system disk, when the build found none.
     ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
@@ -147,7 +176,12 @@ internal sealed class CpmEnvironment : TargetEnvironment
         {
             "kaypro2" => ["disks", "command"],
             "altair" => ["disks", "command", "diskController", "proms", "console"],
-            _ => ["disks", "command", "diskController"]
+            "trs80-model4" => ["disks", "command", "diskController"],
+            _ =>
+            [
+                "disks", "command", "diskController", "softCard", "diskImage", "diskBootRom", "diskSequencerRom",
+                "sequencerLayout", "diskSectors", "dos"
+            ]
         };
 
         foreach (string option in options)
@@ -159,7 +193,36 @@ internal sealed class CpmEnvironment : TargetEnvironment
             }
         }
 
-        if (target.Machine.Id != "kaypro2") { launch["diskController"] = true; }
+        // The II Plus boots the SoftCard's CP/M with its language card in slot 0, as its launch fits by default and as the
+        // SoftCard's tests run it.
+        if (target.Machine.Id == "apple2-iiplus" && launch.String("slot0") is { } slot0 && slot0 != "languageCard")
+        {
+            throw new ProjectException(
+                $"{where}: the II Plus boots the SoftCard's CP/M with its language card in slot 0, so a cpm target's options and its launch cannot give 'slot0' {slot0}.");
+        }
+
+        // The card goes in slot 4, which the Mockingboard, or a mouse, 3.5-inch controller or ProFile put there, would take.
+        if (target.Machine.Family == "apple2"
+            && ((launch.Bool("mockingboard") ?? launch.String("sound") == "mockingboard")
+                || launch.Int("mouse") == 4
+                || launch.Int("disk35") == 4
+                || (launch["proFiles"] is JsonArray proFiles && proFiles.Any(card => card is JsonObject { } entry && entry.Int("slot") == 4))))
+        {
+            throw new ProjectException(
+                $"{where}: a cpm target on the Apple II puts the SoftCard in slot 4, so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller or a ProFile there.");
+        }
+
+        if (target.Machine.Family == "apple2")
+        {
+            // The card in slot 4, as its CP/M disks expect, and the Disk II in slot 6.
+            launch["softCard"] = 4;
+            launch["diskController"] = "diskII";
+        }
+        else if (target.Machine.Id != "kaypro2")
+        {
+            launch["diskController"] = true;
+        }
+
         if (target.BuildsImage && Find(target) is null)
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, SystemOf(target).Set);
@@ -185,7 +248,8 @@ internal sealed class CpmEnvironment : TargetEnvironment
         {
             BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, machine.Set);
             return new(file, "CP/M command (.COM)", Image: null, ImageKind: null,
-                $"no disk: {BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage))}");
+                $"put it on a CP/M disk as {name}.COM, and type {name} at the prompt",
+                BootMedia.Missing(set, BootMedia.Roots(set, target.BootImage)));
         }
 
         byte[] original = File.ReadAllBytes(system);

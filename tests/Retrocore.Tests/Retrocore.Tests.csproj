@@ -48,6 +48,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Alto\Retrocore.Machines.Alto.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.Cop400\Retrocore.Cpu.Cop400.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.M68000\Retrocore.Cpu.M68000.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Cpu.Tms9900\Retrocore.Cpu.Tms9900.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Cpu.W65C816\Retrocore.Cpu.W65C816.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Debug\Retrocore.Debug.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Desktop\Retrocore.Desktop.csproj" />

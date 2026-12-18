@@ -81,6 +81,20 @@ internal abstract class TargetEnvironment
     internal virtual bool TakesBootImage => false;
 
     /// <summary>
+    ///  Gets whether the environment's image is built on the user's own boot media, which no CI runner has, so a build
+    ///  without it fails unless asked for the program alone (<c>--allow-missing-media</c>).
+    /// </summary>
+    internal virtual bool NeedsUsersMedia => false;
+
+    /// <summary>
+    ///  Gets whether the environment builds for a machine it runs on: where its boot media is not the SDK's, only the
+    ///  machines the SDK lists that media for.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>True unless the environment refuses the machine.</returns>
+    internal virtual bool BuildsFor(CatalogMachine machine) => true;
+
+    /// <summary>
     ///  Gets the extensions of the files the environment can write beside a binary, which a build of any environment
     ///  first deletes, so a file an earlier build wrote never outlives the build that changed the target.
     /// </summary>

@@ -48,6 +48,8 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     private long[] _values;
     private bool[] _known;
     private Dictionary<int, ExpressionAddressKind>? _addresses;
+    private HashSet<int>? _zeroPageImports;
+    private HashSet<int>? _layoutConstants;
 
     // Created only for sources that use .set: each variable's current version and each version's variable.
     private Dictionary<int, int>? _bindings;
@@ -73,6 +75,32 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     ///  Gets or sets the widest bank-local PC width used in this compilation, or null for a flat build.
     /// </summary>
     internal int? BankPcWidth { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether the current operand uses ca65's independent address sizes.
+    /// </summary>
+    internal bool Ca65OperandSizes { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether to track layout-independent equates for mixed-dialect operand sizing.
+    /// </summary>
+    internal bool TrackLayoutConstants { get; set; }
+
+    /// <summary>
+    ///  Tests whether an equate is independent of every layout counter and placed label.
+    /// </summary>
+    /// <param name="id">The symbol's ID.</param>
+    /// <returns>Whether its value is fixed independently of layout.</returns>
+    internal bool IsLayoutConstant(int id) => _layoutConstants?.Contains(id) == true;
+
+    /// <summary>
+    ///  Records whether the current value of an equate is independent of layout.
+    /// </summary>
+    /// <param name="id">The symbol's ID.</param>
+    /// <param name="fixedValue">Whether the value is fixed.</param>
+    /// <returns>Whether the classification changed.</returns>
+    internal bool RecordLayoutConstant(int id, bool fixedValue) =>
+        fixedValue ? (_layoutConstants ??= []).Add(id) : _layoutConstants?.Remove(id) == true;
 
     /// <summary>
     ///  Gets or sets the provenance of the current statement's location counter.
@@ -241,6 +269,33 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
         SetValue(id, value, BankPcWidth.HasValue ? ExpressionAddressKind.Qualified : default);
 
     /// <summary>
+    ///  Records a linker-supplied address: it is linear, but ca65 can emit a word relocation for it.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="value">The address.</param>
+    /// <returns>Whether the value or its provenance changed.</returns>
+    internal bool SetLinkerAddress(int id, long value) =>
+        SetValue(id, value, BankPcWidth.HasValue ? new(-1, LinkerAddressSize(id)) : default);
+
+    /// <summary>
+    ///  Records a zero-page declaration for a symbol provided by the ca65 linker.
+    /// </summary>
+    /// <param name="name">The global import name.</param>
+    internal void DeclareZeroPageImport(string name)
+    {
+        int id = Declare(name);
+        (_zeroPageImports ??= []).Add(id);
+        if (BankPcWidth.HasValue) { RecordAddressKind(id, new(-1, Ca65Size: 1)); }
+    }
+
+    /// <summary>
+    ///  Gets the declared size of a linker import, defaulting to a near address.
+    /// </summary>
+    /// <param name="id">The imported symbol's ID.</param>
+    /// <returns>One byte for a zero-page import, otherwise two.</returns>
+    internal byte LinkerAddressSize(int id) => _zeroPageImports?.Contains(id) == true ? (byte)1 : (byte)2;
+
+    /// <summary>
     ///  Records both the value and its provenance; either can change during relaxation.
     /// </summary>
     /// <param name="id">The declared symbol's ID.</param>
@@ -250,8 +305,19 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     internal bool SetValue(int id, long value, ExpressionAddressKind kind)
     {
         bool changed = SetValue(id, value);
-        if (kind == ExpressionAddressKind.Scalar) { return (_addresses?.Remove(id) == true) || changed; }
-        if (AddressKind(id) == kind) { return changed; }
+        return RecordAddressKind(id, kind) || changed;
+    }
+
+    /// <summary>
+    ///  Records a declared address size even when a label's placement is still provisional.
+    /// </summary>
+    /// <param name="id">The declared symbol's ID.</param>
+    /// <param name="kind">The address provenance and size.</param>
+    /// <returns>Whether the recorded kind changed.</returns>
+    internal bool RecordAddressKind(int id, ExpressionAddressKind kind)
+    {
+        if (kind == ExpressionAddressKind.Scalar) { return _addresses?.Remove(id) == true; }
+        if (AddressKind(id) == kind) { return false; }
         (_addresses ??= [])[id] = kind;
         return true;
     }

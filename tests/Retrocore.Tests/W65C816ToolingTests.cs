@@ -70,6 +70,34 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
+    ///  Explicit source assertions choose accumulator and index operand widths independently.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task ExplicitWidthAssertionsAssembleImmediateOperands()
+    {
+        File.WriteAllText(Path.Join(_folder, "widths.asm"), """
+            .cpu W65C816
+            .a16
+            .i8
+                bra End
+                lda #$1234
+                ldx #$56
+            .A8
+            .i16
+                lda #$78
+                ldy #$9ABC
+            End:
+                stp
+            """);
+
+        var assemble = await Run("--assemble", "widths.asm", "widths.bin", "--cpu", "W65C816", "--origin", "$128000");
+        assemble.Code.Should().Be(0, assemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "widths.bin")).Should()
+            .Equal(0x80, 0x0A, 0xA9, 0x34, 0x12, 0xA2, 0x56, 0xA9, 0x78, 0xA0, 0xBC, 0x9A, 0xDB);
+    }
+
+    /// <summary>
     ///  The CLI checks a wrapped export's bytes using mapped layout, but cannot write them as a linear binary.
     /// </summary>
     /// <param name="origin">The last address in the selected bank.</param>
@@ -108,18 +136,24 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
-    ///  Exact mode hints let flow find both immediate boundaries, while export continues to use byte-exact directives.
+    ///  Known accumulator and index widths are stated explicitly in byte-exact exported source.
     /// </summary>
     /// <returns>The test task.</returns>
     [TestMethod]
-    public async Task ModeHintsFindImmediateBoundariesWithoutChangingTheBytes()
+    public async Task ModeHintsExportByteExactImmediateInstructions()
     {
-        byte[] image = [0xA9, 0x34, 0x12, 0xA2, 0x07, 0xDB];
+        byte[] image = [0xA9, 0x34, 0x12, 0xA2, 0x07, 0xA9, 0x78, 0xA0, 0xBC, 0x9A, 0xA9, 0x56, 0xDB];
         File.WriteAllBytes(Path.Join(_folder, "mode.bin"), image);
         File.WriteAllText(Path.Join(_folder, "hints.json"), """
             {
-                "entries": ["$128000", "$128003"],
-                "modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true }, "aux:$0400": { "e": true } }
+                "modes": {
+                    "$128000": { "e": false, "m": false },
+                    "$128003": { "x": true },
+                    "$128005": { "m": true },
+                    "$128007": { "e": false, "x": false },
+                    "$12800A": { "m": true },
+                    "aux:$0400": { "e": true }
+                }
             }
             """);
 
@@ -127,8 +161,37 @@ public sealed class W65C816ToolingTests
         export.Code.Should().Be(0, export.Error);
         export.Output.Should().Contain("It assembles to the same bytes.");
         string source = File.ReadAllText(Path.Join(_folder, "mode.asm"));
-        source.Should().Contain(".byte $A9, $34, $12").And.Contain(".byte $A2, $07").And.Contain("    STP");
-        source.Should().NotContain("    LDA ").And.NotContain("    LDX ");
+        source.Should().Contain(".a16\n    LDA #$1234\n").And.Contain(".i8\n    LDX #$07\n")
+            .And.Contain(".a8\n    LDA #$78\n").And.Contain(".i16\n    LDY #$9ABC\n    LDA #$56\n    STP");
+
+        var rebuild = await Run("--assemble", "mode.asm", "rebuilt.bin", "--cpu", "W65C816", "--origin", "$128000");
+        rebuild.Code.Should().Be(0, rebuild.Error);
+        File.ReadAllBytes(Path.Join(_folder, "rebuilt.bin")).Should().Equal(image);
+    }
+
+    /// <summary>
+    ///  A known operand size cannot make its instruction swallow a label or cross a bank seam in the export.
+    /// </summary>
+    /// <param name="origin">The start of a 16-bit immediate instruction.</param>
+    /// <param name="operandAddress">The address of its first operand byte.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("$128000", "$128001")]
+    [DataRow("$12FFFF", "$120000")]
+    public async Task KnownWidthsPreserveInteriorAnnotations(string origin, string operandAddress)
+    {
+        File.WriteAllBytes(Path.Join(_folder, "mode.bin"), [0xA9, 0x34, 0x12, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), $$"""
+            {
+                "modes": { "{{origin}}": { "e": false, "m": false } },
+                "names": { "{{operandAddress}}": "Operand" }
+            }
+            """);
+
+        var export = await Run("--disassemble", "mode.bin", "mode.asm", "--cpu", "W65C816", "--origin", origin, "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        File.ReadAllText(Path.Join(_folder, "mode.asm")).Should().Contain(".byte $A9").And.Contain("Operand:").And.NotContain(".a16");
     }
 
     /// <summary>
@@ -169,8 +232,8 @@ public sealed class W65C816ToolingTests
         var export = await Run("--disassemble", "flow.bin", "flow.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
         export.Code.Should().Be(0, export.Error);
         export.Output.Should().Contain("It assembles to the same bytes.");
-        File.ReadAllText(Path.Join(_folder, "flow.asm")).Should().Contain(".byte $A9, $34, $12")
-            .And.Contain(".byte $A2, $56").And.Contain("    STP");
+        File.ReadAllText(Path.Join(_folder, "flow.asm")).Should().Contain(".a16\n    LDA #$1234\n")
+            .And.Contain(".i8\n    LDX #$56\n").And.Contain("    STP");
     }
 
     /// <summary>

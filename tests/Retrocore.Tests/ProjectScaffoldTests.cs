@@ -40,15 +40,34 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
-    ///  The templates ship beside the host, and the 6502 template builds for the five starting machines.
+    ///  The templates ship beside the host: the 6502 template builds for the five starting machines, the Apple II under
+    ///  DOS 3.3 first and ProDOS as well; the 6809 template for the Color Computer under Color BASIC and Disk BASIC; and
+    ///  the Z80 template for the TRS-80 under Level II, TRSDOS and CP/M, the Kaypro II and the SoftCard under CP/M.
     /// </summary>
     [TestMethod]
     public void TheTemplatesShipBesideTheHost()
     {
         List<ProjectTemplate> templates = ProjectTemplate.LoadAll(ProjectTemplate.DefaultRoot);
-        templates.Select(template => template.Name).Should().Equal("6502");
-        string[] families = [.. templates[0].Families.Select(family => $"{family.Name}:{family.Machine}:{family.Environment}")];
-        families.Should().Equal("apple1:apple1:wozmon", "apple2:apple2-iiplus:dos33", "apple3:apple3:sos", "pet:pet4032:basic", "bbc:bbcb:dfs");
+        templates.Select(template => template.Name).Should().Equal("6502", "6809", "z80");
+        string[] Families(ProjectTemplate template) =>
+        [
+            .. template.Families.Select(family => $"{family.Name}:{family.Machine}:{string.Join(",", family.Environments.Select(environment => $"{environment.Name}@{environment.Machine}"))}")
+        ];
+
+        Families(templates[0]).Should().Equal(
+            "apple1:apple1:wozmon@apple1",
+            "apple2:apple2-iiplus:dos33@apple2-iiplus,prodos@apple2-iiplus",
+            "apple3:apple3:sos@apple3",
+            "pet:pet4032:basic@pet4032",
+            "bbc:bbcb:dfs@bbcb");
+
+        Families(templates[1]).Should().Equal("coco:coco2:colorbasic@coco2,diskbasic@coco2");
+
+        Families(templates[2]).Should().Equal(
+            "trs80:trs80-model1-level2:level2@trs80-model1-level2,trsdos@trs80-model3,cpm@trs80-model4",
+            "kaypro:kaypro2:cpm@kaypro2",
+            "apple2:apple2-iiplus:cpm@apple2-iie-enhanced");
+
         string common = Path.Join(ProjectTemplate.DefaultRoot, ProjectTemplate.CommonFolder);
         File.Exists(Path.Join(common, "_github", "workflows", "build.yml")).Should().BeTrue();
         ProjectScaffold.ToolVersion.Should().MatchRegex(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", "the pinned version carries no build metadata");
@@ -56,7 +75,8 @@ public sealed class ProjectScaffoldTests
 
     /// <summary>
     ///  <c>retrocore new</c> with no machines named writes a target for each family, with its usual environment, and
-    ///  the repository's files; every target builds its environment's media at once.
+    ///  the repository's files; every target builds its environment's media at once, and plays the template's
+    ///  transcript.
     /// </summary>
     [TestMethod]
     public void NewWritesARepositoryWhoseTargetsAllBuild()
@@ -68,7 +88,7 @@ public sealed class ProjectScaffoldTests
 
         Files(project).Should().BeEquivalentTo(
             ".config/dotnet-tools.json", ".github/workflows/build.yml", ".gitignore", ".vscode/extensions.json", "README.md",
-            "retrocore.json", "src/main.s",
+            "retrocore.json", "src/main.s", "tests/hello.transcript",
             "src/platform/apple1/console.s", "src/platform/apple2/console.s", "src/platform/pet/console.s",
             "src/platform/bbc/console.s", "src/platform/sos/console.s",
             "src/platform/bare/exit.s", "src/platform/wozmon/exit.s", "src/platform/dos33/exit.s", "src/platform/sos/exit.s",
@@ -84,12 +104,19 @@ public sealed class ProjectScaffoldTests
         string workflow = File.ReadAllText(Path.Join(project, ".github", "workflows", "build.yml"));
         workflow.Should().Contain("run: dotnet tool restore\n");
         workflow.Should().Contain("run: dotnet retrocore build --all\n");
+        workflow.Should().Contain("run: dotnet retrocore test\n");
         workflow.Should().Contain("path: artifacts/\n");
         workflow.Should().NotContain(Placeholder, "every placeholder is filled");
         string readme = File.ReadAllText(Path.Join(project, "README.md"));
         readme.Should().StartWith("# greeting\n");
         readme.Should().Contain("| `apple2-dos` | `apple2-iiplus` | `dos33` |");
         readme.Should().NotContain(Placeholder, "every placeholder is filled");
+        readme.Should().Contain("""
+            - `LOWERCASE` is a build switch: the project gives every target 0, and a target whose machine shows lowercase sets it
+              to 1 in its `defines`.
+            """.ReplaceLineEndings("\n"), "the template's notes are bullets, a line after one continuing it");
+
+        readme.Should().Contain("\"apple2-bare\": { \"machine\": \"apple2-iie-enhanced\", \"environment\": \"bare\"", "the template's example target");
 
         RetrocoreProject loaded = RetrocoreProject.Load(project);
         string[] built = [.. loaded.Targets.Select(target => $"{target.Name}:{target.Machine.Id}:{target.Environment}")];
@@ -103,11 +130,19 @@ public sealed class ProjectScaffoldTests
             File.Exists(build.Binary).Should().BeTrue(target.Name);
             (build.Media.File ?? build.Media.Image).Should().NotBeNull($"{target.Name} writes its environment's media");
         }
+
+        // The template's transcript plays on every target: the greeting shows, in capitals or not.
+        using StringWriter played = new();
+        using StringWriter failures = new();
+        TestCommand.Run(["--project", project], played, failures).Should().Be(0, failures.ToString());
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith("5 passed, 0 failed, 0 skipped.\n");
     }
 
     /// <summary>
     ///  Each family alone gets its own console and environment, and <c>bare</c>'s, and builds; a machine named by
-    ///  its catalog id gets a target named for it, with the defines the template gives that machine.
+    ///  its catalog id gets a target named for it, with the defines the template gives that machine; a machine named
+    ///  with another of its family's environments gets that one, which builds its program alone where its boot disk is
+    ///  the user's own and not found.
     /// </summary>
     [TestMethod]
     public void EachMachineBuildsAlone()
@@ -115,12 +150,12 @@ public sealed class ProjectScaffoldTests
         string[] machines =
         [
             "apple1", "apple2", "apple2-ii", "apple2-iie", "apple2-iie-enhanced", "apple3", "pet", "pet2001", "pet2001-basic2",
-            "pet4032-business", "bbc", "bbca"
+            "pet4032-business", "bbc", "bbca", "apple2:prodos", "apple2-iie:prodos", "apple2-iie-enhanced:prodos"
         ];
 
         foreach (string machine in machines)
         {
-            string project = Path.Join(_folder, machine);
+            string project = Path.Join(_folder, machine.Replace(':', '-'));
             (int code, _, string error) = Run(init: false, "6502", "greet", "--machines", machine, "--output", project);
             code.Should().Be(0, error);
             ProjectTarget target = RetrocoreProject.Load(project).Targets.Single();
@@ -135,6 +170,85 @@ public sealed class ProjectScaffoldTests
         iie.Should().Contain("\"apple2-iie-dos\": { \"machine\": \"apple2-iie\", \"environment\": \"dos33\", \"defines\": { \"LOWERCASE\": 1 } }");
         string pet = File.ReadAllText(Path.Join(_folder, "pet2001", RetrocoreProject.FileName));
         pet.Should().Contain("\"pet2001-basic\": { \"machine\": \"pet2001\", \"environment\": \"basic\" }");
+        string prodos = File.ReadAllText(Path.Join(_folder, "apple2-prodos", RetrocoreProject.FileName));
+        prodos.Should().Contain("\"apple2-prodos\": { \"machine\": \"apple2-iiplus\", \"environment\": \"prodos\" }");
+        string enhanced = File.ReadAllText(Path.Join(_folder, "apple2-iie-enhanced-prodos", RetrocoreProject.FileName));
+        enhanced.Should().Contain(
+            "\"apple2-iie-enhanced-prodos\": { \"machine\": \"apple2-iie-enhanced\", \"environment\": \"prodos\", \"defines\": { \"LOWERCASE\": 1 } }");
+
+        // ProDOS 2.4.3's disk is the user's own, so the workflow and the README build without it, and say why.
+        string workflow = File.ReadAllText(Path.Join(_folder, "apple2-prodos", ".github", "workflows", "build.yml"));
+        workflow.Should().Contain("run: dotnet retrocore build --all --allow-missing-media\n");
+        workflow.Should().Contain("run: dotnet retrocore test --allow-missing-media\n");
+        string readme = File.ReadAllText(Path.Join(_folder, "apple2-prodos", "README.md"));
+        readme.Should().Contain("dotnet retrocore build --all --allow-missing-media\n");
+        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
+        readme.Should().Contain("`apple2-prodos` boots a disk that the SDK does not carry");
+        File.ReadAllText(Path.Join(_folder, "apple2", "README.md")).Should().NotContain("--allow-missing-media", "DOS 3.3's disk is the SDK's");
+    }
+
+    /// <summary>
+    ///  Every environment of the 6809 and Z80 templates builds, for each family's machine and another of its machines:
+    ///  a target gets its family's console where the template has one and its environment's folder, and builds its
+    ///  program alone where its boot disk is the user's own and not found.
+    /// </summary>
+    /// <param name="template">The template.</param>
+    /// <param name="machines">The names to give <c>--machines</c>, one project each.</param>
+    [TestMethod]
+    [DataRow("6809", "coco,coco1,coco3,coco:diskbasic,coco1:diskbasic,coco3:diskbasic")]
+    [DataRow("z80", "trs80,trs80-model3,trs80:trsdos,trs80-model4:trsdos,trs80:cpm,kaypro,apple2,apple2-iiplus:cpm,apple2-iie:cpm")]
+    public void EachEnvironmentBuilds(string template, string machines)
+    {
+        foreach (string machine in machines.Split(','))
+        {
+            string project = Path.Join(_folder, template, machine.Replace(':', '-'));
+            (int code, _, string error) = Run(init: false, template, "greet", "--machines", machine, "--output", project);
+            code.Should().Be(0, error);
+            ProjectTarget target = RetrocoreProject.Load(project).Targets.Single();
+            string[] platforms = [.. Directory.EnumerateDirectories(Path.Join(project, "src", "platform")).Select(folder => Path.GetFileName(folder)).Order()];
+            string family = target.Machine.Family;
+            string[] expected = family is "kaypro" or "apple2" ? [target.Environment] : [family, target.Environment];
+
+            platforms.Should().BeEquivalentTo(expected, machine);
+            File.Exists(Path.Join(project, "tests", "hello.transcript")).Should().BeTrue($"{machine}'s project has the transcript its workflow plays");
+            TargetBuild build = ProjectBuild.Build(target);
+            File.Exists(build.Binary).Should().BeTrue(machine);
+        }
+
+        // The README's notes and example are the template's, and the transcript plays where no disk of the user's own is
+        // needed.
+        string first = Path.Join(_folder, template, template == "z80" ? "trs80" : "coco");
+        string readme = File.ReadAllText(Path.Join(first, "README.md"));
+        readme.Should().NotContain(Placeholder, "every placeholder is filled");
+        readme.Should().Contain(template == "z80"
+            ? "\"trs80-model3-level2\": { \"machine\": \"trs80-model3\", \"environment\": \"level2\" }"
+            : "\"coco3-diskbasic\": { \"machine\": \"coco3\", \"environment\": \"diskbasic\" }");
+
+        using StringWriter played = new();
+        using StringWriter failures = new();
+        TestCommand.Run(["--project", first], played, failures).Should().Be(0, failures.ToString());
+        played.ToString().ReplaceLineEndings("\n").Should().EndWith("1 passed, 0 failed, 0 skipped.\n");
+
+        if (template == "z80")
+        {
+            readme.Should().Contain("""
+                - The DOS owns the console under TRSDOS and CP/M, so a `trsdos` target's console is `src/platform/trsdos/`'s, which
+                  replaces the TRS-80's,
+                """.ReplaceLineEndings("\n"), "the template's notes are bullets, a line after one continuing it");
+
+            string trsdos = File.ReadAllText(Path.Join(_folder, "z80", "trs80-trsdos", RetrocoreProject.FileName));
+            trsdos.Should().Contain("\"trs80-trsdos\": { \"machine\": \"trs80-model3\", \"environment\": \"trsdos\" }");
+            string model4 = File.ReadAllText(Path.Join(_folder, "z80", "trs80-model4-trsdos", RetrocoreProject.FileName));
+            model4.Should().Contain("\"trs80-model4-trsdos\": { \"machine\": \"trs80-model4\", \"environment\": \"trsdos\" }");
+            string apple2 = File.ReadAllText(Path.Join(_folder, "z80", "apple2", RetrocoreProject.FileName));
+            apple2.Should().Contain("\"apple2-cpm\": { \"machine\": \"apple2-iie-enhanced\", \"environment\": \"cpm\" }");
+            File.ReadAllText(Path.Join(_folder, "z80", "kaypro", "README.md")).Should().Contain("--allow-missing-media");
+            File.ReadAllText(Path.Join(_folder, "z80", "trs80", "README.md")).Should().NotContain("--allow-missing-media", "Level II needs no disk");
+        }
+        else
+        {
+            File.ReadAllText(Path.Join(_folder, "6809", "coco-diskbasic", "README.md")).Should().NotContain("--allow-missing-media", "the SDK makes Disk BASIC's disk");
+        }
     }
 
     /// <summary>
@@ -158,8 +272,12 @@ public sealed class ProjectScaffoldTests
         Refusal("6502", "game", "--machines", "atari", "--output", other).Should().Contain("The 6502 template has no machine 'atari'");
         string twice = Refusal("6502", "game", "--machines", "apple2,apple2-iiplus", "--output", other);
         twice.Should().Contain("'apple2-iiplus' gives the target apple2-dos again");
+        Refusal("6502", "game", "--machines", "apple2:sos", "--output", other).Should().Contain("The 6502 template's apple2 has no environment 'sos'; it has dos33, prodos.");
+        Refusal("6502", "game", "--machines", "apple2-ii:prodos", "--output", other).Should().Contain(
+            "The 6502 template's apple2 environment prodos does not build for apple2-ii; it builds for apple2-iie-enhanced, apple2-iie, apple2-iiplus.");
+
         Refusal("6502", "my game", "--output", other).Should().Contain("'my game' cannot name a project");
-        Refusal("z80", "game", "--output", other).Should().Contain("There is no template 'z80'; the templates are 6502.");
+        Refusal("pdp11", "game", "--output", other).Should().Contain("There is no template 'pdp11'; the templates are 6502, 6809, z80.");
         Run(init: false, "6502").Code.Should().Be(2);
 
         // A folder where a repository file goes, or a file where one of its folders goes, is refused before anything
@@ -257,7 +375,8 @@ public sealed class ProjectScaffoldTests
     }
 
     /// <summary>
-    ///  <c>retrocore new --list --json</c> gives each template's families and machines, for tools to read.
+    ///  <c>retrocore new --list --json</c> gives each template's families, their environments and machines, for tools
+    ///  to read.
     /// </summary>
     [TestMethod]
     public void ListGivesTheTemplatesAsJson()
@@ -272,11 +391,108 @@ public sealed class ProjectScaffoldTests
         Text(apple2, "name").Should().Be("apple2");
         Text(apple2, "target").Should().Be("apple2-dos");
         Texts(apple2, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iiplus", "apple2-ii");
+        Text(apple2, "environments", 0, "environment").Should().Be("dos33");
+        JsonNode prodos = At(apple2, "environments", 1);
+        Text(prodos, "environment").Should().Be("prodos");
+        Text(prodos, "machine").Should().Be("apple2-iiplus");
+        Text(prodos, "target").Should().Be("apple2-prodos");
+        Texts(prodos, "machines").Should().Equal("apple2-iie-enhanced", "apple2-iie", "apple2-iiplus");
 
         (code, output, _) = Run(init: false, "--list");
         code.Should().Be(0);
         output.Should().Contain("6502: 6502 assembly");
         output.Should().Contain("  pet: pet-basic (pet4032, basic); machines pet2001-basic2, pet2001, pet4032, pet4032-business");
+        output.Should().Contain("  apple2:prodos: apple2-prodos (apple2-iiplus, prodos); machines apple2-iie-enhanced, apple2-iie, apple2-iiplus");
+    }
+
+    /// <summary>
+    ///  The 6809 and Z80 templates' sources are their samples', file for file, which <see cref="ProjectLaunchTests"/>
+    ///  boots on each target, so a change to one is made to the other.
+    /// </summary>
+    /// <param name="name">The template, named as its folder and its sample's.</param>
+    [TestMethod]
+    [DataRow("6809")]
+    [DataRow("z80")]
+    public void ATemplatesSourcesAreItsSamples(string name)
+    {
+        string template = Path.Join(ProjectTemplate.DefaultRoot, name, "src");
+        string sample = Path.Join(RepositoryRoot(), "sample", name, "src");
+        static string[] Files(string folder) =>
+            [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file).Replace('\\', '/')).Order(StringComparer.Ordinal)];
+
+        Files(template).Should().Equal(Files(sample));
+        foreach (string file in Files(sample))
+        {
+            File.ReadAllText(Path.Join(template, file)).Should().Be(File.ReadAllText(Path.Join(sample, file)), $"{name}'s src/{file} is the sample's");
+        }
+    }
+
+    /// <summary>
+    ///  A family named alone is its first environment on the machine its name means there, which that environment may
+    ///  give: here the TRS-80's <c>cpm</c>, on the Model 4, though the family's own machine is the Model I. A family
+    ///  that gives an environment or a suffix twice is refused as its template loads.
+    /// </summary>
+    [TestMethod]
+    public void AFamilysFirstEnvironmentMayGiveItsOwnMachine()
+    {
+        string templates = Path.Join(_folder, "templates");
+        Write("templates/common/README.md", "# {{name}}\n");
+        Write("templates/z80/template.json", """
+            {
+              "description": "Z80", "cpu": "z80", "sources": ["src/*.s"],
+              "families": {
+                "trs80": {
+                  "machine": "trs80-model1-level2",
+                  "environments": [
+                    { "environment": "cpm", "suffix": "cpm", "machine": "trs80-model4" },
+                    { "environment": "level2", "suffix": "level2" }
+                  ]
+                }
+              }
+            }
+            """);
+
+        (int code, string output, string error) = Run(templates, "z80", "game", "--machines", "trs80,trs80:level2", "--output", Path.Join(_folder, "game"));
+        code.Should().Be(0, error);
+        output.Should().Contain("game: 2 targets, trs80-cpm, trs80-level2.");
+        string project = File.ReadAllText(Path.Join(_folder, "game", RetrocoreProject.FileName));
+        project.Should().Contain("\"trs80-cpm\": { \"machine\": \"trs80-model4\", \"environment\": \"cpm\" }");
+        project.Should().Contain("\"trs80-level2\": { \"machine\": \"trs80-model1-level2\", \"environment\": \"level2\" }");
+
+        Write("templates/z80/template.json", """
+            {
+              "description": "Z80", "cpu": "z80", "sources": ["src/*.s"],
+              "families": {
+                "trs80": {
+                  "machine": "trs80-model3",
+                  "environments": [{ "environment": "level2", "suffix": "x" }, { "environment": "trsdos", "suffix": "x" }]
+                }
+              }
+            }
+            """);
+
+        (code, _, error) = Run(templates, "--list");
+        code.Should().Be(1);
+        error.Should().Contain("family 'trs80' gives an environment or a suffix twice.");
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Join(root, "Retrocore.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        return root ?? throw new InvalidOperationException("The repository root was not found.");
+    }
+
+    private static (int Code, string Output, string Error) Run(string templates, params string[] args)
+    {
+        using StringWriter output = new();
+        using StringWriter error = new();
+        int code = NewCommand.Run(init: false, args, output, error, templates);
+        return (code, output.ToString(), error.ToString());
     }
 
     private static (int Code, string Output, string Error) Run(bool init, params string[] args)

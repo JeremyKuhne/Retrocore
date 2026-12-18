@@ -5,7 +5,7 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Tracks a 6800's calls on its stack: <c>JSR</c>, <c>BSR</c>, <c>SWI</c> and interrupts.
+///  Tracks a 6800's or 6801's calls on its stack: <c>JSR</c>, <c>BSR</c>, <c>SWI</c> and interrupts.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -34,14 +34,23 @@ internal sealed class M6800CallStack : FrameTracker
     internal const byte SwiOpcode = 0x3F;
     private const byte TxsOpcode = 0x35;
 
+    // JSR direct, which the 6801 adds; the 6800 has no instruction there.
+    private const byte JsrDirectOpcode = 0x9D;
+
     private readonly IDebugMemory _memory;
+    private readonly bool _m6801;
 
     /// <summary>
     ///  Creates the stack over a machine's memory.
     /// </summary>
     /// <param name="memory">The memory.</param>
-    internal M6800CallStack(IDebugMemory memory)
-        : base(pageStack: false, pointsAtLastByte: false) => _memory = memory;
+    /// <param name="m6801">Whether the CPU is a 6801, which adds <c>JSR</c> direct.</param>
+    internal M6800CallStack(IDebugMemory memory, bool m6801 = false)
+        : base(pageStack: false, pointsAtLastByte: false)
+    {
+        _memory = memory;
+        _m6801 = m6801;
+    }
 
     /// <summary>
     ///  Records what an instruction, or an interrupt's entry, did to the stack.
@@ -100,7 +109,7 @@ internal sealed class M6800CallStack : FrameTracker
             return;
         }
 
-        if (lowered == 2 && CallLength(ran) is int length)
+        if (lowered == 2 && CallLength(ran, _m6801) is int length)
         {
             int call = (after.StackPointer + 1) & 0xFFFF;
             ushort stored = Word(call);
@@ -116,15 +125,17 @@ internal sealed class M6800CallStack : FrameTracker
     /// </summary>
     /// <param name="memory">The memory.</param>
     /// <param name="address">The instruction's address.</param>
+    /// <param name="m6801">Whether the CPU is a 6801, which adds <c>JSR</c> direct.</param>
     /// <returns>
     ///  The target and length, the target 0 for <c>JSR</c> indexed, whose target depends on X, and the vector's address
     ///  for <c>SWI</c>; or null when the instruction is not a call.
     /// </returns>
-    internal static (ushort Target, int Length)? CallAt(IDebugMemory memory, ushort address)
+    internal static (ushort Target, int Length)? CallAt(IDebugMemory memory, ushort address, bool m6801 = false)
     {
         byte first = memory.Peek((ushort)(address + 1));
         return memory.Peek(address) switch
         {
+            JsrDirectOpcode when m6801 => (first, 2),
             0xBD => ((ushort)((first << 8) | memory.Peek((ushort)(address + 2))), 3),
             0xAD => (0, 2),
             0x8D => ((ushort)(address + 2 + (sbyte)first), 2),
@@ -136,9 +147,10 @@ internal sealed class M6800CallStack : FrameTracker
     // LDS in any mode, and TXS, which load S.
     private static bool SwitchesStack(byte opcode) => opcode is 0x8E or 0x9E or 0xAE or 0xBE or TxsOpcode;
 
-    // JSR extended and indexed and BSR, as CallAt gives them; SWI lowers S by seven.
-    private static int? CallLength(byte opcode) => opcode switch
+    // JSR extended, indexed and, on the 6801, direct, and BSR, as CallAt gives them; SWI lowers S by seven.
+    private static int? CallLength(byte opcode, bool m6801) => opcode switch
     {
+        JsrDirectOpcode when m6801 => 2,
         0xBD => 3,
         0xAD or 0x8D => 2,
         _ => null

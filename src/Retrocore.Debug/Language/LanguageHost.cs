@@ -92,6 +92,11 @@ internal static partial class LanguageHost
     internal const string AtariBasicId = "retrocore-atari";
 
     /// <summary>
+    ///  The VS Code language of the Adam's SmartBASIC documents.
+    /// </summary>
+    internal const string SmartBasicId = "retrocore-smartbasic";
+
+    /// <summary>
     ///  The VS Code language of a BASIC document whose pragma or file name gives its dialect.
     /// </summary>
     internal const string BasicId = "retrocore-basic";
@@ -122,6 +127,7 @@ internal static partial class LanguageHost
         or CbmBasicId
         or PetBasicId
         or AtariBasicId
+        or SmartBasicId
         or BasicId;
 
     // Serves the requests about a machine that is off (LanguageHost.Machine.cs).
@@ -422,7 +428,7 @@ internal static partial class LanguageHost
         if (analysis?.Find(word.Word, path, position.Line, macro10) is { Count: > 0 } sites) { return sites; }
 
         // A local label: the nearest line in this file that defines it.
-        if (SourceText.LocalDefinition(lines, word.Word, position.Line) is { } local)
+        if (SourceText.LocalDefinition(lines, word.Word, position.Line, SourceText.SupportsWidthAssertions(path, lines, analysis)) is { } local)
         {
             return [local with { Path = path }];
         }

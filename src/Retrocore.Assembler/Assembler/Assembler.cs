@@ -133,12 +133,14 @@ public sealed partial class Assembler
     /// <param name="line">The line index used by operand diagnostics.</param>
     /// <param name="unsupported">The unrecognized directive, or empty.</param>
     /// <param name="error">The diagnostic message, or null when the line is valid.</param>
+    /// <param name="dialect">The dialect of the expanded line.</param>
     /// <returns>The statement, or null for a blank, comment-only or invalid line.</returns>
     internal static AssemblyStatement? ParseLine(
         ReadOnlyMemory<char> sourceLine,
         int line,
         out ReadOnlySpan<char> unsupported,
-        out string? error)
+        out string? error,
+        AssemblyDialect dialect = AssemblyDialect.Native)
     {
         unsupported = default;
         error = null;
@@ -223,7 +225,7 @@ public sealed partial class Assembler
             return null;
         }
 
-        if (!TryGetStatementKind(operation.Span, out AssemblyStatementKind? kind))
+        if (!TryGetStatementKind(operation.Span, dialect, out AssemblyStatementKind? kind))
         {
             unsupported = operation.Span;
             error = $"Unsupported directive '{operation}'.";
@@ -341,7 +343,7 @@ public sealed partial class Assembler
                 throw new ArgumentException("Statement operation and operand are required.", nameof(project));
             }
 
-            if (!TryGetStatementKind(node.OperationMemory.Span, out AssemblyStatementKind? kind) || kind != node.Kind)
+            if (!TryGetStatementKind(node.OperationMemory.Span, node.Dialect, out AssemblyStatementKind? kind) || kind != node.Kind)
             {
                 diagnostics.Add(new("Statement kind does not match its operation.", node.Location, index));
             }
@@ -420,10 +422,12 @@ public sealed partial class Assembler
     ///  Classifies operation syntax without normalization or checking the selected CPU's instruction set.
     /// </summary>
     /// <param name="operation">The mnemonic or directive in any case, or empty text for a label-only node.</param>
+    /// <param name="dialect">The dialect of the statement.</param>
     /// <param name="kind">The syntax category on success, or null for an unsupported directive.</param>
     /// <returns>Whether the operation has a supported syntax category.</returns>
     private static bool TryGetStatementKind(
         ReadOnlySpan<char> operation,
+        AssemblyDialect dialect,
         [NotNullWhen(returnValue: true)] out AssemblyStatementKind? kind)
     {
         if (operation.IsEmpty)
@@ -439,15 +443,20 @@ public sealed partial class Assembler
             // Length dispatch limits directive comparisons; instruction classification never compares text.
             kind = operation.Length switch
             {
+                3 when operation.Equals(".A8", StringComparison.OrdinalIgnoreCase)
+                    || operation.Equals(".I8", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.ImmediateWidth,
                 4 when operation.Equals(".EQU", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Constant,
                 4 when operation.Equals(".RES", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Reserve,
                 4 when operation.Equals(".ORG", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Origin,
                 4 when operation.Equals(".CPU", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Cpu,
                 4 when operation.Equals(".SET", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Variable,
+                4 when operation.Equals(".A16", StringComparison.OrdinalIgnoreCase)
+                    || operation.Equals(".I16", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.ImmediateWidth,
                 4 when operation.Equals(".DUM", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.DummyStart,
                 5 when operation.Equals(".BYTE", StringComparison.OrdinalIgnoreCase)
                     || operation.Equals(".WORD", StringComparison.OrdinalIgnoreCase)
                     || operation.Equals(".DBYT", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Data,
+                5 when dialect == AssemblyDialect.Ca65 && operation.Equals(".ADDR", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Data,
                 5 when operation.Equals(".DEND", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.DummyEnd,
                 5 when operation.Equals(".PROC", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Procedure,
                 6 when operation.Equals(".DWORD", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Data,

@@ -4,12 +4,22 @@
   "sources": ["src/*.s"],
   "entry": "Main",
   "defines": { "LOWERCASE": 0 },
+  "notes": [
+    "SOS owns the Apple III's screen, so an Apple III target's console is `src/platform/sos/`'s, and the Apple III has",
+    "  no folder of its own. A model's folder, such as `src/platform/apple2-iie/`, is added by hand where one is needed.",
+    "`LOWERCASE` is a build switch: the project gives every target 0, and a target whose machine shows lowercase sets it",
+    "  to 1 in its `defines`."
+  ],
+  "example": "\"apple2-bare\": { \"machine\": \"apple2-iie-enhanced\", \"environment\": \"bare\", \"defines\": { \"LOWERCASE\": 1 } }",
   "families": {
-    "apple1": { "machine": "apple1", "environment": "wozmon", "suffix": "wozmon" },
-    "apple2": { "machine": "apple2-iiplus", "environment": "dos33", "suffix": "dos" },
-    "apple3": { "machine": "apple3", "environment": "sos", "suffix": "sos" },
-    "pet": { "machine": "pet4032", "environment": "basic", "suffix": "basic" },
-    "bbc": { "machine": "bbcb", "environment": "dfs", "suffix": "dfs" }
+    "apple1": { "machine": "apple1", "environments": [{ "environment": "wozmon", "suffix": "wozmon" }] },
+    "apple2": {
+      "machine": "apple2-iiplus",
+      "environments": [{ "environment": "dos33", "suffix": "dos" }, { "environment": "prodos", "suffix": "prodos" }]
+    },
+    "apple3": { "machine": "apple3", "environments": [{ "environment": "sos", "suffix": "sos" }] },
+    "pet": { "machine": "pet4032", "environments": [{ "environment": "basic", "suffix": "basic" }] },
+    "bbc": { "machine": "bbcb", "environments": [{ "environment": "dfs", "suffix": "dfs" }] }
   },
   "machineDefines": {
     "apple2-iie": { "LOWERCASE": 1 },

@@ -407,6 +407,9 @@ internal static class MachineCatalog
         new("adam", "Coleco Adam",
             "Z80 at 3.58 MHz, 64 KB, the TMS9928A's 256x192 screen, the SN76489A, a keyboard and SmartWriter",
             Options(("machine", "adam")), [s_adamExpander, s_adamSound]),
+        new("alto", "Xerox Alto II",
+            "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
+            Options(("machine", "alto")), []),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "d13"];
@@ -456,6 +459,7 @@ internal static class MachineCatalog
         ["lisa"] = new(["image", "dc42"], [], [], []),
         ["colecovision"] = new([], [], ["col", "rom", "bin"], []),
         ["adam"] = new(["dsk", "imd", "dmk"], ["ddp"], ["col", "rom", "bin"], [], "dataPack1"),
+        ["alto"] = new(["dsk"], [], [], []),
     };
 
     // The models a launch option names, as the debug host reads them, by machine: an alias, or none for its default.

@@ -95,6 +95,7 @@ internal sealed class RetrocoreProject
     };
 
     private readonly List<ProjectTarget> _targets = [];
+    private readonly List<InvalidTarget> _invalid = [];
 
     private RetrocoreProject(string file)
     {
@@ -164,15 +165,32 @@ internal sealed class RetrocoreProject
     internal IReadOnlyList<ProjectTarget> Targets => _targets;
 
     /// <summary>
+    ///  Gets the targets the file gives that cannot be built as written, in the file's order, each with its problem: a
+    ///  target that is wrong leaves the project's other targets to build.
+    /// </summary>
+    internal IReadOnlyList<InvalidTarget> InvalidTargets => _invalid;
+
+    /// <summary>
     ///  Finds a target by name.
     /// </summary>
     /// <param name="name">The target's name, compared exactly.</param>
     /// <returns>The target.</returns>
-    /// <exception cref="ProjectException">The project has no such target; the message lists those it has.</exception>
+    /// <exception cref="ProjectException">
+    ///  The project has no such target, and the message lists those it has, or the target is invalid, and the message
+    ///  is its problem.
+    /// </exception>
     internal ProjectTarget Target(string name) =>
         _targets.FirstOrDefault(target => target.Name == name)
             ?? throw new ProjectException(
-                $"{File}: there is no target '{name}'; the targets are {string.Join(", ", _targets.Select(target => target.Name))}.");
+                _invalid.FirstOrDefault(invalid => invalid.Name == name)?.Problem
+                    ?? $"{File}: there is no target '{name}'; the targets are {string.Join(", ", TargetNames)}.");
+
+    /// <summary>
+    ///  Gets the names of every target the file gives, valid or not, in the file's order.
+    /// </summary>
+    internal IEnumerable<string> TargetNames => _names;
+
+    private readonly List<string> _names = [];
 
     /// <summary>
     ///  Loads the projects a path names: a project's folder or file, or a root file's folder or file, whose
@@ -313,10 +331,30 @@ internal sealed class RetrocoreProject
 
         foreach ((string targetName, JsonNode? target) in targets)
         {
-            project._targets.Add(Target(project, targetName, target));
+            project._names.Add(targetName);
+            try
+            {
+                project._targets.Add(Target(project, targetName, target));
+            }
+            catch (ProjectException exception)
+            {
+                project._invalid.Add(new(targetName, Naming(file, targetName, exception.Message)));
+            }
         }
 
         return project;
+    }
+
+    // A target's problem names the file and the target, as a message from a reader the project's own fields share (a
+    // source's dialect, a file's address) names only the file.
+    private static string Naming(string file, string target, string problem)
+    {
+        string prefix = $"{file}: ";
+        string rest = problem.StartsWith(prefix, StringComparison.Ordinal) ? problem[prefix.Length..] : problem;
+        return rest.Contains($"target {target}", StringComparison.Ordinal)
+            || rest.Contains($"target name '{target}'", StringComparison.Ordinal)
+                ? $"{prefix}{rest}"
+                : $"{prefix}target {target}: {rest}";
     }
 
     private static ProjectTarget Target(RetrocoreProject project, string name, JsonNode? node)
@@ -337,7 +375,13 @@ internal sealed class RetrocoreProject
         string machineId = json["machine"] is { } machineNode ? Text(file, $"{where}'s 'machine'", machineNode) : throw Missing(file, where, "machine");
         CatalogMachine machine = CatalogMachine.Find(machineId)
             ?? throw new ProjectException(
-                $"{file}: {where}: there is no machine '{machineId}'; the machines are {string.Join(", ", CatalogMachine.All.Select(known => known.Id))}.");
+                $"{file}: {where}: there is no machine '{machineId}'; the machines are {string.Join(", ", CatalogMachine.Targets.Select(known => known.Id))}.");
+
+        if (machine.Cpu is null)
+        {
+            throw new ProjectException(
+                $"{file}: {where}: a project can't target {machine.Id}: its programs are its emulator's instructions and microcode, which a project doesn't build; launch it from a launch configuration, Start Machine or the Desktop.");
+        }
 
         string environment = json["environment"] is { } environmentNode
             ? Text(file, $"{where}'s 'environment'", environmentNode)

@@ -62,7 +62,7 @@ public sealed partial class BasicProgram
                 diagnostics.Add(new(
                     Math.Max(first, 0),
                     BasicSeverity.Error,
-                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, mbasic, model100, cbmbasic, bbcbasic or atari."));
+                    $"'{named}' is not a BASIC dialect; use applesoft, integer, apple1, level2, level1, business, colorbasic, mbasic, model100, cbmbasic, bbcbasic, atari or smartbasic."));
 
                 return Failed(diagnostics);
             }
@@ -86,8 +86,10 @@ public sealed partial class BasicProgram
         statements = Number(dialect, statements, step, labeled, diagnostics);
         Dictionary<string, BasicLabel> labels = Name(statements, marks, diagnostics);
 
-        // Atari BASIC numbers a program's variables as its lines are typed, so the program has a dialect of its own.
+        // Atari BASIC and SmartBASIC number a program's variables as its lines are typed, so the program has a dialect
+        // of its own.
         if (dialect is AtariBasicDialect) { dialect = AtariBasicDialect.Fresh(); }
+        if (dialect is SmartBasicDialect) { dialect = SmartBasicDialect.Fresh(); }
 
         SortedDictionary<int, (BasicLine Line, int Source)> program = [];
         int previous = -1;

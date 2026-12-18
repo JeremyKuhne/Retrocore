@@ -42,6 +42,7 @@ internal sealed class BasicDocuments
         LanguageHost.Model100Id => BasicDialect.Model100,
         LanguageHost.CbmBasicId or LanguageHost.PetBasicId => BasicDialect.PetBasic4,
         LanguageHost.AtariBasicId => BasicDialect.AtariBasic,
+        LanguageHost.SmartBasicId => SmartBasicDialect.Instance,
         _ => null
     };
 

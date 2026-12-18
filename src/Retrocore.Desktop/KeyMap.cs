@@ -291,6 +291,16 @@ internal static class KeyMap
             [Key.PageDown] = 0xC7,
             [Key.CapsLock] = 0xD8
         },
+
+        // The Alto's keyboard types through its keys (AltoKeyboard's typing): Return, BS, TAB, ESC and DEL.
+        ["alto"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Back] = 8,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Delete] = 127
+        },
     };
 
     /// <summary>

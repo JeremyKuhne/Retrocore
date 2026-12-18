@@ -210,6 +210,25 @@ internal sealed partial class SourceMapModule : IDebugModule
     public IEnumerable<uint> DataStatements =>
         _statements.Where(statement => statement.Data).Select(statement => statement.Address);
 
+    /// <summary>
+    ///  Gets the actual storage runs of source data, independently of the current mapping.
+    /// </summary>
+    internal IEnumerable<(uint StatementStart, AssemblyAddressRange Range)> DataRuns
+    {
+        get
+        {
+            foreach (Statement statement in _statements)
+            {
+                if (!statement.Data) { continue; }
+                yield return (statement.Address, new((int)statement.Address, 0, statement.FirstLength));
+                if (statement.FirstLength != statement.Bytes.Length)
+                {
+                    yield return (statement.Address, new((int)statement.SecondAddress, statement.FirstLength, statement.Bytes.Length - statement.FirstLength));
+                }
+            }
+        }
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>

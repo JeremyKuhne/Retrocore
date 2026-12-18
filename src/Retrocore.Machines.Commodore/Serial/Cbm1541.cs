@@ -37,7 +37,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   knows the disk changed and reads its BAM again; so the sensor reads protected for 0.1 second after each.
 ///  </para>
 /// </remarks>
-public sealed class Cbm1541
+public sealed class Cbm1541 : ISerialDrive
 {
     private readonly byte[] _rom = new byte[0x4000];
     private readonly byte[] _ram = new byte[0x800];

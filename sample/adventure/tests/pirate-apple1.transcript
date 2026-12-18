@@ -1,0 +1,10 @@
+# Pirate Adventure's opening on the Apple-1, whose console reads the keyboard itself, so lines are typed as keys and
+# each is followed by what it brings. The Apple-1 shows only capitals.
+targets: apple1 apple1-wozmon
+case: any
+input: keys
+I'm in a Flat in london
+> GET RUM
+OK
+> CLIMB STAIRS
+I'm in a alcove

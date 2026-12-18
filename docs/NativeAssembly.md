@@ -1,8 +1,8 @@
 # Native assembly language reference
 
 The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
-8080, 8085 and 68000 sources share their directives, expressions, preprocessing and scopes, and differ only in their
-instructions. The SDK's ROM sources are written in it.
+8080, 8085, 68000 and TMS 9900 sources, and the TI-99/4A's GPL byte code, share their directives, expressions,
+preprocessing and scopes, and differ only in their instructions. The SDK's ROM sources are written in it.
 
 Native borrows ca65's preprocessing (macros, `.define`, `.struct`, `.charmap` and its functions) but has its own
 expression syntax, and it writes Z80 and 68000 memory operands in brackets so that parentheses always group.
@@ -18,12 +18,14 @@ checks them.
 - [Layout and sections](#layout-and-sections)
 - [CPUs and instructions](#cpus-and-instructions)
 - [6502 operands](#6502-operands)
-- [W65C816 fixed-width tooling](#w65c816-fixed-width-tooling)
+- [W65C816 tooling](#w65c816-tooling)
 - [Z80 operands](#z80-operands)
 - [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
 - [8080 and 8085 operands](#8080-and-8085-operands)
 - [68000 operands](#68000-operands)
+- [TMS 9900 operands](#tms-9900-operands)
+- [GPL operands](#gpl-operands)
 - [Macros](#macros)
 - [Conditionals](#conditionals)
 - [Repeats](#repeats)
@@ -452,7 +454,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `Wdc65C02` | The WDC 65C02, with `BRA`, `PHX`/`PHY`/`PLX`/`PLY`, `STZ`, `TRB`, `TSB`, `WAI`, `STP`, and the bit instructions `BBR0`-`BBR7`, `BBS0`-`BBS7`, `RMB0`-`RMB7`, `SMB0`-`SMB7`. |
 | `Rockwell65C02` | The Rockwell 65C02: the WDC set without `WAI` and `STP`. |
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
-| `W65C816` | The WDC 65C816's [fixed-width forms](#w65c816-fixed-width-tooling), with 24-bit addresses and a 16-bit program counter within each bank. Tooling only. |
+| `W65C816` | The WDC 65C816, with [explicit immediate widths](#w65c816-tooling), 24-bit addresses, and a 16-bit program counter within each bank. Tooling only. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
 | `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
@@ -460,6 +462,8 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `M68000` | The Motorola 68000, with 24-bit addresses. |
+| `TMS9900` | The Texas Instruments TMS 9900. |
+| `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
 
 An instruction is a mnemonic and its operand. Where one instruction has several encodings, such as the Z80's
@@ -507,31 +511,50 @@ Message: .byte 0
 
 A branch target must be within -128 to +127 bytes.
 
-## W65C816 fixed-width tooling
+## W65C816 tooling
 
 Use `.cpu W65C816` for native assembly and language-server completions. A near branch, `JMP` or `JSR` stays in
 the program bank; use `JML` or `JSL` for a long jump or call. `l:` selects a long address where a form supports it.
 `a:` can choose a 16-bit encoded offset, but does not establish a data bank. See the
 [bank and operand rules](Development.md#w65c816-encoding-contract) for address qualification and width selection.
 
-The assembler does not track the processor mode, M or X flags, direct-page register or data bank. For example,
-`SEP #$20` is a fixed-width instruction, but it does not make `LDA #$12` assemble: the width of that immediate
-requires M. Encode such instructions explicitly with `.byte` if you know their width. Disassembly preserves bytes
-where an unknown width prevents decoding; it does not guess where the next instruction begins.
+Use `.a8` or `.a16` for accumulator immediates and `.i8` or `.i16` for index immediates. These directives take
+no label or operand and emit no bytes. Each controls only its own class of immediates; both start unknown
+and reset to unknown on every `.cpu` directive.
+
+```asm
+.cpu W65C816
+.a16
+.i8
+        lda #$1234
+        ldx #$56
+```
+
+The directives describe the encoding, not the running CPU. They do not execute `REP` or `SEP`. The assembler
+does not track E, M, X, the direct-page register, or the data bank, so `SEP #$20` alone does not establish a width
+for `LDA #$12`. The assembler rejects an immediate whose required width has not been declared. Disassembly
+preserves bytes where the width is unknown; it does not guess where the next instruction begins.
+When disassembly knows an immediate's width and can place the instruction without crossing a bank seam
+or hiding an annotation, the export emits the needed `.a8`/`.a16` or `.i8`/`.i16` directive and the instruction.
 
 For disassembly, `--hints` can give the known mode at exact instruction addresses, for example
 `"modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }`. The flags are CPU bits:
 `m: false` selects a 16-bit accumulator immediate in native mode, and `x: true` selects an 8-bit index immediate.
 Omitted bits are unknown, and `e: true` fixes both widths to eight bits. A hint does not mark its address as an
-entry point or carry to the next instruction. The exporter still emits state-dependent instructions as `.byte`,
-since the native assembler does not interpret these hints.
+entry point or carry to the next instruction. The assembler reads the exported width directives, not the hints.
 
 With `"inferModes": true`, W65C816 flow analysis can infer widths along statically known paths in the same bank.
 It tracks carry for `XCE` and the width changes from `REP` and `SEP`. Paths must agree at joins. An unknown
 saved status forgets its flags, a call return supplies no mode, and an opaque transfer leaves only explicit
 mode hints in effect. Indirect jumps remain opaque for mode inference, even when discovery follows an image pointer.
+A 16-bit `LDA` immediate followed by `TCD` establishes D. A native `PHK` followed by `PLB` or a completed
+block move with a destination outside PBR establishes DBR. Analysis uses those facts for unindexed memory
+and pointer references only where every modeled incoming path agrees. If a reachable successor leaves the
+image, hits a data or code-reservation boundary the analysis cannot follow, or can be rewritten by a block
+move in PBR, the analysis withholds those address facts. Software traps and waits likewise leave unmodeled
+handler edges. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
-default behavior and it does not model register values or call/return summaries.
+default behavior and it does not generally track register values or infer call/return summaries.
 
 For library callers, `Disassembler.AnalyzeBanks` can follow code references across disjoint program-bank images
 without allocating the unmapped addresses between them. Supply one flow project per bank, with explicit mode hints
@@ -556,8 +579,15 @@ multiple banks. It can verify a wrapped export internally, but `--assemble` cann
 
 No Retrocore machine runs W65C816 code. Project targets, SDK firmware builds, and debugger patch requests
 reject W65C816 source. The debugger can [disassemble mapped program banks](Breakpoints.md#the-disassembly-view),
-but there is no W65C816 launch target. Named storage-bank disassembly and Retrocore Memory's banked inspection
-remain disabled for W65C816.
+and [inspect mapped bank windows](Memory.md), but there is no W65C816 launch target. Named storage-bank
+disassembly and Retrocore Memory's banked listing and export remain disabled for W65C816.
+
+In the Merlin dialect, a first `XC` selects 65C02 and a second selects 65816. `XC XC` also selects 65816
+from that line. `MX` changes the assembler's widths without emitting code: bit 1 selects an eight-bit
+accumulator and bit 0 selects eight-bit indexes when set. Both start set, including when the build
+starts with W65C816. `IF MX` sees width assertions in native includes, and `REP` and `SEP` with constant
+masks change only the bits they name. Use `MX` to assert widths after other status changes. An `L`
+suffix forces a long address, for example `LDAL $12`.
 
 ## Z80 operands
 
@@ -780,6 +810,85 @@ Loop:   addq.l #1,d0
         bra.w Start
 Low = $0400
 Table:  .dbyt $1234, $5678
+```
+
+## TMS 9900 operands
+
+Instructions take TI's operand forms, with the native `$` for hexadecimal rather than TI's `>`. The workspace
+registers are `R0`-`R15`; a byte instruction such as `MOVB` names the register and works on its left byte.
+
+| Operand | Addressing |
+| --- | --- |
+| `R5` | A workspace register. |
+| `*R5` `*R5+` | Indirect through a register, and indirect with the register stepped by 1 for a byte or 2 for a word. |
+| `@e` | A symbolic (direct) address. |
+| `@e(R5)` | An address indexed by `R1`-`R15`; `R0` cannot index, since its code is the symbolic address. |
+
+The other operands are as TI writes them: an immediate is a plain expression, as `LI R1,10` and `LWPI $8300`; a
+jump takes its target within -256 to 254 bytes of the next instruction, as `JNE Loop`; `SBO`, `SBZ` and `TB` take a
+signed CRU bit displacement, -128 to 127; a shift count is 0 (the count in `R0`) to 15, as `SRC R5,0`; `LDCR` and
+`STCR` take a count of 1 to 16, which the disassembler writes as 16 where the encoding has 0; and `XOP` takes 0 to 15.
+Encodings whose bits the TMS 9900 ignores, such as the low five bits of `LWPI` and `RTWP`, are
+listed only with those bits clear, so the disassembler writes those words as data. `.word` keeps its little-endian
+order; `.dbyt` writes the TMS 9900's big-endian words.
+
+```asm
+.cpu TMS9900
+Start:  lwpi $8300
+        li r1,10
+Loop:   dec r1
+        jne Loop
+        mov @Table(r2),*r3+
+        movb *r4,@Table
+        bl @Start
+        sbo 1
+        tb -1
+        src r5,0
+        ldcr @Table,8
+Table:  .dbyt $1234, $5678
+```
+
+## GPL operands
+
+GPL is the byte code the TI-99/4A's console ROM interprets from GROM. Its instructions and operands follow the GPL
+Programmer's Guide (May 1979), with the native `$` for hexadecimal. A general operand (the guide's GS or GD) addresses
+CPU RAM or VDP RAM:
+
+| Operand | Addressing |
+| --- | --- |
+| `@a` | CPU RAM at `a`, an offset in the interpreter's CPU RAM. |
+| `*a` | Indirect: the address is in CPU RAM at `a`. |
+| `RAM(a)` `RAM(@a)` | VDP RAM at `a`, and VDP RAM at the address in CPU RAM at `a`. |
+| `@a(i)` `*a(i)` `RAM(a(i))` `RAM(@a(i))` | Indexed: the byte in CPU RAM at `i`, a number, is added. |
+
+The address's text picks its encoding (the guide's forms I-V): a number takes the shortest form that holds it,
+unless written in hexadecimal with three digits (at least the 12-bit form) or four (the 16-bit form), and any other
+expression takes the 16-bit form, since its value is not known when the instruction's length is. The disassembler
+writes the digits of the form it read, so its text assembles back to the same bytes.
+
+Format 1 instructions take a source then a destination, as `ADD 3,@$4A`; a plain value is an immediate, one byte, or two
+in the `D` forms (`DADD`), and an optional `#` may mark it, which does not change its width (the guide requires `#` on a
+double-byte value only in `DATA`). The shifts take the destination first, as the guide writes them, as `SRL @$4A,2`. `B`
+and `CALL` take any GROM address; `BR` and `BS` one in the same 8K. `MOVE` writes its count, source and destination with
+commas for the guide's `FROM` and `TO`, as `MOVE 8,ROM(Table),RAM($0300)`, where `ROM(a)` is a GROM source; the guide's
+`I/O` is written `IO`; `COINC` takes the mapping byte and GROM table address that follow its operands as two more, as
+`COINC RAM($300),RAM($304),0,Table`; and `RAND` always takes its range. `FMT`'s format codes, and the `MOVE` forms with
+a GROM or VDP register destination or an I=1 source, are not encoded, since the guide gives no encoding for them. The
+guide's macros (`RB`, `SB`, `TBR`, `POP`, `HOME` and Appendix A's) and its `TOP` operand are not supported. Appendix J's
+`A`, `S`, `M` and `D` assemble as `ADD`, `SUB`, `MUL` and `DIV`.
+
+```asm
+.cpu GPL
+Start:  ST 3,@$4A
+Loop:   DEC @$4A
+        CZ @$4A
+        BR Loop
+        CALL Sub
+        MOVE 2,ROM(Table),RAM($0300)
+        DADD #$0100,RAM(@$7E)
+        B Start
+Sub:    RTN
+Table:  .byte 1, 2
 ```
 
 ## Macros
@@ -1215,5 +1324,22 @@ Reassembly of wrapped output needs a mapped-load path, which is not part of the 
 | `.using` | [Using a scope's names](#using-a-scopes-names) |
 | `.word` | [Data](#data) |
 
-ca65's `.debuginfo`, `.list`, `.smart` and `.feature ubiquitous_idents` are accepted and ignored, so shared
-sources assemble.
+ca65's `.debuginfo`, `.list` and `.feature ubiquitous_idents` are accepted and ignored, so shared sources assemble.
+In ca65 source, `.p816` or `.setcpu "65816"` selects W65C816 from that line (`.ifp816` tests for it). Its
+accumulator and index immediates start at eight bits and keep their declared widths across CPU switches.
+In 65816 mode, relocatable labels in absolute segments use word operands even if placed below `$100`.
+An absolute `.org` instead gives its labels numeric values, so low addresses can use a byte operand.
+For relative branches, those values are full targets: a branch cannot reach another program bank.
+Zero-page declarations, including `.importzp` and `.import name: zeropage`, allow byte relocations
+in 65816 mode. `.exportzp` describes the export to the linker; it does not change how a source-local
+reference is encoded. Operand sizing on flat 6502 and 65C02 code is unchanged.
+Relocations add offsets linearly. A near word relocation keeps the low word; it does not turn a `JSR` into
+a cross-bank call. `.addr` retains the low word in 65816 mode and checks the ordinary word range on 6502.
+`z:`, `a:` and `f:` override the address size where a form supports it. Use `JML` and `JSL` for long
+jumps and calls; ca65 also accepts `JMP [pointer]` for the long-indirect jump. In `MVN` and `MVP`,
+an address operand contributes its bank and a `#` operand gives the bank byte directly.
+With `.smart on`, known `REP` and `SEP` masks update the widths in source order; `.smart off` stops those updates.
+Masks can use a stable absolute counter or a label defined there. Masks that still need relocation or native
+layout relaxation leave the widths unchanged and produce a warning. This does not follow runtime control flow
+or track status changes through other instructions. In ca65 source, `.align` pads the segment offset even
+when `.org` sets an absolute logical PC.

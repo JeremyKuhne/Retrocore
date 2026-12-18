@@ -19,6 +19,279 @@ namespace Retrocore.Tests;
 public sealed partial class W65C816DisassemblyTests
 {
     /// <summary>
+    ///  A physical mapping request preserves the selected bus bank and returns window-relative runs.
+    /// </summary>
+    /// <param name="address">The last address of the memory view's bank.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF)]
+    [DataRow(0xFFFFFF)]
+    public void MemoryMapUsesTheSelectedPhysicalBank(int address)
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x8000, status: 0x04, emulation: false);
+        JsonArray areas = client.Request("retro/memory/map", new JsonObject { ["memoryReference"] = $"0x{address:X6}" })
+            .Array("areas") ?? throw new AssertFailedException("Expected memory map areas.");
+
+        areas.Should().HaveCount(2);
+        JsonObject first = areas[0].Should().BeOfType<JsonObject>().Which;
+        JsonObject last = areas[1].Should().BeOfType<JsonObject>().Which;
+        first.Int("start").Should().Be(0);
+        first.Int("length").Should().Be(0xFFFF);
+        last.Int("start").Should().Be(0xFFFF);
+        last.Int("length").Should().Be(1);
+        last.String("kind").Should().Be("rom");
+        target.MappingReads.Should().HaveCount(0x10000);
+        target.MappingReads[0].Should().Be((uint)address & 0xFF0000);
+        target.MappingReads[^1].Should().Be((uint)address);
+        target.Reads.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  The memory inspector decodes the stopped opcode with its live width and reads its operands within PBR.
+    /// </summary>
+    /// <param name="pc">The program address at a bank seam.</param>
+    /// <param name="atBoundary">Whether the stopped state can supply a width.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF, true)]
+    [DataRow(0x00FFFF, true)]
+    [DataRow(0xFFFFFF, true)]
+    [DataRow(0x12FFFF, false)]
+    public void InspectorUsesLiveWidthOnlyAtABankedInstructionBoundary(int pc, bool atBoundary)
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, (uint)pc, status: 0x04, emulation: false);
+        target.AtBoundary = atBoundary;
+        target.Fill = 0xDB;
+        uint bank = (uint)pc & 0xFF0000;
+        target.Bytes[(uint)pc] = 0xA9;
+        target.Bytes[bank] = 0x34;
+        target.Bytes[bank + 1] = 0x12;
+
+        JsonObject result = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = $"0x{pc:X6}",
+            ["address"] = 0xFFFF
+        });
+
+        result.Int("address").Should().Be(0xFFFF);
+        if (atBoundary)
+        {
+            JsonObject instruction = result.Object("instruction") ?? throw new AssertFailedException("Expected a decoded instruction.");
+            instruction.String("text").Should().Be("LDA #$1234");
+            instruction.Int("size").Should().Be(3);
+        }
+        else
+        {
+            result["instruction"].Should().BeNull();
+        }
+
+        target.Reads.Should().OnlyContain(address => (address & 0xFF0000) == bank);
+    }
+
+    /// <summary>
+    ///  The banked inspector's reference analysis uses the live width and drops it when the CPU is mid-instruction.
+    /// </summary>
+    [TestMethod]
+    public void InspectorReferencesUseTheStoppedModeWithoutStaleResults()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x128000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        ReadOnlySpan<byte> code = [0xA9, 0x34, 0xDB, 0x8F, 0x00, 0xA0, 0x12, 0xDB];
+        for (int offset = 0; offset < code.Length; offset++) { target.Bytes[0x128000u + (uint)offset] = code[offset]; }
+
+        JsonObject InspectWriteTarget() => client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x12A000",
+            ["address"] = 0xA000
+        });
+
+        JsonObject wide = InspectWriteTarget();
+        wide.Int("referenceCount").Should().Be(1);
+        JsonArray references = wide.Array("references") ?? throw new AssertFailedException("Expected write references.");
+        references.Should().ContainSingle().Which.Should().BeOfType<JsonObject>().Which.Int("address").Should().Be(0x8003);
+        target.State = target.State with { Status = 0x24 };
+        InspectWriteTarget().Int("referenceCount").Should().Be(0);
+
+        target.State = target.State with { Status = 0x04, ProgramCounter = 0x8003 };
+        target.AtBoundary = false;
+        InspectWriteTarget().Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
+    ///  An explicit decode start reserves its operand across the bank seam ahead of an inferred stopped start.
+    /// </summary>
+    [TestMethod]
+    public void DecodeFromHereKeepsWrappedOperandAtTheStoppedAddress()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x80;
+        target.Bytes[0x120000] = 0xEA;
+        JsonObject Inspect(int address) => client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x12FFFF",
+            ["address"] = address,
+            ["starts"] = new JsonArray(0xFFFF)
+        });
+
+        JsonObject instruction = Inspect(0xFFFF).Object("instruction") ?? throw new AssertFailedException("Expected the explicit branch.");
+        instruction.String("text").Should().Be("BRA $12FFEB");
+        instruction.Int("size").Should().Be(2);
+        Inspect(0)["instruction"].Should().BeNull();
+        Inspect(0xFFEB).Int("referenceCount").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Matching wrapped source bytes do not make a ROM module apply to the bank's RAM.
+    /// </summary>
+    [TestMethod]
+    public void InspectorDoesNotPinSourceDataWhereItsModuleDoesNotApply()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x80;
+        target.Bytes[0x120001] = 0x0E;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-rom-data.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("    .byte $01, $80, $0E\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: BankedArea.Rom));
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120000",
+            ["address"] = 0
+        });
+
+        inspected["path"].Should().BeNull();
+        JsonObject instruction = inspected.Object("instruction") ?? throw new AssertFailedException("Expected code in RAM.");
+        instruction.String("text").Should().Be("BRA $120010");
+    }
+
+    /// <summary>
+    ///  Wrapped data still applies to RAM at the bank head when its original start is mapped as ROM.
+    /// </summary>
+    [TestMethod]
+    public void InspectorPinsWrappedDataWhenOnlyTheSecondRangeApplies()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120010, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x80;
+        target.Bytes[0x120001] = 0x3E;
+        target.Bytes[0x120010] = 0xD0;
+        target.Bytes[0x120011] = 0xEE;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-ram-data.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("    .byte $01, $80, $3E\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: BankedArea.Ram));
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120040",
+            ["address"] = 0x40
+        });
+
+        inspected["instruction"].Should().BeNull();
+        inspected.Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Adjacent ROM and RAM source coverage keeps its data even where their statements overlap.
+    /// </summary>
+    [TestMethod]
+    public void InspectorKeepsTheMappedPartsOfOverlappingDataStatements()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x12FFF0, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFF0] = 0xD0;
+        target.Bytes[0x12FFF1] = 0x0B;
+        target.Bytes[0x12FFFD] = 0x80;
+        target.Bytes[0x12FFFE] = 0x41;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x02;
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        void Add(uint origin, int size, string source, BankedArea area)
+        {
+            string path = Path.Join(AppContext.BaseDirectory, $"banked-data-{area}.s");
+            AssemblyOptions options = new(W65C816Isa.Name, (int)origin, size, allowPcWrap: true);
+            AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource(source, path), options);
+            parsed.Diagnostics.Should().BeEmpty();
+            AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+            result.Diagnostics.Should().BeEmpty();
+            info.Add(new SourceMapModule(result, area));
+        }
+
+        Add(0x12FFFF, 2, "    .byte $01, $02\n", BankedArea.Rom);
+        Add(0x12FFFD, 3, "    .byte $80, $41, $01\n", BankedArea.Ram);
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120040",
+            ["address"] = 0x40
+        });
+
+        inspected["instruction"].Should().BeNull();
+        inspected.Int("referenceCount").Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Wrapped data and the preceding label belong to the source bank, not the next bank's live instruction.
+    /// </summary>
+    [TestMethod]
+    public void InspectorIgnoresWrappedDataAndNearbyLabelsFromThePreviousBank()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x130000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x02;
+        target.Bytes[0x120001] = 0x03;
+        target.Bytes[0x130000] = 0x80;
+        target.Bytes[0x130001] = 0x0E;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-data-seam.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("Tail:\n    .byte 1, 2, 3\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: null));
+        JsonObject Inspect(int address) => client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x130000",
+            ["address"] = address
+        });
+
+        JsonObject start = Inspect(0);
+        start["label"].Should().BeNull();
+        JsonObject instruction = start.Object("instruction") ?? throw new AssertFailedException("Expected a decoded branch.");
+        instruction.String("text").Should().Be("BRA $130010");
+        JsonArray references = Inspect(0x10).Array("references") ?? throw new AssertFailedException("Expected branch references.");
+        JsonObject branch = references.Should().ContainSingle().Which.Should().BeOfType<JsonObject>().Which;
+        branch.Int("address").Should().Be(0);
+        branch["label"].Should().BeNull();
+    }
+
+    /// <summary>
     ///  The instruction at PC uses the stopped width and wraps operand reads within PBR, not the listing.
     /// </summary>
     /// <param name="pc">The program address at a bank seam.</param>
@@ -74,7 +347,7 @@ public sealed partial class W65C816DisassemblyTests
         uint start = atBoundary && !running ? 0x138000u : 0x128000u;
         target.Bytes[start] = 0xA9;
 
-        client.Fails("retro/memory/inspect", new JsonObject { ["memoryReference"] = $"0x{start:X6}" })
+        client.Fails("retro/memory/listing", new JsonObject { ["memoryReference"] = $"0x{start:X6}" })
             .Should().Contain("banked W65C816");
 
         JsonObject[] list = Disassemble(client, start, count: 3);

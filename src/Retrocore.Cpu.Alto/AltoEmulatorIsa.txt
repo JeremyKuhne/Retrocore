@@ -9,8 +9,11 @@
 #
 # PC, AC0-AC3 and CARRY are the emulator's registers (3.1): the standard microcode keeps PC in R6 and AC0-AC3 in R3-R0;
 # CARRY is the emulator's carry flip-flop. Numbers are octal, as the Alto's documents write them.
+#
+# The address width is a debugger's: it addresses memory by byte, two to a word, high byte first, so the 64K words
+# of a bank are 128K bytes, 17 bits.
 
 [isa]
 endian big
-address-bits 16
+address-bits 17
 registers PC:16 AC0:16 AC1:16 AC2:16 AC3:16 CARRY:1

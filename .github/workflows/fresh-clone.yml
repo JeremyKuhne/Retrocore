@@ -1,8 +1,9 @@
-# Checks, when started by hand, that a repository that develops with Retrocore builds from a fresh clone on each
-# system the tool runs on: the host packed as the retrocore tool, then a project retrocore new makes and the adventure
-# sample's files alone, each committed, cloned, restored with dotnet tool restore (the tool from the local pack) and
-# built with dotnet retrocore build --all (tools/Test-FreshClone.mjs). Run it from the Actions tab, or with
-# `gh workflow run fresh-clone.yml --ref <branch>`, after a change to the templates, the tool's packaging or the sample.
+# Checks, when started by hand, that a repository that develops with Retrocore builds from a fresh clone on each system
+# the tool runs on: the host packed as the retrocore tool, then a project retrocore new makes and the adventure sample's
+# files alone, each committed, cloned, restored with dotnet tool restore (the tool from the local pack) and built with
+# dotnet retrocore build --all --allow-missing-media, then played with dotnet retrocore test
+# (tools/Test-FreshClone.mjs). Run it from the Actions tab, or with `gh workflow run fresh-clone.yml --ref <branch>`,
+# after a change to the templates, the tool's packaging or the sample.
 
 name: Fresh clone
 

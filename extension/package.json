@@ -285,6 +285,21 @@
         }
       },
       {
+        "id": "retrocore-smartbasic",
+        "aliases": [
+          "SmartBASIC",
+          "smartbasic"
+        ],
+        "extensions": [
+          ".smartbasic.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-basic",
         "aliases": [
           "Retrocore BASIC"
@@ -379,6 +394,11 @@
         "path": "./syntaxes/atari.tmLanguage.json"
       },
       {
+        "language": "retrocore-smartbasic",
+        "scopeName": "source.retrocore-smartbasic",
+        "path": "./syntaxes/smartbasic.tmLanguage.json"
+      },
+      {
         "language": "retrocore-level1",
         "scopeName": "source.retrocore-level1",
         "path": "./syntaxes/level1.tmLanguage.json"
@@ -442,7 +462,8 @@
             "cbmbasic",
             "petbasic",
             "bbcbasic",
-            "atari"
+            "atari",
+            "smartbasic"
           ],
           "default": "",
           "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
@@ -507,6 +528,9 @@
       },
       {
         "language": "retrocore-atari"
+      },
+      {
+        "language": "retrocore-smartbasic"
       },
       {
         "language": "retrocore-basic"
@@ -1306,7 +1330,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|bbcbasic|atari|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|bbcbasic|atari|smartbasic|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -1933,6 +1957,7 @@
                   "lisa",
                   "colecovision",
                   "adam",
+                  "alto",
                   "apple2e"
                 ],
                 "enumDescriptions": [
@@ -1956,10 +1981,11 @@
                   "The Apple Lisa 2: a 68000, 1 MB behind its MMU, the 720x364 screen, a 400K floppy drive and a ProFile, on MAME's lisa2, lisa2fdc and lisavideo sets or the SDK's build of them (see romDirectory and roms).",
                   "The ColecoVision: a Z80, OS7, 1 KB, the TMS9928A (TMS9929A for PAL), the SN76489A and two controllers, on MAME's coleco (colecop for PAL) set or the SDK's build of OS7 (see romDirectory); typed digits, * and # press the first controller's keypad.",
                   "The Coleco Adam: a Z80, SmartWriter and EOS (revision 57), 64 KB, the TMS9928A, the SN76489A, ADAMnet's master and keyboard 6801s, the printer, the Digital Data Pack drive and two disk drives where their sets are there, and two controllers, on MAME's adam and adam_kb sets (and adam_prn, adam_ddp and adam_fdc) or the SDK's build of every chip, with the printer and all its drives (see romDirectory); it starts SmartWriter, or a cartridge's game, and types on its keyboard.",
+                  "The Xerox Alto II: its microcoded processor running the SDK's ROM0 microcode, 256K words (the XM, four banks of 64K), the 606x808 bitmap display, the keyboard, a three-button mouse and two Diablo drives; it boots the pack in disks[0], as the boot button does.",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800 or 400 (model picks which), lisa an Apple Lisa 2, colecovision a ColecoVision (video picks NTSC or PAL), and adam a Coleco Adam."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), atari800 an Atari 800 or 400 (model picks which), lisa an Apple Lisa 2, colecovision a ColecoVision (video picks NTSC or PAL), adam a Coleco Adam, and alto a Xerox Alto II."
               },
               "roms": {
                 "type": "string",
@@ -2238,7 +2264,7 @@
                   "type": "string"
                 },
                 "maxItems": 16,
-                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD or Teledisk (.td0) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3 or Teledisk images of 8-inch disks. A Teledisk image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build."
+                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK, IMD or Teledisk (.td0) images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK, JV3 or Teledisk images of 8-inch disks. A Teledisk image is read only, and a changed one saves as another format. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0. Lisa: one DiskCopy 4.2 image of a 400K disk (TOSEC's .image files). Coleco Adam: .dsk (160K, or 320K, whose second side a drive doesn't read), IMD or DMK images for the first and second disk drives; EOS boots a disk in either drive, when the other is empty, as the machine starts without a cartridge (CP/M 2.2's disk boots CP/M); each saves back to its image. Needs MAME's adam_fdc set beside the Adam's dumps, or the SDK's build. Alto: Diablo pack images (.dsk, as ContrAlto and Salto write them) for drives 0 and 1; the boot reads drive 0. Save writes each back to its image."
               },
               "diskUnits": {
                 "type": "array",
@@ -2970,7 +2996,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",

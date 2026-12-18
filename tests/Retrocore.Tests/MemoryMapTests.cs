@@ -289,8 +289,8 @@ public sealed class MemoryMapTests
             // The same machines and sizes, with Disk BASIC.
             ["diskbasic"] = 5,
 
-            // The Kaypro II, the Model 4 and the Altair with 64K.
-            ["cpm"] = 3
+            // The Kaypro II, the Model 4, the Altair with 64K, and the Apple II with the SoftCard.
+            ["cpm"] = 4
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");
@@ -303,9 +303,10 @@ public sealed class MemoryMapTests
             {
                 MemoryMap map = MemoryMap.Read(file);
                 map.Description.Should().NotBeNullOrWhiteSpace(file);
-                // A map gives the bytes of zero page a program may use where the CPU has one, the 6502 family's.
+                // A map gives the bytes of zero page a program may use where the CPU has one, the 6502 family's; a cpm
+                // program runs on a Z80 or 8080, the SoftCard's on the Apple II too.
                 string name = Path.GetFileName(file)[..^".map.json".Length];
-                bool zeroPage = CatalogMachine.All.Any(machine => machine.Cpu.Runs(ProjectCpu.Mos6502) && (name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal) || name.StartsWith(machine.Family + "-", StringComparison.Ordinal) || name == machine.Family));
+                bool zeroPage = environment != "cpm" && CatalogMachine.All.Any(machine => machine.Cpu?.Runs(ProjectCpu.Mos6502) == true && (name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal) || name.StartsWith(machine.Family + "-", StringComparison.Ordinal) || name == machine.Family));
                 if (zeroPage) { map.ZeroPage.Should().NotBeEmpty(file); }
                 else { map.ZeroPage.Should().BeEmpty(file); }
 

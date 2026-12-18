@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Hosting;
 using Retrocore.Isa;
 using System.Text.Json.Nodes;
@@ -13,24 +14,33 @@ namespace Retrocore.Debug;
 // The disassemble request, which VS Code's Disassembly view reads, and where instruction breakpoints are set.
 internal sealed partial class DebugSession
 {
-    // The longest instruction of any 16-bit CPU the debugger runs: a 6809 page 2 or 3 instruction with an extended
-    // indirect postbyte, such as CMPD [$1234].
+    // The longest instruction of any other 16-bit CPU the debugger runs: a 6809 page 2 or 3 instruction with an
+    // extended indirect postbyte, such as CMPD [$1234].
     private const int LongestInstruction = 5;
 
-    // The longest instruction of a CPU: a wider one's, such as the 68000's ten-byte MOVE.L #imm,abs.l, as long as an
-    // instruction can be.
-    private static int LongestOf(InstructionSet set) =>
-        set.AddressBits > 16 ? DisassembledInstruction.MaximumSize : LongestInstruction;
+    // The longest instruction of a wider CPU: the 68000's ten-byte MOVE.L #imm,abs.l.
+    private const int LongestWideInstruction = 10;
 
-    // The bytes a CPU's instructions are aligned to: the 68000's start on even addresses, as words.
-    private static int AlignmentOf(InstructionSet set) => set.Name == M68000Isa.Name ? 2 : 1;
+    // The longest instruction of a CPU: a wider one's, the TMS 9900's six-byte MOV @a,@b, and GPL's thirteen-byte MOVE
+    // with three indexed form V operands.
+    private static int LongestOf(InstructionSet set) => set.AddressBits > 16
+        ? LongestWideInstruction
+        : set.Name switch
+        {
+            Tms9900Isa.Name => 6,
+            GplIsa.Name => 13,
+            _ => LongestInstruction
+        };
+
+    // The bytes a CPU's instructions are aligned to: the 68000's and the TMS 9900's start on even addresses, as words.
+    private static int AlignmentOf(InstructionSet set) => set.Name is M68000Isa.Name or Tms9900Isa.Name ? 2 : 1;
 
     private JsonObject Disassemble(JsonObject args)
     {
         string reference = Required(args, "memoryReference");
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Int("offset") ?? 0);
         InstructionSet set = bank?.InstructionSet ?? Target.Processor.InstructionSet;
-        bool bankedProgram = bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
+        bool bankedProgram = IsBankedProgram(set, bank);
         if (!bankedProgram) { RequireLinearDebugSpace(bank); }
         int skip = args.Int("instructionOffset") ?? 0;
         int count = args.Int("instructionCount") ?? 0;
@@ -82,6 +92,9 @@ internal sealed partial class DebugSession
 
         return new JsonObject { ["instructions"] = instructions.ToJsonArray() };
     }
+
+    private static bool IsBankedProgram(InstructionSet set, DebugMemoryBank? bank) =>
+        bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
 
     private JsonObject DisassembleBankedProgram(InstructionSet set, uint start, int skip, int count, bool symbols)
     {
@@ -220,7 +233,7 @@ internal sealed partial class DebugSession
     private long Before(IDebugMemory memory, long address, long end, int count, out int missing)
     {
         InstructionSet set = SetOf(memory);
-        int alignment = AlignmentOf(set);
+        int alignment = OwnDisassembly(memory)?.InstructionAlignment ?? AlignmentOf(set);
         long earliest = Math.Max(0, address - count * LongestOf(set));
         for (long from = earliest + ((address - earliest) % alignment); from < address; from += alignment)
         {
@@ -241,6 +254,10 @@ internal sealed partial class DebugSession
         return address;
     }
 
+    // The processor's own disassembly, for the CPU's memory of a processor that writes its instructions itself.
+    private IDebugDisassembly? OwnDisassembly(IDebugMemory memory) =>
+        memory is BankMemory ? null : Target.Processor as IDebugDisassembly;
+
     // The instruction set of the code in a memory: a coprocessor bank's own, else the machine CPU's.
     private InstructionSet SetOf(IDebugMemory memory) =>
         memory is BankMemory { Bank.InstructionSet: { } own } ? own : Target.Processor.InstructionSet;
@@ -249,6 +266,11 @@ internal sealed partial class DebugSession
     // are words; it reads no further than the end.
     private (int Size, string Text) Decode(IDebugMemory memory, long address, long end)
     {
+        if (OwnDisassembly(memory) is { } own)
+        {
+            return own.Disassemble((uint)address, (int)Math.Min(int.MaxValue, end - address));
+        }
+
         InstructionSet set = SetOf(memory);
         Span<byte> bytes = stackalloc byte[DisassembledInstruction.MaximumSize];
         int available = (int)Math.Min(LongestOf(set), end - address);

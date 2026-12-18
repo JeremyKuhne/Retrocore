@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 
@@ -99,6 +100,24 @@ internal static class SourceText
         string? dialect = lines.Length == 0 ? null : Retrocore.Assembler.AssemblyPreprocessor.PragmaValue(lines[0], "dialect");
         if (dialect is not null) { return dialect.Equals("macro10", StringComparison.OrdinalIgnoreCase); }
         return Path.GetExtension(path).Equals(".mac", StringComparison.OrdinalIgnoreCase) ? true : null;
+    }
+
+    /// <summary>
+    ///  Checks the dialect before reserving immediate-width directive names.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <param name="lines">The source's text.</param>
+    /// <param name="analysis">The assembly that supplies the file's include dialect, if available.</param>
+    /// <returns>Whether native width assertions are part of the source syntax.</returns>
+    internal static bool SupportsWidthAssertions(string path, string[] lines, SourceAnalysis? analysis)
+    {
+        if (analysis?.WidthAssertionsIn(path) is bool allowed) { return allowed; }
+
+        string? pragma = lines.Length == 0 ? null : AssemblyPreprocessor.PragmaValue(lines[0], "dialect");
+        return pragma is null
+            ? !(analysis?.UsesMacro10(path) ?? Macro10Dialect(path, lines) == true)
+            : pragma.Equals("native", StringComparison.OrdinalIgnoreCase)
+                || pragma.Equals("ca65", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -216,8 +235,9 @@ internal static class SourceText
     /// <param name="lines">The file's lines.</param>
     /// <param name="word">The name.</param>
     /// <param name="from">The zero-based line to search out from.</param>
+    /// <param name="widthAssertions">Whether the source dialect accepts native width assertions.</param>
     /// <returns>The definition, with no path, or null.</returns>
-    internal static SymbolSite? LocalDefinition(string[] lines, string word, int from)
+    internal static SymbolSite? LocalDefinition(string[] lines, string word, int from, bool widthAssertions = false)
     {
         static bool Defines(string line, string word)
         {
@@ -226,7 +246,7 @@ internal static class SourceText
         }
 
         // A directive in column 0 is not a local label, though it looks like one.
-        if (word.StartsWith('.') && DirectiveDocs.Describe(word) is not null) { return null; }
+        if (word.StartsWith('.') && DirectiveDocs.Describe(word, widthAssertions) is not null) { return null; }
 
         for (int distance = 0; distance < lines.Length; distance++)
         {

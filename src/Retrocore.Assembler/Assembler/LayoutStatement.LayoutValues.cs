@@ -70,6 +70,31 @@ internal partial struct LayoutStatement
         /// <summary>
         ///  A cached literal layout value is a qualified linear address.
         /// </summary>
-        QualifiedLiteral = 512
+        QualifiedLiteral = 512,
+
+        /// <summary>
+        ///  An eight-bit accumulator immediate was asserted.
+        /// </summary>
+        AccumulatorByte = 1024,
+
+        /// <summary>
+        ///  A sixteen-bit accumulator immediate was asserted.
+        /// </summary>
+        AccumulatorWord = 2048,
+
+        /// <summary>
+        ///  An eight-bit index immediate was asserted.
+        /// </summary>
+        IndexByte = 4096,
+
+        /// <summary>
+        ///  A sixteen-bit index immediate was asserted.
+        /// </summary>
+        IndexWord = 8192,
+
+        /// <summary>
+        ///  The two bits that encode the ca65 location kind.
+        /// </summary>
+        Ca65AddressSize = 3 << Ca65AddressSizeShift
     }
 }

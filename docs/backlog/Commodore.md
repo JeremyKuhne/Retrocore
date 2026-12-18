@@ -1360,8 +1360,24 @@ Built in steps:
   C64 mode, and answers at I/O 1 and 2 in both modes. `C128C64ModeTests`: `GO 64`, the Commodore key at reset (both
   ROM years) and an 8K cartridge each reach the 64's BASIC or the cartridge; 251913-01 is byte for byte the 64's
   901226-01 and 901227-03, so the tests that start in C64 mode run on the SDK's build without the dumps.
-- **Left for D2**: the Datasette on the port and CIA 1, the freeze button, and the 1541 and fast loaders, which wait
-  on D3's serial drives, before C64 mode can run all of what C2 ran.
+- **D2b, the Datasette and the freeze button** (built): `C128Bus.Cassette`, the shared `CommodoreDatasette`, in both
+  modes as on the 64: the port's bit 3 writes, bit 4 reads low while a key is down and the motor runs while bit 5
+  drives low (*Mapping*'s `$01`), and the read line is CIA 1's FLAG (*Mapping*'s CIA 1 entry). Whether an input bit
+  5 runs the motor, as the 64's driver does, is left open, as both kernals make it an output. `FreezeCartridge` pulls
+  a freezer's NMI and maps it in Ultimax at the NMI vector fetch, as on the 64. `C128TapeTests` saves and loads a
+  program in each mode; `AFreezerTakesTheNmi` checks the freeze.
+- **D2c, a 1541 on the serial bus** (built): `C128Machine.AddDisk` and `RemoveDisk` put the 64's `Cbm1541` on the
+  128's serial bus, run against the 128's 1 MHz cycle as `C64Machine` runs its drives, and the reset line resets
+  them. Each mode's kernal drives it as a slow serial drive (the guide's chapter 16); in C128 mode BASIC's start-up
+  looks for a boot disk in device 8 first (chapter 13, PHOENIX and BOOT CALL). At 2 MHz the 8502 reaches the slow
+  serial lines through CIA 2, whose access lands at the cycle's end either way, and the 128 kernal's serial routines
+  drop to 1 MHz anyway (*Mapping*'s `$E38C` and `$E573`).
+  `C128DiskTests` formats a disk, saves, loads and runs a program in each mode.
+- **D2d, MAME's lists in C64 mode** (built): `C128MameMediaTests` runs a sample of what C2 ran on the 64 from the plans
+  repository's `c64-media` (MAME's `c64_flop` and `c64_cart` lists, the ones C2 used): two plain loads, the Second
+  Reality demo's fast loader, which runs code in the drive's RAM and times its own serial transfers, and a cartridge of
+  each of six kinds (Ultimax, 8K, Magic Desk, Fun Play, System 3 and Action Replay), which start C64 mode through the
+  128's kernal. The 1571 and its fast serial bus are D3's.
 
 #### D3. The 1571 and the fast serial bus
 
@@ -1370,6 +1386,32 @@ Built in steps:
 - `.d71` images, and MFM images for CP/M disks.
 - **Done when** burst loads work in C128 mode, the drive runs as a 1541 for C64 mode and the VIC-20, and traces match
   MAME's `c1571`.
+
+References: the plans repository's `RetroCore/assets/docs/c1571` (the 1571 service manual 314002-04 with the 310420
+board's schematic, Abacus's *1571 Internals*, the 1571 User's Guide and the WD177X-00 data sheet), with the 128
+guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps:
+
+- **D3a, the board in the 1541 mode** (built): `Cbm1571` and `Cbm1571Roms` (310654-03 or -05) on the map the 64H157
+  decodes (`Cbm1571Bus`): RAM, VIA 1 and 2, the WD1770 (the shared `WesternDigitalFloppyDiskController`, with no disk
+  yet), the CIA and the 32K ROM. VIA 1's port A reads the track 0 sensor and BYTE READY, and PA5, the mode, high runs
+  the processor, VIAs and CIA at 2 MHz. `ISerialDrive` lets `C128Machine` hold 1541s and 1571s alike. `Cbm1571Tests`:
+  the map, DOS 3.0's version message, and a format, save and load in each of the 128's modes, the drive staying in the
+  1541 mode (D3b replaced the C128-mode test). PA6, which the DOS also makes an output, is open.
+- **D3b, the fast serial bus** (built): the CIA's SP and CNT on DATA and SRQ through VIA 1's PA1 in the drive, and CIA
+  1's through the MMU's FSDIR in the 128 (`C128Bus.UpdateFastSerial`, input direction off in C64 mode); after the 128's
+  fast byte the DOS turns to the 1571 mode (seen in the tests; *1571 Internals* 5.2.5 says only `U0>M1` selects it,
+  which the 128 sends at reset: not checked), and burst loads work in C128 mode (a 19-block file took 6.65 million
+  cycles against the 1541's 16.55 million when measured; the test asks for under half). The 40-pin gate array's TED
+  input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin list), is modelled as VIA 1's
+  PA7 held low from BYTE's fall until the processor next reaches VIA 2 (inferred from DOS 3.0's loops at `$9B73` and
+  `$9D76`). The 6526 now keeps each bit on SP from CNT's fall to the next fall and holds the last bit after the byte
+  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side, but the second
+  has no surface yet, so formatting in the 1571 mode, which writes both sides, waits for D3c; `Cbm1571Tests` uses
+  formatted D64 images in C128 mode. CIA 1's FLAG, which the guide's map also names the SRQ input, still follows only
+  the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not (`C128OracleTests`), an open
+  question for the oracle.
+- **D3c, the second side**: double-sided GCR disks and `.d71` images.
+- **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
 
 #### D4. CP/M mode
 

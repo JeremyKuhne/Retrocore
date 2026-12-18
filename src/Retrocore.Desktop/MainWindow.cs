@@ -33,12 +33,14 @@ internal sealed class MainWindow : Window
     private readonly DesktopSettings _settings;
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
+    private readonly DockPanel _root = new();
 
     // Whether the window may close: set once its changed disks are saved or let go.
     private bool _mayClose;
 
     // Whether a close is asking about changed disks, so another close request waits on it rather than asking again.
     private bool _closing;
+    private readonly FinalHistoryCloseState _historyClose = new();
     private readonly Grid _body = new();
     private readonly Border _pane = new()
     {
@@ -181,14 +183,13 @@ internal sealed class MainWindow : Window
         _zoomStatus = StatusItem(_zoomStatusText, "Reset Zoom (Ctrl+0)", () => ZoomTo(0));
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText, 14), "Keyboard", () => _screen.Focus());
 
-        DockPanel root = new();
         Border status = StatusBar();
         Border activity = ActivityBar();
         DockPanel.SetDock(status, Dock.Bottom);
         DockPanel.SetDock(activity, Dock.Left);
-        root.Children.AddRange([status, activity, _body]);
+        _root.Children.AddRange([status, activity, _body]);
         _overlayZoom.Child = new Panel { Children = { _overlay, _notifications } };
-        Content = new Panel { Children = { root, _overlayZoom } };
+        Content = new Panel { Children = { _root, _overlayZoom } };
 
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
         // are the machine's. Ctrl with the wheel always zooms: no machine takes the wheel.
@@ -316,8 +317,17 @@ internal sealed class MainWindow : Window
     /// <param name="message">The message.</param>
     /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
     /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
-    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
-        Notification.Show(_notifications, message, icon, actions);
+    /// <param name="dismissed">What to do when the user dismisses the notification, or it is evicted.</param>
+    /// <param name="dismissLabel">The close button's accessible name, or the default notification label.</param>
+    internal void Notify(
+        string message,
+        string icon = "error",
+        IReadOnlyList<(string Label, Action Act)>? actions = null,
+        Action? dismissed = null,
+        string? dismissLabel = null)
+    {
+        Notification.Show(_notifications, message, icon, actions, dismissed, dismissLabel);
+    }
 
     /// <summary>
     ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
@@ -1001,7 +1011,23 @@ internal sealed class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_mayClose) { return; }
+        if (InvalidateCloseForHost(_session.Host))
+        {
+            _mayClose = false;
+        }
+
+        if (_historyClose.Pending)
+        {
+            e.Cancel = !CloseHistory();
+            return;
+        }
+
+        if (_mayClose)
+        {
+            if (!CloseHistory()) { e.Cancel = true; }
+            return;
+        }
+
         if (_closing || _machinePane.Busy)
         {
             e.Cancel = true;
@@ -1009,7 +1035,12 @@ internal sealed class MainWindow : Window
         }
 
         _machinePane.Hold();
-        if (!_machinePane.HasUnsavedToLose) { return; }
+        if (!_machinePane.HasUnsavedToLose)
+        {
+            if (!CloseHistory()) { e.Cancel = true; }
+            return;
+        }
+
         e.Cancel = true;
         _ = CloseAfterAsking();
     }
@@ -1028,6 +1059,134 @@ internal sealed class MainWindow : Window
         }
 
         Close();
+    }
+
+    private bool CloseHistory()
+    {
+        if (_historyClose.Closed) { return true; }
+        if (_historyClose.Warning is null)
+        {
+            _overlay.Children.Clear();
+            Notification.Clear(_notifications);
+            List<string> notes = _session.CloseJournalForExit();
+            List<string> durable = notes.Where(DurableCloseWarning).ToList();
+            foreach (string note in notes.Where(note => !durable.Contains(note))) { Notify(note, "warning"); }
+            if (durable.Count == 0)
+            {
+                _historyClose.Complete();
+                return true;
+            }
+
+            bool canKeepOpen = durable.All(RecoverableCloseWarning);
+            _historyClose.Fail(string.Join(Environment.NewLine, durable.Distinct()), canKeepOpen, _session.Host);
+            _root.IsEnabled = false;
+        }
+
+        long attempt = _historyClose.Attempt;
+        void Acknowledge()
+        {
+            bool preflightAcknowledged = _historyClose.CanKeepOpen;
+            if (!_historyClose.Acknowledge(attempt, _session.Host)) { return; }
+            if (preflightAcknowledged)
+            {
+                List<string> notes = _session.CloseJournalForExit(preflightAcknowledged: true);
+                List<string> durable = notes.Where(DurableCloseWarning).ToList();
+                foreach (string note in notes.Where(note => !durable.Contains(note))) { Notify(note, "warning"); }
+                if (durable.Count != 0)
+                {
+                    _historyClose.Fail(string.Join(Environment.NewLine, durable.Distinct()), host: _session.Host);
+                    _root.IsEnabled = false;
+                    _mayClose = false;
+                    CloseHistory();
+                    return;
+                }
+            }
+
+            _mayClose = true;
+            Close();
+        }
+
+        void KeepOpen()
+        {
+            if (!_historyClose.KeepOpen(attempt, _session.Host)) { return; }
+            _mayClose = false;
+            _root.IsEnabled = true;
+            _session.Host.Resume();
+        }
+
+        string warning = _historyClose.Warning ?? throw new InvalidOperationException("The final history warning is gone.");
+        if (_historyClose.TryShowWarning(attempt))
+        {
+            if (_historyClose.CanKeepOpen)
+            {
+                Notify(
+                    warning,
+                    "warning",
+                    [("Keep Open", KeepOpen), ("Close Anyway", Acknowledge)],
+                    dismissed: KeepOpen,
+                    dismissLabel: "Keep Open");
+            }
+            else
+            {
+                Notify(
+                    $"{warning}{Environment.NewLine}Try closing again to show this warning.",
+                    "warning",
+                    [("Close", Acknowledge)],
+                    dismissed: () => _historyClose.ReleaseWarningDisplay(attempt),
+                    dismissLabel: "Dismiss warning");
+            }
+        }
+
+        return false;
+    }
+
+    private bool InvalidateCloseForHost(MachineHost host)
+    {
+        if (!_historyClose.InvalidateFor(host)) { return false; }
+        _root.IsEnabled = true;
+        Notification.Clear(_notifications);
+        return true;
+    }
+
+    /// <summary>
+    ///  Gets whether the failure can be corrected while the window remains open.
+    /// </summary>
+    /// <param name="note">The close note.</param>
+    /// <returns>True for output and recording write failures.</returns>
+    internal static bool RecoverableCloseWarning(string note)
+    {
+        string outputPrefix = "The machine's output could not be finalized before close:";
+        string recordingPrefix = "The machine's recording file could not be written before close:";
+        bool output = note.StartsWith(outputPrefix, StringComparison.Ordinal);
+        bool recording = note.StartsWith(recordingPrefix, StringComparison.Ordinal);
+        return output || recording;
+    }
+
+    /// <summary>
+    ///  Gets whether a note is an authoritative final-close failure requiring acknowledgement.
+    /// </summary>
+    /// <param name="note">The close note.</param>
+    /// <returns>True when it must block close.</returns>
+    internal static bool DurableCloseWarning(string note)
+    {
+        if (note.StartsWith("The media history could not be written", StringComparison.Ordinal)) { return true; }
+        if (note.StartsWith(
+                "The recovery journal could not be written as the machine stopped;",
+                StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (note.StartsWith(
+                "The machine's output could not be finalized before close:",
+                StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return note.StartsWith(
+            "The machine's recording file could not be written before close:",
+            StringComparison.Ordinal);
     }
 
     /// <inheritdoc/>

@@ -667,7 +667,7 @@ internal sealed partial class MachinePane : ScrollViewer
             args["generation"] ??= generation;
         }
 
-        _ = Send(answer => _session.Device(device.Id, action, answer), args);
+        _ = Send(answer => _session.Device(device.Id, action, answer), args, recording: action == "record");
     }
 
     /// <summary>
@@ -1093,7 +1093,7 @@ internal sealed partial class MachinePane : ScrollViewer
     // or saved as a new image, and a read-only image is saved as a new one. Says whether the action went through.
     // Each answer goes back for the disk it was about (its mount's generation, or the mount in discards), so a disk
     // that went in while a question was open is never saved or let go by it.
-    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null)
+    private async Task<bool> Send(Func<JsonObject, JsonObject?> send, JsonObject args, Func<bool>? still = null, bool recording = false)
     {
         args["supportsRetrocoreMedia"] = 1;
         while (true)
@@ -1149,22 +1149,30 @@ internal sealed partial class MachinePane : ScrollViewer
                     continue;
                 case "conflict":
                     string image = Path.GetFileName(answer["path"]?.GetValue<string>()) ?? "The image";
-                    string? replace = await _window.Ask(
-                        answer["current"] is null
-                            ? $"{image} was deleted after {name} loaded it. Save to {image} anyway?"
-                            : answer["baseline"] is null
-                                ? $"{image} was modified on disk. Replace it?"
-                                : $"{image} was modified on disk since {name} loaded it. Replace it?",
-                        ["Replace", "Save As..."]);
+                    bool missing = answer["current"] is null;
+                    string acceptReplacement = recording && missing ? "Record Here" : "Replace";
+                    string? replace = recording
+                        ? await _window.Ask(
+                            missing
+                                ? $"{image} no longer exists. Start a new recording there?"
+                                : $"{image} already exists. Replace it with a new recording? The old file is kept as a backup.",
+                            [acceptReplacement])
+                        : await _window.Ask(
+                            missing
+                                ? $"{image} was deleted after {name} loaded it. Save to {image} anyway?"
+                                : answer["baseline"] is null
+                                    ? $"{image} was modified on disk. Replace it?"
+                                    : $"{image} was modified on disk since {name} loaded it. Replace it?",
+                            [acceptReplacement, "Save As..."]);
 
-                    if (replace == "Replace")
+                    if (replace == acceptReplacement)
                     {
                         args["overwrite"] = new JsonObject { ["sha256"] = answer["current"]?["sha256"]?.DeepClone() };
                         args["generation"] = generation;
                         continue;
                     }
 
-                    return replace == "Save As..." && await SaveAsNew(device, generation, args, still);
+                    return !recording && replace == "Save As..." && await SaveAsNew(device, generation, args, still);
                 case "losses":
                     string losses = string.Join(" ", (answer["losses"]?.AsArray() ?? []).Select(loss => loss?.GetValue<string>()));
                     string? accept = await _window.Ask(
@@ -1549,6 +1557,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
     private async Task Record(DeviceState device)
     {
+        int? generation = device.Generation;
         bool output = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
 
         // A recording starts in the machine's Tapes folder.
@@ -1560,8 +1569,21 @@ internal sealed partial class MachinePane : ScrollViewer
             FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
         }));
 
-        if (file?.TryGetLocalPath() is { } path) { Act(device, "record", new JsonObject { ["path"] = path }); }
+        if (file?.TryGetLocalPath() is { } path) { Act(device, "record", RecordRequest(device, path, generation)); }
     }
+
+    /// <summary>
+    ///  Makes a recording request for the mount the row showed before its picker opened.
+    /// </summary>
+    /// <param name="device">The drive as shown.</param>
+    /// <param name="path">The selected recording path.</param>
+    /// <param name="generation">The mount generation captured before the picker, or the displayed one.</param>
+    /// <returns>The request.</returns>
+    internal static JsonObject RecordRequest(DeviceState device, string path, int? generation = null) => new()
+    {
+        ["path"] = path,
+        ["generation"] = generation ?? device.Generation
+    };
 
     // Saving over the disk's own image replaces the file it was loaded from, so it asks first.
     private async Task Save(DeviceState device)

@@ -44,14 +44,35 @@ namespace Retrocore.Cpu.Alto;
 /// </remarks>
 public static class AltoEmulatorDisassembler
 {
-    private static readonly string[] s_memoryFunctions = ["JMP", "JSR", "ISZ", "DSZ"];
-    private static readonly string[] s_arithmeticFunctions = ["COM", "NEG", "MOV", "INC", "ADC", "SUB", "ADD", "AND"];
-    private static readonly string[] s_carries = ["", "Z", "O", "C"];
-    private static readonly string[] s_shifts = ["", "L", "R", "S"];
-    private static readonly string[] s_skips = ["", "SKP", "SZC", "SNC", "SZR", "SNR", "SEZ", "SBN"];
+    /// <summary>
+    ///  The jump group's mnemonics, by JFunc.
+    /// </summary>
+    internal static readonly string[] JumpFunctions = ["JMP", "JSR", "ISZ", "DSZ"];
 
-    // 61000B-61026B (3.1, 3.2, 8.5).
-    private static readonly string[] s_parameterless =
+    /// <summary>
+    ///  The arithmetic group's mnemonics, by AFunc.
+    /// </summary>
+    internal static readonly string[] ArithmeticFunctions = ["COM", "NEG", "MOV", "INC", "ADC", "SUB", "ADD", "AND"];
+
+    /// <summary>
+    ///  The carry suffixes, by the CY field.
+    /// </summary>
+    internal static readonly string[] Carries = ["", "Z", "O", "C"];
+
+    /// <summary>
+    ///  The shift suffixes, by the SH field.
+    /// </summary>
+    internal static readonly string[] Shifts = ["", "L", "R", "S"];
+
+    /// <summary>
+    ///  The skips, by the SK field.
+    /// </summary>
+    internal static readonly string[] Skips = ["", "SKP", "SZC", "SNC", "SZR", "SNR", "SEZ", "SBN"];
+
+    /// <summary>
+    ///  The parameterless S instructions, 61000B-61026B (3.1, 3.2, 8.5), by their low byte.
+    /// </summary>
+    internal static readonly string[] Parameterless =
     [
         "DIR", "EIR", "BRI", "RCLK", "SIO", "BLT", "BLKS", "SIT", "JMPRAM", "RDRAM", "WRTRAM", "DIRS", "VERS", "DREAD",
         "DWRITE", "DEXCH", "MUL", "DIV", "DIAGNOSE1", "DIAGNOSE2", "BITBLT", "XMLDA", "XMSTA",
@@ -72,7 +93,7 @@ public static class AltoEmulatorDisassembler
         int group = (instruction >> 13) & 3;
         return group switch
         {
-            0 => $"{s_memoryFunctions[(instruction >> 11) & 3]} {Address(instruction)}",
+            0 => $"{JumpFunctions[(instruction >> 11) & 3]} {Address(instruction)}",
             1 => $"LDA {(instruction >> 11) & 3} {Address(instruction)}",
             2 => $"STA {(instruction >> 11) & 3} {Address(instruction)}",
             _ => Special(instruction),
@@ -122,13 +143,13 @@ public static class AltoEmulatorDisassembler
     {
         int source = (instruction >> 13) & 3;
         int destination = (instruction >> 11) & 3;
-        string text = s_arithmeticFunctions[(instruction >> 8) & 7]
-            + s_carries[(instruction >> 4) & 3]
-            + s_shifts[(instruction >> 6) & 3]
+        string text = ArithmeticFunctions[(instruction >> 8) & 7]
+            + Carries[(instruction >> 4) & 3]
+            + Shifts[(instruction >> 6) & 3]
             + ((instruction & 0x8) != 0 ? "#" : "")
             + $" {source} {destination}";
 
-        string skip = s_skips[instruction & 7];
+        string skip = Skips[instruction & 7];
         return skip.Length == 0 ? text : $"{text} {skip}";
     }
 
@@ -139,7 +160,7 @@ public static class AltoEmulatorDisassembler
         return function switch
         {
             0 when displacement < 0x10 => $"CYCLE {Octal(displacement)}",
-            2 when displacement < s_parameterless.Length => s_parameterless[displacement],
+            2 when displacement < Parameterless.Length => Parameterless[displacement],
             9 => $"JSRII {Relative((sbyte)displacement)}",
             10 => $"JSRIS {Signed((sbyte)displacement)}",
             14 => $"CONVERT {Signed((sbyte)displacement)}",

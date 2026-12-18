@@ -2,12 +2,12 @@
 
 Status: **proposed 2026-12-16, revised the same day** for Jeremy's rule that every machine is designed from its
 documentation first. Implementation started 2026-12-17 at Jeremy's ask, ahead of the order below, in
-`Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2 oracle)
-is built. So is phase 2 except its last item: built are the microassembler, ROM0's source (with the constant ROM)
-documented task by task, and the control board's and ALU PROMs built from the manual. The last item, the emulator's
-instruction set, is next. The proposed decisions below go ahead as written unless Jeremy changes them; each phase ends
-in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the TI-99/4A
-([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
+`Retrocore.Cpu.Alto` ([progress](#progress)): phase 1 (the engine, its disassembler, debug view and ContrAlto 2
+oracle) is built. So is phase 2: the microassembler, ROM0's source (with the constant ROM) documented task by task,
+the control board's and ALU PROMs built from the manual, and the emulator's instruction set with its disassembler and
+assembler. Phase 3, the machine, is next. The proposed decisions below go ahead as written unless Jeremy changes them;
+each phase ends in a review. Jeremy has put the Coleco machines ([ColecoAdam.md](ColecoAdam.md)) first and the
+TI-99/4A ([Ti99.md](Ti99.md)) after them; this plan follows those two and needs nothing from either.
 
 The Xerox Alto (1973; the Alto II from 1976) is the workstation Xerox PARC built to try out personal computing: a
 bitmapped portrait display, a mouse, a removable 2.5 MB disk pack and the Ethernet, with Bravo, Smalltalk, Mesa and
@@ -553,3 +553,12 @@ Settled while building the engine (2026-12-17): section 2.1's table and appendix
   description format's encodings are byte-addressed, and the Alto's memory is 16-bit words addressed by word, so the
   disassembler and the assembler (2d-2) stand alone, as the microcode's do, and the shared instruction set tables are
   unchanged. `AltoEmulatorDisassemblerTests` checks the manual's examples and the S group.
+- **Phase 2d-2, the emulator's assembler** (2026-12-18): `AltoEmulatorAssembler` assembles the emulator's instructions
+  in ASM's notation, as the disassembler writes them, into the 65,536 words of memory, with labels, `name =
+  expression`, `.LOC` and `.END`, and ASM's expressions (*Alto Subsystems*, ASM sections 8 and 9: octal, `nBm`,
+  operators left to right without precedence, `10.` and `"c` with their customary meanings, which ASM lists but
+  doesn't spell out, opcodes in upper or all lower case, ASM's `RDRM`, `WTRM` and `JMPRM` beside the manual's names).
+  An address picks page 0 below 400B and relative addressing above it, as the manual's `JMP LABEL2` says; one written
+  from `.` is always relative, so the disassembler's `.+n` reads back as written. `.LOC` is this assembler's own:
+  ASM's output is relocatable (its NREL, ZREL and SREL regions), and this one's absolute. `AltoEmulatorAssemblerTests`
+  assembles the manual's examples and the disassembler's text for every word back to that word, at two addresses.

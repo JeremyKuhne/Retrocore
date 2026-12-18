@@ -50,6 +50,10 @@ internal sealed partial class AdamDebugTarget
     private const byte BreakKeyError = 0x13;
     private const byte CantContinueError = 0x15;
 
+    // The first of the DOS errors, which REPORT_DOS_ERROR reports and ONERR can take: their messages are
+    // DOS_ERROR_MESSAGES's, printed as they are.
+    private const byte FirstDosError = 0x16;
+
     // HL' for a typed line, which has no index entry.
     private const ushort DirectLine = 0xFFFF;
 
@@ -64,6 +68,7 @@ internal sealed partial class AdamDebugTarget
     private ushort _gosubFrame;
     private ushort _errorCodes;
     private ushort _errorMessages;
+    private ushort _dosErrorMessages;
 
     /// <inheritdoc/>
     public override bool HostsBasic => true;
@@ -174,7 +179,8 @@ internal sealed partial class AdamDebugTarget
     /// <remarks>
     ///  <para>
     ///   From IX, which points at the newest GOSUB's frame (GOSUB_FRAME's address, the token pointer, HL', then the
-    ///   IX and IY before it), or at RESET_STACK's bottom. A GOSUB typed at the prompt returns to line $FFFF.
+    ///   IX and IY before it), or at RESET_STACK's bottom. A GOSUB typed at the prompt returns to line $FFFF. The text
+    ///   pointer is the byte before the GOSUB's last, so the place after it is still the GOSUB's statement.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
@@ -187,7 +193,9 @@ internal sealed partial class AdamDebugTarget
             {
                 int line = Word(frame + 4);
                 int number = line == DirectLine ? DirectLine : Word(line - SmartBasicDialect.IndexEntrySize);
-                gosubs.Add((number, Word(frame + 2)));
+
+                // The frame's DE is on the GOSUB's last byte, and the next statement's length byte follows it.
+                gosubs.Add((number, Word(frame + 2) - 1));
                 frame = Word(frame + 6);
             }
 
@@ -201,7 +209,9 @@ internal sealed partial class AdamDebugTarget
     ///   At REPORT_TRAPPABLE_ERROR, with A the error: its code is the one ERROR_CODES gives a program (Break's is
     ///   255), its message is what SmartBASIC prints, and ONERR takes it when set. The Break key's error is one ONERR
     ///   can take, so it stops here as an error rather than as the program's end. At CANT_CONTINUE_ALTERNATE, where a
-    ///   program's CONT goes before A is loaded, the error is Can't Continue, which ONERR never takes.
+    ///   program's CONT goes before A is loaded, the error is Can't Continue, which ONERR never takes. At
+    ///   REPORT_DOS_ERROR, A is a DOS error ($16 on), printed without SmartBASIC's ? and " Error", which ONERR takes
+    ///   in a running program.
     ///  </para>
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
@@ -209,8 +219,14 @@ internal sealed partial class AdamDebugTarget
         Z80Registers registers = _machine.Processor.Registers;
         byte error = registers.PC == _cantContinue ? CantContinueError : registers.A;
         int code = BasicPeek((ushort)(_errorCodes + error));
-        string message = ErrorMessage(error);
         (byte flags, _) = Interpreter();
+        if (error >= FirstDosError)
+        {
+            bool taken = (flags & (RunningFlag | OnErrorFlag)) == (RunningFlag | OnErrorFlag);
+            return (code, CountedText(_dosErrorMessages, error - FirstDosError), taken);
+        }
+
+        string message = CountedText(_errorMessages, error == BreakKeyError ? StopError : error);
         bool handled = error < StopError && (flags & OnErrorFlag) != 0;
         return (code, error < StopError && error != BreakKeyError ? $"?{message} Error" : $"?{message}", handled);
     }
@@ -290,12 +306,10 @@ internal sealed partial class AdamDebugTarget
             : ((byte)(registers.AlternateBC >> 8), registers.AlternateHL);
     }
 
-    // The message SmartBASIC prints for an error: the counted text at its place in ERROR_MESSAGES, Break's for the
-    // Break key.
-    private string ErrorMessage(byte error)
+    // The text at an index in a table of counted texts, as ERROR_MESSAGES and DOS_ERROR_MESSAGES are.
+    private string CountedText(int table, int index)
     {
-        int index = error == BreakKeyError ? StopError : error;
-        int at = _errorMessages;
+        int at = table;
         for (int skip = 0; skip < index; skip++) { at += BasicPeek((ushort)at) + 1; }
         int length = BasicPeek((ushort)at);
         char[] text = new char[length];
@@ -333,7 +347,8 @@ internal sealed partial class AdamDebugTarget
 
         // STOP reports Break through PRINT_ERROR; END and running off the last line both reach END_OF_PROGRAM. A
         // program's CONT reports Can't Continue past REPORT_TRAPPABLE_ERROR, from CANT_CONTINUE_ALTERNATE. A typed
-        // CONT with nothing to go on reaches CANT_CONTINUE without it, and isn't a program's error.
+        // CONT is direct, so the stop there passes it by. REPORT_DOS_ERROR reports the DOS errors, which never reach
+        // REPORT_ERROR.
         _smartBasicRom = new BasicRom(
             StatementStart: Symbol("EXECUTE_STATEMENT"),
             Gone: Symbol("EXECUTE_STATEMENT"),
@@ -346,7 +361,8 @@ internal sealed partial class AdamDebugTarget
                 [Symbol("STMT_STOP")] = "STOP",
                 [Symbol("STMT_END")] = "END",
                 [Symbol("END_OF_PROGRAM")] = "PRGEND",
-                [Symbol("CANT_CONTINUE_ALTERNATE")] = BasicRom.UnhookedError
+                [Symbol("CANT_CONTINUE_ALTERNATE")] = BasicRom.UnhookedError,
+                [Symbol("REPORT_DOS_ERROR")] = BasicRom.UnhookedError
             });
 
         _commandLoop = Symbol("COMMAND_LOOP");
@@ -357,6 +373,7 @@ internal sealed partial class AdamDebugTarget
         _gosubFrame = Symbol("GOSUB_FRAME");
         _errorCodes = Symbol("ERROR_CODES");
         _errorMessages = Symbol("ERROR_MESSAGES");
+        _dosErrorMessages = Symbol("DOS_ERROR_MESSAGES");
 
         int offset = _smartBasicRom.Gone - ColecoSdkModules.SmartBasicOrigin;
         _signature = result.Sections[0].Bytes.Slice(offset, SignatureLength).ToArray();

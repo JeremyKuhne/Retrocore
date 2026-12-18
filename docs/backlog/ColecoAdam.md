@@ -429,8 +429,9 @@ Steps, one PR each:
      the symbol table, then CLEAR's and RESTORE's work), checked against typed lines on the Adam: the pointers, the
      symbol entries (but a one-letter name's unused second byte), the names area, and the index and lines.
      `AdamDebugTarget.Basic.cs` finds the statements at EXECUTE_STATEMENT (DE at the statement's length byte, the
-     line from the index entry before HL'), errors at REPORT_TRAPPABLE_ERROR (codes below $14 are the ones ONERR
-     can take, the Break key's among them; a program's CONT reports Can't Continue past it), GOSUBs from the frames
+     line from the index entry before HL'), errors at REPORT_TRAPPABLE_ERROR (REPORT_ERROR's codes below $14 are
+     the ones ONERR can take, the Break key's among them; a program's CONT reports Can't Continue past it) and at
+     REPORT_DOS_ERROR (the file errors, $16 on, which ONERR can take too), GOSUBs from the frames
      IX chains, machine code from CALL, `&` and USR, and the prompt from COMMAND_LOOP. The Adam's Z80 counts as held
      while the master 6801 has its bus. The variables view is empty for SmartBASIC until 3b.
    - 3b, the variables from the symbol table, arrays and FOR loops.

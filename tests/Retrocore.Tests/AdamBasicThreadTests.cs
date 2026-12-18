@@ -102,7 +102,8 @@ public sealed class AdamBasicThreadTests
     {
         (AdamMachine machine, AdamDebugTarget target) = Boot();
         BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
-        ushort cantContinue = rom.Stops.Single(pair => pair.Value == BasicRom.UnhookedError).Key;
+        // CANT_CONTINUE_ALTERNATE is the first of the two errors' stops, REPORT_DOS_ERROR the last.
+        ushort cantContinue = rom.Stops.Where(pair => pair.Value == BasicRom.UnhookedError).Min(pair => pair.Key);
         Type(machine, "10 ONERR GOTO 30\r20 CONT\r30 END\r");
         Press(machine, "RUN\r");
         Until(
@@ -115,6 +116,31 @@ public sealed class AdamBasicThreadTests
         target.BasicInDirectMode.Should().BeFalse();
         Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
         Window(machine).Should().Contain("?Can't Continue");
+    }
+
+    /// <summary>
+    ///  A file error is seen where SmartBASIC reports the DOS errors, which never reach REPORT_ERROR, with its code,
+    ///  its message as printed and its line; ONERR takes it once set.
+    /// </summary>
+    [TestMethod]
+    public void FileErrorsAreSeenWhereOnErrCouldTakeThem()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        ushort dosError = rom.Stops.Where(pair => pair.Value == BasicRom.UnhookedError).Max(pair => pair.Key);
+        Type(machine, "10 D$=CHR$(4)\r20 PRINT D$;\"LOAD ZZZZ\"\r30 END\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == dosError, seconds: 60);
+        target.BasicError().Should().Be((7, "File Not Found", false));
+        target.BasicCurrentLine.Should().Be(20);
+        target.BasicInDirectMode.Should().BeFalse();
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt, seconds: 60);
+        Window(machine).Should().Contain("File Not Found");
+
+        Type(machine, "5 ONERR GOTO 30\r");
+        Press(machine, "RUN\r");
+        Until(machine, () => machine.Processor.Registers.PC == dosError, seconds: 60);
+        target.BasicError().Should().Be((7, "File Not Found", true));
     }
 
     /// <summary>
@@ -177,6 +203,11 @@ public sealed class AdamBasicThreadTests
             target.BasicGosubs ?? throw new AssertFailedException("frames");
 
         gosubs.Select(gosub => gosub.Line).Should().Equal(100, 10);
+
+        // Each frame's place is before the statement it returns to (the old value was that statement's start).
+        (int Line, int Address)? returned = null;
+        Until(machine, () => (returned = target.BasicStatementStart(machine.Processor.Registers.PC)) is (100, _));
+        (gosubs[0].TextPointer + 1).Should().BeLessThan(returned?.Address ?? 0);
         Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (20, _));
         target.BasicGosubs.Should().BeEmpty();
     }

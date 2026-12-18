@@ -120,7 +120,9 @@ internal sealed partial class SmartBasicDialect
     ///   The symbol table becomes the program's: SmartBASIC's 29 built-in functions, which must be those in memory,
     ///   then the program's variables and functions, each with no value. The built-in functions' names, which follow
     ///   the table, move with its end, and any arrays are dropped. The lines are laid out by
-    ///   <see cref="MemoryImage"/>, ending at <see cref="ProgramTop"/>.
+    ///   <see cref="MemoryImage"/>, ending at <see cref="ProgramTop"/>. One thing differs from typing: typing leaves
+    ///   CONTINUE_POINTER as it was and stops CONT through B''s flags, out of memory's reach, so the write sets the
+    ///   pointer to 0, which stops CONT too.
     ///  </para>
     /// </remarks>
     /// <param name="program">The program.</param>
@@ -206,7 +208,8 @@ internal sealed partial class SmartBasicDialect
     ///  <para>
     ///   As CLEAR_VARIABLES does, after STMT_RESTORE: the values grow down from just below the line index again, each
     ///   symbol after the built-in functions has no value, the built-in functions' names (and any arrays after them)
-    ///   move to the table's end, the strings start after them, and READ starts again from the first line.
+    ///   move to the table's end, the strings start after them, and READ starts again from the first line. CONT can't
+    ///   go on, as the base's Clear has it, though SmartBASIC's own CLEAR leaves that to B''s flags.
     ///  </para>
     /// </remarks>
     internal override void Clear(IBasicMemory memory)
@@ -216,6 +219,9 @@ internal sealed partial class SmartBasicDialect
         BasicProgram.WriteWord(memory, DataLine, index);
         memory.Write(DataLeft, 0);
         BasicProgram.WriteWord(memory, DataPointer, 0);
+
+        // CONT has nothing to go on: STMT_CONT reports Can't Continue for a 0 pointer.
+        BasicProgram.WriteWord(memory, ContinuePointer, 0);
         BasicProgram.WriteWord(memory, VariablesBottom, index - 1);
 
         int table = BasicProgram.Word(memory, SymbolTable);

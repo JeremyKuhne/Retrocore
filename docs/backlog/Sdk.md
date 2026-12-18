@@ -9,12 +9,15 @@ The first project built this way is an assembly-language interpreter for Scott A
 as its game. It builds for the Apple-1, the Apple II, the Apple III, the Commodore PET and the BBC Micro.
 
 **Status:** proposed 2026-11-16 and revised the same day after walking through its open questions. Revised again
-2026-11-25 against main, once the PET and BBC Micro had landed. Nothing here is built. The
+2026-11-25 against main, once the PET and BBC Micro had landed. [Phases](#phases) 1 to 5 are built, and phase 7
+in part; phases 6 and 8 to 10 are not started. Since 2026-12-06 the PET's 4040 and 2040 drives' ROMs are SDK sources,
+and a PET target's disk runs on their build when their dumps are not found and it names no `bootImage`
+(`BasicEnvironment`); this page's text on the PET's drives needing dumps predates that. The
 [decisions](#decisions-agreed-2026-11-16) were agreed on 2026-11-16, with [corrections](#revised-2026-11-25) on
 2026-11-25.
 
 **What it builds on:** the [Commodore PET](../Pet.md) and the [BBC Micro](../BbcMicro.md) are Retrocore machines now,
-and every ROM they run is an SDK source, except the PET's 4040 and 2040 disk drives, whose ROMs must be dumps. Phases
+and every ROM they run is an SDK source, except (until 2026-12-06) the PET's 4040 and 2040 disk drives. Phases
 1 to 3 can start on main as it is. The starting environments need the [media writers](#media-writers) first.
 
 - [What there is](#what-there-is)

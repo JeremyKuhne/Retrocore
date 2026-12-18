@@ -1,5 +1,8 @@
 # Lint exclusions: rule IDs and ignoring one rule where it doesn't fit
 
+Status: **built.** The rule IDs are in `DocumentationRules` and on every `DocumentationDiagnostic`, and the exclusions
+in `DocumentationExclusions`. This page stays as the specification.
+
 A specification for naming each documentation and style lint rule and for turning a rule off for a line, a
 definition's comment, or a whole file. Motivation: the style guide's checks (`; retrocore: style=strict`,
 docs/AssemblyStyle.md) are all or nothing per file today. When one rule doesn't fit one place, the only remedies are

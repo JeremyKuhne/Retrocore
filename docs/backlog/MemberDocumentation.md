@@ -1,5 +1,9 @@
 # Documented struct, union and enum members, with historical names
 
+Status: **built.** Members are qualified by every named type around them (`DocumentationParser.Definitions.cs`), and
+`HistoricalNameTests.Members` and `LanguageAnalysisTests.Members` cover their old names in the documentation and the
+editor; DOS 3.3's sources use them (`Iob::COMMAND`). This page stays as the specification.
+
 A specification for giving each member of a `.struct`, `.union` or `.enum` a `;;` block of its own, with every section a definition can have, `Also:` among them. Motivation: the DOS 3.3 conversion (decisions X1-X3) writes DOS's data layouts as structs (the file manager's parameter list, RWTS's IOB, the VTOC, the catalog and track/sector list) and needs each field to keep Apple's name (`Iob::COMMAND`, Also: IBCMD; `FileParameters::REQUEST`, Also: CCBREQ). Later sources (ProDOS, Pascal, SOS) have the same layouts.
 
 ## What works today

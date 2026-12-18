@@ -58,8 +58,8 @@ internal sealed class C128Machine
     private bool _nmi;
     private bool _stall;
 
-    // The drives' 1 MHz against the 128's 1 MHz cycle, 14.318 MHz / 14 or 17.734 MHz / 18, as on the 64: each cycle adds
-    // the first to the count, and each drive cycle takes the second off.
+    // The drives' 1 MHz against the 128's 1 MHz cycle, 14.318 MHz / 14 or 17.734 MHz / 18, as on the 64: each cycle
+    // adds the first to the count, and each drive cycle takes the second off.
     private readonly long _driveStep;
     private readonly long _cpuStep;
     private long _driveTime;
@@ -241,9 +241,9 @@ internal sealed class C128Machine
             _stall = stall;
         }
 
-        // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At 2 MHz
-        // the 8502 reaches the serial lines only through CIA 2, a 1 MHz chip, whose access lands at the cycle's end
-        // either way (stretched in the first half, or in the second), the time the bus is given here.
+        // A drive's cycle whose bus access falls at or before the 128's in this cycle runs first, as on the 64. At
+        // 2 MHz the 8502 reaches the serial lines only through CIA 2, a 1 MHz chip, whose access lands at the cycle's
+        // end either way (stretched in the first half, or in the second), the time the bus is given here.
         if (_disks.Length != 0)
         {
             StepDisks();

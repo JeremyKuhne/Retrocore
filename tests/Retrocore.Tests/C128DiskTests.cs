@@ -42,8 +42,8 @@ public class C128DiskTests
     {
         C128Machine machine = C128MachineTests.Machine();
         Cbm1541 drive = machine.AddDisk(C64DiskTests.DriveRoms());
-        // BASIC's start-up calls PHOENIX, which looks for an auto-boot disk in device 8 (the guide's chapter 13, PHOENIX
-        // and BOOT CALL) before READY.
+        // BASIC's start-up calls PHOENIX, which looks for an auto-boot disk in device 8 (the guide's chapter 13,
+        // PHOENIX and BOOT CALL) before READY.
         C128TapeTests.WaitForReady(machine);
         FormatSaveAndLoad(machine, drive);
     }

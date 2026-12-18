@@ -9,8 +9,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A 1541 on the 128's serial bus (<see cref="C128Machine.AddDisk(Cbm1541Roms, int)"/>), which each mode's kernal drives as a slow
-///  serial drive, as the 64's does (the guide's chapter 16).
+///  A 1541 on the 128's serial bus (<see cref="C128Machine.AddDisk(Cbm1541Roms, int)"/>), which each mode's kernal
+///  drives as a slow serial drive, as the 64's does (the guide's chapter 16).
 /// </summary>
 /// <remarks>
 ///  <para>

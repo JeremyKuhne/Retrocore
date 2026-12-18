@@ -5,8 +5,8 @@
 namespace Retrocore.Machines.Commodore.Serial;
 
 /// <summary>
-///  A disk drive on the serial bus with its own processor, which a computer runs a microsecond at a time on the
-///  drive's 1 MHz clock: the 1540 and 1541 (<see cref="Cbm1541"/>) and the 1571 (<see cref="Cbm1571"/>).
+///  A disk drive on the serial bus with its own processor, which a computer runs a microsecond at a time: the 1540
+///  and 1541 (<see cref="Cbm1541"/>) and the 1571 (<see cref="Cbm1571"/>).
 /// </summary>
 public interface ISerialDrive
 {
@@ -31,7 +31,7 @@ public interface ISerialDrive
     bool ActivityLight { get; }
 
     /// <summary>
-    ///  Resets the drive's chips, as power coming on or the bus's RESET line does; the disk stays.
+    ///  Resets the drive, as power coming on or the bus's RESET line does; the disk stays.
     /// </summary>
     void Reset();
 

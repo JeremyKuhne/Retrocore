@@ -20,9 +20,10 @@ namespace Retrocore.Tests;
 public class Cbm1571Tests
 {
     /// <summary>
-    ///  The map is the service manual's decode: the 2K of RAM again at <c>$0800</c>, the VIAs at <c>$1800</c> and
+    ///  The map is the gate array's decode (the service manual) with the 32K ROM from <c>$8000</c> (<em>1571
+    ///  Internals</em>, 5.2.1): the 2K of RAM again at <c>$0800</c>, the VIAs at <c>$1800</c> and
     ///  <c>$1C00</c> and again with A11 clear, the WD1770's four registers through <c>$2000-$3FFF</c>, the CIA's 16
-    ///  through <c>$4000-$7FFF</c>, and the 32K ROM from <c>$8000</c>.
+    ///  through <c>$4000-$7FFF</c>.
     /// </summary>
     [TestMethod]
     public void TheMapIsTheGateArraysDecode()
@@ -52,7 +53,7 @@ public class Cbm1571Tests
 
     /// <summary>
     ///  After its reset the DOS answers on channel 15 with its version, error 73: <c>CBM DOS V3.0 1571</c> (the
-    ///  guide's appendix B), and stays in the 1541 mode, at 1 MHz.
+    ///  guide's appendix B), and stays in the 1541 mode.
     /// </summary>
     [TestMethod]
     public void TheDosAnswersWithItsVersion()

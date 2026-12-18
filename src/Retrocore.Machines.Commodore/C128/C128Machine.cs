@@ -110,7 +110,8 @@ internal sealed class C128Machine
 
     /// <summary>
     ///  Connects a 1571 to the serial bus, as plugging one in and switching it on does. It starts in the 1541 mode,
-    ///  and so far stays there (phase D3a): the 128 talks to it over the slow serial bus in either mode.
+    ///  and so far stays there (phase D3a): with the fast bus not yet wired it sees no fast byte from the 128 (the
+    ///  guide's chapter 16, "Fast protocol"), so the 128 talks to it over the slow serial bus in either mode.
     /// </summary>
     /// <param name="roms">The drive's ROM.</param>
     /// <param name="address">Its device number, 8-11.</param>

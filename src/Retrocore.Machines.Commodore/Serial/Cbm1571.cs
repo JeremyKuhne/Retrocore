@@ -36,7 +36,9 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   This is phase D3a: the drive works in the 1541 mode, on one side of a GCR disk. The fast bus's wiring of the
 ///   CIA's SP and CNT to DATA and SRQ, the second side, and the WD1770's MFM disks are D3's later steps; until then
-///   the CIA's serial pins are left unconnected and the WD1770 has no disk.
+///   the CIA's serial pins are left unconnected and the WD1770 has no disk. In the 1571 mode both of a
+///   microsecond's processor cycles meet the serial bus at the microsecond's time, as the computer steps it a
+///   microsecond at a time; the fast bus's timing is D3b's.
 ///  </para>
 /// </remarks>
 public sealed class Cbm1571 : ISerialDrive
@@ -98,7 +100,9 @@ public sealed class Cbm1571 : ISerialDrive
 
         GateArray = new(Drive);
 
-        // The WD1770's stepper lines are not wired: the DOS steps the head through VIA 2 (1571 Internals, 5.2.3).
+        // The WD1770's stepper lines are not wired: the DOS steps the head through VIA 2 (1571 Internals, 5.2.3). Its
+        // track 0, write protect and index inputs are, but the controller's model takes all its drive lines or none,
+        // so it has none until it has a disk to read (D3d).
         Controller = new(clockHertz: 1_000_000, wd179x: true, sensorsWired: false);
         Bus = new(this);
         Processor = new(Bus, ProcessorVariant.Mos6502);

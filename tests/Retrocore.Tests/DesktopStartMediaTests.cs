@@ -112,6 +112,9 @@ public sealed partial class DesktopStartMediaTests
         Choice("colecovision", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once");
         Choice("colecovision", StartKind.Cartridge).Detail.Should().NotContain("BASIC");
         Choice("atari800", StartKind.Cartridge).Detail.Should().Be("Plugs it into the left slot in place of BASIC");
+        Choice("alto", StartKind.Disk).Detail.Should().Be("Boots it from the first drive");
+        JsonObject alto = MachineCatalog.Configuration(Machine("alto"), StartKind.Disk, "diags.dsk");
+        alto["disks"]?.ToJsonString().Should().Be("""["diags.dsk"]""");
         Choice("adam", StartKind.Cartridge).Detail.Should().Be("Plugs it into the cartridge slot and starts it, as the cartridge reset switch does");
         foreach (string id in (string[])["coco1", "coco2", "coco3"])
         {

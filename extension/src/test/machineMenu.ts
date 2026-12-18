@@ -57,7 +57,8 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "Commodore 64 (Retrocore)",
         "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
         "MITS Altair 8800 (Retrocore)", "OSI Model 400 (6502) (Retrocore)", "OSI Model 400 (6800) (Retrocore)",
-        "Kaypro II (Retrocore)", "Apple Lisa 2 (Retrocore)", "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)"
+        "Kaypro II (Retrocore)", "Apple Lisa 2 (Retrocore)", "ColecoVision (Retrocore)", "Coleco Adam (Retrocore)",
+        "Xerox Alto II (Retrocore)"
     ]);
     assert.ok(configurations.every(configuration => configuration.debugHost === undefined), "the packaged host runs them");
 

@@ -109,15 +109,15 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
-    ///  Every machine in the catalog has its RAM and its screen, so every target gets every define.
+    ///  Every machine a project targets has its RAM and its screen, so every target gets every define.
     /// </summary>
     [TestMethod]
     public void EveryMachineHasItsRamAndScreen()
     {
-        foreach (CatalogMachine machine in CatalogMachine.All)
+        foreach (CatalogMachine machine in CatalogMachine.Targets)
         {
             Write("retrocore.json", $$"""
-                { "sdk": "1", "cpu": "{{machine.Cpu.Name}}", "targets": { "t": { "machine": "{{machine.Id}}", "environment": "bare" } } }
+                { "sdk": "1", "cpu": "{{machine.Cpu?.Name}}", "targets": { "t": { "machine": "{{machine.Id}}", "environment": "bare" } } }
                 """);
 
             Dictionary<string, long> symbols = RetrocoreProject.Load(_folder).Target("t").Symbols();
@@ -125,7 +125,7 @@ public sealed partial class ProjectHeaderTests
             symbols["RC_SCREEN_COLUMNS"].Should().BePositive(machine.Id);
             symbols["RC_SCREEN_ROWS"].Should().BePositive(machine.Id);
             symbols.Should().ContainKey($"RC_MACHINE_{TargetDefines.Part(machine.Family)}", machine.Id)
-                .And.ContainKey($"RC_CPU_{TargetDefines.Part(machine.Cpu.Name)}", machine.Id);
+                .And.ContainKey($"RC_CPU_{TargetDefines.Part(machine.Cpu?.Name ?? "")}", machine.Id);
         }
     }
 
@@ -145,7 +145,7 @@ public sealed partial class ProjectHeaderTests
     public void ModelIRamFollowsTheExpansionInterface(string machine, string options, int ram)
     {
         Write("retrocore.json", $$"""
-            { "sdk": "1", "cpu": "{{CatalogMachine.Find(machine)?.Cpu.Name}}", "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": {{options}} } } }
+            { "sdk": "1", "cpu": "{{CatalogMachine.Find(machine)?.Cpu?.Name}}", "targets": { "t": { "machine": "{{machine}}", "environment": "bare", "options": {{options}} } } }
             """);
 
         RetrocoreProject.Load(_folder).Target("t").Symbols()["RC_RAM_KB"].Should().Be(ram);
@@ -168,7 +168,7 @@ public sealed partial class ProjectHeaderTests
     public void Vic20RamFollowsItsExpansion(string options, int ram)
     {
         Write("retrocore.json", $$"""
-            { "sdk": "1", "cpu": "{{CatalogMachine.Find("vic20")?.Cpu.Name}}", "targets": { "t": { "machine": "vic20", "environment": "bare", "options": {{options}} } } }
+            { "sdk": "1", "cpu": "{{CatalogMachine.Find("vic20")?.Cpu?.Name}}", "targets": { "t": { "machine": "vic20", "environment": "bare", "options": {{options}} } } }
             """);
 
         RetrocoreProject.Load(_folder).Target("t").Symbols()["RC_RAM_KB"].Should().Be(ram);
@@ -341,7 +341,7 @@ public sealed partial class ProjectHeaderTests
     [DataRow("bbcb", "dfs", "Mos")]
     public void HeadersAreCleanInTheEditor(string machine, string environment, string modules)
     {
-        string cpu = CatalogMachine.Find(machine)?.Cpu.Name ?? "6502";
+        string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";
         Write("retrocore.json", $$"""
             { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
             """);

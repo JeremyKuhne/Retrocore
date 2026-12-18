@@ -825,6 +825,10 @@ internal sealed class MainWindow : Window
                 Code("Esc", 27, "Escape/WP (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
                 break;
+            case "alto":
+                Code("Esc", 27, "ESC (Esc)");
+                Reset("Boot", "The boot button (Ctrl+F12 or Ctrl+Break): boots the pack in drive 0 again");
+                break;
             case "apple1":
                 Code("Esc", 27, "Escape (Esc)");
                 Reset("Reset", "Reset (Ctrl+F12 or Ctrl+Break)");
@@ -901,6 +905,7 @@ internal sealed class MainWindow : Window
                 "pet" => "Esc: Stop · Home: Home · Backspace: Del · Insert: Inst · Ctrl+F12: Reset",
                 "kaypro2" => "Ctrl+Letter: control char · Esc: Esc · Ctrl+F12: Reset",
                 "lisa" => "Ctrl+F12: Reset",
+                "alto" => "Mouse: left/middle/right = red/yellow/blue · Esc: ESC · Delete: DEL · Ctrl+F12: Boot",
                 "adam" => "F1–F6: Smart Keys · F7: Wild Card · F8: Undo · F9: Home · Insert: Move/Copy · Home: Store/Get · Page Up: Clear · Delete: Insert · End: Print · Page Down: Delete · Caps Lock: Lock · Ctrl+F12: Reset",
                 "colecovision" => "Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset",
                 "trs80-model100" => "F1–F8: function keys · Pause: Pause · Grph/Code/Num latch for next key · Ctrl+F12: Reset",

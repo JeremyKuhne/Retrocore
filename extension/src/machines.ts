@@ -57,6 +57,11 @@ export interface Machine {
     cartridgeFormats?: string[];
     /** Whether a launch can put a program on a fresh DOS disk (dos). */
     dos: boolean;
+    /**
+     * Whether Start Machine offers a source file and a binary program for it; true unless it says. The Alto's programs
+     * are its emulator's instructions and microcode, which a project doesn't build, so it boots its packs.
+     */
+    programs?: boolean;
     /** What the Start Machine command can set up, with its defaults. */
     choices: MachineChoice[];
 }
@@ -1142,6 +1147,20 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["col", "rom", "bin"],
         dos: false,
         choices: [adamExpander, adamSound]
+    },
+    // The Alto II XM runs its microcode from the SDK's ROM0 source and boots the Diablo pack in drive 0, as its boot
+    // button does; with no pack it waits for one.
+    {
+        id: "alto",
+        label: "Xerox Alto II",
+        detail: "Microcoded, a 170 ns cycle, 256K words (the XM), a 606x808 screen, a mouse, a keyboard and two Diablo drives",
+        configuration: { machine: "alto" },
+        diskFormats: ["dsk"],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        programs: false,
+        choices: []
     }
 ];
 

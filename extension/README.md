@@ -120,16 +120,17 @@ Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its
 for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
 `roms: sdk`) builds every chip from its source, with the printer and all its drives;
 the debugger shows OS7, EOS and SmartWriter sources. The Xerox Alto II needs no dumps: its microcode is built from
-the SDK's ROM0 source. It boots the Diablo pack in its first drive (each pack saves back to its image), steps its
+the SDK's ROM0 source. It boots the Diablo pack in its first drive (Save writes a pack back to its image), steps its
 emulated instructions, shown in octal, and takes the display's mouse, whose left, middle and right buttons are its
-red, yellow and blue. It is not in Run and Debug or Start Machine yet: launch it from a `launch.json` configuration
-with `"machine": "alto"` and its packs in `disks`.
+red, yellow and blue. Start Machine and Run and Debug start it, bare or with a pack; its programs are its emulator's
+instructions and microcode, which a project doesn't build, so Start Machine offers no source or binary and no project
+targets it.
 
 The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists each
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102, Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, and the Coleco Adam. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), the Kaypro II, the Apple Lisa 2, the ColecoVision, the Coleco Adam, and the Xerox Alto II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:

@@ -27,6 +27,7 @@ public sealed class DesktopLisaMouseTests
         {
             using MachineHost host = new(new JsonObject { ["machine"] = "lisa", ["romDirectory"] = folder });
             host.HasSteppingMouse.Should().BeTrue();
+            host.SteppingMouseButtons.Should().Be(1);
             host.MouseSlot.Should().Be(0, "the Lisa has no mouse card");
 
             LisaDebugTarget target = (typeof(MachineHost).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)

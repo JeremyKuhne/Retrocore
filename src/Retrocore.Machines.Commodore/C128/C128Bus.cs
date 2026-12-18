@@ -215,7 +215,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory
     }
 
     /// <summary>
-    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    ///  Gets whether CIA 2, RESTORE or a cartridge asserts NMI.
     /// </summary>
     public bool NonMaskableInterruptRequested
     {

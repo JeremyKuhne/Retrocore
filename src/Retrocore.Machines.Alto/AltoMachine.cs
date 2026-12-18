@@ -1,0 +1,121 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Alto;
+
+namespace Retrocore.Machines.Alto;
+
+/// <summary>
+///  The Alto II: the microcoded processor running the SDK's ROM0, and its memory.
+/// </summary>
+/// <remarks>
+///  <para>
+///   This is the machine's core, which the devices join as they are built: the processor's host, answering its memory
+///   references from <see cref="AltoMemory"/>. Until a device is fitted, no task but the emulator asks for a wakeup,
+///   the task-specific functions read all ones onto the bus and change nothing, and the mouse's bits are 0.
+///  </para>
+///  <para>
+///   The control store is the 1K ROM configuration, ROM0 and 1K of RAM, until ROM1 has a source (decision 5 of the
+///   plan); ROM0 and the constant ROM are assembled from the SDK's source.
+///  </para>
+/// </remarks>
+public sealed class AltoMachine : IAltoEngineHost
+{
+    private static readonly Lazy<(uint[] Rom0, ushort[] Constants)> s_sdkMicrocode = new(AssembleSdkMicrocode);
+
+    private bool _expectSecondWord;
+
+    /// <summary>
+    ///  Creates the machine and boots it.
+    /// </summary>
+    /// <param name="extendedMemory">Whether the extended memory option is fitted, as on the Alto II XM.</param>
+    public AltoMachine(bool extendedMemory = true)
+    {
+        Memory = new AltoMemory(extendedMemory);
+        (uint[] rom0, ushort[] constants) = s_sdkMicrocode.Value;
+        Engine = new AltoEngine<AltoMachine>(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, this);
+        Memory.Boot();
+    }
+
+    /// <summary>
+    ///  Gets the processor.
+    /// </summary>
+    public AltoEngine<AltoMachine> Engine { get; }
+
+    /// <summary>
+    ///  Gets the memory.
+    /// </summary>
+    public AltoMemory Memory { get; }
+
+    /// <inheritdoc/>
+    public ushort WakeupRequests => 0;
+
+    /// <inheritdoc/>
+    public int MouseBits => 0;
+
+    /// <summary>
+    ///  Boots the machine, as the boot button does: boots the memory (<see cref="AltoMemory.Boot"/>) and resets the
+    ///  processor.
+    /// </summary>
+    public void Boot()
+    {
+        Memory.Boot();
+        _expectSecondWord = false;
+        Engine.Reset();
+    }
+
+    /// <summary>
+    ///  Runs one microinstruction cycle.
+    /// </summary>
+    public void Step() => Engine.Step();
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The processor reads both words of a reference to true memory as MAR is loaded, its address first and then
+    ///   that address XOR 1, so the first of each pair starts the reference MEAR reports.
+    ///  </para>
+    /// </remarks>
+    public ushort ReadMemory(int task, ushort address, bool extended)
+    {
+        if (address < AltoMemory.IoPage)
+        {
+            if (!_expectSecondWord)
+            {
+                Memory.StartReference(address);
+            }
+
+            _expectSecondWord = !_expectSecondWord;
+        }
+
+        return Memory.Read(task, address, extended);
+    }
+
+    /// <inheritdoc/>
+    public void WriteMemory(int task, ushort address, bool extended, ushort value) =>
+        Memory.Write(task, address, extended, value);
+
+    /// <inheritdoc/>
+    public ushort ReadTaskBus(in AltoTaskFunctions functions) => 0xFFFF;
+
+    /// <inheritdoc/>
+    public int TaskNextModifier(in AltoTaskFunctions functions, ushort bus) => 0;
+
+    /// <inheritdoc/>
+    public void ExecuteTaskFunctions(in AltoTaskFunctions functions, ushort bus)
+    {
+    }
+
+    private static (uint[] Rom0, ushort[] Constants) AssembleSdkMicrocode()
+    {
+        AltoMicroassembly assembly = AltoSdkMicrocode.AssembleRom0();
+        if (!assembly.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"The SDK's ROM0 source doesn't assemble: {assembly.Diagnostics[0]}");
+        }
+
+        return (AltoSdkMicrocode.RomImage(assembly), AltoSdkMicrocode.ConstantImage(assembly));
+    }
+}

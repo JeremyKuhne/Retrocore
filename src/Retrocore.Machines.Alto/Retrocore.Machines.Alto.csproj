@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Xerox Alto II: its memory, devices and the microcoded processor of Retrocore.Cpu.Alto, from the Alto Hardware Manual. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
+    <ProjectReference Include="..\Retrocore.Cpu.Alto\Retrocore.Cpu.Alto.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -77,6 +77,15 @@ public class Ca65FrontendTests
         """)]
     [DataRow("""
         .p816
+        .org $20
+        Target: .byte 0
+        Value = $12
+        .exportzp Value
+        lda Target
+        lda Value
+        """)]
+    [DataRow("""
+        .p816
         .smart on
         .a16
         .i16
@@ -731,6 +740,23 @@ public class Ca65FrontendTests
 
         result.Diagnostics.Should().BeEmpty();
         result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x10);
+    }
+
+    /// <summary>
+    ///  A relocated absolute label keeps word addressing even when placed below $100 or exported as zero page.
+    /// </summary>
+    [TestMethod]
+    public void Ca65LowPlacedAbsoluteSymbolStillUsesAWordOperand()
+    {
+        const string Config = """
+            MEMORY { ROM: start=$10, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; }
+            """;
+
+        AssemblyResult result = Assemble(".p816\n.exportzp Value\n.code\nValue: .byte 0\nlda Value\n", Config);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0, 0xAD, 0x10, 0);
     }
 
     /// <summary>

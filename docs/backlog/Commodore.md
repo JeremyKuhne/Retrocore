@@ -1405,12 +1405,18 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
   input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin list), is modelled as VIA 1's
   PA7 held low from BYTE's fall until the processor next reaches VIA 2 (inferred from DOS 3.0's loops at `$9B73` and
   `$9D76`). The 6526 now keeps each bit on SP from CNT's fall to the next fall and holds the last bit after the byte
-  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side, but the second
-  has no surface yet, so formatting in the 1571 mode, which writes both sides, waits for D3c; `Cbm1571Tests` uses
-  formatted D64 images in C128 mode. CIA 1's FLAG, which the guide's map also names the SRQ input, still follows only
-  the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not (`C128OracleTests`), an open
-  question for the oracle.
-- **D3c, the second side**: double-sided GCR disks and `.d71` images.
+  (the data sheet), which the fast bus's receiver, shifting on the rise, needs. The drive selects a side; formatting in
+  the 1571 mode, which writes both sides, waited for D3c. CIA 1's FLAG, which the guide's map also names the SRQ input,
+  still follows only the tape: with SRQ on it the boot's fast byte sets FLAG where MAME's trace does not
+  (`C128OracleTests`), an open question for the oracle.
+- **D3c, the second side** (built): `CommodoreDisk.Back` is a disk's second side, which any disk has (blank, and not
+  a change, until written; its changes and write protection are the disk's), and VIA 1's PA2 picks it as the
+  mechanism's surface. `GcrLayout` names side 1's tracks 36-70 in its headers (the 1571 User's Guide, appendix C).
+  `D71Format` (1,366 sectors, optional error table) and G71 (`G64Format`, signed `GCR-1571`, half-tracks 85-168 the
+  second side) follow the VICE manual (3.9's `doc/vice.pdf`, 17.3.2 and 17.7, read from archive.org's copy of the
+  Windows build; VICE's code not read). Single-sided images list a written second side as a loss. The 1571 takes D64,
+  D71, G64 and G71 and saves G71 first. `Cbm1571Tests`: the 1571 mode formats both sides of a blank disk (BAM byte 3
+  `$80`, track 53's map), saves it as a D71 and loads it in another 128.
 - **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
 
 #### D4. CP/M mode

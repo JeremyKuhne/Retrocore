@@ -29,8 +29,11 @@ public static class D64Format
     /// </summary>
     public const int SizeWithErrors = Size + GcrLayout.Sectors;
 
-    // Track 18 sector 0's $A2, the 358th sector on both layouts, since tracks 1-17 hold 21 sectors on both.
-    private const int IdOffset = 0x165A2;
+    /// <summary>
+    ///  Track 18 sector 0's <c>$A2</c>, the disk ID's first byte: the 358th sector on both layouts, since tracks 1-17
+    ///  hold 21 sectors on both.
+    /// </summary>
+    internal const int IdOffset = 0x165A2;
 
     /// <summary>
     ///  Gets whether bytes are the size of a D64 image.
@@ -90,19 +93,31 @@ public static class D64Format
     /// <returns>The disk.</returns>
     internal static CommodoreDisk ReadSectors(ReadOnlySpan<byte> image, CommodoreDos dos)
     {
-        (byte, byte) id = (image[IdOffset], image[IdOffset + 1]);
         CommodoreDisk disk = new();
-        for (int track = 1; track <= GcrLayout.Tracks; track++)
-        {
-            int first = GcrLayout.FirstSector(track, dos) * GcrLayout.SectorSize;
-            int length = GcrLayout.SectorsOn(track, dos) * GcrLayout.SectorSize;
-            (byte[] bits, int count) = GcrLayout.WriteTrack(track, image.Slice(first, length), id, dos);
-            disk.SetTrack((track - 1) * 2, bits, count, GcrLayout.Zone(track));
-        }
+        LayOut(disk, image, (image[IdOffset], image[IdOffset + 1]), dos, side: 0);
 
         // Laying out the tracks is reading the image, not a change to the disk.
         disk.MarkSaved();
         return disk;
+    }
+
+    /// <summary>
+    ///  Lays out a side's tracks from its sectors in order, as a DOS formats each track.
+    /// </summary>
+    /// <param name="surface">The side's surface.</param>
+    /// <param name="image">The side's sectors.</param>
+    /// <param name="id">The disk's ID.</param>
+    /// <param name="dos">The layout.</param>
+    /// <param name="side">The side, 0, or 1 for a 1571's second, whose headers name tracks 36-70.</param>
+    internal static void LayOut(CommodoreDisk surface, ReadOnlySpan<byte> image, (byte, byte) id, CommodoreDos dos, int side)
+    {
+        for (int track = 1; track <= GcrLayout.Tracks; track++)
+        {
+            int first = GcrLayout.FirstSector(track, dos) * GcrLayout.SectorSize;
+            int length = GcrLayout.SectorsOn(track, dos) * GcrLayout.SectorSize;
+            (byte[] bits, int count) = GcrLayout.WriteTrack(track, image.Slice(first, length), id, dos, side);
+            surface.SetTrack((track - 1) * 2, bits, count, GcrLayout.Zone(track));
+        }
     }
 
     /// <summary>
@@ -133,6 +148,23 @@ public static class D64Format
     internal static (byte[] Image, IReadOnlyList<string> Unreadable) WriteSectors(
         CommodoreDisk disk,
         CommodoreDos dos,
+        out IReadOnlyList<string> unwritten) => WriteSectors(disk, dos, side: 0, out unwritten);
+
+    /// <summary>
+    ///  Reads a side's sectors back in order, and lists the DOS 1 sectors kept as zeros because they were never
+    ///  written.
+    /// </summary>
+    /// <param name="disk">The side's surface.</param>
+    /// <param name="dos">The layout.</param>
+    /// <param name="side">The side, 0, or 1 for a 1571's second, whose headers name tracks 36-70.</param>
+    /// <param name="unwritten">
+    ///  The sectors with a header and no data block on a DOS 1 disk, as "track 18, sector 0".
+    /// </param>
+    /// <returns>The sectors, and the ones that could not be read, written as zeros.</returns>
+    internal static (byte[] Image, IReadOnlyList<string> Unreadable) WriteSectors(
+        CommodoreDisk disk,
+        CommodoreDos dos,
+        int side,
         out IReadOnlyList<string> unwritten)
     {
         ArgumentNullException.ThrowIfNull(disk);
@@ -153,7 +185,8 @@ public static class D64Format
                 dos,
                 out bool[] headerOnly,
                 out _,
-                out _);
+                out _,
+                side);
 
             for (int sector = 0; sector < found.Length; sector++)
             {
@@ -161,11 +194,11 @@ public static class D64Format
                 sectors.Slice(sector * GcrLayout.SectorSize, GcrLayout.SectorSize).Clear();
                 if (dos == CommodoreDos.Dos1 && headerOnly[sector])
                 {
-                    blank.Add($"track {track}, sector {sector}");
+                    blank.Add($"track {track + (GcrLayout.Tracks * side)}, sector {sector}");
                     continue;
                 }
 
-                unreadable.Add($"track {track}, sector {sector}");
+                unreadable.Add($"track {track + (GcrLayout.Tracks * side)}, sector {sector}");
             }
         }
 
@@ -176,10 +209,17 @@ public static class D64Format
     ///  Lists what a disk holds that an image of a layout's sectors has no place for: good sectors numbered past a
     ///  track's last, and anything written at a half-track or past track 35.
     /// </summary>
-    /// <param name="disk">The disk.</param>
+    /// <param name="disk">The disk, or a side's surface.</param>
     /// <param name="dos">The layout.</param>
-    /// <returns>Each thing left out, as "track 18, sector 19" or "half-track 18.5".</returns>
-    internal static IReadOnlyList<string> Omitted(CommodoreDisk disk, CommodoreDos dos)
+    /// <param name="side">The side, 0, or 1 for a 1571's second, whose tracks are numbered 36-70.</param>
+    /// <param name="sided">
+    ///  Whether to name the side of what lies off the layout's tracks, numbered on that side, as for an image of both
+    ///  sides, whose sectors are named by tracks 1-70.
+    /// </param>
+    /// <returns>
+    ///  Each thing left out, as "track 18, sector 19" or "half-track 18.5" ("half-track 18.5 of side 0" when sided).
+    /// </returns>
+    internal static IReadOnlyList<string> Omitted(CommodoreDisk disk, CommodoreDos dos, int side = 0, bool sided = false)
     {
         ArgumentNullException.ThrowIfNull(disk);
         List<string> omitted = [];
@@ -189,18 +229,20 @@ public static class D64Format
             int bits = disk.BitCount(position);
             if (bits == 0) { continue; }
             int track = (position / 2) + 1;
+            int named = track + (GcrLayout.Tracks * side);
             if (position % 2 == 1 || track > GcrLayout.Tracks)
             {
                 if (GcrLayout.HasSync(disk.Track(position), bits))
                 {
-                    omitted.Add(position % 2 == 1 ? $"half-track {track}.5" : $"track {track}");
+                    string place = position % 2 == 1 ? $"half-track {track}.5" : $"track {track}";
+                    omitted.Add(side == 0 && !sided ? place : $"{place} of side {side}");
                 }
 
                 continue;
             }
 
-            GcrLayout.ReadTrack(disk.Track(position), bits, track, sectors, dos, out _, out IReadOnlyList<int> beyond, out _);
-            omitted.AddRange(beyond.Select(sector => $"track {track}, sector {sector}"));
+            GcrLayout.ReadTrack(disk.Track(position), bits, track, sectors, dos, out _, out IReadOnlyList<int> beyond, out _, side);
+            omitted.AddRange(beyond.Select(sector => $"track {named}, sector {sector}"));
         }
 
         return omitted;
@@ -209,10 +251,11 @@ public static class D64Format
     /// <summary>
     ///  Lists the sectors that hold two good copies that differ, of which an image of the sectors keeps the first.
     /// </summary>
-    /// <param name="disk">The disk.</param>
+    /// <param name="disk">The disk, or a side's surface.</param>
     /// <param name="dos">The layout.</param>
+    /// <param name="side">The side, 0, or 1 for a 1571's second, whose tracks are numbered 36-70.</param>
     /// <returns>Each sector, as "track 18, sector 0".</returns>
-    internal static IReadOnlyList<string> Conflicting(CommodoreDisk disk, CommodoreDos dos)
+    internal static IReadOnlyList<string> Conflicting(CommodoreDisk disk, CommodoreDos dos, int side = 0)
     {
         ArgumentNullException.ThrowIfNull(disk);
         List<string> conflicting = [];
@@ -220,8 +263,9 @@ public static class D64Format
         for (int track = 1; track <= GcrLayout.Tracks; track++)
         {
             int position = (track - 1) * 2;
-            GcrLayout.ReadTrack(disk.Track(position), disk.BitCount(position), track, sectors, dos, out _, out _, out IReadOnlyList<int> differ);
-            conflicting.AddRange(differ.Select(sector => $"track {track}, sector {sector}"));
+            GcrLayout.ReadTrack(disk.Track(position), disk.BitCount(position), track, sectors, dos, out _, out _, out IReadOnlyList<int> differ, side);
+            int named = track + (GcrLayout.Tracks * side);
+            conflicting.AddRange(differ.Select(sector => $"track {named}, sector {sector}"));
         }
 
         return conflicting;

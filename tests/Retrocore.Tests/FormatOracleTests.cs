@@ -608,7 +608,7 @@ public sealed class FormatOracleTests
             .WithMessage("A D64 image is 174848 bytes, or 175531 with error codes.");
 
         FluentActions.Invoking(() => CommodoreDiskCodec.Load(file)).Should().Throw<InvalidDataException>()
-            .WithMessage("The file is neither a G64 image nor a D64 or D67 image's size.");
+            .WithMessage("The file is neither a G64 or G71 image nor a D64, D67 or D71 image's size.");
     }
 
     /// <summary>

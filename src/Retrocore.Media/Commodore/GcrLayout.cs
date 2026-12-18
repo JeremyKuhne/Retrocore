@@ -106,13 +106,19 @@ public static class GcrLayout
     /// <param name="sectors">Its sectors' bytes, 256 each.</param>
     /// <param name="id">The disk's two ID bytes, as the directory's header holds them.</param>
     /// <param name="dos">The DOS whose layout to write: the 4040's DOS 2 or the 2040's DOS 1.</param>
+    /// <param name="side">
+    ///  The disk's side, 0, or 1 for a 1571's second, whose headers name the track 35 higher (tracks 36-70, the 1571
+    ///  User's Guide's appendix C).
+    /// </param>
     /// <returns>The cells, packed eight to a byte, and how many.</returns>
     public static (byte[] Bits, int Count) WriteTrack(
         int track,
         ReadOnlySpan<byte> sectors,
         (byte First, byte Second) id,
-        CommodoreDos dos = CommodoreDos.Dos2)
+        CommodoreDos dos = CommodoreDos.Dos2,
+        int side = 0)
     {
+        int named = track + (Tracks * side);
         int zone = Zone(track);
         int total = TrackBits(zone);
         int sync = dos == CommodoreDos.Dos1 ? 20 : 40;
@@ -121,8 +127,8 @@ public static class GcrLayout
         for (int sector = 0; sector < SectorsOn(track, dos); sector++)
         {
             writer.Ones(sync);
-            byte checksum = (byte)(sector ^ track ^ id.Second ^ id.First);
-            writer.Bytes([0x08, checksum, (byte)sector, (byte)track, id.Second, id.First]);
+            byte checksum = (byte)(sector ^ named ^ id.Second ^ id.First);
+            writer.Bytes([0x08, checksum, (byte)sector, (byte)named, id.Second, id.First]);
             writer.Zeros(HeaderGap);
             writer.Ones(sync);
             writer.Byte(0x07);
@@ -149,16 +155,18 @@ public static class GcrLayout
     /// </summary>
     /// <param name="bits">The cells, packed eight to a byte.</param>
     /// <param name="count">How many.</param>
-    /// <param name="track">The track the headers must name.</param>
+    /// <param name="track">The track on its side, 1-35, which the headers name (35 higher on side 1).</param>
     /// <param name="sectors">Receives each sector found, 256 bytes each.</param>
     /// <param name="dos">The DOS whose layout the disk has, which says how many sectors the track holds.</param>
+    /// <param name="side">The disk's side, 0, or 1 for a 1571's second, whose headers name the track 35 higher.</param>
     /// <returns>Which sectors were found with good checksums.</returns>
     public static bool[] ReadTrack(
         ReadOnlySpan<byte> bits,
         int count,
         int track,
         Span<byte> sectors,
-        CommodoreDos dos = CommodoreDos.Dos2) => ReadTrack(bits, count, track, sectors, dos, out _, out _, out _);
+        CommodoreDos dos = CommodoreDos.Dos2,
+        int side = 0) => ReadTrack(bits, count, track, sectors, dos, out _, out _, out _, side);
 
     /// <summary>
     ///  Reads a track's sectors from its cells; says which have a header but no data block after it, as DOS 1 leaves
@@ -174,7 +182,7 @@ public static class GcrLayout
     /// </remarks>
     /// <param name="bits">The cells, packed eight to a byte.</param>
     /// <param name="count">How many.</param>
-    /// <param name="track">The track the headers must name.</param>
+    /// <param name="track">The track on its side, 1-35, which the headers name (35 higher on side 1).</param>
     /// <param name="sectors">Receives each sector found, 256 bytes each.</param>
     /// <param name="dos">The DOS whose layout the disk has.</param>
     /// <param name="unwritten">Which sectors have a good header and no data block.</param>
@@ -182,6 +190,7 @@ public static class GcrLayout
     ///  The good sectors numbered past the layout's last, such as a DOS 1 disk's 20th on a DOS 2 layout.
     /// </param>
     /// <param name="conflicting">The sectors with two good copies that differ, of which the first is kept.</param>
+    /// <param name="side">The disk's side, 0, or 1 for a 1571's second, whose headers name the track 35 higher.</param>
     /// <returns>Which sectors were found with good checksums.</returns>
     internal static bool[] ReadTrack(
         ReadOnlySpan<byte> bits,
@@ -191,8 +200,10 @@ public static class GcrLayout
         CommodoreDos dos,
         out bool[] unwritten,
         out IReadOnlyList<int> beyond,
-        out IReadOnlyList<int> conflicting)
+        out IReadOnlyList<int> conflicting,
+        int side = 0)
     {
+        int named = track + (Tracks * side);
         SortedSet<int> differ = [];
         conflicting = [];
         bool[] found = new bool[SectorsOn(track, dos)];
@@ -231,7 +242,7 @@ public static class GcrLayout
                         header[i] = ReadByte(bits, count, ref position, ref valid);
                     }
 
-                    good = valid && (header[0] ^ header[1] ^ header[2] ^ header[3] ^ header[4]) == 0 && header[2] == track;
+                    good = valid && (header[0] ^ header[1] ^ header[2] ^ header[3] ^ header[4]) == 0 && header[2] == named;
                 }
 
                 // A bad header right after a good one is most likely that sector's data block with its mark damaged

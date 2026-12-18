@@ -271,12 +271,19 @@ internal sealed partial class PetDebugTarget
     }
 
     // Puts a disk in a drive, a G64, D64 or D67 image, which saves back to its file. The image is read before the disk in
-    // the drive comes out, so a file that cannot be read leaves it in.
+    // the drive comes out, so a file that cannot be read, or is a format the drive does not take (a 1571's D71 or
+    // G71), leaves it in.
     private static void Insert(CommodoreFloppyDrive drive, string path)
     {
         string full = Path.GetFullPath(path);
         byte[] bytes = File.ReadAllBytes(full);
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(bytes);
+        if (!drive.Info.Formats.Contains(codec.Format, StringComparer.OrdinalIgnoreCase))
+        {
+            string formats = string.Join(" or ", drive.Info.Formats.Select(format => "." + format));
+            throw new ArgumentException($"{drive.Info.Name} takes {formats} images, not .{codec.Format.ToLowerInvariant()}.");
+        }
+
         drive.Eject();
         drive.Insert(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);

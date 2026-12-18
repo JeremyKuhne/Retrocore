@@ -41,9 +41,18 @@ internal sealed partial class AnalysisEngine
         ulong[] reached = new ulong[_length];
         ulong[] processed = new ulong[_length];
         Stack<int> pending = new();
+        int[]? linearPinBytes = null;
         foreach (AnalysisRegion region in _project.Regions)
         {
-            if (region.Kind == AnalysisRegionKind.Code) { Add(region.Address, AllModes); }
+            if (region.Kind != AnalysisRegionKind.Code) { continue; }
+            _map.TryOffset(region.Address, out int start);
+            linearPinBytes ??= new int[_length];
+            for (int i = 0; i < region.Length; i++)
+            {
+                linearPinBytes[_map.StorageOffset(start + i)] = region.Length - i;
+            }
+
+            Add(region.Address, AllModes);
         }
 
         if (_instructionPins is { } pins)
@@ -87,6 +96,8 @@ internal sealed partial class AnalysisEngine
 
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
+                bool fallsThrough = FallsThrough(flow);
+                if (!fallsThrough) { AddLinearContinuation(start, instruction.Size); }
                 if (flow == DisassemblyFlow.Return)
                 {
                     if (!((opcode == 0x60 && frame == NearReturn) || (opcode == 0x6B && frame == FarReturn)))
@@ -113,14 +124,20 @@ internal sealed partial class AnalysisEngine
                     return null;
                 }
 
-                if (!FallsThrough(flow)) { continue; }
+                if (!fallsThrough) { continue; }
                 int next = _map.StorageOffset(start + instruction.Size);
                 if (flow == DisassemblyFlow.Call)
                 {
                     if (target is uint callee && _project.Calls.TryGetValue(callee, out AnalysisCall? call))
                     {
-                        if (call.Kind == AnalysisCallKind.NoReturn) { continue; }
+                        if (call.Kind == AnalysisCallKind.NoReturn)
+                        {
+                            AddLinearContinuation(start, instruction.Size);
+                            continue;
+                        }
+
                         int inline = InlineLength(call, next);
+                        if (inline != 0) { AddLinearContinuation(start, instruction.Size); }
                         if (inline < 0) { continue; }
                         next = _map.StorageOffset(next + inline);
                     }
@@ -150,6 +167,15 @@ internal sealed partial class AnalysisEngine
             if ((reached[offset] | modes) == reached[offset]) { return; }
             reached[offset] |= modes;
             pending.Push(offset);
+        }
+
+        void AddLinearContinuation(int start, int size)
+        {
+            // A linear code reservation can start another fragment after a terminator or a call's inline hint.
+            if (linearPinBytes is not null && size < linearPinBytes[start])
+            {
+                Add(_map.AddressAtOffset(_map.StorageOffset(start + size)), AllModes);
+            }
         }
     }
 

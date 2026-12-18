@@ -536,6 +536,30 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  Later pinned code can contribute a conflicting mode even if it follows a terminator in address order.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowJoinsEdgesFromLaterPinnedFragments()
+    {
+        AnalysisProject project = new(
+            [0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB, 0xDB, 0xC2, 0x20, 0x4C, 0x02, 0x80],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128006, 6, AnalysisRegionKind.Code));
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128009, out _).Should().BeTrue();
+        result.TryGetInstruction(0x128002, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x128002 && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  A whole code reservation can use the converged widths at its instruction starts.
     /// </summary>
     [TestMethod]

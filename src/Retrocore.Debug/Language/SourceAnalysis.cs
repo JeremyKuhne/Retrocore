@@ -69,18 +69,23 @@ internal sealed partial class SourceAnalysis
     {
         Root = root;
         Result = result;
+        InstructionSet? current = null;
         foreach (AssemblyStatement statement in project.Statements)
         {
             if (statement.Kind == AssemblyStatementKind.Cpu
                 && statement.Label is null
                 && CpuCatalog.InstructionSets.TryGetValue(statement.Operand.Text.Trim(), out InstructionSet? cpu))
             {
+                if (_cpuDirectives.Count == 0 && AssemblyCompiler.SelectsInitialInstructionSet(statement.Dialect))
+                {
+                    current = cpu;
+                }
+
                 _cpuDirectives.Add((statement.Location, cpu));
             }
         }
 
         // Each include occurrence can enter under a different CPU; its nested switches take effect after the include line.
-        InstructionSet? current = _cpuDirectives.FirstOrDefault().Cpu;
         if (current is null && startingCpu is not null)
         {
             CpuCatalog.InstructionSets.TryGetValue(startingCpu, out current);

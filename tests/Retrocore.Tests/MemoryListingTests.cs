@@ -63,6 +63,7 @@ public sealed class MemoryListingTests
         };
 
         client.Fails("retro/memory/inspect", request).Should().Contain("banked W65C816");
+        client.Fails("retro/memory/map", (JsonObject)request.DeepClone()).Should().Contain("banked W65C816");
         client.Fails("disassemble", new JsonObject
         {
             ["memoryReference"] = "probe:0xFFFE",
@@ -117,6 +118,22 @@ public sealed class MemoryListingTests
         text.Should().Contain("BUFFER").And.NotContain("$34").And.NotContain("ZERO");
 
         ListingOperands.OperandAddress(load, directPage: -1).Should().Be(((int?)null, (int?)null));
+    }
+
+    /// <summary>
+    ///  An absolute W65C816 operand is not a bank-zero reference without DBR; a long operand encodes its bank.
+    /// </summary>
+    /// <param name="opcode">The absolute or long load opcode.</param>
+    /// <param name="expected">The known target, or null when the operand needs DBR.</param>
+    [TestMethod]
+    [DataRow(0xAD, null)]
+    [DataRow(0xAF, 0x345678)]
+    public void BankedOperandsDoNotGuessTheDataBank(int opcode, int? expected)
+    {
+        Disassembler.TryDecode([(byte)opcode, 0x78, 0x56, 0x34], 0x128000, W65C816Isa.Set, out DisassembledInstruction load)
+            .Should().BeTrue();
+
+        ListingOperands.OperandAddress(load, directPage: null).Should().Be((expected, expected));
     }
 
     /// <summary>

@@ -132,11 +132,16 @@ internal sealed partial class DebugSession
     /// </remarks>
     /// <param name="args">The request, with its <c>memoryReference</c>.</param>
     /// <param name="bank">The bank it names, or null for memory as the CPU maps it now.</param>
+    /// <param name="allowBankedProgram">Whether the operation also supports the CPU's mapped program banks.</param>
     /// <returns>The window's first address.</returns>
-    private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank)
+    private long ViewOrigin(JsonObject args, out DebugMemoryBank? bank, bool allowBankedProgram = false)
     {
         long address = MemoryReference(Required(args, "memoryReference"), out bank);
-        RequireLinearDebugSpace(bank);
+        if (!allowBankedProgram || !IsBankedProgram(Target.Processor.InstructionSet, bank))
+        {
+            RequireLinearDebugSpace(bank);
+        }
+
         return CheckedAddress(address, bank) & ~(long)(ViewSize - 1);
     }
 
@@ -536,7 +541,7 @@ internal sealed partial class DebugSession
             {
                 try
                 {
-                    Target.Poke((uint)address, bytes[index]);
+                    Target.Processor.Poke((uint)address, bytes[index]);
                     written.Add(((uint)address, old));
                 }
                 catch (ArgumentException exception)
@@ -563,7 +568,7 @@ internal sealed partial class DebugSession
             // Put back what was written, so the write changes nothing.
             foreach ((uint address, byte old) in written)
             {
-                if (bank is null) { Target.Poke(address, old); }
+                if (bank is null) { Target.Processor.Poke(address, old); }
                 else { bank.Poke?.Invoke((ushort)address, old); }
             }
 

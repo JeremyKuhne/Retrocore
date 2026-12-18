@@ -607,7 +607,7 @@ public partial class AssemblyPreprocessorTests
     [DataRow(AssemblyDialect.Ca65, ".if .const(.sizeof(Later))\n.byte 1\n.endif\nLater: .byte 0", 0, ".const cannot test a size known only once the program is laid out.")]
     [DataRow(AssemblyDialect.Ca65, ".if 0\n.elseif .definedmacro(1+2)\n.byte 1\n.endif", 1, ".definedmacro requires one macro name.")]
     [DataRow(AssemblyDialect.Merlin, " DO 1\n DO ]undefined+)\n DFB 1\n ELSE\n DFB 2\n FIN\n FIN", 1, "Invalid Merlin symbol.")]
-    [DataRow(AssemblyDialect.Merlin, " IF MX=1\n DFB 1\n ELSE\n DFB 2\n FIN", 0, "65816 IF MX is unsupported.")]
+    [DataRow(AssemblyDialect.Merlin, " IF MX=1\n DFB 1\n ELSE\n DFB 2\n FIN", 0, "65816 IF MX requires two XC selections.")]
     [DataRow(AssemblyDialect.Merlin, " DFB X+:a\n__merlin_0 DO 1\n DFB 1\n ELSE\n DFB 2\n FIN", 1, "Merlin label '__merlin_0' collides with a generated alias.")]
     public void FailedConditionsStillOpenTheirConditional(AssemblyDialect dialect, string text, int line, string message)
     {

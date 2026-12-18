@@ -100,7 +100,7 @@ internal interface IDebugTarget
     IMachineClock Clock { get; }
 
     /// <summary>
-    ///  Gets the machine's memory as the debugger inspects it, which <see cref="KindAt"/> and
+    ///  Gets the machine's memory as the debugger inspects it, which <see cref="IDebugProcessor.KindAt"/> and
     ///  <see cref="KindOf"/> read in <see cref="DebugTargetBase"/>.
     /// </summary>
     IMemoryInspection MemoryInspection { get; }
@@ -159,22 +159,15 @@ internal interface IDebugTarget
     IReadOnlyList<DebugRegion> Regions { get; }
 
     /// <summary>
-    ///  Gets what the CPU reads at an address now, as the machine's <see cref="MemoryInspection"/> says: the video's
-    ///  own memory, or its kind.
-    /// </summary>
-    /// <param name="address">The CPU address.</param>
-    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
-    string KindAt(uint address);
-
-    /// <summary>
-    ///  Gets what an area of the machine's memory holds, as <see cref="KindAt"/> names it, wherever the area is mapped.
+    ///  Gets what an area of the machine's memory holds, as <see cref="IDebugProcessor.KindAt"/> names it, wherever
+    ///  the area is mapped.
     /// </summary>
     /// <param name="area">The area, such as one of <see cref="DebugMemoryBank.Areas"/>.</param>
     /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
     string KindOf(Enum area);
 
     /// <summary>
-    ///  Names a kind of memory as <see cref="KindAt"/> gives it.
+    ///  Names a kind of memory as <see cref="IDebugProcessor.KindAt"/> gives it.
     /// </summary>
     /// <param name="kind">The kind.</param>
     /// <param name="video">Whether it is the video's own memory, which is named so whatever its kind.</param>
@@ -211,21 +204,6 @@ internal interface IDebugTarget
     ///  Gets whether the machine has a video beam that scanline breakpoints can stop on.
     /// </summary>
     bool HasBeam { get; }
-
-    /// <summary>
-    ///  Writes memory for the debugger.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <param name="value">The value.</param>
-    void Poke(uint address, byte value);
-
-    /// <summary>
-    ///  Gets whether <see cref="Poke"/> can write an address now: whether it reads RAM rather than ROM, I/O or
-    ///  nothing.
-    /// </summary>
-    /// <param name="address">The address.</param>
-    /// <returns>Whether a write would succeed.</returns>
-    bool CanPoke(uint address);
 
     /// <summary>
     ///  Gets the display frame the panel draws, without the video's pixels: text rows, the video's size and the

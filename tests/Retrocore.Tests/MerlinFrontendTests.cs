@@ -19,6 +19,36 @@ public partial class MerlinFrontendTests
     /// <param name="body">The common reference syntax.</param>
     [TestMethod]
     [DataRow("""
+        Entry   BRK
+                XC XC
+                LDA #$34
+                MX %01
+                LDA #$1234
+                LDX #$56
+                IF MX>1
+                ERR 1
+                FIN
+                IF MX&1
+                LDAL $12
+                FIN
+                MX %10
+                LDY #$ABCD
+                LDA #$78
+                JSL $123456
+                JMPL $123456
+        """)]
+    [DataRow("""
+        Entry   NOP
+                XC
+                STZ $20
+                XC
+                MX %00
+                LDA #$1234
+                LDX #-1
+                SEP #$30
+                LDA #$1234
+        """)]
+    [DataRow("""
         Entry   LDA #1+2*3
                 DFB 1, 2
                 ASC "AB"00
@@ -283,10 +313,12 @@ public partial class MerlinFrontendTests
     /// <param name="text">Invalid Merlin source.</param>
     /// <param name="message">The required error text.</param>
     [TestMethod]
-    [DataRow("        XC\n        XC", "65816")]
+    [DataRow("        XC 68000", "65816")]
     [DataRow("        MX %11", "65816")]
+    [DataRow("        XC XC\n        MX %100", "0 through 3")]
     [DataRow("        XCE $12", "no operand")]
     [DataRow("        LDAL $1234", "long addressing")]
+    [DataRow("        XC XC\n        LDAL ()", "indirect operand")]
     [DataRow("        IF MX=1\n        FIN", "65816")]
     [DataRow("        HEX 0", "pairs")]
     [DataRow("        ASC 'unterminated", "Unterminated")]
@@ -302,6 +334,128 @@ public partial class MerlinFrontendTests
         result.Success.Should().BeFalse();
         result.Files.Should().BeEmpty();
         result.Diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///  Merlin32 rejects an out-of-range REP mask rather than applying the load-immediate truncation rule.
+    /// </summary>
+    [TestMethod]
+    public void Merlin32RejectsAnOversizedStatusMask()
+    {
+        MerlinToolchain.RequireExecutable();
+        Action assemble = () => MerlinToolchain.Assemble("Entry   NOP\n        XC XC\n        REP #$120\n");
+        assemble.Should().Throw<InvalidOperationException>().WithMessage("*Bad value*");
+    }
+
+    /// <summary>
+    ///  Merlin immediates use the byte width of the final CPU, even across a native CPU selection.
+    /// </summary>
+    /// <param name="text">The ordering of the load and CPU selection.</param>
+    /// <param name="cpu">The host CPU.</param>
+    [TestMethod]
+    [DataRow("        XC XC\n        PUT flat.s\n        LDA #$1234\n", "Mos6502")]
+    [DataRow("        LDA #$1234\n        PUT flat.s\n", "W65C816")]
+    public void MerlinLowersOperandsForTheResolvedCpu(string text, string cpu)
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-cpu-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "flat.s"), "; retrocore: dialect=native\n.cpu Mos6502\n");
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(text, Path.Join(directory, "main.s")),
+                new(cpu, 0x1000, 0x1000)
+                {
+                    Dialect = AssemblyDialect.Merlin,
+                    SourceResolver = new FileAssemblySourceResolver()
+                });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A status mask changes only the widths it names, including after a native include.
+    /// </summary>
+    [TestMethod]
+    public void MerlinKeepsNativeWidthAssertionsAcrossUnrelatedStatusChanges()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-width-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "widths.s"), "; retrocore: dialect=native\n.a16\n");
+            const string Text = """
+                        XC XC
+                        PUT widths.s
+                        SEP #$10
+                        LDA #$1234
+                        IF MX=1
+                        LDX #$56
+                        FIN
+                """;
+
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource(Text, Path.Join(directory, "main.s")),
+                new("Mos6502", 0x1000, 0x1000)
+                {
+                    Dialect = AssemblyDialect.Merlin,
+                    SourceResolver = new FileAssemblySourceResolver()
+                });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(0xE2, 0x10, 0xA9, 0x34, 0x12, 0xA2, 0x56);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A host-selected 65816 starts Merlin at its normal eight-bit data and index widths.
+    /// </summary>
+    [TestMethod]
+    public void HostSelectedMerlinStartsWithEightBitWidths()
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource("        IF MX=3\n        LDA #$1234\n        LDX #$ABCD\n        FIN\n"),
+            new("W65C816", 0x1000, 0x1000) { Dialect = AssemblyDialect.Merlin });
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files.Single().Value.ToArray().Should().Equal(0xA9, 0x34, 0xA2, 0xCD);
+    }
+
+    /// <summary>
+    ///  Merlin in an earlier include uses the resolved W65C816 width, including any status-mask changes.
+    /// </summary>
+    /// <param name="assertion">The starting native width assertion.</param>
+    /// <param name="status">An optional Merlin status instruction in the include.</param>
+    /// <param name="expected">The exact resolved bytes.</param>
+    [TestMethod]
+    [DataRow(".a16", "", new byte[] { 0xA9, 0x34, 0x12 })]
+    [DataRow(".a16", "        SEP #<$123420\n", new byte[] { 0xE2, 0x20, 0xA9, 0x34 })]
+    [DataRow(".a8", "        REP #$20\n", new byte[] { 0xC2, 0x20, 0xA9, 0x34, 0x12 })]
+    public void MerlinUsesTheLateNativeCpuDefault(string assertion, string status, byte[] expected)
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-merlin-wide-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(directory, "load.s"), status + "        LDA #$1234\n");
+            AssemblyResult result = new NativeAssembler().Assemble(
+                new AssemblySource($"{assertion}\n.include \"load.s\" dialect=merlin\n.cpu W65C816\n", Path.Join(directory, "main.asm")),
+                new("Mos6502", 0x1000, 0x1000) { SourceResolver = new FileAssemblySourceResolver() });
+
+            result.Diagnostics.Should().BeEmpty();
+            result.Files.Single().Value.ToArray().Should().Equal(expected);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>

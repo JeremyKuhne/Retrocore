@@ -198,7 +198,7 @@ internal static partial class AssemblyCompiler
 
                 if (!declaredCpu)
                 {
-                    codes = declaredCodes;
+                    if (SelectsInitialInstructionSet(node.Dialect)) { codes = declaredCodes; }
                     declaredCpu = true;
                 }
 
@@ -292,11 +292,14 @@ internal static partial class AssemblyCompiler
                 _ => throw new AssemblyError(line, $"Unsupported directive '{mnemonic}'.")
             };
 
+            IsaDecodeState widths = node.Dialect == AssemblyDialect.Merlin
+                ? new(E: null, immediateWidths.M ?? true, immediateWidths.X ?? true) : immediateWidths;
+
             statements[statementCount++] = new(line, label, operation, operand)
             {
                 Location = node.Location,
                 CpuIndex = cpuIndex,
-                ImmediateWidths = immediateWidths,
+                ImmediateWidths = widths,
                 SourceOrder = (node.WidthPolicy ?? options.WidthPolicy) == AssemblyWidthPolicy.SourceOrder
             };
 
@@ -541,7 +544,9 @@ internal static partial class AssemblyCompiler
                 InstructionSet selected = cpuSettings is null ? codes : cpuSettings[statement.CpuIndex];
                 SetLocationKind(symbols, selected);
                 OperandFormMatcher selectedMatcher = matchers?[statement.CpuIndex] ?? matcher;
-                Emit(in statement, selected, selectedMatcher, symbols, statement.NoOutput ? scratch : images[statement.Section]);
+                Emit(
+                    in statement, selected, selectedMatcher, symbols, statement.NoOutput ? scratch : images[statement.Section],
+                    merlin: project.Statements[statement.Line].Dialect == AssemblyDialect.Merlin);
             }
             catch (AssemblyError error)
             {
@@ -1032,12 +1037,14 @@ internal static partial class AssemblyCompiler
     /// <param name="statement">The final address, size and addressing mode.</param>
     /// <param name="symbols">The final symbol values.</param>
     /// <param name="image">The fixed output buffer.</param>
+    /// <param name="merlin">Whether Merlin's truncation rules apply to immediate operands.</param>
     private static void Emit(
         in LayoutStatement statement,
         InstructionSet codes,
         OperandFormMatcher matcher,
         AssemblySymbols symbols,
-        byte[] image)
+        byte[] image,
+        bool merlin = false)
     {
         int start = statement.NoOutput ? 0 : statement.Offset;
         int offset = start;
@@ -1173,7 +1180,9 @@ internal static partial class AssemblyCompiler
         if (form.StateWidth != IsaStateWidth.Fixed)
         {
             long value = Value(matcher.Expression(statement.EncodingOperand, form.Id), symbols, statement.Address, statement.Line);
-            if (statement.Size - encoding.OpcodeLength == 1)
+            bool narrow = statement.Size - encoding.OpcodeLength == 1;
+            if (merlin) { value &= narrow ? byte.MaxValue : ushort.MaxValue; }
+            if (narrow)
             {
                 image[offset] = Byte(value, statement.Line);
             }
@@ -1239,6 +1248,14 @@ internal static partial class AssemblyCompiler
             long value = statement.HasNarrowForm
                 ? EmittedLayoutValue(in statement, operand, symbols, out kind)
                 : Value(operand, symbols, statement.Address, statement.Line, out kind);
+
+            if (merlin
+                && !IsBanked(codes)
+                && singleField == OperandFieldKind.Byte
+                && statement.EncodingOperand.Span.StartsWith("#", StringComparison.Ordinal))
+            {
+                value &= byte.MaxValue;
+            }
 
             EmitField(image, offset, 0, value, kind, in fields);
             return;
@@ -2260,6 +2277,13 @@ internal static partial class AssemblyCompiler
                 Trim = !trim.IsEmpty && Value(trim, symbols, address, line) != 0
             };
     }
+
+    /// <summary>
+    ///  Decides whether a dialect's first CPU directive also selects the CPU for preceding statements.
+    /// </summary>
+    /// <param name="dialect">The syntax of the CPU directive.</param>
+    /// <returns>False for Merlin's source-order selections.</returns>
+    internal static bool SelectsInitialInstructionSet(AssemblyDialect dialect) => dialect != AssemblyDialect.Merlin;
 
     /// <summary>
     ///  Maps a .cpu operand to its instruction set, such as <c>Mos6502</c> or the subset <c>65SC02</c>.

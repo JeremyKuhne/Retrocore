@@ -257,7 +257,7 @@ public class SoftCardStepTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));
         Z80Card card = machine.Bus.InstallSoftCard(slot: 4);
         using Apple2DebugTarget host = new(machine, Apple2Model.IIeEnhanced);
-        SoftCardDebugTarget target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
+        SoftCardDebugProcessor target = host.Processors.ElementAtOrDefault(1) as SoftCardDebugProcessor
             ?? throw new AssertFailedException("No SoftCard target.");
 
         machine.Bus.Write(0x0200, 0xAD);
@@ -715,7 +715,7 @@ public class SoftCardStepTests
             IDebugTarget host = typeof(DebugSession).GetField("_target", flags)?.GetValue(session) as IDebugTarget
                 ?? throw new AssertFailedException("No host target.");
 
-            SoftCardDebugTarget z80 = host.Processors.ElementAtOrDefault(1) as SoftCardDebugTarget
+            SoftCardDebugProcessor z80 = host.Processors.ElementAtOrDefault(1) as SoftCardDebugProcessor
                 ?? throw new AssertFailedException("No SoftCard target.");
 
             var pending = typeof(DebugSession).GetField("_coprocessorDataHits", flags)?.GetValue(session) as System.Collections.ICollection

@@ -46,7 +46,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <inheritdoc/>
-    public new Osi400Machine Machine => _machine;
+    public Osi400Machine Machine => _machine;
 
     /// <inheritdoc/>
     public override abstract string ThreadName { get; }

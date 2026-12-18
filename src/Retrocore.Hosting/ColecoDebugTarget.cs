@@ -60,7 +60,7 @@ internal sealed partial class ColecoDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new ColecoVisionMachine Machine => _machine;
+    internal ColecoVisionMachine Machine => _machine;
 
     /// <summary>
     ///  Gets the cartridge's file names for the Machine view, or null with none.

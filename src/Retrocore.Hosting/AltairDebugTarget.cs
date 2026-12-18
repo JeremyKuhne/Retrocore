@@ -192,7 +192,7 @@ internal sealed partial class AltairDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new AltairMachine Machine => _machine;
+    internal AltairMachine Machine => _machine;
 
     /// <inheritdoc/>
     public override string ThreadName => "Altair 8080";

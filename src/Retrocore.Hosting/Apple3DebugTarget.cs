@@ -85,7 +85,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Apple3Machine Machine => _machine;
+    internal Apple3Machine Machine => _machine;
 
     /// <summary>
     ///  Gets the built-in drive, .D1, which the boot ROM boots.
@@ -295,12 +295,12 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
     private List<DebugMemoryBank>? _banks;
     private DebugMemoryBank[]? _softCardBanks;
-    private SoftCardDebugTarget? _softCard;
+    private SoftCardDebugProcessor? _softCard;
 
     /// <summary>
     ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
     /// </summary>
-    internal SoftCardDebugTarget? SoftCard
+    internal SoftCardDebugProcessor? SoftCard
     {
         get
         {
@@ -324,7 +324,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     {
         get
         {
-            SoftCardDebugTarget? z80 = SoftCard;
+            SoftCardDebugProcessor? z80 = SoftCard;
             if (_processors is null || (_processors.Length == 2 ? _processors[1] != z80 : z80 is not null))
             {
                 _processors = z80 is null ? [this] : [this, z80];

@@ -78,7 +78,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Trs80Model100Machine Machine => _machine;
+    internal Trs80Model100Machine Machine => _machine;
 
     private string ModelName => _machine.Variant == Trs80Model100Variant.Tandy102 ? "Tandy 102" : "TRS-80 Model 100";
 

@@ -116,9 +116,6 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
     public virtual IReadOnlyList<IAddressSpace> AddressSpaces => [Memory, .. Banks];
 
     /// <inheritdoc/>
-    public virtual IDebugTarget Machine => this;
-
-    /// <inheritdoc/>
     public virtual IDebugProcessor ActiveProcessor => this;
 
     /// <inheritdoc/>

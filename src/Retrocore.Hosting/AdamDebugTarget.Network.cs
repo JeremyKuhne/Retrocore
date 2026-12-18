@@ -10,7 +10,7 @@ namespace Retrocore.Hosting;
 // The Adam's 6801s, each a processor of its own beside the Z80.
 internal sealed partial class AdamDebugTarget
 {
-    private Adam6801DebugTarget[]? _network;
+    private Adam6801DebugProcessor[]? _network;
     private IReadOnlyList<IDebugProcessor>? _processors;
     private IReadOnlyList<DebugMemoryBank>? _banks;
 
@@ -18,12 +18,12 @@ internal sealed partial class AdamDebugTarget
     ///  Gets the 6801s the Adam has: the ADAMnet master's and the keyboard's always, then the Data Pack drive's, the
     ///  printer's and the disk drives' when they are connected.
     /// </summary>
-    internal IReadOnlyList<Adam6801DebugTarget> Network => _network ??= CreateNetwork();
+    internal IReadOnlyList<Adam6801DebugProcessor> Network => _network ??= CreateNetwork();
 
-    private Adam6801DebugTarget[] CreateNetwork()
+    private Adam6801DebugProcessor[] CreateNetwork()
     {
         AdamBus bus = _machine.Bus;
-        List<Adam6801DebugTarget> views =
+        List<Adam6801DebugProcessor> views =
         [
             new(this, bus.Master, Adam6801Area.Master, "master", "ADAMnet master 6801"),
             new(this, bus.Keyboard.Processor, Adam6801Area.Keyboard, "keyboard", "Keyboard 6801")
@@ -71,7 +71,7 @@ internal sealed partial class AdamDebugTarget
     // The firmware sources of the 6801s, where the SDK's build of each is the ROM the 6801 has.
     private void AddFirmware(DebugInfo debug, string? directory)
     {
-        foreach (Adam6801DebugTarget view in Network)
+        foreach (Adam6801DebugProcessor view in Network)
         {
             (string Source, Func<string, AssemblyResult> Assemble, int Origin, int Size) firmware = view.Area switch
             {

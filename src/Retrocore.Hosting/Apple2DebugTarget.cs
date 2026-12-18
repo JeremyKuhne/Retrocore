@@ -911,7 +911,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <summary>
     ///  Gets the SoftCard Z80's view of the machine while a SoftCard is installed, else null.
     /// </summary>
-    internal SoftCardDebugTarget? SoftCard
+    internal SoftCardDebugProcessor? SoftCard
     {
         get
         {
@@ -931,7 +931,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     {
         get
         {
-            SoftCardDebugTarget? z80 = SoftCard;
+            SoftCardDebugProcessor? z80 = SoftCard;
             if (_processors is null || (_processors.Length == 2 ? _processors[1] != z80 : z80 is not null))
             {
                 _processors = z80 is null ? [this] : [this, z80];
@@ -1061,7 +1061,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     private int _bankCards;
     private DebugMemoryBank[]? _softCardBanks;
     private List<DebugMemoryBank>? _softCardBase;
-    private SoftCardDebugTarget? _softCard;
+    private SoftCardDebugProcessor? _softCard;
 
     /// <inheritdoc/>
     /// <remarks>

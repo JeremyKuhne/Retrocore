@@ -80,7 +80,7 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Trs80Model2Machine Machine => _machine;
+    internal Trs80Model2Machine Machine => _machine;
 
     private string ModelName => _machine.Configuration.Variant switch
     {

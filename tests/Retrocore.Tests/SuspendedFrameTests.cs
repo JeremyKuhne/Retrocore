@@ -135,12 +135,11 @@ public class SuspendedFrameTests
 
             object session = Field(client, "_session");
             IDebugTarget machineTarget = (IDebugTarget)Field(session, "_target");
-            IDebugTarget target = softCard
-                ? machineTarget.Processors.ElementAtOrDefault(1) as IDebugTarget
-                    ?? throw new AssertFailedException("No SoftCard.")
-                : machineTarget;
+            IDebugProcessor target = softCard
+                ? machineTarget.Processors.ElementAtOrDefault(1) ?? throw new AssertFailedException("No SoftCard.")
+                : machineTarget.Processor;
 
-            target.Processor.StackPointer.Should().Be(called);
+            target.StackPointer.Should().Be(called);
             Caller(client, thread).String("name").Should().NotEndWith("(suspended)");
 
             // No request writes the stack pointer while stopped today, so the test sets it on the CPU directly. It
@@ -236,14 +235,14 @@ public class SuspendedFrameTests
     }
 
     // Sets the CPU's stack pointer, as its registers name it, through the target's machine or SoftCard.
-    private static void SetStackPointer(IDebugTarget target, int value)
+    private static void SetStackPointer(IDebugProcessor target, int value)
     {
-        if (target is SoftCardDebugTarget softCard)
+        if (target is SoftCardDebugProcessor softCard)
         {
             Z80Registers z80 = softCard.Card.Processor.Registers;
             z80.SP = (ushort)value;
             softCard.Card.Processor.Registers = z80;
-            target.Processor.StackPointer.Should().Be(value);
+            target.StackPointer.Should().Be(value);
             return;
         }
 
@@ -263,7 +262,7 @@ public class SuspendedFrameTests
 
         stack.SetValue(values, Convert.ChangeType(value, stack.PropertyType, provider: null));
         registers.SetValue(cpu, values);
-        target.Processor.StackPointer.Should().Be(value);
+        target.StackPointer.Should().Be(value);
     }
 
     private static void Invalidate(object session)

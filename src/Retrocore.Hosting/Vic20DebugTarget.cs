@@ -67,7 +67,7 @@ internal sealed partial class Vic20DebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new Vic20Machine Machine => _machine;
+    internal Vic20Machine Machine => _machine;
 
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the Datasette's motor runs with a key down.

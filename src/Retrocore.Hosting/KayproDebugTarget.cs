@@ -42,7 +42,7 @@ internal sealed partial class KayproDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new KayproMachine Machine => _machine;
+    internal KayproMachine Machine => _machine;
 
     /// <summary>
     ///  Gets drive A, which a cpm target's disk goes in.

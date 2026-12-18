@@ -153,4 +153,14 @@ internal abstract class DebugProcessorBase : DisposableBase, IDebugProcessor
 
     /// <inheritdoc/>
     public abstract string KindAt(uint address);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Nothing: a processor's view holds nothing of its own to release; a target overrides it.
+    ///  </para>
+    /// </remarks>
+    protected override void Dispose(bool disposing)
+    {
+    }
 }

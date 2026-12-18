@@ -55,7 +55,7 @@ public sealed class DebugTargetDefaultsTests
     }
 
     /// <summary>
-    ///  The Apple II target and its SoftCard take the largest key code from the Apple's keyboard.
+    ///  The Apple II target takes the largest key code from the Apple's keyboard.
     /// </summary>
     [TestMethod]
     public void MaximumKeyComesFromTheKeyboard()
@@ -65,13 +65,10 @@ public sealed class DebugTargetDefaultsTests
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
         int keyboard = ((IKeyboard)machine).MaximumCode;
         target.MaximumKey.Should().Be(keyboard);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
-        softCard.MaximumKey.Should().Be(keyboard);
     }
 
     /// <summary>
-    ///  The machine's CPU is its first processor, and a SoftCard's Z80 joins the list while the card is installed;
-    ///  the SoftCard's view lists the same processors and the same one with the bus.
+    ///  The machine's CPU is its first processor, and a SoftCard's Z80 joins the list while the card is installed.
     /// </summary>
     [TestMethod]
     public void SoftCardJoinsTheProcessors()
@@ -81,16 +78,13 @@ public sealed class DebugTargetDefaultsTests
         target.Processors.Should().Equal(target);
 
         machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        SoftCardDebugProcessor softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         target.Processors.Should().Equal(target, softCard);
-        softCard.Processors.Should().Equal(target, softCard);
         target.ActiveProcessor.Should().BeSameAs(target, "the 6502 has the bus until the Z80 takes it");
-        softCard.ActiveProcessor.Should().BeSameAs(target);
     }
 
     /// <summary>
-    ///  While the Z80 holds the bus, it is the active processor, for the machine and the SoftCard's view alike, and
-    ///  the 6502 is held.
+    ///  While the Z80 holds the bus, it is the machine's active processor, and the 6502 is held.
     /// </summary>
     [TestMethod]
     public void Z80WithTheBusIsTheActiveProcessor()
@@ -98,13 +92,12 @@ public sealed class DebugTargetDefaultsTests
         Apple2Machine machine = Apple2();
         Z80Card card = machine.Bus.InstallSoftCard(slot: 4);
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        SoftCardDebugProcessor softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
         target.ActiveProcessor.Should().BeSameAs(target);
 
         card.TakeBus();
         target.ActiveProcessor.Should().BeSameAs(softCard);
-        softCard.ActiveProcessor.Should().BeSameAs(softCard);
         target.IsHeld.Should().BeTrue();
     }
 
@@ -135,17 +128,11 @@ public sealed class DebugTargetDefaultsTests
         cpu.Read(0x0300).Should().Be(0xA5);
 
         machine.Bus.InstallSoftCard(slot: 4);
-        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        SoftCardDebugProcessor softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         target.AddressSpaces[^1].Should().BeSameAs(softCard.Memory);
         softCard.Memory.Should().BeSameAs(softCard.Bank, "the Z80's bank is the space it runs in");
         IDebugTarget machineView = target;
         machineView.Banks.Should().BeSameAs(target.Banks, "the extension hands back the target's own list");
-        ((IDebugTarget)softCard).Banks.Should().BeSameAs(target.Banks);
-        softCard.AddressSpaces.Should().HaveSameCount(target.AddressSpaces);
-        for (int index = 0; index < target.AddressSpaces.Count; index++)
-        {
-            softCard.AddressSpaces[index].Should().BeSameAs(target.AddressSpaces[index]);
-        }
     }
 
     /// <summary>

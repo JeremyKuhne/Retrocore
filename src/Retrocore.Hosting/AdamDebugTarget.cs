@@ -65,7 +65,7 @@ internal sealed partial class AdamDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new AdamMachine Machine => _machine;
+    internal AdamMachine Machine => _machine;
 
     /// <summary>
     ///  Gets the cartridge's file names for the Machine view, or null with none.

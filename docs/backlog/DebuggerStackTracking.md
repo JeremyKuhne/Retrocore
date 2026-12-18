@@ -66,7 +66,7 @@ new wording, not a wrong stop.
    interfaces gain it and `LastCycle`, the 8080's `LastCycle`, and the SoftCard's `Z80Card` calls a `TStateStepped`
    hook after each T-state so its target can follow the fetches. Files: the Z80, 8080, 6809 and 6800 steppers and
    trackers, a `Z80Instruction` struct, `IZ80Core.cs`, `II8080Core.cs`, `IM6809Core.cs`, `IM6800Core.cs`, the
-   `*DebugTarget.Core.cs` forwarding, `SoftCardDebugTarget.cs` and `Z80Card.cs`.
+   `*DebugTarget.Core.cs` forwarding, `SoftCardDebugProcessor.cs` and `Z80Card.cs`.
 4. **CWAI (5).** `CWAI` stacks the whole set, E set, and waits; the interrupt that wakes it stacks nothing, so
    `M6809CallStack` takes that response's frame from the one `CWAI` left, with the caller's S above it, as the 6800's
    tracker does for `WAI`. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
@@ -75,7 +75,7 @@ new wording, not a wrong stop.
    began held there; a data hit belongs to the CPU whose cycle made it, waits for that CPU's instruction to finish,
    and is discarded if that instruction is abandoned (Z80 restart, card replaced, a CPU reset). A step that ends
    beside the other CPU meets the stepped CPU's breakpoint once; a halted Z80 without the bus and with no restart
-   queued stops a step at once. Files: `DebugSession.cs`, `DebugSession.Breakpoints.cs`, `SoftCardDebugTarget.cs`
+   queued stops a step at once. Files: `DebugSession.cs`, `DebugSession.Breakpoints.cs`, `SoftCardDebugProcessor.cs`
    (`Instructions`, the Z80's count of finished instructions), `Z80Card.cs` (`Restarts`, its count of resets that
    start the Z80 over, and `RestartPending`), `SoftCard.cs`, `SoftCard3.cs`, the Apple II and III targets
    (`IsHeld`), and, so a reset reads as one, `Z80Stepper.cs`, `M6809Stepper.cs` and `CocoDebugTarget.cs`. Tests

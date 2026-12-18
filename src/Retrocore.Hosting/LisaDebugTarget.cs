@@ -69,7 +69,7 @@ internal sealed partial class LisaDebugTarget
     /// <summary>
     ///  Gets the machine.
     /// </summary>
-    internal new LisaMachine Machine => _machine;
+    internal LisaMachine Machine => _machine;
 
     /// <summary>
     ///  Gets whether the launch built the ROMs from the SDK's sources rather than loading the dumps.

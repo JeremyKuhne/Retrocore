@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
-using Retrocore.Machines.Devices;
-using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
 
@@ -22,7 +20,7 @@ namespace Retrocore.Hosting;
 ///   boundaries, so an instruction the Z80 finishes after handing the bus back still counts.
 ///  </para>
 /// </remarks>
-internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
+internal sealed class SoftCardDebugProcessor : DebugProcessorBase, IBusTakingProcessor, IProgramLoader
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
@@ -42,7 +40,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     /// <param name="card">The card.</param>
     /// <param name="threadName">The Z80's thread's name.</param>
     /// <param name="description">The <c>z80</c> bank's description.</param>
-    internal SoftCardDebugTarget(IZ80CardHost host, Z80Card card, string threadName, string description)
+    internal SoftCardDebugProcessor(IZ80CardHost host, Z80Card card, string threadName, string description)
     {
         _host = host;
         Card = card;
@@ -259,41 +257,6 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     public override bool InInstruction => !IsInstructionBoundary;
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The Apple's cycles, at <see cref="ClockHertz"/>, as the machine's run budgets and stops count them; the Z80's
-    ///   own are <see cref="OwnCycles"/>.
-    ///  </para>
-    /// </remarks>
-    public override ulong CycleCount => _host.CycleCount;
-
-    /// <inheritdoc/>
-    public override IMachineClock Clock => _host.Clock;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The host machine's, whose addresses <see cref="KindAt"/> translates the Z80's into.
-    ///  </para>
-    /// </remarks>
-    public override IMemoryInspection MemoryInspection => _host.MemoryInspection;
-
-    /// <inheritdoc/>
-    public override int ClockHertz => _host.ClockHertz;
-
-    /// <inheritdoc/>
-    public override ulong MachineTicks => _host.MachineTicks;
-
-    /// <inheritdoc/>
-    public override double MachineHertz => _host.MachineHertz;
-
-    /// <inheritdoc/>
-    public override int CyclesWithin(ulong ticks, int maximum) => _host.CyclesWithin(ticks, maximum);
-
-    /// <inheritdoc/>
-    public override bool Accelerated => _host.Accelerated;
-
-    /// <inheritdoc/>
     public override IDebugCallStack CallStack
     {
         get
@@ -303,19 +266,27 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
         }
     }
 
-    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The view itself: a program built for the Z80 loads in the Z80's addresses.
+    ///  </para>
+    /// </remarks>
+    public override IProgramLoader? Loader => this;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   CP/M's transient program area.
     ///  </para>
     /// </remarks>
-    public override int DefaultLoadAddress => 0x0100;
+    public int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
-    public override Enum ProgramArea => SoftCardMemoryArea.Z80;
+    /// <inheritdoc/>
+    public Enum ProgramArea => SoftCardMemoryArea.Z80;
 
-    /// <inheritdoc cref="IProgramService.ContractModel"/>
-    public override string ContractModel => "SoftCard";
+    /// <inheritdoc/>
+    public bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> UsedRegisters { get; } = ["A", "B", "C", "D", "E", "H", "L", "IX", "IY"];
@@ -327,38 +298,6 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     ///  </para>
     /// </remarks>
     public override (string Name, ushort Start, int Length) MemoryScope => ("Apple zero page", 0xF000, 256);
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<DebugMemoryBank> Banks => _host.Banks;
-
-    /// <inheritdoc/>
-    public override IDebugTarget Machine => _host;
-
-    /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => _host.MainDisplay.Monitors;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's displays, as its host gives them.
-    ///  </para>
-    /// </remarks>
-    public override IReadOnlyList<IDisplay> Displays => _host.Displays;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's sound, as its host gives it.
-    ///  </para>
-    /// </remarks>
-    public override IReadOnlyList<IAudioOutput> Audio => _host.Audio;
-
-    /// <inheritdoc cref="IDisplay.Monitor"/>
-    public override string Screen
-    {
-        get => _host.MainDisplay.Monitor;
-        set => _host.MainDisplay.Monitor = value;
-    }
 
     /// <inheritdoc/>
     public override byte Peek(uint address) => Card.Peek((ushort)address);
@@ -420,11 +359,8 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     /// <inheritdoc/>
     public override string KindAt(uint address) => _host.Processor.KindAt(Card.Translate((ushort)address));
 
-    /// <inheritdoc cref="IProgramService.CharacterSet"/>
-    public override Machines.ICharacterSet? CharacterSet => _host.Program.CharacterSet;
-
-    /// <inheritdoc cref="IProgramLoader.Load"/>
-    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    /// <inheritdoc/>
+    public void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || bytes.Length > 0x10000 - address)
         {
@@ -437,69 +373,11 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
         }
     }
 
-    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory)
-    {
-    }
-
-    /// <inheritdoc/>
-    public override bool HasBeam => _host.HasBeam;
-
     /// <inheritdoc/>
     public override void SetBeamBreaks(IReadOnlyCollection<int> positions) => _host.Processor.SetBeamBreaks(positions);
 
     /// <inheritdoc/>
     public override int? CycleBreak() => _host.Processor.CycleBreak();
-
-    /// <inheritdoc cref="IDeviceService.Hardware"/>
-    public override IReadOnlyList<HardwareRow> Hardware() => _host.Devices.Hardware();
-
-    /// <inheritdoc/>
-    public override JsonObject MachineState() => _host.MachineState();
-
-    /// <inheritdoc cref="IDisplay.State"/>
-    public override JsonObject ScreenState() => _host.MainDisplay.State();
-
-    /// <inheritdoc cref="IDeviceService.State"/>
-    public override JsonObject DeviceState() => _host.Devices.State();
-
-    /// <inheritdoc/>
-    public override JsonNode? SoundState => _host.SoundState;
-
-    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
-    public override DebugTextSurface? ReadTextSurface(string surface) => _host.MainDisplay.ReadTextSurface(surface);
-
-    /// <inheritdoc cref="IDisplay.Video"/>
-    public override JsonObject? VideoState() => _host.MainDisplay.Video();
-
-    /// <inheritdoc cref="IDisplay.Render"/>
-    public override ReadOnlySpan<byte> RenderVideo() => _host.MainDisplay.Render();
-
-    /// <inheritdoc cref="IDisplay.Size"/>
-    public override (int Width, int Height) VideoSize => _host.MainDisplay.Size;
-
-    /// <inheritdoc cref="IAudioOutput.Take()"/>
-    public override JsonObject? TakeAudio() => _host.MainAudio.Take();
-
-    /// <inheritdoc cref="IAudioOutput.Take(out PcmBlock)"/>
-    public override bool TakeAudio(out PcmBlock block) => _host.MainAudio.Take(out block);
-
-    /// <inheritdoc cref="IInputService.Key"/>
-    public override bool Key(int code) => _host.Input.Key(code);
-
-    /// <inheritdoc cref="IInputService.MaximumKey"/>
-    public override int MaximumKey => _host.Input.MaximumKey;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's list, as its host gives it: the host's CPU first, then this Z80.
-    ///  </para>
-    /// </remarks>
-    public override IReadOnlyList<IDebugProcessor> Processors => _host.Processors;
-
-    /// <inheritdoc/>
-    public override IDebugProcessor ActiveProcessor => _host.ActiveProcessor;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -509,61 +387,4 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     ///  </para>
     /// </remarks>
     public override IAddressSpace Memory => Bank;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<IAddressSpace> AddressSpaces => _host.AddressSpaces;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's languages, as its host gives them: each hosted by the machine's CPU, not this Z80.
-    ///  </para>
-    /// </remarks>
-    public override IReadOnlyList<ILanguageRuntime> Runtimes => _host.Runtimes;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's keyboard and console, as its host gives them: all of it is the machine's, the Z80 sharing the
-    ///   Apple's keyboard, so what the guest waits for is the machine CPU's wait.
-    ///  </para>
-    /// </remarks>
-    public override IInputService Input => _host.Input;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The machine's devices and hardware, as its host gives them.
-    ///  </para>
-    /// </remarks>
-    public override IDeviceService Devices => _host.Devices;
-
-    /// <inheritdoc/>
-    public override void Reset() => _host.Reset();
-
-    /// <inheritdoc/>
-    public override bool TakeResetStop() => _host.TakeResetStop();
-
-    /// <inheritdoc cref="IDeviceService.Requests"/>
-    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests => _host.Devices.Requests;
-
-    /// <inheritdoc/>
-    public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => _host.StatusEvents();
-
-    /// <inheritdoc cref="IDeviceService.Installed"/>
-    public override IReadOnlyList<IDevice> InstalledDevices => _host.Devices.Installed;
-
-    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
-    public override void DeviceAction(IDevice device, string action, JsonObject args) =>
-        _host.Devices.DeviceAction(device, action, args);
-
-    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
-    public override void HardwareAction(string id, string action, JsonObject args) =>
-        _host.Devices.HardwareAction(id, action, args);
-
-    /// <inheritdoc cref="IDeviceService.Cards"/>
-    public override JsonObject? Cards() => _host.Devices.Cards();
-
-    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
-    public override IEnumerable<string> RestoreCards(JsonObject cards) => _host.Devices.RestoreCards(cards);
 }

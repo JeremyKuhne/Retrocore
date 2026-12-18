@@ -40,7 +40,7 @@ internal sealed partial class AssemblyPreprocessor
         string keyword = operation.ToUpperInvariant();
         if (operation.Length == 0 || _macros.ContainsKey(operation)) { return text; }
         if (operation[0] == '.' && keyword is not
-            (".BYTE" or ".WORD" or ".DWORD" or ".DBYT" or ".FARADDR" or ".RES" or ".ALIGN" or ".LOGICALORG" or ".ASSERT" or ".REPEAT" or ".IF" or ".ELSEIF"))
+            (".BYTE" or ".WORD" or ".ADDR" or ".DWORD" or ".DBYT" or ".FARADDR" or ".RES" or ".ALIGN" or ".LOGICALORG" or ".ASSERT" or ".REPEAT" or ".IF" or ".ELSEIF"))
         {
             return text;
         }

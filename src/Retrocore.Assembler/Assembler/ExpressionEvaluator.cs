@@ -33,12 +33,14 @@ internal ref struct ExpressionEvaluator
     private readonly ReadOnlyMemory<char> _text;
     private readonly AssemblySymbols _symbols;
     private readonly int _address;
+    private readonly bool _addressAvailable;
     private readonly int _line;
     private readonly int _bankDigits;
     private int _position;
     private int _tokenStart;
     private int _tokenLength;
-    private bool _contextual;
+    private int _contextReads;
+    private int _layoutReads;
     private bool _readsAddress;
     private readonly ExpressionPrograms? _recording;
 
@@ -50,23 +52,27 @@ internal ref struct ExpressionEvaluator
     /// <param name="address">The current assembly address.</param>
     /// <param name="line">The diagnostic statement index.</param>
     /// <param name="recording">Receives the expression's postfix steps while it evaluates, when supplied.</param>
+    /// <param name="addressAvailable">Whether the location counter is available to this evaluation.</param>
     internal ExpressionEvaluator(
         ReadOnlyMemory<char> text,
         AssemblySymbols symbols,
         int address,
         int line,
-        ExpressionPrograms? recording = null)
+        ExpressionPrograms? recording = null,
+        bool addressAvailable = true)
     {
         _text = text;
         _symbols = symbols;
         _address = address;
+        _addressAvailable = addressAvailable;
         _line = line;
         _recording = recording;
         _bankDigits = symbols.BankPcWidth is int pcWidth ? (pcWidth + 3) / 4 + 1 : 0;
         _position = 0;
         _tokenStart = 0;
         _tokenLength = 0;
-        _contextual = false;
+        _contextReads = 0;
+        _layoutReads = 0;
         _readsAddress = false;
         Advance();
         if (_tokenLength == 0) { throw new AssemblyError(line, $"Invalid expression '{text}'."); }
@@ -81,7 +87,7 @@ internal ref struct ExpressionEvaluator
     ///   passes may reuse that value instead of evaluating the expression again.
     ///  </para>
     /// </remarks>
-    internal readonly bool IsContextual => _contextual;
+    internal readonly bool IsContextual => _contextReads != 0;
 
     /// <summary>
     ///  Gets whether the expression read * rather than only constants.
@@ -102,12 +108,12 @@ internal ref struct ExpressionEvaluator
     internal bool TryEvaluate(out long value) => TryEvaluate(out value, out _);
 
     /// <inheritdoc cref="TryEvaluate(out long)"/>
-    /// <param name="addressKind">The address kind if fully resolved.</param>
+    /// <param name="addressKind">The address kind, including any independently known ca65 declaration size.</param>
     internal bool TryEvaluate(out long value, out ExpressionAddressKind addressKind)
     {
         bool known = true;
         value = Parse(minimum: 0, ref known, out addressKind);
-        if (!known) { addressKind = default; }
+        if (!known && addressKind.Ca65Size == 0) { addressKind = default; }
         return _tokenLength != 0 ? throw new AssemblyError(_line, "Unexpected expression suffix.") : known;
     }
 
@@ -115,8 +121,9 @@ internal ref struct ExpressionEvaluator
     ///  Parses binary operators that bind at least as tightly as the requested precedence.
     /// </summary>
     /// <param name="minimum">The minimum accepted precedence; zero admits every binary operator.</param>
-    /// <param name="known">The shared resolution flag, which stays false once any symbol is unresolved.</param>
+    /// <param name="known">Whether the expression read so far has a resolved value.</param>
     /// <param name="addressKind">The provenance of the accumulated value.</param>
+    /// <param name="deferContextual">Whether to defer arithmetic on provisional layout values.</param>
     /// <returns>The accumulated value, meaningful only while <paramref name="known"/> remains true.</returns>
     /// <remarks>
     ///  <para>
@@ -124,9 +131,10 @@ internal ref struct ExpressionEvaluator
     ///   operators. A closing parenthesis has no binary precedence and is left for its enclosing group.
     ///  </para>
     /// </remarks>
-    private long Parse(int minimum, ref bool known, out ExpressionAddressKind addressKind)
+    private long Parse(int minimum, ref bool known, out ExpressionAddressKind addressKind, bool deferContextual = false)
     {
-        long left = Primary(ref known, out addressKind);
+        int layoutStart = _layoutReads;
+        long left = Primary(ref known, out addressKind, deferContextual);
         while (_tokenLength != 0 && Precedence(Current) >= minimum)
         {
             ReadOnlySpan<char> operation = Current;
@@ -134,12 +142,23 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
-            long right = Parse(Precedence(operation) + 1, ref known, out ExpressionAddressKind rightKind);
+            int rightLayoutStart = _layoutReads;
+            bool rightKnown = known || _symbols.Ca65OperandSizes || addressKind.Ca65Size != 0;
+            long right = Parse(
+                Precedence(operation) + 1, ref rightKnown, out ExpressionAddressKind rightKind,
+                deferContextual || (!known && !_symbols.Ca65OperandSizes));
+
             _recording?.Add(new(kind));
-            if (!known)
+            if (!known || !rightKnown || (deferContextual && _layoutReads != layoutStart))
             {
-                // Consume syntax, but do not divide or shift using unresolved symbols' placeholder values.
+                // A provisional native symbol value is not proof of a relocation's operand size.
+                bool fixedLeft = known && (_symbols.Ca65OperandSizes || rightLayoutStart == layoutStart);
+                bool fixedRight = rightKnown && (_symbols.Ca65OperandSizes || _layoutReads == rightLayoutStart);
+                addressKind = ExpressionPrograms.OffsetKind(
+                    kind, addressKind, rightKind, fixedLeft ? left : null, fixedRight ? right : null);
+
                 left = 0;
+                known = false;
                 continue;
             }
 
@@ -156,6 +175,7 @@ internal ref struct ExpressionEvaluator
     /// </summary>
     /// <param name="known">The shared resolution flag; a missing symbol sets it to false.</param>
     /// <param name="addressKind">The operand's provenance.</param>
+    /// <param name="deferContextual">Whether a parent expression must defer layout-dependent arithmetic.</param>
     /// <returns>The operand value, meaningful only while <paramref name="known"/> remains true.</returns>
     /// <remarks>
     ///  <para>
@@ -164,7 +184,7 @@ internal ref struct ExpressionEvaluator
     ///   A <c>*</c> in operand position is the location counter rather than multiplication.
     ///  </para>
     /// </remarks>
-    private long Primary(ref bool known, out ExpressionAddressKind addressKind)
+    private long Primary(ref bool known, out ExpressionAddressKind addressKind, bool deferContextual)
     {
         if (_tokenLength == 0) { throw new AssemblyError(_line, "Missing expression operand."); }
 
@@ -175,7 +195,7 @@ internal ref struct ExpressionEvaluator
         addressKind = default;
         if (token is "(")
         {
-            long value = Parse(minimum: 0, ref known, out addressKind);
+            long value = Parse(minimum: 0, ref known, out addressKind, deferContextual);
             if (Current is not ")") { throw new AssemblyError(_line, "Missing closing parenthesis."); }
             Advance();
             return value;
@@ -185,7 +205,7 @@ internal ref struct ExpressionEvaluator
             || (token[0] == '.' && token.Equals(".not", StringComparison.OrdinalIgnoreCase)))
         {
             // Here < and > select bytes; between operands Parse treats them as comparisons.
-            long value = Primary(ref known, out ExpressionAddressKind operandKind);
+            long value = Primary(ref known, out ExpressionAddressKind operandKind, deferContextual);
             if (token is "+")
             {
                 addressKind = operandKind;
@@ -206,7 +226,7 @@ internal ref struct ExpressionEvaluator
                 throw new AssemblyError(_line, "Byte extraction functions require parentheses.");
             }
 
-            long value = Primary(ref known, out _);
+            long value = Primary(ref known, out _, deferContextual);
             ExpressionOperationKind operation = token.Equals(".lobyte", StringComparison.OrdinalIgnoreCase)
                 ? ExpressionOperationKind.LowByte
                 : token.Equals(".hibyte", StringComparison.OrdinalIgnoreCase)
@@ -218,8 +238,10 @@ internal ref struct ExpressionEvaluator
 
         if (token is "*")
         {
-            _contextual = true;
+            _contextReads++;
+            _layoutReads++;
             _readsAddress = true;
+            known &= _addressAvailable;
             addressKind = _symbols.LocationKind;
             _recording?.Add(new(ExpressionOperationKind.Address));
             return _address;
@@ -245,8 +267,9 @@ internal ref struct ExpressionEvaluator
             throw new AssemblyError(_line, "Missing expression operand.");
         }
 
-        _contextual = true;
+        _contextReads++;
         int id = _symbols.GetId(memory);
+        if (!_symbols.IsLayoutConstant(id)) { _layoutReads++; }
         if (id == AssemblySymbols.UnassignedVariable)
         {
             throw new AssemblyError(_line, $"Variable '{memory}' is used before assignment.");
@@ -260,9 +283,9 @@ internal ref struct ExpressionEvaluator
         }
 
         _recording?.Add(new(ExpressionOperationKind.Symbol, id));
+        if (_bankDigits != 0) { addressKind = _symbols.AddressKind(id); }
         if (_symbols.TryGetValue(id, out long symbol))
         {
-            if (_bankDigits != 0) { addressKind = _symbols.AddressKind(id); }
             return symbol;
         }
 

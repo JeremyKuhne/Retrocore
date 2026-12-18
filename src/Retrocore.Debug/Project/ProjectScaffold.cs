@@ -19,8 +19,9 @@ namespace Retrocore.Debug.Project;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each machine asked for becomes a target with its family's environment, named for the machine and the
-///   environment (<c>apple2-dos</c>; <c>apple2-iie-dos</c> for a machine other than the family's own). The platform
+///   Each machine asked for becomes a target with the environment named for it, or else the first of its family's
+///   that builds for it, named for the machine and the environment (<c>apple2-dos</c>; <c>apple2-iie-dos</c> for a
+///   machine other than the one the family's name means). The platform
 ///   folders copied are the machines' families' and models', their environments', and <c>bare</c>'s, so a bare target
 ///   can be added by hand. Nothing is written until every file has been checked: a project file that would replace one
 ///   already there is an error, and a repository file already there is added to (the tool manifest, the extension
@@ -54,25 +55,32 @@ internal static class ProjectScaffold
     internal static string ToolVersion { get; } = ReadToolVersion();
 
     /// <summary>
-    ///  Chooses a project's targets: one per machine named, with its family's environment.
+    ///  Chooses a project's targets: one per machine named, with the environment named with it (<c>apple2:prodos</c>),
+    ///  or else its family's first that builds for it.
     /// </summary>
     /// <param name="template">The template.</param>
-    /// <param name="machines">Families or catalog ids; none means each of the template's families.</param>
+    /// <param name="machines">
+    ///  Families or catalog ids, each perhaps with <c>:</c> and an environment; none means each of the template's
+    ///  families, in its first environment.
+    /// </param>
     /// <returns>The targets, in the order named.</returns>
-    /// <exception cref="ProjectException">A name is no machine of the template's, or two give one target.</exception>
+    /// <exception cref="ProjectException">
+    ///  A name is no machine of the template's, names an environment its family lacks or that does not build for the
+    ///  machine, or two give one target.
+    /// </exception>
     internal static List<ScaffoldTarget> Targets(ProjectTemplate template, IReadOnlyList<string> machines)
     {
         IEnumerable<string> names = machines.Count == 0 ? template.Families.Select(family => family.Name) : machines;
         List<ScaffoldTarget> targets = [];
         foreach (string name in names)
         {
-            if (template.FindMachine(name) is not ({ } family, { } machine))
+            if (template.FindMachine(name) is not ({ } family, { } environment, { } machine))
             {
                 throw new ProjectException(
-                    $"The {template.Name} template has no machine '{name}'; give a family ({string.Join(", ", template.Families.Select(family => family.Name))}) or one of their machines ({string.Join(", ", Machines(template))}).");
+                    $"The {template.Name} template has no machine '{name}'; give a family ({string.Join(", ", template.Families.Select(family => family.Name))}) or one of their machines ({string.Join(", ", Machines(template))}), and after ':' one of its family's environments to choose another than the first ({string.Join("; ", template.Families.Select(family => $"{family.Name}: {string.Join(", ", family.Environments.Select(environment => environment.Name))}"))}).");
             }
 
-            string target = machine.Id == family.Machine ? $"{family.Name}-{family.Suffix}" : $"{machine.Id}-{family.Suffix}";
+            string target = environment.Target(family.Name, machine.Id);
             if (targets.Any(existing => existing.Name == target))
             {
                 throw new ProjectException($"'{name}' gives the target {target} again; name each machine once.");
@@ -82,6 +90,7 @@ internal static class ProjectScaffold
                 target,
                 machine,
                 family,
+                environment,
                 template.MachineDefines.TryGetValue(machine.Id, out IReadOnlyList<KeyValuePair<string, long>>? defines) ? defines : []));
         }
 
@@ -126,6 +135,9 @@ internal static class ProjectScaffold
         bool atRoot = relative == ".";
 
         // The workflow is build.yml in a new repository; beside the repository's own workflows, it has a name of its own.
+        // A target built on the user's own boot media, which a CI runner has not, builds its program alone there.
+        bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
+        string buildOptions = usersMedia ? " --allow-missing-media" : "";
         bool ownWorkflow = atRoot && !File.Exists(Path.Join(repository, ".github", "workflows", "build.yml"));
         string workflowName = atRoot ? name : relative.Replace('/', '-');
         string workflow = ownWorkflow ? ".github/workflows/build.yml" : $".github/workflows/retrocore-{workflowName}.yml";
@@ -136,7 +148,9 @@ internal static class ProjectScaffold
             ["version"] = ToolVersion,
             ["firstTarget"] = targets[0].Name,
             ["targets"] = string.Join("\n", targets.Select(target =>
-                $"| `{target.Name}` | `{target.Machine.Id}` | `{target.Family.Environment}` | {Builds(target.Family.Environment)} |")),
+                $"| `{target.Name}` | `{target.Machine.Id}` | `{target.Environment.Name}` | {Builds(target.Environment.Name)} |")),
+            ["buildOptions"] = buildOptions,
+            ["media"] = usersMedia ? MediaText(targets) : "",
             ["projectOption"] = atRoot ? "" : $" --project {relative}",
             ["workflow"] = workflow,
             ["projectFolder"] = atRoot ? "" : relative + "/"
@@ -151,7 +165,7 @@ internal static class ProjectScaffold
         {
             platforms.Add(target.Family.Name);
             platforms.Add(target.Machine.Id);
-            platforms.Add(target.Family.Environment);
+            platforms.Add(target.Environment.Name);
         }
 
         foreach (string file in System.IO.Directory.EnumerateFiles(template.Directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
@@ -223,8 +237,29 @@ internal static class ProjectScaffold
         "sos" => "SOS.INTERP on a SOS boot disk",
         "basic" => "a PRG with a SYS line, and a tape",
         "dfs" => "a file on a DFS disk that !BOOT runs, and a UEF tape",
+        "prodos" => "a SYS file on a ProDOS 2.4.3 disk",
+        "level2" => "a SYSTEM tape",
+        "trsdos" => "a /CMD file on its DOS's disk",
+        "cpm" => "a .COM file on its CP/M disk",
+        "colorbasic" => "a cassette that CLOADM loads",
+        "diskbasic" => "a BIN file on an RS-DOS disk",
         _ => "a program the debugger loads"
     };
+
+    // The README's paragraph on the targets whose image is built on the user's own boot media.
+    private static string MediaText(IReadOnlyList<ScaffoldTarget> targets)
+    {
+        List<string> names =
+        [
+            .. targets.Where(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true).Select(target => $"`{target.Name}`")
+        ];
+
+        string list = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+        return $"\n{list} {(names.Count == 1 ? "boots a disk" : "boot disks")} that the SDK does not carry, as {(names.Count == 1 ? "it is" : "they are")} not among its sources: "
+            + "`retrocore build` finds each by its hash in the target's `bootImage` folder or in `RETROCORE_CACHE`, and adds the "
+            + "program to a copy of it; the SDK's README names each disk. Without it the build fails, so these commands, and the "
+            + "workflow, which has no such disk, give `--allow-missing-media`, which builds the program alone.\n";
+    }
 
     // The project's retrocore.json, written as the samples' are: one line per target.
     private static string ProjectText(ProjectTemplate template, string name, IReadOnlyList<ScaffoldTarget> targets)
@@ -244,7 +279,7 @@ internal static class ProjectScaffold
         for (int index = 0; index < targets.Count; index++)
         {
             ScaffoldTarget target = targets[index];
-            text.Append($"    {Quote(target.Name)}: {{ \"machine\": {Quote(target.Machine.Id)}, \"environment\": {Quote(target.Family.Environment)}");
+            text.Append($"    {Quote(target.Name)}: {{ \"machine\": {Quote(target.Machine.Id)}, \"environment\": {Quote(target.Environment.Name)}");
             if (target.Defines.Count != 0) { text.Append($", \"defines\": {DefinesText(target.Defines)}"); }
             text.Append(index == targets.Count - 1 ? " }\n" : " },\n");
         }

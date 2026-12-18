@@ -12,7 +12,7 @@ namespace Retrocore.Debug.Project;
 
 /// <summary>
 ///  A template <c>retrocore new</c> and <c>retrocore init</c> start a project from: a CPU family's program, its
-///  platform folders, and the machine families it builds for, each with the environment its targets use.
+///  platform folders, and the machine families it builds for, each with the environments its targets can use.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -110,23 +110,56 @@ internal sealed class ProjectTemplate
             ];
 
     /// <summary>
-    ///  Finds the machine family a name means: a family's own name, or the catalog id of one of its machines.
+    ///  Finds the target a name means: a family's own name or the catalog id of one of its machines, either followed by
+    ///  <c>:</c> and an environment of the family's, such as <c>apple2:prodos</c>; with no environment, the first of the
+    ///  family's that builds for the machine.
     /// </summary>
-    /// <param name="name">The name, such as <c>apple2</c> or <c>apple2-iie</c>.</param>
-    /// <returns>The family, and the machine the name means; null when the template has none.</returns>
-    internal (TemplateFamily Family, CatalogMachine Machine)? FindMachine(string name)
+    /// <param name="name">The name, such as <c>apple2</c>, <c>apple2-iie</c> or <c>apple2-iie:prodos</c>.</param>
+    /// <returns>
+    ///  The family, the environment and the machine the name means; null when the template has no such machine.
+    /// </returns>
+    /// <exception cref="ProjectException">
+    ///  The family has no such environment, or it does not build for the machine.
+    /// </exception>
+    internal (TemplateFamily Family, TemplateEnvironment Environment, CatalogMachine Machine)? FindMachine(string name)
     {
-        foreach (TemplateFamily family in Families)
+        int colon = name.IndexOf(':', StringComparison.Ordinal);
+        string machineName = colon < 0 ? name : name[..colon];
+        string? environmentName = colon < 0 ? null : name[(colon + 1)..];
+        TemplateFamily? family = Families.FirstOrDefault(family => family.Name == machineName);
+        CatalogMachine? machine = family is not null ? null : CatalogMachine.Find(machineName);
+        family ??= machine is null ? null : Families.FirstOrDefault(owner => owner.Name == machine.Family);
+        if (family is null) { return null; }
+
+        TemplateEnvironment? environment;
+        if (environmentName is null)
         {
-            if (family.Name == name && CatalogMachine.Find(family.Machine) is { } machine)
-            {
-                return (family, machine);
-            }
+            // A family named alone is its first environment, on the machine its name means there.
+            environment = machine is null ? family.Environments[0] : family.EnvironmentFor(machine.Id);
+            machine ??= environment is null ? null : CatalogMachine.Find(environment.Machine);
+        }
+        else
+        {
+            environment = family.Environments.FirstOrDefault(environment => environment.Name == environmentName)
+                ?? throw new ProjectException(
+                    $"The {Name} template's {family.Name} has no environment '{environmentName}'; it has {string.Join(", ", family.Environments.Select(environment => environment.Name))}.");
+
+            machine ??= CatalogMachine.Find(environment.Machine);
         }
 
-        return CatalogMachine.Find(name) is { } named && Families.FirstOrDefault(family => family.Name == named.Family) is { } owner
-            ? (owner, named)
-            : null;
+        if (environmentName is not null && machine is not null && environment is not null && !environment.Machines.Contains(machine.Id))
+        {
+            throw new ProjectException(
+                $"The {Name} template's {family.Name} environment {environment.Name} does not build for {machine.Id}; it builds for {string.Join(", ", environment.Machines)}.");
+        }
+
+        if (machine is null || environment is null || !environment.Machines.Contains(machine.Id))
+        {
+            throw new ProjectException(
+                $"The {Name} template builds '{name}' in none of its {family.Name} environments; {string.Join("; ", family.Environments.Select(environment => $"{environment.Name} builds for {string.Join(", ", environment.Machines)}"))}.");
+        }
+
+        return (family, environment, machine);
     }
 
     private static ProjectTemplate Load(string name, string directory)
@@ -161,13 +194,32 @@ internal sealed class ProjectTemplate
                 throw new ProjectException($"{file}: family '{family}' is an object.");
             }
 
-            TemplateFamily parsed = new(family, Text(file, entry, "machine"), Text(file, entry, "environment"), Text(file, entry, "suffix"));
-            if (CatalogMachine.Find(parsed.Machine) is not { } machine || machine.Family != family)
+            string machine = Text(file, entry, "machine");
+            if (CatalogMachine.Find(machine) is not { } own || own.Family != family)
             {
-                throw new ProjectException($"{file}: family '{family}' names '{parsed.Machine}', which is not one of its machines.");
+                throw new ProjectException($"{file}: family '{family}' names '{machine}', which is not one of its machines.");
             }
 
-            list.Add(parsed);
+            if (entry["environments"] is not JsonArray environments || environments.Count == 0)
+            {
+                throw new ProjectException($"{file}: family '{family}' gives 'environments', at least one.");
+            }
+
+            List<TemplateEnvironment> parsed = [];
+            foreach (JsonNode? node in environments)
+            {
+                parsed.Add(ReadEnvironment(file, family, machine, node as JsonObject
+                    ?? throw new ProjectException($"{file}: each of family '{family}''s environments is an object.")));
+            }
+
+            // Each environment is reached by its name and gives targets by its suffix, so neither repeats in a family.
+            if (parsed.Select(environment => environment.Name).Distinct().Count() != parsed.Count
+                || parsed.Select(environment => environment.Suffix).Distinct().Count() != parsed.Count)
+            {
+                throw new ProjectException($"{file}: family '{family}' gives an environment or a suffix twice.");
+            }
+
+            list.Add(new TemplateFamily(family, machine, parsed));
         }
 
         template.Families = list;
@@ -183,6 +235,30 @@ internal sealed class ProjectTemplate
 
         template.MachineDefines = machineDefines;
         return template;
+    }
+
+    // An environment of a family's: what it is, its targets' suffix, the machine the family's name means in it (the
+    // family's own unless it gives another), and the family's machines it builds for, which must include that one.
+    private static TemplateEnvironment ReadEnvironment(string file, string family, string familyMachine, JsonObject entry)
+    {
+        string name = Text(file, entry, "environment");
+        string machine = entry["machine"] is null ? familyMachine : Text(file, entry, "machine");
+        TargetEnvironment environment = TargetEnvironment.Find(name)
+            ?? throw new ProjectException($"{file}: family '{family}' gives '{name}', which is not an environment that builds; those are {TargetEnvironment.BuiltPhrase}.");
+
+        List<string> machines =
+        [
+            .. CatalogMachine.All
+                .Where(candidate => candidate.Family == family && ProjectTarget.Runs(candidate, name) && environment.BuildsFor(candidate))
+                .Select(candidate => candidate.Id)
+        ];
+
+        if (!machines.Contains(machine))
+        {
+            throw new ProjectException($"{file}: family '{family}''s '{name}' does not build for '{machine}'.");
+        }
+
+        return new TemplateEnvironment(name, Text(file, entry, "suffix"), machine, machines);
     }
 
     private static string Text(string file, JsonObject json, string field) =>

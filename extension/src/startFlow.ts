@@ -46,7 +46,9 @@ export const sourceExtensions = ["asm", "s", "mac"];
 /** What a machine can run: itself, a source or binary, and what its BASIC, drives and DOS take. */
 export function runChoices(machine: Machine): RunChoice[] {
     const choices: RunChoice[] = [
-        { kind: "machine", label: "Just the machine", detail: "Boots it as it is", extensions: [] },
+        { kind: "machine", label: "Just the machine", detail: "Boots it as it is", extensions: [] }
+    ];
+    if (machine.programs !== false) choices.push(
         { kind: "source", label: "A source file", detail: "Assembles it, loads it and stops at its start", extensions: sourceExtensions },
         machine.programFormats?.includes("prg") === true
             ? {
@@ -54,7 +56,7 @@ export function runChoices(machine: Machine): RunChoice[] {
                 detail: "Loads a .prg where its first two bytes say, running a BASIC one, or a binary at the machine's usual address"
             }
             : { kind: "program", label: "A binary program", detail: "Loads it at the machine's usual address and stops at its start", extensions: machine.programFormats ?? ["bin"] }
-    ];
+    );
 
     if (machine.basicDialects.length !== 0) {
         choices.push({

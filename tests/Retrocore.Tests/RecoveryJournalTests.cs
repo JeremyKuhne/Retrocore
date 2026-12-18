@@ -5,6 +5,7 @@
 using Retrocore.Hosting;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Altair;
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
@@ -1219,6 +1220,41 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  An Alto's Diablo pack with a changed sector is kept, comes back into a new drive with its image's codec and its
+    ///  write protection, and saves to its image with the write.
+    /// </summary>
+    [TestMethod]
+    public void DiabloPackComesBackWithItsCodec()
+    {
+        string id = Id();
+        string dsk = Path.Join(s_root, $"kept-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(dsk, new DiabloPack().ToImage());
+
+        DiabloDrive drive = AltoDrive(dsk);
+        DiabloPack pack = drive.Pack ?? throw new InvalidOperationException("The drive is empty.");
+        ushort[] words = new ushort[DiabloPack.ImageSectorWords - 1];
+        words[^1] = 0x1234;
+        pack.SetWords(DiabloPack.Index(5, 1, 9), words);
+        pack.IsWriteProtected = true;
+        Stop(Open(id), drive);
+        Disks(id).Select(entry => entry?["kind"]?.GetValue<string>()).Should().Equal(DiabloPack.SnapshotKind);
+
+        DiabloDrive next = AltoDrive(dsk);
+        RecoveryJournal journal = Open(id);
+        MediaActions.Recover([next], journal).Should().BeEmpty();
+        next.Media?.Changed.Should().BeTrue();
+        DiabloPack back = next.Pack ?? throw new InvalidOperationException("The drive is empty.");
+        back.IsWriteProtected.Should().BeTrue("the kept pack keeps its write protection");
+        MediaActions.Source(back)?.Codec.Should().BeOfType<DiabloPackCodec>();
+        MediaActions.Device(next, "save", Speaking())?.String("outcome").Should().Be("saved");
+
+        DiabloPack saved = DiabloPack.FromImage(File.ReadAllBytes(dsk));
+        saved.Words(DiabloPack.Index(5, 1, 9))[^1].Should().Be(0x1234);
+        Stop(journal, next);
+        Disks(id).Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  A VIC-20's TAP image is kept and comes back with its codec's machine and video, so it saves as the VIC-20's
     ///  image it was, even into a Datasette whose own images are the PET's.
     /// </summary>
@@ -1369,6 +1405,17 @@ public sealed class RecoveryJournalTests
         (AltairDisk disk, AltairDiskCodec codec) = AltairDiskCodec.Load(bytes);
         drive.Insert(disk, dsk, codec.Format);
         MediaActions.Register(disk, dsk, codec, bytes);
+        return drive;
+    }
+
+    // Drive 0 of a new Alto with a pack image in it, registered with the host as a launch registers it.
+    private static DiabloDrive AltoDrive(string dsk)
+    {
+        DiabloDrive drive = new AltoDiskController().Drives[0];
+        byte[] bytes = File.ReadAllBytes(dsk);
+        (DiabloPack pack, DiabloPackCodec codec) = DiabloPackCodec.Load(bytes);
+        drive.Insert(pack, dsk, codec.Format);
+        MediaActions.Register(pack, dsk, codec, bytes);
         return drive;
     }
 

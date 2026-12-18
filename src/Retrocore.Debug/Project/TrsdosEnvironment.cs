@@ -74,6 +74,12 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
     internal override bool TakesBootImage => true;
 
     /// <inheritdoc/>
+    internal override bool NeedsUsersMedia => true;
+
+    /// <inheritdoc/>
+    internal override bool BuildsFor(CatalogMachine machine) => s_systems.ContainsKey(machine.Id);
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The DOS boots and asks for the date in about 15 of the machine's seconds, and loads the program in a few more;
@@ -88,7 +94,7 @@ internal sealed class TrsdosEnvironment : TargetEnvironment
     /// <inheritdoc/>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
     {
-        if (!s_systems.ContainsKey(target.Machine.Id))
+        if (!BuildsFor(target.Machine))
         {
             yield return $"the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; {target.Machine.Id} needs one of its own";
         }

@@ -26,7 +26,8 @@ namespace Retrocore.Machines.Alto;
 /// </remarks>
 public sealed partial class AltoMachine : IAltoEngineHost
 {
-    private static readonly Lazy<(uint[] Rom0, ushort[] Constants)> s_sdkMicrocode = new(AssembleSdkMicrocode);
+    private static readonly Lazy<(uint[] Rom0, ushort[] Constants, int EmulatorStart)> s_sdkMicrocode =
+        new(AssembleSdkMicrocode);
 
     private bool _expectSecondWord;
 
@@ -37,7 +38,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
     public AltoMachine(bool extendedMemory = true)
     {
         Memory = new AltoMemory(extendedMemory);
-        (uint[] rom0, ushort[] constants) = s_sdkMicrocode.Value;
+        (uint[] rom0, ushort[] constants, _) = s_sdkMicrocode.Value;
         Engine = new AltoEngine<AltoMachine>(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, this);
         for (int word = 0; word < AltoKeyboard.Words; word++)
         {
@@ -50,6 +51,12 @@ public sealed partial class AltoMachine : IAltoEngineHost
         Memory.MapIo(AltoMouse.UtilityOutAddress + 1, read: null, value => Mouse.UtilityOut = value);
         Memory.Boot();
     }
+
+    /// <summary>
+    ///  Gets the ROM0 address of the emulator's <c>EmuStart</c>, where the emulator task starts each emulated
+    ///  instruction: it fetches the word at PC, or at PC+1 when SKIP is set.
+    /// </summary>
+    public static int EmulatorStart => s_sdkMicrocode.Value.EmulatorStart;
 
     /// <summary>
     ///  Gets the processor.
@@ -160,7 +167,7 @@ public sealed partial class AltoMachine : IAltoEngineHost
 
     private static bool IsDiskTask(int task) => task is AltoTasks.DiskSector or AltoTasks.DiskWord;
 
-    private static (uint[] Rom0, ushort[] Constants) AssembleSdkMicrocode()
+    private static (uint[] Rom0, ushort[] Constants, int EmulatorStart) AssembleSdkMicrocode()
     {
         AltoMicroassembly assembly = AltoSdkMicrocode.AssembleRom0();
         if (!assembly.Succeeded)
@@ -169,6 +176,9 @@ public sealed partial class AltoMachine : IAltoEngineHost
                 $"The SDK's ROM0 source doesn't assemble: {assembly.Diagnostics[0]}");
         }
 
-        return (AltoSdkMicrocode.RomImage(assembly), AltoSdkMicrocode.ConstantImage(assembly));
+        return (
+            AltoSdkMicrocode.RomImage(assembly),
+            AltoSdkMicrocode.ConstantImage(assembly),
+            assembly.Labels["EmuStart"]);
     }
 }

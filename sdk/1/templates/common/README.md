@@ -13,13 +13,13 @@ and the same SDK headers. It needs the .NET 11 SDK.
 
 ```text
 dotnet tool restore
-dotnet retrocore build --all{{projectOption}}
+dotnet retrocore build --all{{buildOptions}}{{projectOption}}
 ```
 
 These run at the repository's root. Each target's program, debug information and disk or tape image go in
 `artifacts/<target>/` beside `retrocore.json`, and intermediate files in `obj/`.
-`dotnet retrocore build --target {{firstTarget}}{{projectOption}}` builds one target.
-
+`dotnet retrocore build --target {{firstTarget}}{{buildOptions}}{{projectOption}}` builds one target.
+{{media}}
 `retrocore` is on no public feed yet. Until it is, restore it from a NuGet source that holds
 `retrocore.{{version}}.nupkg`. In a clone of Retrocore, `tools/Publish-LocalFeed.ps1` packs the tool into a folder on
 this machine and adds that folder as a source of your user. `dotnet tool restore` then works here as it is when this
@@ -34,10 +34,11 @@ dotnet tool restore --add-source <folder>
 
 ## Testing
 
-`tests/hello.transcript` says what every target's screen shows. `dotnet retrocore test{{projectOption}}` builds each
-target and plays it there, under emulation and with no window, as CI does. In a transcript, a line that starts `> ` is
-typed at the machine, with Return, and any other line is text its screen must show before the next line plays.
-`case: any` lets letters match in either case: a machine that shows only capitals writes the greeting in capitals.
+`tests/hello.transcript` says what every target's screen shows. `dotnet retrocore test{{buildOptions}}{{projectOption}}`
+builds each target and plays it there, under emulation and with no window, as CI does. In a transcript, a line that
+starts `> ` is typed at the machine, with Return, and any other line is text its screen must show before the next line
+plays. `case: any` lets letters match in either case: a machine that shows only capitals writes the greeting in
+capitals.
 
 ## Debugging
 

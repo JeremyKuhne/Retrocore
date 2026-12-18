@@ -85,6 +85,11 @@ internal sealed class AssemblyImage
     internal List<AssemblyDiagnostic>? Information { get; set; }
 
     /// <summary>
+    ///  Gets warnings discovered after operand binding and before layout.
+    /// </summary>
+    internal List<AssemblyDiagnostic>? AdditionalWarnings { get; init; }
+
+    /// <summary>
     ///  Gets or sets the <c>.using</c> directives the assembly took.
     /// </summary>
     internal List<AssemblyUsing>? Usings { get; set; }

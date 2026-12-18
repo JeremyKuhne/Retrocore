@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Machines.Alto;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
@@ -546,6 +547,20 @@ public sealed class MediaUndoTests
         jvcSectors.String("summary").Should().Be("track 5");
         File.WriteAllBytes(jvc, [9, 2, .. body]);
         Differences(cocoDrive).Should().BeNull("the file's sectors are not where the disk's header puts them");
+
+        // An Alto pack: a track is a cylinder, both heads' twelve sectors.
+        string pack = Path.Join(s_root, $"alto-{Guid.NewGuid():N}.dsk");
+        byte[] image = new DiabloPack().ToImage();
+        File.WriteAllBytes(pack, image);
+        DiabloDrive diablo = new AltoDiskController().Drives[0];
+        (DiabloPack diabloPack, DiabloPackCodec diabloCodec) = DiabloPackCodec.Load(image);
+        diablo.Insert(diabloPack, pack, diabloCodec.Format);
+        MediaActions.Register(diabloPack, pack, diabloCodec, image);
+        image[(DiabloPack.Index(40, 1, 3) * DiabloPack.ImageSectorWords * 2) + 20] = 1;
+        File.WriteAllBytes(pack, image);
+        JsonObject packSectors = Differences(diablo) ?? throw new InvalidOperationException("No differences.");
+        packSectors["count"]?.GetValue<int>().Should().Be(1);
+        packSectors.String("summary").Should().Be("track 40");
     }
 
     // A 3.5 drive on a IIe with a block image in it, inserted as the debug host inserts one.

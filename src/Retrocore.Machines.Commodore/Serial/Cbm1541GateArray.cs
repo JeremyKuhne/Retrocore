@@ -189,7 +189,7 @@ public sealed class Cbm1541GateArray
 
         if (!_motor) { return; }
 
-        CommodoreDisk? disk = _drive.Disk;
+        CommodoreDisk? disk = _drive.Surface;
         bool reading = ReadSelect && disk is not null;
         if (reading && (_fluxDirty || !ReferenceEquals(disk, _fluxDisk) || _drive.Position != _fluxPosition))
         {
@@ -296,7 +296,7 @@ public sealed class Cbm1541GateArray
     // Writes the next bit: a 1 is a flux change.
     private void WriteBit(bool bit)
     {
-        if (_drive.Disk is not { IsWriteProtected: false } disk)
+        if (_drive.Surface is not { IsWriteProtected: false } disk)
         {
             _writeCell = -1;
             return;
@@ -328,7 +328,7 @@ public sealed class Cbm1541GateArray
     private void FindFlux(long from)
     {
         _fluxDirty = false;
-        _fluxDisk = _drive.Disk;
+        _fluxDisk = _drive.Surface;
         _fluxPosition = _drive.Position;
         _fluxTick = long.MaxValue;
         if (_fluxDisk is not { } disk) { return; }

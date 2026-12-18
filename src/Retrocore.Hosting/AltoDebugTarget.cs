@@ -1,0 +1,365 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Alto;
+using Retrocore.Isa;
+using Retrocore.Machines.Alto;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Hosting;
+
+/// <summary>
+///  The Xerox Alto II as a debug target: the emulated instruction set that the emulator task's standard microcode runs
+///  (Alto Hardware Manual, section 3.1), its registers, memory and instructions, with the machine's display and
+///  keyboard.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The debugger addresses memory by byte, as it does every machine's: byte 2N is word N's high byte and 2N+1 its
+///   low one, so the emulator's 64K words of the normal bank are bytes 0-1FFFFh, and the I/O page, 177000B and up,
+///   starts at byte 1FC00h. The registers show word addresses, as the Alto's documents and its programs use them.
+///   The Disassembly view writes each word in ASM's notation, in octal (<see cref="AltoEmulatorDisassembler"/>).
+///  </para>
+///  <para>
+///   An instruction step runs one emulated instruction, with the microinstructions of the other tasks that run within
+///   it (<see cref="EmulatorStepper"/>).
+///  </para>
+/// </remarks>
+internal sealed partial class AltoDebugTarget : MachineDebugTarget<AltoDebugTarget.EmulatorStepper>, IDebugDisassembly
+{
+    // The emulator's registers in the standard microcode (Alto Hardware Manual 3.1): PC is R6 and AC0-AC3 are R3-R0.
+    private const int PcRegister = 6;
+
+    // Page 0, words 0-377B, which the memory group addresses directly (3.1).
+    private const int PageZeroBytes = 0x100 * 2;
+
+    // Where a program goes by default: word 1000B, past page 0 and the words the microcode and the display use there.
+    private const int ProgramStart = 0x200 * 2;
+
+    // The longest an emulated instruction can take, in cycles, with the other tasks' microinstructions within it: a
+    // BITBLT or BLT over the whole screen, while the display and the disk take their cycles.
+    private const int LongestInstruction = 1 << 20;
+
+    private static readonly DebugRegisters s_registers = new(AltoEmulatorIsa.Description);
+
+    private readonly AltoMachine _machine;
+    private readonly byte[] _pixels;
+    private string _screen = DebugScreens.White;
+    private bool _resetPending;
+
+    /// <summary>
+    ///  Creates the target.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    internal AltoDebugTarget(AltoMachine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        Stepper = new(machine);
+        _pixels = new byte[AltoDisplay.Width * AltoDisplay.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
+            ["alto/mouse"] = Mouse,
+            ["retro/media"] = Media
+        };
+    }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal new AltoMachine Machine => _machine;
+
+    /// <inheritdoc/>
+    public override string ThreadName => "Alto emulator";
+
+    /// <inheritdoc/>
+    public override string Cpu => AltoEmulatorIsa.Name;
+
+    /// <inheritdoc/>
+    public override InstructionSet InstructionSet => AltoEmulatorIsa.InstructionSet;
+
+    /// <inheritdoc/>
+    public override DebugRegisters Registers => s_registers;
+
+    /// <inheritdoc/>
+    public override ProcessorCycle LastCycle => default;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   PC is the word the next instruction is fetched from, PC+1 when SKIP is set, as the emulator fetches it; the
+    ///   frame's program counter is its byte address. The emulator keeps no stack, so the stack pointer is 0.
+    ///  </para>
+    /// </remarks>
+    public override DebugFrame Frame
+    {
+        get
+        {
+            AltoEngine<AltoMachine> engine = _machine.Engine;
+            DebugFrame frame = new() { ProgramCounter = ProgramCounter, StackPointer = 0 };
+            frame[0] = NextWord;
+            for (int accumulator = 0; accumulator < 4; accumulator++)
+            {
+                frame[1 + accumulator] = engine.R[3 - accumulator];
+            }
+
+            frame[5] = engine.Carry ? 1u : 0u;
+            return frame;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override int StackPointer => 0;
+
+    /// <inheritdoc/>
+    public override bool IsTakingInterrupt => Stepper.IsTakingInterrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The byte address of the word the emulator fetches next: R6, plus 1 when SKIP is set. Between instructions
+    ///   that is the next instruction; within one, R6 is already past the instruction. Setting it sets R6 to the word
+    ///   and clears SKIP.
+    ///  </para>
+    /// </remarks>
+    public override uint ProgramCounter
+    {
+        get => (uint)NextWord * 2;
+        set
+        {
+            _machine.Engine.R[PcRegister] = (ushort)(value >> 1);
+            _machine.Engine.Skip = false;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override int StackMask => 0;
+
+    /// <inheritdoc/>
+    public override int InstructionSteps => LongestInstruction;
+
+    /// <inheritdoc/>
+    public override bool Accelerated => false;
+
+    /// <inheritdoc/>
+    public override int DefaultLoadAddress => ProgramStart;
+
+    /// <inheritdoc/>
+    public override Enum ProgramArea => AltoMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    public override string ContractModel => "Alto II";
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> UsedRegisters { get; } = ["AC0", "AC1", "AC2", "AC3"];
+
+    /// <inheritdoc/>
+    public override (string Name, ushort Start, int Length) MemoryScope => ("Page 0", 0, PageZeroBytes);
+
+    /// <inheritdoc/>
+    public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    int IDebugDisassembly.InstructionAlignment => 2;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An instruction is a word; an odd address, the low byte of one, starts none and is written as that byte.
+    ///  </para>
+    /// </remarks>
+    (int Size, string Text) IDebugDisassembly.Disassemble(uint address, int available)
+    {
+        if ((address & 1) != 0 || available < 2)
+        {
+            return (1, $".byte {Convert.ToString(Peek(address), 8)}");
+        }
+
+        ushort word = (ushort)((Peek(address) << 8) | Peek(address + 1));
+        return (2, AltoEmulatorDisassembler.Disassemble(word));
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   PC and AC0-AC3 hold word addresses, at twice their value as bytes; CARRY holds none.
+    ///  </para>
+    /// </remarks>
+    public override int? PointsTo(IsaRegister register, long value) =>
+        register.Bits == 16 ? (int)(value & 0xFFFF) * 2 : null;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Calls are JSR, JSRII and JSRIS, which put the return address in AC3; the debugger follows none of them.
+    ///  </para>
+    /// </remarks>
+    public override (uint Target, int Length)? CallAt(uint address) => null;
+
+    /// <inheritdoc/>
+    public override string? Trap(uint address) => null;
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException">The bytes don't fit in main memory, below the I/O page.</exception>
+    public override void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.IsEmpty)
+        {
+            return;
+        }
+
+        int end = address + bytes.Length;
+        if (address < 0 || end > AltoMemory.IoPage * 2)
+        {
+            throw new ArgumentException(
+                $"A program goes in the Alto's main memory, bytes 0-{AltoMemory.IoPage * 2 - 1} (words 0-176777B); "
+                    + $"its {bytes.Length} bytes at {address} don't fit.");
+        }
+
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            Poke((uint)(address + index), bytes[index]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+    }
+
+    /// <inheritdoc/>
+    public override JsonObject MachineState() => new()
+    {
+        ["machine"] = DebugMachines.Alto,
+        ["model"] = ContractModel,
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc/>
+    public override JsonObject ScreenState() => new()
+    {
+        ["video"] = VideoObject(),
+        ["screen"] = _screen,
+        ["screens"] = Screens.ToJsonArray()
+    };
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<HardwareRow> Hardware() =>
+    [
+        new(
+            "model",
+            "Model",
+            ContractModel,
+            "Xerox's Alto II (1976): the microcoded processor at 5.88 MHz, its emulator task running the Nova-like "
+                + "instruction set."),
+        new(
+            "microcode",
+            "Microcode",
+            "ROM0, from the SDK's source",
+            "Built from the SDK's AltoIIRom0.mu, with 1K of control RAM."),
+        new(
+            "memory",
+            "Memory",
+            _machine.Memory.Extended ? "4 banks of 64K words" : "64K words",
+            "16-bit words; the debugger shows them as bytes, high byte first."),
+        new("video", "Display", "606x808 bitmap", "Black on white, from the display control blocks in memory."),
+        new(
+            "disk",
+            "Disk",
+            "Two Diablo Model 31 drives",
+            "Removable 2.5 MB packs, .dsk images; the boot button boots drive 0's.",
+            [.. _machine.Disk.Drives.Select(drive => drive.Id)])
+    ];
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+
+    /// <inheritdoc/>
+    public override string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc/>
+    public override ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Display.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc/>
+    public override (int Width, int Height) VideoSize => (AltoDisplay.Width, AltoDisplay.Height);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The boot button restarts the microcode, which sets up the boot and then starts the emulator, so the reset
+    ///   stops at the first instruction boundary after it. On a disk boot (BS up), the SDK's ROM0 starts the emulator
+    ///   at location 1 as the disk starts, with <c>JMP 1</c> there (<c>EmuBootLink</c>), which it runs until the disk
+    ///   reads the boot record over it; the manual (section 3.3) says only that PC is then 1.
+    ///  </para>
+    /// </remarks>
+    public override void Reset()
+    {
+        base.Reset();
+        Stepper = new(_machine);
+        _resetPending = true;
+    }
+
+    /// <inheritdoc/>
+    public override bool TakeResetStop()
+    {
+        if (!_resetPending || !IsInstructionBoundary)
+        {
+            return false;
+        }
+
+        _resetPending = false;
+        return true;
+    }
+
+    // The mouse: dx and dy move it, in points of the display, right and down; pressed presses or lets go of button,
+    // 0 (the default) for the left, red, 1 the middle, yellow, and 2 the right, blue.
+    private JsonObject Mouse(JsonObject args)
+    {
+        AltoMouseButtons button = (args.Int("button") ?? 0) switch
+        {
+            0 => AltoMouseButtons.Red,
+            1 => AltoMouseButtons.Yellow,
+            2 => AltoMouseButtons.Blue,
+            _ => throw new ArgumentException("button must be 0 (red, left), 1 (yellow, middle) or 2 (blue, right).")
+        };
+
+        _machine.Mouse.Move(args.Int("dx") ?? 0, args.Int("dy") ?? 0);
+        if (args.Bool("pressed") is { } pressed)
+        {
+            _machine.Mouse.SetButtons(button, pressed);
+        }
+
+        return [];
+    }
+
+    // The word the emulator fetches next: R6, plus 1 when SKIP is set.
+    private ushort NextWord => (ushort)(_machine.Engine.R[PcRegister] + (_machine.Engine.Skip ? 1 : 0));
+
+    private JsonObject VideoObject() => new()
+    {
+        ["width"] = AltoDisplay.Width,
+        ["height"] = AltoDisplay.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    private JsonObject VideoFrame(bool scanned)
+    {
+        _machine.Display.Render(_pixels, scanned);
+        DebugScreens.Show(_pixels, _screen);
+        JsonObject frame = VideoObject();
+        frame["pixels"] = Convert.ToBase64String(_pixels);
+        return frame;
+    }
+}

@@ -152,6 +152,18 @@ internal struct LayoutSection
     internal int PaddingBankSize { get; set; }
 
     /// <summary>
+    ///  Gets or sets a ca65 segment's explicit address size in bytes.
+    /// </summary>
+    internal byte Ca65AddressSize { get; set; }
+
+    /// <summary>
+    ///  Gets the address size of a location in this ca65 segment.
+    /// </summary>
+    internal readonly byte Ca65LocationSize => Ca65AddressSize != 0
+        ? Ca65AddressSize
+        : Name.Equals("ZEROPAGE", StringComparison.OrdinalIgnoreCase) ? (byte)1 : (byte)2;
+
+    /// <summary>
     ///  Gets or sets the current pass's load ranges when banked placement is possible.
     /// </summary>
     internal List<AssemblyAddressRange>? LoadRanges { get; set; }

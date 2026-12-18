@@ -12,12 +12,15 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { defaultHost } from "./host";
 
-/** A template as `retrocore new --list --json` gives it. */
+/** An environment of a template's family: the machine the family's name means there, its target, and its machines. */
+interface Environment { machine: string; environment: string; target: string; machines: string[] }
+
+/** A template as `retrocore new --list --json` gives it: each family with its environments, the first its own fields. */
 interface Template {
     name: string;
     description: string;
     cpu: string;
-    families: { name: string; machine: string; environment: string; target: string; machines: string[] }[];
+    families: (Environment & { name: string; environments?: Environment[] })[];
 }
 
 /** What New Project needs, given instead of asked. */
@@ -78,15 +81,25 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
         if (chosen === undefined) return undefined;
         template = chosen.name;
 
-        // Each family's own machine is ticked; its other machines follow it, unticked, for targets of their own.
+        // Each family's own machine in its first environment is ticked; its other machines follow it, unticked, then
+        // each other environment's, named with it (apple2:prodos), for targets of their own.
         type Item = vscode.QuickPickItem & { machine: string };
         const items: Item[] = [];
         for (const family of chosen.families) {
             items.push({ label: family.name, kind: vscode.QuickPickItemKind.Separator, machine: "" });
-            items.push({ label: family.target, description: `${family.machine}, ${family.environment}`, picked: true, machine: family.name });
-            for (const machine of family.machines.filter(id => id !== family.machine)) {
-                items.push({ label: machine, description: family.environment, picked: false, machine });
-            }
+            const environments = family.environments ?? [family];
+            environments.forEach((environment, index) => {
+                const suffix = index === 0 ? "" : `:${environment.environment}`;
+                items.push({
+                    label: environment.target,
+                    description: `${environment.machine}, ${environment.environment}`,
+                    picked: index === 0,
+                    machine: family.name + suffix
+                });
+                for (const machine of environment.machines.filter(id => id !== environment.machine)) {
+                    items.push({ label: machine, description: environment.environment, picked: false, machine: machine + suffix });
+                }
+            });
         }
         const picked = await vscode.window.showQuickPick(items, {
             title: `New ${chosen.cpu} Project`,

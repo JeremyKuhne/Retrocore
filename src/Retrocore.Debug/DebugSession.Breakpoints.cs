@@ -178,6 +178,9 @@ internal sealed partial class DebugSession
             // Nor has the Adam: SmartBASIC loads from tape and isn't a dialect here yet.
             DebugMachines.Adam => [reset, .. checks],
 
+            // The Alto has no BASIC here, and the debugger stops at no break instruction of its emulator.
+            DebugMachines.Alto => [reset, .. checks],
+
             // The Lisa has no BASIC; its ROMs have no source to stop in.
             DebugMachines.Lisa => [reset, .. checks],
 

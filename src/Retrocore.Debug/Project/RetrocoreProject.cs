@@ -375,7 +375,13 @@ internal sealed class RetrocoreProject
         string machineId = json["machine"] is { } machineNode ? Text(file, $"{where}'s 'machine'", machineNode) : throw Missing(file, where, "machine");
         CatalogMachine machine = CatalogMachine.Find(machineId)
             ?? throw new ProjectException(
-                $"{file}: {where}: there is no machine '{machineId}'; the machines are {string.Join(", ", CatalogMachine.All.Select(known => known.Id))}.");
+                $"{file}: {where}: there is no machine '{machineId}'; the machines are {string.Join(", ", CatalogMachine.Targets.Select(known => known.Id))}.");
+
+        if (machine.Cpu is null)
+        {
+            throw new ProjectException(
+                $"{file}: {where}: a project can't target {machine.Id}: its programs are its emulator's instructions and microcode, which a project doesn't build; launch it from a launch configuration, Start Machine or the Desktop.");
+        }
 
         string environment = json["environment"] is { } environmentNode
             ? Text(file, $"{where}'s 'environment'", environmentNode)

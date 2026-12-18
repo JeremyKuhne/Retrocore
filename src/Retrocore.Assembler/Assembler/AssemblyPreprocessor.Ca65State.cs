@@ -50,6 +50,11 @@ internal sealed partial class AssemblyPreprocessor
         internal int Cpu { get; set; } = 2;
 
         /// <summary>
+        ///  Gets or sets whether to track source-order W65C816 REP and SEP masks.
+        /// </summary>
+        internal bool Smart { get; set; }
+
+        /// <summary>
         ///  Gets or sets the lazily cached source-order numeric resolver.
         /// </summary>
         internal Func<string, long?>? NumberLookup { get; set; }

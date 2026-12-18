@@ -75,6 +75,9 @@ internal sealed class ProdosEnvironment : TargetEnvironment
     internal override bool TakesBootImage => true;
 
     /// <inheritdoc/>
+    internal override bool NeedsUsersMedia => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   ProDOS boots and starts the program in a few of the machine's seconds; a launch that has not started it in 30

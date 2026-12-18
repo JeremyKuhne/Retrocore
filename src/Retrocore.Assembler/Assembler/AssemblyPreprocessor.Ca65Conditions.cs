@@ -25,6 +25,7 @@ internal sealed partial class AssemblyPreprocessor
                 ".IFPSC02" => Ca65.Cpu == 18,
                 ".IFPC02" => Ca65.Cpu == 50,
                 ".IFPWC02" => Ca65.Cpu == 4146,
+                ".IFP816" => Ca65.Cpu == Ca65Cpu65816,
                 _ => false
             };
         }

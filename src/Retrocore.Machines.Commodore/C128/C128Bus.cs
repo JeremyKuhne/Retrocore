@@ -10,8 +10,8 @@ using Retrocore.Machines.Commodore.Serial;
 namespace Retrocore.Machines.Commodore.C128;
 
 /// <summary>
-///  The 128's bus in C128 mode as the 8502 sees it: the MMU's banking over 128K of RAM and the ROMs, the 8502's port,
-///  the colour RAM and the I/O. <see cref="Z80"/> is the same bus as the Z80 sees it.
+///  The 128's bus as the 8502 sees it, in C128 mode and C64 mode: the MMU's banking over 128K of RAM and the ROMs,
+///  the 8502's port, the colour RAM and the I/O. <see cref="Z80"/> is the same bus as the Z80 sees it.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -56,8 +56,9 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   the second "is not available in C64 mode"), here bank 0, as LORAM and HIRAM are the PLA's then. RAM is bank 0's
 ///   64K with no common RAM (chapter 13, the RCR: "These bits have no effect in Commodore 64 mode") and no page
 ///   relocation, for the processor and the VIC-IIe both; the guide says the MMU "is still used by the hardware to
-///   manage memory" but not that its bank bits are ignored, so bank 0 is inferred (the kernal's C64_MODE runs from
-///   the system map, bank 0, so the two readings differ only for a program that writes the MCR itself).
+///   manage memory" but not that its bank bits are ignored, so bank 0 is inferred, for the oracle traces to check
+///   (the kernal's C64_MODE is called in the system map, whose bank is 0, so the readings differ only for a program
+///   that sets the MCR from another configuration).
 ///  </para>
 ///  <para>
 ///   A 64 cartridge (<see cref="C64Cartridge"/>) drives the expansion port's GAME and EXROM, which the MMU reads in its

@@ -10,13 +10,15 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 128's C64 mode (plan phase D2): the MCR's bit 6 hands the map to the 64's PLA rules and C64 mode's ROM, and
-///  the three ways in, <c>GO 64</c>, the Commodore key at reset and a 64 cartridge, reach the 64's BASIC.
+///  the three ways in, <c>GO 64</c>, the Commodore key at reset and a 64 cartridge, reach the 64's BASIC or the
+///  cartridge.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The tests that start from the 128's own reset need its dumps (<see cref="C128MachineTests.Machine"/>). Those
-///   that start in C64 mode run on the dump of 251913-01 or, without it, on the SDK's build of the 64's BASIC and
-///   kernal, which <see cref="TheSixtyFourModeRomIsTheSixtyFoursBasicAndKernal"/> checks are the same bytes.
+///   that start in C64 mode run on the 64's BASIC and kernal (MAME's <c>c64</c> dumps or, without them, the SDK's
+///   byte-identical build), which <see cref="TheSixtyFourModeRomIsTheSixtyFoursBasicAndKernal"/> checks against
+///   251913-01's bytes.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -73,6 +75,7 @@ public class C128C64ModeTests
         Assert.IsTrue(asked, Screen(machine));
         C128MachineTests.Type(machine, "Y\r");
         AssertSixtyFourReady(machine);
+        // MCR bits 1 and 2 are not latched (they read 1), so they are put back to compare with what C64_MODE wrote.
         Assert.AreEqual(C64ModeMcr, machine.Mmu.ModeLatches | 0x06);
     }
 
@@ -93,14 +96,16 @@ public class C128C64ModeTests
 
     /// <summary>
     ///  A 64 cartridge pulls EXROM low, which the kernal's reset reads in the MCR (<em>Mapping</em>'s <c>$E242</c>)
-    ///  and enters C64 mode, where the 64's kernal finds the cartridge's <c>CBM80</c> key at <c>$8004</c> (the guide's
-    ///  chapter 13, "Commodore 64 mode") and starts it from ROML.
+    ///  and enters C64 mode, where the 64's kernal's reset finds the cartridge's <c>CBM80</c> key after its two vectors
+    ///  (at <c>$8004</c>, as the 64's kernal compares it; the guide's chapter 13 table, "Commodore 64 mode", is garbled
+    ///  there) and starts it from ROML.
     /// </summary>
     [TestMethod]
     public void ASixtyFourCartridgeStartsInC64Mode()
     {
         C128Machine machine = C128MachineTests.Machine();
         machine.Bus.InsertCartridge(AutoStartCartridge());
+        machine.Reset();
         Assert.AreEqual(0, machine.Mmu.ReadIo(5) & C128Mmu.McrExRom, "The MCR reads EXROM low.");
         bool started = machine.RunUntil(static m => m.Bus.Ram[0xC000] == 0x5A, 5_000_000);
         Assert.IsTrue(started, "The cartridge never ran.");
@@ -109,8 +114,8 @@ public class C128C64ModeTests
 
     /// <summary>
     ///  In C64 mode the MMU leaves the map (the guide's chapter 13, figure 13-7): <c>$D500</c> no longer answers and
-    ///  <c>$FF00</c> is the kernal's, and a write there changes nothing. The VDC and the VIC-IIe's two extra registers
-    ///  stay (<em>Mapping</em>'s appendix E). A reset brings C128 mode back.
+    ///  <c>$FF00</c> is the kernal's, and writes there leave the MMU's registers as they were. The VDC and the
+    ///  VIC-IIe's two extra registers stay (<em>Mapping</em>'s appendix E). A reset brings C128 mode back.
     /// </summary>
     [TestMethod]
     public void TheMmuLeavesTheMapInC64Mode()
@@ -122,6 +127,8 @@ public class C128C64ModeTests
         bus.Write(0, 0x2F);
         bus.Write(1, 0x37);
         Assert.AreEqual(0xFF, bus.Read(0xD505));
+        bus.Write(0xD505, 0x00);
+        Assert.IsTrue(machine.Mmu.C64Mode, "$D505 no longer reaches the MCR.");
         bus.Write(0xD506, 0x0B);
         Assert.AreEqual(0x04, machine.Mmu.RamConfiguration, "$D506 no longer reaches the RCR.");
 
@@ -170,8 +177,8 @@ public class C128C64ModeTests
 
         bus.Write(0x0080, 0xA5);
         Assert.AreEqual(0xA5, bus.Ram[0x0080], "Page 0 is bank 0's own.");
-        bus.Write(0x2000, 0x5A);
-        Assert.AreEqual(0x5A, bus.Ram[0x2000], "Bank 0, though CR bit 6 picked bank 1.");
+        bus.Write(0x4000, 0x5A);
+        Assert.AreEqual(0x5A, bus.Ram[0x4000], "Bank 0, though CR bit 6 picked bank 1 and $4000 is not common.");
 
         bus.Write(1, 0x33);
         Assert.AreEqual(roms.Characters[0x0123], bus.Read(0xD123), "The 64 set, the character ROM's first 4K.");
@@ -196,7 +203,7 @@ public class C128C64ModeTests
         machine.Mmu.WriteIo(5, C64ModeMcr);
         C128Bus bus = machine.Bus;
         bus.Write(0, 0x2F);
-        bus.Write(1, 0x36);
+        bus.Write(1, 0x37);
         Assert.AreEqual(0, bus.ProcessorColourBank);
         Assert.AreEqual(0, bus.VideoColourBank);
 

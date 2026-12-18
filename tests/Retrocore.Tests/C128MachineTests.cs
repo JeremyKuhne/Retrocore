@@ -44,7 +44,8 @@ public class C128MachineTests
 
     /// <summary>
     ///  Gets a ROM set whose C128 mode chips are blank and whose C64 mode ROM is the 64's BASIC and kernal, with the
-    ///  64's characters as the character ROM's first 4K: the dumps, or without them the SDK's byte-identical build
+    ///  64's characters as the character ROM's first 4K: MAME's <c>c64</c> dumps, or without them the SDK's
+    ///  byte-identical build
     ///  (<see cref="C128C64ModeTests.TheSixtyFourModeRomIsTheSixtyFoursBasicAndKernal"/>).
     /// </summary>
     /// <returns>The ROMs.</returns>

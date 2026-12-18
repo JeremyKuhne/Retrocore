@@ -12,8 +12,10 @@ namespace Retrocore.Machines.Alto;
 /// <remarks>
 ///  <para>
 ///   This is the machine's core, which the devices join as they are built: the processor's host, answering its memory
-///   references from <see cref="AltoMemory"/>. Until a device is fitted, no task but the emulator asks for a wakeup,
-///   the task-specific functions read all ones onto the bus and change nothing, and the mouse's bits are 0.
+///   references from <see cref="AltoMemory"/>. The display (<see cref="AltoDisplay"/>) wakes the memory refresh,
+///   display and cursor tasks, and the keyboard (<see cref="AltoKeyboard"/>) and the mouse and keyset
+///   (<see cref="AltoMouse"/>) answer their I/O addresses and <c>&lt;-MOUSE</c>. The disk and Ethernet tasks'
+///   devices are not fitted yet, so their functions read all ones onto the bus and change nothing.
 ///  </para>
 ///  <para>
 ///   The control store is the 1K ROM configuration, ROM0 and 1K of RAM, until ROM1 has a source (decision 5 of the
@@ -35,6 +37,15 @@ public sealed class AltoMachine : IAltoEngineHost
         Memory = new AltoMemory(extendedMemory);
         (uint[] rom0, ushort[] constants) = s_sdkMicrocode.Value;
         Engine = new AltoEngine<AltoMachine>(AltoControlStoreConfiguration.OneKRam, rom0, [], constants, this);
+        for (int word = 0; word < AltoKeyboard.Words; word++)
+        {
+            int keyboardWord = word;
+            Memory.MapIo((ushort)(AltoKeyboard.Address + word), () => Keyboard.Read(keyboardWord), write: null);
+            Memory.MapIo((ushort)(AltoMouse.UtilityInAddress + word), () => Mouse.UtilityIn, write: null);
+        }
+
+        Memory.MapIo(AltoMouse.UtilityOutAddress, read: null, value => Mouse.UtilityOut = value);
+        Memory.MapIo(AltoMouse.UtilityOutAddress + 1, read: null, value => Mouse.UtilityOut = value);
         Memory.Boot();
     }
 
@@ -53,11 +64,21 @@ public sealed class AltoMachine : IAltoEngineHost
     /// </summary>
     public AltoDisplay Display { get; } = new();
 
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public AltoKeyboard Keyboard { get; } = new();
+
+    /// <summary>
+    ///  Gets the mouse, with its buttons and the keyset.
+    /// </summary>
+    public AltoMouse Mouse { get; } = new();
+
     /// <inheritdoc/>
     public ushort WakeupRequests => Display.Wakeups;
 
     /// <inheritdoc/>
-    public int MouseBits => 0;
+    public int MouseBits => Mouse.Read();
 
     /// <summary>
     ///  Boots the machine, as the boot button does: boots the memory (<see cref="AltoMemory.Boot"/>) and resets the

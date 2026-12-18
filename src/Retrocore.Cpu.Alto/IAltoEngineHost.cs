@@ -25,7 +25,9 @@ public interface IAltoEngineHost
     ushort WakeupRequests { get; }
 
     /// <summary>
-    ///  Gets the mouse's four bits, which <c>&lt;-MOUSE</c> puts on bus bits 12-15 (section 5.2).
+    ///  Gets the mouse's four bits, which <c>&lt;-MOUSE</c> puts on bus bits 12-15 (section 5.2). The engine reads this
+    ///  once for each instruction that puts <c>&lt;-MOUSE</c> on the bus (not one taking a constant), and reading it is
+    ///  the hardware's read: it can change the mouse's state.
     /// </summary>
     int MouseBits { get; }
 

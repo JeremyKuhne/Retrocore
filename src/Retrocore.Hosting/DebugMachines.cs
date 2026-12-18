@@ -115,6 +115,11 @@ internal static class DebugMachines
     internal const string Adam = "adam";
 
     /// <summary>
+    ///  The Xerox Alto II, with its two Diablo disk drives.
+    /// </summary>
+    internal const string Alto = "alto";
+
+    /// <summary>
     ///  Gets the machine a launch names.
     /// </summary>
     /// <param name="machine">The launch's <c>machine</c> value.</param>

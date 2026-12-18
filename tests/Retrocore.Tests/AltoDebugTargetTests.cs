@@ -1,0 +1,236 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.Alto;
+using Retrocore.Debug;
+using Retrocore.Hosting;
+using Retrocore.Isa;
+using Retrocore.Machines.Alto;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Alto's debug target: emulated instructions as the steps, the emulator's registers, and its instructions in the
+///  Disassembly view, in octal.
+/// </summary>
+[TestClass]
+public class AltoDebugTargetTests
+{
+    private const string Program = """
+        .LOC 1000
+        start:  LDA 0 count
+        loop:   JSR sub
+                DSZ count
+                JMP loop
+        halt:   JMP halt
+        sub:    ISZ calls
+                JMP 0,3
+        count:  2
+        calls:  0
+        """;
+
+    /// <summary>
+    ///  Each instruction step runs one emulated instruction: the program counter follows the program, a word
+    ///  address doubled, and the registers show the accumulators.
+    /// </summary>
+    [TestMethod]
+    public void StepsEmulatedInstructions()
+    {
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        AltoDebugTarget cpu = target;
+        int Label(string name) => assembly.Labels[name] * 2;
+
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.InInstruction.Should().BeFalse();
+        cpu.ProgramCounter.Should().Be((uint)Label("start"));
+
+        int[] expected =
+        [
+            Label("loop"), Label("sub"), Label("sub") + 2, Label("loop") + 2, Label("loop") + 4, Label("loop"),
+            Label("sub"), Label("sub") + 2, Label("loop") + 2, Label("loop") + 6, Label("halt"), Label("halt")
+        ];
+
+        foreach (int address in expected)
+        {
+            StepInstruction(cpu);
+            cpu.ProgramCounter.Should().Be((uint)address, "the step ends at the next instruction");
+        }
+
+        DebugFrame frame = cpu.Frame;
+        frame.ProgramCounter.Should().Be((uint)Label("halt"));
+        cpu.Registers.Value(frame, "PC").Should().Be(assembly.Labels["halt"], "PC shows the word address");
+        cpu.Registers.Value(frame, "AC0").Should().Be(2, "LDA 0 count loaded the count");
+        cpu.Registers.Value(frame, "AC3").Should().Be(assembly.Labels["loop"] + 1, "JSR left the return in AC3");
+        target.Machine.Memory.Bank(0)[assembly.Labels["calls"]].Should().Be(2);
+        cpu.CallStack.Frames(frame).Should().HaveCount(1);
+    }
+
+    /// <summary>
+    ///  Setting the program counter moves the emulator to the word and clears SKIP; registers that hold words point at
+    ///  twice their value.
+    /// </summary>
+    [TestMethod]
+    public void SetsTheProgramCounter()
+    {
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        AltoDebugTarget cpu = target;
+        target.Machine.Engine.Skip = true;
+        cpu.ProgramCounter.Should().Be((uint)(assembly.Labels["start"] + 1) * 2, "SKIP fetches the word after PC");
+
+        cpu.ProgramCounter = (uint)assembly.Labels["halt"] * 2;
+        target.Machine.Engine.Skip.Should().BeFalse();
+        target.Machine.Engine.R[6].Should().Be((ushort)assembly.Labels["halt"]);
+        StepInstruction(cpu);
+        cpu.ProgramCounter.Should().Be((uint)assembly.Labels["halt"] * 2, "JMP halt");
+
+        IsaRegister ac0 = AltoEmulatorIsa.Description.Registers.Single(register => register.Name == "AC0");
+        IsaRegister carry = AltoEmulatorIsa.Description.Registers.Single(register => register.Name == "CARRY");
+        cpu.PointsTo(ac0, 0x1234).Should().Be(0x2468);
+        cpu.PointsTo(carry, 1).Should().BeNull();
+    }
+
+    /// <summary>
+    ///  With a channel waiting in NWW and interrupts on, the emulator leaves the boundary for an interrupt's response,
+    ///  not the instruction at PC; with interrupts off (NWW bit 0), it runs the instruction.
+    /// </summary>
+    [TestMethod]
+    public void TellsInterruptsFromInstructions()
+    {
+        AltoDebugTarget target = Start(out _);
+        target.Machine.Engine.R[4] = 0x0001;
+        LeaveBoundary(target).Should().BeFalse("no instruction started");
+        target.IsTakingInterrupt.Should().BeTrue();
+        target.InInstruction.Should().BeFalse();
+
+        target = Start(out _);
+        target.Machine.Engine.R[4] = 0x8001;
+        LeaveBoundary(target).Should().BeTrue("the instruction started");
+        target.IsTakingInterrupt.Should().BeFalse();
+        target.InInstruction.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The Disassembly view writes the words in ASM's notation, one word an instruction, and lists back from an
+    ///  address on word boundaries.
+    /// </summary>
+    [TestMethod]
+    public void DisassemblesWords()
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []).Bool("supportsDisassembleRequest").Should().BeTrue();
+        AltoDebugTarget target = Start(out AltoEmulatorAssembly assembly);
+        SessionField("_target").SetValue(client.Session, target);
+        int start = assembly.Labels["start"] * 2;
+
+        JsonObject[] rows = Disassemble(client, start, count: 5);
+        string[] expected = ["LDA 0 .+7", "JSR .+4", "DSZ .+5", "JMP .-2", "JMP ."];
+        rows.Select(row => row.String("instruction")).Should().Equal(expected);
+        rows.Select(row => row.String("instructionBytes")).First().Should().Be("21 07", "LDA 0 .+7 is 020407B");
+        rows[1].String("address").Should().EndWith($"{start + 2:X}");
+
+        JsonObject[] before = Disassemble(client, start, count: 2, instructionOffset: -2);
+        JsonObject[] earlier = Disassemble(client, start - 4, count: 2);
+        before.Select(row => row.String("address")).Should().Equal(earlier.Select(row => row.String("address")));
+
+        JsonObject odd = Disassemble(client, start + 1, count: 1)[0];
+        odd.String("instruction").Should().Be(".byte 7");
+    }
+
+    /// <summary>
+    ///  A reset stops at the emulator's first instruction, within an instruction step's cycles: on a disk boot,
+    ///  the <c>JMP 1</c> that the microcode leaves at location 1 to wait in while the disk reads the boot record over
+    ///  it (Alto Hardware Manual 3.3; the SDK's ROM0, <c>EmuBootLink</c> and <c>EmuDiskBootStart</c>).
+    /// </summary>
+    [TestMethod]
+    public void ResetStopsAtTheFirstInstruction()
+    {
+        AltoMachine alto = new();
+        AltoDebugTarget target = new(alto);
+        target.Reset();
+        target.TakeResetStop().Should().BeFalse("the microcode sets up the boot first");
+
+        ulong start = target.CycleCount;
+        while (!target.TakeResetStop())
+        {
+            target.StepCycle();
+            (target.CycleCount - start).Should().BeLessThan((ulong)target.InstructionSteps);
+        }
+
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.ProgramCounter.Should().Be(2u, "location 1");
+        alto.Memory.Bank(0)[1].Should().Be(1, "1 is JMP 1: the jump group, page 0, displacement 1");
+        target.TakeResetStop().Should().BeFalse("the reset's stop is taken once");
+    }
+
+    // Places the program and starts the emulator at its start, between instructions.
+    private static AltoDebugTarget Start(out AltoEmulatorAssembly assembly)
+    {
+        assembly = AltoEmulatorAssembler.Assemble(Program, "test.asm");
+        assembly.Succeeded.Should().BeTrue(string.Join("\n", assembly.Diagnostics));
+
+        AltoMachine alto = new();
+        Span<ushort> memory = alto.Memory.Bank(0);
+        for (int address = 0; address < AltoMemory.IoPage; address++)
+        {
+            if (assembly.Lines[address] != 0)
+            {
+                memory[address] = assembly.Words[address];
+            }
+        }
+
+        alto.Engine.R[6] = (ushort)assembly.Labels["start"];
+        alto.Engine.R[4] = 0;
+        alto.Engine.Skip = false;
+        ICpuDebugView view = alto.Engine;
+        view.TrySetRegister("BANK", (uint)AltoMicrocodeBank.Rom0);
+        view.TrySetRegister("PC", (uint)AltoMachine.EmulatorStart);
+        return new AltoDebugTarget(alto);
+    }
+
+    // Runs cycles until the emulator leaves its boundary; true if it started an instruction.
+    private static bool LeaveBoundary(AltoDebugTarget cpu)
+    {
+        bool started = false;
+        while (cpu.IsInstructionBoundary)
+        {
+            started |= cpu.StepCycle();
+        }
+
+        return started;
+    }
+
+    // Runs cycles until the emulator has started an instruction and reached the next boundary.
+    private static void StepInstruction(AltoDebugTarget cpu)
+    {
+        bool started = false;
+        for (int cycle = 0; cycle < cpu.InstructionSteps; cycle++)
+        {
+            started |= cpu.StepCycle();
+            if (started && cpu.IsInstructionBoundary)
+            {
+                return;
+            }
+        }
+
+        throw new AssertFailedException("The instruction didn't finish.");
+    }
+
+    private static JsonObject[] Disassemble(DapTestClient client, int reference, int count, int instructionOffset = 0)
+    {
+        JsonArray list = client.Request("disassemble", new JsonObject
+        {
+            ["memoryReference"] = $"0x{reference:X5}",
+            ["instructionOffset"] = instructionOffset,
+            ["instructionCount"] = count
+        }).Array("instructions") ?? throw new AssertFailedException("No disassembly listing.");
+
+        return [.. list.Select(row => row as JsonObject ?? throw new AssertFailedException("Not an instruction row."))];
+    }
+
+    private static FieldInfo SessionField(string name) =>
+        typeof(DebugSession).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new AssertFailedException($"No debugger field named {name}.");
+}

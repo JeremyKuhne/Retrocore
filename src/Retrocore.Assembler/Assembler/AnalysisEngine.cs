@@ -633,34 +633,18 @@ internal sealed partial class AnalysisEngine
     /// <param name="instruction">The indirect jump.</param>
     private void FollowIndirectJump(in DisassembledInstruction instruction)
     {
-        if (IndirectPointer(in instruction) is not { } pointer) { return; }
-        if (instruction.InstructionSet.IndirectPageWrap && (pointer.Address & byte.MaxValue) == byte.MaxValue)
-        {
-            // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.
-            uint high = pointer.Address & ~(uint)byte.MaxValue;
-            string message = $"{instruction} reads its high byte from ${high:X4} on NMOS processors.";
-            _diagnostics.Add(new("RCDIS008", instruction.Address, message));
-            FollowVector(pointer.Address, [pointer.Address, high], pointer.Mask, pointer.Bank);
-            return;
-        }
-
-        FollowPointer(pointer.Address, pointer.Size, pointer.Mask, pointer.Bank);
-    }
-
-    private (uint Address, int Size, uint Mask, uint Bank)? IndirectPointer(in DisassembledInstruction instruction)
-    {
         OperandForm form = instruction.Form;
         uint? pointerAddress = form.HasPostbyte || instruction.GetExtensionReference(0) != ExtensionReference.None
             ? instruction.Operand & _set.AddressMask
             : instruction.MemoryOperandAddress();
 
-        if (pointerAddress is not uint pointer) { return null; }
+        if (pointerAddress is not uint pointer) { return; }
         int size = VectorPointerSize;
         uint targetMask = VectorTargetMask;
         uint targetBank = 0;
         if (_map.BankSize != 0)
         {
-            if (form.PointerBank == IsaBankSource.None) { return null; }
+            if (form.PointerBank == IsaBankSource.None) { return; }
             switch (form.AddressBank)
             {
                 case IsaBankSource.Program:
@@ -673,16 +657,26 @@ internal sealed partial class AnalysisEngine
                     targetMask = _set.AddressMask;
                     break;
                 default:
-                    return null;
+                    return;
             }
         }
         else if (form.IsBankQualified)
         {
             // A qualified form on a flat set does not establish a banked pointer layout.
-            return null;
+            return;
         }
 
-        return (pointer, size, targetMask, targetBank);
+        if (instruction.InstructionSet.IndirectPageWrap && (pointer & byte.MaxValue) == byte.MaxValue)
+        {
+            // NMOS parts do not carry into the pointer's high byte, so JMP ($xxFF) reads it from $xx00.
+            uint high = pointer & ~(uint)byte.MaxValue;
+            string message = $"{instruction} reads its high byte from ${high:X4} on NMOS processors.";
+            _diagnostics.Add(new("RCDIS008", instruction.Address, message));
+            FollowVector(pointer, [pointer, high], targetMask, targetBank);
+            return;
+        }
+
+        FollowPointer(pointer, size, targetMask, targetBank);
     }
 
     /// <summary>
@@ -695,18 +689,14 @@ internal sealed partial class AnalysisEngine
     private void FollowPointer(uint pointer, int size, uint targetMask, uint targetBank = 0)
     {
         Span<uint> bytes = stackalloc uint[size];
-        PointerBytes(pointer, bytes);
-        FollowVector(pointer, bytes, targetMask, targetBank);
-    }
-
-    private void PointerBytes(uint pointer, Span<uint> bytes)
-    {
-        for (int index = 0; index < bytes.Length; index++)
+        for (int index = 0; index < size; index++)
         {
             // Least significant first.
-            int place = _set.Endianness == Endianness.Little ? index : bytes.Length - 1 - index;
+            int place = _set.Endianness == Endianness.Little ? index : size - 1 - index;
             bytes[index] = (uint)AssemblyAddressRange.Advance((int)pointer, place, _map.BankSize) & _set.AddressMask;
         }
+
+        FollowVector(pointer, bytes, targetMask, targetBank);
     }
 
     /// <summary>
@@ -725,35 +715,25 @@ internal sealed partial class AnalysisEngine
     private void FollowVector(uint source, ReadOnlySpan<uint> bytes, uint targetMask, uint targetBank)
     {
         Span<int> offsets = stackalloc int[bytes.Length];
-        if (ReadPointerTarget(bytes, offsets, targetMask, targetBank, requireData: false) is not uint target)
+        for (int index = 0; index < bytes.Length; index++)
         {
-            return;
+            if (!_map.TryOffset(bytes[index], out int offset)) { return; }
+            if (_owners[offset] != UnownedOffset || _pins[offset] == AnalysisRegionKind.Code) { return; }
+            offsets[index] = offset;
         }
 
-        foreach (int offset in offsets) { _pins[offset] = AnalysisRegionKind.Data; }
-        AddReference(source, target, DisassemblyReferenceKind.Vector);
-        Enqueue(target, entryPoint: false);
-    }
-
-    private uint? ReadPointerTarget(ReadOnlySpan<uint> bytes, Span<int> offsets, uint targetMask, uint targetBank, bool requireData)
-    {
         ReadOnlySpan<byte> image = _project.Image.Span;
         uint target = 0;
         for (int index = 0; index < bytes.Length; index++)
         {
-            if (!_map.TryOffset(bytes[index], out int offset)
-                || _owners[offset] != UnownedOffset
-                || _pins[offset] == AnalysisRegionKind.Code
-                || (requireData && _pins[offset] != AnalysisRegionKind.Data))
-            {
-                return null;
-            }
-
-            offsets[index] = offset;
+            int offset = offsets[index];
+            _pins[offset] = AnalysisRegionKind.Data;
             target |= (uint)image[offset] << (index * InstructionEncoding.BitsPerByte);
         }
 
-        return targetBank | (target & targetMask);
+        target = targetBank | (target & targetMask);
+        AddReference(source, target, DisassemblyReferenceKind.Vector);
+        Enqueue(target, entryPoint: false);
     }
 
     /// <summary>

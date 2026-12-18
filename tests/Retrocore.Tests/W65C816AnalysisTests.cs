@@ -624,25 +624,25 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
-    ///  A statically resolved jump through an explicit data pointer conveys its mode only when followed.
+    ///  A reachable store can change a pointer the ordinary disassembler reads from the image.
     /// </summary>
-    /// <param name="follow">Whether to follow indirect jumps and vectors.</param>
     [TestMethod]
-    [DataRow(data: true)]
-    [DataRow(data: false)]
-    public void ModeFlowUsesAKnownIndirectJumpWhenEnabled(bool follow)
+    public void ModeFlowDoesNotTreatPinnedPointerBytesAsImmutable()
     {
-        AnalysisProject project = new([0xE2, 0x20, 0x6C, 0x08, 0x80, 0xA9, 0x42, 0xDB, 0x05, 0x80], 0x8000, W65C816Isa.Set)
+        AnalysisProject project = new(
+            [0xD0, 0x02, 0x80, 0x0C, 0xA9, 0x10, 0x8F, 0x14, 0x80, 0, 0xC2, 0x20, 0x6C, 0x14, 0x80, 0xDB, 0xA9, 0x42, 0xDB, 0xDB, 0x0F, 0x80],
+            0x8000,
+            W65C816Isa.Set)
         {
-            FollowVectors = follow,
             InferDecodeModes = true
         };
 
-        project.Regions.Add(new(0x8008, 2, AnalysisRegionKind.Data));
+        project.DecodeModes[0x8000] = new(E: false, M: true, X: null);
+        project.Regions.Add(new(0x8014, 2, AnalysisRegionKind.Data));
         DisassemblyResult result = Disassembler.Analyze(project);
 
-        result.TryGetInstruction(0x8005, out DisassembledInstruction instruction).Should().Be(follow);
-        if (follow) { instruction.Size.Should().Be(2); }
+        result.TryGetInstruction(0x8010, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x8010 && diagnostic.Code == "RCDIS012");
         Reassemble(result);
     }
 

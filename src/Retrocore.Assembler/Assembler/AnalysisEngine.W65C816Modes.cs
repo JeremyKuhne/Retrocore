@@ -124,14 +124,14 @@ internal sealed partial class AnalysisEngine
                     : frame != 0 && PreservesReturnFrame(in instruction, state) ? frame : 0;
 
                 ulong after = (ulong)TransferMode(in instruction, mode) << outgoingFrame;
-                uint? target = flow == DisassemblyFlow.IndirectJump ? PinnedIndirectTarget(in instruction) : instruction.DirectTarget;
+                uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
                     Add(destination, after);
                 }
                 else if (flow is DisassemblyFlow.IndirectJump or DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
                 {
-                    // An opaque transfer can enter any otherwise known path, without the mode inferred there.
+                    // The initial bytes of an indirect pointer can be useful to discovery, but are not a mode proof.
                     return null;
                 }
 
@@ -204,21 +204,6 @@ internal sealed partial class AnalysisEngine
         }
 
         return true;
-    }
-
-    private uint? PinnedIndirectTarget(in DisassembledInstruction instruction)
-    {
-        if (!_project.FollowVectors
-            || !HasStaticPointerTarget(in instruction)
-            || IndirectPointer(in instruction) is not { } pointer)
-        {
-            return null;
-        }
-
-        Span<uint> bytes = stackalloc uint[pointer.Size];
-        PointerBytes(pointer.Address, bytes);
-        Span<int> offsets = stackalloc int[bytes.Length];
-        return ReadPointerTarget(bytes, offsets, pointer.Mask, pointer.Bank, requireData: true);
     }
 
     private static ulong ApplyHint(ulong modes, IsaDecodeState hint)

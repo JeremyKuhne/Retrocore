@@ -1617,6 +1617,28 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
+    ///  An ISA with mode-dependent widths can use hints without declaring an emulation register.
+    /// </summary>
+    [TestMethod]
+    public void AnalysisAcceptsModesWithoutEmulationRegisterMetadata()
+    {
+        IsaDescription description = IsaParser.Parse(ModeIsa);
+        byte[] image = [0x10, 0x12, 0x34, 0x20];
+        AnalysisProject project = new(image, 0x1000, description.InstructionSets["Cpu"]);
+        project.DecodeModes[0x1000] = new(E: false, M: false, X: null);
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x1000u, 0x1003u);
+        AssemblyResult assembled = new NativeAssembler(description.InstructionSets)
+            .Assemble(new AssemblySource(result.ExportSource()), result.Options);
+
+        assembled.Diagnostics.Should().BeEmpty();
+        assembled.Sections[0].Bytes.ToArray().Should().Equal(image);
+    }
+
+    /// <summary>
     ///  A relative target wraps at the set's address width, and is formatted with as many digits as an address.
     /// </summary>
     [TestMethod]

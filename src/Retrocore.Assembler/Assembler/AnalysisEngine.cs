@@ -270,12 +270,13 @@ internal sealed class AnalysisEngine
             Reserve(region.Address, start, region.Length, region.Kind);
         }
 
-        if (_project.DecodeModeHints is { } modes)
+        if (_project.DecodeModeHints is { Count: > 0 } modes)
         {
+            bool supportsMode = _set.Encodings.Any(encoding => _set.Forms[encoding.Form].StateWidth != IsaStateWidth.Fixed);
             foreach ((uint address, IsaDecodeState state) in modes)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                if (_set.Description.EmulationRegister is null)
+                if (!supportsMode)
                 {
                     Error("RCDIS013", address, $"CPU mode hints are not supported for {_set.Name}.");
                 }

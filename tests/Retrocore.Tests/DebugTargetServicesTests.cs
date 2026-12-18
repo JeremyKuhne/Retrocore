@@ -217,7 +217,8 @@ public sealed class DebugTargetServicesTests
     }
 
     /// <summary>
-    ///  The machine's model and its sound mode, which the desktop shows, are the ones its state names.
+    ///  The machine's model is its state's, and its sound mode follows the sound request, on the SoftCard's view
+    ///  too.
     /// </summary>
     [TestMethod]
     public void ModelAndSoundModeComeFromTheMachineState()
@@ -225,11 +226,14 @@ public sealed class DebugTargetServicesTests
         Apple2Machine machine = Apple2();
         using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
         target.MachineModel.Should().Be(target.MachineState()["model"]?.GetValue<string>()).And.NotBeNullOrEmpty();
-        target.MainAudio.Mode.Should().Be("speaker").And.Be(target.SoundState?.GetValue<string>());
+        target.MainAudio.Mode.Should().Be("speaker");
+        target.Devices.Requests["apple2/sound"](new JsonObject { ["mode"] = "off" });
+        target.MainAudio.Mode.Should().Be("off");
 
         machine.Bus.InstallSoftCard(slot: 4);
         SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
         ((IDebugTarget)softCard).MachineModel.Should().Be(target.MachineModel, "the SoftCard is in the same machine");
+        softCard.MainAudio.Mode.Should().Be("off");
     }
 
     /// <summary>

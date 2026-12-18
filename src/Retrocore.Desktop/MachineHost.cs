@@ -511,7 +511,7 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the model the machine's display names, such as <c>Apple II Plus</c>, or null.
+    ///  Gets the machine's model, such as <c>Apple II Plus</c>, or null.
     /// </summary>
     internal string? Model
     {

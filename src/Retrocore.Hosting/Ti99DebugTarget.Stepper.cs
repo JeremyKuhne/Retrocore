@@ -31,6 +31,12 @@ internal sealed partial class Ti99DebugTarget
         ///  Gets whether the last step was an interrupt's or LOAD's sequence, which ends at its handler's first
         ///  instruction, as <see cref="IDebugProcessor.IsTakingInterrupt"/>.
         /// </summary>
+        /// <remarks>
+        ///  <para>
+        ///   The whole response is one step, so this holds at the handler's boundary, until the next step, rather than
+        ///   only within the response; the debugger reads it just after the step.
+        ///  </para>
+        /// </remarks>
         public readonly bool IsTakingInterrupt => _entered;
 
         /// <inheritdoc/>

@@ -157,7 +157,7 @@ public sealed class AdamDebugTargetTests
 
             DebugInfo debug = new();
             target.AddSdkModules(debug, Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco"));
-            debug.Modules.Count.Should().Be(3);
+            debug.Modules.Count.Should().Be(4, "OS 7, EOS, SmartWriter and SmartBASIC");
         }
         finally
         {

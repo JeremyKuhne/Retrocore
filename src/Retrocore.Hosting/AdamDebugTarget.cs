@@ -109,6 +109,15 @@ internal sealed partial class AdamDebugTarget
     public override bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The master 6801 takes the bus for its transfers through BUSRQ, and the Z80 gives it up at the end of a
+    ///   machine cycle, part way through an instruction or after its last, until the transfer ends.
+    ///  </para>
+    /// </remarks>
+    public override bool IsHeld => _machine.Processor.IsBusReleased;
+
+    /// <inheritdoc/>
     public override bool Accelerated => false;
 
     /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
@@ -211,6 +220,7 @@ internal sealed partial class AdamDebugTarget
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
         ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
+        AddSmartBasic(debug, directory);
     }
 
     /// <inheritdoc/>

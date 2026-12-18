@@ -425,8 +425,8 @@ internal static partial class AssemblyCompiler
         List<(int Line, string Message)>? clamped = null;
         List<AssemblyError> placementErrors = [];
         IsaDecodeState smartWidths = s_ca65DefaultWidths;
-        bool smartPcKnown = false;
-        bool smartOutputKnown = true;
+        var smartLayout = smartConstants is null ? null : new (bool PcKnown, bool OutputKnown)[sections.Count];
+        smartLayout?.AsSpan().Fill(value: (false, true));
         int smartClamps = 0;
         for (int pass = 0; pass < MaximumLayoutPasses; pass++)
         {
@@ -473,7 +473,11 @@ internal static partial class AssemblyCompiler
 
                     SetLocationKind(symbols, selected, statement.Ca65AddressSize);
                     int? absoluteAddress = null;
-                    if (pass == 0 && smartConstants is not null && smartEquates is not null && smartWarnings is not null)
+                    if (pass == 0
+                        && smartConstants is not null
+                        && smartEquates is not null
+                        && smartWarnings is not null
+                        && smartLayout is not null)
                     {
                         smartConstants.LocationKind = symbols.LocationKind;
                         if (statement.Ca65Syntax)
@@ -488,7 +492,7 @@ internal static partial class AssemblyCompiler
                             statement.ImmediateWidths = smartWidths;
                         }
 
-                        absoluteAddress = smartPcKnown && context.Logical && !context.Provisional ? context.Address : null;
+                        absoluteAddress = smartLayout[current].PcKnown && context.Logical && !context.Provisional ? context.Address : null;
                         TrackCa65Widths(
                             project.Statements[statement.Line],
                             statement.Line,
@@ -541,23 +545,28 @@ internal static partial class AssemblyCompiler
                             pass == 0);
                     }
 
-                    if (pass == 0 && smartConstants is not null && smartEquates is not null)
+                    if (pass == 0 && smartConstants is not null && smartEquates is not null && smartLayout is not null)
                     {
                         int clamps = context.Clamped?.Count ?? 0;
-                        (smartPcKnown, smartOutputKnown) = clamps == smartClamps
-                            ? Ca65LayoutStability(
-                                smartOutputKnown,
-                                RelativeAlignment(in statement, in context),
-                                in statement,
-                                selected,
-                                smartConstants,
-                                smartEquates,
-                                absoluteAddress,
-                                errors)
-                            : (false, false);
+                        if (statement.Kind != LayoutOperation.Section)
+                        {
+                            smartLayout[current] = clamps == smartClamps
+                                ? Ca65LayoutStability(
+                                    smartLayout[current].OutputKnown,
+                                    RelativeAlignment(in statement, in context),
+                                    in statement,
+                                    selected,
+                                    smartConstants,
+                                    smartEquates,
+                                    absoluteAddress,
+                                    errors)
+                                : (false, false);
+                        }
 
                         smartClamps = clamps;
-                        if (smartPcKnown && statement.Kind == LayoutOperation.LogicalOrigin && statement.Label is { } originLabel)
+                        if (smartLayout[current].PcKnown
+                            && statement.Kind == LayoutOperation.LogicalOrigin
+                            && statement.Label is { } originLabel)
                         {
                             smartConstants.SetValue(smartConstants.Declare(originLabel), statement.Address, smartConstants.LocationKind);
                         }

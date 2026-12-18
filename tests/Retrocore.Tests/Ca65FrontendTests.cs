@@ -751,6 +751,44 @@ public class Ca65FrontendTests
     }
 
     /// <summary>
+    ///  A fresh absolute origin remains known when padding cannot depend on a relaxable instruction.
+    /// </summary>
+    /// <param name="separateSection">Whether the load can shrink in DATA rather than CODE.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void Ca65SmartStatusKeepsAnIndependentAlignedPc(bool separateSection)
+    {
+        const string Config = """
+            MEMORY { ROM: start=$1000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; DATA: load=ROM, type=ro; }
+            """;
+
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000)
+        {
+            WidthPolicy = AssemblyWidthPolicy.Shrink,
+            LinkerConfiguration = new(Config, "link.cfg")
+        };
+
+        string prefix = separateSection ? ".p816\n.smart on\n.data" : ".p816\n.smart on";
+        string tail = separateSection ? ".code\n.org $20\n.align $10" : ".org $20\n.align 1";
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(prefix, "origin.s", AssemblyDialect.Ca65),
+                new AssemblySource("lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
+                new AssemblySource($"{tail}\nrep #<*\nlda #$12", "mask.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        byte[] expected = separateSection ? [0xC2, 0x20, 0xA9, 0x12, 0] : [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0];
+        result.Sections.Single(section => section.Name == "CODE").Bytes.ToArray().Should().Equal(expected);
+        result.Warnings.Should().NotContain(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///  A native label in a bank keeps the same arithmetic when evaluated as a smart mask.
     /// </summary>
     [TestMethod]

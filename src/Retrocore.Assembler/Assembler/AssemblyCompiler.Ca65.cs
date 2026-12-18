@@ -30,15 +30,13 @@ internal static partial class AssemblyCompiler
                     && origin == statement.Address;
 
                 return (originKnown, outputKnown);
-            case LayoutOperation.Section:
-                return (false, outputKnown);
             case LayoutOperation.Origin or LayoutOperation.DummyStart or LayoutOperation.DummyEnd:
                 return (false, false);
             case LayoutOperation.Reserve or LayoutOperation.Align:
                 ReadOnlyMemory<char> amount = ReserveOperands(statement.EncodingOperand, statement.Line, out _);
                 sizeKnown = TryCa65LayoutConstant(in statement, amount, constants, pending, previousAddress, errors, out long count);
                 sizeKnown &= statement.Kind == LayoutOperation.Reserve
-                    ? count == statement.Size : segmentRelative ? outputKnown : previousAddress.HasValue;
+                    ? count == statement.Size : count == 1 || (segmentRelative ? outputKnown : previousAddress.HasValue);
 
                 break;
             case LayoutOperation.Instruction:

@@ -1809,6 +1809,7 @@ internal sealed partial class MachinePane : ScrollViewer
             "c64" => "Audio output (SID sound)",
             "lisa" => "Audio output (speaker)",
             "colecovision" or "adam" => "Audio output (SN76489A sound)",
+            "ti99-4a" => "Audio output (SN76489 sound)",
             _ => "Audio output",
         }));
 

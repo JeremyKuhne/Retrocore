@@ -301,6 +301,12 @@ internal static class KeyMap
             [Key.Escape] = 27,
             [Key.Delete] = 127
         },
+
+        // The TI-99/4A types Enter; its other keys are characters (Ti99Typing).
+        ["ti99-4a"] = new()
+        {
+            [Key.Enter] = 13
+        },
     };
 
     /// <summary>

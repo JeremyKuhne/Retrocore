@@ -115,7 +115,9 @@ internal sealed record CatalogMachine(
         Of("colecovision", "colecovision", "coleco", ProjectCpu.Z80, 0x8000, ram: 1, screen: (32, 24)),
         Of("adam", "adam", "coleco", ProjectCpu.Z80, 0x8000, ram: 64, screen: (32, 24)),
         // The Alto's load address is its debug target's default (word 1000B); no project loads a program there.
-        Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0))
+        Of("alto", "alto", "alto", cpu: null, 0x400, ram: 0, screen: (0, 0)),
+        // The TI-99/4A's load address is its debug target's default, the scratchpad; no project targets it yet.
+        Of("ti99-4a", "ti99-4a", "ti99", cpu: null, 0x8300, ram: 0, screen: (32, 24))
     ];
 
     /// <summary>

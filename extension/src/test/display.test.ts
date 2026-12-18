@@ -1185,7 +1185,7 @@ test("the TI-99/4A types Enter and its characters, and its key bar power cycles 
         screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false, shiftKey: key === "A" });
     }
     assert.deepEqual(posted.splice(0).map(message => (message as { code: number }).code), [13, 97, 65]);
-    assert.match((byId.get("hint") as Element).textContent, /FCTN keys and some symbols not yet/);
+    assert.match((byId.get("hint") as Element).textContent, /FCTN editing keys and some symbols not yet/);
     byId.get("ti99-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset" }]);
 });

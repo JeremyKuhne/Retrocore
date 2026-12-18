@@ -414,12 +414,14 @@ public class IsaPatternTests
     public void BytePatternsDisassembleFromTheirOneByte()
     {
         InstructionSet set = ParseBytes();
-        bool decoded = Assembler.Disassembler.TryDecode([0xA7, 0xFF], 0x100, set, out Assembler.DisassembledInstruction trap);
+        bool decoded = Assembler.Disassembler.TryDecode(
+            [0xA7, 0xFF], 0x100, set, out Assembler.DisassembledInstruction trap);
         decoded.Should().BeTrue();
         trap.Size.Should().Be(1);
         trap.ToString().Should().Be("TRAP #7");
 
-        decoded = Assembler.Disassembler.TryDecode([0x02, 0xBE, 0xEF], 0x100, set, out Assembler.DisassembledInstruction stop);
+        decoded = Assembler.Disassembler.TryDecode(
+            [0x02, 0xBE, 0xEF], 0x100, set, out Assembler.DisassembledInstruction stop);
         decoded.Should().BeTrue();
         stop.ToString().Should().Be("STOP #$BEEF");
     }
@@ -437,7 +439,14 @@ public class IsaPatternTests
 
         parse.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
 
-        // aaaaaaaa_0000_0001 and 0000_0001 fix the same bits, but the derived set's line adds a pattern.
+        // vvvvvvvv_0000_0001 and 0000_0001 fix the same bits, but the 8-bit line adds a pattern rather than
+        // standing for the 16-bit one, in the same section or a derived set's.
+        Action same = () => IsaParser.Parse(
+            $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n0000_0001 RTN Implied\n",
+            extensions: _ => PatternTestCodec.Instance);
+
+        same.Should().Throw<FormatException>().WithMessage("*all be 8 or all be 16 bits*");
+
         Action derived = () => IsaParser.Parse(
             $"{Header}\n[Cpu]\nvvvvvvvv_0000_0001 TRAP Trap $1=v\n[Small : Cpu]\n0000_0001 RTN Implied\n",
             extensions: _ => PatternTestCodec.Instance);

@@ -170,6 +170,31 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
+    ///  A known operand size cannot make its instruction swallow a label or cross a bank seam in the export.
+    /// </summary>
+    /// <param name="origin">The start of a 16-bit immediate instruction.</param>
+    /// <param name="operandAddress">The address of its first operand byte.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow("$128000", "$128001")]
+    [DataRow("$12FFFF", "$120000")]
+    public async Task KnownWidthsPreserveInteriorAnnotations(string origin, string operandAddress)
+    {
+        File.WriteAllBytes(Path.Join(_folder, "mode.bin"), [0xA9, 0x34, 0x12, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), $$"""
+            {
+                "modes": { "{{origin}}": { "e": false, "m": false } },
+                "names": { "{{operandAddress}}": "Operand" }
+            }
+            """);
+
+        var export = await Run("--disassemble", "mode.bin", "mode.asm", "--cpu", "W65C816", "--origin", origin, "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        File.ReadAllText(Path.Join(_folder, "mode.asm")).Should().Contain(".byte $A9").And.Contain("Operand:").And.NotContain(".a16");
+    }
+
+    /// <summary>
     ///  An invalid width assertion does not silently become the default unknown state.
     /// </summary>
     /// <param name="hint">The malformed assertion.</param>

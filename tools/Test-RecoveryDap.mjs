@@ -36,6 +36,22 @@ const tapeJournal = join(localData, "Recovery", tapeId, "journal.json");
 const cassette = join(localData, "program.cas");
 const tapeConfiguration = { machine: "trs80-model1", sdkRoms: join(root, "src", "Retrocore.Machines.Trs80", "Roms"), recoveryId: tapeId, name: "Model I for Recovery" };
 
+function hasTapeLeader(recorded) {
+    return recorded.length > 300 && recorded.includes(0xA5);
+}
+
+// A tick can keep the tape during its leader, before CSAVE writes the sync byte.
+function keptTapeLeader() {
+    try {
+        const snapshot = JSON.parse(readFileSync(tapeJournal, "utf8")).disks.find(entry => entry.midWrite);
+        return snapshot && hasTapeLeader(readFileSync(join(localData, "Recovery", tapeId, "Media", snapshot.file)));
+    } catch (error) {
+        // The journal may not exist yet, or a newer commit may have removed the snapshot we just read about.
+        if (error.code === "ENOENT") return false;
+        throw error;
+    }
+}
+
 /** Starts the language server and returns request(method, params). */
 function startLanguageServer() {
     const child = spawn("dotnet", [host, "--language-server"]);
@@ -120,9 +136,15 @@ async function crashRecording() {
     try {
         await recordAndWait(dap);
     } finally {
-        dap.close();
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await dap.close();
     }
+
+    const journalState = JSON.parse(readFileSync(tapeJournal, "utf8"));
+    const snapshot = journalState.disks
+        .filter(entry => entry.midWrite)
+        .sort((left, right) => right.kept.localeCompare(left.kept))[0];
+    assert.ok(snapshot, "the stable journal names its newest mid-write recording after the host is killed");
+    return readFileSync(join(localData, "Recovery", tapeId, "Media", snapshot.file));
 }
 
 async function recordAndWait(dap) {
@@ -133,7 +155,7 @@ async function recordAndWait(dap) {
     await screen(dap, text => text.includes("MEM SIZE?"), "MEM SIZE?");
     await type(dap, "\r");
     await screen(dap, text => text.includes("READY"), "READY");
-    // Lines long enough that CSAVE runs past the five seconds a checkpoint waits for a recorder.
+    // Lines long enough that CSAVE is still recording when a checkpoint keeps the leader and sync byte.
     const line = "A".repeat(60);
     await type(dap, `10 PRINT "${line}"\r20 PRINT "${line}"\r30 PRINT "${line}"\r40 PRINT "${line}"\r`);
     await screen(dap, text => text.includes("40 PRINT"), "the typed lines");
@@ -142,7 +164,7 @@ async function recordAndWait(dap) {
     await dap.request("retro/speed", { speed: 1 });
     await type(dap, "CSAVE \"P\"\r");
     for (let tries = 0; ; tries++) {
-        if (existsSync(tapeJournal) && JSON.parse(readFileSync(tapeJournal, "utf8")).disks.some(entry => entry.midWrite)) break;
+        if (keptTapeLeader()) break;
         if (tries === 100) throw new Error("No checkpoint kept the recording.");
         await new Promise(resolve => setTimeout(resolve, 200));
     }
@@ -201,7 +223,7 @@ try {
 
     // A host killed while CSAVE records: the recording is offered, shows changed on the machine while off, as far as the
     // checkpoint took it, and saves there to its file.
-    await crashRecording();
+    const committedRecording = await crashRecording();
     assert.ok((await language.request("retrocore/recovery/list", {})).journals.some(entry => entry.id === tapeId), "the crashed recording is offered");
     const deck = (await language.request("retrocore/machine/describe", { configuration: tapeConfiguration })).devices.find(device => device.id === "cassette");
     assert.equal(deck.media.changed, true, JSON.stringify(deck.media));
@@ -211,7 +233,8 @@ try {
         { configuration: tapeConfiguration, request: "device", arguments: { id: "cassette", action: "save", generation: deck.media.generation, supportsRetrocoreMedia: 1 } });
     assert.equal(tapeSaved.outcome, "saved", JSON.stringify(tapeSaved));
     const recorded = readFileSync(cassette);
-    assert.ok(recorded.length > 300 && recorded.includes(0xA5), `the file holds the leader and the sync byte (${recorded.length} bytes)`);
+    assert.ok(hasTapeLeader(recorded), `the file holds the leader and the sync byte (${recorded.length} bytes)`);
+    assert.deepEqual(recorded, committedRecording, "recovery saves the newest committed mid-write recording byte-for-byte");
     assert.equal(JSON.parse(readFileSync(tapeJournal, "utf8")).disks.length, 0, "a saved recording leaves the journal");
     await language.request("retrocore/recovery/resolve", { id: tapeId, action: "recover" });
 

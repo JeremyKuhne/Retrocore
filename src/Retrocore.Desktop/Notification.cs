@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Desktop;
 
@@ -18,6 +19,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal static class Notification
 {
+    private static readonly ConditionalWeakTable<Control, Action> s_dismissed = [];
+
     /// <summary>
     ///  Shows a notification.
     /// </summary>
@@ -27,12 +30,20 @@ internal static class Notification
     /// <param name="actions">
     ///  The buttons, first the primary one, each closing the notification as it acts; or none.
     /// </param>
-    internal static void Show(StackPanel layer, string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null)
+    /// <param name="dismissed">What to do when the user dismisses the notification, or it is evicted.</param>
+    /// <param name="dismissLabel">The close button's accessible name, or the default notification label.</param>
+    internal static void Show(
+        StackPanel layer,
+        string message,
+        string icon = "error",
+        IReadOnlyList<(string Label, Action Act)>? actions = null,
+        Action? dismissed = null,
+        string? dismissLabel = null)
     {
         Control glyph = Codicon.Create(icon, icon == "error" ? Palette.Error : icon == "warning" ? Palette.Seeking : Palette.Focus);
         glyph.VerticalAlignment = VerticalAlignment.Top;
         glyph.Margin = new Thickness(0, 1, 8, 0);
-        FlatButton close = FlatButton.Icon("close", "Clear Notification");
+        FlatButton close = FlatButton.Icon("close", dismissLabel ?? "Clear Notification");
         close.VerticalAlignment = VerticalAlignment.Top;
 
         TextBlock text = new TextBlock
@@ -79,7 +90,7 @@ internal static class Notification
 
         AutomationProperties.SetName(toast, message);
         AutomationProperties.SetLiveSetting(toast, AutomationLiveSetting.Assertive);
-        close.Click += (_, _) => layer.Children.Remove(toast);
+        close.Click += (_, _) => Dismiss(layer, toast);
         for (int index = 0; index < (actions ?? []).Count; index++)
         {
             (string label, Action act) = (actions ?? [])[index];
@@ -94,12 +105,48 @@ internal static class Notification
         }
 
         layer.Children.Add(toast);
+        if (dismissed is not null) { RegisterDismissal(toast, dismissed); }
 
         // At most three at once, the oldest going first, as VS Code stacks its own.
-        while (layer.Children.Count > 3) { layer.Children.RemoveAt(0); }
+        Trim(layer);
         if (icon == "info" && actions is not { Count: > 0 })
         {
             DispatcherTimer.RunOnce(() => layer.Children.Remove(toast), TimeSpan.FromSeconds(10));
         }
+    }
+
+    /// <summary>
+    ///  Clears pending action notifications before final journal close.
+    /// </summary>
+    /// <param name="layer">The notification layer.</param>
+    internal static void Clear(StackPanel layer) => layer.Children.Clear();
+
+    /// <summary>
+    ///  Removes a notification and runs its dismissal action, if any.
+    /// </summary>
+    /// <param name="layer">The notification layer.</param>
+    /// <param name="toast">The notification.</param>
+    internal static void Dismiss(StackPanel layer, Control toast)
+    {
+        layer.Children.Remove(toast);
+        if (!s_dismissed.TryGetValue(toast, out Action? dismissed)) { return; }
+        s_dismissed.Remove(toast);
+        dismissed();
+    }
+
+    /// <summary>
+    ///  Registers an action to take when a notification is dismissed or evicted.
+    /// </summary>
+    /// <param name="toast">The notification.</param>
+    /// <param name="dismissed">The action.</param>
+    internal static void RegisterDismissal(Control toast, Action dismissed) => s_dismissed.Add(toast, dismissed);
+
+    /// <summary>
+    ///  Keeps at most three notifications, dismissing the oldest ones.
+    /// </summary>
+    /// <param name="layer">The notification layer.</param>
+    internal static void Trim(StackPanel layer)
+    {
+        while (layer.Children.Count > 3) { Dismiss(layer, layer.Children[0]); }
     }
 }

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
     conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
-    mountGeneration, savedMessage, summary, tooltipLines, undoMessage, type Device, type MediaRecovery, type MediaSource
+    mountGeneration, recordingConflictQuestion, savedMessage, summary, tooltipLines, undoMessage, deviceForActiveSession, recordingRequest, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
 // The image's path as this system writes one.
@@ -30,6 +30,21 @@ function drive(changed: boolean, source: Partial<MediaSource> = {}, writeProtect
         activity: "writing", head: { motor: true, selected: true, track: 17, side: 0, sector: 4 }
     };
 }
+
+test("a cassette list belongs only to the session that supplied it", () => {
+    const cassette = { ...drive(false), id: "cassette", kind: "tapeDrive" as const };
+    assert.equal(deviceForActiveSession("model1", "model1", [cassette], "cassette"), cassette);
+    assert.equal(deviceForActiveSession("model1", "apple2", [cassette], "cassette"), undefined);
+    assert.equal(deviceForActiveSession("model1", undefined, [cassette], "cassette"), undefined);
+});
+
+test("a recording request keeps the mount generation displayed before its picker", () => {
+    const shown = drive(true);
+    shown.mountGeneration = 7;
+    const request = recordingRequest(shown.id, "/new.woz", shown.mountGeneration);
+    shown.mountGeneration = 8;
+    assert.equal(request.generation, 7);
+});
 
 test("each kind of drive has its own picture, and a disk its lock as a badge coloured by what the drive is doing", () => {
     assert.equal(form(drive(false)), "floppy525");
@@ -386,6 +401,12 @@ test("the questions a save asks say what is off and offer the way out the plan d
     assert.match(conflict.detail, /kept as a backup/);
     assert.deepEqual(conflictQuestion("work.woz", "Drive 1", revision("x"), null).buttons, ["Save There Again", "Save As..."]);
     assert.deepEqual(conflictQuestion("copy.woz", "Drive 1", null, revision("x")).buttons, ["Replace", "Save As..."]);
+
+    const occupiedRecording = recordingConflictQuestion("program.tap", "Cassette", revision("x"));
+    assert.equal(occupiedRecording.message, "program.tap already exists");
+    assert.match(occupiedRecording.detail, /new recording.*blank tape image.*Replace/);
+    assert.deepEqual(occupiedRecording.buttons, ["Replace"]);
+    assert.deepEqual(recordingConflictQuestion("program.tap", "Cassette", null).buttons, ["Record Here"]);
 
     const file = readOnlyQuestion("system.po", "3.5 drive 2", "PO", "file");
     assert.equal(file.message, "system.po is a read-only file");

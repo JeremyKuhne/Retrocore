@@ -140,6 +140,7 @@ export function startDap(root) {
     function close() {
         closing = true;
         child.kill();
+        return closed;
     }
     return {
         request, event, events, fail, close, endInput, failure: () => failure,

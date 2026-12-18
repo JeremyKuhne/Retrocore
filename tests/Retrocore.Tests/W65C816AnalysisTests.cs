@@ -668,6 +668,34 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A carry branch can contribute only the widths reachable from its incoming carry.
+    /// </summary>
+    /// <param name="before">A carry-clearing instruction or an instruction leaving carry unknown.</param>
+    /// <param name="branch">The carry branch opcode.</param>
+    /// <param name="size">The expected immediate instruction size, or zero when both widths are possible.</param>
+    [TestMethod]
+    [DataRow(0x18, 0xB0, 3)]
+    [DataRow(0x18, 0x90, 2)]
+    [DataRow(0xEA, 0xB0, 0)]
+    public void ModeFlowUsesKnownCarryAtConditionalEdges(int before, int branch, int size)
+    {
+        AnalysisProject project = new(
+            [(byte)before, (byte)branch, 0x04, 0xC2, 0x20, 0x80, 0x02, 0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128009, out DisassembledInstruction instruction).Should().Be(size != 0);
+        if (size != 0) { instruction.Size.Should().Be(size); }
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  An incomplete code pin does not resolve the next instruction, but a separate pin can start a new trace.
     /// </summary>
     /// <param name="pinSize">The number of immediate-instruction bytes in the first pin.</param>

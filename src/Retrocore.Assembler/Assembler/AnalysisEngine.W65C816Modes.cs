@@ -108,6 +108,13 @@ internal sealed partial class AnalysisEngine
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
                 bool fallsThrough = FallsThrough(flow);
+                bool? carryTaken = opcode switch
+                {
+                    0x90 => (mode & ModeCarry) == 0,
+                    0xB0 => (mode & ModeCarry) != 0,
+                    _ => null
+                };
+
                 if (!fallsThrough) { AddLinearContinuation(start, instruction.Size); }
                 if (flow == DisassemblyFlow.Return)
                 {
@@ -127,7 +134,7 @@ internal sealed partial class AnalysisEngine
                 uint? target = instruction.DirectTarget;
                 if (target is uint destination)
                 {
-                    Add(destination, after);
+                    if (carryTaken != false) { Add(destination, after); }
                 }
                 else if (flow is DisassemblyFlow.IndirectJump or DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
                 {
@@ -135,7 +142,7 @@ internal sealed partial class AnalysisEngine
                     return null;
                 }
 
-                if (!fallsThrough) { continue; }
+                if (!fallsThrough || carryTaken == true) { continue; }
                 int distance = instruction.Size;
                 if (flow == DisassemblyFlow.Call)
                 {

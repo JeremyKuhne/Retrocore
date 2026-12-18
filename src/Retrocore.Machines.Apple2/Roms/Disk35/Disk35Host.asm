@@ -5,7 +5,7 @@
 ;; seen at $Cn00), the call and boot code ($8200-$83FF, which the card keeps at its $0200-$03FF and the host runs
 ;; at $CA00-$CBFF with bank 0 latched), and the transfers ($8400-$87FF, at $CC00-$CFFF). It is 6502 code that also
 ;; runs on the 65C02 and, on a IIgs, takes 65816 paths that move a block through any bank with the machine at full
-;; speed. The 65816 instructions are written with the macros below, which give their bytes.
+;; speed. Only those paths switch the source to W65C816.
 ;;
 ;; THE SLOT PAGE
 ;;
@@ -297,56 +297,13 @@ KEY_CONTROL_D = $84
 ;; too.
 CONTROL_D_COUNT = 3
 
-; The 65816's instructions, which the 6502 assembler does not take. On a 65C02, PHX and PLX are its own.
+; The 65816's status bits used by the IIgs transfers.
 
-;; The 65816's m flag in <ClearStatusBits> and <SetStatusBits>: set, the accumulator and memory are 8 bits.
+;; The 65816's m flag: set, the accumulator and memory are 8 bits.
 STATUS_MEMORY_8 = $20
 
 ;; The 65816's x flag: set, the index registers are 8 bits.
 STATUS_INDEX_8 = $10
-
-;; The 65816's XCE, which swaps carry with the emulation flag.
-.macro ExchangeCarryAndEmulation
-    .byte $FB
-.endmacro
-
-;; The 65816's REP: clears the status bits set in the mask.
-;; Parameters:
-;;   mask = the bits
-.macro ClearStatusBits mask
-    .byte $C2, mask
-.endmacro
-
-;; The 65816's SEP: sets the status bits set in the mask.
-;; Parameters:
-;;   mask = the bits
-.macro SetStatusBits mask
-    .byte $E2, mask
-.endmacro
-
-;; The 65816's (and 65C02's) PHX.
-.macro PushX
-    .byte $DA
-.endmacro
-
-;; The 65816's (and 65C02's) PLX.
-.macro PullX
-    .byte $FA
-.endmacro
-
-;; The 65816's LDA [dp],Y, through a three-byte pointer.
-;; Parameters:
-;;   pointer = the pointer's page-zero address
-.macro LoadLongY pointer
-    .byte $B7, pointer
-.endmacro
-
-;; The 65816's STA [dp],Y, through a three-byte pointer.
-;; Parameters:
-;;   pointer = the pointer's page-zero address
-.macro StoreLongY pointer
-    .byte $97, pointer
-.endmacro
 
 .logicalorg $C500
 ;; Boots the card's first drive. The four loads are the SmartPort identification at $Cn01-$Cn07. Overflow, set by
@@ -644,7 +601,9 @@ Signature:
     lda (ParameterList),y
     bvc Got                         ; always
     ReadLong:
-    LoadLongY ParameterList
+    .cpu W65C816
+    lda [ParameterList],y
+    .cpu Mos6502
     Got:
     dey
     bmi MoveBuffer
@@ -976,7 +935,9 @@ Identity:
     lda (ParameterList),y
     bit Identity
     bvc Short
-    StoreLongY CallBuffer
+    .cpu W65C816
+    sta [CallBuffer],y
+    .cpu Mos6502
     bvs Stored                      ; always
     Short:
     sta (CallBuffer),y
@@ -1012,7 +973,9 @@ Identity:
     bit Identity
     Length:
     bvc Short
-    LoadLongY CallBuffer
+    .cpu W65C816
+    lda [CallBuffer],y
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1069,7 +1032,9 @@ Identity:
     Loop:
     bit Identity
     bvc Short
-    LoadLongY CallBuffer
+    .cpu W65C816
+    lda [CallBuffer],y
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1106,7 +1071,9 @@ Identity:
     Next:
     bit Identity
     bvc Short
-    LoadLongY CallBuffer
+    .cpu W65C816
+    lda [CallBuffer],y
+    .cpu Mos6502
     bvs Got                         ; always
     Short:
     lda (CallBuffer),y
@@ -1182,8 +1149,11 @@ Identity:
 
     Long:
     ; The IIgs: native mode at full speed, 16 bits at a time through a long pointer.
+    .cpu W65C816
+    .a8
+    .i8
     clc
-    ExchangeCarryAndEmulation
+    xce
     php
     lda SpeedRegister
     pha
@@ -1191,57 +1161,60 @@ Identity:
     sta SpeedRegister
     lda #%00000010                  ; bit 1 of the window's page: $CA
     bit ParameterList + 1
-    ClearStatusBits STATUS_MEMORY_8
+    rep #STATUS_MEMORY_8
+    .a16
     bne UpperHalf
     FirstPage:
     lda CardWindow,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     lda CardWindow,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     bne FirstPage
     inc CallBuffer + 1
     SecondPage:
     lda CardWindow + $100,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     lda CardWindow + $100,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     bne SecondPage
     beq Back                        ; always
     UpperHalf:
     lda CardWindow + $200,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     lda CardWindow + $200,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     bne UpperHalf
     inc CallBuffer + 1
     FourthPage:
     lda CardWindow + $300,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     lda CardWindow + $300,y
-    StoreLongY CallBuffer
+    sta [CallBuffer],y
     iny
     iny
     bne FourthPage
     Back:
-    SetStatusBits STATUS_MEMORY_8 | STATUS_INDEX_8
+    sep #STATUS_MEMORY_8 | STATUS_INDEX_8
+    .a8
     pla
     sta SpeedRegister
     plp
-    ExchangeCarryAndEmulation
+    xce
+    .cpu Mos6502
     sec
     jmp FinishBlock
 .endproc
@@ -1283,81 +1256,91 @@ Identity:
 
     Long:
     ; The IIgs: each page in turn, telling the card through MailboxProgress as each is ready.
+    .cpu W65C816
+    .a8
+    .i8
     clc
-    ExchangeCarryAndEmulation
+    xce
     php
     lda SpeedRegister
     pha
     ora #FULL_SPEED
     sta SpeedRegister
-    PushX
+    phx
     lda #%00000010                  ; bit 1 of the window's page: $CA
     bit ParameterList + 1
-    ClearStatusBits STATUS_MEMORY_8
+    rep #STATUS_MEMORY_8
+    .a16
     bne UpperHalf
     FirstPage:
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow,y
     iny
     iny
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow,y
     iny
     iny
     bne FirstPage
     inc CallBuffer + 1
-    SetStatusBits STATUS_MEMORY_8
+    sep #STATUS_MEMORY_8
+    .a8
     ldx SlotTimes16
     lda BankLatch + BANK_MAILBOX,x
-    inc MailboxProgress
-    PullX
+    inc a:MailboxProgress
+    plx
     lda BankLatch,x
-    ClearStatusBits STATUS_MEMORY_8
+    rep #STATUS_MEMORY_8
+    .a16
     SecondPage:
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $100,y
     iny
     iny
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $100,y
     iny
     iny
     bne SecondPage
     beq Back                        ; always
     UpperHalf:
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $200,y
     iny
     iny
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $200,y
     iny
     iny
     bne UpperHalf
     inc CallBuffer + 1
-    SetStatusBits STATUS_MEMORY_8
+    sep #STATUS_MEMORY_8
+    .a8
     ldx SlotTimes16
     lda BankLatch + BANK_MAILBOX,x
-    inc MailboxProgress
-    PullX
+    inc a:MailboxProgress
+    plx
     lda BankLatch,x
-    ClearStatusBits STATUS_MEMORY_8
+    rep #STATUS_MEMORY_8
+    .a16
     FourthPage:
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $300,y
     iny
     iny
-    LoadLongY CallBuffer
+    lda [CallBuffer],y
     sta CardWindow + $300,y
     iny
     iny
     bne FourthPage
     Back:
-    SetStatusBits STATUS_MEMORY_8 | STATUS_INDEX_8
+    sep #STATUS_MEMORY_8 | STATUS_INDEX_8
+    .a8
     pla
     sta SpeedRegister
     plp
-    ExchangeCarryAndEmulation
+    xce
+    .cpu Mos6502
     ldx SlotTimes16
     lda BankLatch + BANK_MAILBOX,x
     lda #PROGRESS_DONE

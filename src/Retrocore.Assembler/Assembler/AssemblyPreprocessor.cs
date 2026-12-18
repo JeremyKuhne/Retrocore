@@ -418,13 +418,20 @@ internal sealed partial class AssemblyPreprocessor
                 }
             }
 
+            byte ca65SectionAddressSize = 0;
             if (original.Dialect == AssemblyDialect.Ca65)
             {
                 DirectiveLabel(ref original, ref text);
                 try
                 {
                     if (PrepareCa65(ref original, ref text)) { continue; }
-                    string translated = Ca65LineCharacters(Ca65Frontend.Translate(text.Span, _options.BuildTime, _isMacro));
+                    Action<string>? declareZeroPage = _conditions.Count == 0 || _conditions[^1].Active
+                        ? _declareCa65ZeroPageImport ??= DeclareCa65ZeroPageImport
+                        : null;
+
+                    string translated = Ca65LineCharacters(
+                        Ca65Frontend.Translate(text.Span, _options.BuildTime, _isMacro, declareZeroPage, out ca65SectionAddressSize));
+
                     original = new(translated, original.Location, original.Dialect);
                     text = original.Text;
                 }
@@ -462,7 +469,7 @@ internal sealed partial class AssemblyPreprocessor
                     continue;
                 }
 
-                Emit(original, text);
+                Emit(original, text, ca65SectionAddressSize);
                 continue;
             }
 
@@ -658,9 +665,9 @@ internal sealed partial class AssemblyPreprocessor
 
     private void Emit(Line original, string text) => Emit(original, text.AsMemory());
 
-    private void Emit(Line original, ReadOnlyMemory<char> text)
+    private void Emit(Line original, ReadOnlyMemory<char> text, byte ca65SectionAddressSize = 0)
     {
-        AssemblyStatement? node = Assembler.ParseLine(text, original.Location.Line, out _, out string? error);
+        AssemblyStatement? node = Assembler.ParseLine(text, original.Location.Line, out _, out string? error, original.Dialect);
         if (error is not null)
         {
             Error(error, original.Location);
@@ -670,6 +677,7 @@ internal sealed partial class AssemblyPreprocessor
         if (node is null) { return; }
         node.Location = original.Location;
         node.Dialect = original.Dialect;
+        node.Ca65SectionAddressSize = ca65SectionAddressSize;
         if (node.Kind == AssemblyStatementKind.Cpu)
         {
             // The .ifp* conditions and .cpu's value follow the latest .cpu in source order. The shared ca65
@@ -678,7 +686,10 @@ internal sealed partial class AssemblyPreprocessor
             if (_ca65State is { } state) { state.Cpu = Ca65CpuNumber(_cpu); }
             if (node.Dialect != AssemblyDialect.Merlin) { _merlinMx = 3; }
         }
-        else if (node.Kind == AssemblyStatementKind.ImmediateWidth && node.Label is null && node.Operand.Memory.IsEmpty)
+        else if (node.Kind == AssemblyStatementKind.ImmediateWidth
+            && node.Dialect != AssemblyDialect.Ca65
+            && node.Label is null
+            && node.Operand.Memory.IsEmpty)
         {
             ReadOnlySpan<char> width = node.OperationMemory.Span;
             int bit = width[1] is 'a' or 'A' ? 2 : 1;
@@ -686,7 +697,17 @@ internal sealed partial class AssemblyPreprocessor
         }
 
         if (original.Dialect != AssemblyDialect.Native) { node.WidthPolicy = AssemblyWidthPolicy.SourceOrder; }
+        if (node.Dialect == AssemblyDialect.Ca65
+            && node.Kind == AssemblyStatementKind.Instruction
+            && _ca65State is { Smart: true })
+        {
+            ReadOnlySpan<char> operation = node.OperationMemory.Span;
+            if (operation.Equals("REP", StringComparison.OrdinalIgnoreCase)) { node.Ca65StatusSet = false; }
+            else if (operation.Equals("SEP", StringComparison.OrdinalIgnoreCase)) { node.Ca65StatusSet = true; }
+        }
+
         _project.Statements.Add(node);
+
         if (TrackScope(node)) { return; }
         if (node.Label is not { } name) { return; }
         if (name == ":") { return; }

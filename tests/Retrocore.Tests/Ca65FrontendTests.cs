@@ -39,6 +39,200 @@ public class Ca65FrontendTests
     /// <param name="body">The ca65 syntax to compare.</param>
     [TestMethod]
     [DataRow("""
+        brk
+        .p816
+        .ifp816
+        lda #$12
+        .endif
+        .if .cpu = CPU_65816
+        .a16
+        .i8
+        lda #$1234
+        ldx #$56
+        lda f:$12
+        .endif
+        .p02
+        lda #$78
+        .setcpu "65816"
+        lda #$ABCD
+        """)]
+    [DataRow("""
+        .smart on
+        .p816
+        WIDE = $30
+        .if 0
+        .smart off
+        .endif
+        rep #WIDE
+        lda #$1234
+        ldy #$5678
+        sep #$20
+        lda #$3F
+        ldx #$ABCD
+        .smart off
+        sep #$10
+        ldx #$0102
+        .i8
+        ldx #$03
+        """)]
+    [DataRow("""
+        .p816
+        .org $FFFF
+        Target: nop
+        .org $010000
+        per Target
+        """)]
+    [DataRow("""
+        .p816
+        .org $20
+        Target: .byte 0
+        Value = $12
+        .exportzp Value
+        lda Target
+        lda Value
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        .a16
+        .i16
+        Before: .byte $EA
+        lda #$1234
+        ldx #$5678
+        sep #$30
+        lda #$12
+        ldx #$34
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        Old:
+        @mask = $20
+        Here: rep #@mask
+        @mask = 0
+        lda #$12
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        Masks: .byte "0123456789ABCDEF0123456789ABCDEF"
+        rep #.sizeof(Masks)
+        lda #$12
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        .proc MaskBlock
+            .res $20
+        .endproc
+        rep #.sizeof(MaskBlock)
+        lda #$12
+        nop
+        """)]
+    [DataRow("""
+        .p816
+        Value: .byte $42
+        lda Value
+        lda [$10 | $10 + $10],y
+        lda ($10 | $10 + $10,s),y
+        """)]
+    [DataRow("""
+        .p816
+        .segment "ZEROPAGE": zeropage
+        Pointer: .res 1
+        .code
+        lda Pointer
+        lda Ahead
+        Ahead: .byte $42
+        lda f:Ahead
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        Mask = $20
+        .scope Block
+        rep #Mask
+        lda #$12
+        Mask = 0
+        .endscope
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        rep #<(:+)
+        :
+        nop
+        """)]
+    [DataRow("""
+        .p816
+        lda <Ahead
+        Ahead: .byte 0
+        """)]
+    [DataRow("""
+        .p816
+        .zeropage
+        Slot = *
+        .res 1
+        .code
+        lda Slot
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        Mask = Bits
+        Bits = $20
+        Saved .set Mask
+        rep #Saved
+        lda #$12
+        """)]
+    [DataRow("""
+        .p816
+        .addr $018000
+        .p02
+        .addr $8001
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        Origin = $20
+        .org Origin
+        rep #$400 / *
+        lda #$12
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        .org $20
+        Mask: .byte 0
+        rep #Mask
+        lda #$12
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
+        .org $1F
+        Count = 1
+        .res Count
+        rep #<*
+        lda #$12
+        Alignment = $40
+        .align Alignment
+        sep #(* / 2)
+        lda #$34
+        """)]
+    [DataRow("""
+        .p816
+        Base: .byte 0
+        lda f:Base + $10000
+        jsl Base + $10000
+        jml $018123
+        jsl $018123
+        jmp [$1234]
+        mvn $01,$02
+        mvn #$01,#$02
+        mvp #$03,$128000
+        """)]
+    [DataRow("""
         .setcpu "6502"
         .code
         .word <$12FF+1, >$12FE+1, ^$FFFE+1
@@ -434,7 +628,15 @@ public class Ca65FrontendTests
     /// <param name="config">An optional configuration.</param>
     /// <param name="message">The required failure text.</param>
     [TestMethod]
-    [DataRow(".setcpu \"65816\"\nnop", null, "CPU")]
+    [DataRow(".setcpu \"65CE02\"\nnop", null, "CPU")]
+    [DataRow(".p816\n.smart on\nrep #1/0", null, "Division by zero")]
+    [DataRow(".p816\nlda a:$018000", null, "near address range")]
+    [DataRow(".p816\n.addr $018000\n.p02\n.addr $10000", null, "16-bit")]
+    [DataRow(".p816\njmp f:$018123", null, "long address form")]
+    [DataRow(".p816\njsr f:$018123", null, "long address form")]
+    [DataRow(".p816\nBase: nop\njsr Base + $10000", null, "near address range")]
+    [DataRow(".p816\njmp a:[$1234]", null, "absolute address form")]
+    [DataRow(".p816\n.org $20\nTarget: nop\n.org $010020\nbra Target", null, "outside the current PBR bank")]
     [DataRow(".assert 0,error,\"message from source\"", null, "message from source")]
     [DataRow(".assert 0,warning,\"warning text\"", null, "warning text")]
     [DataRow(".proc Entry\nnop\n.org $4000\nnop\n.endproc\n.byte .sizeof(Entry)", null, "contiguous")]
@@ -451,6 +653,392 @@ public class Ca65FrontendTests
         result.Success.Should().BeFalse();
         result.Files.Should().BeEmpty();
         result.Diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///  Smart mask tracking must not report an invalid equate again after ordinary layout has rejected it.
+    /// </summary>
+    [TestMethod]
+    public void Ca65SmartReportsAnInvalidEquateOnce()
+    {
+        AssemblyResult result = Assemble(".p816\n.smart on\nMasks: .byte 0\nMask = 1 / (.sizeof(Masks) - 1)\nrep #$20\n");
+        result.Success.Should().BeFalse();
+        result.Diagnostics.Select(diagnostic => (diagnostic.Message, diagnostic.Location?.Line))
+            .Should().Equal(("Division by zero.", 3));
+    }
+
+    /// <summary>
+    ///  A later ca65 CPU switch cannot change how the operand resolver reads earlier registers.
+    /// </summary>
+    [TestMethod]
+    public void Ca65CpuSelectionDoesNotReclassifyEarlierRegisters()
+    {
+        AssemblyOptions options = new("Z80", 0x1000, 0x1000);
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".scope Example\nA = 0\nld a,$12\n.endscope", "prefix.asm"),
+                new AssemblySource(".p816\nnop", "suffix.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0x3E, 0x12, 0xEA);
+    }
+
+    /// <summary>
+    ///  ca65's width assertions affect its own code, while native assertions continue to update Merlin's MX.
+    /// </summary>
+    [TestMethod]
+    public void Ca65WidthAssertionsDoNotReplaceMerlinWidths()
+    {
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000);
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource("        XC XC\n        MX %01", "merlin-start.s", AssemblyDialect.Merlin),
+                new AssemblySource(".a8\nlda #$56", "ca65.s", AssemblyDialect.Ca65),
+                new AssemblySource("        IF MX=1\n        LDA #$1234\n        FIN", "merlin-wide.s", AssemblyDialect.Merlin),
+                new AssemblySource(".a8", "native.asm", AssemblyDialect.Native),
+                new AssemblySource("        IF MX=3\n        LDX #$77\n        FIN", "merlin-narrow.s", AssemblyDialect.Merlin)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xA9, 0x56, 0xA9, 0x34, 0x12, 0xA2, 0x77);
+    }
+
+    /// <summary>
+    ///  ca65's absolute relocations encode the low word even when the linker places the label in another bank.
+    /// </summary>
+    /// <param name="name">A source label or a label supplied by the linker.</param>
+    [TestMethod]
+    [DataRow("Value")]
+    [DataRow("__DATA_RUN__")]
+    [DataRow("Target")]
+    public void Ca65AbsoluteRelocationUsesTheLinkTargetsLowWord(string name)
+    {
+        string import = name == "Value" ? "" : $".import {name}\n";
+        string text = $".p816\n{import}.code\nlda a:{name}\njsr {name}\npea {name}\n.addr {name}\n.data\nValue: .byte 0\n";
+        const string Config = """
+            SYMBOLS { Target: type=export, value=$018000; }
+            MEMORY {
+                ROM: start=$8000, size=$100, file=%O;
+                FAR: start=$018000, size=$100, file=%O;
+            }
+            SEGMENTS {
+                CODE: load=ROM, type=ro;
+                DATA: load=FAR, type=ro, define=yes;
+            }
+            """;
+
+        AssemblyResult result = Assemble(text, Config);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xAD, 0x00, 0x80, 0x20, 0x00, 0x80, 0xF4, 0x00, 0x80, 0x00, 0x80, 0x00);
+    }
+
+    /// <summary>
+    ///  Zero-page imports select direct-page operands even when the linker supplies their values.
+    /// </summary>
+    /// <param name="declaration">The ca65 import spelling.</param>
+    [TestMethod]
+    [DataRow(".importzp Slot")]
+    [DataRow(".import Slot: zeropage")]
+    public void Ca65PreservesZeroPageImportSizes(string declaration)
+    {
+        const string Config = """
+            SYMBOLS { Slot: type=export, value=$10; }
+            MEMORY { ROM: start=$8000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; }
+            """;
+
+        AssemblyResult result = Assemble($".p816\n{declaration}\n.code\nlda Slot\n", Config);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xA5, 0x10);
+    }
+
+    /// <summary>
+    ///  A relocated absolute label keeps word addressing even when placed below $100 or exported as zero page.
+    /// </summary>
+    [TestMethod]
+    public void Ca65LowPlacedAbsoluteSymbolStillUsesAWordOperand()
+    {
+        const string Config = """
+            MEMORY { ROM: start=$10, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; }
+            """;
+
+        AssemblyResult result = Assemble(".p816\n.exportzp Value\n.code\nValue: .byte 0\nlda Value\n", Config);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0, 0xAD, 0x10, 0);
+    }
+
+    /// <summary>
+    ///  A declared zero-page import can size the operand before a generated linker symbol has a value.
+    /// </summary>
+    /// <param name="offsetKind">Whether an alias uses a literal, a constant equate, or a provisional equate.</param>
+    [TestMethod]
+    [DataRow("direct")]
+    [DataRow("literal")]
+    [DataRow("constant")]
+    [DataRow("provisional")]
+    public void Ca65SizesAnUnplacedZeroPageImport(string offsetKind)
+    {
+        const string Config = """
+            MEMORY { ZP: start=$10, size=$20, file=""; ROM: start=$8000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; ZEROPAGE: load=ZP, type=zp, define=yes; }
+            """;
+
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x6800)
+        {
+            Dialect = AssemblyDialect.Ca65,
+            LinkerConfiguration = new(Config, "link.cfg"),
+            WidthPolicy = AssemblyWidthPolicy.Shrink
+        };
+
+        string alias = offsetKind switch
+        {
+            "provisional" => """
+                Start: lda Later
+                Here: nop
+                Offset = $103 - (Here - Start)
+                SlotAlias = __ZEROPAGE_RUN__ + Offset
+                ReversedAlias = Offset + __ZEROPAGE_RUN__
+                Later = 0
+                """,
+            "literal" => "SlotAlias = __ZEROPAGE_RUN__ + 1",
+            "constant" => "BankOffset = 65536\nSlotAlias = __ZEROPAGE_RUN__ + BankOffset",
+            _ => ""
+        };
+
+        string operand = offsetKind == "direct" ? "__ZEROPAGE_RUN__" : "SlotAlias";
+        string secondLoad = offsetKind == "provisional" ? "\nlda ReversedAlias" : "";
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".p816\n.importzp __ZEROPAGE_RUN__", "import.s", AssemblyDialect.Ca65),
+                new AssemblySource(alias, "alias.asm", AssemblyDialect.Native),
+                new AssemblySource($".code\nlda {operand}{secondLoad}\n.zeropage\n.res 1", "load.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        byte[] expected = offsetKind switch
+        {
+            "provisional" => [0xA5, 0, 0xEA, 0xAD, 0x11, 0x01, 0xAD, 0x11, 0x01],
+            "literal" => [0xA5, 0x11],
+            "constant" => [0xAF, 0x10, 0, 1],
+            _ => [0xA5, 0x10]
+        };
+
+        result.Files["output.bin"].ToArray().Should().Equal(expected);
+    }
+
+    /// <summary>
+    ///  The final value of a byte relocation cannot widen the operand, regardless of linker evaluation order.
+    /// </summary>
+    /// <param name="value">The linker's expression for the value outside direct page.</param>
+    [TestMethod]
+    [DataRow("$0110")]
+    [DataRow("__CODE_RUN__")]
+    public void Ca65RejectsOutOfRangeZeroPageImports(string value)
+    {
+        string config = $$"""
+            SYMBOLS { Slot: type=export, value={{value}}; }
+            MEMORY { ROM: start=$0110, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro, define=yes; }
+            """;
+
+        AssemblyResult result = Assemble(".p816\n.importzp Slot\n.code\nlda Slot\n", config);
+
+        result.Success.Should().BeFalse();
+        result.Files.Should().BeEmpty();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("byte range", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A declared zero-page label stays byte-sized when its linker region does not yet have a resolved origin.
+    /// </summary>
+    [TestMethod]
+    public void Ca65ZeroPageSizeDoesNotDependOnProvisionalPlacement()
+    {
+        const string Text = """
+            .p816
+            .data
+            .byte 0
+            .zeropage
+            Slot: .res 2
+            Alias = Slot + 1
+            .code
+            lda Slot
+            lda Slot + 1
+            lda Alias
+            lda Slot + $100
+            lda Slot + $10000
+            lda Slot + 65536
+            """;
+
+        const string Config = """
+            MEMORY {
+                PRE: start=$10, size=$10, file="", define=yes;
+                ZP: start=__PRE_LAST__, size=$40, file="";
+                ROM: start=$8000, size=$100, file=%O;
+            }
+            SEGMENTS {
+                DATA: load=PRE, type=rw;
+                ZEROPAGE: load=ZP, type=zp;
+                CODE: load=ROM, type=ro;
+            }
+            """;
+
+        AssemblyResult result = Assemble(Text, Config);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(
+            0xA5, 0x11, 0xA5, 0x12, 0xA5, 0x12, 0xAD, 0x11, 0x01, 0xAF, 0x11, 0x00, 0x01, 0xAF, 0x11, 0x00, 0x01);
+    }
+
+    /// <summary>
+    ///  A stable native load can establish a known smart PC; a relaxable load cannot.
+    /// </summary>
+    /// <param name="fixedLoad">Whether the native load's literal fixes its width.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void Ca65SmartStatusDistinguishesFixedLoadsFromNativeRelaxation(bool fixedLoad)
+    {
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000) { WidthPolicy = AssemblyWidthPolicy.Shrink };
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(fixedLoad ? ".p816\n.smart on\n.org $1E" : ".p816\n.smart on\n.org $1D", "origin.s", AssemblyDialect.Ca65),
+                new AssemblySource(fixedLoad ? "lda $00" : "lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
+                new AssemblySource("rep #<*\nlda #$12", "mask.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        byte[] expected = fixedLoad ? [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0] : [0xA5, 0, 0xC2, 0x1F, 0xA9, 0x12];
+        result.Files["output.bin"].ToArray().Should().Equal(expected);
+        result.Warnings.Any(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal)).Should().Be(!fixedLoad);
+    }
+
+    /// <summary>
+    ///  A fresh absolute origin remains known when padding cannot depend on a relaxable instruction.
+    /// </summary>
+    /// <param name="separateSection">Whether the load can shrink in DATA rather than CODE.</param>
+    /// <param name="fixedLoad">Whether the load's operand fixes its size before any absolute origin.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void Ca65SmartStatusKeepsAnIndependentAlignedPc(bool separateSection, bool fixedLoad)
+    {
+        const string Config = """
+            MEMORY { ROM: start=$1000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; DATA: load=ROM, type=ro; }
+            """;
+
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000)
+        {
+            WidthPolicy = AssemblyWidthPolicy.Shrink,
+            LinkerConfiguration = new(Config, "link.cfg")
+        };
+
+        string prefix = separateSection ? ".p816\n.smart on\n.data" : ".p816\n.smart on";
+        string tail = (separateSection, fixedLoad) switch
+        {
+            (true, _) => ".code\n.org $20\n.align $10",
+            (_, true) => ".org $12\n.align $10",
+            _ => ".org $20\n.align 1"
+        };
+
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(prefix, "origin.s", AssemblyDialect.Ca65),
+                new AssemblySource(fixedLoad ? "lda $00" : "lda Small\nSmall = 0", "relax.asm", AssemblyDialect.Native),
+                new AssemblySource($"{tail}\nrep #<*\nlda #$12", "mask.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        byte[] expected = (separateSection, fixedLoad) switch
+        {
+            (true, _) => [0xC2, 0x20, 0xA9, 0x12, 0],
+            (_, true) => [0xA5, 0, .. new byte[14], 0xC2, 0x20, 0xA9, 0x12, 0],
+            _ => [0xA5, 0, 0xC2, 0x20, 0xA9, 0x12, 0]
+        };
+
+        result.Sections.Single(section => section.Name == "CODE").Bytes.ToArray().Should().Equal(expected);
+        result.Warnings.Should().NotContain(diagnostic => diagnostic.Message.Contains(".smart", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A native label in a bank keeps the same arithmetic when evaluated as a smart mask.
+    /// </summary>
+    [TestMethod]
+    public void Ca65SmartStatusPreservesNativeBankArithmetic()
+    {
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000);
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".p816\n.smart on\n.org $20", "origin.s", AssemblyDialect.Ca65),
+                new AssemblySource("Anchor: .byte 0", "anchor.asm", AssemblyDialect.Native),
+                new AssemblySource("rep #.bankbyte(Anchor + 2097152)\nlda #$12", "mask.s", AssemblyDialect.Ca65)
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0, 0xC2, 0, 0xA9, 0x12);
+    }
+
+    /// <summary>
+    ///  Linker sizing metadata cannot change native arithmetic on a bank-local address.
+    /// </summary>
+    [TestMethod]
+    public void LinkerExportsDoNotChangeNativeBankArithmetic()
+    {
+        const string Config = """
+            SYMBOLS { Delta: type=export, value=65536; }
+            MEMORY { ROM: start=$8000, size=$100, file=%O; }
+            SEGMENTS { CODE: load=ROM, type=ro; }
+            """;
+
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource(".cpu W65C816\nBase: .byte 0\nlda l:Base + Delta\n", "bank.asm", AssemblyDialect.Native),
+            Options(new(Config, "link.cfg")));
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0, 0xAF, 0, 0x80, 0);
+    }
+
+    /// <summary>
+    ///  A preceding native CPU default and the smart mask agree even when the CPU declaration is later.
+    /// </summary>
+    [TestMethod]
+    public void Ca65SmartStatusUsesTheResolvedStartingCpu()
+    {
+        AssemblyOptions options = new("Mos6502", 0x1000, 0x1000);
+        AssemblyParseResult parsed = NativeAssembler.Parse(
+            [
+                new AssemblySource(".smart on\nrep #$20\nlda #$12", "prefix.s", AssemblyDialect.Ca65),
+                new AssemblySource(".cpu W65C816", "suffix.asm")
+            ],
+            options);
+
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        result.Files["output.bin"].ToArray().Should().Equal(0xC2, 0x20, 0xA9, 0x12, 0);
     }
 
     /// <summary>

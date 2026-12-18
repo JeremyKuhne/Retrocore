@@ -8,7 +8,8 @@ namespace Retrocore.Assembler;
 ///  The origin of a value's address arithmetic, independent of how many bits its numeric value occupies.
 /// </summary>
 /// <param name="BankSize">Zero for a scalar, -1 for a linear address, or the defining CPU's program bank size.</param>
-internal readonly record struct ExpressionAddressKind(int BankSize)
+/// <param name="Ca65Size">The ca65 segment's address size in bytes, or zero without a declaration.</param>
+internal readonly record struct ExpressionAddressKind(int BankSize, byte Ca65Size = 0)
 {
     /// <summary>
     ///  A number or an unqualified offset.

@@ -24,6 +24,32 @@ public class AssemblyPrimitiveTests
     public void LayoutStorageRemainsCompact() => Unsafe.SizeOf<LayoutStatement>().Should().Be(80);
 
     /// <summary>
+    ///  Arithmetic on a forward expression must wait until provisional instruction widths can settle.
+    /// </summary>
+    /// <param name="cpu">The native CPU variant.</param>
+    /// <param name="wideSize">The first-pass load size, which initially makes the divisor zero.</param>
+    [TestMethod]
+    [DataRow("Mos6502", 3)]
+    [DataRow("W65C816", 4)]
+    public void NativeRelaxationDefersProvisionalArithmetic(string cpu, int wideSize)
+    {
+        string source = $"""
+            Start: lda Later
+            Here: nop
+            Result = Later + ({wideSize - 2} / ({wideSize} - (Here - Start)))
+            Later = 0
+            .byte Result
+            """;
+
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource(source),
+            new(cpu, 0x1000, 4) { WidthPolicy = AssemblyWidthPolicy.Shrink });
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.ToArray().Should().Equal(0xA5, 0, 0xEA, 1);
+    }
+
+    /// <summary>
     ///  Re-entering a section preserves its address, offset and accumulated bytes.
     /// </summary>
     [TestMethod]

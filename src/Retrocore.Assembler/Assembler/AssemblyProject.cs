@@ -83,6 +83,11 @@ public sealed class AssemblyProject
     internal Dictionary<string, int>? LabelSizes { get; set; }
 
     /// <summary>
+    ///  Gets or sets ca65 linker imports declared with zero-page address size.
+    /// </summary>
+    internal HashSet<string>? Ca65ZeroPageImports { get; set; }
+
+    /// <summary>
     ///  Gets or sets the private byte-offset symbols at the bounds of scopes measured with .sizeof.
     /// </summary>
     internal Dictionary<string, int>? ScopeOffsets { get; set; }

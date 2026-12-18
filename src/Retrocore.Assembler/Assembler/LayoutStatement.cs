@@ -23,6 +23,8 @@ namespace Retrocore.Assembler;
 /// </remarks>
 internal partial struct LayoutStatement
 {
+    private const int Ca65AddressSizeShift = 14;
+
     private LayoutValues _values;
     private long _literalValue;
 
@@ -217,6 +219,20 @@ internal partial struct LayoutStatement
 
     private readonly bool? Width(LayoutValues narrow, LayoutValues wide) =>
         (_values & narrow) != 0 ? true : (_values & wide) != 0 ? false : null;
+
+    /// <summary>
+    ///  Gets or sets the ca65 location kind: zero for other dialects, 1 or 2 for a segment, or 3 for absolute.
+    /// </summary>
+    internal byte Ca65AddressSize
+    {
+        readonly get => (byte)((int)(_values & LayoutValues.Ca65AddressSize) >> Ca65AddressSizeShift);
+        set => _values = (_values & ~LayoutValues.Ca65AddressSize) | (LayoutValues)(value << Ca65AddressSizeShift);
+    }
+
+    /// <summary>
+    ///  Gets whether to interpret address sizes as ca65 does.
+    /// </summary>
+    internal readonly bool Ca65Syntax => Ca65AddressSize != 0;
 
     /// <summary>
     ///  Gets or sets whether this statement belongs to a dummy region rather than BSS.

@@ -91,7 +91,7 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     internal const int StringsTop = 0x3EEF;
 
     /// <summary>
-    ///  STRINGS_START: the strings' start, just past the arrays (2 bytes).
+    ///  STRINGS_START: the strings' start, at ARRAYS_END, just past the names area (2 bytes).
     /// </summary>
     internal const int StringsStart = 0x3EF3;
 

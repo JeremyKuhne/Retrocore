@@ -206,6 +206,12 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
     public ITi99CartridgeRom? Cartridge { get; set; }
 
     /// <summary>
+    ///  Gets or sets the keyboard and joysticks on the 9901's P2-P5 and INT3-INT10, or null for none: the bus puts
+    ///  their rows on the 9901's pins before each 9901 CRU read and after each 9901 CRU write.
+    /// </summary>
+    public Ti99Keyboard? Keyboard { get; set; }
+
+    /// <summary>
     ///  Gets or sets what is plugged into the I/O port, or null for nothing.
     /// </summary>
     public ITi99IoPort? IoPort { get; set; }
@@ -273,6 +279,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         int select = bitAddress & PsiSelectMask;
         if (bitAddress < PsiBits)
         {
+            Keyboard?.Apply(Psi);
             return Psi.ReadBit(select);
         }
 
@@ -287,6 +294,7 @@ public sealed class Ti99Bus : ISignaledBus<ushort, ushort, Tms9900BusAccess>, IT
         if (bitAddress < PsiBits)
         {
             Psi.WriteBit(select, value);
+            Keyboard?.Apply(Psi);
         }
         else
         {

@@ -32,8 +32,9 @@ namespace Retrocore.Machines.Commodore.C128;
 ///  <para>
 ///   The Datasette (<see cref="Cassette"/>), in both modes, as on the 64 (the guide's chapter 16: "The cassette port
 ///   is implemented using the zero page ports available on the 8502"; <em>Mapping</em>'s <c>$01</c> and its CIA 1
-///   entry, whose "FLAG input line [is] used in reading from and writing to tape"): bit 3 writes, the motor runs while
-///   bit 5 drives low (<em>Mapping</em>: "Setting this bit to %0 turns on the 9-volt power supply to the motor"), and
+///   entry: "The timers and FLAG input line are used in reading from and writing to tape"): bit 3 writes, the motor
+///   runs while bit 5 drives low (<em>Mapping</em>: "Setting this bit to %0 turns on the 9-volt power supply to the
+///   motor"), and
 ///   the tape's read line is CIA 1's FLAG. Bit 5 as an input reads high here and leaves the motor off; whether the
 ///   128's motor driver holds the pin low as the 64's does is open, and matters little, as both kernals make it an
 ///   output at reset (the port's direction <c>$2F</c>).

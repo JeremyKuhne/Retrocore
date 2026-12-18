@@ -1,0 +1,453 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "SmartBASIC",
+  "scopeName": "source.retrocore-smartbasic",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-smartbasic"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-smartbasic"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-smartbasic"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-smartbasic"
+        },
+        {
+          "match": "(?i:((?<![A-Za-z])GOSUB(?![A-Za-z0-9]))|((?<![A-Za-z])GOTO(?![A-Za-z0-9]))|((?<![A-Za-z])INPUT(?![A-Za-z0-9]))|((?<![A-Za-z])LET(?![A-Za-z0-9]))|((?<![A-Za-z])NEXT(?![A-Za-z0-9]))|((?<![A-Za-z])PRINT(?![A-Za-z0-9]))|((?<![A-Za-z])READ(?![A-Za-z0-9]))|((?<![A-Za-z])FOR(?![A-Za-z0-9]))|((?<![A-Za-z])IF(?![A-Za-z0-9]))|((?<![A-Za-z])DIM(?![A-Za-z0-9]))|((?<![A-Za-z])ON(?![A-Za-z0-9]))|((?<![A-Za-z])ONERR(?![A-Za-z0-9]))|((?<![A-Za-z])STOP(?![A-Za-z0-9]))|((?<![A-Za-z])RETURN(?![A-Za-z0-9]))|((?<![A-Za-z])END(?![A-Za-z0-9]))|((?<![A-Za-z])DEF(?![A-Za-z0-9]))|((?<![A-Za-z])CLEAR(?![A-Za-z0-9]))|((?<![A-Za-z])RESUME(?![A-Za-z0-9]))|((?<![A-Za-z])NEW(?![A-Za-z0-9]))|((?<![A-Za-z])POP(?![A-Za-z0-9]))|((?<![A-Za-z])RUN(?![A-Za-z0-9]))|((?<![A-Za-z])LIST(?![A-Za-z0-9]))|((?<![A-Za-z])TRACE(?![A-Za-z0-9]))|((?<![A-Za-z])NOTRACE(?![A-Za-z0-9]))|((?<![A-Za-z])DEL(?![A-Za-z0-9]))|((?<![A-Za-z])CALL(?![A-Za-z0-9]))|((?<![A-Za-z])CONT(?![A-Za-z0-9]))|((?<![A-Za-z])CLRERR(?![A-Za-z0-9]))|((?<![A-Za-z])GET(?![A-Za-z0-9]))|((?<![A-Za-z])POKE(?![A-Za-z0-9]))|((?<![A-Za-z])RESTORE(?![A-Za-z0-9]))|((?<![A-Za-z])HOME(?![A-Za-z0-9]))|((?<![A-Za-z])DRAW(?![A-Za-z0-9]))|((?<![A-Za-z])XDRAW(?![A-Za-z0-9]))|((?<![A-Za-z])FLASH(?![A-Za-z0-9]))|((?<![A-Za-z])INVERSE(?![A-Za-z0-9]))|((?<![A-Za-z])NORMAL(?![A-Za-z0-9]))|((?<![A-Za-z])TEXT(?![A-Za-z0-9]))|((?<![A-Za-z])GR(?![A-Za-z0-9]))|((?<![A-Za-z])HGR(?![A-Za-z0-9]))|((?<![A-Za-z])HGR2(?![A-Za-z0-9]))|((?<![A-Za-z])HLIN(?![A-Za-z0-9]))|((?<![A-Za-z])VLIN(?![A-Za-z0-9]))|((?<![A-Za-z])HPLOT(?![A-Za-z0-9]))|((?<![A-Za-z])PLOT(?![A-Za-z0-9]))|((?<![A-Za-z])HTAB(?![A-Za-z0-9]))|((?<![A-Za-z])VTAB(?![A-Za-z0-9]))|((?<![A-Za-z])SHLOAD(?![A-Za-z0-9]))|((?<![A-Za-z])RECALL(?![A-Za-z0-9]))|((?<![A-Za-z])STORE(?![A-Za-z0-9]))|((?<![A-Za-z])WAIT(?![A-Za-z0-9]))|((?<![A-Za-z])SPEED(?![A-Za-z0-9]))|((?<![A-Za-z])ROT(?![A-Za-z0-9]))|((?<![A-Za-z])SCALE(?![A-Za-z0-9]))|((?<![A-Za-z])COLOR(?![A-Za-z0-9]))|((?<![A-Za-z])HCOLOR(?![A-Za-z0-9]))|((?<![A-Za-z])IN(?![A-Za-z0-9]))|((?<![A-Za-z])PR(?![A-Za-z0-9]))|((?<![A-Za-z])HIMEM(?![A-Za-z0-9]))|((?<![A-Za-z])LOMEM(?![A-Za-z0-9]))|((?<![A-Za-z])BREAK(?![A-Za-z0-9]))|((?<![A-Za-z])NOBREAK(?![A-Za-z0-9]))|(&)|((?<![A-Za-z])AND(?![A-Za-z0-9]))|((?<![A-Za-z])OR(?![A-Za-z0-9]))|((?<![A-Za-z])NOT(?![A-Za-z0-9]))|((?<![A-Za-z])STEP(?![A-Za-z0-9]))|((?<![A-Za-z])AT(?![A-Za-z0-9]))|((?<![A-Za-z])THEN(?![A-Za-z0-9]))|((?<![A-Za-z])TO(?![A-Za-z0-9]))|(<=)|(>=)|(<>)|(<)|(>)|(=)|(\\+)|(-)|(\\*)|(/)|(\\^)|((?<![A-Za-z])FN)|((?<![A-Za-z])SPC(?![A-Za-z0-9]))|((?<![A-Za-z])TAB(?![A-Za-z0-9]))|((?<![A-Za-z])ERRNUM(?![A-Za-z0-9]))|((?<![A-Za-z])ABS(?![A-Za-z0-9]))|((?<![A-Za-z])ASC(?![A-Za-z0-9]))|((?<![A-Za-z])ATN(?![A-Za-z0-9]))|((?<![A-Za-z])CHR\\$)|((?<![A-Za-z])COS(?![A-Za-z0-9]))|((?<![A-Za-z])EXP(?![A-Za-z0-9]))|((?<![A-Za-z])FRE(?![A-Za-z0-9]))|((?<![A-Za-z])INT(?![A-Za-z0-9]))|((?<![A-Za-z])LEFT\\$)|((?<![A-Za-z])LEN(?![A-Za-z0-9]))|((?<![A-Za-z])LOG(?![A-Za-z0-9]))|((?<![A-Za-z])MID\\$)|((?<![A-Za-z])PDL(?![A-Za-z0-9]))|((?<![A-Za-z])PEEK(?![A-Za-z0-9]))|((?<![A-Za-z])POS(?![A-Za-z0-9]))|((?<![A-Za-z])RIGHT\\$)|((?<![A-Za-z])RND(?![A-Za-z0-9]))|((?<![A-Za-z])SCRN(?![A-Za-z0-9]))|((?<![A-Za-z])SGN(?![A-Za-z0-9]))|((?<![A-Za-z])SIN(?![A-Za-z0-9]))|((?<![A-Za-z])SQR(?![A-Za-z0-9]))|((?<![A-Za-z])STR\\$)|((?<![A-Za-z])TAN(?![A-Za-z0-9]))|((?<![A-Za-z])USR(?![A-Za-z0-9]))|((?<![A-Za-z])VAL(?![A-Za-z0-9]))|((?<![A-Za-z])VPOS(?![A-Za-z0-9])))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "2": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "3": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "4": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "5": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "8": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "9": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "10": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "11": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "12": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "13": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "14": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "15": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "16": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "18": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "19": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "20": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "21": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "25": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "27": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "28": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "31": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "32": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "34": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "35": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "36": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "37": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "38": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "39": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "40": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "41": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "42": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "43": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "44": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "45": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "46": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "47": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "48": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "49": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "50": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "51": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "52": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "53": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "54": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "55": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "56": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "57": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "58": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "59": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "60": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "61": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "62": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "63": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "64": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "65": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "66": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "67": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "68": {
+              "name": "keyword.other.retrocore-smartbasic"
+            },
+            "69": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "70": {
+              "name": "keyword.control.retrocore-smartbasic"
+            },
+            "71": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "72": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "73": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "74": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "75": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "76": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "77": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "78": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "79": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "80": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "81": {
+              "name": "keyword.operator.retrocore-smartbasic"
+            },
+            "82": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "83": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "84": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "85": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "86": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "87": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "88": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "89": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "90": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "91": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "92": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "93": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "94": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "95": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "96": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "97": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "98": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "99": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "100": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "101": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "102": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "103": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "104": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "105": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "106": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "107": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "108": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "109": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "110": {
+              "name": "support.function.retrocore-smartbasic"
+            },
+            "111": {
+              "name": "support.function.retrocore-smartbasic"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-smartbasic"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[Ee][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-smartbasic"
+        },
+        {
+          "match": "[A-Za-z][A-Za-z0-9]*[$%]?",
+          "name": "variable.other.retrocore-smartbasic"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-smartbasic"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-smartbasic"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(?<![A-Za-z])(REM)(?![A-Za-z0-9])|(&)).*$",
+      "name": "comment.line.retrocore-smartbasic",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-smartbasic"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-smartbasic"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(?<![A-Za-z])(DATA)(?![A-Za-z0-9]))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-smartbasic"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-smartbasic",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-smartbasic",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-smartbasic"
+    }
+  }
+}

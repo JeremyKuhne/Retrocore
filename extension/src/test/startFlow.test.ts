@@ -92,8 +92,12 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     const game = setupConfiguration({ machineId: "colecovision", kind: "cartridge", path: "game.col", options: {} });
     assert.equal(game.cartridge, "game.col");
     assert.equal(Object.hasOwn(game, "basicCartridge"), false, "the ColecoVision has no BASIC to take out");
-    assert.deepEqual(kinds("adam"), ["machine", "source", "program", "cartridge", "disk", "tape"],
-        "the Adam runs SmartWriter, cartridges, disks and Data Packs");
+    assert.deepEqual(kinds("adam"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"],
+        "the Adam runs SmartWriter, SmartBASIC, cartridges, disks and Data Packs");
+    assert.match(runChoices(machine("adam")).find(choice => choice.kind === "basic")?.detail ?? "", /SmartBASIC/);
+    const adamBasic = setupConfiguration({ machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} });
+    assert.deepEqual([adamBasic.basic, adamBasic.dataPack1, adamBasic.disks], ["a.smartbasic.bas", "smartbas.ddp", undefined],
+        "SmartBASIC loads from the first Data Pack drive");
     assert.deepEqual(setupConfiguration({ machineId: "adam", kind: "disk", path: "cpm.dsk", options: {} }).disks, ["cpm.dsk"]);
     assert.equal(setupConfiguration({ machineId: "adam", kind: "tape", path: "smartbas.ddp", options: {} }).dataPack1, "smartbas.ddp");
     assert.equal(runChoices(machine("adam")).find(choice => choice.kind === "tape")?.label, "A Data Pack");
@@ -150,6 +154,8 @@ test("each kind of setup becomes the launch options that run it, which package.j
         [{ machineId: "atari800", kind: "machine", options: {} }, { machine: "atari800", model: "atari800", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "source", path: "hello.asm", options: {} }, { machine: "atari800", source: "hello.asm", stopOnEntry: true }],
         [{ machineId: "atari800", kind: "basic", path: "a.atari.bas", options: {} }, { machine: "atari800", basic: "a.atari.bas" }],
+        [{ machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} },
+            { machine: "adam", basic: "a.smartbasic.bas", dataPack1: "smartbas.ddp", disks: undefined }],
         [{ machineId: "atari800", kind: "executable", path: "game.xex", options: {} }, { machine: "atari800", executable: "game.xex", stopOnEntry: false }],
         [{ machineId: "atari800", kind: "cartridge", path: "star.rom", options: { basicCartridge: "b" } }, { cartridge: "star.rom", basicCartridge: "none" }],
         [{ machineId: "atari400", kind: "disk", path: "dos.atr", options: { video: "pal", diskDrive: "sio" } },
@@ -175,6 +181,13 @@ test("cartridge setups round trip without adding a BASIC cartridge to CoCo or Co
         assert.equal(Object.hasOwn(configuration, "basicCartridge"), false);
         assert.deepEqual(setupFromConfiguration(configuration), setup);
     }
+});
+
+test("the Adam's BASIC setup round trips with SmartBASIC's Data Pack", () => {
+    const setup: Setup = { machineId: "adam", kind: "basic", path: "a.smartbasic.bas", basicTape: "smartbas.ddp", options: {} };
+    const configuration = setupConfiguration(setup);
+    assert.equal(configuration.dataPack1, "smartbas.ddp");
+    assert.deepEqual(setupFromConfiguration(configuration), setup);
 });
 
 test("the Model 100's disk setup round trips through its scalar TPDD option without becoming a tape", () => {

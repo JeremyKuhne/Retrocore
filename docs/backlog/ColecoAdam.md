@@ -442,4 +442,8 @@ Steps, one PR each:
      VARIABLE_NEW does; a string goes into string space as ALLOCATE_STRING puts it. New variables can't be made
      from the debugger: SmartBASIC adds a name only when a line naming it is typed. SmartBASIC reads `.25` a unit
      low ($FF $FF $FF $7F $7E).
-   - 3c, the extension's `retrocore-smartbasic` language.
+   - 3c, the extension's `retrocore-smartbasic` language. In progress (2026-12-18): `.smartbasic.bas` files and a
+     grammar generated from SmartBASIC's reserved words (whole words only, as CLASSIFY_CHARACTER reads them, with `&`
+     keeping the rest of its line as REM does); the language server and the debug host take the language id, a
+     session on the Adam gives a plain `.bas` SmartBASIC, and Start Machine's BASIC file on the Adam asks for
+     SmartBASIC's Data Pack, which goes in `dataPack1` (a machine file keeps it as its run's `basicTape`).

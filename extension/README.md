@@ -142,7 +142,8 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
-   - a BASIC file, for the machine's own BASIC;
+   - a BASIC file, for the machine's own BASIC (on the Apple III and the Kaypro II, with the disk that BASIC boots
+     from; on the Adam, with SmartBASIC's Data Pack);
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20 and the 64, in a 1541 as device 8; on the Model 100 and Tandy 102, a `.pdd1` or `.pdd2` in the
      Portable Disk Drive on the RS-232 port; on the Lisa, a DiskCopy 4.2 floppy; on the Adam, its first disk drive,
@@ -1716,7 +1717,7 @@ protocol.
 text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
-BBC BASIC II on the BBC Micro, and Atari BASIC on the Atari. It is in three places besides the Command Palette:
+BBC BASIC II on the BBC Micro, Atari BASIC on the Atari, and SmartBASIC on the Adam once it is loaded. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1746,7 +1747,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 
 ### The BASIC thread
 
-A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC or Atari BASIC has a
+A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, BBC BASIC, Atari BASIC or SmartBASIC has a
 **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress at the
 statement that called it; it shows **BASIC: ready** at the prompt.
@@ -1814,11 +1815,12 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 ### BASIC files
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
-`.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas` and `.atari.bas` files are AppleSoft, Integer BASIC,
-Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M
-BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only
-between separators, so their highlighting leaves `PRINTER` a name, and their names count in full, dots included
-(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
+`.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas` and `.smartbasic.bas` files are AppleSoft,
+Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the
+Kaypro II's CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC and SmartBASIC (the Coleco Adam's,
+which a launch loads from the Data Pack in `dataPack1`). Business BASIC, MBASIC and SmartBASIC take a reserved word only
+between separators, so their highlighting leaves `PRINTER` a name, and Business BASIC's and MBASIC's names count in
+full, dots included (MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
 Color BASIC; a machine without those ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
 `REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
 machine being debugged.

@@ -285,6 +285,21 @@
         }
       },
       {
+        "id": "retrocore-smartbasic",
+        "aliases": [
+          "SmartBASIC",
+          "smartbasic"
+        ],
+        "extensions": [
+          ".smartbasic.bas"
+        ],
+        "configuration": "./basic-language-configuration.json",
+        "icon": {
+          "light": "./media/basic.svg",
+          "dark": "./media/basic.svg"
+        }
+      },
+      {
         "id": "retrocore-basic",
         "aliases": [
           "Retrocore BASIC"
@@ -379,6 +394,11 @@
         "path": "./syntaxes/atari.tmLanguage.json"
       },
       {
+        "language": "retrocore-smartbasic",
+        "scopeName": "source.retrocore-smartbasic",
+        "path": "./syntaxes/smartbasic.tmLanguage.json"
+      },
+      {
         "language": "retrocore-level1",
         "scopeName": "source.retrocore-level1",
         "path": "./syntaxes/level1.tmLanguage.json"
@@ -442,7 +462,8 @@
             "cbmbasic",
             "petbasic",
             "bbcbasic",
-            "atari"
+            "atari",
+            "smartbasic"
           ],
           "default": "",
           "markdownDescription": "Default BASIC dialect for `.bas` files without a `REM retrocore` pragma or dialect extension (such as `.applesoft.bas`). Leave empty to use the active debug session's dialect."
@@ -507,6 +528,9 @@
       },
       {
         "language": "retrocore-atari"
+      },
+      {
+        "language": "retrocore-smartbasic"
       },
       {
         "language": "retrocore-basic"
@@ -1306,7 +1330,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|bbcbasic|atari|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|bbcbasic|atari|smartbasic|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -2972,7 +2996,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), .smartbasic.bas (the Adam, with SmartBASIC's Data Pack in dataPack1), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",

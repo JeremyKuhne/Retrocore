@@ -51,13 +51,14 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (_typeOne)
         {
             StartStep();
+            _wait += SyncCycles;
             return;
         }
 
         if (!Ready)
         {
             _status = NotReady;
-            Finish();
+            Refuse();
             return;
         }
 
@@ -65,13 +66,13 @@ public sealed partial class WesternDigitalFloppyDiskController
         if (write && Current?.IsWriteProtected == true)
         {
             _status = WriteProtect;
-            Finish();
+            Refuse();
             return;
         }
 
         // The E bit adds the head-load delay (SettleCycles). Write track asks for its first byte at once, delay or
         // not; writing starts at the index pulse once it's there.
-        _wait = (value & 0x04) != 0 ? SettleCycles : 1;
+        _wait = ((value & 0x04) != 0 ? SettleCycles : 1) + SyncCycles;
         _phase = Phase.Delaying;
         if ((value & 0xF0) == 0xF0) { _request = true; }
     }
@@ -173,6 +174,9 @@ public sealed partial class WesternDigitalFloppyDiskController
                 return;
             case Phase.WritingTrack:
                 WriteTrackByte();
+                return;
+            case Phase.Refusing:
+                Finish();
                 return;
         }
     }
@@ -389,6 +393,20 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         _trackBytes = null;
+    }
+
+    // Ends a command at once with its status, or on a WD1770 once the sync delay has passed with busy showing.
+    private void Refuse()
+    {
+        if (SyncCycles == 0)
+        {
+            Finish();
+            return;
+        }
+
+        _status |= Busy;
+        _wait = SyncCycles;
+        _phase = Phase.Refusing;
     }
 
     private void Finish()

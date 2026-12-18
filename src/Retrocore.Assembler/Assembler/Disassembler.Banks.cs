@@ -26,6 +26,7 @@ public static partial class Disassembler
         IReadOnlyList<AnalysisProject> banks, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(banks);
+        cancellationToken.ThrowIfCancellationRequested();
         if (banks.Count == 0) { return []; }
         InstructionSet set = (banks[0] ?? throw new ArgumentException("Bank projects cannot be null.", nameof(banks))).InstructionSet;
         if (set.PcWrapBits >= set.AddressBits)
@@ -87,7 +88,15 @@ public static partial class Disassembler
                 }
             }
 
-            return Array.AsReadOnly(engines.Select(engine => engine.Snapshot()).ToArray());
+            DisassemblyResult[] results = new DisassemblyResult[engines.Count];
+            for (int index = 0; index < results.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                results[index] = engines[index].Snapshot();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return Array.AsReadOnly(results);
 
             void Schedule(int index)
             {

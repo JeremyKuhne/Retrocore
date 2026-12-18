@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 ///  addressing modes in section 3 and opcodes in section 6).
 /// </summary>
 [TestClass]
-public sealed class W65C816AnalysisTests
+public sealed partial class W65C816AnalysisTests
 {
     private static readonly NativeAssembler s_assembler = new(
         new Dictionary<string, InstructionSet> { [W65C816Isa.Name] = W65C816Isa.Set });
@@ -451,6 +451,22 @@ public sealed class W65C816AnalysisTests
         AnalysisProject second = new([0xDB], 0x12FFFF, W65C816Isa.Set);
         Action analyze = () => Disassembler.AnalyzeBanks([first, second]);
         analyze.Should().Throw<ArgumentException>().WithMessage("*program bank*");
+    }
+
+    /// <summary>
+    ///  Cancellation during discovery of a bank with no entries must not return completed snapshots.
+    /// </summary>
+    [TestMethod]
+    public void SparseProjectsDoNotMaterializeCancelledResults()
+    {
+        using CancellationTokenSource cancellation = new();
+        AnalysisProject first = new([0xEA], 0x128000, W65C816Isa.Set);
+        AnalysisProject last = new([0xEA], 0x568000, W65C816Isa.Set);
+        last.EntryPoints.Clear();
+        CancellingBanks banks = new(cancellation, [first, last]);
+        Action analyze = () => Disassembler.AnalyzeBanks(banks, cancellation.Token);
+
+        analyze.Should().Throw<OperationCanceledException>();
     }
 
     /// <summary>

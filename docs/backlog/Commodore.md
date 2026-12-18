@@ -1459,6 +1459,11 @@ guide's chapter 16 for the computer's side of the fast bus. D3 is built in four 
 - The 1571's DOS (310654-03 and -05, 32 KB), as the 1541's was, sharing its GCR and file code where the bytes agree.
 - **Done when** each chip is byte-identical in both revisions and the 128 and 1571 boot from the SDK's builds.
 
+**D5 started 2026-12-18**, by chip, smallest first; see [the conversion log](../conversions/C128.md).
+
+- D5a, **built**: the character ROM, `C128/CharacterGenerator.asm` over the 64's source with a `C128` switch,
+  byte-identical to 390059-01 (`C128RomSourceTests`).
+
 #### D6. The debugger and clients
 
 - `C128DebugTarget` (machine `c128`): both processors as threads, with the Z80 and CP/M programs at source level as

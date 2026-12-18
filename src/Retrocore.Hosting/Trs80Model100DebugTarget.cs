@@ -133,7 +133,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override bool HasOwnMachineClock => true;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   $E000 is RAM at every size, and below the ROM's variables at $F5F0; a program there owns the machine, as
@@ -142,7 +142,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0xE000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model100MemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -213,7 +213,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)

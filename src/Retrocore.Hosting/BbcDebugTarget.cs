@@ -128,7 +128,7 @@ internal sealed partial class BbcDebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$2000</c>, where <c>*RUN</c> conventionally puts machine code: above PAGE with the DFS (<c>$1900</c>) and
@@ -137,7 +137,7 @@ internal sealed partial class BbcDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => BbcMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -195,7 +195,7 @@ internal sealed partial class BbcDebugTarget
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > _machine.Bus.Ram.Length)

@@ -30,14 +30,14 @@ internal sealed partial class DebugSession
     // returning lands that much higher. Farther above, the CPU is on another stack, as a handler's own.
     private const int UnwoundStack = 0x20;
 
-    private ref (long Token, uint Address) BoundaryOf(IDebugTarget cpu)
+    private ref (long Token, uint Address) BoundaryOf(IDebugProcessor cpu)
     {
         if (IsMachineCpu(cpu)) { return ref _machineBoundary; }
         return ref _coprocessorBoundary;
     }
 
     // Passes the boundary a continue or step starts at: its breakpoints and BASIC's and Pascal's stops are met there.
-    private void PassBoundary(IDebugTarget cpu, uint address)
+    private void PassBoundary(IDebugProcessor cpu, uint address)
     {
         long here = BoundaryToken(cpu, address);
         foreach (BreakpointSite site in _breakpoints.GetValueOrDefault(address) ?? s_noSites)
@@ -62,7 +62,7 @@ internal sealed partial class DebugSession
     }
 
     // Notes that a CPU has left the boundary it was at.
-    private void LeftBoundary(IDebugTarget cpu) => BoundaryOf(cpu).Token = 0;
+    private void LeftBoundary(IDebugProcessor cpu) => BoundaryOf(cpu).Token = 0;
 
     /// <summary>
     ///  Gets the token of the boundary a CPU is at: its own while it stays there, the one it had when it comes back
@@ -71,7 +71,7 @@ internal sealed partial class DebugSession
     /// <param name="cpu">The CPU, between instructions.</param>
     /// <param name="address">Its program counter.</param>
     /// <returns>The token.</returns>
-    private long BoundaryToken(IDebugTarget cpu, uint address)
+    private long BoundaryToken(IDebugProcessor cpu, uint address)
     {
         ref (long Token, uint Address) boundary = ref BoundaryOf(cpu);
         if (boundary.Token != 0 && boundary.Address == address) { return boundary.Token; }
@@ -112,7 +112,7 @@ internal sealed partial class DebugSession
     /// <param name="stack">The stack pointer at the boundary.</param>
     /// <param name="interrupt">Whether it leaves for an interrupt's response.</param>
     /// <param name="met">Whether the boundary is one an interrupt returned to, or null to find out.</param>
-    private void LeaveFor(IDebugTarget cpu, uint address, int stack, bool interrupt, bool? met)
+    private void LeaveFor(IDebugProcessor cpu, uint address, int stack, bool interrupt, bool? met)
     {
         ref (long Token, uint Address) boundary = ref BoundaryOf(cpu);
         long token = boundary.Address == address ? boundary.Token : 0;
@@ -155,7 +155,7 @@ internal sealed partial class DebugSession
     /// <param name="cpu">The CPU, between instructions.</param>
     /// <param name="address">Its program counter.</param>
     /// <returns>The boundary's index, or -1 when the CPU is not back at one: inside a handler, or elsewhere.</returns>
-    private int FindMet(IDebugTarget cpu, uint address)
+    private int FindMet(IDebugProcessor cpu, uint address)
     {
         int? stack = null;
         for (int index = _metBoundaries.Count - 1; index >= 0; index--)
@@ -166,8 +166,8 @@ internal sealed partial class DebugSession
             // Stacks grow down, wrapping within their width, as a 6502's does within page one. Deeper than the
             // boundary's stack is inside the handler of the interrupt taken there. Far above it, the CPU is on
             // another stack, as a handler's own, or back past this boundary at an outer one: this one is kept.
-            stack ??= cpu.Processor.Frame.StackPointer;
-            int mask = cpu.Processor.StackMask;
+            stack ??= cpu.Frame.StackPointer;
+            int mask = cpu.StackMask;
             int below = (met.Stack - stack.Value) & mask;
             int above = (stack.Value - met.Stack) & mask;
             if (below != 0 && below <= mask >> 1) { return -1; }

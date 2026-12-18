@@ -123,7 +123,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   The upper 32K, which is RAM in SmartWriter's memory map.
@@ -131,7 +131,7 @@ internal sealed partial class AdamDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => UpperStart;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => AdamMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -178,7 +178,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   Bytes go into RAM, so only where the memory map has RAM now: <c>$8000</c>-<c>$FFFF</c> as SmartWriter maps

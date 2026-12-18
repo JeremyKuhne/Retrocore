@@ -46,9 +46,9 @@ internal sealed partial class DebugSession
     // Data breakpoints the SoftCard Z80's current instruction has hit, checked when it finishes, on its thread: in
     // either CPU's steps, as it finishes beside the 6502 after giving the bus back. They are dropped if that
     // instruction is abandoned, by a reset that starts the Z80 from zero or the card's replacement, so they are kept
-    // with the card's view, its count of finished instructions and its restarts when the first was hit.
+    // with the processor, its count of finished instructions and its restarts when the first was hit.
     private readonly List<(BreakpointState Breakpoint, string Description)> _coprocessorDataHits = [];
-    private IDebugTarget? _coprocessorHitsOf;
+    private IDebugProcessor? _coprocessorHitsOf;
     private ulong _coprocessorHitsAfter;
     private int _coprocessorHitsRestarts;
     private JsonObject? _functionRequest;
@@ -1032,13 +1032,13 @@ internal sealed partial class DebugSession
     /// <param name="pc">The instruction address.</param>
     /// <param name="cpu">The CPU at that address, between instructions.</param>
     /// <returns>The stop, or null.</returns>
-    private BreakpointStop? Hit(uint pc, IDebugTarget cpu)
+    private BreakpointStop? Hit(uint pc, IDebugProcessor cpu)
     {
         List<BreakpointSite> sites = _breakpoints.GetValueOrDefault(pc) ?? s_noSites;
         if (sites.Count == 0 && _systemCallBreakpoints.Count == 0) { return null; }
 
         // Their conditions and log messages are evaluated on that CPU.
-        IDebugTarget? triggering = _triggering;
+        IDebugProcessor? triggering = _triggering;
         _triggering = cpu;
         try
         {
@@ -1051,7 +1051,7 @@ internal sealed partial class DebugSession
     }
 
     // Finds the breakpoints at an address's sites that stop a CPU there.
-    private BreakpointStop? Hit(uint pc, IDebugTarget cpu, List<BreakpointSite> sites)
+    private BreakpointStop? Hit(uint pc, IDebugProcessor cpu, List<BreakpointSite> sites)
     {
         // Breakpoints apply to the CPU running: an address with no bank or module is the machine CPU's, and a
         // coprocessor's are in its bank, such as z80:0x0100, or in its modules. Each is met once at a boundary, so
@@ -1064,12 +1064,12 @@ internal sealed partial class DebugSession
         string? description = null;
         foreach (BreakpointSite site in sites)
         {
-            if (site.Bank is { } bank && !bank.Areas.Contains(cpu.Processor.ReadArea(pc))) { continue; }
+            if (site.Bank is { } bank && !bank.Areas.Contains(cpu.ReadArea(pc))) { continue; }
             if (site.Bank is null && site.Module is null && !machineCpu) { continue; }
             int? levels = null;
             if (site.Module is { } module)
             {
-                if (!DebugInfo.Active(module, cpu.Processor, pc) || module.Position(cpu.Processor, pc) is not { } position)
+                if (!DebugInfo.Active(module, cpu, pc) || module.Position(cpu, pc) is not { } position)
                 {
                     continue;
                 }
@@ -1116,10 +1116,10 @@ internal sealed partial class DebugSession
     // installed.
     private bool IsTakersSpace(DebugMemoryBank bank)
     {
-        foreach (IDebugTarget view in Coprocessors)
+        foreach (IDebugProcessor processor in Coprocessors)
         {
-            if (view is IBusTakingProcessor
-                && view.Processor.Memory is DebugMemoryBank space
+            if (processor is IBusTakingProcessor
+                && processor.Memory is DebugMemoryBank space
                 && bank.Areas.All(space.Areas.Contains))
             {
                 return true;
@@ -1183,7 +1183,7 @@ internal sealed partial class DebugSession
     // Stops for the data breakpoints the instruction that just finished hit, if their conditions and hit counts say
     // to. Returns false when it stops. The CPU that ran the instruction evaluates their conditions and messages and
     // owns the stop, though the instruction may have handed the bus to the other CPU.
-    private bool DataStop(IDebugTarget cpu)
+    private bool DataStop(IDebugProcessor cpu)
     {
         List<(BreakpointState Breakpoint, string Description)> hits =
             cpu is IBusTakingProcessor taker ? CoprocessorHits(cpu, taker) : _dataHits;
@@ -1214,7 +1214,7 @@ internal sealed partial class DebugSession
     }
 
     // Stops for the data breakpoints a CPU's instruction hit, as DataStop does, at once when no CPU has any.
-    private bool HitsStop(IDebugTarget cpu) =>
+    private bool HitsStop(IDebugProcessor cpu) =>
         (_dataHits.Count == 0 && _coprocessorDataHits.Count == 0) || DataStop(cpu);
 
     // Notes the data breakpoints a Z80 T-state hits, in its own addresses or, through the card, the Apple's, for when
@@ -1222,22 +1222,22 @@ internal sealed partial class DebugSession
     // so a hit on an instruction's last T-state is stamped with the count after it: CoprocessorDataStop waits for the
     // next instruction to end, and that hit stops instead where the Z80's own Execute returns at the boundary
     // (instruction && cpu.IsInstructionBoundary). Moving that return, or this read, breaks it.
-    private void WatchCoprocessor(IDebugTarget view, IBusTakingProcessor taker)
+    private void WatchCoprocessor(IDebugProcessor processor, IBusTakingProcessor taker)
     {
-        List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(view, taker);
+        List<(BreakpointState Breakpoint, string Description)> hits = CoprocessorHits(processor, taker);
         bool first = hits.Count == 0;
-        Watch(view.Processor.LastCycle, taker.OwnLastCycle, hits);
+        Watch(processor.LastCycle, taker.OwnLastCycle, hits);
         if (!first || hits.Count == 0) { return; }
-        _coprocessorHitsOf = view;
+        _coprocessorHitsOf = processor;
         _coprocessorHitsAfter = taker.Instructions;
         _coprocessorHitsRestarts = taker.Restarts;
     }
 
     // The data breakpoints the Z80's current instruction has hit: none once a reset has started it from zero since,
     // or for another card.
-    private List<(BreakpointState Breakpoint, string Description)> CoprocessorHits(IDebugTarget view, IBusTakingProcessor taker)
+    private List<(BreakpointState Breakpoint, string Description)> CoprocessorHits(IDebugProcessor processor, IBusTakingProcessor taker)
     {
-        if (!ReferenceEquals(view, _coprocessorHitsOf) || taker.Restarts != _coprocessorHitsRestarts)
+        if (!ReferenceEquals(processor, _coprocessorHitsOf) || taker.Restarts != _coprocessorHitsRestarts)
         {
             _coprocessorDataHits.Clear();
         }
@@ -1250,20 +1250,20 @@ internal sealed partial class DebugSession
     private bool CoprocessorDataStop()
     {
         if (_coprocessorDataHits.Count == 0) { return true; }
-        if (_coprocessorHitsOf is not { } view || view is not IBusTakingProcessor taker || !IsCoprocessor(view))
+        if (_coprocessorHitsOf is not { } processor || processor is not IBusTakingProcessor taker || !IsCoprocessor(processor))
         {
             _coprocessorDataHits.Clear();
             return true;
         }
 
-        return CoprocessorHits(view, taker).Count == 0 || taker.Instructions == _coprocessorHitsAfter || DataStop(view);
+        return CoprocessorHits(processor, taker).Count == 0 || taker.Instructions == _coprocessorHitsAfter || DataStop(processor);
     }
 
     // The CPU a breakpoint's condition and message are evaluated on: the one data breakpoints are being applied for,
     // else the one with the bus.
-    private IDebugTarget? _triggering;
+    private IDebugProcessor? _triggering;
 
-    private IDebugTarget TriggeringCpu => _triggering ?? Cpu;
+    private IDebugProcessor TriggeringCpu => _triggering ?? Cpu;
 
     /// <summary>
     ///  Applies a breakpoint's condition, hit count and log message where it is reached.
@@ -1280,7 +1280,7 @@ internal sealed partial class DebugSession
             try
             {
                 state.ConditionTokens ??= ExpressionEvaluator.Tokenize(condition);
-                ExpressionEvaluator evaluator = new(Target, TriggeringCpu.Processor, _debug, state.ConditionTokens);
+                ExpressionEvaluator evaluator = new(Target, TriggeringCpu, _debug, state.ConditionTokens);
                 if (evaluator.Evaluate() == 0) { return false; }
             }
             catch (Exception exception) when (IsEvaluationError(exception))
@@ -1402,7 +1402,7 @@ internal sealed partial class DebugSession
         try
         {
             // The CPU that reached the logpoint, as its condition uses: a Z80 logpoint's {A} is the Z80's.
-            long value = new ExpressionEvaluator(Target, TriggeringCpu.Processor, _debug, expression).Evaluate();
+            long value = new ExpressionEvaluator(Target, TriggeringCpu, _debug, expression).Evaluate();
             return format switch
             {
                 "d" => value.ToString(CultureInfo.InvariantCulture),

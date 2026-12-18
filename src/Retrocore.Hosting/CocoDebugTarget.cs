@@ -127,7 +127,7 @@ internal sealed partial class CocoDebugTarget
     /// </summary>
     internal bool SdkRoms { get; set; }
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$3000</c> is free RAM on every model, above Color BASIC's program and graphics pages.
@@ -135,7 +135,7 @@ internal sealed partial class CocoDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x3000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => CocoMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -238,7 +238,7 @@ internal sealed partial class CocoDebugTarget
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > 0x10000)

@@ -788,10 +788,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x6000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Apple2MemoryArea.MainRam;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -1183,7 +1183,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _ => $"slot {area - Apple2MemoryArea.Slot1Rom + 1}'s ROM"
     };
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address >= 0xC000 || bytes.Length > 0xC000 - address)

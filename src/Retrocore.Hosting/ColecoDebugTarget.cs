@@ -109,7 +109,7 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   A program is the cartridge, and the session starts it at its entry, <c>$8000</c> unless the launch says
@@ -118,7 +118,7 @@ internal sealed partial class ColecoDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => CartridgeStart;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => ColecoMemoryArea.Cartridge;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -160,7 +160,7 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   Bytes from <c>$8000</c> become the cartridge, over what it held (refused over one that switches banks), and

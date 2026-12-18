@@ -24,7 +24,7 @@ internal sealed partial class DebugSession
     /// </param>
     /// <param name="PascalGoal">Pascal's step goal then.</param>
     private sealed record MetBoundary(
-        IDebugTarget Cpu,
+        IDebugProcessor Cpu,
         uint Address,
         int Stack,
         long Token,

@@ -2,10 +2,11 @@
 
 `src/Retrocore.Machines.Coleco/Roms/Os7.asm`: OS7, the ColecoVision's 8K ROM, which the Coleco Adam also has. It
 assembles byte for byte to MAME's `coleco` set's `313_10031-4005_73108a.u2` and the `adam` set's `os7.u2`, which are
-the same chip (`ColecoRomSourceTests`). Its labels are **named but not yet converted** to the maintained style, as
-[MBASIC's](Mbasic.md) and [the Model 100's](Model100.md) first were ([ConvertingSources.md](../ConvertingSources.md)):
-each documented name is Coleco's own, not a current name with Coleco's in `Also:`. The ROM is named and documented
-throughout; converting it to the maintained style, with a rename table for the owner to review, is a later step.
+the same chip, and with `PAL` set to 1 to the `colecop` set's PAL chip (OS7-7; `ColecoRomSourceTests`). Its labels
+are **named but not yet converted** to the maintained style, as [MBASIC's](Mbasic.md) and [the Model
+100's](Model100.md) first were ([ConvertingSources.md](../ConvertingSources.md)): each documented name is Coleco's
+own, not a current name with Coleco's in `Also:`. The ROM is named and documented throughout; converting it to the
+maintained style, with a rename table for the owner to review, is a later step.
 
 ## Sources and citations
 
@@ -53,6 +54,8 @@ The IDs are OS7.
 - OS7-6. Table 10-1 names each controller's ten debounce bytes from `DBNCE_BUFF` with the same names for both
   players (`FIRE_OLD` at $73D7 for player 0 and at $73E1 for player 1). They are offsets from a player's first
   byte (`FIRE_OLD = 0` to `KBD_STATE = 9`), which the debounce routines use with IY.
-- OS7-7. The SDK builds the NTSC ColecoVision's OS7 from this source when no folder of dumps is named and the
-  cache has none, as for the other machines with ROM sources, or with `roms: sdk`. The
-  PAL chip (`colecop`'s `r72114a_8317.u2`) differs and has no source, so the PAL machine needs its dump.
+- OS7-7. The SDK builds the ColecoVision's OS7 from this source when no folder of dumps is named and the
+  cache has none, as for the other machines with ROM sources, or with `roms: sdk`. The PAL chip (`colecop`'s
+  `r72114a_8317.u2`) differs from the NTSC one in 49 bytes, so the source has a `PAL` switch (0 or 1) that the PAL
+  machine sets: `AMERICA` holds 50 (frames a second) for 60, `TITLE_DELAY` loads $0600 for $1700, and the unused
+  gaps hold the PAL chip's bytes for $FF, written as data.

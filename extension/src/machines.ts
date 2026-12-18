@@ -372,7 +372,7 @@ const colecoVideo: MachineChoice = {
     label: "Video",
     values: [
         { label: "NTSC", detail: "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source", value: "ntsc" },
-        { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set", value: "pal" }
+        { label: "PAL", detail: "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set or the SDK's source", value: "pal" }
     ],
     default: "ntsc"
 };
@@ -1113,7 +1113,7 @@ export const machines: readonly Machine[] = [
         choices: [lisaSound, lisaProFile]
     },
     // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // or for NTSC with no folder named and none in the cache the SDK's build; PAL needs its dump. A cartridge starts in
+    // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
     // its slot; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
@@ -1151,7 +1151,7 @@ export function machineById(id: string): Machine | undefined {
 
 /**
  * A launch configuration that starts a machine as it is: booting, with the debug host packaged with the extension and
- * the SDK's ROMs where available; PAL ColecoVision and the Adam still need dumps.
+ * the SDK's ROMs where available; the Adam still needs dumps.
  */
 export function launchConfiguration(machine: Machine, name = `${machine.label} (Retrocore)`): Record<string, unknown> {
     return { type: "retrocore", request: "launch", name, ...machine.configuration, stopOnEntry: false };

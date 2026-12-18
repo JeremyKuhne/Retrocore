@@ -1,6 +1,6 @@
 # Backlog: the Coleco Adam and the ColecoVision
 
-Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8's items are later work. The proposed decisions below go
+Status: **started 2026-12-15.** Phases 0 to 7 are built. Phase 7's sources are OS7's, EOS's and SmartWriter's ([naming logs](../conversions/Os7.md), [EOS](../conversions/Eos.md), [SmartWriter](../conversions/SmartWriter.md)) and the 6801 firmware's: the keyboard's ([log](../conversions/Keyboard.md)), the printer's ([log](../conversions/Printer.md)), the Data Pack's ([log](../conversions/DataPack.md)), the disk drive's ([log](../conversions/Disk.md)) and the ADAMnet master's ([log](../conversions/Master.md)); phase 8 has begun: the PAL ColecoVision is done. The proposed decisions below go
 ahead as written unless Jeremy changes them; each phase ends in a review.
 
 The Coleco Adam (1983) is a Z80 home computer that grew out of the ColecoVision console's Expansion Module #3, and
@@ -378,7 +378,8 @@ the board's RAM, as MAME wires it. The oracle runs keep MAME's expander. Next: p
 
 - SmartBASIC as a BASIC dialect (it is close to Applesoft), and the debugger at its level.
 - The ADAMlink modem, the third-party serial cards and hard disks, the 720 KB and 1.44 MB disk EPROMs.
-- The PAL ColecoVision and the TMS9929A's timing.
+- The PAL ColecoVision and the TMS9929A's timing. Done 2026-12-18: oracle tests check the PAL machine against MAME's
+  `colecop` (they matched with no change), and `Os7.asm` builds the PAL OS7 with `PAL` set to 1.
 - The 6801s in the debugger beside the Z80: their threads, registers and memory.
 - The ColecoVision's Expansion Module #3 path: the Adam as an add-on to a ColecoVision rather than the stand-alone
   model.

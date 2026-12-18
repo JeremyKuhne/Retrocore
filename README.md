@@ -144,8 +144,8 @@ Hardware details, system sources, media formats, and launch options are covered 
   [TRS-80 Model 100 and Tandy 102](docs/Trs80Model100.md)
 
 The Lisa 2, ColecoVision and Coleco Adam are in both Start Machine catalogs. The Lisa builds all its chips from SDK
-sources when no dump folder is named and no complete set is cached; the NTSC ColecoVision does the same for OS7, while
-PAL needs its dump. The Adam still needs MAME's `adam` and `adam_kb` sets; its OS7, EOS and SmartWriter sources are
+sources when no dump folder is named and no complete set is cached; the ColecoVision does the same for OS7, NTSC or
+PAL. The Adam still needs MAME's `adam` and `adam_kb` sets; its OS7, EOS and SmartWriter sources are
 for debugging, not a full SDK launch.
 
 ## Documentation

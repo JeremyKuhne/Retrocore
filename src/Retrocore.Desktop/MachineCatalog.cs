@@ -81,7 +81,7 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_colecoVideo = new("video", "Video",
     [
         new("NTSC", "ntsc", "The TMS9928A at 60 Hz, with OS7 from MAME's coleco set or the SDK's source"),
-        new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set"),
+        new("PAL", "pal", "The TMS9929A at 50 Hz, with OS7 from MAME's colecop set or the SDK's source"),
     ], "ntsc");
 
     private static readonly MachineChoice s_colecoExpansion = new("superGameModule", "Expansion",

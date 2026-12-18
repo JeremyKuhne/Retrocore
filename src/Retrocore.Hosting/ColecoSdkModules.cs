@@ -8,10 +8,10 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip, for the
-///  Adam's EOS, byte-identical to the first half of its chip, for SmartWriter, byte-identical to its three ROMs and
-///  the second half of EOS's chip, and for the firmware of the Adam's ADAMnet master, keyboard, printer, Digital Data
-///  Pack and disk drive 6801s, each byte-identical to its ROM.
+///  The SDK's native sources for OS7, the ColecoVision's ROM (and the Adam's), byte-identical to the NTSC chip (or,
+///  with PAL set, the PAL one), for the Adam's EOS, byte-identical to the first half of its chip, for SmartWriter,
+///  byte-identical to its three ROMs and the second half of EOS's chip, and for the firmware of the Adam's ADAMnet
+///  master, keyboard, printer, Digital Data Pack and disk drive 6801s, each byte-identical to its ROM.
 /// </summary>
 internal static class ColecoSdkModules
 {
@@ -98,12 +98,14 @@ internal static class ColecoSdkModules
     }
 
     /// <summary>
-    ///  Assembles OS7.
+    ///  Assembles OS7, the NTSC chip or, with <c>PAL</c> set to 1, the PAL one.
     /// </summary>
     /// <param name="path">The <c>Os7.asm</c> source.</param>
-    /// <returns>The 8K assembly, byte-identical to the NTSC OS7 ROM.</returns>
+    /// <param name="pal">True for the PAL OS7.</param>
+    /// <returns>The 8K assembly, byte-identical to the NTSC or PAL OS7 ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleOs7(string path) => Assemble(path, 0, ColecoRoms.Os7Size);
+    internal static AssemblyResult AssembleOs7(string path, bool pal = false) =>
+        Assemble(path, 0, ColecoRoms.Os7Size, symbols: new Dictionary<string, long> { ["PAL"] = pal ? 1 : 0 });
 
     /// <summary>
     ///  Assembles EOS.
@@ -166,12 +168,18 @@ internal static class ColecoSdkModules
     internal static AssemblyResult AssembleDisk(string path) =>
         Assemble(path, DiskFirmwareOrigin, AdamRoms.DiskSize, "M6801");
 
-    private static AssemblyResult Assemble(string path, int origin, int size, string cpu = "Z80")
+    private static AssemblyResult Assemble(
+        string path,
+        int origin,
+        int size,
+        string cpu = "Z80",
+        IReadOnlyDictionary<string, long>? symbols = null)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
         AssemblySource source = new(File.ReadAllText(full), full);
@@ -183,7 +191,7 @@ internal static class ColecoSdkModules
     }
 
     /// <summary>
-    ///  Adds OS7's source to a session's debug information when the machine runs the OS7 it assembles to.
+    ///  Adds OS7's source to a session's debug information when the machine runs the NTSC or PAL OS7 it assembles to.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -193,9 +201,15 @@ internal static class ColecoSdkModules
     {
         string source = Path.Join(SourceDirectory(directory), Os7Source);
         if (!File.Exists(source)) { return; }
-        AssemblyResult result = AssembleOs7(source);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(os7)) { return; }
-        debug.Add(new SourceMapModule(result, area));
+        foreach (bool pal in (ReadOnlySpan<bool>)[false, true])
+        {
+            AssemblyResult result = AssembleOs7(source, pal);
+            if (result.Sections[0].Bytes.Span.SequenceEqual(os7))
+            {
+                debug.Add(new SourceMapModule(result, area));
+                return;
+            }
+        }
     }
 
     /// <summary>

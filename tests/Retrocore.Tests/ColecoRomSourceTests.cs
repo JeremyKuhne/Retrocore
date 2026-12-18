@@ -11,10 +11,10 @@ using Retrocore.Machines.Coleco;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, its EOS source to the first
-///  half of the Adam's EOS chip, its SmartWriter source to SmartWriter's three ROMs and the second half of EOS's chip,
-///  its keyboard firmware source to the keyboard 6801's ROM, and the debugger shows the Z80's sources where the machine
-///  runs those ROMs.
+///  The SDK's OS7 source assembles to the NTSC OS7 ROM, the ColecoVision's and the Adam's, and with PAL set the PAL
+///  one, its EOS source to the first half of the Adam's EOS chip, its SmartWriter source to SmartWriter's three ROMs
+///  and the second half of EOS's chip, its keyboard firmware source to the keyboard 6801's ROM, and the debugger shows
+///  the Z80's sources where the machine runs those ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -26,6 +26,8 @@ namespace Retrocore.Tests;
 public sealed class ColecoRomSourceTests
 {
     private const string Os7Hash = "990BF1956F10207D8781B619EB74F89B00D921C8D45C95C334C16C8CCECA09AD";
+
+    private const string PalOs7Hash = "FB4A898EB93B19B36773D87A6C70EB28F981B2686BEBDD2D431B05DCDF9CFFD4";
 
     private const string EosHash = "CD012DB8816FCEBF0790FBC30F16D003ECD9CCFEA844451C04B4A78C631CCED3";
 
@@ -44,7 +46,7 @@ public sealed class ColecoRomSourceTests
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Coleco");
 
     /// <summary>
-    ///  OS7's source assembles to the ROM's 8K.
+    ///  OS7's source assembles to the NTSC ROM's 8K.
     /// </summary>
     [TestMethod]
     public void Os7SourceMatchesTheRom()
@@ -52,6 +54,17 @@ public sealed class ColecoRomSourceTests
         AssemblyResult result = ColecoSdkModules.AssembleOs7(Path.Join(Inputs, ColecoSdkModules.Os7Source));
         result.Sections[0].Bytes.Length.Should().Be(ColecoRoms.Os7Size);
         Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(Os7Hash);
+    }
+
+    /// <summary>
+    ///  With PAL set to 1, OS7's source assembles to the PAL ROM's 8K.
+    /// </summary>
+    [TestMethod]
+    public void PalOs7SourceMatchesTheRom()
+    {
+        AssemblyResult result = ColecoSdkModules.AssembleOs7(Path.Join(Inputs, ColecoSdkModules.Os7Source), pal: true);
+        result.Sections[0].Bytes.Length.Should().Be(ColecoRoms.Os7Size);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span)).Should().Be(PalOs7Hash);
     }
 
     /// <summary>
@@ -294,6 +307,27 @@ public sealed class ColecoRomSourceTests
             built.CommonPrefixLength(chip).Should().Be(chip.Length, $"the source should assemble to {dump}");
             built.Length.Should().Be(chip.Length);
         }
+    }
+
+    /// <summary>
+    ///  With the dump present, the PAL build is byte for byte <c>colecop</c>'s chip.
+    /// </summary>
+    [TestMethod]
+    public void PalOs7SourceMatchesTheDump()
+    {
+        string dump = Path.Join("colecop", "r72114a_8317.u2");
+        string? path = ColecoMameTraces.Directory is { } directory ? Path.Join(directory, dump) : null;
+        if (path is null || !File.Exists(path))
+        {
+            Assert.Inconclusive($"Set RETROCORE_COLECO_ROMS to a folder with MAME's sets unzipped ({dump}).");
+        }
+
+        byte[] chip = File.ReadAllBytes(path);
+        ReadOnlySpan<byte> built = ColecoSdkModules.AssembleOs7(Path.Join(Inputs, ColecoSdkModules.Os7Source), pal: true)
+            .Sections[0].Bytes.Span;
+
+        built.CommonPrefixLength(chip).Should().Be(chip.Length, $"the source should assemble to {dump}");
+        built.Length.Should().Be(chip.Length);
     }
 
     /// <summary>

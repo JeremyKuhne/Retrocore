@@ -87,8 +87,8 @@ a separate VS Code window running the in-repo extension, on
 `sample\trs80\hello.asm` or the files given with `-File`. That window has its own
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
-without dumps, from the SDK's ROM sources; the Lisa and NTSC ColecoVision can also launch without dumps from theirs.
-PAL ColecoVision and the Adam need dumps. `-RomDirectory` (or
+without dumps, from the SDK's ROM sources; the Lisa and ColecoVision (NTSC or PAL) can also launch without dumps from theirs.
+The Adam needs dumps. `-RomDirectory` (or
 `RETROCORE_IIE_ROMS`) lets the IIe launch configurations use your IIe dumps instead, and
 `tools\Start-IIeDevelopment.ps1 <rom directory>` opens the IIe sample with them.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
@@ -114,9 +114,9 @@ their sources, the PET its BASIC, screen editor and kernal from theirs, the BBC 
 character ROM, the Atari 400 and 800 their OS, floating point package, Atari BASIC and the
 810's firmware, and the Kaypro II its monitor ROM from its source. The Apple Lisa 2 builds
 every chip from its source when no folder of MAME's dumps is named and the cache has no whole set
-([the Lisa guide](../docs/Lisa.md)). The ColecoVision runs OS7
-from its source when no folder of MAME's `coleco` dump is named and the cache has none; PAL needs `colecop`'s
-dump in `romDirectory`, `RETROCORE_COLECO_ROMS` or the cache. The Coleco Adam runs only on dumps (the debugger
+([the Lisa guide](../docs/Lisa.md)). The ColecoVision, NTSC or PAL, runs OS7
+from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none.
+The Coleco Adam runs only on dumps (the debugger
 shows OS7, EOS and SmartWriter sources), and needs MAME's `adam` and `adam_kb` sets there, `adam_ddp` for its Digital Data Pack
 drive, `adam_fdc` for its disk drives and `adam_prn` for its printer.
 

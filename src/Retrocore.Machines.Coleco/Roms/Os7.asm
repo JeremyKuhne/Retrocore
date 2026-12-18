@@ -18,9 +18,19 @@
 ;; routine's code has no name of Coleco's, its code is DO_ and its entry's name (DO_PLAY_SONGS); the other labels
 ;; are our own, named after what each routine does.
 ;;
-;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROM.
+;; Assembles byte-identically to the NTSC OS7 (MAME's coleco set) or, with PAL set to 1, the PAL one (its colecop
+;; set's r72114a_8317.u2). The PAL chip differs in 49 bytes: AMERICA (50 frames a second), TITLE_DELAY's count, and
+;; the unused gaps, which hold other bytes than the NTSC chip's $FF; each difference is an .if PAL block.
+;;
+;; Maintained by hand. ColecoRomSourceTests check that it assembles byte-identically to the ROMs.
 
 .cpu Z80
+
+.ifndef PAL
+;; 1 assembles the PAL OS7, 0 (the default) the NTSC one.
+PAL = 0
+.endif
+.assert (PAL = 0) | (PAL = 1), "PAL is 0 or 1."
 
 ; Ports.
 KEYPAD_MODE = $80                   ;; any write sets the controllers to read their keypads
@@ -111,26 +121,54 @@ GAME_NAME = $8024
 RESET:
     LD SP,STACK
     JP POWER_UP
+.if PAL
+    .byte $11, $83 ; unused
+.else
     .res 2,$FF                      ; unused
+.endif
 ;; The restarts RST $08 to RST $30 go to the cartridge's jumps at RST_8H_RAM to RST_30H_RAM.
 RST_8H:
     JP RST_8H_RAM
+.if PAL
+    .byte $C1, $EB, $39, $00, $94 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 RST_10H:
     JP RST_10H_RAM
+.if PAL
+    .byte $10, $EF, $39, $11, $53 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 RST_18H:
     JP RST_18H_RAM
+.if PAL
+    .byte $CC, $BF, $CE, $21, $D1 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 RST_20H:
     JP RST_20H_RAM
+.if PAL
+    .byte $E9, $EF, $BA, $84, $82 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 RST_28H:
     JP RST_28H_RAM
+.if PAL
+    .byte $20, $FE, $AE, $B1, $D1 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 RST_30H:
     JP RST_30H_RAM
+.if PAL
+    .byte $56, $BA, $76, $80, $F3 ; unused
+.else
     .res 5,$FF                      ; unused
+.endif
 ;; The maskable interrupt (mode 1) goes to the cartridge's IRQ_INT_VECT.
 IRQ:
     JP IRQ_INT_VECT
@@ -157,13 +195,21 @@ RAND_GEN_SHIFT:
     LD [RAND_NUM],HL
     LD A,L
     RET
+.if PAL
+    .byte $4C, $20, $B8, $FF, $D5, $2C, $18, $81, $D6, $49, $39, $FE, $F0 ; unused
+.else
     .res 13,$FF                      ; unused
+.endif
 ;; The video display processor's interrupt, the Z80's NMI, goes to the cartridge's NMI_INT_VECT.
 NMI:
     JP NMI_INT_VECT
 ;; 60 for the NTSC OS7 (50 in the PAL one), the frames in a second.
 AMERICA:
-    .byte $3C
+.if PAL
+    .byte 50
+.else
+    .byte 60
+.endif
 ;; The address of the letter A's pattern in the font, for a cartridge's own copies of letters.
 ASCII_TABLE:
     .word FONT_LETTERS
@@ -3361,8 +3407,8 @@ DEBOUNCE_ARM_DONE:
     POP BC
     RET
 ;; The title screen: the COLECOVISION logo and the copyright in graphics mode I. With a cartridge, its name lines
-;; from GAME_NAME, a delay of about 11 seconds, and the game starts at START_GAME; without one, a notice to turn the
-;; power off before inserting one, for about 66 seconds, then a blank screen for good.
+;; from GAME_NAME, a delay of about 11 seconds (3 in the PAL OS7), and the game starts at START_GAME; without one, a
+;; notice to turn the power off before inserting one, for about 66 seconds, then a blank screen for good.
 TITLE_SCREEN:
     LD HL,$0000
     LD DE,$4000
@@ -3746,9 +3792,13 @@ PUT_CENTERED:
     LD A,$02
     CALL PUT_VRAM
     RET
-;; The title's delay before the game starts.
+;; The title's delay before the game starts: shorter in the PAL OS7.
 TITLE_DELAY:
+.if PAL
+    LD HL,$0600
+.else
     LD HL,$1700
+.endif
 ;; Waits HL times about 255 loops.
 ;; In: HL = the count
 DELAY:
@@ -4597,7 +4647,11 @@ FLIP_PATTERN_ROW:
     OR C
     JR NZ,FLIP_PATTERN_ROW
     RET
+.if PAL
+    .byte $9A, $0F, $6F, $FF ; unused
+.else
     .res 4,$FF                      ; unused
+.endif
 ;; OS7's jump table: the entries cartridges call, whose addresses stay put. The entries ending in P take their
 ;; parameters as a Pascal program passes them.
 PLAY_SONGS:

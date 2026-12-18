@@ -119,7 +119,8 @@ internal sealed partial class DebugSession
                     // here: the pointer is data in its run, and where it points an entry in that one's.
                     // Pointer bytes already data, as a source's .word is, are read as they are; bytes that are code
                     // make the pointer no pointer.
-                    if (reference.Kind == DisassemblyReferenceKind.IndirectJump
+                    if (set.PcWrapBits == set.AddressBits
+                        && reference.Kind == DisassemblyReferenceKind.IndirectJump
                         && Pointer(image, origin, runs, set, reference, index) is { } pointer
                         && !IsCode(regions, pointer.Low)
                         && !IsCode(regions, pointer.High))
@@ -221,13 +222,16 @@ internal sealed partial class DebugSession
             kinds.AsSpan(at - origin, Math.Min(region.Length, end - at)).Fill(GuessKind.Data);
         }
 
+        bool wrap = length == ViewSize && set.PcWrapBits < set.AddressBits;
         foreach (DisassembledInstruction instruction in result.Instructions)
         {
             int address = (int)instruction.Address;
             kinds[address - origin] = GuessKind.Start;
-            for (int index = 1; index < instruction.Size && address + index < end; index++)
+            for (int index = 1; index < instruction.Size; index++)
             {
-                kinds[address + index - origin] = GuessKind.Operand;
+                int operand = address + index;
+                if (!wrap && operand >= end) { break; }
+                kinds[(wrap ? (operand - origin) & (ViewSize - 1) : operand - origin)] = GuessKind.Operand;
             }
         }
 
@@ -382,8 +386,10 @@ internal sealed partial class DebugSession
     private IEnumerable<int> GuessEntries(DebugMemoryBank? bank, IEnumerable<int> codeLabels)
     {
         IDebugTarget? runner = bank is null ? Target : bank.InstructionSet is not null ? SecondProcessor : null;
-        uint mask = (bank?.InstructionSet ?? Target.InstructionSet).AddressMask;
-        if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
+        InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
+        uint mask = set.AddressMask;
+        if (runner is not null && IsBankedProgram(set, bank)) { yield return (int)(runner.ProgramCounter & mask); }
+        else if (runner?.Registers.Value(runner.Frame, ProgramCounter) is { } pc) { yield return (int)(pc & mask); }
         foreach (int label in codeLabels) { yield return label; }
     }
 }

@@ -29,6 +29,9 @@ internal sealed partial class DebugSession
     ///  or a statement's or analysis's start.
     /// </param>
     /// <param name="MarkedCodeBoundary">What ends a marked instruction early: another start, or data marked.</param>
+    /// <param name="PcMask">The offset mask in a banked program window, or -1 in a linear window.</param>
+    /// <param name="ModeAddress">The stopped instruction's address when its live decode mode is available.</param>
+    /// <param name="DecodeMode">The CPU mode at that address.</param>
     private sealed record SpaceAnalysis(
         ListingMemory Memory,
         InstructionSet Set,
@@ -40,5 +43,8 @@ internal sealed partial class DebugSession
         Func<int, DebugPosition?> Position,
         Func<int, bool> Marked,
         Func<int, bool> Boundary,
-        Func<int, bool> MarkedCodeBoundary);
+        Func<int, bool> MarkedCodeBoundary,
+        int PcMask,
+        uint? ModeAddress,
+        IsaDecodeState DecodeMode);
 }

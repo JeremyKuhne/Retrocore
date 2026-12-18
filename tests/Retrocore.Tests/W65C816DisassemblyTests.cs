@@ -47,6 +47,47 @@ public sealed partial class W65C816DisassemblyTests
     }
 
     /// <summary>
+    ///  The memory inspector decodes the stopped opcode with its live width and reads its operands within PBR.
+    /// </summary>
+    /// <param name="pc">The program address at a bank seam.</param>
+    /// <param name="atBoundary">Whether the stopped state can supply a width.</param>
+    [TestMethod]
+    [DataRow(0x12FFFF, true)]
+    [DataRow(0xFFFFFF, true)]
+    [DataRow(0x12FFFF, false)]
+    public void InspectorUsesLiveWidthOnlyAtABankedInstructionBoundary(int pc, bool atBoundary)
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, (uint)pc, status: 0x04, emulation: false);
+        target.AtBoundary = atBoundary;
+        target.Fill = 0xDB;
+        uint bank = (uint)pc & 0xFF0000;
+        target.Bytes[(uint)pc] = 0xA9;
+        target.Bytes[bank] = 0x34;
+        target.Bytes[bank + 1] = 0x12;
+
+        JsonObject result = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = $"0x{pc:X6}",
+            ["address"] = 0xFFFF
+        });
+
+        result.Int("address").Should().Be(0xFFFF);
+        if (atBoundary)
+        {
+            JsonObject instruction = result.Object("instruction") ?? throw new AssertFailedException("Expected a decoded instruction.");
+            instruction.String("text").Should().Be("LDA #$1234");
+            instruction.Int("size").Should().Be(3);
+        }
+        else
+        {
+            result["instruction"].Should().BeNull();
+        }
+
+        target.Reads.Should().OnlyContain(address => (address & 0xFF0000) == bank);
+    }
+
+    /// <summary>
     ///  The instruction at PC uses the stopped width and wraps operand reads within PBR, not the listing.
     /// </summary>
     /// <param name="pc">The program address at a bank seam.</param>
@@ -102,7 +143,7 @@ public sealed partial class W65C816DisassemblyTests
         uint start = atBoundary && !running ? 0x138000u : 0x128000u;
         target.Bytes[start] = 0xA9;
 
-        client.Fails("retro/memory/inspect", new JsonObject { ["memoryReference"] = $"0x{start:X6}" })
+        client.Fails("retro/memory/listing", new JsonObject { ["memoryReference"] = $"0x{start:X6}" })
             .Should().Contain("banked W65C816");
 
         JsonObject[] list = Disassemble(client, start, count: 3);

@@ -30,7 +30,7 @@ internal sealed partial class DebugSession
         string reference = Required(args, "memoryReference");
         long start = MemoryReference(reference, out DebugMemoryBank? bank) + (args.Int("offset") ?? 0);
         InstructionSet set = bank?.InstructionSet ?? Target.InstructionSet;
-        bool bankedProgram = bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
+        bool bankedProgram = IsBankedProgram(set, bank);
         if (!bankedProgram) { RequireLinearDebugSpace(bank); }
         int skip = args.Int("instructionOffset") ?? 0;
         int count = args.Int("instructionCount") ?? 0;
@@ -82,6 +82,9 @@ internal sealed partial class DebugSession
 
         return new JsonObject { ["instructions"] = instructions.ToJsonArray() };
     }
+
+    private static bool IsBankedProgram(InstructionSet set, DebugMemoryBank? bank) =>
+        bank is null && set.Name == "W65C816" && set.PcWrapBits < set.AddressBits;
 
     private JsonObject DisassembleBankedProgram(InstructionSet set, uint start, int skip, int count, bool symbols)
     {

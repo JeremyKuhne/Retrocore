@@ -29,6 +29,11 @@ public sealed partial class W65C816DisassemblyTests
         internal Dictionary<uint, byte> Bytes { get; } = [];
 
         /// <summary>
+        ///  Gets or sets the fill byte when the test makes the whole mapped CPU space readable.
+        /// </summary>
+        internal byte? Fill { get; set; }
+
+        /// <summary>
         ///  Gets the observed debugger reads, in order.
         /// </summary>
         internal List<uint> Reads { get; } = [];
@@ -61,6 +66,7 @@ public sealed partial class W65C816DisassemblyTests
                 "get_Regions" => Array.Empty<DebugRegion>(),
                 "get_Banks" => Array.Empty<DebugMemoryBank>(),
                 "get_AddressSpaces" => Array.Empty<IAddressSpace>(),
+                "get_Runtimes" => Array.Empty<ILanguageRuntime>(),
                 "get_Devices" => Create<IDeviceService, BankedTarget>(),
                 "get_Installed" => Array.Empty<IDevice>(),
                 nameof(IDeviceService.Hardware) => Array.Empty<HardwareRow>(),
@@ -82,7 +88,7 @@ public sealed partial class W65C816DisassemblyTests
             Reads.Add(address);
             return Bytes.TryGetValue(address, out byte value)
                 ? value
-                : throw new AssertFailedException($"Unexpected disassembly read at ${address:X6}.");
+                : Fill ?? throw new AssertFailedException($"Unexpected disassembly read at ${address:X6}.");
         }
     }
 }

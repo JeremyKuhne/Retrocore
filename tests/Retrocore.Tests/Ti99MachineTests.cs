@@ -69,7 +69,7 @@ public class Ti99MachineTests
             Ti99Machine machine = new(new Ti99Roms(Rom(), Groms(stride)));
             ReadGrom(machine, 0x0000).Should().Be(0x00);
             ReadGrom(machine, 0x2005).Should().Be(0x45);
-            ReadGrom(machine, 0x47FF).Should().Be(unchecked((byte)(0x80 + 0x17FF)));
+            ReadGrom(machine, 0x57FF).Should().Be(unchecked((byte)(0x80 + 0x17FF)));
         }
 
         Action shortRom = () => _ = new Ti99Roms(new byte[0x1000], Groms(Tmc0430.Size));
@@ -148,7 +148,8 @@ public class Ti99MachineTests
     }
 
     /// <summary>
-    ///  A tone reaches the host's samples at 48 kHz: a second's clocks give about 48,000 samples that swing.
+    ///  A tone reaches the host's samples at 48 kHz: a tenth of a second's clocks give about 4,800 samples that
+    ///  swing.
     /// </summary>
     [TestMethod]
     public void SoundReachesTheSink()
@@ -178,7 +179,9 @@ public class Ti99MachineTests
         IMachineLifecycle lifecycle = machine;
         machine.Run(1_000);
         ((IMemoryInspection)machine).Poke(0x8310, 0x77);
-        machine.Console.Bus.Psi.WriteBit(2, value: true);
+        machine.Console.ExternalInterrupt = true;
+        machine.Console.Bus.Psi.WriteBit(1, value: true);
+        machine.Console.Bus.Psi.InterruptLevel.Should().Be(1);
 
         lifecycle.Supported.Should().Be(ResetKind.PowerOn);
         Action warm = () => lifecycle.Reset(ResetKind.Warm);

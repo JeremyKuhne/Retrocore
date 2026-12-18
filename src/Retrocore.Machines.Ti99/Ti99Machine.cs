@@ -102,9 +102,10 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     }
 
     /// <summary>
-    ///  Switches the console off and on: RESET reaches the processor, the TMS 9901 and the video display processor,
-    ///  and the scratchpad is cleared. The console has no reset button; the video display processor's memory keeps
-    ///  what it holds.
+    ///  Switches the console off and on, as far as this model goes: RESET reaches the processor, the TMS 9901 and the
+    ///  video display processor, the scratchpad is cleared and the sound chip silenced. The console has no reset
+    ///  button. The video display processor's memory, the GROMs' addresses, the tone periods and a pending LOAD are
+    ///  left as they were.
     /// </summary>
     public void PowerOn()
     {
@@ -191,19 +192,13 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The cartridge space reads nothing without a cartridge, and the I/O port's spaces nothing without a card.
+    ///   The cartridge space reads nothing without a cartridge.
     ///  </para>
     /// </remarks>
     MemoryKind IMemoryInspection.KindAt(uint address)
     {
         Ti99MemoryArea area = Ti99Bus.AreaAt((ushort)address);
-        return area switch
-        {
-            Ti99MemoryArea.Cartridge when Console.Bus.Cartridge is null => MemoryKind.None,
-            Ti99MemoryArea.LowExpansion or Ti99MemoryArea.Dsr or Ti99MemoryArea.HighExpansion
-                when Console.Bus.IoPort is null => MemoryKind.None,
-            _ => Kind(area)
-        };
+        return area == Ti99MemoryArea.Cartridge && Console.Bus.Cartridge is null ? MemoryKind.None : Kind(area);
     }
 
     /// <inheritdoc/>
@@ -226,11 +221,12 @@ public sealed class Ti99Machine : IMachine, IMachineClock, IMachineLifecycle, IA
         Console.Bus.Ram[(int)address & (Ti99Bus.RamSize - 1)] = value;
     }
 
+    // The I/O port's spaces count as nothing, since a peek cannot reach a card there (Ti99Bus.Peek).
     private static MemoryKind Kind(Ti99MemoryArea area) => area switch
     {
         Ti99MemoryArea.Scratchpad => MemoryKind.Ram,
-        Ti99MemoryArea.Rom or Ti99MemoryArea.Cartridge or Ti99MemoryArea.Dsr => MemoryKind.Rom,
-        Ti99MemoryArea.LowExpansion or Ti99MemoryArea.HighExpansion => MemoryKind.Ram,
+        Ti99MemoryArea.Rom or Ti99MemoryArea.Cartridge => MemoryKind.Rom,
+        Ti99MemoryArea.LowExpansion or Ti99MemoryArea.Dsr or Ti99MemoryArea.HighExpansion => MemoryKind.None,
         _ => MemoryKind.Io
     };
 }

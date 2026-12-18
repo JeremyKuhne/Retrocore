@@ -129,7 +129,7 @@ internal sealed partial class ExpressionEvaluator
     }
 
     // A coprocessor's memory is its bank's space in the hints file; the machine CPU's is the empty one.
-    private static string OwnSpace(IDebugTarget target) => target is SoftCardDebugTarget softCard ? softCard.Bank.Name : "";
+    private static string OwnSpace(IDebugTarget target) => target.Processor.Memory is DebugMemoryBank bank ? bank.Name : "";
 
     private static string Space(DebugMemoryBank? bank, bool cpu, string outer) => bank?.Name ?? (cpu ? "" : outer);
 

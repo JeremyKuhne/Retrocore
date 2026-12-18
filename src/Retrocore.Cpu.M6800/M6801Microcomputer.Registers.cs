@@ -72,6 +72,19 @@ public sealed partial class M6801Microcomputer<TBus, TPins>
         }
     }
 
+    // ReadRegister without its side effects: no flag armed or cleared, no latch, no strobe.
+    private byte PeekRegister(ushort address) => address switch
+    {
+        0x04 or 0x06 when IsSingleChip => Port3Value(),
+        0x08 => _timerControl,
+        0x09 => (byte)(_counter >> 8),
+        0x0D => (byte)(_capture >> 8),
+        0x0F => _port3Control,
+        0x11 => _serialStatus,
+        0x12 => _receiveData,
+        _ => ReadRegister(address)
+    };
+
     private void WriteRegister(ushort address, byte value)
     {
         switch (address)

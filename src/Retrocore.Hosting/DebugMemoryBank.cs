@@ -40,6 +40,10 @@ namespace Retrocore.Hosting;
 ///  such as the Apple III's RAM under its ROM, written unless write protection is on; null to go by
 ///  <paramref name="ReadsHere"/>, or by the areas.
 /// </param>
+/// <param name="ScopesAreas">
+///  Whether only the modules naming the bank's areas describe it, as for a processor's own memory beside the machine's,
+///  such as one of the Adam's 6801s; see <see cref="IAreaScopedMemory"/>.
+/// </param>
 /// <param name="PartAt">
 ///  The part of the bank an address is in, named by the switch that puts it in the CPU's view, such as the IIe's
 ///  alternate zero page and stack (ALTZP), for the memory map; null for a bank that is all one part.
@@ -55,7 +59,8 @@ internal sealed record DebugMemoryBank(
     Func<ushort, bool>? CanPoke = null,
     Func<ushort, bool>? ReadsHere = null,
     Func<ushort, string?>? PartAt = null,
-    Func<ushort, bool>? WritesHere = null) : IAddressSpace
+    Func<ushort, bool>? WritesHere = null,
+    bool ScopesAreas = false) : IAddressSpace
 {
     /// <inheritdoc/>
     public int UnitBits => 8;

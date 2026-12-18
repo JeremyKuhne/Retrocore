@@ -176,8 +176,10 @@ public sealed class Ti99Machine
     {
         get
         {
+            // A RESET not yet run leaves PC where it was, which may be the entry already.
             ReadOnlySpan<byte> rom = Console.Bus.Rom;
-            return IMachineLifecycle.AtEntry(Console.Processor, (rom[2] << 8) | rom[3]);
+            return !Console.Processor.IsResetPending
+                && IMachineLifecycle.AtEntry(Console.Processor, (rom[2] << 8) | rom[3]);
         }
     }
 

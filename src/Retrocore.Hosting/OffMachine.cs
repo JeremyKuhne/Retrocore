@@ -717,6 +717,7 @@ internal static class OffMachine
             DebugMachines.ColecoVision => ColecoDebugTarget.Launch(args),
             DebugMachines.Adam => AdamDebugTarget.Launch(args),
             DebugMachines.Alto => AltoDebugTarget.Launch(args),
+            DebugMachines.Ti99 => Ti99DebugTarget.Launch(args),
             _ => throw new ArgumentException($"A machine that is off cannot yet be a {machine}.")
         };
     }

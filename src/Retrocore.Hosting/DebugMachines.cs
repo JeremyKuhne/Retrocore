@@ -120,6 +120,11 @@ internal static class DebugMachines
     internal const string Alto = "alto";
 
     /// <summary>
+    ///  The TI-99/4A, with its keyboard.
+    /// </summary>
+    internal const string Ti99 = "ti99-4a";
+
+    /// <summary>
     ///  Gets the machine a launch names.
     /// </summary>
     /// <param name="machine">The launch's <c>machine</c> value.</param>
@@ -147,11 +152,12 @@ internal static class DebugMachines
         ColecoVision => ColecoVision,
         Adam => Adam,
         Alto => Alto,
+        Ti99 => Ti99,
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
                 + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", \"{Atari}\", \"{Lisa}\", "
-                + $"\"{ColecoVision}\", \"{Adam}\" and \"{Alto}\".")
+                + $"\"{ColecoVision}\", \"{Adam}\", \"{Alto}\" and \"{Ti99}\".")
     };
 }

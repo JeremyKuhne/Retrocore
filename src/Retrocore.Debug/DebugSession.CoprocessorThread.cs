@@ -12,6 +12,6 @@ internal sealed partial class DebugSession
     ///  A coprocessor's thread: one of the machine's processors other than its own CPU.
     /// </summary>
     /// <param name="Id">The thread's id, the same while the machine has the processor.</param>
-    /// <param name="View">The view the session runs the processor through.</param>
-    private readonly record struct CoprocessorThread(int Id, IDebugTarget View);
+    /// <param name="Processor">The processor.</param>
+    private readonly record struct CoprocessorThread(int Id, IDebugProcessor Processor);
 }

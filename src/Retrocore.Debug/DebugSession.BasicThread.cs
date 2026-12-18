@@ -125,7 +125,7 @@ internal sealed partial class DebugSession
         {
             threads.Add((JsonNode)new JsonObject
             {
-                ["id"] = coprocessor.Id, ["name"] = coprocessor.View.Processor.ThreadName
+                ["id"] = coprocessor.Id, ["name"] = coprocessor.Processor.ThreadName
             });
         }
 

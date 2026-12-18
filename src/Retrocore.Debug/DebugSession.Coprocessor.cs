@@ -11,7 +11,7 @@ namespace Retrocore.Debug;
 // machine's CPU, from FirstCoprocessorThread up in the order of IDebugTarget.Processors.
 //
 // Where only the CPU that has the bus runs, as the SoftCard's Z80 and the Apple's 6502 do, the run checks
-// breakpoints, steps and observes calls on that CPU's view, and a stop is that CPU's thread's. Each thread keeps its
+// breakpoints, steps and observes calls on that CPU, and a stop is that CPU's thread's. Each thread keeps its
 // own frames, registers and disassembly; a coprocessor's memory references name its address space as a bank, such as
 // z80:0x0100 or keyboard:0x0080.
 //
@@ -39,12 +39,12 @@ internal sealed partial class DebugSession
     private int _stoppedThread = 1;
 
     /// <summary>
-    ///  Gets the view of the processor that has the bus: the SoftCard Z80's while it has it, else the machine's CPU.
+    ///  Gets the processor that has the bus: the SoftCard Z80's while it has it, else the machine's CPU.
     /// </summary>
-    private IDebugTarget Cpu => _target?.ActiveProcessor is IDebugTarget active ? active : Target;
+    private IDebugProcessor Cpu => _target?.ActiveProcessor ?? Target.Processor;
 
-    // Whether a view is the machine's own CPU rather than a coprocessor.
-    private bool IsMachineCpu(IDebugTarget view) => ReferenceEquals(view, _target);
+    // Whether a processor is the machine's own CPU rather than a coprocessor.
+    private bool IsMachineCpu(IDebugProcessor processor) => ReferenceEquals(processor, _target?.Processor);
 
     // The coprocessors' threads, built from the list of processors they came from, which stays the same list while
     // its processors do; one object, so a lookup on the run's thread sees a list and its threads together.
@@ -62,10 +62,7 @@ internal sealed partial class DebugSession
                 List<CoprocessorThread> threads = [];
                 for (int index = 1; processors is not null && index < processors.Count && index <= MaximumCoprocessors; index++)
                 {
-                    if (processors[index] is IDebugTarget view)
-                    {
-                        threads.Add(new(FirstCoprocessorThread + index - 1, view));
-                    }
+                    threads.Add(new(FirstCoprocessorThread + index - 1, processors[index]));
                 }
 
                 built = new(processors, [.. threads]);
@@ -76,35 +73,35 @@ internal sealed partial class DebugSession
         }
     }
 
-    // The thread a CPU's view runs as.
-    private int ThreadOf(IDebugTarget view)
+    // The thread a CPU runs as.
+    private int ThreadOf(IDebugProcessor processor)
     {
-        if (IsMachineCpu(view) || _target is null) { return 1; }
+        if (IsMachineCpu(processor) || _target is null) { return 1; }
         foreach (CoprocessorThread thread in CoprocessorThreads)
         {
-            if (ReferenceEquals(thread.View, view)) { return thread.Id; }
+            if (ReferenceEquals(thread.Processor, processor)) { return thread.Id; }
         }
 
         return FirstCoprocessorThread;
     }
 
-    // The view of a coprocessor's thread the machine has now; null for any other thread.
-    private IDebugTarget? CoprocessorOf(int thread)
+    // The processor of a coprocessor's thread the machine has now; null for any other thread.
+    private IDebugProcessor? CoprocessorOf(int thread)
     {
         foreach (CoprocessorThread coprocessor in CoprocessorThreads)
         {
-            if (coprocessor.Id == thread) { return coprocessor.View; }
+            if (coprocessor.Id == thread) { return coprocessor.Processor; }
         }
 
         return null;
     }
 
-    // Whether a processor's view is one of the machine's coprocessors now: false once its card has gone.
-    private bool IsCoprocessor(object view)
+    // Whether a processor is one of the machine's coprocessors now: false once its card has gone.
+    private bool IsCoprocessor(object processor)
     {
         foreach (CoprocessorThread thread in CoprocessorThreads)
         {
-            if (ReferenceEquals(thread.View, view)) { return true; }
+            if (ReferenceEquals(thread.Processor, processor)) { return true; }
         }
 
         return false;
@@ -112,7 +109,7 @@ internal sealed partial class DebugSession
 
     // The machine's second processor, such as the SoftCard's Z80, whose thread is FirstCoprocessorThread; null
     // without one.
-    private IDebugTarget? SecondProcessor => CoprocessorOf(FirstCoprocessorThread);
+    private IDebugProcessor? SecondProcessor => CoprocessorOf(FirstCoprocessorThread);
 
     // Tells the client of the coprocessor threads that started or exited since the threads were these, as a card
     // going in or out does; a stop on a thread that exited becomes the machine CPU's.
@@ -137,19 +134,19 @@ internal sealed partial class DebugSession
     // are for and how many boundaries each had reached at the last check. A machine's list is fixed once built, as
     // the Adam's is; the SoftCard's Z80, which comes and goes, takes the bus instead.
     private IDebugTarget? _besideOf;
-    private (IDebugTarget View, IBesideProcessor Processor)[] _beside = [];
+    private (IDebugProcessor Processor, IBesideProcessor Beside)[] _beside = [];
     private ulong[] _besideMet = [];
 
     // The processors that run beside the machine's CPU, in thread order.
-    private (IDebugTarget View, IBesideProcessor Processor)[] Beside
+    private (IDebugProcessor Processor, IBesideProcessor Beside)[] Beside
     {
         get
         {
             if (!ReferenceEquals(_besideOf, _target))
             {
                 _besideOf = _target;
-                _beside = [.. Coprocessors.OfType<IBesideProcessor>().Select(processor => ((IDebugTarget)processor, processor))];
-                _besideMet = [.. _beside.Select(beside => beside.Processor.Boundaries)];
+                _beside = [.. Coprocessors.OfType<IBesideProcessor>().Select(processor => ((IDebugProcessor)processor, processor))];
+                _besideMet = [.. _beside.Select(beside => beside.Beside.Boundaries)];
             }
 
             return _beside;
@@ -162,18 +159,18 @@ internal sealed partial class DebugSession
     // but not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
     private bool BesideStops(bool check)
     {
-        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
-            ulong boundaries = beside[index].Processor.Boundaries;
+            ulong boundaries = beside[index].Beside.Boundaries;
             if (boundaries == _besideMet[index]) { continue; }
             _besideMet[index] = boundaries;
-            IDebugTarget view = beside[index].View;
-            if (!check || !view.Processor.IsInstructionBoundary) { continue; }
-            LeftBoundary(view);
-            if (Hit(view.Processor.ProgramCounter, view) is { } hit)
+            IDebugProcessor cpu = beside[index].Processor;
+            if (!check || !cpu.IsInstructionBoundary) { continue; }
+            LeftBoundary(cpu);
+            if (Hit(cpu.ProgramCounter, cpu) is { } hit)
             {
-                Stopped(hit, ThreadOf(view));
+                Stopped(hit, ThreadOf(cpu));
                 return false;
             }
         }
@@ -197,40 +194,40 @@ internal sealed partial class DebugSession
     // Passes the boundaries the processors beside the machine's CPU are at, as continuing does.
     private void PassBeside()
     {
-        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
-        for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Processor.Boundaries; }
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
+        for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Beside.Boundaries; }
     }
 
     // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so
     // the run does not meet it again; a new one, even at the address of the last.
-    private void MetBeside(IDebugTarget view)
+    private void MetBeside(IDebugProcessor cpu)
     {
-        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
-            if (!ReferenceEquals(beside[index].View, view) || _besideMet[index] == beside[index].Processor.Boundaries)
+            if (!ReferenceEquals(beside[index].Processor, cpu) || _besideMet[index] == beside[index].Beside.Boundaries)
             {
                 continue;
             }
 
-            _besideMet[index] = beside[index].Processor.Boundaries;
-            LeftBoundary(view);
+            _besideMet[index] = beside[index].Beside.Boundaries;
+            LeftBoundary(cpu);
         }
     }
 
-    // The machine's other processors' views, in thread order from FirstCoprocessorThread.
-    private IEnumerable<IDebugTarget> Coprocessors => CoprocessorThreads.Select(thread => thread.View);
+    // The machine's other processors, in thread order from FirstCoprocessorThread.
+    private IEnumerable<IDebugProcessor> Coprocessors => CoprocessorThreads.Select(thread => thread.Processor);
 
     // Whether a thread is a coprocessor's that the machine has now.
     private bool IsCoprocessorThread(int thread) => CoprocessorOf(thread) is not null;
 
-    // The view a thread shows: a coprocessor's for its thread while it is installed, else the machine's CPU.
-    private IDebugTarget ThreadTarget(int thread) => CoprocessorOf(thread) ?? Target;
+    // The processor a thread shows: a coprocessor for its thread while it is installed, else the machine's CPU.
+    private IDebugProcessor ThreadProcessor(int thread) => CoprocessorOf(thread) ?? Target.Processor;
 
     // The bank that names a thread's addresses in memory references: a coprocessor's own address space, none for the
     // machine's CPU.
     private DebugMemoryBank? ThreadBank(int thread) =>
-        CoprocessorOf(thread) is { } view ? view.Processor.Memory as DebugMemoryBank : null;
+        CoprocessorOf(thread)?.Memory as DebugMemoryBank;
 
     // The frame ids of a thread's frames start after this.
     private static int FrameBase(int thread) =>
@@ -248,6 +245,6 @@ internal sealed partial class DebugSession
         return (FirstCoprocessorThread + coprocessor, frameId - FrameBase(FirstCoprocessorThread + coprocessor) - 1);
     }
 
-    // The view whose registers and memory a frame shows.
-    private IDebugTarget FrameTarget(int frameId) => ThreadTarget(FrameIndex(frameId).Thread);
+    // The processor whose registers and memory a frame shows.
+    private IDebugProcessor FrameProcessor(int frameId) => ThreadProcessor(FrameIndex(frameId).Thread);
 }

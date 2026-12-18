@@ -261,10 +261,10 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override IDebugCallStack CallStack => _calls;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => Apple3MemoryArea.Bank0;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -516,7 +516,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override bool CanPoke(uint address) => MemoryInspection.CanPoke(address);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0x0200 || address + bytes.Length > 0xC000)

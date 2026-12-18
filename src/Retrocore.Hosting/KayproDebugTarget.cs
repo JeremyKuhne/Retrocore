@@ -96,10 +96,10 @@ internal sealed partial class KayproDebugTarget
     /// </summary>
     internal bool FastDisk { get; set; } = true;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => KayproMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -148,7 +148,7 @@ internal sealed partial class KayproDebugTarget
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     /// <remarks>
     ///  <para>
     ///   A program loads into RAM whether or not the ROM is banked over it, as a CP/M program loads at <c>$0100</c>.

@@ -303,7 +303,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
         }
     }
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   CP/M's transient program area.
@@ -311,7 +311,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     /// </remarks>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => SoftCardMemoryArea.Z80;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -423,7 +423,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
     /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _host.Program.CharacterSet;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || bytes.Length > 0x10000 - address)

@@ -430,11 +430,11 @@ internal sealed partial class DebugSession
         return true;
     }
 
-    private bool ObserveInteraction(InteractionRun run, IDebugTarget cpu, bool boundary, bool canAdvance)
+    private bool ObserveInteraction(InteractionRun run, IDebugProcessor cpu, bool boundary, bool canAdvance)
     {
         ulong cycles = Target.CycleCount;
         // Execute can yield during a device hold, before the instruction or interrupt response has finished.
-        bool deadline = cycles >= run.Deadline && (boundary || cpu.Processor is { IsIdle: true, InInstruction: false });
+        bool deadline = cycles >= run.Deadline && (boundary || cpu is { IsIdle: true, InInstruction: false });
         InputBatch? batch = run.Input;
         GuestInputPath? demand = null;
         DebugTextSurface? captured = null;
@@ -482,7 +482,7 @@ internal sealed partial class DebugSession
             CompleteInteraction(reason, captured, demand);
             if (run.Policy == "live") { return false; }
             Stopped("pause", description: $"Automation run: {reason}.");
-            _unchecked = Cpu.Processor.IsInstructionBoundary;
+            _unchecked = Cpu.IsInstructionBoundary;
             return true;
         }
 

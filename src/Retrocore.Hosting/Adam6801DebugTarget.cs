@@ -243,6 +243,14 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     public override IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   None: a 6801's code is in its ROM.
+    ///  </para>
+    /// </remarks>
+    public override IProgramLoader? Loader => null;
+
+    /// <inheritdoc/>
     public override int DefaultLoadAddress => 0x0080;
 
     /// <inheritdoc/>

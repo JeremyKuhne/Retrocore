@@ -176,7 +176,7 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override bool Accelerated => FastCassette && _machine.Cassette.Motor;
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$2000</c>: above DOS 2.0S's memory and BASIC's tables for a small program, and below every graphics mode's
@@ -185,7 +185,7 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x2000;
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public override Enum ProgramArea => AtariMemoryArea.Ram;
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -272,7 +272,7 @@ internal sealed partial class AtariDebugTarget
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || address + bytes.Length > 0x10000)

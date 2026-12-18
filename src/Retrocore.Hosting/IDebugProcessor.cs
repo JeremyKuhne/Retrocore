@@ -33,6 +33,12 @@ internal interface IDebugProcessor : IDebugMemory
     IAddressSpace Memory { get; }
 
     /// <summary>
+    ///  Gets where a program built for the processor loads, for a launch; null when none can be launched on it, as on
+    ///  one of the Adam's 6801s, whose code is in ROM.
+    /// </summary>
+    IProgramLoader? Loader { get; }
+
+    /// <summary>
     ///  Gets the block of memory the variables view lists beside the registers, such as the 6502's zero page.
     /// </summary>
     (string Name, ushort Start, int Length) MemoryScope { get; }

@@ -86,6 +86,14 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// </remarks>
     public virtual IProgramService Program => _program ??= new TargetProgram(this);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The target's own <see cref="Program"/>.
+    ///  </para>
+    /// </remarks>
+    public virtual IProgramLoader? Loader => Program;
+
     private TargetProgram? _program;
 
     /// <inheritdoc/>
@@ -228,10 +236,10 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <inheritdoc/>
     public abstract IDebugCallStack CallStack { get; }
 
-    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
+    /// <inheritdoc cref="IProgramLoader.DefaultLoadAddress"/>
     public abstract int DefaultLoadAddress { get; }
 
-    /// <inheritdoc cref="IProgramService.ProgramArea"/>
+    /// <inheritdoc cref="IProgramLoader.ProgramArea"/>
     public abstract Enum ProgramArea { get; }
 
     /// <inheritdoc cref="IProgramService.ContractModel"/>
@@ -429,7 +437,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <param name="value">The value.</param>
     public virtual void PokeFar(byte xByte, uint address, byte value) => Poke(address, value);
 
-    /// <inheritdoc cref="IProgramService.Load"/>
+    /// <inheritdoc cref="IProgramLoader.Load"/>
     public abstract void Load(int address, ReadOnlySpan<byte> bytes);
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
@@ -438,7 +446,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget, IDebugPr
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     public virtual bool AddLoadedModules(DebugInfo debug) => false;
 
-    /// <inheritdoc cref="IProgramService.CollapsesMacros"/>
+    /// <inheritdoc cref="IProgramLoader.CollapsesMacros"/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

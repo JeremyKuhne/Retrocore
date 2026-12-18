@@ -36,15 +36,15 @@ internal sealed partial class DebugSession
     // themselves, not the address written, catches a write through any address for the byte: the Apple III's moved
     // zero page, an X-byte, a SoftCard's translation, whatever it is now. An instruction that writes nothing changes no
     // frozen byte, so most instructions check none; a device's own writes go back at the next slice.
-    private void FreezeCycle(IDebugTarget cpu)
+    private void FreezeCycle(IDebugProcessor cpu)
     {
-        if (cpu.Processor.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
+        if (cpu.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
             || cpu is IBusTakingProcessor { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite })
         {
             _freezeWritten = true;
         }
 
-        if (!_freezeWritten || !cpu.Processor.IsInstructionBoundary) { return; }
+        if (!_freezeWritten || !cpu.IsInstructionBoundary) { return; }
         _freezeWritten = false;
         ApplyFreezes();
     }
@@ -232,7 +232,7 @@ internal sealed partial class DebugSession
 
         try
         {
-            IDebugProcessor processor = FrameTarget(frameId).Processor;
+            IDebugProcessor processor = FrameProcessor(frameId);
             ExpressionEvaluator evaluator = new(Target, processor, _debug, read.Groups[1].Value, FrameRegisters(frameId));
             long address = evaluator.EvaluateReference(out DebugMemoryBank? bank, out bool cpu);
             uint mask = bank is null ? (cpu ? Target.Processor : processor).InstructionSet.AddressMask : 0xFFFF;

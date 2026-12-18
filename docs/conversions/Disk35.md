@@ -14,6 +14,10 @@ the SDK's own, given as it was decoded; no Apple listing of the card's firmware 
 names it uses keep the Monitor's citations (A2RM78, A2RM79, IIEROM82, IIETRM85) through `Inherit:` or the shared
 IIeEquates.asm and MonitorEntries.asm.
 
+2026-12-18: The host image now spells its IIgs-only opcodes as W65C816 instructions instead of byte macros.
+The source switches back to Wdc65C02 outside those paths. Width assertions emit nothing; the card EPROM still
+matches the pinned 32 KiB digest and the supplied chip dump. The emulator's own slot ROM did not change.
+
 ## Cross-cutting decisions
 
 - C1. The EPROM's and the slot ROM's names are the SDK's (Dos.md X12): they are renamed to the style with no `Also:`.

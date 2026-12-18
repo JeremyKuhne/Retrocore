@@ -16,12 +16,12 @@ namespace Retrocore.Debug.Project;
 ///   Each line is one step, its trailing spaces dropped. A line that starts <c>&gt; </c>, or is <c>&gt;</c> alone, is
 ///   typed, followed by Return; any other line is text the screen must show, as part of one of its rows, before the
 ///   next step. Blank lines and lines that start <c>#</c> are left out, and a leading <c>\</c> is dropped, so
-///   <c>\&gt;</c> and <c>\#</c> expect those characters, and a first step that starts as a header does not read as
-///   one. Before the first step, headers, whose names take any case: <c>targets:</c> names the targets the
-///   transcript plays on, separated by spaces or commas, and
-///   <c>timeout:</c> the seconds of the machine's time each step has, 60 by default. <c>input: keys</c> types each
-///   line as keys even where the debugger recognizes the machine's input, for a program that reads the keyboard
-///   itself.
+///   <c>\&gt;</c> and <c>\#</c> expect those characters, and a first step that starts as a header does not read as one.
+///   Before the first step, headers, whose names take any case: <c>targets:</c> names the targets the transcript plays
+///   on, separated by spaces or commas, and <c>timeout:</c> the seconds of the machine's time each step has, 60 by
+///   default. <c>input: keys</c> types each line as keys even where the debugger recognizes the machine's input, for a
+///   program that reads the keyboard itself, and <c>case: any</c> matches expected lines' letters in either case, for
+///   machines that show only capitals.
 ///  </para>
 /// </remarks>
 /// <param name="Path">The file.</param>
@@ -29,12 +29,14 @@ namespace Retrocore.Debug.Project;
 /// <param name="Seconds">The seconds of the machine's time each step has.</param>
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="Keys">Whether each line is typed as keys, whatever input the debugger recognizes.</param>
+/// <param name="AnyCase">Whether expected lines match letters in either case.</param>
 internal sealed record ProjectTranscript(
     string Path,
     IReadOnlyList<string>? Targets,
     int Seconds,
     IReadOnlyList<TranscriptStep> Steps,
-    bool Keys = false)
+    bool Keys = false,
+    bool AnyCase = false)
 {
     /// <summary>
     ///  The folder of a project that holds its transcripts.
@@ -91,6 +93,7 @@ internal sealed record ProjectTranscript(
         List<string>? targets = null;
         int seconds = DefaultSeconds;
         bool keys = false;
+        bool anyCase = false;
         List<TranscriptStep> steps = [];
         for (int index = 0; index < lines.Count; index++)
         {
@@ -125,6 +128,17 @@ internal sealed record ProjectTranscript(
                 continue;
             }
 
+            if (steps.Count == 0 && Header(line, "case:") is { } letters)
+            {
+                if (letters != "any")
+                {
+                    throw new ProjectException($"{path}({number}): case: takes any, to match letters in either case.");
+                }
+
+                anyCase = true;
+                continue;
+            }
+
             if (line.StartsWith("> ", StringComparison.Ordinal) || line == ">")
             {
                 steps.Add(new(number, Input: line.Length > 2 ? line[2..] : "", Expect: null));
@@ -142,7 +156,7 @@ internal sealed record ProjectTranscript(
         }
 
         if (steps.Count == 0) { throw new ProjectException($"{path}: the transcript has no step."); }
-        return new(path, targets, seconds, steps, keys);
+        return new(path, targets, seconds, steps, keys, anyCase);
     }
 
     private static string? Header(string line, string name) =>

@@ -35,7 +35,7 @@ input.
 |---|---|
 | `inputDemand` | A verified blocking keyboard operation, with no input remaining in this run's batch. |
 | `instruction` | `address` (0–65535) at the owning machine CPU's instruction boundary. This is a CPU address, not a bank or a symbol; use a breakpoint when bank or source identity matters. |
-| `screenContains` | Case-sensitive `contains` on newline-joined text rows (`surface` defaults to `visibleText`). `fresh: true` requires first observing a sample without that string. |
+| `screenContains` | Case-sensitive `contains` on newline-joined text rows (`surface` defaults to `visibleText`); `ignoreCase: true` matches letters in either case. `fresh: true` requires first observing a sample without that string. |
 | `transcriptContains` | ASCII `contains` in new bytes from the configured console sink, beginning with this run. Draining the sink does not reset a pending match. |
 
 `scripted` (the default) runs unthrottled and parks the whole guest, including its devices, on completion. `live`

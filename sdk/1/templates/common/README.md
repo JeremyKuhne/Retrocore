@@ -32,6 +32,14 @@ a feed it can reach, or until it is given such a source:
 dotnet tool restore --add-source <folder>
 ```
 
+## Testing
+
+`tests/hello.transcript` says what every target's screen shows. `dotnet retrocore test{{buildOptions}}{{projectOption}}`
+builds each target and plays the transcripts on it, under emulation and with no window, as CI does. In a transcript, a
+line that starts `> ` is typed at the machine, with Return, and any other line is text its screen must show before the
+next line plays. `case: any` lets letters match in either case: a machine that shows only capitals writes the greeting
+in capitals.
+
 ## Debugging
 
 Open the repository in VS Code with the Retrocore extension, which its `.vscode/extensions.json` recommends. Pick a
@@ -49,8 +57,10 @@ launch.json is needed.
   folder's file replaces an earlier one's of the same name.
 - `LOWERCASE` is a build switch: the project gives every target 0, and a target whose machine shows lowercase sets it
   to 1 in its `defines`.
-- `{{workflow}}`, at the repository's root, builds every target on each push to main, each pull request and by
-  hand, and keeps what they built, once `dotnet tool restore` can find the tool (see [Building](#building)).
+- `tests/` holds the transcripts `dotnet retrocore test` plays on the targets.
+- `{{workflow}}`, at the repository's root, builds every target and plays the transcripts on each push to main, each
+  pull request and by hand, and keeps what they built, once `dotnet tool restore` can find the tool (see
+  [Building](#building)).
 
 ## Adding a target
 

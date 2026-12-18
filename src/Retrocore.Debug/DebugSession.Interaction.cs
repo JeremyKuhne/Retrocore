@@ -264,6 +264,7 @@ internal sealed partial class DebugSession
             Condition = condition,
             Policy = policy,
             Contains = contains,
+            IgnoreCase = condition == "screenContains" && stop.Bool("ignoreCase") == true,
             Address = marker,
             Transcript = transcript,
             Snapshot = snapshot,
@@ -459,7 +460,8 @@ internal sealed partial class DebugSession
         {
             run.LastSample = Target.MachineTicks;
             captured = Target.MainDisplay.ReadTextSurface(run.Surface);
-            bool matched = captured is not null && string.Join('\n', captured.Rows).Contains(text, StringComparison.Ordinal);
+            StringComparison comparison = run.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            bool matched = captured is not null && string.Join('\n', captured.Rows).Contains(text, comparison);
             if (matched && run.MatchArmed) { reason = "matched"; }
             if (!matched) { run.MatchArmed = true; }
         }

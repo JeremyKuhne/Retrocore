@@ -55,6 +55,11 @@ internal sealed class InteractionRun(long id, ulong start, ulong budget)
     internal string? Contains { get; init; }
 
     /// <summary>
+    ///  Gets whether <see cref="Contains"/> matches letters in either case.
+    /// </summary>
+    internal bool IgnoreCase { get; init; }
+
+    /// <summary>
     ///  Gets the optional CPU address that finishes an instruction run.
     /// </summary>
     internal ushort? Address { get; init; }

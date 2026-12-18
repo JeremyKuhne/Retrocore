@@ -3,13 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 // A repository that develops with Retrocore builds from a fresh clone with nothing but the .NET SDK and the pinned
-// tool: `dotnet tool restore`, then `dotnet retrocore build --all --allow-missing-media`. Two repositories are checked,
-// each committed to Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would
-// stand in its own repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack,
-// as it is published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other
-// package, such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet
-// packages folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each
-// target must write its files, and the build must leave the clone's working tree clean, its output ignored.
+// tool: `dotnet tool restore`, then `dotnet retrocore build --all --allow-missing-media`, and `retrocore new`'s project
+// plays its transcript on every target with `dotnet retrocore test`. Two repositories are checked, each committed to
+// Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
+// repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as it is
+// published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other package,
+// such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
+// folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each target must
+// write its files, and the build must leave the clone's working tree clean, its output ignored.
 //
 //   node tools/Test-FreshClone.mjs                  # packs the tool from the Release build first
 //   node tools/Test-FreshClone.mjs --feed <folder>  # a folder that holds retrocore's package already
@@ -75,7 +76,7 @@ function build(clone, name, check = () => {}) {
         assert.ok(existsSync(folder) && readdirSync(folder).length > 0, `${name}: ${target} wrote its files to artifacts/${target}/`);
     }
 
-    check(clone);
+    check(clone, targets);
     const status = git(clone, "status", "--porcelain", "--untracked-files=all");
     assert.equal(status, "", `${name}: the build leaves the clone's working tree clean:\n${status}`);
     console.log(`${name}: a fresh clone restored the tool and built ${targets.length} targets (${targets.join(", ")}).`);
@@ -122,7 +123,11 @@ try {
     run(retrocore, ["new", "6502", "starter", "--output", starter], work);
     const pinned = JSON.parse(readFileSync(join(starter, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
     assert.equal(pinned, version, "retrocore new pins the tool's own version");
-    build(cloned(starter, "starter"), "retrocore new's project");
+    // Its workflow plays its transcript on every target too: the greeting shows on each machine.
+    build(cloned(starter, "starter"), "retrocore new's project", (clone, targets) => {
+        const played = run("dotnet", ["retrocore", "test"], clone);
+        assert.match(played, new RegExp(`^${targets.length} passed, 0 failed, 0 skipped\\.$`, "m"), `retrocore new's project: every target plays its transcript:\n${played}`);
+    });
 
     // The adventure sample, its files Git tracks or would track, as its own repository: the working tree as a commit
     // of it would be, so a tracked file deleted here is left out.
@@ -137,9 +142,12 @@ try {
     const sample = JSON.parse(readFileSync(join(adventure, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
     assert.equal(sample, version, "the sample pins the version this repository builds");
     // Its step built the packer from the clone alone; the packer's reference engine plays Pirate Adventure's win, one of
-    // the transcripts its workflow plays.
-    build(cloned(adventure, "adventure"), "the adventure sample", clone => run("dotnet",
-        ["run", "tools/packer.cs", "--", "play", "obj/pirate.bin", "games/pirate-win.in", "--echo", "--expect", "games/pirate-win.out"], clone));
+    // the transcripts its workflow plays. Its openings play under emulation too, apple2-prodos skipped without ProDOS.
+    build(cloned(adventure, "adventure"), "the adventure sample", clone => {
+        run("dotnet", ["run", "tools/packer.cs", "--", "play", "obj/pirate.bin", "games/pirate-win.in", "--echo", "--expect", "games/pirate-win.out"], clone);
+        const played = run("dotnet", ["retrocore", "test", "--allow-missing-media"], clone);
+        assert.match(played, /^\d+ passed, 0 failed, 1 skipped\.$/m, `the adventure sample: its openings play:\n${played}`);
+    });
 
     console.log(`Fresh clones passed on ${process.platform}: with retrocore ${version} from a local pack, both repositories restore the tool and build every target.`);
 } finally {

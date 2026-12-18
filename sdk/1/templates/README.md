@@ -79,7 +79,7 @@ those targets, or nothing).
 
 | File | `retrocore new` | `retrocore init` |
 | --- | --- | --- |
-| `retrocore.json`, `src/...` | written | written in the folder; an error if any is there |
+| `retrocore.json`, `src/...`, `tests/...` | written | written in the folder; an error if any is there |
 | `README.md` | written | written beside the project unless one is there |
 | `.gitignore` | written | written beside the project, or given the lines it lacks |
 | `.config/dotnet-tools.json` | written, pinning the tool's own version | at the repository's root: written, or given `retrocore` unless it has an entry for it already, which is kept as it is |
@@ -91,8 +91,8 @@ For `init`, the repository's root is the nearest folder with a `.git` at or abov
 folder when there is none; `retrocore new` makes a repository of its own, so its root is the project's folder. A JSON
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
-The workflow restores the pinned tool and runs `dotnet retrocore build --all`, with `--allow-missing-media` where a
-target needs the user's own boot media, then keeps `artifacts/`. Until the tool
-is published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the
-folder feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a
-folder holding the package. A workflow on GitHub can reach neither, so its restore fails until then.
+The workflow restores the pinned tool, runs `dotnet retrocore build --all` and `dotnet retrocore test`, each with
+`--allow-missing-media` where a target needs the user's own boot media, then keeps `artifacts/`. Until the tool is
+published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the folder
+feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a folder
+holding the package. A workflow on GitHub can reach neither, so its restore fails until then.

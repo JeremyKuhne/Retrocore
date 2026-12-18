@@ -50,8 +50,8 @@ public sealed class ProjectTestCommandTests
 
     /// <summary>
     ///  A transcript's lines are steps, typed after <c>&gt; </c> and expected otherwise; comments and blank lines are
-    ///  left out, a leading backslash is dropped, and the headers before the first step name targets, a timeout and
-    ///  typing as keys.
+    ///  left out, a leading backslash is dropped, and the headers before the first step name targets, a timeout, typing
+    ///  as keys and matching in either case.
     /// </summary>
     [TestMethod]
     public void TranscriptLinesAreSteps()
@@ -62,6 +62,7 @@ public sealed class ProjectTestCommandTests
             "targets: apple2, pet",
             "timeout: 5",
             "input: keys",
+            "case: any",
             "",
             "HELLO",
             "> RUN",
@@ -74,16 +75,20 @@ public sealed class ProjectTestCommandTests
         transcript.Targets.Should().Equal("apple2", "pet");
         transcript.Seconds.Should().Be(5);
         transcript.Keys.Should().BeTrue();
+        transcript.AnyCase.Should().BeTrue();
         transcript.Steps.Should().Equal(
-            new TranscriptStep(6, Input: null, Expect: "HELLO"),
-            new TranscriptStep(7, Input: "RUN", Expect: null),
-            new TranscriptStep(8, Input: "", Expect: null),
-            new TranscriptStep(9, Input: null, Expect: "> NOT TYPED"),
-            new TranscriptStep(10, Input: null, Expect: "# NOT A COMMENT"),
-            new TranscriptStep(11, Input: null, Expect: "targets: not a header now"));
+            new TranscriptStep(7, Input: null, Expect: "HELLO"),
+            new TranscriptStep(8, Input: "RUN", Expect: null),
+            new TranscriptStep(9, Input: "", Expect: null),
+            new TranscriptStep(10, Input: null, Expect: "> NOT TYPED"),
+            new TranscriptStep(11, Input: null, Expect: "# NOT A COMMENT"),
+            new TranscriptStep(12, Input: null, Expect: "targets: not a header now"));
 
-        ProjectTranscript.Parse("t.transcript", ["HI"]).Should().BeEquivalentTo(
-            new { Targets = (IReadOnlyList<string>?)null, Seconds = ProjectTranscript.DefaultSeconds, Keys = false });
+        ProjectTranscript plain = ProjectTranscript.Parse("t.transcript", ["HI"]);
+        plain.Targets.Should().BeNull();
+        plain.Seconds.Should().Be(ProjectTranscript.DefaultSeconds);
+        plain.Keys.Should().BeFalse();
+        plain.AnyCase.Should().BeFalse();
 
         Action empty = () => ProjectTranscript.Parse("t.transcript", ["# nothing", "targets: a"]);
         empty.Should().Throw<ProjectException>().WithMessage("t.transcript: the transcript has no step.");
@@ -91,6 +96,8 @@ public sealed class ProjectTestCommandTests
         timeout.Should().Throw<ProjectException>().WithMessage("t.transcript(1): timeout: takes whole seconds, 1 to 3600.");
         Action bare = () => ProjectTranscript.Parse("t.transcript", ["\\"]);
         bare.Should().Throw<ProjectException>().WithMessage("t.transcript(1): a line of only \\ expects nothing.");
+        Action letters = () => ProjectTranscript.Parse("t.transcript", ["case: upper", "HI"]);
+        letters.Should().Throw<ProjectException>().WithMessage("t.transcript(1): case: takes any, to match letters in either case.");
         Action none = () => ProjectTranscript.Parse("t.transcript", ["targets: ,", "HI"]);
         none.Should().Throw<ProjectException>().WithMessage("t.transcript(1): targets: names no target.");
         Action input = () => ProjectTranscript.Parse("t.transcript", ["input: asked", "HI"]);
@@ -116,6 +123,18 @@ public sealed class ProjectTestCommandTests
         code.Should().Be(0, error);
         output.Should().Contain("hi/wozmon: keys: passed (3 steps)");
         File.Delete(Path.Join(_folder, "tests", "keys.transcript"));
+
+        // The Apple-1 shows capitals, so "hi" shows only in either case.
+        Write("tests/case.transcript", "timeout: 1\nhi\n");
+        (code, _, error) = Run("--project", _folder, "--target", "wozmon");
+        code.Should().Be(1);
+        string caseFile = Path.Join(_folder, "tests", "case.transcript");
+        error.Should().StartWith($"hi/wozmon: case: failed at {caseFile}(2): expected \"hi\" on the screen");
+        Write("tests/case.transcript", "case: any\nhi\n");
+        (code, output, error) = Run("--project", _folder, "--target", "wozmon");
+        code.Should().Be(0, error);
+        output.Should().Contain("hi/wozmon: case: passed (1 step)");
+        File.Delete(Path.Join(_folder, "tests", "case.transcript"));
 
         Write("tests/wrong.transcript", "timeout: 1\nHI\nNOT THERE\n");
         (code, output, error) = Run("--project", _folder);

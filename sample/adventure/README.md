@@ -34,6 +34,7 @@ sample/adventure/
   games/test-*.in, *.out      its transcripts: the commands, and what the screen shows
   games/pirate.dat            Pirate Adventure, by Scott and Alexis Adams (not ours: see games/README.md)
   games/pirate-*.in, *.out    its transcripts: one that wins, one that dies
+  tests/*.transcript          the openings `dotnet retrocore test` plays on the targets under emulation
   PackedFormat.md             the packed format, and the rules the engines play by
 ```
 
@@ -122,6 +123,12 @@ dotnet run tools/packer.cs -- play obj/test.bin games/test-win.in --echo --expec
 
 `play` without `--expect` writes the transcript instead, and without `--echo` leaves the commands out, as the
 engine itself writes it. `--columns` sets the screen's width, 40 by default.
+
+`dotnet retrocore test --allow-missing-media` plays the openings in `tests/` on the targets under emulation, with no
+window: Pirate Adventure's flat in London and the stairs on every target that plays it, the Apple-1's typed as keys (its
+console reads the keyboard itself), and the lighthouse's welcome and its dark cave on `apple2-test`. It skips
+`apple2-prodos` without ProDOS 2.4.3. Each transcript is a line typed after `> ` or text the screen must show; see the
+SDK's [Testing under emulation](../../docs/backlog/Sdk.md#testing-under-emulation).
 
 [`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the
 win from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the

@@ -35,10 +35,10 @@ dotnet tool restore --add-source <folder>
 ## Testing
 
 `tests/hello.transcript` says what every target's screen shows. `dotnet retrocore test{{buildOptions}}{{projectOption}}`
-builds each target and plays it there, under emulation and with no window, as CI does. In a transcript, a line that
-starts `> ` is typed at the machine, with Return, and any other line is text its screen must show before the next line
-plays. `case: any` lets letters match in either case: a machine that shows only capitals writes the greeting in
-capitals.
+builds each target and plays the transcripts on it, under emulation and with no window, as CI does. In a transcript, a
+line that starts `> ` is typed at the machine, with Return, and any other line is text its screen must show before the
+next line plays. `case: any` lets letters match in either case: a machine that shows only capitals writes the greeting
+in capitals.
 
 ## Debugging
 

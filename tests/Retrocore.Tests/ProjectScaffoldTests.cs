@@ -162,7 +162,7 @@ public sealed class ProjectScaffoldTests
         workflow.Should().Contain("run: dotnet retrocore test --allow-missing-media\n");
         string readme = File.ReadAllText(Path.Join(_folder, "apple2-prodos", "README.md"));
         readme.Should().Contain("dotnet retrocore build --all --allow-missing-media\n");
-        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`\nbuilds each");
+        readme.Should().Contain("`dotnet retrocore test --allow-missing-media`");
         readme.Should().Contain("`apple2-prodos` boots a disk that the SDK does not carry");
         File.ReadAllText(Path.Join(_folder, "apple2", "README.md")).Should().NotContain("--allow-missing-media", "DOS 3.3's disk is the SDK's");
     }

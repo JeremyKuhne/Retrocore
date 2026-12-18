@@ -258,7 +258,7 @@ internal static class ProjectScaffold
         return $"\n{list} {(names.Count == 1 ? "boots a disk" : "boot disks")} that the SDK does not carry, as {(names.Count == 1 ? "it is" : "they are")} not among its sources: "
             + "`retrocore build` finds each by its hash in the target's `bootImage` folder or in `RETROCORE_CACHE`, and adds the "
             + "program to a copy of it; the SDK's README names each disk. Without it the build fails, so these commands, and the "
-            + "workflow, which has no such disk, give `--allow-missing-media`, which builds the program alone.\n";
+            + "workflow, which has no such disk, give `--allow-missing-media`, which builds the program alone and skips its play.\n";
     }
 
     // The project's retrocore.json, written as the samples' are: one line per target.

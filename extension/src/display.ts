@@ -148,6 +148,9 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <span class="keys" data-machine="colecovision">
 <button id="coleco-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
+<span class="keys" data-machine="ti99-4a">
+<button id="ti99-reset" title="Power cycle (Ctrl+F12 or Ctrl+Break)">Power Cycle</button>
+</span>
 <span class="keys" data-machine="adam">
 <button data-code="27" title="Escape/WP (Esc)">Esc</button>
 <button data-code="129" title="Smart Key I">I</button><button data-code="130" title="Smart Key II">II</button>
@@ -264,7 +267,7 @@ let lastFrame;
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092.
-const aspect={'lisa':'1440/1092','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3'};
+const aspect={'lisa':'1440/1092','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -626,6 +629,8 @@ const keys={
     // LOCK; its smart keys, WILD CARD, UNDO and HOME are the buttons, as F1-F11 stay with VS Code.
     'adam':{Enter:13,Backspace:8,Tab:9,Escape:27,ArrowUp:192,ArrowRight:193,ArrowDown:194,ArrowLeft:195,Insert:189,Home:190,
         PageUp:191,Delete:197,End:198,PageDown:199,CapsLock:216},
+    // The TI-99/4A types Enter; its other keys are characters, or FCTN chords not typed yet.
+    'ti99-4a':{Enter:13},
     // The Apple-1's back arrow is the underscore, which the Monitor takes as a backspace.
     'apple1':{Enter:13,Backspace:95,ArrowLeft:95,Escape:27},
     'coco':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:9,ArrowUp:11,ArrowDown:10,Home:31,Escape:1},
@@ -667,6 +672,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Ctrl+F12: Power cycle',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',
+    'ti99-4a':'Letters, digits and SHIFT symbols type; FCTN symbols not yet · Ctrl+F12: Power cycle',
     'colecovision':'Arrows: joystick · Space/Z: left fire · X: right fire · 0–9, *, #: keypad · Ctrl+F12: Reset',
 };
 // The II and II Plus have no Apple keys: the same buttons are the game port's push buttons 0 and 1, and the keyboard
@@ -685,7 +691,7 @@ const ctrl=document.getElementById('ctrl');
 // 3 tall, 1440x1092; the ColecoVision's 280x216 frame doubles to 560x432, a little narrower than 4:3. A panel smaller than that fits the picture
 // instead. Sizes are in CSS pixels for
 // the display's scaling, ratio physical pixels to each.
-const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'alto':[606,808],'colecovision':[560,432],'adam':[560,432]};
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'alto':[606,808],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
@@ -744,6 +750,7 @@ function showKeys(){
         :machine()==='lisa'?'Audio output (speaker)'
         :machine()==='vic20'?'Audio output (VIC sound)'
         :machine()==='colecovision'||machine()==='adam'?'Audio output (SN76489A sound)'
+        :machine()==='ti99-4a'?'Audio output (SN76489 sound)'
         :'Audio output';
     for(const button of [0,1]){
         const element=document.querySelector('[data-button="'+button+'"]');
@@ -871,7 +878,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','osi400-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','osi400-clear']){

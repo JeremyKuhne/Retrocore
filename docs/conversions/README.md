@@ -36,6 +36,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | OS7, the ColecoVision's and the Adam's ROM (`src/Retrocore.Machines.Coleco/Roms/Os7.asm`), with Coleco's names | Named, not converted | [Os7.md](Os7.md) |
 | EOS 6, the Adam's operating system (`src/Retrocore.Machines.Coleco/Roms/Eos.asm`), with Coleco's names | Named, not converted | [Eos.md](Eos.md) |
 | SmartWriter revision 57, the Adam's word processor (`src/Retrocore.Machines.Coleco/Roms/SmartWriter.asm`), with the SDK's names | Named, not converted | [SmartWriter.md](SmartWriter.md) |
+| SmartBASIC 1.0, the Adam's BASIC from its Data Pack (`src/Retrocore.Machines.Coleco/Roms/SmartBasic.asm`), with the SDK's names | Named, not converted | [SmartBasic.md](SmartBasic.md) |
 | The Adam keyboard's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Keyboard.asm`), with the SDK's names | Named, not converted | [Keyboard.md](Keyboard.md) |
 | The Adam printer's 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/Printer.asm`), with the SDK's names | Named, not converted | [Printer.md](Printer.md) |
 | The Adam Digital Data Pack drives' 6801 firmware (`src/Retrocore.Machines.Coleco/Roms/DataPack.asm`), with the SDK's names | Named, not converted | [DataPack.md](DataPack.md) |

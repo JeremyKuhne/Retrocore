@@ -117,7 +117,7 @@ internal sealed partial class DebugSession
             else
             {
                 string bytes = string.Join(" ", Enumerable.Range(0, instruction.Size).Select(i => $"{instruction.GetByte(i):X2}"));
-                instructions.Add(DisassemblyRow(cpu, bank: null, at, instruction.ToString(), bytes, symbols));
+                instructions.Add(DisassemblyRow(cpu, bank: null, at, instruction.ToString(), bytes, symbols, bankedProgram: true));
             }
 
             // Operand fetch can wrap, but the ordered listing of instruction starts ends at the bank seam.
@@ -169,15 +169,18 @@ internal sealed partial class DebugSession
     };
 
     private JsonObject DisassemblyRow(
-        IDebugMemory memory, DebugMemoryBank? bank, uint address, string text, string bytes, bool symbols)
+        IDebugMemory memory, DebugMemoryBank? bank, uint address, string text, string bytes, bool symbols, bool bankedProgram = false)
     {
-        SourceLine? line = _debug.Position(memory, address)?.Chain[^1];
+        (SourceLine? line, string? symbol) = bankedProgram
+            ? BankedAnnotation(memory, address, symbols)
+            : (_debug.Position(memory, address)?.Chain[^1], symbols ? Symbol(memory, address) : null);
+
         return new JsonObject
         {
             ["address"] = $"{SpaceOf(bank)}0x{HexIn(bank, address)}",
             ["instructionBytes"] = bytes,
             ["instruction"] = text,
-            ["symbol"] = symbols ? Symbol(memory, address) : null,
+            ["symbol"] = symbol,
             ["location"] = line is { } source ? new JsonObject
             {
                 ["name"] = Path.GetFileName(source.Path),
@@ -185,6 +188,22 @@ internal sealed partial class DebugSession
             } : null,
             ["line"] = line?.Line
         };
+    }
+
+    private (SourceLine? Line, string? Symbol) BankedAnnotation(IDebugMemory memory, uint address, bool symbols)
+    {
+        // A listing may visit any bank once. Do not retain a dense coverage page for each visited bank.
+        foreach (IDebugModule module in _debug.Modules)
+        {
+            if (module.Covers(address)
+                && DebugInfo.Active(module, memory, address)
+                && module.Position(memory, address) is { } position)
+            {
+                return (position.Chain[^1], symbols ? ExactSymbol(module, address) : null);
+            }
+        }
+
+        return default;
     }
 
     /// <summary>
@@ -249,11 +268,12 @@ internal sealed partial class DebugSession
         foreach (IDebugModule module in _debug.Modules)
         {
             if (!DebugInfo.Active(module, memory, address) || module.Position(memory, address) is null) { continue; }
-            return module.Label(address) is { } label && module.TryResolve(label, out long value) && value == address
-                ? label
-                : null;
+            return ExactSymbol(module, address);
         }
 
         return null;
     }
+
+    private static string? ExactSymbol(IDebugModule module, uint address) =>
+        module.Label(address) is { } label && module.TryResolve(label, out long value) && value == address ? label : null;
 }

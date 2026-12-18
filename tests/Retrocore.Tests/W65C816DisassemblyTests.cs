@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
+using Retrocore.Cpu.W65C816;
 using Retrocore.Debug;
 using Retrocore.Hosting;
 using System.Reflection;
 using System.Text.Json.Nodes;
+using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
 
@@ -137,6 +140,36 @@ public sealed partial class W65C816DisassemblyTests
         list.Should().HaveCount(2);
         list.Should().OnlyContain(row => row.String("presentationHint") == "invalid");
         target.Reads.Should().Equal(0x128000u, 0x128001u, 0x128002u);
+    }
+
+    /// <summary>
+    ///  The row's source and symbol use the same wrapped operand as the decoder, not bytes in the following bank.
+    /// </summary>
+    [TestMethod]
+    public void WrappedInstructionKeepsItsSourceAndSymbol()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x12FFFF, status: 0x04, emulation: false);
+        client.Request("retro/devices", []).Object("configuration").Should().NotBeNull();
+        target.Bytes[0x12FFFF] = 0x80;
+        target.Bytes[0x120000] = 0x00;
+        target.Bytes[0x130000] = 0xEA;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-seam.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 2, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("Seam:\n    .byte $80, $00\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: null));
+        JsonObject row = Disassemble(client, 0x12FFFF, count: 1).Should().ContainSingle().Which;
+        row.String("instructionBytes").Should().Be("80 00");
+        row.String("symbol").Should().Be("Seam");
+        (row.Object("location")?.String("path")).Should().Be(path);
+        row.Int("line").Should().Be(2);
+        target.Reads.Should().Equal(0x12FFFFu, 0x120000u, 0x12FFFFu, 0x120000u);
     }
 
     private static JsonObject[] Disassemble(

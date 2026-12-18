@@ -225,6 +225,41 @@ internal sealed class ProjectTarget
     internal List<string> SdkPaths(string sdk) => TargetDefines.SdkPaths(this, sdk);
 
     /// <summary>
+    ///  Gets what the SDK does not give the target yet, as notes for its build: no memory map for its machine in its
+    ///  environment, so it links at its machine's load address with no check of the memory the machine keeps, and no
+    ///  machine header, so <c>.include &lt;machine.inc&gt;</c> finds nothing.
+    /// </summary>
+    /// <param name="sdk">The SDK's root.</param>
+    /// <returns>
+    ///  The notes, none for a machine the SDK describes; a map that cannot be read gives none, as the build reports it.
+    /// </returns>
+    internal IEnumerable<string> SdkGaps(string sdk)
+    {
+        bool mapless;
+        try
+        {
+            mapless = LinkerConfiguration is null && MemoryMap(sdk) is null;
+        }
+        catch (ProjectException)
+        {
+            mapless = false;
+        }
+
+        if (mapless)
+        {
+            yield return $"the SDK has no memory map for {Machine.Id} in the '{Environment}' environment yet, so it links at ${Machine.LoadAddress:X4} with no check against the memory the machine keeps";
+        }
+
+        string version = Path.Join(sdk, Project.Sdk, "machines");
+        if (!File.Exists(Path.Join(version, Machine.Id, MachineHeader)) && !File.Exists(Path.Join(version, Machine.Family, MachineHeader)))
+        {
+            yield return $"the SDK has no machine header, <{MachineHeader}>, for {Machine.Id} yet";
+        }
+    }
+
+    private const string MachineHeader = "machine.inc";
+
+    /// <summary>
     ///  Throws when the target uses a source kind that is not supported yet, an environment that does not build yet,
     ///  or <c>files</c>, <c>image</c> or <c>bootImage</c> where its environment takes none.
     /// </summary>

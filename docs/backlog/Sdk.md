@@ -359,7 +359,10 @@ steps, assembles each target, and writes its output. It is the .NET tool's comma
 `--assemble`, which already takes a dialect, a CPU, an origin, a linker configuration and defines. The debugger builds
 through the same code, so CI and F5 always produce the same bytes. The command also prints each target's warnings, the
 assembler's and the static analyses' ([StaticAnalysis.md](StaticAnalysis.md#the-assemblers-warnings)); the deprecation
-warnings are still the editor's alone.
+warnings are still the editor's alone. A target the file gets wrong, such as one naming an environment its machine
+does not run, fails alone: the project's other targets still load, build with `--all`, and build or debug when named.
+A target whose machine the SDK has no memory map or machine header for yet builds with a `note:` line saying so, as it
+links at the machine's load address with no check against the memory the machine keeps.
 
 The debug host packs as the tool (`dotnet pack src/Retrocore.Debug`, package `retrocore`, command `retrocore`), which
 CI installs from its own package folder and builds and debugs the project sample with. Its `Sdk/` and `Schemas/`

@@ -14,8 +14,8 @@ Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) 
   KR580VM80A, the Czechoslovak MHB8080A, the OKI 80C85).
 - **Out:** Z80 machines, even those that run 8080 code (the Exidy Sorcerer, the Heathkit H89, Cromemco); they belong
   to the Z80's list. 8008 machines (SCELBI, Mark-8) wait for an 8008 core, which [I8080.md](I8080.md) defers.
-- **Arcade boards** are in the inventory, because one of them is the most-made 8080 machine there is, but whether
-  Retrocore takes on arcade hardware is decided: not for now (decision 2 below).
+- **Arcade boards** are in the inventory, because Space Invaders' board is the second most-made 8080 machine, but
+  Retrocore does not take on arcade hardware for now (decision 2 below).
 
 ## How popular each was
 

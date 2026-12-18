@@ -45,11 +45,11 @@ others in order, one of them, `SYSGLOBALS.TEXT`, from `src/Retrocore.Pascal/Sdk/
   `SystemFiles`; `TypeEntry`'s view of a record's first field with the last constant, `TypeListView`, as 1.0 pairs word
   2's meanings the other way from 1.1. 1.0 has no option `E`, so no `AllowUnitFiles`.
   [PascalCompiler10Renames.md](PascalCompiler10Renames.md) has them; every other name is 1.1's.
-- **PC10-5. The docs.** A doc is 1.1's where the code is the same: 1,010 of the 1,060 doc comments are word for word
-  1.1's. The others say what 1.0's code does, checked against it: the segments numbered 7 to 12 after the FORWARD
-  segments `SEG2` to `SEG6`, 1.0 having no `NS` option; a segment's slot its number MOD 16, without 1.1's `SlotTable`;
-  `CompileProgram` writing the segment dictionary itself, with `Libraries`; `CompileRoutineBody`'s start and end in it,
-  with `EmitUnitCode`; a unit's data segment in `RoutineNumber` and `CodeSegment`, one word before 1.1's; `UnitFile`
-  never 1; and the version, 1.
+- **PC10-5. The docs.** A doc is 1.1's where the code is the same: 1,010 of the 1,060 declarations' doc comments are
+  word for word one of 1.1's. The others say what 1.0's code does, checked against it: the segments numbered 7 to 12
+  after the FORWARD segments `SEG2` to `SEG6`, 1.0 having no `NS` option; a segment's slot its number MOD 16, without
+  1.1's `SlotTable`; `CompileProgram` writing the segment dictionary itself, with `Libraries`; `CompileRoutineBody`'s
+  start and end in it, with `EmitUnitCode`; a unit's data segment in `RoutineNumber` and `CodeSegment`, one word before
+  1.1's; `UnitFile` never 1; and the version, 1.
 - **PC10-6. The system's globals.** 1.0's own `System/apple2-1.0/SYSGLOBALS.TEXT`, beside 1.1's. 1.0's Compiler
   declares none of the system's procedures, so it has the globals only, and `SystemFiles` for their head.

@@ -372,8 +372,8 @@ SEGMENT PROCEDURE PASCALCO(CodeBuffer: CodeReference; SourceBuffer:
     (** Also: OLDSYMCURSOR (UCSD20) *)
     IncludeCursor: INTEGER;
     (** Where a unit's interface is read from: 0 the work code file, 2 a
-        library file, $U's or the system's; 1, the system library, is looked
-        for but never set. *)
+        library file, $U's or the system's; 1, the system library read
+        through word 6, is never set. *)
     UnitFile: INTEGER;
     IncludeFile, LibraryFile: FILE;  (** The include file being read, and the
         library a unit's interface is read from.

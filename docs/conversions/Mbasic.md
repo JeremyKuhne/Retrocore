@@ -182,6 +182,83 @@ stay as they were put.
   length, `FD_OPS` the position) and the values do not, so Equates.asm does not cite them. `MD_SQI` and `MD_SQO` are 1
   and 2 in both; `MD_RND` is 4 in GW-BASIC and 3 here.
 
+## Open questions settled (2026-12-17)
+
+The GW files the naming did not read (GIO86, GIODSK, GIOCOM, CALL86, SCNEDT, GIOCON and GIOLPT) were read against
+MBASIC's routines. These revise the first open question and the table of names in doubt, which stay as they were put.
+A **same** match is the same job at the same point of the same code; a **job** match is a GW routine rewritten for
+MS-DOS or the screen editor that does the same job, which a conversion may cite with that caveat. The source is
+unchanged: the conversion of each module cites these names in `Also:`. GW's `$` names, such as `$READS` and `$WRITS`,
+keep their `$` here; a `$` name is not a legal `Also:` name, as MB1 finds for the tokens, so a conversion cites none
+of them.
+
+**The names in doubt.**
+
+- **Confirmed.** `FILINP`, `FILGET`, `GDFILM`, `FILSET`, `FILSCN`, `FILIDX`, `FILID2` and `GETPTR` are GIO86's
+  routines, in the same order and with the same mode check, though GW's `FILGET` also gives File not open
+  where MBASIC's gives Bad file mode. `FILFRM` sits between `FILSCN` and `FILIDX`, where
+  DSKCOM's title "FILSCN, FILFRM, AND FILIDX" puts it; GW's `FILSCN` calls `POFNUM` instead.
+- **Confirmed.** `ISIT` and `LENMAT` (MATH1): `ISIT` checks a candidate entry further, and `LENMAT` compares the
+  rest of the name once the lengths match; both sit after the search loop and go back into it. GW reaches `ISIT`
+  after the first character matches and tests the type and the second character there; MBASIC tests all three
+  first, so its `ISIT` checks only the length.
+- **Confirmed.** `EXP100`, `EXP110`, `EXP115` and `EXP200` (MATH1): the same algorithm, limits (octal 210 and 150,
+  `$88` and `$68`) and jumps to the same labels. The stack differs: GW jumps to `EXP100` with y still pushed, and
+  MBASIC with y popped, which only a positive overflow (INT(y) of 127) reaches, and MBASIC's `EXP100` pops two words
+  only for a negative FAC, which this path never has. The two fall through the other way: GW's `EXP100` drops y and
+  falls into `EXP110`'s sign test, and MBASIC's `EXP110` pushes and falls into `EXP100`'s.
+- **Confirmed.** `OVFLS` and `DIV0S` are GW's own labels, besides `$OVFLS` and `$DIV0S` (MATH1): both put in the
+  infinity, trap the error, and print the message once under `$FLGOV`'s 0, 1 and 2, as MBASIC does under `FLGOVC`.
+- **Confirmed.** `NAMFIL`, `GETFPS`, `INDSKC`, `PRGFIL`, `PROSAV`, `PROLOD`, `PRODIR`, `PROCHK`, `FILOU3` and
+  `CLSFIL` are GIO86's and GIODSK's routines for the same jobs; GW's `NAMFIL` only takes the name's string, and its
+  `FILFCB` parses it. `CPMEXT` is GWDATA's exit vector, which SYSTEM jumps through, as MBASIC's SYSTEM falls into
+  its `JP` to the warm boot. `FILNA2` is GWDATA's 16 bytes "used by name code" before
+  `FILNAM` (GW adds 17 more for FILES).
+- **`FDIVC` is Level II's too.** L2 gives `FDIVC` to its RAM divide routine's first instruction, the `SUB` whose
+  operand is the divisor's low byte. Here `FDIVC` is that operand, one byte on, and a conversion citing it should
+  say so. `FDIVB`, `FDIVA` and `FDIVG` stay Memory: L2's patched operands come in the same order, with only
+  descriptive names (`DIVIDE_SUB_MID` and the rest).
+- **`RNDCNT` stays in doubt.** GWDATA puts `RNDCNT` on the middle of three counter bytes, which GW's RND does not
+  use; here it is the first of the three.
+
+**SDK names that GW names.**
+
+| SDK name | Module | GW's name | Match |
+| --- | --- | --- | --- |
+| `SEQOUT` | Disk2.asm | `FILOU4` (GIODSK) | Same: DSKSOT's sequential leg; DSKCLS writes the Control-Z through it, as `CLSFIL` does here. |
+| `INDSKB` | Disk2.asm | `DSKINP` (GIODSK) | Same. |
+| `REDREC` | Disk2.asm | `$READS` (GIODSK) | Same. |
+| `OUTSEC` | Disk1.asm | `$WRITS` (GIODSK) | Same, with the same error ladder. |
+| `SETDMA` | Disk2.asm | `SETBUF` (GIODSK) | Same. |
+| `CPMRW` | Disk2.asm | `ACCFIL` (GIODSK) | Same, down to mapping the random write's errors. |
+| `PHYGET`, `PHYPUT` | Disk2.asm | `GETSUB`, `PUTSUB` (GIODSK) | Same. |
+| `RNDIN` | Disk2.asm | `SINP50` (GIODSK) | Same. |
+| `GETRLN` | Disk2.asm | `GETFSZ` (GIODSK) | Same; it shares `GETFP1` with `GETFPS`. |
+| `FLDCHK` | Disk2.asm | `CMPFBC` (GIODSK) | Same, and WRITE #'s `WRTFIN` calls it in both. |
+| `PROENC` | Disk2.asm | `PENCOD` (GIODSK) | Same, instruction for instruction (counters 11 and 13), keyed on GW's `$EXPCN` and `$LOGP` where MBASIC uses `ATNCON` and `SINCON`. |
+| `RNDREC` | Disk2.asm | `NTREDS` (GIODSK, inside `PGSUB1`) | Job: GW has no CP/M 1.4 extent code. |
+| `RECLEN` | Disk2.asm | `PORLEN` (GIO86) | Job: OPEN's old form, a record length after a comma; GW checks the comma, and `PRLENC` is its random-mode test. |
+| `RNDFOV` | Disk2.asm | `ER_FOV` (GIODSK) | Job: `ER_` is GW's own stub naming. |
+| `NAMERR` | Disk2.asm | `ER_NMF` (GIODSK) | Job: Bad file name's stub, `NAMFIL`'s in GW. |
+| `CALLS_1` to `CALLS_4` | Chain.asm | `GETPAR`, `ENDPAR`, `CALLST`, `CALLRT` (CALL86) | Same points of CALL. |
+| `INIFIL` | Misc.asm | `NODSKS` (BIMISC) | Same: INITSA calls it first and it falls into NEW. GW's body is only `XOR AL,AL`. |
+| `INLEDT` | LineInput.asm | `INLHLP` (SCNEDT) | Job: Control-A edits the line. |
+| `INLEND` | LineInput.asm | `INLRET` (SCNEDT) | Job: Return ends the line, and after SCNSEM's semicolon returns `BUF`-1 unechoed. |
+| `INLINC` | LineInput.asm | `INLLOP` (SCNEDT) | Job, weak: the loop's head, where each key comes. |
+| `LPTOUT` | Console.asm | `LPROUT` (GIOLPT) | Job: one byte to the printer, after the column is counted. |
+
+Points inside routines (MN3) that GW names, all GIODSK's unless noted: `INDSKB_2` and `_3` are `FILLSQ` and `FILLS1`;
+`REDREC_2` is `READ1`; `OUTSEC_2` is `WRITE1`; `CPMRW_1` is `ACCFL1`; `CLSFIL_2` is `NOFORC`; `GETFPS_1` is `GETFP1`;
+`FLDCHK_1` is `CMPFPS`; `PROENC_1` and `_2` are `ENCDBL` and `CNTZER`; `PROLOD_1` and `_2` are `DECDBL` and `CNTZR2`;
+`PHYGET_2` is `PGRET`; `BINSAV_1` is GIO86's `BINPSV`. GET and PUT's record loop, `ST_GET_8` to `_13`, is DSKRND's
+`RAND4`, `NXTOPD`, `DATMOF`, `NOFVRD`, `NXFVBF` and `FIVDRD`; GW parses the statement apart, in GIO86's `DPUTG`.
+
+**No counterpart.** GW has none for `MOV128`, `REDPTR`, `NAMDOT`, `STARQ`, `FILLQ`, `BLKMOV`, `RNDOUT`,
+`NXTFPS`, `FILOUT`, `GETPTR_1`, `RNDWRT`, `RUBED`, `LPCRLF`, `OUTCON`, `CHARCG`, `FRECHK`, the five BIOS operands
+(`CSTSVC` to `LISTVC`), and the line editor's `RUBOUT`, `ECHOBS`, `INLCAN`, `INLNEW`, `INLCHR` and `GOODCH`: GW
+calls MS-DOS for the file names and devices, copies with `REP MOVSW`, and replaced the CP/M line editor with its
+screen editor; only GWDATA's `RUBSW`, the "rubout switch" nothing in GW uses, is left of it. These keep the SDK's names.
+
 ## Equates converted (2026-12-09)
 
 `Equates.asm` is in the maintained style, and every use in the modules names the new constant. The bytes are unchanged

@@ -53,10 +53,10 @@ checked before its code is read (the per-file licences below were checked on 202
 | Model 100 relatives | Tandy 200: HD61830 LCD, banked ROM and RAM; PC-8201A: its own ports, banks and N82-BASIC | Nearly all of `Retrocore.Machines.Trs80Model100` | Listed in [Trs80Model100.md](Trs80Model100.md) | MAME `kyocera/kyocera.cpp` (BSD-3-Clause) |
 | TK-80 | The multiplexed seven-segment display and hex keypad; the TK-80BS's video and BASIC | The 8255 from the Radio-86RK | NEC's TK-80 manual (with the monitor's listing) | MAME `nec/tk80bs.cpp` for the TK-80BS (BSD-3-Clause); the TK-80's own driver not yet found |
 | Radio-86RK | 8275 CRTC, 8257 DMA, 8255 | Cassette encoders | *Radio* magazine 1986 series (schematics and the monitor's listing) | MAME `ussr/radio86.cpp` (BSD-3-Clause) |
-| Vector-06C | Its palette and bitplane video, 8253, 8255, the floppy (a WD1793) and the optional AY | `WesternDigitalFloppyDiskController`, `Ay38910` | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
-| IMSAI 8080 | IMSAI front panel, SIO-2 (8251), the FIF disk controller | The Altair's S-100 bus model, front panel model, 8-inch drives and CP/M | IMSAI manuals (bitsavers) | SIMH `altairz80` (X11-style licence, owner decides before its code is read), z80pack `imsaisim` (licence to check) |
+| Vector-06C | Its palette and bitplane video, the 8253 | The 8255 from the Radio-86RK; `WesternDigitalFloppyDiskController` for its WD1793 floppy; `Ay38910` for the optional AY | Its service documentation and published schematics | MAME `ussr/vector06.cpp` (BSD-3-Clause) |
+| IMSAI 8080 | IMSAI front panel, the SIO-2 board, the FIF disk controller | The 8251 from the VT100 (on the SIO-2); the Altair's S-100 bus model, front panel model, 8-inch drives and CP/M | IMSAI manuals (bitsavers) | SIMH `altairz80` (X11-style licence, owner decides before its code is read), z80pack `imsaisim` (licence to check) |
 | Sol-20 | VDM-style 64x16 video, CUTS (Kansas City) cassette, the keyboard port, SOLOS/CONSOL, and its disk systems (which ones to settle from its documents) | S-100 parts from the Altair | *Sol Systems Manual*, the SOLOS listing | MAME's Sol-20 driver (licence to check) |
-| PMD 85 | Its 288x256 bitmap video, 8251, 8253, 8255, ROM modules | Cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
+| PMD 85 | Its 288x256 bitmap video, ROM modules | The 8251, 8255 and 8253 from the VT100, Radio-86RK and Vector-06C; cassette | Tesla documentation, PMD 85 Infoserver | MAME `tesla/pmd85.cpp` (BSD-3-Clause) |
 | Heathkit H8 | The octal front panel (keypad, LEDs), PAM-8 ROM, H8-5 serial and cassette, H17 hard-sectored drives | Cassette, `FloppyDrive` | Heathkit manuals with PAM-8's listing, HDOS sources (said to be public domain) | MAME's H8 driver (licence to check) |
 | Intel SDK-85, MDS | 8155/8355/8755 for the SDK-85 (`Pio8155` exists), 8279 keyboard/display; the MDS adds the 8259 and its three-byte `CALL` acknowledge | `Pio8155` | Intel *SDK-85 User's Manual* (with the monitor's listing), Intellec manuals | MAME `intel/sdk85.cpp`, `intel/imds2.cpp` (BSD-3-Clause) |
 | Compucolor II | SMC CRT 5027, TMS 5501, its disk drive | | Compucolor manuals, the *Programming and Reference Manual* | MAME `isc/compucolor.cpp` (BSD-3-Clause) |
@@ -70,13 +70,14 @@ Built in the ranking's order, except that the Kyotronic 85 and M10 come first be
 2. **The VT100.** The most-made 8080 machine. It also gives the other machines a terminal: wired to the Altair's or
    an IMSAI's serial port through `ISerialLine`, it shows their consoles as a real terminal would. It brings the 8251.
 3. **Space Invaders and the Midway 8080 boards**, only if decision 2 takes arcade boards on; otherwise skipped.
-4. **The Tandy 200 and NEC PC-8201A**, the rest of the Model 100 family, as machine models of their own.
+4. **The Tandy 200 and NEC PC-8201A (with the PC-8300)**, the rest of the Model 100 family, as machine models of
+   their own.
 5. **The Radio-86RK family.** Brings the 8255, 8257 and 8275, which the factory versions and Specialist reuse.
 6. **The Vector-06C.** Brings the 8253; reuses the 8255 from step 5 and the WD floppy controller.
 7. **The NEC TK-80**, then the TK-80BS. Reuses the 8255.
 8. **The IMSAI 8080.** Cheap after the Altair: the S-100 model, CP/M and the front panel's design carry over.
 9. **The Sol-20.**
-10. **The PMD 85.** Reuses the 8251, 8253 and 8255 from steps 2, 5 and 6.
+10. **The PMD 85.** Reuses the 8251, 8255 and 8253 from steps 2, 5 and 6.
 11. **The Heathkit H8.**
 12. **The Intel SDK-85**, then the Intellec MDS with ISIS-II, which needs the 8259's `CALL` acknowledge noted as open in
     [I8080.md](I8080.md).
@@ -102,6 +103,7 @@ entries and a guide, with its ROMs as SDK sources where their documents allow.
 
 - Unit counts for most machines below rank 8 were not found; the ranking there is an estimate and may change as each
   machine's documents are gathered.
+- Which disk systems the Sol-20 plan covers, settled from its documents.
 - The VT100 family's CPUs: the VT102's 8085 is well attested, the VT101's rests on one report; DEC's manuals settle it.
-- The licences of MAME's Sol-20, H8 and TK-80 drivers, of z80pack and of SIMH are not settled yet; each is checked
-  before its code is read.
+- The licences of MAME's Sol-20 and H8 drivers and the TK-80's own, of z80pack and of SIMH are not settled yet; each
+  is checked before its code is read.

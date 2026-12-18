@@ -260,6 +260,31 @@ public sealed class SmartBasicDialectTests
     }
 
     /// <summary>
+    ///  A statement calls machine code with CALL, <c>&amp;</c> or USR, after THEN too, and not where the words are text.
+    /// </summary>
+    /// <param name="text">The statement.</param>
+    /// <param name="calls">Whether it calls machine code.</param>
+    [TestMethod]
+    [DataRow("CALL 768", true)]
+    [DataRow("CALL -151", true)]
+    [DataRow("& HELLO", true)]
+    [DataRow("IF A THEN CALL 768", true)]
+    [DataRow("X=USR(1)+2", true)]
+    [DataRow("PRINT 1.5;\"USR\";USR(A$)", true)]
+    [DataRow("PRINT \"CALL\";USR(0)", true)]
+    [DataRow("REM CALL USR", false)]
+    [DataRow("PRINT \"USR(1)\";A$", false)]
+    [DataRow("IF A THEN PRINT 300", false)]
+    [DataRow("X=1.5E3+LEN(A$)", false)]
+    public void MachineCallsAreFound(string text, bool calls)
+    {
+        SmartBasicDialect.Builtins[SmartBasicDialect.UsrSymbol].Name.Should().Be("USR");
+        byte[] memory = new byte[0x100];
+        SmartBasicDialect.Fresh().Tokenize(text).CopyTo(memory, 0x10);
+        SmartBasicDialect.CallsMachine(DelegateBasicMemory.Of(memory), 0x10).Should().Be(calls, text);
+    }
+
+    /// <summary>
     ///  Empty parentheses are a string, as TOKENIZE_PARENTHESES leaves them, and a number too big to scale stops the
     ///  line with SmartBASIC's Overflow error, as the Adam showed.
     /// </summary>

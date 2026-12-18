@@ -255,6 +255,7 @@ public sealed class SmartBasicMachineTests
         for (int number = 0; number < count; number++)
         {
             int entry = table + (number * SmartBasicDialect.SymbolSize);
+            // A one-letter name's second byte is whatever was there before; the dialect writes 0.
             bool shortName = (typed[entry] & SmartBasicSymbol.NameLength) == 1;
             int compared = shortName ? 4 : 5;
             Convert.ToHexString(written, entry, compared).Should().Be(Convert.ToHexString(typed, entry, compared), $"symbol {number}");

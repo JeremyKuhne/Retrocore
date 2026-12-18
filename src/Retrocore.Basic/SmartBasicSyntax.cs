@@ -39,6 +39,11 @@ internal sealed class SmartBasicSyntax
     internal const byte DataStatement = 0x0C;
 
     /// <summary>
+    ///  The token of CALL.
+    /// </summary>
+    internal const byte CallStatement = 0x1D;
+
+    /// <summary>
     ///  The token of <c>&amp;</c>, whose text is kept as REM's is.
     /// </summary>
     internal const byte AmpersandStatement = 0x42;

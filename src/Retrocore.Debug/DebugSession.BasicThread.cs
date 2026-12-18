@@ -510,6 +510,9 @@ internal sealed partial class DebugSession
             return IntegerBasic.CallsMachine(tokens);
         }
 
+        // SmartBASIC's is CALL's, &'s or USR's, among its statement's tokens.
+        if (dialect is SmartBasicDialect) { return SmartBasicDialect.CallsMachine(TextMemory, statement.Address); }
+
         // Atari BASIC's machine code is USR's: its token, past the statement's offset and token.
         if (dialect is AtariBasicDialect)
         {

@@ -31,7 +31,6 @@ internal sealed partial class AdamDebugTarget
 
     // RESET_STACK's stack: STACK_BOTTOM's address in its last word.
     private const ushort StackTop = 0xD380;
-    private const ushort StackBottom = StackTop - 2;
 
     // How far the stack is searched for the return address that says what SmartBASIC is doing.
     private const int MaximumStackSearch = 0x400;
@@ -45,9 +44,14 @@ internal sealed partial class AdamDebugTarget
     // The bytes compared to say SmartBASIC is in memory, from EXECUTE_STATEMENT.
     private const int SignatureLength = 16;
 
-    // The first error STOP, not ONERR, reports: Break, from STOP ($14); and the Break key's, which prints it.
+    // The first error ONERR can't take: Break, from STOP ($14). The Break key's error ($13), which prints Break too.
+    // Can't Continue ($15), which CONT reports past REPORT_TRAPPABLE_ERROR.
     private const byte StopError = 0x14;
     private const byte BreakKeyError = 0x13;
+    private const byte CantContinueError = 0x15;
+
+    // HL' for a typed line, which has no index entry.
+    private const ushort DirectLine = 0xFFFF;
 
     private BasicRom? _smartBasicRom;
     private byte[] _signature = [];
@@ -56,6 +60,7 @@ internal sealed partial class AdamDebugTarget
     private ushort _warmStart;
     private ushort _executeNext;
     private ushort _endOfProgram;
+    private ushort _cantContinue;
     private ushort _gosubFrame;
     private ushort _errorCodes;
     private ushort _errorMessages;
@@ -105,22 +110,23 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A typed line is direct, and so is the prompt after a program has ended, which leaves B''s running bit set
-    ///   until the next typed line: COMMAND_LOOP's start, or the nearer of the command loop's return addresses and the
-    ///   statement handlers' on the stack, says which.
+    ///   A typed line is direct, HL' $FFFF, even where a GOSUB in it has set B''s running bit; and so is the prompt
+    ///   after a program has ended, which leaves that bit set until the next typed line: COMMAND_LOOP's start, or the
+    ///   nearer of the command loop's return addresses and the statement handlers' on the stack, says which.
     ///  </para>
     /// </remarks>
     public override bool BasicInDirectMode
     {
         get
         {
-            (byte flags, _) = Interpreter();
-            if ((flags & RunningFlag) == 0) { return true; }
+            (byte flags, ushort line) = Interpreter();
+            if ((flags & RunningFlag) == 0 || line == DirectLine) { return true; }
             Z80Registers registers = _machine.Processor.Registers;
             if (registers.PC == _commandLoop) { return true; }
             for (int at = registers.SP; at < StackTop && at < registers.SP + MaximumStackSearch; at += 2)
             {
-                // COMMAND_LOOP's address, pushed for INPUT_LINE to return to, or PRINT_PROMPT's return before it.
+                // COMMAND_LOOP's address, which it pushes while it reads and stores a line (and pops before running a
+                // typed one), or PRINT_PROMPT's return address.
                 int word = Word(at);
                 if (word == _commandLoop || word == _commandLoop + CallSize) { return true; }
                 if (word == _executeNext) { return false; }
@@ -133,7 +139,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The number in the index entry before the one HL' points past; $FFFF for a typed line.
+    ///   The number in the line's index entry, which HL' points just past; $FFFF for a typed line.
     ///  </para>
     /// </remarks>
     public override int BasicCurrentLine
@@ -141,7 +147,7 @@ internal sealed partial class AdamDebugTarget
         get
         {
             (_, ushort line) = Interpreter();
-            return line == 0xFFFF ? 0xFFFF : Word(line - SmartBasicDialect.IndexEntrySize);
+            return line == DirectLine ? DirectLine : Word(line - SmartBasicDialect.IndexEntrySize);
         }
     }
 
@@ -168,7 +174,7 @@ internal sealed partial class AdamDebugTarget
     /// <remarks>
     ///  <para>
     ///   From IX, which points at the newest GOSUB's frame (GOSUB_FRAME's address, the token pointer, HL', then the
-    ///   IX and IY before it), or at RESET_STACK's bottom.
+    ///   IX and IY before it), or at RESET_STACK's bottom. A GOSUB typed at the prompt returns to line $FFFF.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<(int Line, int TextPointer)>? BasicGosubs
@@ -180,7 +186,8 @@ internal sealed partial class AdamDebugTarget
             for (int count = 0; count < MaximumGosubs && frame < StackTop && Word(frame) == _gosubFrame; count++)
             {
                 int line = Word(frame + 4);
-                gosubs.Add((Word(line - SmartBasicDialect.IndexEntrySize), Word(frame + 2)));
+                int number = line == DirectLine ? DirectLine : Word(line - SmartBasicDialect.IndexEntrySize);
+                gosubs.Add((number, Word(frame + 2)));
                 frame = Word(frame + 6);
             }
 
@@ -192,12 +199,15 @@ internal sealed partial class AdamDebugTarget
     /// <remarks>
     ///  <para>
     ///   At REPORT_TRAPPABLE_ERROR, with A the error: its code is the one ERROR_CODES gives a program (Break's is
-    ///   255), its message is what SmartBASIC prints, and ONERR takes it when set.
+    ///   255), its message is what SmartBASIC prints, and ONERR takes it when set. The Break key's error is one ONERR
+    ///   can take, so it stops here as an error rather than as the program's end. At CANT_CONTINUE_ALTERNATE, where a
+    ///   program's CONT goes before A is loaded, the error is Can't Continue, which ONERR never takes.
     ///  </para>
     /// </remarks>
     public override (int Code, string Message, bool Handled) BasicError()
     {
-        byte error = _machine.Processor.Registers.A;
+        Z80Registers registers = _machine.Processor.Registers;
+        byte error = registers.PC == _cantContinue ? CantContinueError : registers.A;
         int code = BasicPeek((ushort)(_errorCodes + error));
         string message = ErrorMessage(error);
         (byte flags, _) = Interpreter();
@@ -270,12 +280,12 @@ internal sealed partial class AdamDebugTarget
         }
     }
 
-    // SmartBASIC's flags and line pointer: the alternate B and HL, or the main ones where END_OF_PROGRAM has the sets
-    // swapped.
+    // SmartBASIC's flags and line pointer: the alternate B and HL, or the main ones where END_OF_PROGRAM and
+    // CANT_CONTINUE_ALTERNATE have the sets swapped.
     private (byte Flags, ushort Line) Interpreter()
     {
         Z80Registers registers = _machine.Processor.Registers;
-        return registers.PC == _endOfProgram
+        return registers.PC == _endOfProgram || registers.PC == _cantContinue
             ? (registers.B, registers.HL)
             : ((byte)(registers.AlternateBC >> 8), registers.AlternateHL);
     }
@@ -321,7 +331,9 @@ internal sealed partial class AdamDebugTarget
         IReadOnlyDictionary<string, long> symbols = result.SymbolsWithHistoricalNames;
         ushort Symbol(string name) => (ushort)symbols[name];
 
-        // STOP reports Break through PRINT_ERROR; END and running off the last line both reach END_OF_PROGRAM.
+        // STOP reports Break through PRINT_ERROR; END and running off the last line both reach END_OF_PROGRAM. A
+        // program's CONT reports Can't Continue past REPORT_TRAPPABLE_ERROR, from CANT_CONTINUE_ALTERNATE. A typed
+        // CONT with nothing to go on reaches CANT_CONTINUE without it, and isn't a program's error.
         _smartBasicRom = new BasicRom(
             StatementStart: Symbol("EXECUTE_STATEMENT"),
             Gone: Symbol("EXECUTE_STATEMENT"),
@@ -333,13 +345,15 @@ internal sealed partial class AdamDebugTarget
             {
                 [Symbol("STMT_STOP")] = "STOP",
                 [Symbol("STMT_END")] = "END",
-                [Symbol("END_OF_PROGRAM")] = "PRGEND"
+                [Symbol("END_OF_PROGRAM")] = "PRGEND",
+                [Symbol("CANT_CONTINUE_ALTERNATE")] = BasicRom.UnhookedError
             });
 
         _commandLoop = Symbol("COMMAND_LOOP");
         _warmStart = Symbol("WARM_START");
         _executeNext = Symbol("EXECUTE_NEXT");
         _endOfProgram = Symbol("END_OF_PROGRAM");
+        _cantContinue = Symbol("CANT_CONTINUE_ALTERNATE");
         _gosubFrame = Symbol("GOSUB_FRAME");
         _errorCodes = Symbol("ERROR_CODES");
         _errorMessages = Symbol("ERROR_MESSAGES");

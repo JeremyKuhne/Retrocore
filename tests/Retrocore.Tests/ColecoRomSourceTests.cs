@@ -422,8 +422,7 @@ public sealed class ColecoRomSourceTests
             // SmartWriter's source applies in its ROMs, at WP_START ($0100), and where it copies its paging code to
             // RAM, at BLOCK_TO_BUFFER ($A7C3), once it has started.
             debug.Modules[2].Position(adam, 0x0100).Should().NotBeNull("SmartWriter's ROMs are the lower half");
-            debug.Modules[3].Position(adam, 0x0100)
-                .Should().BeNull("SmartBASIC's source applies only where it is loaded");
+            debug.Modules[3].Position(adam, 0x0100).Should().BeNull("SmartBASIC's source applies only once loaded");
             debug.Modules[2].Position(adam, 0xA7C3).Should().BeNull("SmartWriter hasn't copied its paging code yet");
             adam.Machine.Run(ColecoTiming.ClockHertz * 3);
             debug.Modules[2].Position(adam, 0xA7C3).Should().NotBeNull("SmartWriter has copied its paging code");

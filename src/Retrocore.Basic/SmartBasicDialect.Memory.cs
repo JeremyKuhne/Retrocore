@@ -105,8 +105,9 @@ internal sealed partial class SmartBasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The program grows down from <see cref="ProgramTop"/>: its index may start no lower than just above
-    ///   ARRAYS_END, as STORE_LINE checks.
+    ///   The program's top, <see cref="ProgramTop"/>, which it grows down from. Its lower bound moves with the
+    ///   symbols and arrays below it: the index may start no lower than just above ARRAYS_END, as STORE_LINE checks,
+    ///   and <see cref="Write"/> checks that.
     ///  </para>
     /// </remarks>
     internal override int WriteLimit(IBasicMemory memory) => ProgramTop;
@@ -240,6 +241,73 @@ internal sealed partial class SmartBasicDialect
 
         BasicProgram.WriteWord(memory, StringsStart, arraysEnd);
         BasicProgram.WriteWord(memory, StringsTop, arraysEnd);
+    }
+
+    /// <summary>
+    ///  Gets whether a statement in memory runs machine code: a CALL or <c>&amp;</c>, one after THEN, or a use of USR.
+    /// </summary>
+    /// <param name="memory">The memory the program is in.</param>
+    /// <param name="statement">The address of the statement's length byte.</param>
+    /// <returns>
+    ///  True when the statement calls machine code; false otherwise, or where its tokens are not SmartBASIC's.
+    /// </returns>
+    internal static bool CallsMachine(IBasicMemory memory, int statement)
+    {
+        ArgumentNullException.ThrowIfNull(memory);
+        int end = statement + 1 + memory.Read(statement);
+        int at = statement + 1;
+        if (at >= end || memory.Read(at) is SmartBasicSyntax.CallStatement or SmartBasicSyntax.AmpersandStatement)
+        {
+            return at < end;
+        }
+
+        at++;
+        while (at < end)
+        {
+            byte token = memory.Read(at++);
+            if (token == SmartBasicSyntax.ThenStatement)
+            {
+                // The statement after THEN: its length byte, then its token.
+                if (at + 1 >= end) { return false; }
+                byte nested = memory.Read(at + 1);
+                if (nested is SmartBasicSyntax.CallStatement or SmartBasicSyntax.AmpersandStatement) { return true; }
+                at += 2;
+            }
+            else if (token >= SmartBasicSyntax.FirstOperator || token < SmartBasicSyntax.ByteNumber)
+            {
+                // An operator, or a small number, is its token alone; a statement token here is not SmartBASIC's.
+                if (token < SmartBasicSyntax.SmallNumber) { return false; }
+            }
+            else if (token == SmartBasicSyntax.ByteNumber)
+            {
+                at++;
+            }
+            else if (token == SmartBasicSyntax.WordNumber)
+            {
+                at += 2;
+            }
+            else if ((token & ~0x03) == SmartBasicSyntax.Variable)
+            {
+                // The symbol's number, then the count of the name's characters the line keeps past the table's two.
+                int index = ((token & 0x03) << 8) | memory.Read(at);
+                if (index == UsrSymbol) { return true; }
+                at += 2 + memory.Read(at + 1);
+            }
+            else if (token is SmartBasicSyntax.Text or SmartBasicSyntax.QuotedString)
+            {
+                at += 1 + memory.Read(at);
+            }
+            else if (token == SmartBasicSyntax.Float)
+            {
+                at += SmartBasicNumbers.Size;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     // The index's entries and the lines' statements, each with the 0 that ends it.

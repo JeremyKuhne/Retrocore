@@ -131,6 +131,11 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     /// </summary>
     internal const int BuiltinCount = 29;
 
+    /// <summary>
+    ///  The symbol number of USR, which calls machine code, among the built-in functions.
+    /// </summary>
+    internal const int UsrSymbol = 26;
+
     // The most lines the index can hold: a line is at least 4 bytes of index and 3 of tokens.
     private const int MaximumLines = 0x10000 / 7;
 
@@ -296,7 +301,8 @@ internal sealed partial class SmartBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   SmartBASIC keeps the running line in a register, so whether it is running is left for BASIC-level debugging.
+    ///   SmartBASIC keeps the running line in a register, out of memory's reach: the Adam's debug target answers it
+    ///   from the registers.
     ///  </para>
     /// </remarks>
     /// <exception cref="NotSupportedException">Always.</exception>

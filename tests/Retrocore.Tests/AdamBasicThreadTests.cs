@@ -95,6 +95,52 @@ public sealed class AdamBasicThreadTests
     }
 
     /// <summary>
+    ///  A program's CONT reports Can't Continue past where ONERR is looked at; the stop there sees it, on its line.
+    /// </summary>
+    [TestMethod]
+    public void ContinueInAProgramCantContinue()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        ushort cantContinue = rom.Stops.Single(pair => pair.Value == BasicRom.UnhookedError).Key;
+        Type(machine, "10 ONERR GOTO 30\r20 CONT\r30 END\r");
+        Press(machine, "RUN\r");
+        Until(
+            machine,
+            () => machine.Processor.Registers.PC == cantContinue || machine.Processor.Registers.PC == rom.Error);
+
+        machine.Processor.Registers.PC.Should().Be(cantContinue);
+        target.BasicError().Should().Be((210, "?Can't Continue", false));
+        target.BasicCurrentLine.Should().Be(20);
+        target.BasicInDirectMode.Should().BeFalse();
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        Window(machine).Should().Contain("?Can't Continue");
+    }
+
+    /// <summary>
+    ///  A GOSUB typed at the prompt runs its subroutine as a program's, and returns to the typed line, which is still
+    ///  direct though SmartBASIC's running bit is set; its frame returns to line $FFFF.
+    /// </summary>
+    [TestMethod]
+    public void TypedGosubReturnsToTheTypedLine()
+    {
+        (AdamMachine machine, AdamDebugTarget target) = Boot();
+        BasicRom rom = target.BasicRom ?? throw new AssertFailedException("SmartBASIC has its hooks");
+        // A RUN first sets the index's end, which a typed line's GOSUB looks for its line below.
+        Type(machine, "10 END\r100 A=1:RETURN\rRUN\r");
+        Press(machine, "GOSUB 100:PRINT 6*7\r");
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (100, _));
+        target.BasicInDirectMode.Should().BeFalse();
+        (target.BasicGosubs ?? []).Select(gosub => gosub.Line).Should().Equal(0xFFFF);
+
+        Until(machine, () => target.BasicStatementStart(machine.Processor.Registers.PC) is (0xFFFF, _));
+        target.BasicInDirectMode.Should().BeTrue("PRINT is the typed line's");
+        target.BasicGosubs.Should().BeEmpty();
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        Window(machine).Should().Contain("42");
+    }
+
+    /// <summary>
     ///  END stops at its statement; running off the last line reaches END_OF_PROGRAM with the sets swapped, where the
     ///  line is still the last one run.
     /// </summary>
@@ -193,6 +239,12 @@ public sealed class AdamBasicThreadTests
                 ["speed"] = "max",
                 ["sound"] = "off"
             });
+
+            // The Breakpoints view offers BASIC's errors and program end for the Adam.
+            JsonObject capabilities = client.Event("capabilities");
+            JsonArray offered = capabilities["capabilities"]?["exceptionBreakpointFilters"] as JsonArray ?? [];
+            offered.Select(filter => filter?["filter"]?.GetValue<string>())
+                .Should().Contain(["basicErrors", "basicStop"]);
 
             JsonArray lines = [new JsonObject { ["line"] = 2 }];
             client.Request("setBreakpoints", new()

@@ -530,6 +530,8 @@ The directives describe the encoding, not the running CPU. They do not execute `
 does not track E, M, X, the direct-page register, or the data bank, so `SEP #$20` alone does not establish a width
 for `LDA #$12`. The assembler rejects an immediate whose required width has not been declared. Disassembly
 preserves bytes where the width is unknown; it does not guess where the next instruction begins.
+When disassembly knows an immediate's width and can place the instruction without crossing a bank seam
+or hiding an annotation, the export emits the needed `.a8`/`.a16` or `.i8`/`.i16` directive and the instruction.
 
 For disassembly, `--hints` can give the known mode at exact instruction addresses, for example
 `"modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true } }`. The flags are CPU bits:

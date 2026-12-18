@@ -136,18 +136,24 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
-    ///  Exact mode hints let flow find both immediate boundaries, while export continues to use byte-exact directives.
+    ///  Known accumulator and index widths are stated explicitly in byte-exact exported source.
     /// </summary>
     /// <returns>The test task.</returns>
     [TestMethod]
-    public async Task ModeHintsFindImmediateBoundariesWithoutChangingTheBytes()
+    public async Task ModeHintsExportByteExactImmediateInstructions()
     {
-        byte[] image = [0xA9, 0x34, 0x12, 0xA2, 0x07, 0xDB];
+        byte[] image = [0xA9, 0x34, 0x12, 0xA2, 0x07, 0xA9, 0x78, 0xA0, 0xBC, 0x9A, 0xA9, 0x56, 0xDB];
         File.WriteAllBytes(Path.Join(_folder, "mode.bin"), image);
         File.WriteAllText(Path.Join(_folder, "hints.json"), """
             {
-                "entries": ["$128000", "$128003"],
-                "modes": { "$128000": { "e": false, "m": false }, "$128003": { "x": true }, "aux:$0400": { "e": true } }
+                "modes": {
+                    "$128000": { "e": false, "m": false },
+                    "$128003": { "x": true },
+                    "$128005": { "m": true },
+                    "$128007": { "e": false, "x": false },
+                    "$12800A": { "m": true },
+                    "aux:$0400": { "e": true }
+                }
             }
             """);
 
@@ -155,8 +161,12 @@ public sealed class W65C816ToolingTests
         export.Code.Should().Be(0, export.Error);
         export.Output.Should().Contain("It assembles to the same bytes.");
         string source = File.ReadAllText(Path.Join(_folder, "mode.asm"));
-        source.Should().Contain(".byte $A9, $34, $12").And.Contain(".byte $A2, $07").And.Contain("    STP");
-        source.Should().NotContain("    LDA ").And.NotContain("    LDX ");
+        source.Should().Contain(".a16\n    LDA #$1234\n").And.Contain(".i8\n    LDX #$07\n")
+            .And.Contain(".a8\n    LDA #$78\n").And.Contain(".i16\n    LDY #$9ABC\n    LDA #$56\n    STP");
+
+        var rebuild = await Run("--assemble", "mode.asm", "rebuilt.bin", "--cpu", "W65C816", "--origin", "$128000");
+        rebuild.Code.Should().Be(0, rebuild.Error);
+        File.ReadAllBytes(Path.Join(_folder, "rebuilt.bin")).Should().Equal(image);
     }
 
     /// <summary>

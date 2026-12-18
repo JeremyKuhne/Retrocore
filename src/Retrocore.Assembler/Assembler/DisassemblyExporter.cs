@@ -70,6 +70,7 @@ internal static class DisassemblyExporter
         Span<char> formatted = stackalloc char[Disassembler.InstructionTextBufferSize];
         Span<Range> fields = banked ? stackalloc Range[DisassembledInstruction.MaximumSize] : [];
         int offset = 0;
+        int accumulatorBytes = 0, indexBytes = 0;
 
         // The instruction index is address-ordered; restart it when file order loops back to lower addresses.
         int next = result.InstructionIndex(result.Origin);
@@ -92,12 +93,16 @@ internal static class DisassemblyExporter
                 source.Append($"{symbol}:\n");
             }
 
-            source.Append("    ");
             bool decoded = next < instructions.Length && instructions[next].Address == address;
             bool emittedNative = false;
+            IsaStateWidth width = decoded && banked && codes.Name == "W65C816"
+                ? instructions[next].Form.StateWidth
+                : IsaStateWidth.Fixed;
+
+            bool assertsWidth = width is IsaStateWidth.Accumulator or IsaStateWidth.Index;
             if (decoded
                 && (!banked || HasFormattedFields(instructions[next].Form, fields.Length))
-                && CanRepresent(in instructions[next], limit - offset, codes, symbols, comments))
+                && CanRepresent(in instructions[next], limit - offset, codes, symbols, comments, assertsWidth))
             {
                 DisassembledInstruction instruction = instructions[next];
                 if (!Disassembler.TryFormat(in instruction, formatted, out int length, fields))
@@ -244,6 +249,20 @@ internal static class DisassemblyExporter
 
                 if (matches)
                 {
+                    if (assertsWidth)
+                    {
+                        int size = instruction.Size - instruction.Encoding.OpcodeLength;
+                        bool accumulator = width == IsaStateWidth.Accumulator;
+                        ref int previous = ref (accumulator ? ref accumulatorBytes : ref indexBytes);
+                        if (previous != size)
+                        {
+                            source.Append(accumulator ? ".a" : ".i");
+                            source.Append(size == 1 ? "8\n" : "16\n");
+                            previous = size;
+                        }
+                    }
+
+                    source.Append("    ");
                     source.Append(nativeLine[..operandStart]);
                     source.Append(candidate.Span);
                     offset += instruction.Size;
@@ -254,7 +273,7 @@ internal static class DisassemblyExporter
             if (decoded) { next++; }
             if (!emittedNative)
             {
-                source.Append(".byte ");
+                source.Append("    .byte ");
                 int count = 1;
 
                 // An unrepresentable instruction at this address is emitted as bytes; the run stops at the next start.
@@ -306,18 +325,20 @@ internal static class DisassemblyExporter
     /// <param name="codes">The native assembler's canonical encoder.</param>
     /// <param name="symbols">The symbol snapshot.</param>
     /// <param name="comments">The comment snapshot.</param>
+    /// <param name="assertsWidth">Whether an explicit assembler directive can preserve this immediate's size.</param>
     /// <returns>Whether instruction text is safe instead of a raw-byte fallback.</returns>
     private static bool CanRepresent(
         in DisassembledInstruction instruction,
         int available,
         InstructionSet codes,
         Dictionary<uint, string> symbols,
-        Dictionary<uint, string> comments)
+        Dictionary<uint, string> comments,
+        bool assertsWidth)
     {
         // Mnemonic/form aliases can assemble to a different opcode, such as an alternate NMOS NOP.
         IsaEncoding decoded = instruction.Encoding;
         if (instruction.Size > available
-            || !AssemblyCompiler.SupportsNativeForm(codes, instruction.Form)
+            || (!assertsWidth && !AssemblyCompiler.SupportsNativeForm(codes, instruction.Form))
             || !codes.TryGet(decoded.Mnemonic, decoded.Form, out int encoding)
             || encoding != instruction.EncodingId)
         {

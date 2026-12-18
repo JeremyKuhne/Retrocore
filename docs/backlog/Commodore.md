@@ -1387,6 +1387,24 @@ Built in steps:
 - **Done when** burst loads work in C128 mode, the drive runs as a 1541 for C64 mode and the VIC-20, and traces match
   MAME's `c1571`.
 
+References: the plans repository's `RetroCore/assets/docs/c1571` (the 1571 service manual 314002-04 with the 310420
+board's schematic, Abacus's *1571 Internals*, the 1571 User's Guide and the WD177X-00 data sheet), with the 128
+guide's chapter 16 for the computer's side of the fast bus. D3 is built in four steps:
+
+- **D3a, the board in the 1541 mode** (built): `Cbm1571` and `Cbm1571Roms` (310654-03 or -05) on the map the 64H157
+  decodes (`Cbm1571Bus`): RAM, VIA 1 and 2, the WD1770 (the shared `WesternDigitalFloppyDiskController`, with no disk
+  yet), the CIA and the 32K ROM. VIA 1's port A reads the track 0 sensor and BYTE READY, and PA5, the mode, high runs
+  the processor, VIAs and CIA at 2 MHz. `ISerialDrive` lets `C128Machine` hold 1541s and 1571s alike. `Cbm1571Tests`:
+  the map, DOS 3.0's version message, and a format, save and load in each of the 128's modes, the drive staying in the
+  1541 mode. PA1, the fast bus's direction, waits for D3b and PA2, the side, for D3c; PA6, which the DOS also makes an
+  output, is open.
+- **D3b, the fast serial bus**: the CIA's SP and CNT on DATA and SRQ through VIA 1's PA1 in the drive, and CIA 1's
+  through the MMU's FSDIR in the 128 (input direction off in C64 mode); the 1571 mode and burst loads in C128 mode, with
+  the 40-pin gate array's TED input, whose low level clears the BYTE line in the 2 MHz mode (the service manual's pin
+  list), for the BYTE READY that VIA 1's PA7 polls.
+- **D3c, the second side**: double-sided GCR disks and `.d71` images.
+- **D3d, MFM**: the WD1770 on the mechanism, MFM disks for CP/M, then the traces against MAME's `c1571`.
+
 #### D4. CP/M mode
 
 - The Z80 on the 128's bus, its wait states, its I/O map, the MMU's Z80 view, and the BIOS in the kernal chip.

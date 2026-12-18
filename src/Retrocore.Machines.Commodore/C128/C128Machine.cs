@@ -67,7 +67,7 @@ internal sealed class C128Machine
     // The 128's access time this cycle on the clock the serial bus shares with the drives, in units of which a 128
     // cycle takes _driveStep and a drive cycle _cpuStep.
     private long _time;
-    private Cbm1541[] _disks = [];
+    private ISerialDrive[] _disks = [];
 
     /// <summary>
     ///  Creates the machine at power-on.
@@ -87,21 +87,46 @@ internal sealed class C128Machine
     }
 
     /// <summary>
-    ///  Gets the 1541s on the serial bus, by device number.
+    ///  Gets the drives on the serial bus, 1541s and 1571s, by device number.
     /// </summary>
-    public IReadOnlyList<Cbm1541> Disks => _disks;
+    public IReadOnlyList<ISerialDrive> Disks => _disks;
 
     /// <summary>
     ///  Connects a 1541 to the serial bus, as plugging one in and switching it on does. The 128 talks to it over the
     ///  slow serial bus in either mode, as to any serial drive (the guide's chapter 16: in C64 mode the serial bus "is
-    ///  actually driven by the software routines contained in the C64"); the 1571 and its fast serial bus are phase
-    ///  D3's.
+    ///  actually driven by the software routines contained in the C64").
     /// </summary>
     /// <param name="roms">The drive's ROMs.</param>
     /// <param name="address">Its device number, 8-11.</param>
     /// <returns>The drive.</returns>
     /// <exception cref="ArgumentException">A drive already has the number.</exception>
     public Cbm1541 AddDisk(Cbm1541Roms roms, int address = 8)
+    {
+        TakeAddress(address);
+        Cbm1541 added = new(roms, Bus.Serial, address);
+        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        return added;
+    }
+
+    /// <summary>
+    ///  Connects a 1571 to the serial bus, as plugging one in and switching it on does. It starts in the 1541 mode,
+    ///  and so far stays there (phase D3a): with the fast bus not yet wired it never answers the 128's fast byte
+    ///  (the guide's chapter 16, "Fast protocol"), so the 128 talks to it over the slow serial bus in either mode.
+    /// </summary>
+    /// <param name="roms">The drive's ROM.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1571 AddDisk(Cbm1571Roms roms, int address = 8)
+    {
+        TakeAddress(address);
+        Cbm1571 added = new(roms, Bus.Serial, address);
+        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        return added;
+    }
+
+    // Checks that no drive has the number, and starts the drives' cycles afresh for the first.
+    private void TakeAddress(int address)
     {
         if (_disks.Any(unit => unit.Address == address))
         {
@@ -113,10 +138,6 @@ internal sealed class C128Machine
         {
             _driveTime = 0;
         }
-
-        Cbm1541 added = new(roms, Bus.Serial, address);
-        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        return added;
     }
 
     /// <summary>
@@ -185,7 +206,7 @@ internal sealed class C128Machine
         ProcessorStarted = false;
 
         // The reset line is on the serial bus too, and resets the drives.
-        foreach (Cbm1541 unit in _disks)
+        foreach (ISerialDrive unit in _disks)
         {
             unit.Reset();
         }
@@ -302,7 +323,7 @@ internal sealed class C128Machine
             long access = _time - _driveTime;
             serial.Time = access;
             serial.ReadTime = access - (_cpuStep / 2);
-            foreach (Cbm1541 unit in _disks)
+            foreach (ISerialDrive unit in _disks)
             {
                 unit.StepCycle();
             }

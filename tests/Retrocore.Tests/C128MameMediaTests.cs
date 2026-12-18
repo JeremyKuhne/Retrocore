@@ -56,7 +56,7 @@ public class C128MameMediaTests
     {
         const string Menu = "1 - AUTOSTART DEMO";
         C128Machine machine = DiskMachine("2ndreal");
-        Cbm1541 drive = machine.Disks[0];
+        Cbm1541 drive = (Cbm1541)machine.Disks[0];
         drive.Drive.SetWriteProtected(writeProtected: true);
         C128TapeTests.Type(machine, "LOAD\"*\",8,1\r");
         C128TapeTests.WaitForReady(machine);

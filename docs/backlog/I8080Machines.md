@@ -14,7 +14,7 @@ Retrocore runs two 8080-family machines today: the [Altair 8800](Altair8800.md) 
   KR580VM80A, the Czechoslovak MHB8080A, the OKI 80C85).
 - **Out:** Z80 machines, even those that run 8080 code (the Exidy Sorcerer, the Heathkit H89, Cromemco); they belong
   to the Z80's list. 8008 machines (SCELBI, Mark-8) wait for an 8008 core, which [I8080.md](I8080.md) defers.
-- **Terminals and arcade boards are out for now** (decision 2 below), though they were made in the largest numbers:
+- **Terminals and arcade boards are out for now** (decision 2 below), though they were made in large numbers:
   DEC's VT100 (an 8080; the VT102 an 8085) led a VT series of over six million terminals
   ([Wikipedia](https://en.wikipedia.org/wiki/VT100)), and about 360,000 *Space Invaders* cabinets on Midway's 8080
   board were sold by 1980 ([Giant Bomb](https://giantbomb.com/wiki/Games/Space_Invaders)). They are computers'
@@ -99,8 +99,8 @@ entries and a guide, with its ROMs as SDK sources where their documents allow.
 
 ## Open
 
-- Unit counts were not found for the Radio-86RK family as a whole, the Vector-06C or anything below rank 6; the ranking
-  there is an estimate and may change as each machine's documents are gathered.
+- Unit counts were not found for the Model 100's relatives, the Radio-86RK family as a whole, the Vector-06C or anything
+  below rank 6; the ranking there is an estimate and may change as each machine's documents are gathered.
 - Which disk systems the Sol-20 plan covers, settled from its documents.
 - The licences of MAME's Sol-20 and H8 drivers and the TK-80's own driver once found, of z80pack and of SIMH are not
   settled yet; each is checked before its code is read.

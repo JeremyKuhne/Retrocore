@@ -191,7 +191,8 @@ internal sealed partial class AnalysisEngine
             }
         }
 
-        _inferredAddresses = addresses;
+        // An unmodeled exit may rejoin known code after passing through a gap.
+        if (reservationExits is null or { Count: 0 }) { _inferredAddresses = addresses; }
         return reached;
 
         void Add(uint address, ulong modes, W65C816AddressFacts facts = default)

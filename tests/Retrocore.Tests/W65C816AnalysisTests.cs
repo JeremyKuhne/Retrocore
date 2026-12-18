@@ -589,6 +589,30 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  An unmodeled gap after a reservation can still carry a conflicting register value to a known block.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDoesNotAssumeAnUnmodeledReservationExitCannotRejoin()
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x05, 0x54, 0x34, 0x56, 0x80, 0x04, 0x44, 0x35, 0x56, 0xEA, 0xAD, 0x34, 0x12, 0xDB],
+            0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128007, 3, AnalysisRegionKind.Code));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x12800B, out _).Should().BeTrue();
+        result.TryGetInstruction(0x12800A, out _).Should().BeFalse();
+        result.References.Should().NotContain(reference =>
+            reference.Source == 0x12800B && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
     /// <param name="pinCall">Whether the call instruction has a code reservation.</param>

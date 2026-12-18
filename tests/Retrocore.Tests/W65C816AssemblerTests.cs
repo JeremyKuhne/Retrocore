@@ -80,8 +80,25 @@ public sealed class W65C816AssemblerTests
     [DataRow("bra $8082", "signed 8-bit range")]
     [DataRow("jml $1000000", "24-bit address range")]
     [DataRow("ldx #$12", "M/X CPU mode")]
+    [DataRow(".a16\nldx #$12", "assert it with .i8 or .i16")]
+    [DataRow("sep #$20\nlda #$12", "assert it with .a8 or .a16")]
+    [DataRow(".a8\nlda #$100", "byte range")]
+    [DataRow(".i16\nldy #$10000", "16-bit address range")]
+    [DataRow(".a16 $12", "takes no label or operand")]
+    [DataRow("Width: .i16", "takes no label or operand")]
+    [DataRow(".a16\n.cpu Mos6502\n.cpu W65C816\nlda #$12", "assert it with .a8 or .a16")]
     public void RejectsIncompatibleOperands(string source, string message) =>
         Assemble(source, 4).Diagnostics.Should().ContainSingle().Which.Message.Should().Contain(message);
+
+    /// <summary>
+    ///  Width assertions are rejected for a flat 6502 instruction set, whose immediate operands are fixed.
+    /// </summary>
+    [TestMethod]
+    public void WidthAssertionRequiresW65C816()
+    {
+        AssemblyResult result = s_assembler.Assemble(new AssemblySource("nop\n.i8"), new("Mos6502", 0x8000, 4));
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain("require W65C816");
+    }
 
     /// <summary>
     ///  Both layout policies preserve the JSR/RTS and JSL/RTL frames, independently of target placement.

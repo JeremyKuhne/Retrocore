@@ -187,6 +187,38 @@ internal partial struct LayoutStatement
     internal byte CpuIndex { get; set; }
 
     /// <summary>
+    ///  Gets or sets asserted immediate widths, independently of any runtime emulation mode.
+    /// </summary>
+    internal IsaDecodeState ImmediateWidths
+    {
+        readonly get => new(
+            E: false,
+            M: Width(LayoutValues.AccumulatorByte, LayoutValues.AccumulatorWord),
+            X: Width(LayoutValues.IndexByte, LayoutValues.IndexWord));
+
+        set
+        {
+            _values &= ~(LayoutValues.AccumulatorByte | LayoutValues.AccumulatorWord | LayoutValues.IndexByte | LayoutValues.IndexWord);
+            _values |= value.M switch
+            {
+                true => LayoutValues.AccumulatorByte,
+                false => LayoutValues.AccumulatorWord,
+                _ => 0
+            };
+
+            _values |= value.X switch
+            {
+                true => LayoutValues.IndexByte,
+                false => LayoutValues.IndexWord,
+                _ => 0
+            };
+        }
+    }
+
+    private readonly bool? Width(LayoutValues narrow, LayoutValues wide) =>
+        (_values & narrow) != 0 ? true : (_values & wide) != 0 ? false : null;
+
+    /// <summary>
     ///  Gets or sets whether this statement belongs to a dummy region rather than BSS.
     /// </summary>
     internal bool IsDummy

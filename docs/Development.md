@@ -106,7 +106,7 @@ execution under Native AOT, and [`tests/Retrocore.Perf`](../tests/Retrocore.Perf
 
 ### W65C816 encoding contract
 
-The [fixed-width native tooling](NativeAssembly.md#w65c816-fixed-width-tooling) is available in the runtime
+The [native tooling](NativeAssembly.md#w65c816-tooling) is available in the runtime
 CPU catalog, CLI and language server. [`W65C816AssemblerTests`](../tests/Retrocore.Tests/W65C816AssemblerTests.cs)
 checks encoding and layout. Internal callers can use [banked load ranges](NativeAssembly.md#layout-and-sections);
 the public assembler and raw-file output still require linear loads. W65C816 is not a machine target or a
@@ -135,9 +135,9 @@ offsets are scalars.
 
 `JSR` stays a near call with the two-byte `RTS` frame in either layout policy. `JSL` always uses the
 three-byte `RTL` frame, even for a same-bank callee. A near call or jump cannot silently become `JSL` or
-`JML`. The encoder diagnoses immediates that depend on the unknown M or X flag instead of guessing their
-width. `MVN` and `MVP` take source and destination bank expressions in source order but encode the
-destination byte first.
+`JML`. The encoder uses `.a8`/`.a16` and `.i8`/`.i16` to size immediates, rejecting an unknown width
+instead of guessing from the operand or CPU instructions. `MVN` and `MVP` take source and destination bank
+expressions in source order but encode the destination byte first.
 
 ## Frameworks, Native AOT and PGO
 
@@ -338,7 +338,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI` ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces. The Model 400's 6800 build uses it. |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
 | [`Retrocore.Cpu.M68000`](../src/Retrocore.Cpu.M68000) | The Motorola MC68000: its bus sideband ([`M68000BusAccess`](../src/Retrocore.Cpu.M68000/M68000BusAccess.cs)), instruction-set description ([`M68000Isa.txt`](../src/Retrocore.Cpu.M68000/M68000Isa.txt)), which the disassembler formats and the native assembler assembles in bracket syntax, and a cycle-exact core ([`M68000Processor`](../src/Retrocore.Cpu.M68000/M68000Processor.cs)) that runs the whole instruction set with its exceptions, address and bus errors, trace, interrupts and reset; the rest is planned in the [68000 backlog](backlog/M68000-Lisa.md). |
-| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal clocked core. The runtime catalog exposes fixed-width assembly and disassembly; no machine executes W65C816 code yet. |
+| [`Retrocore.Cpu.W65C816`](../src/Retrocore.Cpu.W65C816) | WDC 65C816 [instruction-set description](../src/Retrocore.Cpu.W65C816/W65C816Isa.txt) and an internal clocked core. The runtime catalog exposes assembly and disassembly; no machine executes W65C816 code yet. |
 | [`Retrocore.Cpu.Z80`](../src/Retrocore.Cpu.Z80) | T-state-exact Z80 with undocumented flags and MEMPTR ([instruction set](../src/Retrocore.Cpu.Z80/Z80Isa.txt)). |
 | [`Retrocore.Assembler`](../src/Retrocore.Assembler) | Multi-dialect assembler (native, ca65, Merlin, MACRO-10), ld65-style linker, disassembler, flow analysis, and `;;` documentation parser. |
 | [`Retrocore.Basic`](../src/Retrocore.Basic) | Apple, TRS-80, Color Computer, PET, BBC Micro, Atari, Model 100, and CP/M BASICs, plus shared Microsoft 6502 BASIC modules: tokenizers, listings, label-based source compilation, diagnostics, expression evaluation, renumbering, tokenized files, and tapes. |

@@ -138,6 +138,7 @@ internal static partial class AssemblyCompiler
         bool declaredCpu = false;
         List<InstructionSet>? cpuSettings = null;
         byte cpuIndex = 0;
+        IsaDecodeState immediateWidths = default;
         int sectionCount = 0;
         bool noOutputRegions = false;
         for (int index = 0; index < project.Statements.Count; index++)
@@ -217,6 +218,29 @@ internal static partial class AssemblyCompiler
                     cpuIndex = 0;
                 }
 
+                immediateWidths = default;
+                continue;
+            }
+
+            if (node.Kind == AssemblyStatementKind.ImmediateWidth)
+            {
+                InstructionSet current = cpuSettings is null ? codes : cpuSettings[cpuIndex];
+                if (!current.Name.Equals("W65C816", StringComparison.OrdinalIgnoreCase))
+                {
+                    errors.Add(new(line, "Immediate-width directives require W65C816."));
+                }
+                else if (label is not null || !operand.IsEmpty)
+                {
+                    errors.Add(new(line, "An immediate-width directive takes no label or operand."));
+                }
+                else
+                {
+                    bool narrow = mnemonic[^1] == '8';
+                    immediateWidths = mnemonic[1] is 'a' or 'A'
+                        ? immediateWidths with { M = narrow }
+                        : immediateWidths with { X = narrow };
+                }
+
                 continue;
             }
 
@@ -275,6 +299,7 @@ internal static partial class AssemblyCompiler
             {
                 Location = node.Location,
                 CpuIndex = cpuIndex,
+                ImmediateWidths = immediateWidths,
                 SourceOrder = (node.WidthPolicy ?? options.WidthPolicy) == AssemblyWidthPolicy.SourceOrder
             };
 
@@ -898,6 +923,18 @@ internal static partial class AssemblyCompiler
                 int selected = SelectEncoding(codes, matcher, ref statement, symbols, project, address, allowShrink);
                 encoding = selected;
                 OperandForm selectedForm = codes.Forms[codes.Encodings[selected].Form];
+                if (selectedForm.StateWidth != IsaStateWidth.Fixed)
+                {
+                    length = codes.Size(selected, statement.ImmediateWidths)
+                        ?? throw new AssemblyError(
+                            statement.Line,
+                            selectedForm.StateWidth == IsaStateWidth.Accumulator
+                                ? "The operand width depends on the M/X CPU mode; assert it with .a8 or .a16."
+                                : "The operand width depends on the M/X CPU mode; assert it with .i8 or .i16.");
+
+                    break;
+                }
+
                 RequireNativeForm(codes, selectedForm, statement.Line);
                 length = codes.Postbytes is { } postbytes && selectedForm.HasPostbyte
                     ? LayoutPostbyteLength(postbytes, codes, selected, ref statement, symbols, address, allowShrink)
@@ -1123,6 +1160,23 @@ internal static partial class AssemblyCompiler
 
         if (form.FieldCount == 0) { return; }
         offset = first + encoding.OpcodeBytesBeforeOperands;
+        if (form.StateWidth != IsaStateWidth.Fixed)
+        {
+            long value = Value(matcher.Expression(statement.EncodingOperand, form.Id), symbols, statement.Address, statement.Line);
+            if (statement.Size - encoding.OpcodeLength == 1)
+            {
+                image[offset] = Byte(value, statement.Line);
+            }
+            else
+            {
+                int word = Word(value, statement.Line);
+                image[offset] = (byte)word;
+                image[offset + 1] = (byte)(word >> InstructionEncoding.BitsPerByte);
+            }
+
+            return;
+        }
+
         FieldContext fields = new(
             first + encoding.OpcodeBytePosition(encoding.OpcodeLength - 1, form.Size),
             statement.Address + statement.Size,

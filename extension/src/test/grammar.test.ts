@@ -83,6 +83,9 @@ test("native directives, processor names and ROM declarations have dedicated sco
     for (const cpu of ["Mos6502", "Wdc65C02", "Rockwell65C02", "65SC02"]) {
         assertScope(`.cpu ${cpu}`, cpu, "constant.language.processor.retrocore");
     }
+    for (const directive of [".a8", ".A16", ".i8", ".I16"]) {
+        assertScope(`    ${directive} ; width assertion`, directive, scope.directive);
+    }
     assertScope(".rom Retrocore.Machine.Firmware, $C700, $100", "Retrocore.Machine.Firmware", "entity.name.type.retrocore");
     assertScope(".rom Retrocore.Machine.Firmware, $C700, $100", "$C700", scope.hex);
 });

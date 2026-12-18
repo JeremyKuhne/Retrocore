@@ -70,6 +70,34 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
+    ///  Explicit source assertions choose accumulator and index operand widths independently.
+    /// </summary>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    public async Task ExplicitWidthAssertionsAssembleImmediateOperands()
+    {
+        File.WriteAllText(Path.Join(_folder, "widths.asm"), """
+            .cpu W65C816
+            .a16
+            .i8
+                bra End
+                lda #$1234
+                ldx #$56
+            .A8
+            .i16
+                lda #$78
+                ldy #$9ABC
+            End:
+                stp
+            """);
+
+        var assemble = await Run("--assemble", "widths.asm", "widths.bin", "--cpu", "W65C816", "--origin", "$128000");
+        assemble.Code.Should().Be(0, assemble.Error);
+        File.ReadAllBytes(Path.Join(_folder, "widths.bin")).Should()
+            .Equal(0x80, 0x0A, 0xA9, 0x34, 0x12, 0xA2, 0x56, 0xA9, 0x78, 0xA0, 0xBC, 0x9A, 0xDB);
+    }
+
+    /// <summary>
     ///  The CLI checks a wrapped export's bytes using mapped layout, but cannot write them as a linear binary.
     /// </summary>
     /// <param name="origin">The last address in the selected bank.</param>

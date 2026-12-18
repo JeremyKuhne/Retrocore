@@ -122,5 +122,10 @@ public enum AssemblyStatementKind : byte
     /// <summary>
     ///  A .using that makes the named scopes' names usable unqualified to the end of the enclosing scope or file.
     /// </summary>
-    Using
+    Using,
+
+    /// <summary>
+    ///  A W65C816 assertion of an accumulator or index immediate width.
+    /// </summary>
+    ImmediateWidth
 }

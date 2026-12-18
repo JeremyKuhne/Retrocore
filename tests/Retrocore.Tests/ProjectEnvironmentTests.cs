@@ -388,6 +388,96 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A Commodore 64 <c>basic</c> target's PRG loads at the 64's BASIC start, <c>$0801</c>, with the line that SYSes
+    ///  its entry, zeros to the map's load address, <c>$0810</c>, then the program; its TAP tape names the 64, and its
+    ///  disk is for the 1541.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnThe64LoadsAtItsBasicStart()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"], "entry": "START",
+              "targets": { "c64": { "machine": "c64", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", ".include <environment.inc>\n.assert BASIC_START = $0801, \"the 64's\"\nDATA:\n    .byte 1\nSTART:\n    rts\n");
+        Project("");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64"));
+        string output = Path.Join(_folder, "artifacts", "c64");
+        build.Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.tap"), "64 tape (TAP)",
+            "LOAD and RUN from the tape; the 1541 disk is adventure.d64"));
+
+        byte[] prg = File.ReadAllBytes(Path.Join(output, "adventure.prg"));
+        byte[] stub = PetSysProgram.Stub(0x0811, basicStart: 0x0801);
+        stub[..2].Should().Equal(0x01, 0x08);
+        prg.AsSpan(0, stub.Length).ToArray().Should().Equal(stub);
+        prg.AsSpan(stub.Length, 2 + 0x0810 - 0x0801 - stub.Length).ToArray().Should().OnlyContain(value => value == 0);
+        prg[(2 + 0x0810 - 0x0801)..].Should().Equal(1, 0x60);
+
+        byte[] tap = TapFormat.Write(PetSysProgram.ToTape("ADVENTURE", prg).Pulses, TapFormat.C64Machine, TapFormat.Ntsc);
+        File.ReadAllBytes(Path.Join(output, "adventure.tap")).Should().Equal(tap);
+        CbmDosDisk.FromD64(File.ReadAllBytes(Path.Join(output, "adventure.d64"))).ReadFile("ADVENTURE").Should().Equal(prg);
+
+        Project(""", "image": { "boot": "disk" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("c64")).Media.Should().Be(new TargetMedia(
+            Path.Join(output, "adventure.prg"), "PRG", Path.Join(output, "adventure.d64"), "1541 disk (D64)",
+            "LOAD\"ADVENTURE\",8 and RUN, in a 1541 with its ROMs; the tape is adventure.tap"));
+    }
+
+    /// <summary>
+    ///  A Commodore 64 <c>basic</c> launch connects no drive for its tape and a 1541 as device 8 for its disk, refuses
+    ///  the media options it decides, and takes the 1541's ROMs from the target's <c>bootImage</c> only when the folder
+    ///  holds them.
+    /// </summary>
+    [TestMethod]
+    public void BasicOnThe64LaunchesItsOwnMedia()
+    {
+        void Project(string image) => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "adventure", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "c64": { "machine": "c64", "environment": "basic"{{image}} } } }
+            """);
+
+        Write("main.s", "    rts\n");
+        JsonObject Launch(JsonObject launch)
+        {
+            ProjectTarget target = RetrocoreProject.Load(_folder).Target("c64");
+            target.Built?.Launch(target, launch);
+            return launch;
+        }
+
+        Project("");
+        Launch([])["diskUnits"]?.AsArray().Should().BeEmpty();
+        foreach (string option in (string[])["cassette", "disks", "diskUnits", "diskModel"])
+        {
+            JsonObject launch = new()
+            {
+                [option] = "x"
+            };
+
+            Action given = () => Launch(launch);
+            given.Should().Throw<ProjectException>().WithMessage($"*so its options and its launch cannot give '{option}'.");
+        }
+
+        Project(""", "image": { "boot": "disk" }""");
+        JsonObject disk = Launch([]);
+        disk["diskUnits"]?.ToJsonString().Should().Be("[8]");
+        disk.ContainsKey("driveRomDirectory").Should().BeFalse("the launch finds the 1541's ROMs, or builds the SDK's");
+
+        string empty = Path.Join(_folder, "roms");
+        Directory.CreateDirectory(empty);
+        Project(", \"image\": { \"boot\": \"disk\" }, \"bootImage\": \"roms\"");
+        Action noRoms = () => Launch([]);
+        noRoms.Should().Throw<ProjectException>().WithMessage("*its 'bootImage', *roms, does not hold MAME's c1541 set*");
+        JsonObject drives = new()
+        {
+            ["driveRomDirectory"] = empty
+        };
+
+        Launch(drives)["driveRomDirectory"]?.GetValue<string>().Should().Be(empty);
+    }
+
+    /// <summary>
     ///  A <c>basic</c> program's name on its tape and disk keeps the project name's letters, digits, <c>-</c> and
     ///  <c>.</c>, which CBM DOS takes and the PET types, so a project named with <c>_</c> builds.
     /// </summary>

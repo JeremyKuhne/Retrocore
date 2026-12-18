@@ -10,19 +10,19 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  The <c>basic</c> environment: a PET program as a PRG whose BASIC line <c>SYS</c>es it, loaded from a tape, or from
-///  a 4040 disk, and started with <c>RUN</c>.
+///  The <c>basic</c> environment: a PET or Commodore 64 program as a PRG whose BASIC line <c>SYS</c>es it, loaded from
+///  a tape, or from a disk, and started with <c>RUN</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Its file, <c>&lt;name&gt;.prg</c>, loads at BASIC's start, <c>$0401</c>: the line <c>10 SYS&lt;entry&gt;</c>, then
-///   zeros to the map's load address, <c>$0410</c>, then the program. It goes on a TAP tape, <c>&lt;name&gt;.tap</c>,
-///   which plays from the SDK's sources alone, and on a CBM DOS 2 disk for the 4040, <c>&lt;name&gt;.d64</c>, each
-///   under the name <see cref="ProgramName"/> gives. A launch boots the tape: it types <c>LOAD</c> at BASIC's prompt with
-///   PLAY down, and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c>
-///   boots the disk instead, in unit 8's drive 0, with <c>LOAD"&lt;NAME&gt;",8</c>; the 4040 runs MAME's dumps of its
-///   ROMs where the launch finds them by their hashes (<see cref="BootMedia"/>), and the SDK's build of them otherwise.
-///   <c>"image": false</c> leaves the tape and the disk out.
+///   Its file, <c>&lt;name&gt;.prg</c>, loads at BASIC's start (<see cref="BasicStart"/>), <c>$0401</c> on a PET and
+///   <c>$0801</c> on the 64: the line <c>10 SYS&lt;entry&gt;</c>, then zeros to the map's load address, then the
+///   program. It goes on a TAP tape, <c>&lt;name&gt;.tap</c>, which plays from the SDK's sources alone, and on a CBM DOS
+///   2 disk, <c>&lt;name&gt;.d64</c>, for the PET's 4040 or the 64's 1541, each under the name
+///   <see cref="ProgramName"/> gives. A launch boots the tape: it types <c>LOAD</c> at BASIC's prompt with PLAY down,
+///   and <c>RUN</c> once the program has loaded. A target whose <c>image</c> gives <c>"boot": "disk"</c> boots the disk
+///   instead, in device 8, with <c>LOAD"&lt;NAME&gt;",8</c>; the drive runs MAME's dumps of its ROMs where the launch
+///   finds them, and the SDK's build of them otherwise. <c>"image": false</c> leaves the tape and the disk out.
 ///  </para>
 /// </remarks>
 internal sealed class BasicEnvironment : TargetEnvironment
@@ -36,6 +36,11 @@ internal sealed class BasicEnvironment : TargetEnvironment
     ///  The disk's ID, which CBM DOS writes beside its name.
     /// </summary>
     internal const string DiskId = "RC";
+
+    /// <summary>
+    ///  Where BASIC's program starts on the Commodore 64, which its PRG loads at.
+    /// </summary>
+    internal const int C64BasicStart = 0x0801;
 
     // The most characters a CBM file name, and a tape's, has.
     private const int NameLength = 16;
@@ -82,10 +87,46 @@ internal sealed class BasicEnvironment : TargetEnvironment
     ///   Without them, and with no <c>bootImage</c>, the drive runs the SDK's build of its ROMs. BASIC 1's PET, whose
     ///   IEEE-488 routines stop disk drives working, boots only its tape.
     ///  </para>
+    ///  <para>
+    ///   On the 64 the tape goes in the Datasette with no drive connected, and the disk in a 1541 connected as device
+    ///   8, which runs MAME's <c>c1541</c> set from the launch's <c>driveRomDirectory</c>, else the target's
+    ///   <c>bootImage</c>, which must hold it, else the folders the 64's launch searches, and the SDK's build of its
+    ///   ROMs otherwise.
+    ///  </para>
     /// </remarks>
     internal override void Launch(ProjectTarget target, JsonObject launch)
     {
         string where = $"{target.Project.File}: target {target.Name}";
+        if (target.Machine.Family == "c64")
+        {
+            foreach (string option in (string[])["cassette", "disks", "diskUnits", "diskModel"])
+            {
+                if (launch.ContainsKey(option))
+                {
+                    throw new ProjectException(
+                        $"{where}: a basic target boots its own tape or disk, so its options and its launch cannot give '{option}'.");
+                }
+            }
+
+            JsonArray units = [];
+            if (target.ImageBoot == "disk") { units.Add((JsonNode)8); }
+            launch["diskUnits"] = units;
+            if (target.ImageBoot != "disk" || launch.String("driveRomDirectory") is { Length: > 0 }) { return; }
+            if (target.BootImage is { } folder)
+            {
+                // A folder the target names must hold the 1541's ROMs, as a PET's must hold the 4040's.
+                if (Vic20DebugTarget.LoadDiskRoms(folder).GetValueOrDefault("1541") is null)
+                {
+                    throw new ProjectException(
+                        $"{where}: it boots its 1541 disk, but its 'bootImage', {folder}, does not hold MAME's c1541 set (325302-01 and 901229-06).");
+                }
+
+                launch["driveRomDirectory"] = folder;
+            }
+
+            return;
+        }
+
         foreach (string option in (string[])["cassette1", "disks", "diskUnits", "diskModel"])
         {
             if (launch.ContainsKey(option))
@@ -125,7 +166,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
     /// <remarks>
     ///  <para>
     ///   BASIC 1's PET cannot boot the disk, as its IEEE-488 routines have the bug that stops disk drives working, and a
-    ///   target that boots the disk may name a folder, of the 4040's ROMs, in <c>bootImage</c>; a tape target never
+    ///   target that boots the disk may name a folder, of its drive's ROMs, in <c>bootImage</c>; a tape target never
     ///   reads it.
     ///  </para>
     /// </remarks>
@@ -138,7 +179,7 @@ internal sealed class BasicEnvironment : TargetEnvironment
 
         if (target.ImageBoot == "disk" && target.BootImage is { } folder && !Directory.Exists(folder))
         {
-            yield return $"its 'bootImage', {folder}, is not a folder of the 4040's ROMs";
+            yield return $"its 'bootImage', {folder}, is not a folder of the {Drive(target)}'s ROMs";
         }
     }
 
@@ -155,20 +196,34 @@ internal sealed class BasicEnvironment : TargetEnvironment
             return new(file, "PRG", Image: null, ImageKind: null, "load it as a program file, and RUN it");
         }
 
+        // The tape's TAP image names the machine it is for, whose clock its pulses are counted in; the 64's launch
+        // defaults to an NTSC machine.
+        bool c64 = target.Machine.Family == "c64";
         string tap = Beside(build, ".tap");
-        File.WriteAllBytes(tap, PetSysProgram.ToTap(name, prg));
+        CommodoreTape tape = PetSysProgram.ToTape(name, prg);
+        File.WriteAllBytes(tap, c64 ? TapFormat.Write(tape.Pulses, TapFormat.C64Machine, TapFormat.Ntsc) : TapFormat.Write(tape.Pulses));
         CbmDosDisk disk = CbmDosDisk.Format(name, DiskId);
         disk.AddProgram(name, prg);
         string d64 = Beside(build, ".d64");
         File.WriteAllBytes(d64, disk.ToD64());
+        string drive = Drive(target);
+        string machine = c64 ? "64" : "PET";
         return target.ImageBoot == "disk"
-            ? new(file, "PRG", d64, "4040 disk (D64)", $"LOAD\"{name}\",8 and RUN, in a 4040 with its ROMs; the tape is {Path.GetFileName(tap)}")
-            : new(file, "PRG", tap, "PET tape (TAP)", $"LOAD and RUN from the tape; the 4040 disk is {Path.GetFileName(d64)}");
+            ? new(file, "PRG", d64, $"{drive} disk (D64)", $"LOAD\"{name}\",8 and RUN, in a {drive} with its ROMs; the tape is {Path.GetFileName(tap)}")
+            : new(file, "PRG", tap, $"{machine} tape (TAP)", $"LOAD and RUN from the tape; the {drive} disk is {Path.GetFileName(d64)}");
     }
 
     /// <summary>
+    ///  Gets where BASIC's program starts on a target's machine, which its PRG loads at.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <returns><c>$0801</c> on the 64, and <c>$0401</c> on every PET.</returns>
+    internal static int BasicStart(ProjectTarget target) =>
+        target.Machine.Family == "c64" ? C64BasicStart : PetSysProgram.BasicStart;
+
+    /// <summary>
     ///  Builds a target's program file: BASIC's line that SYSes its entry, then zeros to its load address, then its
-    ///  bytes, behind the load address <c>$0401</c>.
+    ///  bytes, behind the load address, BASIC's start (<see cref="BasicStart"/>).
     /// </summary>
     /// <param name="build">The build.</param>
     /// <returns>The PRG's bytes.</returns>
@@ -176,23 +231,27 @@ internal sealed class BasicEnvironment : TargetEnvironment
     internal static byte[] Program(TargetBuild build)
     {
         (int start, byte[] bytes) = ProjectBuild.Image(build);
-        byte[] stub = PetSysProgram.Stub(build.Entry);
-        int end = PetSysProgram.StubEnd(build.Entry);
+        int basic = BasicStart(build.Target);
+        byte[] stub = PetSysProgram.Stub(build.Entry, basicStart: basic);
+        int end = PetSysProgram.StubEnd(build.Entry, basicStart: basic);
         if (start < end)
         {
             throw new ProjectException(
                 $"{build.Target.Project.File}: target {build.Target.Name}: the program starts at ${start:X4}, inside the BASIC line that SYSes it, which ends at ${end - 1:X4}.");
         }
 
-        byte[] prg = new byte[2 + start + bytes.Length - PetSysProgram.BasicStart];
+        byte[] prg = new byte[2 + start + bytes.Length - basic];
         stub.CopyTo(prg, 0);
-        bytes.CopyTo(prg, 2 + start - PetSysProgram.BasicStart);
+        bytes.CopyTo(prg, 2 + start - basic);
         return prg;
     }
 
+    // The drive a target's disk is for: the PET's 4040 or the 64's 1541.
+    private static string Drive(ProjectTarget target) => target.Machine.Family == "c64" ? "1541" : "4040";
+
     /// <summary>
     ///  Gets the name of a target's program on its tape and disk: its project's name in capitals, its letters, digits,
-    ///  <c>-</c> and <c>.</c>, which CBM DOS takes in a name and a PET's keyboard types, cut to 16.
+    ///  <c>-</c> and <c>.</c>, which CBM DOS takes in a name and a PET's or 64's keyboard types, cut to 16.
     /// </summary>
     /// <param name="target">The target.</param>
     /// <returns>The name, or <c>PROGRAM</c> when none of the project's name is left.</returns>

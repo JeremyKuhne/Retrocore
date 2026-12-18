@@ -21,6 +21,12 @@ recorded on 2026-12-18 with:
 - **Environments:** `bare`, `wozmon`, `dos33`, `prodos`, `sos`, `basic`, `dfs`, `level2`, `trsdos`, `cpm`,
   `colorbasic` and `diskbasic`, each with its `environment.inc` and memory maps.
 
+### Added
+
+- **The Commodore 64:** its `machine.inc`, for `bare` and `basic` targets, and the `basic` environment on it, with
+  the `c64` map: a PRG at `$0801` whose BASIC line SYSes the program's entry, the program loaded at `$0810`, on a tape
+  and a 1541 disk. `BASIC_START` is `$0801` there; it stays `$0401` on every PET.
+
 ### Fixes
 
 - **TRS-80 `machine.inc` in `cpm`:** it now stops the build with an error that says it is not for `cpm`. On the

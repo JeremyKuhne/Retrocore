@@ -1390,6 +1390,36 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A Commodore 64 <c>basic</c> target's launch puts its tape in the Datasette with PLAY down, or its disk in a
+    ///  1541 as device 8, types LOAD, or LOAD"GAME",8, at BASIC's prompt and RUN once the program is in, and stops at
+    ///  its entry, behind the BASIC line at <c>$0801</c>.
+    /// </summary>
+    /// <param name="boot">The image the target boots, <c>tape</c> or <c>disk</c>.</param>
+    [TestMethod]
+    [DataRow("tape")]
+    [DataRow("disk")]
+    public void C64BasicLaunchLoadsItsImage(string boot)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "game", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "c64": { "machine": "c64", "environment": "basic", "image": { "boot": "{{boot}}" } } } }
+            """);
+
+        Write("src/main.s", ".include <machine.inc>\n.include <environment.inc>\nDATA:\n    nop\nSTART:\n    lda #CLEAR_SCREEN\n    jsr KernalCharacterOut\nLoop:\n    jmp Loop\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launched = client.Request("launch", Launch("c64"));
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(0x0811);
+        client.Request("evaluate", new JsonObject
+        {
+            ["expression"] = "PC"
+        }).String("result").Should().StartWith("$811 ");
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+    }
+
+    /// <summary>
     ///  Configured watches and beam filters do not prevent Skip during PET project boot.
     /// </summary>
     /// <param name="watch">Whether to install a memory watch rather than a beam observer.</param>

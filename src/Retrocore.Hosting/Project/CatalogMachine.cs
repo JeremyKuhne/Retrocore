@@ -102,7 +102,7 @@ internal sealed record CatalogMachine(
         Of("pet4032", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
         Of("pet4032-business", "pet", "pet", ProjectCpu.Mos6502, 0x0800, model: "pet4032-business", ram: 32, screen: (40, 25), environments: ["basic"], header: true),
         Of("vic20", "vic20", "vic20", ProjectCpu.Mos6502, 0x1400, ram: 5, screen: (22, 23)),
-        Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000, ram: 64, screen: (40, 25)),
+        Of("c64", "c64", "c64", ProjectCpu.Mos6502, 0xC000, ram: 64, screen: (40, 25), environments: ["basic"], header: true),
         Of("bbcb", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbcb", ram: 32, screen: (40, 25), environments: ["dfs"], header: true),
         Of("bbca", "bbc", "bbc", ProjectCpu.Mos6502, 0x2000, model: "bbca", ram: 16, screen: (40, 25), environments: ["dfs"], header: true),
         Of("atari800", "atari800", "atari", ProjectCpu.Mos6502, 0x2000, model: "atari800", ram: 48, screen: (40, 24)),

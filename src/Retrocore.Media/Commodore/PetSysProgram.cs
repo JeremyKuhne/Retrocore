@@ -6,7 +6,9 @@ namespace Retrocore.Media.Commodore;
 
 /// <summary>
 ///  Builds a PET program file that starts machine code from BASIC: a one-line BASIC program at <c>$0401</c>, such as
-///  <c>10 SYS1037</c>, and the code, so that <c>LOAD</c> then <c>RUN</c> runs it.
+///  <c>10 SYS1037</c>, and the code, so that <c>LOAD</c> then <c>RUN</c> runs it. <see cref="Stub"/> and
+///  <see cref="StubEnd"/> take another BASIC start, such as the Commodore 64's <c>$0801</c>, whose BASIC stores the line
+///  the same way.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -39,7 +41,7 @@ public static class PetSysProgram
     /// </summary>
     /// <param name="code">The machine code, which starts at its first byte.</param>
     /// <param name="address">
-    ///  Where the code loads, at or past <see cref="StubEnd(int, int)"/>; null for right after the line, at
+    ///  Where the code loads, at or past <see cref="StubEnd(int, int, int)"/>; null for right after the line, at
     ///  <see cref="CodeAddress(int)"/>.
     /// </param>
     /// <param name="lineNumber">The BASIC line's number, 0-63999.</param>
@@ -66,7 +68,7 @@ public static class PetSysProgram
         }
 
         byte[] prg = new byte[2 + start + code.Length - BasicStart];
-        WriteStub(prg, start, lineNumber);
+        WriteStub(prg, start, lineNumber, BasicStart);
         code.CopyTo(prg.AsSpan(2 + start - BasicStart));
         return prg;
     }
@@ -76,12 +78,18 @@ public static class PetSysProgram
     /// </summary>
     /// <param name="address">The address the line's <c>SYS</c> calls, 0-65535.</param>
     /// <param name="lineNumber">The BASIC line's number, 0-63999.</param>
-    /// <returns>The file's bytes: the load address, <c>$0401</c>, low byte first, then the program.</returns>
+    /// <param name="basicStart">
+    ///  Where BASIC's program starts on the machine, which the file loads at: <see cref="BasicStart"/> on a PET,
+    ///  <c>$0801</c> on a Commodore 64. Every Commodore BASIC stores the line the same way, with the same token.
+    /// </param>
+    /// <returns>
+    ///  The file's bytes: the load address, <paramref name="basicStart"/>, low byte first, then the program.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The address or line number is out of range.</exception>
-    public static byte[] Stub(int address, int lineNumber = 10)
+    public static byte[] Stub(int address, int lineNumber = 10, int basicStart = BasicStart)
     {
-        byte[] prg = new byte[2 + StubEnd(address, lineNumber) - BasicStart];
-        WriteStub(prg, address, lineNumber);
+        byte[] prg = new byte[2 + StubEnd(address, lineNumber, basicStart) - basicStart];
+        WriteStub(prg, address, lineNumber, basicStart);
         return prg;
     }
 
@@ -103,9 +111,10 @@ public static class PetSysProgram
     /// </summary>
     /// <param name="address">The address the line's <c>SYS</c> calls, 0-65535.</param>
     /// <param name="lineNumber">The BASIC line's number, 0-63999.</param>
+    /// <param name="basicStart">Where BASIC's program starts on the machine, as <see cref="Stub"/> takes it.</param>
     /// <returns>The address.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The address or line number is out of range.</exception>
-    public static int StubEnd(int address, int lineNumber = 10)
+    public static int StubEnd(int address, int lineNumber = 10, int basicStart = BasicStart)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(address);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(address, 0xFFFF);
@@ -113,7 +122,7 @@ public static class PetSysProgram
         ArgumentOutOfRangeException.ThrowIfGreaterThan(lineNumber, MaximumLineNumber);
 
         // The next-line address, the line number, SYS, the digits, the line's zero, and the program's two zeros.
-        return BasicStart + 2 + 2 + 1 + Digits(address) + 1 + 2;
+        return basicStart + 2 + 2 + 1 + Digits(address) + 1 + 2;
     }
 
     /// <summary>
@@ -138,12 +147,12 @@ public static class PetSysProgram
     /// </exception>
     public static byte[] ToTap(string name, ReadOnlySpan<byte> prg) => TapFormat.Write(ToTape(name, prg).Pulses);
 
-    private static void WriteStub(Span<byte> prg, int address, int lineNumber)
+    private static void WriteStub(Span<byte> prg, int address, int lineNumber, int basicStart)
     {
         string digits = address.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        int next = BasicStart + 2 + 2 + 1 + digits.Length + 1;
-        prg[0] = BasicStart & 0xFF;
-        prg[1] = BasicStart >> 8;
+        int next = basicStart + 2 + 2 + 1 + digits.Length + 1;
+        prg[0] = (byte)basicStart;
+        prg[1] = (byte)(basicStart >> 8);
         prg[2] = (byte)next;
         prg[3] = (byte)(next >> 8);
         prg[4] = (byte)lineNumber;

@@ -14,8 +14,9 @@ export interface Revision { length: number; written: string; sha256: string }
 
 /** Where a drive's disk came from: an image file, or built by the launch. */
 export interface MediaSource {
-    kind: "image" | "built";
+    kind: "image" | "built" | "overlay" | "split";
     path?: string;
+    sha256?: string;
     /** Whether the image's own format can be written back. */
     saves: boolean;
     /**
@@ -83,7 +84,7 @@ export interface Blank {
 /** A device as the debug host's retro/devices describes it. */
 export interface Device {
     id: string;
-    kind: "floppyDrive" | "tapeDrive" | "blockStorage" | "printer" | "serialPort";
+    kind: "floppyDrive" | "tapeDrive" | "blockStorage" | "printer" | "serialPort" | "cartridge";
     name: string;
     description: string;
     controller: string;
@@ -92,7 +93,7 @@ export interface Device {
     recordFormats?: string[] | null;
     /** The blank media the drive makes for New Blank Image, or null for none. */
     blanks?: Blank[] | null;
-    /** The drive's mount generation, including when it is empty. */
+    /** A writable drive's or cartridge slot's mount generation, including when it is empty. */
     mountGeneration?: number;
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
     operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send" | "folder")[];
@@ -100,6 +101,12 @@ export interface Device {
     sides: number;
     media: Media | null;
     activity: "idle" | "seeking" | "reading" | "writing";
+    launchOnly?: boolean;
+    resetRequired?: boolean;
+    resetOnChange?: boolean;
+    board?: string | null;
+    source?: string | null;
+    sourceHash?: string | null;
     head?: { motor: boolean; selected: boolean; track: number; side: number; sector: number | null };
     transport?: { motor: boolean; mode: "stopped" | "playing" | "recording"; position: number; length: number };
     blocks?: { count: number; last: number | null };
@@ -165,7 +172,7 @@ export function keptSummary(kept: KeptDisk, now: Date = new Date()): string {
 }
 
 /** The picture a drive is drawn with. */
-export type Form = "floppy525" | "floppy35" | "hardDisk" | "tape" | "printer" | "serial";
+export type Form = "floppy525" | "floppy35" | "hardDisk" | "tape" | "printer" | "serial" | "cartridge";
 
 /** The picture for a kind of drive: a 3.5-inch drive is a floppy drive that takes 3.5-inch images. */
 export function form(device: Device): Form {
@@ -173,6 +180,7 @@ export function form(device: Device): Form {
     if (device.kind === "blockStorage") return "hardDisk";
     if (device.kind === "printer") return "printer";
     if (device.kind === "serialPort") return "serial";
+    if (device.kind === "cartridge") return "cartridge";
     return device.formats.includes("2mg") || device.formats.includes("hdv") ? "floppy35" : "floppy525";
 }
 
@@ -187,8 +195,11 @@ export function iconName(device: Device): string {
     return `${picture}-${device.media.writeProtected ? "locked" : "unlocked"}-${device.activity}`;
 }
 
+/** The generation a cartridge action names, including an empty slot's mount. */
+export const mountGeneration = (device: Device): number | undefined => device.mountGeneration ?? device.media?.generation;
+
 /** Whether a picture carries a disk's padlock badge: a tape, a printer and a serial port do not. */
-const hasLock = (picture: string): boolean => picture !== "tape" && picture !== "printer" && picture !== "serial";
+const hasLock = (picture: string): boolean => picture !== "tape" && picture !== "printer" && picture !== "serial" && picture !== "cartridge";
 
 /** Whether a device sends what the machine sends to a file: a printer or a serial port. */
 export const isOutput = (device: Device): boolean => device.kind === "printer" || device.kind === "serialPort";
@@ -258,6 +269,14 @@ function imageState(device: Device): string | undefined {
 /** The one-line summary after a device's name: its media, where it is, the image's state and what it is doing. */
 export function summary(device: Device): string {
     if (isOutput(device)) return outputSummary(device);
+    if (device.kind === "cartridge") {
+        const parts = [device.media ? path.basename(device.media.label) || device.media.format : device.launchOnly ? "launch-only" : "empty"];
+        if (device.media && device.launchOnly) parts.push("launch-only");
+        if (device.resetRequired) parts.push("reset to start");
+        if (device.source === "overlay") parts.push("in-memory overlay");
+        return parts.join(" · ");
+    }
+
     const parts: string[] = [device.media ? path.basename(device.media.label) || device.media.format : "empty"];
     if (device.head) {
         const track = Number.isInteger(device.head.track) ? String(device.head.track) : device.head.track.toFixed(2);
@@ -342,6 +361,20 @@ function position(device: Device): string | undefined {
 export function tooltipLines(device: Device, now: Date = new Date(), changes?: string): string[] {
     const media = device.media;
     if (isOutput(device)) return outputTooltipLines(device);
+    if (device.kind === "cartridge") {
+        const lines = media === null ? [device.launchOnly ? "Launch-only: restart to change this slot" : "Empty; insert a ROM cartridge"]
+            : [`${media.label} (${media.format})`];
+        if (device.board) lines.push(`Board: ${device.board}`);
+        if (device.source === "overlay") lines.push("Source: loaded program, held in memory");
+        else if (device.source === "split") lines.push("Source: several launch files");
+        else if (device.source) lines.push(`Source: ${device.source}`);
+        if (device.launchOnly) lines.push("Launch-only: restart to change it");
+        else if (device.resetRequired) lines.push("Reset to start the cartridge");
+        else if (device.resetOnChange) lines.push("A change requires reset to start");
+        lines.push("ROM-only; not saved back");
+        return lines;
+    }
+
     if (media === null) return ["Empty"];
     const source = media.source;
     const lines = [source?.path !== undefined ? `${path.basename(media.label)} (${media.format}), ${source.path}` : `${media.label} (${media.format})`];
@@ -393,6 +426,15 @@ function outputTooltipLines(device: Device): string[] {
  */
 export function contextWords(device: Device, running: boolean): string[] {
     const words = ["device", device.media ? "loaded" : "empty"];
+    if (device.kind === "cartridge") {
+        words.push("cartridge");
+        if (device.launchOnly) words.push("launchOnly");
+        if (!device.launchOnly && device.operations.includes("insert")) words.push(device.media ? "replace" : "insert");
+        if (!device.launchOnly && device.media && device.operations.includes("eject")) words.push("eject");
+        if (running && device.resetRequired) words.push("resetCartridge");
+        return words;
+    }
+
     const live = running || device.media?.changed === true;
     if (device.operations.includes("insert")) words.push("insert");
     if (device.media && device.operations.includes("insert")) words.push("replace");
@@ -709,7 +751,9 @@ export function iconSvg(name: string, dark: boolean): string {
         // A printer: its paper in, its body, and the page coming out.
         printer: `<path d="M4 5.5v-4h6v4"/><rect x="1.5" y="5.5" width="11" height="5" rx="0.5"/><path d="M4 9.5h6v4h-6z"/>`,
         // A serial plug: its shell, pins and cable.
-        serial: `<path d="M2 4.5h10l-1.5 5h-7z"/><path d="M4.5 6.5h0.01M7 6.5h0.01M9.5 6.5h0.01M7 9.5v4"/>`
+        serial: `<path d="M2 4.5h10l-1.5 5h-7z"/><path d="M4.5 6.5h0.01M7 6.5h0.01M9.5 6.5h0.01M7 9.5v4"/>`,
+        // A cartridge: its shell, label and edge connector.
+        cartridge: `<path d="M3 1.5h8l1.5 2v8h-11v-8z"/><path d="M4 4h6v4H4zM4 11.5v2M6 11.5v2M8 11.5v2M10 11.5v2"/>`
     };
     const body = `<g fill="none" stroke="${stroke}" stroke-width="1">${shapes[picture] ?? shapes.floppy525}</g>`;
     let badge = "";
@@ -733,6 +777,6 @@ export function iconNames(): string[] {
         names.push(`${picture}-empty`);
         for (const lock of ["locked", "unlocked"]) for (const activity of activities) names.push(`${picture}-${lock}-${activity}`);
     }
-    for (const picture of ["tape", "printer", "serial"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
+    for (const picture of ["tape", "printer", "serial", "cartridge"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
     return names;
 }

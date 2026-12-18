@@ -59,6 +59,11 @@ internal sealed class TreeNode
     internal string? Tooltip { get; init; }
 
     /// <summary>
+    ///  Gets a nonvisual revision that changes when the row's actions must be rebuilt.
+    /// </summary>
+    internal string? Revision { get; init; }
+
+    /// <summary>
     ///  Gets the rows under it.
     /// </summary>
     internal IReadOnlyList<TreeNode> Children { get; init; } = [];

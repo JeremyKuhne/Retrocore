@@ -27,7 +27,23 @@ source-hash metadata. A source can identify an in-memory overlay separately from
 or compute hashes. `IDevice.Media` reports the mount's label and format with `WriteProtected: true` and
 `Changed: false`.
 
-This is preparatory Core work only. Host, DAP, UI and machine buses are not wired here. The approved ROM-only policy
-keeps unsupported or volatile boards launch-only: C64 Action Replay and EasyFlash, VIC-20 cartridges that add RAM,
-and split-file live replacement. A later machine PR owns those boundaries and must not treat a disk controller or
-RS-232 Pak as a ROM replacement target.
+The CoCo and ColecoVision now wire this contract through the hosts, DAP, Desktop's Machine pane and VS Code's Drives
+view. `retro/devices` gives `mountGeneration` even for an empty slot; a mounted cartridge also gives `media.generation`.
+`retro/device` accepts `generation` (or `mountGeneration`) for insert and eject and refuses a stale mount before the
+machine acts. It returns `resetRequired` when a completed change still needs reset, and `resetOnChange` says whether a
+change now would need one. `launchOnly` is explicit; such a slot offers no runtime Insert or Eject. `board`, `source`
+and `sourceHash` describe the ROM without implying save-back.
+
+Reset to Start sends the slot `id` and `generation` (also accepted as `mountGeneration`) to `retro/reset`. The host
+checks and resets under one lock; a newer mount returns `outcome: "stale"` and is left untouched.
+
+CoCo's direct port and each Multi-Pak slot have their own IDs. A disk controller or RS-232 Pak in a slot is
+launch-only: it is never replaced through a ROM action. The CTS-selected Multi-Pak slot needs reset; an unselected
+slot can change without it. Saved ROMs in every slot of an implicit Multi-Pak are fitted before boot. ColecoVision's
+standard, MegaCart and X-in-1 ROMs can change live; a cartridge assembled
+from several launch files is launch-only. A debugger-loaded Coleco program is an in-memory `overlay`: the host asks
+for `discard: true` with that mount's generation before replacement, and never calls it a saved image.
+
+The approved ROM-only policy keeps unsupported or volatile boards launch-only: C64 Action Replay and EasyFlash,
+VIC-20 cartridges that add RAM, and split-file live replacement. C64, VIC-20 and Atari wiring is separate; no
+cartridge image is written back here.

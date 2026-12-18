@@ -151,5 +151,28 @@ internal sealed partial class CocoDebugTarget
 
             return multiPak;
         }
+
+        /// <summary>
+        ///  Describes the ROM packs the launch fitted, by their physical slots.
+        /// </summary>
+        /// <param name="machine">The machine with the Multi-Pak.</param>
+        internal void Mounts(CocoMachine machine)
+        {
+            CocoMultiPak multiPak = machine.Bus.MultiPak ?? throw new InvalidOperationException("The Multi-Pak is not installed.");
+            for (int index = 0; index < _slots.Length; index++)
+            {
+                if (_slots[index] is not
+                {
+                    Kind: Pack, Path: { } path
+                } || multiPak.Slots[index] is not CocoCartridge pack)
+                {
+                    continue;
+                }
+
+                string full = Path.GetFullPath(path);
+                machine.CartridgeSlots.MountAtLaunch(index + 1,
+                    new(pack, full, MediaActions.CartridgeFormat(full), "ROM pack", full, MediaActions.CartridgeHash(pack.Bytes)));
+            }
+        }
     }
 }

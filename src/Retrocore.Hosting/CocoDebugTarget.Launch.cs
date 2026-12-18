@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
@@ -102,9 +103,9 @@ internal sealed partial class CocoDebugTarget
         CocoDiskController? disk = null;
         string?[] disks = args.ImagePaths("disks", "game.dsk");
         MultiPakLayout? layout = MultiPakLayout.Parse(args);
-        bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Length != 0;
+        bool fitsDisk = layout?.Has(MultiPakLayout.DiskController) ?? args.Bool("diskController") ?? disks.Any(path => path is not null);
         bool fitsPak = layout?.Has(MultiPakLayout.Rs232Pak) ?? args.Bool("rs232Pak") ?? false;
-        if (layout is not null && disks.Length != 0 && !fitsDisk)
+        if (layout is not null && disks.Any(path => path is not null) && !fitsDisk)
         {
             throw new ArgumentException("disks need a disk controller: put \"diskController\" in one of multiPak's slots.");
         }
@@ -211,17 +212,37 @@ internal sealed partial class CocoDebugTarget
         if (layout is not null)
         {
             machine.Bus.CartridgePort = layout.Build(disk, rs232);
+            layout.Mounts(machine);
         }
         else
         {
-            CocoCartridge? pack = args.String("cartridge") is { } cartridge
-                ? new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true)
-                : null;
+            CocoCartridge? pack = null;
+            string? full = null;
+            string? format = null;
+            string? hash = null;
+            if (args.String("cartridge") is { } cartridge)
+            {
+                (string path, byte[] bytes, string imageFormat, string imageHash) = MediaActions.CartridgeImage(cartridge);
+                pack = new(bytes, args.Bool("autostart") ?? true);
+                full = path;
+                format = imageFormat;
+                hash = imageHash;
+            }
 
             machine.Bus.CartridgePort = Port(pack, disk, rs232);
+            if (pack is not null && full is not null && format is not null)
+            {
+                int slot = machine.Bus.MultiPak?.SlotOf(pack) ?? 0;
+                machine.CartridgeSlots.MountAtLaunch(slot, new(pack, full, format, "ROM pack", full, hash));
+            }
         }
 
-        CocoDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
+        CocoDebugTarget target = new(machine)
+        {
+            FastCassette = args.Bool("fastCassette") ?? true,
+            _autostart = args.Bool("autostart") ?? true
+        };
+
         target.SetSound(args.String("sound") ?? "speaker");
 
         machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
@@ -284,6 +305,19 @@ internal sealed partial class CocoDebugTarget
         string? path = args.String("path");
         switch (device, action)
         {
+            case (ICartridgeSlot<CocoCartridge> slot, "insert"):
+                MediaActions.CartridgeGeneration(slot, args);
+                (string imagePath, byte[] bytes, string format, string hash) =
+                    MediaActions.CartridgeImage(path ?? throw new ArgumentException("path is required."),
+                        args.String("sha256") ?? args.String("sourceHash"));
+
+                CocoCartridge cartridge = new(bytes, args.Bool("autostart") ?? slot.Cartridge?.Autostart ?? _autostart);
+                slot.Insert(cartridge, imagePath, format, "ROM pack", imagePath, hash);
+                break;
+            case (ICartridgeSlot<CocoCartridge> slot, "eject"):
+                MediaActions.CartridgeGeneration(slot, args);
+                slot.Eject();
+                break;
             case (CocoCassetteDrive, "insert"):
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;

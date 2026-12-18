@@ -114,8 +114,10 @@ internal sealed class ViewTree : Border
                     .Append(node.Tooltip).Append('\u001F').Append(node.Checked).Append('\u001F').Append(node.State)
                     .Append('\u001F').Append(node.IconControl is null ? "" : "control").Append('\u001F').Append(node.Unsaved)
                     .Append('\u001F').Append(string.Join(',', node.Inline.Select(action => action.Title)))
-                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title)))
-                    .Append('\u001E');
+                    .Append('\u001F').Append(string.Join(',', node.Menu.SelectMany(group => group).Select(action => action.Title)));
+
+                if (node.Revision is { } revision) { builder.Append('\u001F').Append(revision); }
+                builder.Append('\u001E');
 
                 builder.Append('[');
                 Add(node.Children);

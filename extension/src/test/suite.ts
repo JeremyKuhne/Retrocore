@@ -20,6 +20,7 @@ import { testMachineFiles } from "./machineFiles";
 import { testHistorySettings } from "./historySettings";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
+import { testCartridgeView } from "./cartridgeView";
 import { testSerialTerminal } from "./serialTerminalView";
 import type { BreakpointHits } from "../breakpoints";
 import type { HardwareRow } from "../hardware";
@@ -47,6 +48,10 @@ export async function run(): Promise<void> {
     }
     if (process.env.RETROCORE_TEST_MEMORY_ONLY === "1") {
         await testMemorySubscriptions(workspace);
+        return;
+    }
+    if (process.env.RETROCORE_TEST_CARTRIDGE_ONLY === "1") {
+        await testCartridgeView(workspace);
         return;
     }
     if (process.env.RETROCORE_TEST_DRIVES_ONLY === "1") {

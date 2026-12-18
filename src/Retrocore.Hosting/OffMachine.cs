@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -563,6 +564,17 @@ internal static class OffMachine
     // another image now, so a question left open while another disk went in is still refused or asked again.
     private static int Token(IDevice device, bool withRevision = false)
     {
+        if (device is ICartridgeSlot cartridge)
+        {
+            string cartridgeKey = $"{device.Id}|{cartridge.Source}|{cartridge.SourceHash}|{device.Media?.Label}|{cartridge.Board}|{device.Media is null}";
+            if (device is ICartridgeSlot<CocoCartridge> { Cartridge: { } pack })
+            {
+                cartridgeKey += $"|autostart:{pack.Autostart}";
+            }
+
+            return Token(cartridgeKey);
+        }
+
         if (device is not IMediumSlot { Medium: { } medium })
         {
             return 0;
@@ -585,6 +597,11 @@ internal static class OffMachine
             held += $"|{source?.Baseline.Sha256}|{(medium as IBlockDevice)?.BlockCount}";
         }
 
+        return Token(held);
+    }
+
+    private static int Token(string held)
+    {
         uint hash = 2166136261;
         foreach (char character in held)
         {
@@ -598,8 +615,14 @@ internal static class OffMachine
     private static void ToMounts(JsonObject arguments, IReadOnlyList<IDevice> devices)
     {
         int Mount(string? id, int token, bool withRevision = false) =>
-            devices.FirstOrDefault(device => device.Id == id) is IMediumSlot slot and IDevice device && Token(device, withRevision) == token
-                ? slot.MountGeneration
+            devices.FirstOrDefault(device => device.Id == id) is { } device && Token(device, withRevision) == token
+                ? device switch
+                {
+                    IMediumSlot medium => medium.MountGeneration,
+                    ICartridgeSlot cartridge => cartridge.MountGeneration,
+                    _ => -1
+                }
+
                 : -1;
 
         if (arguments.Int("mountGeneration") is { } mount)
@@ -643,6 +666,13 @@ internal static class OffMachine
         {
             answer["generation"] = devices.FirstOrDefault(device => device.Id == answer.String("device")) is { } device
                 ? Token(device)
+                : null;
+        }
+
+        if (answer is not null && answer["mountGeneration"] is not null)
+        {
+            answer["mountGeneration"] = devices.FirstOrDefault(device => device.Id == answer.String("device")) is { } device
+                ? Token(device, withRevision: true)
                 : null;
         }
     }

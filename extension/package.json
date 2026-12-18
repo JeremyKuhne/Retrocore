@@ -28,6 +28,7 @@
     "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/launchVariables.test.js out/test/machineEntry.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js out/test/heldKeys.test.js out/test/displayFollow.test.js out/test/adapterError.test.js out/test/machineMedia.test.js out/test/libraryImages.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
+    "test:cartridge": "node out/test/runTest.js --cartridge-only",
     "test:drives-integration": "node out/test/runTest.js --drives-only",
     "test:editor": "node out/test/runTest.js",
     "test": "npm run compile && npm run test:grammar && npm run test:editor"
@@ -855,6 +856,11 @@
           "group": "inline@8"
         },
         {
+          "command": "retrocore.device.reset",
+          "when": "view == retrocore.drives && viewItem =~ /\\bresetCartridge\\b/",
+          "group": "inline@1"
+        },
+        {
           "command": "retrocore.serial.openTerminal",
           "when": "view == retrocore.drives && viewItem =~ /\\bterminal\\b/",
           "group": "inline@9"
@@ -933,6 +939,11 @@
           "command": "retrocore.device.eject",
           "when": "view == retrocore.drives && viewItem =~ /\\beject\\b/",
           "group": "2_media@2"
+        },
+        {
+          "command": "retrocore.device.reset",
+          "when": "view == retrocore.drives && viewItem =~ /\\bresetCartridge\\b/",
+          "group": "2_media@3"
         },
         {
           "command": "retrocore.serial.openTerminal",
@@ -1159,6 +1170,10 @@
         },
         {
           "command": "retrocore.device.eject",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.reset",
           "when": "false"
         },
         {
@@ -1613,6 +1628,11 @@
         "command": "retrocore.device.eject",
         "title": "Eject",
         "icon": "$(eject)"
+      },
+      {
+        "command": "retrocore.device.reset",
+        "title": "Reset to Start",
+        "icon": "$(debug-restart)"
       },
       {
         "command": "retrocore.device.protect",

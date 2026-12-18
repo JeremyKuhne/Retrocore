@@ -432,12 +432,14 @@ public class CocoMultiPakTests
 
             IReadOnlyList<HardwareRow> rows = target.Hardware();
             rows.Single(row => row.Id == "multiPak").Value.Should().Be("Switch on slot 2, slot 2 selected");
-            rows.Single(row => row.Id == "multiPakSlot1").Devices.Should().Equal("rs232");
+            rows.Single(row => row.Id == "multiPakSlot1").Devices.Should().Equal("rs232", "multiPakSlot1");
             rows.Single(row => row.Id == "multiPakSlot2").Value.Should().Be("ROM pack, 2 KB");
             rows.Single(row => row.Id == "multiPakSlot3").Value.Should().EndWith("starts itself");
+            rows.Single(row => row.Id == "multiPakSlot2").Devices.Should().Equal("multiPakSlot2");
+            rows.Single(row => row.Id == "multiPakSlot3").Devices.Should().Equal("multiPakSlot3");
             HardwareRow diskSlot = rows.Single(row => row.Id == "multiPakSlot4");
             diskSlot.Value.Should().Be("Disk controller, WD1793, Disk Extended Color BASIC 1.0");
-            diskSlot.Devices.Should().Equal(disk.Drives.Select(drive => drive.Id));
+            diskSlot.Devices.Should().Equal([.. disk.Drives.Select(drive => drive.Id), "multiPakSlot4"]);
             rows.Single(row => row.Id == "disk").Devices.Should().BeNull("its slot's row lists the drives");
             rows.Single(row => row.Id == "serial").Devices.Should().Equal("serial");
 

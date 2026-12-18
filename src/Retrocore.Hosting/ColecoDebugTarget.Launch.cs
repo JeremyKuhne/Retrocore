@@ -70,7 +70,15 @@ internal sealed partial class ColecoDebugTarget
         ColecoDebugTarget target = new(machine) { SdkRoms = directory is null };
         if (LoadCartridge(args) is { } cartridge)
         {
-            machine.Bus.Cartridge = cartridge.Cartridge;
+            string[] paths = CartridgePaths(args);
+            string[] full = [.. paths.Select(Path.GetFullPath)];
+            string source = full.Length == 1 ? full[0] : MediaActions.CartridgeSplit;
+            string format = full.Length == 1 ? MediaActions.CartridgeFormat(full[0]) : "ROM";
+            machine.Bus.MountCartridgeAtLaunch(
+                new(cartridge.Cartridge, full.Length == 1 ? full[0] : cartridge.Name, format,
+                    board: null, source, MediaActions.CartridgeHash(cartridge.Cartridge.ToArray())),
+                launchOnly: full.Length > 1);
+
             target.CartridgeName = cartridge.Name;
         }
 
@@ -110,19 +118,9 @@ internal sealed partial class ColecoDebugTarget
     /// <returns>The cartridge and its name for the Machine view, or null without one.</returns>
     internal static (ColecoCartridge Cartridge, string Name)? LoadCartridge(JsonObject args)
     {
-        JsonNode? node = args["cartridge"];
-        if (node is null || node.GetValueKind() == JsonValueKind.Null) { return null; }
-        string[] paths = node switch
-        {
-            JsonArray list => [.. list.Select(item => item?.GetValueKind() == JsonValueKind.String
-                ? item.GetValue<string>()
-                : throw new ArgumentException("cartridge lists file paths."))],
-            JsonValue value when value.GetValueKind() == JsonValueKind.String => [value.GetValue<string>()],
-            _ => throw new ArgumentException("cartridge is a file path or a list of them.")
-        };
-
+        string[] paths = CartridgePaths(args);
         if (paths.Length == 0) { return null; }
-        string[] full = [.. paths.Select(path => Path.GetFullPath(path))];
+        string[] full = [.. paths.Select(Path.GetFullPath)];
         try
         {
             byte[] image = [.. full.SelectMany(File.ReadAllBytes)];
@@ -132,5 +130,19 @@ internal sealed partial class ColecoDebugTarget
         {
             throw new ArgumentException($"The cartridge cannot be loaded: {exception.Message}");
         }
+    }
+
+    private static string[] CartridgePaths(JsonObject args)
+    {
+        JsonNode? node = args["cartridge"];
+        if (node is null || node.GetValueKind() == JsonValueKind.Null) { return []; }
+        return node switch
+        {
+            JsonArray list => [.. list.Select(item => item?.GetValueKind() == JsonValueKind.String
+                ? item.GetValue<string>()
+                : throw new ArgumentException("cartridge lists file paths."))],
+            JsonValue value when value.GetValueKind() == JsonValueKind.String => [value.GetValue<string>()],
+            _ => throw new ArgumentException("cartridge is a file path or a list of them.")
+        };
     }
 }

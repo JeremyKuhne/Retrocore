@@ -1317,6 +1317,19 @@ BREAK and **Ctrl+F12** or **Ctrl+Break** for RESET, which are also on the key ba
 TRS-80 cassette and disk commands work as on the Model I. See the
 [Color Computer guide](../docs/Coco.md) for what is emulated.
 
+The Drives view lists the direct cartridge slot or all four Multi-Pak slots. ROM packs can be inserted, replaced or
+ejected; the direct or CTS-selected slot says **reset to start**. An unselected slot can change without reset. A disk
+controller or RS-232 Pak in a slot is launch-only and never replaced by a ROM action. Cartridge images are not saved
+back.
+
+## Debugging on the ColecoVision
+
+`"machine": "colecovision"` runs OS7 and the cartridge at `$8000`. The Drives view's cartridge slot takes `.col`,
+`.rom` and `.bin` images: standard, MegaCart and X-in-1 ROMs can be inserted, replaced or ejected live, with
+**reset to start**. A launch that joins several files is launch-only; restart to change it. A debugger-loaded program
+is an in-memory overlay and asks before it is discarded for replacement. No cartridge image is saved back. See the
+[ColecoVision guide](../docs/ColecoVision.md).
+
 ## Debugging on the BBC Micro
 
 `"machine": "bbc"` debugs a BBC Micro, chosen by `model` (`bbcb`, the default, or
@@ -1914,6 +1927,10 @@ the file meanwhile. Its row says the file, the bytes written and any held; with 
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.
+
+ROM cartridge slots are listed too. **Insert Cartridge...** and **Eject** appear only where the slot allows them;
+**reset to start** says when a change still needs the machine's reset. A launch-only slot says so instead of offering
+hot-swap. Cartridge images are not saved back, journalled or offered Undo.
 
 A serial port has **Open Serial Terminal** while the machine runs, on its row or as **Retrocore: Open Serial Terminal**
 in the Command Palette: a VS Code terminal for the other end of its line, which shows what the port sends (bit 7

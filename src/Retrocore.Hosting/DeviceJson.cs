@@ -13,7 +13,7 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Each device is an object with its <c>id</c>, <c>kind</c> (<c>floppyDrive</c>, <c>tapeDrive</c>,
-///   <c>blockStorage</c>, <c>printer</c> or <c>serialPort</c>), <c>name</c>, <c>description</c>, <c>controller</c>,
+///   <c>blockStorage</c>, <c>printer</c>, <c>serialPort</c> or <c>cartridge</c>), <c>name</c>, <c>description</c>, <c>controller</c>,
 ///   <c>formats</c>, <c>saveFormats</c>, <c>recordFormats</c>, <c>blanks</c> (the blank media <c>createBlank</c> makes,
 ///   each <c>id</c>, <c>label</c>, <c>description</c>, <c>formats</c>, <c>fileSystem</c>, <c>creation</c>
 ///   (<c>insert</c> or <c>record</c>) and, for one of a chosen size,
@@ -98,14 +98,28 @@ internal static class DeviceJson
         if (device is Retrocore.Media.IMediumSlot slot) { result["mountGeneration"] = slot.MountGeneration; }
 
         // The disk Undo puts back, and the changed disks the machine ejected, which the host keeps out of the drive.
-        if (MediaActions.Undoable(device) is { } undo) { result["undo"] = undo.ToJson(); }
-        if (MediaActions.Ejected(device) is { Count: > 0 } ejected)
+        if (device is not ICartridgeSlot && MediaActions.Undoable(device) is { } undo)
+        {
+            result["undo"] = undo.ToJson();
+        }
+
+        if (device is not ICartridgeSlot && MediaActions.Ejected(device) is { Count: > 0 } ejected)
         {
             result["ejected"] = new JsonArray([.. ejected.Select(kept => (JsonNode)kept.ToJson())]);
         }
 
         switch (device)
         {
+            case ICartridgeSlot cartridge:
+                CartridgeSlotCapabilities capabilities = cartridge.Capabilities;
+                result["mountGeneration"] = cartridge.MountGeneration;
+                result["launchOnly"] = capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly);
+                result["resetRequired"] = cartridge.ResetRequired;
+                result["resetOnChange"] = capabilities.HasFlag(CartridgeSlotCapabilities.ResetRequired);
+                result["board"] = cartridge.Board;
+                result["source"] = cartridge.Source;
+                result["sourceHash"] = cartridge.SourceHash;
+                break;
             case IDiskDrive drive:
                 DiskHead head = drive.Head;
                 result["head"] = new JsonObject
@@ -171,6 +185,25 @@ internal static class DeviceJson
         // What the media holds and why the machine cannot read it, such as a tape for the other Level's ROM.
         if (media.Contents is { } contents) { json["contents"] = contents; }
         if (media.Warning is { } warning) { json["warning"] = warning; }
+
+        if (device is ICartridgeSlot cartridge)
+        {
+            json["generation"] = cartridge.MountGeneration;
+            json["board"] = cartridge.Board;
+            json["source"] = cartridge.Source switch
+            {
+                MediaActions.CartridgeOverlay => new JsonObject { ["kind"] = "overlay", ["saves"] = false },
+                MediaActions.CartridgeSplit => new JsonObject
+                {
+                    ["kind"] = "split", ["saves"] = false, ["sha256"] = cartridge.SourceHash
+                },
+                { } source => new JsonObject
+                {
+                    ["kind"] = "image", ["path"] = source, ["saves"] = false, ["sha256"] = cartridge.SourceHash
+                },
+                _ => new JsonObject { ["kind"] = "built", ["saves"] = false }
+            };
+        }
 
         // A changed disk the recovery journal kept from the last run, which a drive's row says.
         if (device is Retrocore.Media.IMediumSlot { Medium: { IsDirty: true } kept } && MediaActions.IsKept(kept))

@@ -212,6 +212,18 @@ gives SCS to slot 4.
 A launch fits the slots and sets the switch with `multiPak` ([Debugging](#debugging)), or puts two or more of
 `cartridge`, `diskController` and `rs232Pak` in a Multi-Pak itself.
 
+An implicit layout keeps saved ROMs in its other slots. A null `disks` entry requests no disk controller, even when
+`diskController` is omitted; an explicit layout needs one only for a non-null path. A ROM filename literally
+`diskController` or `rs232Pak` uses the `{ "path": ... }` slot form when copied into an implicit layout, so it is not
+read as a hardware pak.
+
+The Drives view lists the direct cartridge slot, or all four Multi-Pak slots, even when empty. ROM packs can be
+inserted, replaced or ejected there; a failed candidate leaves the old pack in place. The direct port and the
+CTS-selected Multi-Pak slot say **reset to start** after a change, while an unselected slot can change without reset.
+The disk controller and RS-232 Pak are launch-only: their slots say so and never offer a ROM replacement. The
+cartridge's image is not saved back. A live replacement keeps the outgoing pack's `autostart` choice unless the
+request names another; a launch's `autostart` is the default for an empty slot.
+
 The references, downloaded on 2026-12-05 and not committed:
 
 | Reference | SHA-256 |
@@ -396,7 +408,7 @@ The options are:
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cartridge` and `autostart`: a `.ccc` or `.rom` ROM pack image; Start Machine offers both, and `autostart` defaults
   to true. It is fitted at launch; live hot-swap is not implemented here;
-- `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
+- `diskController` (on by default when a non-null disk path is given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
 - `multiPak`: the [Multi-Pak](#the-cartridge-port-and-the-multi-pak), `{ "slots": [...], "switch": 1-4 }`, in place of
   `cartridge`, `diskController` and `rs232Pak`. Each of `slots`, slot 1 (the front) to 4, is `null` (empty),

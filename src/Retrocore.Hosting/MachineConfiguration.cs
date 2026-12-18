@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -51,8 +52,22 @@ internal static class MachineConfiguration
             else if (Reinsertable(state))
             {
                 JsonObject saved = new() { ["path"] = state.Label };
-                bool? loaded = device is IMediumSlot { Medium: { } medium } ? MediaActions.DefaultLock(medium) : null;
-                if (loaded != state.WriteProtected) { saved["lock"] = state.WriteProtected; }
+                if (device is not ICartridgeSlot)
+                {
+                    bool? loaded = device is IMediumSlot
+                    {
+                        Medium: { } medium
+                    } ? MediaActions.DefaultLock(medium) : null;
+
+                    if (loaded != state.WriteProtected) { saved["lock"] = state.WriteProtected; }
+                }
+
+                if (device is ICartridgeSlot<CocoCartridge> { Cartridge: { } pack })
+                {
+                    saved["autostart"] = pack.Autostart;
+                }
+
+                if (device is ICartridgeSlot { SourceHash: { } hash }) { saved["sha256"] = hash; }
                 media[device.Id] = saved;
             }
         }
@@ -140,6 +155,12 @@ internal static class MachineConfiguration
 
     private static void Restore(IDebugTarget target, IDevice device, JsonObject? saved)
     {
+        if (device is ICartridgeSlot { Capabilities: var capabilities }
+            && capabilities.HasFlag(CartridgeSlotCapabilities.LaunchOnly))
+        {
+            return;
+        }
+
         string? path = saved?.String("path");
         if (path is null)
         {
@@ -159,9 +180,22 @@ internal static class MachineConfiguration
 
         if (!folder && !File.Exists(path)) { throw new IOException($"{path} no longer exists."); }
         bool same = string.Equals(device.Media?.Label, path, LaunchMedia.PathComparison);
-        if (!same)
+        bool autostart = device is ICartridgeSlot<CocoCartridge> { Cartridge: { } pack }
+            && saved?.Bool("autostart") is { } chosen
+            && chosen != pack.Autostart;
+
+        if (same && device is ICartridgeSlot && saved?.String("sha256") is { } expected)
         {
-            target.DeviceAction(device, "insert", new JsonObject { ["path"] = path });
+            _ = MediaActions.CartridgeImage(path, expected);
+        }
+
+        if (!same || autostart)
+        {
+            JsonObject args = new() { ["path"] = path };
+            if (saved?.Bool("autostart") is { } start) { args["autostart"] = start; }
+            if (device is ICartridgeSlot && saved?.String("sha256") is { } hash) { args["sha256"] = hash; }
+            // LaunchMedia fits saved cartridges before boot; a restore that still inserts is a runtime change.
+            target.DeviceAction(device, "insert", args);
         }
 
         // The drive's choice wins over the disk's default lock; with none, the disk keeps the lock it loaded with.

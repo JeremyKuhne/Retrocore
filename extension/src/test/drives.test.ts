@@ -9,7 +9,7 @@ import { test } from "node:test";
 import {
     changeWords, crashedMessage, discardKept, mediaKind, mediaNoun, discardKeptQuestion, letGoQuestion, saveAllKept, keptSummary, leaveQuestion, revertedMessage, stoppedMessage, unsavedDisks, unsavedTapes,
     conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, form, hasGuestWriteProtection, hasTapeKeys, iconName, iconNames, iconSvg, insertedMessage, keptLabel, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, readOnlyQuestion,
-    savedMessage, summary, tooltipLines, undoMessage, type Device, type MediaRecovery, type MediaSource
+    mountGeneration, savedMessage, summary, tooltipLines, undoMessage, type Device, type MediaRecovery, type MediaSource
 } from "../drives";
 
 // The image's path as this system writes one.
@@ -44,12 +44,41 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
         for (const dark of [false, true]) {
             const svg = iconSvg(name, dark);
             assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16">.*<\/svg>$/);
-            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial)-/.test(name), `${name}'s badge`);
+            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial|cartridge)-/.test(name), `${name}'s badge`);
         }
     }
     assert.notEqual(iconSvg("floppy525-locked-idle", false), iconSvg("floppy525-unlocked-idle", false), "the shackle opens");
     assert.match(iconSvg("floppy525-locked-reading", true), /#89D185/, "reading is green");
     assert.match(iconSvg("floppy525-locked-writing", false), /#E51400/, "writing is red");
+});
+
+test("cartridge rows offer only their allowed actions and say when reset or launch is needed", () => {
+    const cartridge = (overrides: Partial<Device> = {}): Device => ({
+        id: "cartridge", kind: "cartridge", name: "Cartridge", description: "ROM cartridge slot", controller: "cartridge port",
+        formats: ["ccc", "rom"], saveFormats: [], operations: ["insert", "eject"], tracks: 0, sides: 0,
+        media: { label: image, format: "ROM", writeProtected: true, changed: false, generation: 8 },
+        activity: "idle", mountGeneration: 8, resetOnChange: true, board: "ROM pack", source: image, ...overrides
+    });
+    const hot = cartridge();
+    assert.equal(form(hot), "cartridge");
+    assert.equal(iconName(hot), "cartridge-idle");
+    assert.equal(iconName({ ...hot, media: null }), "cartridge-empty");
+    assert.equal(mountGeneration(hot), 8);
+    assert.deepEqual(contextWords(hot, true), ["device", "loaded", "cartridge", "replace", "eject"]);
+    assert.deepEqual(contextWords({ ...hot, resetRequired: true }, true),
+        ["device", "loaded", "cartridge", "replace", "eject", "resetCartridge"]);
+    assert.deepEqual(contextWords({ ...hot, resetRequired: true }, false),
+        ["device", "loaded", "cartridge", "replace", "eject"], "off, the next start resets it");
+    assert.deepEqual(contextWords({ ...hot, media: null }, true), ["device", "empty", "cartridge", "insert"]);
+    assert.equal(summary({ ...hot, resetRequired: true }), "work.woz · reset to start");
+    assert.ok(tooltipLines(hot).includes("ROM-only; not saved back"));
+    assert.ok(tooltipLines({ ...hot, resetRequired: true }).includes("Reset to start the cartridge"));
+
+    const fixed = cartridge({ launchOnly: true, operations: [], media: null, source: null });
+    assert.deepEqual(contextWords(fixed, true), ["device", "empty", "cartridge", "launchOnly"]);
+    assert.equal(summary(fixed), "launch-only");
+    assert.ok(tooltipLines(fixed).includes("Launch-only: restart to change this slot"));
+    assert.equal(mark(fixed), undefined, "ROMs have no save or journal mark");
 });
 
 test("the row's end marks a changed disk, an image changed on disk, and both; the summary says the image's state", () => {

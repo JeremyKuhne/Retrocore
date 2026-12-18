@@ -585,9 +585,38 @@ internal sealed partial class DebugSession
             return new JsonObject { ["screen"] = Target.Screen };
         }));
 
-        // retro/reset: presses the machine's reset. While stopped, the views show where it now is.
+        // retro/reset: presses the machine's reset. A cartridge action names its slot and generation.
         transport.On("retro/reset", args => Reply(() =>
         {
+            string? id = args.String("id");
+            int? generation = args.Int("generation");
+            int? mount = args.Int("mountGeneration");
+            if (generation is { } first && mount is { } second && first != second)
+            {
+                throw new ArgumentException("generation and mountGeneration must name the same cartridge mount.");
+            }
+
+            generation ??= mount;
+            ICartridgeSlot? slot = null;
+            if (id is not null || generation is not null)
+            {
+                if (id is null || generation is not { } named)
+                {
+                    throw new ArgumentException("id and generation are required together for a cartridge reset.");
+                }
+
+                // Reply holds the gate through this check and the reset, as it does for retro/device.
+                if (!MediaActions.CartridgeAtGeneration(Target.Devices, id, named, out slot))
+                {
+                    return new JsonObject
+                    {
+                        ["outcome"] = "stale", ["stale"] = true, ["id"] = id,
+                        ["generation"] = slot?.MountGeneration, ["mountGeneration"] = slot?.MountGeneration,
+                        ["requestedGeneration"] = named, ["resetRequired"] = slot?.ResetRequired
+                    };
+                }
+            }
+
             bool scripted = _interaction is { Policy: "scripted" };
             if (scripted) { RetireWorker(); }
             CompleteInteraction("reset");
@@ -596,6 +625,7 @@ internal sealed partial class DebugSession
             // The BBC Micro's shifted BREAK boots its disk or tape.
             if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
             else { Target.Reset(); }
+            NotifyDevices();
 
             // A reset that abandons the instruction in flight, as the 6502's does, abandons the watchpoints it hit; an
             // NMI that a reset is, as the Model I's, waits for the instruction to finish.
@@ -620,7 +650,12 @@ internal sealed partial class DebugSession
                 }
             }
 
-            return [];
+            return id is null ? [] : new JsonObject
+            {
+                ["outcome"] = "reset", ["stale"] = false, ["id"] = id,
+                ["generation"] = slot?.MountGeneration, ["mountGeneration"] = slot?.MountGeneration,
+                ["requestedGeneration"] = generation, ["resetRequired"] = slot?.ResetRequired
+            };
         }));
     }
 

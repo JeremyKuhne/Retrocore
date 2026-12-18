@@ -28,6 +28,7 @@ async function main(): Promise<void> {
     rmSync(path.dirname(settings), { recursive: true, force: true });
     const memoryOnly = process.argv.includes("--memory-only");
     const languageOnly = process.argv.includes("--language-only");
+    const cartridgeOnly = process.argv.includes("--cartridge-only");
     const drivesOnly = process.argv.includes("--drives-only");
     await runTests({
         vscodeExecutablePath: executable,
@@ -41,6 +42,7 @@ async function main(): Promise<void> {
             RETROCORE_SETTINGS: settings,
             RETROCORE_TEST_LANGUAGE_ONLY: languageOnly ? "1" : "0",
             RETROCORE_TEST_MEMORY_ONLY: memoryOnly ? "1" : "0",
+            RETROCORE_TEST_CARTRIDGE_ONLY: cartridgeOnly ? "1" : "0",
             RETROCORE_TEST_DRIVES_ONLY: drivesOnly ? "1" : "0",
             RETROCORE_TEST_PROJECT_ONLY: "0"
         },
@@ -51,7 +53,7 @@ async function main(): Promise<void> {
             ...(memoryOnly ? ["--disable-telemetry"] : [])
         ]
     });
-    if (memoryOnly || languageOnly || drivesOnly) return;
+    if (memoryOnly || languageOnly || cartridgeOnly || drivesOnly) return;
     // A project folder opened by itself, with no launch.json, where F5 debugs the active target.
     await runTests({
         vscodeExecutablePath: executable,

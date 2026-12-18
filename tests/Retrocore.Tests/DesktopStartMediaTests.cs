@@ -346,6 +346,7 @@ public sealed partial class DesktopStartMediaTests
                 else
                 {
                     configuration["disks"] = new JsonArray((JsonNode?)null);
+                    if (family == "coco") { configuration["diskController"] = true; }
                 }
             }
 

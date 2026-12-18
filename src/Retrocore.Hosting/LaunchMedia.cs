@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
 
@@ -34,8 +35,9 @@ internal static class LaunchMedia
     /// <param name="configuration">The launch configuration.</param>
     /// <param name="saved">The saved machine, or null; a node that is not one gives nothing.</param>
     /// <returns>
-    ///  The configuration, or a copy with the saved Lisa drives or the saved slot 7 block image in place of the
-    ///  launch's own, so a superseded launch image need not be read.
+    ///  The configuration, or a copy with saved Lisa drives, CoCo and Coleco cartridges, or the saved slot 7 block
+    ///  image in place of the launch's own, so a superseded launch image need not be read. Cartridge slots are ROM-only;
+    ///  split-file launches stay their own.
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
@@ -65,16 +67,20 @@ internal static class LaunchMedia
 
         // Each level is checked as an object: an indexer on another kind of node throws, and a saved machine of
         // another shape gives the launch nothing.
-        if (saved is not JsonObject state
-            || state["media"] is not JsonObject media
-            || media[BlockController] is not JsonObject slot
+        if (saved is not JsonObject state || state["media"] is not JsonObject media)
+        {
+            return configuration;
+        }
+
+        JsonObject moved = Cartridges(configuration, media);
+        if (media[BlockController] is not JsonObject slot
             || slot["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
             || !BlockImage(path)
             || !File.Exists(path))
         {
-            return configuration;
+            return moved;
         }
 
         // The launch's image is slot 7's only when it is a block image the launch does not give the Disk II: by name,
@@ -86,12 +92,174 @@ internal static class LaunchMedia
             || (controller is null && configuration["diskBootRom"] is not null)
             || string.Equals(Path.GetFullPath(launched), path, PathComparison))
         {
-            return configuration;
+            return moved;
         }
 
-        JsonObject moved = (JsonObject)configuration.DeepClone();
+        if (ReferenceEquals(moved, configuration)) { moved = (JsonObject)configuration.DeepClone(); }
         moved["diskImage"] = path;
         return moved;
+    }
+
+    private static JsonObject Cartridges(JsonObject configuration, JsonObject media)
+    {
+        string? machine = Text(configuration, "machine");
+        if (machine is not ("coco" or "colecovision")) { return configuration; }
+        JsonObject moved = (JsonObject)configuration.DeepClone();
+        bool changed = false;
+        if (machine == "coco" && configuration["multiPak"] is JsonObject layout && layout["slots"] is JsonArray slots)
+        {
+            JsonObject copy = (JsonObject)layout.DeepClone();
+            JsonArray fitted = (JsonArray)slots.DeepClone();
+            copy["slots"] = fitted;
+            for (int index = 0; index < 4; index++)
+            {
+                string id = MultiPakId(index);
+                if (!media.ContainsKey(id)) { continue; }
+                if (index < slots.Count
+                    && slots[index] is JsonValue hardware
+                    && hardware.TryGetValue(out string? kind)
+                    && kind is "diskController" or "rs232Pak")
+                {
+                    continue;
+                }
+
+                if (Cartridge(media[id], out JsonNode? value))
+                {
+                    if (index >= slots.Count && value is null) { continue; }
+                    while (fitted.Count <= index) { fitted.Add(item: null); }
+                    fitted[index] = value;
+                    changed = true;
+                }
+            }
+
+            if (changed) { moved["multiPak"] = copy; }
+        }
+        else if (machine == "coco"
+            && configuration["multiPak"] is null
+            && ImplicitMultiPak(configuration, out bool disk, out bool rs232)
+            && HasMultiPakMedia(media))
+        {
+            string? cartridge = configuration.String("cartridge");
+            JsonNode? pack = cartridge is "diskController" or "rs232Pak"
+                ? new JsonObject { ["path"] = cartridge }
+                : configuration["cartridge"]?.DeepClone();
+
+            JsonArray fitted = [rs232 ? "rs232Pak" : null, null, pack, disk ? "diskController" : null];
+            for (int index = 0; index < 4; index++)
+            {
+                string id = MultiPakId(index);
+                if (index == 0 && rs232 || index == 3 && disk || !media.ContainsKey(id)) { continue; }
+                if (Cartridge(media[id], out JsonNode? value))
+                {
+                    fitted[index] = value;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                moved.Remove("cartridge");
+                moved.Remove("diskController");
+                moved.Remove("rs232Pak");
+                moved["multiPak"] = new JsonObject
+                {
+                    ["slots"] = fitted,
+                    ["switch"] = cartridge is not null ? 3 : disk ? 4 : 1
+                };
+            }
+        }
+        else if (machine == "coco" && configuration["multiPak"] is null
+            || machine == "colecovision" && configuration["cartridge"] is not JsonArray { Count: > 1 })
+        {
+            if (media.ContainsKey(CartridgeSlotIds.Cartridge)
+                && (machine != "coco"
+                    || configuration["cartridge"] is not null
+                    || (!DiskController(configuration) && configuration.Bool("rs232Pak") != true))
+                && Cartridge(media[CartridgeSlotIds.Cartridge], out JsonNode? value))
+            {
+                if (value is null) { moved.Remove("cartridge"); }
+                else if (value is JsonObject pack)
+                {
+                    moved["cartridge"] = pack["path"]?.DeepClone();
+                    if (machine == "coco" && pack["autostart"] is { } autostart)
+                    {
+                        moved["autostart"] = autostart.DeepClone();
+                    }
+                }
+
+                changed = true;
+            }
+        }
+
+        return changed ? moved : configuration;
+    }
+
+    private static string MultiPakId(int index) => index switch
+    {
+        0 => CartridgeSlotIds.MultiPakSlot1,
+        1 => CartridgeSlotIds.MultiPakSlot2,
+        2 => CartridgeSlotIds.MultiPakSlot3,
+        _ => CartridgeSlotIds.MultiPakSlot4
+    };
+
+    private static bool HasMultiPakMedia(JsonObject media) =>
+        media.ContainsKey(CartridgeSlotIds.MultiPakSlot1)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot2)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot3)
+            || media.ContainsKey(CartridgeSlotIds.MultiPakSlot4);
+
+    private static bool ImplicitMultiPak(JsonObject configuration, out bool disk, out bool rs232)
+    {
+        disk = DiskController(configuration);
+        rs232 = configuration.Bool("rs232Pak") == true;
+        int paks = (configuration.String("cartridge") is not null ? 1 : 0) + (disk ? 1 : 0) + (rs232 ? 1 : 0);
+        return paks >= 2;
+    }
+
+    private static bool DiskController(JsonObject configuration)
+    {
+        bool disks = configuration["disks"] is JsonArray list
+            && list.Any(path => path?.GetValueKind() == System.Text.Json.JsonValueKind.String);
+
+        if (configuration["disks"] is JsonValue && configuration.String("disks") is { Length: > 0 }) { disks = true; }
+        return configuration.Bool("diskController") ?? disks;
+    }
+
+    private static bool Cartridge(JsonNode? saved, out JsonNode? value)
+    {
+        value = null;
+        if (saved is null
+            || saved is JsonValue nullValue && nullValue.GetValueKind() == System.Text.Json.JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (saved is not JsonObject entry
+            || entry.String("path") is not { } path
+            || !Path.IsPathFullyQualified(path)
+            || !File.Exists(path))
+        {
+            return false;
+        }
+
+        if (entry.String("sha256") is { } hash)
+        {
+            try
+            {
+                _ = MediaActions.CartridgeImage(path, hash);
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+            {
+                // Restore reports the saved revision's problem; the launch's image stays in place.
+                return false;
+            }
+        }
+
+        value = entry.Bool("autostart") is { } autostart
+            ? new JsonObject { ["path"] = path, ["autostart"] = autostart }
+            : new JsonObject { ["path"] = path };
+
+        return true;
     }
 
     private static string? SavedPath(JsonObject media, string id) =>

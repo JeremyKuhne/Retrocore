@@ -50,21 +50,22 @@ public sealed class DeviceTopologyTests
         CocoDiskController original = new(new byte[CocoRoms.BasicSize]);
         CocoMachine machine = Coco(original);
         IReadOnlyList<IDevice> first = machine.Devices;
-        first.Should().Equal([machine.Cassette, .. original.Drives, machine.Bus.SerialPort.Device]);
+        IDevice cartridge = first.Single(device => device.Id == CartridgeSlotIds.Cartridge);
+        first.Should().Equal([machine.Cassette, .. original.Drives, machine.Bus.SerialPort.Device, cartridge]);
         machine.Devices.Should().BeSameAs(first);
 
         CocoDiskController replacement = new(new byte[CocoRoms.BasicSize]);
         machine.Bus.DiskController = replacement;
         IReadOnlyList<IDevice> replaced = machine.Devices;
-        replaced.Should().Equal([machine.Cassette, .. replacement.Drives, machine.Bus.SerialPort.Device]);
+        replaced.Should().Equal([machine.Cassette, .. replacement.Drives, machine.Bus.SerialPort.Device, cartridge]);
         machine.Devices.Should().BeSameAs(replaced);
         IDevice serial = machine.Bus.SerialPort.Device;
-        first.Should().Equal([machine.Cassette, .. original.Drives, serial], "an earlier list is a snapshot");
+        first.Should().Equal([machine.Cassette, .. original.Drives, serial, cartridge], "an earlier list is a snapshot");
 
         machine.Bus.DiskController = null;
-        machine.Devices.Should().Equal(machine.Cassette, machine.Bus.SerialPort.Device);
+        machine.Devices.Should().Equal(machine.Cassette, machine.Bus.SerialPort.Device, cartridge);
         machine.Bus.DiskController = original;
-        machine.Devices.Should().Equal([machine.Cassette, .. original.Drives, machine.Bus.SerialPort.Device]);
+        machine.Devices.Should().Equal([machine.Cassette, .. original.Drives, machine.Bus.SerialPort.Device, cartridge]);
     }
 
     /// <summary>
@@ -201,7 +202,9 @@ public sealed class DeviceTopologyTests
         MediaActions.Undoable(current).Should().BeNull();
         MediaActions.Undoable(old)?.Medium.Should().BeSameAs(disk);
         machine.Bus.DiskController = null;
-        machine.Devices.Should().Equal(machine.Cassette, machine.Bus.SerialPort.Device);
+        machine.Devices.Should().Equal(machine.Cassette, machine.Bus.SerialPort.Device,
+            machine.Devices.Single(device => device.Id == CartridgeSlotIds.Cartridge));
+
         machine.Bus.DiskController = original;
         machine.Devices[1].Should().BeSameAs(old);
         JsonObject args = Speaking();
@@ -241,7 +244,9 @@ public sealed class DeviceTopologyTests
             journal = null;
 
             CocoMachine recovered = Coco();
-            recovered.Devices.Should().Equal(recovered.Cassette, recovered.Bus.SerialPort.Device);
+            recovered.Devices.Should().Equal(recovered.Cassette, recovered.Bus.SerialPort.Device,
+                recovered.Devices.Single(device => device.Id == CartridgeSlotIds.Cartridge));
+
             recovered.Bus.DiskController = new(new byte[CocoRoms.BasicSize]);
             journal = OpenJournal(id);
             journal.Kept.Should().HaveCount(1);

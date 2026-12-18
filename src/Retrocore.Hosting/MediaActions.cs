@@ -230,6 +230,7 @@ internal static partial class MediaActions
         }
 
         if (device is OutputDevice output) { return Output(output, action, args); }
+        if (device is ICartridgeSlot cartridge) { return Cartridge(device, cartridge, action, args, machine); }
         if (args.Int("mountGeneration") is { } mountGeneration
             && device is IMediumSlot mounted
             && mounted.MountGeneration != mountGeneration)

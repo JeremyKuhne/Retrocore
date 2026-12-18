@@ -58,6 +58,7 @@ public sealed class ColecoVisionMachine
         }
 
         Bus = new(roms, video, superGameModule);
+        Devices = [Bus.CartridgeSlot];
         Processor = new(Bus);
 
         // The video display processor starts where MAME's does, a Z80 clock on: MAME's Z80 takes an NMI raised within
@@ -76,9 +77,9 @@ public sealed class ColecoVisionMachine
     public Z80Processor<ColecoBus> Processor { get; }
 
     /// <summary>
-    ///  Gets the devices that take media: none, as cartridges are launch-time ROMs in <see cref="ColecoBus.Cartridge"/>.
+    ///  Gets the ROM-only cartridge slot; split-file mounts stay launch-only.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; } = [];
+    public IReadOnlyList<IDevice> Devices { get; }
 
     /// <summary>
     ///  Runs one T-state.

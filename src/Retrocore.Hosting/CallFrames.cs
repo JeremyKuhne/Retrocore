@@ -240,7 +240,7 @@ internal sealed class CallFrames
 
                 if (!pushesFrame)
                 {
-                    RestoreFrameBytes(i, after, first, normalized && !frame.OnWrappedStack ? 0 : movement, mask);
+                    RestoreFrameBytes(i, after, first, movement, mask);
                 }
             }
         }

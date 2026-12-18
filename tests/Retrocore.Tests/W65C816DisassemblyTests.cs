@@ -119,6 +119,29 @@ public sealed partial class W65C816DisassemblyTests
     }
 
     /// <summary>
+    ///  An explicit decode start reserves its operand across the bank seam ahead of an inferred stopped start.
+    /// </summary>
+    [TestMethod]
+    public void DecodeFromHereKeepsWrappedOperandAtTheStoppedAddress()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x80;
+        target.Bytes[0x120000] = 0xEA;
+        JsonObject result = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x12FFFF",
+            ["address"] = 0xFFFF,
+            ["starts"] = new JsonArray(0xFFFF)
+        });
+
+        JsonObject instruction = result.Object("instruction") ?? throw new AssertFailedException("Expected the explicit branch.");
+        instruction.String("text").Should().Be("BRA $12FFEB");
+        instruction.Int("size").Should().Be(2);
+    }
+
+    /// <summary>
     ///  Wrapped data and the preceding label belong to the source bank, not the next bank's live instruction.
     /// </summary>
     [TestMethod]

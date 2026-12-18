@@ -71,7 +71,7 @@ internal sealed partial class DebugSession
         }
 
         int[] starts = [.. forced.Where(start => memory.Readable(start)).Order()];
-        List<AnalysisRegion> startRegions = StartRegions(image, origin, set, starts, out List<int> after);
+        List<AnalysisRegion> startRegions = StartRegions(memory, image, origin, set, starts, modeAddress, mode, out List<int> after);
         bool Readable(int address) => memory.Readable(address);
         List<AnalysisRegion> dataRegions = SourceData(position, startRegions, marked, Readable, origin, end);
         int[] data = [.. dataRegions.SelectMany(region => new[] { (int)region.Address, region.Length })];
@@ -107,7 +107,7 @@ internal sealed partial class DebugSession
             int pcMask = (1 << set.PcWrapBits) - 1;
             bool pin = DecodeWindow(memory, set, (int)pc, pcMask, mode, out DisassembledInstruction instruction)
                 && Enumerable.Range(0, instruction.Size)
-                    .All(index => !Inside(regions, origin + (((int)pc + index) & pcMask)));
+                    .All(index => !regions.Any(region => OverlapsWindow(region, origin + (((int)pc + index) & pcMask), 1, origin)));
 
             live = (pc, mode, pin);
         }
@@ -224,9 +224,13 @@ internal sealed partial class DebugSession
             if (entry >= start && entry < end && !data) { project.EntryPoints.Add((uint)entry); }
         }
 
+        bool wrap = length == ViewSize && set.PcWrapBits < set.AddressBits;
         foreach (AnalysisRegion region in regions)
         {
-            if (region.Address >= start && region.Address + region.Length <= end) { project.Regions.Add(region); }
+            if (region.Address >= start && region.Address < end && (wrap || region.Address + region.Length <= end))
+            {
+                project.Regions.Add(region);
+            }
         }
 
         if (live is { } stop && stop.Address >= start && stop.Address < end)
@@ -244,7 +248,6 @@ internal sealed partial class DebugSession
             kinds.AsSpan(at - origin, Math.Min(region.Length, end - at)).Fill(GuessKind.Data);
         }
 
-        bool wrap = length == ViewSize && set.PcWrapBits < set.AddressBits;
         foreach (DisassembledInstruction instruction in result.Instructions)
         {
             int address = (int)instruction.Address;
@@ -264,30 +267,46 @@ internal sealed partial class DebugSession
     // with after where the instruction goes on to the next, which an explicit region does not follow; a start
     // inside an earlier one's instruction, or that decodes to nothing, is left to the listing.
     private static List<AnalysisRegion> StartRegions(
+        ListingMemory memory,
         byte[] image,
         int origin,
         InstructionSet set,
         int[] starts,
+        uint? modeAddress,
+        IsaDecodeState mode,
         out List<int> after)
     {
         List<AnalysisRegion> regions = [];
         after = [];
         int claimed = -1;
+        int end = origin + ViewSize;
+        bool banked = set.PcWrapBits < set.AddressBits;
         foreach (int start in starts)
         {
             if (start < claimed) { continue; }
-            int available = Math.Min(LongestOf(set), origin + ViewSize - start);
-            ReadOnlySpan<byte> bytes = image.AsSpan(start - origin, available);
-            bool decoded = Disassembler.TryDecode(bytes, (uint)start, set, out DisassembledInstruction instruction);
+            int available = Math.Min(LongestOf(set), end - start);
+            bool decoded = banked
+                ? DecodeWindow(memory, set, start, ViewSize - 1, modeAddress == (uint)start ? mode : default, out DisassembledInstruction instruction)
+                : Disassembler.TryDecode(image.AsSpan(start - origin, available), (uint)start, set, out instruction);
+
             if (!decoded) { continue; }
-            claimed = start + instruction.Size;
+            int next = start + instruction.Size;
+            if (banked && next > end && regions.Any(region => Overlaps(region, origin, next - end))) { continue; }
+            claimed = next;
             regions.Add(new AnalysisRegion(start, instruction.Size, AnalysisRegionKind.Code));
-            DisassemblyFlow flow = instruction.Flow;
-            bool goesOn = flow.CanFallThrough();
-            if (goesOn && claimed < origin + ViewSize) { after.Add(claimed); }
+            if (instruction.Flow.CanFallThrough() && (banked || next < end))
+            {
+                after.Add(banked ? origin + ((next - origin) & (ViewSize - 1)) : next);
+            }
         }
 
         return regions;
+    }
+
+    private static bool OverlapsWindow(AnalysisRegion region, int start, int length, int origin)
+    {
+        int wrapped = (int)region.Address + region.Length - (origin + ViewSize);
+        return Overlaps(region, start, length) || (wrapped > 0 && start < origin + wrapped && start + length > origin);
     }
 
     // The statements the sources make data, as they apply now, which the analysis keeps out of: not one a Decode
@@ -326,7 +345,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            bool overlapped = startRegions.Any(region => Overlaps(region, first, end - first))
+            bool overlapped = startRegions.Any(region => OverlapsWindow(region, first, end - first, origin))
                 || (wrapped && regions.Any(region => Overlaps(region, first, end - first)));
 
             if (overlapped) { continue; }
@@ -341,7 +360,7 @@ internal sealed partial class DebugSession
             int end = Math.Min(last, start + length);
             for (int at = Math.Max(origin, start); at < end;)
             {
-                if (!readable(at) || startRegions.Any(region => Overlaps(region, at, 1)) || Inside(regions, at))
+                if (!readable(at) || startRegions.Any(region => OverlapsWindow(region, at, 1, origin)) || Inside(regions, at))
                 {
                     at++;
                     continue;
@@ -350,7 +369,7 @@ internal sealed partial class DebugSession
                 int stop = at;
                 while (stop < end
                     && readable(stop)
-                    && !startRegions.Any(region => Overlaps(region, stop, 1))
+                    && !startRegions.Any(region => OverlapsWindow(region, stop, 1, origin))
                     && !Inside(regions, stop))
                 {
                     stop++;
@@ -369,7 +388,7 @@ internal sealed partial class DebugSession
             int end = Math.Min(last, range.End);
             int length = end - first;
             if (length <= 0
-                || startRegions.Any(region => Overlaps(region, first, length))
+                || startRegions.Any(region => OverlapsWindow(region, first, length, origin))
                 || regions.Any(region => Overlaps(region, first, length)))
             {
                 return;

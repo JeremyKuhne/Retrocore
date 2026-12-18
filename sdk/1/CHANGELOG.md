@@ -31,6 +31,10 @@ recorded on 2026-12-18 with:
   start, `$1001` with no expansion, `$0401` with the 3K alone and `$1201` with RAM in block 1, the program 15 bytes
   after it, on a tape and a 1541 disk. The 64's and the VIC-20's TAP tapes now name the target's `video`, NTSC unless
   it is `pal`.
+- **`writable` on the maps' reserved areas:** the areas a program may write, its stack, the screen, colour RAM and the
+  I/O, say `"writable": true` where the map gives them an area of their own (SOS's low pages, which mix them with its
+  workspace, do not), for the debugger's memory guard, which reports the program's writes into the others. A
+  target's `memoryMap` may give it on a `reserved` area it adds. The build keeps sections out of them as before.
 
 ### Fixes
 

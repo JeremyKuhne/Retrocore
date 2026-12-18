@@ -1350,6 +1350,103 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  The memory guard reports the program's first write into an area its map keeps, the Apple II's vectors, and not
+    ///  its write to the screen, which the map marks writable: a debug console warning by default, a stop with
+    ///  <c>memoryGuard: "stop"</c>, from which a continue stops at a breakpoint on the next instruction, nothing with
+    ///  <c>"off"</c>. Another value is refused.
+    /// </summary>
+    [TestMethod]
+    public void MemoryGuardReportsWritesToKeptMemory()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "guard", "cpu": "6502", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "iiplus": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        string main = Write("src/main.s", "START:\n    lda #$C1\n    sta $0400\n    sta $03F0\n    nop\nLoop:\n    jmp Loop\n");
+        foreach (string mode in (string[])["warn", "stop", "off"])
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("iiplus");
+            (launch["memoryGuard"], launch["stopOnEntry"]) = (mode, false);
+            client.Request("launch", launch);
+            JsonArray lines = [new JsonObject { ["line"] = 7 }];
+            if (mode == "stop") { lines.Add(new JsonObject { ["line"] = 5 }); }
+            client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = main },
+                ["breakpoints"] = lines
+            });
+
+            client.Request("configurationDone", []);
+            if (mode == "warn")
+            {
+                string said = "";
+                while (!said.StartsWith("The program wrote", StringComparison.Ordinal))
+                {
+                    said = client.Event("output").String("output") ?? "";
+                }
+
+                said.Should().StartWith("The program wrote $C1 to $03F0, in the vectors", "the screen is the program's to write");
+                said.Should().Contain("at $6005");
+                continue;
+            }
+
+            JsonObject stopped = client.Event("stopped");
+            if (mode == "stop")
+            {
+                stopped.String("reason").Should().Be("exception");
+                stopped.String("description").Should().StartWith("The program wrote $C1 to $03F0");
+                JsonObject pc = client.Request("evaluate", new JsonObject { ["expression"] = "PC" });
+                pc.String("result").Should().StartWith("$6008", "the guard stops once the instruction that wrote ends");
+                client.Request("continue", new JsonObject { ["threadId"] = 1 });
+                client.Event("stopped").String("reason").Should().Be("breakpoint", "the nop's breakpoint is checked as the run resumes");
+            }
+            else
+            {
+                stopped.String("reason").Should().Be("breakpoint", "the guard is off");
+            }
+        }
+
+        // A data breakpoint on the same write that stops is the one stop there; one whose hit count is not yet met
+        // leaves the stop to the guard.
+        foreach ((string hitCondition, string reason) in (ReadOnlySpan<(string, string)>)[("1", "data breakpoint"), ("2", "exception")])
+        {
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = Launch("iiplus");
+            (launch["memoryGuard"], launch["stopOnEntry"]) = ("stop", false);
+            client.Request("launch", launch);
+            client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = main },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 5 })
+            });
+
+            JsonObject watch = new()
+            {
+                ["dataId"] = "mem:03F0:1",
+                ["accessType"] = "write",
+                ["hitCondition"] = hitCondition
+            };
+
+            client.Request("setDataBreakpoints", new JsonObject { ["breakpoints"] = new JsonArray(watch) });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be(reason);
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("breakpoint", "the run stopped once at the write");
+        }
+
+        using DapTestClient refused = new();
+        refused.Request("initialize", []);
+        JsonObject loud = Launch("iiplus");
+        loud["memoryGuard"] = "loud";
+        refused.Fails("launch", loud).Should().Contain("memoryGuard must be warn, stop or off.");
+    }
+
+    /// <summary>
     ///  A <c>dfs</c> target's launch fits the disk interface, boots its disk holding SHIFT, and stops at its entry once
     ///  !BOOT has run the program, on the model B and on a model A, whose disk interface the launch fits.
     /// </summary>

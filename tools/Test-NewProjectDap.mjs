@@ -112,7 +112,7 @@ try {
     for (const target of targets) {
         const { project, greeting: [greeting, prompt] } = found[target];
         try {
-            await request("launch", { project, target, stopOnEntry: false, speed: "max", sound: "off", checkContracts: "stop" });
+            await request("launch", { project, target, stopOnEntry: false, speed: "max", sound: "off", checkContracts: "stop", memoryGuard: "stop" });
         } catch (error) {
             if (!needs[target] || !/was not found by its hash/.test(error.message)) throw error;
             console.log(`SKIPPED ${target}, which needs ${needs[target]}: ${error.message}`);

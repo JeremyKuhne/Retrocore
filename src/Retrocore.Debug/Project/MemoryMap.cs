@@ -56,7 +56,7 @@ internal sealed class MemoryMap
     /// <summary>
     ///  The fields a memory area gives.
     /// </summary>
-    internal static readonly string[] AreaFields = ["start", "end", "why"];
+    internal static readonly string[] AreaFields = ["start", "end", "why", "writable"];
 
     private const string Extension = ".map.json";
 
@@ -495,7 +495,20 @@ internal sealed class MemoryMap
                 throw new ProjectException($"{file}: the reserved area ${start:X4}-${end:X4} of {what} must say why.");
             }
 
-            areas.Add(new(start, end, reason));
+            bool writable = area["writable"] switch
+            {
+                null => false,
+                JsonValue value when value.GetValueKind() == JsonValueKind.True => true,
+                JsonValue value when value.GetValueKind() == JsonValueKind.False => false,
+                _ => throw new ProjectException($"{file}: the area ${start:X4}-${end:X4} of {what}'s 'writable' must be true or false.")
+            };
+
+            if (!why && area.ContainsKey("writable"))
+            {
+                throw new ProjectException($"{file}: the area ${start:X4}-${end:X4} of {what} is free RAM, so it cannot give 'writable'.");
+            }
+
+            areas.Add(new(start, end, reason, writable));
         }
 
         return areas;

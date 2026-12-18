@@ -229,7 +229,7 @@
               "additionalProperties": false,
               "properties": {
                 "template": { "type": "string", "minLength": 1, "description": "The disk the image starts from, relative to the project's folder; ${obj} is its obj/ folder." },
-                "boot": { "type": "string", "minLength": 1, "description": "Which of its environment's images a launch boots, where it builds more than one: basic's tape (the default) or disk." }
+                "boot": { "type": "string", "minLength": 1, "description": "Which of its environment's images a launch boots, where it builds more than one: basic's tape (the default) or disk, and prodos's system (the default), the program as ProDOS's system file, or basic, a BIN file that BASIC.SYSTEM's STARTUP runs." }
               }
             }
           ]
@@ -303,7 +303,7 @@
         "A raw binary loaded straight into RAM, with the ROM's routines only. All machines.",
         "Woz Monitor hex to type in, and an ACI tape (WAV). The Apple-1.",
         "A B file on a DOS 3.3 disk that its HELLO starts. The Apple II, II Plus and IIe.",
-        "A SYS file at $2000 on a disk with ProDOS 2.4.3, found by its hash, which starts it. The II Plus with 64K, and the IIe.",
+        "A SYS file at $2000 on a disk with ProDOS 2.4.3, found by its hash, which starts it, or with image.boot basic a BIN file that BASIC.SYSTEM's STARTUP runs. The II Plus with 64K, and the IIe.",
         "A SOS.INTERP at the top of the interpreter's bank, ending at or below $9FFF, on a SOS 1.3 boot disk built from the SDK's sources. The Apple III.",
         "A PRG with a BASIC SYS line, on a TAP tape and a 4040 disk. The PET.",
         "A *RUN file on a DFS disk that its !BOOT runs, and a UEF tape. The BBC Micro.",

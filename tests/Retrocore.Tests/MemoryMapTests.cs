@@ -274,8 +274,8 @@ public sealed class MemoryMapTests
             // The Apple III.
             ["sos"] = 1,
 
-            // The II Plus with its language card and the IIe.
-            ["prodos"] = 1,
+            // The II Plus with its language card and the IIe, as a system file and as the BIN file BASIC.SYSTEM runs.
+            ["prodos"] = 2,
 
             // The TRS-80 Model I with Level II and the Model III, each at 3 sizes.
             ["level2"] = 6,

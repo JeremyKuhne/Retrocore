@@ -9,7 +9,9 @@
 ;; Apple II's <machine.inc> names, and ProDOS's Machine Language Interface, the MLI, which it calls with <MliCall>: JSR
 ;; <MliEntry>, the call's number, then the address of its parameter list, whose first byte is its count of parameters.
 ;; The MLI returns with A the error, 0 when there is none, carry set when there is one, and zero set when there is none.
-;; ProDOS keeps $BF00-$BFFF, its global page, and the language card's RAM, which it runs in.
+;; ProDOS keeps $BF00-$BFFF, its global page, and the language card's RAM, which it runs in. A target whose image boots
+;; basic is instead a BIN file that BASIC.SYSTEM's STARTUP runs, loading where its map places it, $2000 by default,
+;; and it may end with RTS back to STARTUP and BASIC.SYSTEM's prompt.
 
 .assert .defined(RC_ENV_PRODOS), "environment.inc for prodos is for targets whose environment is prodos."
 

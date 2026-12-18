@@ -476,14 +476,19 @@ a SYS file at `$2000`, and the target's `files` as BIN files. ProDOS runs the vo
 `.SYSTEM` at its first byte, so a program starts with its entry or a `JMP`, which the made linker configuration's new
 `STARTUP` section puts first. Without ProDOS 2.4.3 the build fails saying what it needs, and with
 `--allow-missing-media` writes the binary alone, and the launch fails naming the disk. A launch boots the disk in slot 6
-on the II Plus with its language card and on both IIe models. The BIN-file form the targets table names, a program
-`BRUN` from BASIC.SYSTEM, is not built. The adventure's `apple2-prodos` target reads `PIRATE.DAT` through the MLI and
-plays both transcripts. Two bugs this found are fixed: the SOS and ProDOS volume reader missed the files in a
-directory's later blocks, and a routine's `Keeps:` contract was checked wherever its module's memory was mapped, so
-Integer BASIC's, mapped in a language card, fired on ProDOS's code there; a routine's contract from a source map, as the
-SDK's ROM sources and a project's are, now holds only where memory holds the routine's first instruction (for a whole
-image, every statement's), as its source lines do, so a routine whose first instruction a program patches is no longer
-checked.
+on the II Plus with its language card and on both IIe models. The BIN-file form the targets table names is a target
+whose image boots `basic` (`"image": { "boot": "basic" }`): the disk has ProDOS's own `BASIC.SYSTEM` as its system file,
+whose `STARTUP`, an AppleSoft line, runs the program, a BIN file whose aux type is its load address: as DOS 3.3's
+`HELLO` does, it `BRUN`s it, or `BLOAD`s it and `CALL`s its entry where that is not its first byte; and its map,
+BASIC.SYSTEM's, ends free RAM at HIMEM, `$9600`, where BASIC.SYSTEM's file buffer starts; once the program returns,
+BASIC.SYSTEM's prompt shows. The map's areas are read from BASIC.SYSTEM running, as the ProDOS 8 manuals are not yet in
+the plans repository, and its zero page, the system form's, is not yet checked against AppleSoft's. The adventure's
+`apple2-prodos` target reads `PIRATE.DAT` through the MLI and plays both transcripts. Two bugs this found are fixed: the
+SOS and ProDOS volume reader missed the files in a directory's later blocks, and a routine's `Keeps:` contract was
+checked wherever its module's memory was mapped, so Integer BASIC's, mapped in a language card, fired on ProDOS's code
+there; a routine's contract from a source map, as the SDK's ROM sources and a project's are, now holds only where memory
+holds the routine's first instruction (for a whole image, every statement's), as its source lines do, so a routine whose
+first instruction a program patches is no longer checked.
 
 `level2` writes `<name>.cas`, a 500 baud SYSTEM tape (`SystemTape` in the media layer, which also reads one back,
 more strictly than Level II's loader): the bytes from the load address in blocks of 256, under the project's name cut to 6, and the entry.
@@ -767,7 +772,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | Hardware equates | Each one matches the emulator's device map for its machine. |
 | CPU checks | A 65C02 opcode fails the 6502 targets and builds for the enhanced IIe; a Z80 opcode fails an 8080 project. |
 | Memory maps | A section in a reserved area fails with the target's name; a `memoryMap` override frees it; the generated linker configuration places a sample in free RAM on every target. As built in phase 7: the `level2`, `colorbasic`, `diskbasic` and `cpm` maps have no zero page and check a section from `$0000`. |
-| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target builds its tape and its 4040 disk, which boots on the SDK's drive ROMs without the dumps. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk fails its build naming the disk, or with `--allow-missing-media` builds its binary and no disk, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models. A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
+| Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target builds its tape and its 4040 disk, which boots on the SDK's drive ROMs without the dumps. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk fails its build naming the disk, or with `--allow-missing-media` builds its binary and no disk, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models, and a target whose image boots `basic` boots BASIC.SYSTEM, whose `STARTUP` `BRUN`s the program, which returns to BASIC.SYSTEM's prompt (`ProdosBasicLaunchBrunsTheProgram`). A `cpm` target does the same with the Kaypro II's CP/M disk, the Model 4's and the Altair's, and on each the launch stops at `$0100` and the program writes its line through the BDOS. |
 | Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; a program added to the four SoftCard CP/M disks, the Model 4's and the Altair's CP/M 2.2b disk reads back, leaves every other file as it read, and runs when its name is typed under the machine's CP/M, which on the Model 4 also lists it in the directory it shows at boot (`CpmSystemDiskTests`, inconclusive without the disks); on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks). |
 | The Apple-1's RAM | 16K and 32K boot the Woz Monitor and run a program above `$1FFF`; other sizes are still rejected. |
 | Dialects | ca65 and Merlin samples include the native headers and build byte-identically to their native twin. |

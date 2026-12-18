@@ -649,6 +649,40 @@ public sealed partial class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  A reachable software trap can enter a handler outside the snapshot and rejoin with a different data bank.
+    /// </summary>
+    /// <param name="opcode">The explicit trap or wait on the alternate path.</param>
+    [TestMethod]
+    [DataRow(0x00)]
+    [DataRow(0x02)]
+    [DataRow(0xCB)]
+    public void ModeFlowWithholdsBankFactsAcrossUnmodeledInterruptPaths(int opcode)
+    {
+        byte[] image = new byte[0xE8];
+        Array.Fill(image, (byte)0xDB);
+        ReadOnlySpan<byte> prefix = [0xD0, 0x07, 0x54, 0x34, 0x56, 0xAD, 0x34, 0x12, 0xDB, (byte)opcode, 0xEA];
+        prefix.CopyTo(image);
+        image[0xE4] = image[0xE6] = 0;
+        image[0xE5] = image[0xE7] = 0x80;
+        AnalysisProject project = new(image, 0x00FF00, W65C816Isa.Set)
+        {
+            InferDecodeModes = true,
+            CpuVectors = true,
+            FollowVectors = true,
+            StopOnBreak = false
+        };
+
+        project.DecodeModes[0x00FF00] = new(E: false, M: false, X: false);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x00FF05, out _).Should().BeTrue();
+        result.References.Should().NotContain(reference =>
+            reference.Source == 0x00FF05 && reference.Kind == DisassemblyReferenceKind.Read);
+
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
     /// </summary>
     /// <param name="pinCall">Whether the call instruction has a code reservation.</param>

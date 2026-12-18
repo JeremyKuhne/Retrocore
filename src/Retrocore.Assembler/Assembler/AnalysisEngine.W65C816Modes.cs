@@ -113,6 +113,8 @@ internal sealed partial class AnalysisEngine
 
                 DisassemblyFlow flow = instruction.Flow;
                 byte opcode = instruction.GetByte(0);
+                // Vector seeds are not modeled edges from a trap or wait to the handler it runs.
+                opaqueAddressExit |= flow is DisassemblyFlow.Break or DisassemblyFlow.Wait;
                 // A move into PBR can replace the instruction it refetches, changing any register or successor.
                 opaqueAddressExit |= opcode is 0x44 or 0x54 && instruction.GetByte(1) == (byte)(instruction.Address >> 16);
                 bool fallsThrough = FallsThrough(flow);

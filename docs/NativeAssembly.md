@@ -534,7 +534,8 @@ A 16-bit `LDA` immediate followed by `TCD` establishes D. A native `PHK` followe
 block move with a destination outside PBR establishes DBR. Analysis uses those facts for unindexed memory
 and pointer references only where every modeled incoming path agrees. If a reachable successor leaves the
 image, hits a data or code-reservation boundary the analysis cannot follow, or can be rewritten by a block
-move in PBR, the analysis withholds those address facts. A pointer reference names its cell, not a dereferenced target.
+move in PBR, the analysis withholds those address facts. Software traps and waits likewise leave unmodeled
+handler edges. A pointer reference names its cell, not a dereferenced target.
 A return is opaque unless its saved address still belongs to a modeled call. This is not
 default behavior and it does not generally track register values or infer call/return summaries.
 

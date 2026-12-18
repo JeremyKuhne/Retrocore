@@ -28,7 +28,22 @@ public sealed class AltoKeyboard
     /// </summary>
     public const int Words = 4;
 
+    /// <summary>
+    ///  How long a typed character's key is held, and then let go, in processor cycles: 34 ms, a little over two of
+    ///  the operating system's keyboard polls, which come every 16 ms (the <i>Alto Operating System Reference
+    ///  Manual</i>, October 1979, "Low-level keyboard functions").
+    /// </summary>
+    public const int TypingCycles = 200_000;
+
     private readonly ushort[] _words = [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF];
+    private readonly Queue<(AltoKey Key, bool Shift)> _typed = new();
+    private (AltoKey Key, bool Shift)? _typing;
+    private int _typingCycles;
+
+    /// <summary>
+    ///  Gets how many typed characters are still to be pressed or let go.
+    /// </summary>
+    public int Pending => _typed.Count + (_typing is null ? 0 : 1);
 
     /// <summary>
     ///  Gets whether a key is down.
@@ -60,6 +75,144 @@ public sealed class AltoKeyboard
     /// <param name="word">The word, 0-3: KBDAD plus this.</param>
     /// <returns>The word.</returns>
     public ushort Read(int word) => _words[word];
+
+    /// <summary>
+    ///  Queues an ASCII character to be typed: its key (with SHIFT for the shifted characters) is pressed for
+    ///  <see cref="TypingCycles"/> and then let go for as long, one character after another, as <see cref="Tick"/>
+    ///  runs.
+    /// </summary>
+    /// <param name="code">
+    ///  The character: printable ASCII but ~ and `, or Return (13), Line Feed (10), Backspace (8), Tab (9), Escape
+    ///  (27) or Delete (127).
+    /// </param>
+    /// <returns><see langword="false"/> if no key types it.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   The <i>Alto Hardware Manual</i> names the keys (figure 6) but not the characters they type, so each types
+    ///   what the US typewriter layout puts on it, unshifted and shifted: the key figure 6 calls + types = and +,
+    ///   and the one it calls " types ' and ". The ← key types ASCII's underscore. No key types ~ or `.
+    ///  </para>
+    /// </remarks>
+    public bool Type(int code)
+    {
+        if (!TryMap(code, out AltoKey key, out bool shift))
+        {
+            return false;
+        }
+
+        _typed.Enqueue((key, shift));
+        return true;
+    }
+
+    /// <summary>
+    ///  Runs typing for one processor cycle.
+    /// </summary>
+    public void Tick()
+    {
+        if (_typingCycles > 0)
+        {
+            _typingCycles--;
+            return;
+        }
+
+        if (_typing is (AltoKey key, bool shift))
+        {
+            Release(key);
+            if (shift)
+            {
+                Release(AltoKey.LeftShift);
+            }
+
+            _typing = null;
+            _typingCycles = TypingCycles;
+            return;
+        }
+
+        if (_typed.TryDequeue(out (AltoKey Key, bool Shift) next))
+        {
+            if (next.Shift)
+            {
+                Press(AltoKey.LeftShift);
+            }
+
+            Press(next.Key);
+            _typing = next;
+            _typingCycles = TypingCycles;
+        }
+    }
+
+    /// <summary>
+    ///  Drops what is still to be typed and lets go of every key.
+    /// </summary>
+    public void Clear()
+    {
+        _typed.Clear();
+        _typing = null;
+        _typingCycles = 0;
+        ReleaseAll();
+    }
+
+    private static bool TryMap(int code, out AltoKey key, out bool shift)
+    {
+        shift = false;
+        key = default;
+        if (code is < 0 or > 0x7F)
+        {
+            return false;
+        }
+
+        switch (code)
+        {
+            case >= 'a' and <= 'z':
+                key = Enum.Parse<AltoKey>(((char)(code - 'a' + 'A')).ToString());
+                return true;
+            case >= 'A' and <= 'Z':
+                key = Enum.Parse<AltoKey>(((char)code).ToString());
+                shift = true;
+                return true;
+        }
+
+        int index = Unshifted.IndexOf((char)code);
+        if (index >= 0)
+        {
+            key = s_unshiftedKeys[index];
+            return true;
+        }
+
+        index = Shifted.IndexOf((char)code);
+        if (index >= 0)
+        {
+            key = s_unshiftedKeys[index];
+            shift = true;
+            return true;
+        }
+
+        (bool found, key) = code switch
+        {
+            '\r' => (true, AltoKey.Return),
+            '\n' => (true, AltoKey.LineFeed),
+            '\b' => (true, AltoKey.Backspace),
+            '\t' => (true, AltoKey.Tab),
+            0x1B => (true, AltoKey.Escape),
+            0x7F => (true, AltoKey.Delete),
+            _ => (false, default(AltoKey)),
+        };
+
+        return found;
+    }
+
+    private const string Unshifted = "1234567890-=[]\\;',./ _";
+    // Minus's shifted character is left out (\uFFFF, which TryMap's range check keeps any code from matching): the
+    // US layout's _ is the ← key's own.
+    private const string Shifted = "!@#$%^&*()\uFFFF+{}|:\"<>?";
+
+    private static readonly AltoKey[] s_unshiftedKeys =
+    [
+        AltoKey.One, AltoKey.Two, AltoKey.Three, AltoKey.Four, AltoKey.Five, AltoKey.Six, AltoKey.Seven,
+        AltoKey.Eight, AltoKey.Nine, AltoKey.Zero, AltoKey.Minus, AltoKey.Plus, AltoKey.LeftBracket,
+        AltoKey.RightBracket, AltoKey.Backslash, AltoKey.Semicolon, AltoKey.Quote, AltoKey.Comma, AltoKey.Period,
+        AltoKey.Slash, AltoKey.Space, AltoKey.LeftArrow,
+    ];
 
     private static ushort Bit(AltoKey key) => (ushort)(0x8000 >> ((int)key & 0xF));
 }

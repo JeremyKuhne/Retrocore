@@ -285,7 +285,10 @@ public class AltoDiagnosticsTests
     ///  Holds something down for a million cycles (170 ms, about 10 fields), finds the rectangle around what changed
     ///  on the display, edges included, then lets it go and runs another million cycles so the display is restored.
     /// </summary>
-    private static (int Left, int Top, int Right, int Bottom) WhileDown(AltoMachine alto, Action<bool> set)
+    /// <param name="alto">The machine.</param>
+    /// <param name="set">Puts the thing down (<see langword="true"/>) or lets it go.</param>
+    /// <returns>The rectangle's edges, or <see cref="int.MaxValue"/> and -1 if nothing changed.</returns>
+    internal static (int Left, int Top, int Right, int Bottom) WhileDown(AltoMachine alto, Action<bool> set)
     {
         byte[] before = alto.Display.Frame.ToArray();
         set(obj: true);

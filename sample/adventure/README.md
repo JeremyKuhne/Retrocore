@@ -70,12 +70,14 @@ dotnet tool restore
 dotnet retrocore build --all
 ```
 
-`retrocore` is on no feed yet, so `dotnet tool restore` needs a folder that holds `retrocore.0.1.0-dev.nupkg`, the
-version the sample pins: what `dotnet pack src/Retrocore.Debug -c Release -o <folder>` makes in Retrocore (a preview
-build's artifact is another version, which the pin would have to name). `--add-source <folder>` gives one; a
-`nuget.config` above the clone whose `packageSourceMapping` takes `retrocore` from that folder alone is safer, so
-that no package of that name on nuget.org stands in for it. Here, inside Retrocore, the Release build serves as well,
-from this folder:
+`retrocore` is on no public feed yet. `tools/Publish-LocalFeed.ps1 -Update sample/adventure`, run in Retrocore, packs
+the tool into a folder feed on this machine, adds it as a NuGet source of your user, and pins the version it packed
+here, after which `dotnet tool restore` works as it is (leave that pin out of a commit). Otherwise `dotnet tool
+restore` needs a folder that holds `retrocore.0.1.0-dev.nupkg`, the version the sample pins: what `dotnet pack
+src/Retrocore.Debug -c Release -o <folder>` makes in Retrocore (a preview build's artifact is another version, which
+the pin would have to name). `--add-source <folder>` gives one; a `nuget.config` above the clone whose
+`packageSourceMapping` takes `retrocore` from that folder alone is safer, so that no package of that name on nuget.org
+stands in for it. Here, inside Retrocore, the Release build serves as well, from this folder:
 
 ```powershell
 dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all

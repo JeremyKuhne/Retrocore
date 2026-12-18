@@ -20,10 +20,13 @@ These run at the repository's root. Each target's program, debug information and
 `artifacts/<target>/` beside `retrocore.json`, and intermediate files in `obj/`.
 `dotnet retrocore build --target {{firstTarget}}{{projectOption}}` builds one target.
 
-`retrocore` is on no feed yet. Until it is, restore it from a folder that holds `retrocore.{{version}}.nupkg`: the
-tool's artifact from the Retrocore preview build of that version, or what `dotnet pack src/Retrocore.Debug -c Release
--o <folder>` makes in a clone of Retrocore when that is the version it builds. The workflow's restore fails until
-then, or until it is given such a source:
+`retrocore` is on no public feed yet. Until it is, restore it from a NuGet source that holds
+`retrocore.{{version}}.nupkg`. In a clone of Retrocore, `tools/Publish-LocalFeed.ps1` packs the tool into a folder on
+this machine and adds that folder as a source of your user. `dotnet tool restore` then works here as it is when this
+project was made by a tool from that feed; otherwise its `-Update <this repository>` pins the version it packed. Or
+use a folder holding that version: a preview build's artifact, or what `dotnet pack src/Retrocore.Debug -c Release -o
+<folder>` makes in a clone of Retrocore when it builds that version. The workflow's restore fails until the tool is on
+a feed it can reach, or until it is given such a source:
 
 ```text
 dotnet tool restore --add-source <folder>

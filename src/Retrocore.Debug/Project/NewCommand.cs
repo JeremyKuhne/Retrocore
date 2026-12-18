@@ -165,9 +165,13 @@ internal static class NewCommand
             output.WriteLine("  dotnet tool restore");
             string relativeProject = Path.GetRelativePath(repository, folder).Replace('\\', '/');
             output.WriteLine($"  dotnet retrocore build --all{(relativeProject == "." ? "" : $" --project {relativeProject}")}");
-            output.WriteLine("retrocore is on no feed yet: restore it with dotnet tool restore --add-source <folder>, from a folder that holds");
-            output.WriteLine($"retrocore.{ProjectScaffold.ToolVersion}.nupkg: a preview build's artifact, or what dotnet pack src/Retrocore.Debug -c Release");
-            output.WriteLine("-o <folder> makes in Retrocore when it builds that version.");
+            output.WriteLine("retrocore is on no public feed yet: the restore needs a source holding");
+            output.WriteLine($"retrocore.{ProjectScaffold.ToolVersion}.nupkg. In a clone of Retrocore,");
+            output.WriteLine("tools/Publish-LocalFeed.ps1 -Update <this repository> packs the tool into a folder feed,");
+            output.WriteLine("adds it as a NuGet source and pins the version it packed here. Or use");
+            output.WriteLine("dotnet tool restore --add-source <folder>, from a folder holding that version: a preview");
+            output.WriteLine("build's artifact, or what dotnet pack src/Retrocore.Debug -c Release -o <folder> makes in");
+            output.WriteLine("Retrocore when it builds that version.");
             return 0;
         }
         catch (Exception exception)

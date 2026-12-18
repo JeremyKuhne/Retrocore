@@ -74,4 +74,6 @@ folder when there is none; `retrocore new` makes a repository of its own, so its
 file with comments is never rewritten, as that would lose them: the command says what to add.
 
 The workflow restores the pinned tool and runs `dotnet retrocore build --all`, then keeps `artifacts/`. Until the tool
-is published to a feed, `dotnet tool restore` needs `--add-source` with a folder holding its package.
+is published to a feed, `dotnet tool restore` needs a source holding its package: on the developer's machine, the
+folder feed `tools/Publish-LocalFeed.ps1` makes and adds as a NuGet source of the user, or `--add-source` with a
+folder holding the package. A workflow on GitHub can reach neither, so its restore fails until then.

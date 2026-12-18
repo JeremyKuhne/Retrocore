@@ -78,6 +78,18 @@ public class Ca65FrontendTests
     [DataRow("""
         .p816
         .smart on
+        .a16
+        .i16
+        Before: .byte $EA
+        lda #$1234
+        ldx #$5678
+        sep #$30
+        lda #$12
+        ldx #$34
+        """)]
+    [DataRow("""
+        .p816
+        .smart on
         Old:
         @mask = $20
         Here: rep #@mask

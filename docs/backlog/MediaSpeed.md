@@ -67,12 +67,12 @@ The measured Release baseline at `b3f258642e91e7ad4b84798e61bf61a4bd477b44` reac
 **4.12 s** without reducing guest work. The two data copies alone occupy **180.30 million cycles**,
 about **92%** of the tape's playback interval. That is the work to remove, not the duplicate boot in the test runner.
 
-Release measurement on the implementation, .NET 11 JIT on Windows x64, affinity `0x50`: three interleaved
-fresh debugger launches per mode with machine speed `max`. The media phase's median was **6.665 s Normal versus
-0.327 s Skip** (Skip range 0.305–0.663 s); whole launch was **8.055 s versus 1.745 s**. Phase work fell from
-194,059,869 to 11,812,587 cycles. The complete payload, status, BASIC pointers, IRQ vector, screen and tape position
-matched at entry. The separate adventure matrix verified both PET Skip hits and active disk fallback with exact
-transcripts; the 4040 remained untested because its ROMs were unavailable.
+Release measurement on the implementation, .NET 11 JIT on Windows x64, affinity `0x50`: three interleaved fresh debugger
+launches per mode with machine speed `max`. The media phase's median was **6.665 s Normal versus 0.327 s Skip** (Skip
+range 0.305–0.663 s); whole launch was **8.055 s versus 1.745 s**. Phase work fell from 194,059,869 to 11,812,587
+cycles. The complete payload, status, BASIC pointers, IRQ vector, screen and tape position matched at entry. The
+separate adventure matrix verified both PET Skip hits and active disk fallback with exact transcripts; the 4040 remained
+untested because its ROMs were then unavailable (the SDK builds them since 2026-12-06).
 
 A later five-pair interleaved run on a contended shared machine measured a 12.47 s Normal and 0.82 s Skip
 median for that same LOAD phase, with the same payload and guest-cycle counts. The later median did **not** meet

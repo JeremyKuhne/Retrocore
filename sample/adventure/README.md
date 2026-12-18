@@ -7,18 +7,18 @@ ScottFree `.dat` text format, once [`tools/packer.cs`](tools/packer.cs) has pack
 
 It runs on five machines as `bare` targets of its project file, [`retrocore.json`](retrocore.json): the Apple-1 with
 32K, the Apple II Plus, the Apple III, the PET 4032 and the BBC Micro model B. Every target assembles the same core,
-unchanged, with its machine's platform folder before it, and links Pirate Adventure in, packed by the project's
-step. Another target, `apple2-test`, links the test game instead (`TEST_GAME`, in `src/linked-game.s`). The targets
-in each machine's own environment follow as the SDK's environments arrive: `apple1-wozmon` builds the Apple-1's
-program as Woz Monitor hex to type in and an ACI tape, and `apple2-dos` builds a DOS 3.3 disk whose `HELLO` starts the
-engine, which loads Pirate Adventure from the disk as `PIRATE.DAT` (`GAME_LINKED` is 0 there, and
-`src/platform/dos33/game.s` loads the game), and `bbc-dfs` builds a DFS disk whose `!BOOT` runs the engine, which
-loads the game with OSFILE as `$.PIRATE` (`src/platform/dfs/game.s`). `pet-basic` builds a PRG whose BASIC line
-`SYS`es the engine, on a tape that a launch `LOAD`s and `RUN`s; `pet-disk` boots the same program from a 4040 disk,
-once the drive's ROMs are found (they are not the SDK's). `apple2-prodos` builds a ProDOS disk, once ProDOS 2.4.3's
-disk is found (ProDOS is not the SDK's), whose ProDOS starts the engine as its system file, which reads the game
-through the MLI (`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in, as the plan has it. The packer writes the game's size beside it, `obj/pirate.inc`, for the
-buffer it loads into.
+unchanged, with its machine's platform folder before it, and links Pirate Adventure in, packed by the project's step.
+Another target, `apple2-test`, links the test game instead (`TEST_GAME`, in `src/linked-game.s`). The targets in each
+machine's own environment follow as the SDK's environments arrive: `apple1-wozmon` builds the Apple-1's program as Woz
+Monitor hex to type in and an ACI tape, and `apple2-dos` builds a DOS 3.3 disk whose `HELLO` starts the engine, which
+loads Pirate Adventure from the disk as `PIRATE.DAT` (`GAME_LINKED` is 0 there, and `src/platform/dos33/game.s` loads
+the game), and `bbc-dfs` builds a DFS disk whose `!BOOT` runs the engine, which loads the game with OSFILE as `$.PIRATE`
+(`src/platform/dfs/game.s`). `pet-basic` builds a PRG whose BASIC line `SYS`es the engine, on a tape that a launch
+`LOAD`s and `RUN`s; `pet-disk` boots the same program from a 4040 disk, on MAME's dumps of the drive's ROMs where they
+are found, and on the SDK's build of them otherwise. `apple2-prodos` builds a ProDOS disk, once ProDOS 2.4.3's disk is
+found (ProDOS is not the SDK's), whose ProDOS starts the engine as its system file, which reads the game through the MLI
+(`src/platform/prodos/`: `start.s`, the `JMP` at its first byte, and `game.s`). The PET links its game in, as the plan
+has it. The packer writes the game's size beside it, `obj/pirate.inc`, for the buffer it loads into.
 
 ```text
 sample/adventure/
@@ -50,7 +50,7 @@ sample/adventure/
 | `apple3-sos` | Apple III, from a SOS boot disk, the game read from `PIRATE.DAT` | SOS's `.CONSOLE`, through SOS calls | `$2000` |
 | `pet` | PET 4032 | the kernal's jump table | `$0800` |
 | `pet-basic` | PET 4032, from a TAP tape: `LOAD`, then `RUN` | the kernal's jump table | `$0410` |
-| `pet-disk` | PET 4032, from a 4040 disk, with the drive's ROMs | the kernal's jump table | `$0410` |
+| `pet-disk` | PET 4032, from a 4040 disk | the kernal's jump table | `$0410` |
 | `bbc` | BBC Micro model B | the MOS's OSWRCH and OSWORD 0 | `$2000` |
 | `bbc-dfs` | BBC Micro model B, from a DFS disk, the game loaded from `$.PIRATE` | the MOS's OSWRCH and OSWORD 0 | `$1900` |
 
@@ -130,15 +130,14 @@ console reads the keyboard itself), and the lighthouse's welcome and its dark ca
 `apple2-prodos` without ProDOS 2.4.3. Each transcript is a line typed after `> ` or text the screen must show; see the
 SDK's [Testing under emulation](../../docs/backlog/Sdk.md#testing-under-emulation).
 
-[`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the
-win from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the
-win on `apple1-wozmon`, whose hex it checks against what the launch loaded, both on `apple2-dos` and `bbc-dfs`, each
-booted from its disk, both on `pet-basic`, from its tape, the win on `pet-disk` (reported as skipped without the 4040's
-ROMs), both on `apple2-prodos`, booted from its ProDOS disk (skipped without ProDOS 2.4.3), both on `apple3-sos`,
-booted from its SOS disk, and the test game's three on
-`apple2-test` alone, under the debug adapter, through project launches, and checks that what the
-6502 engine writes matches the transcript's `.out`, character for character. Give target names to play only those,
-such as `node tools/Test-AdventureDap.mjs apple1 pet`.
+[`tools/Test-AdventureDap.mjs`](../../tools/Test-AdventureDap.mjs) plays both of Pirate Adventure's transcripts, the win
+from start to finish and the death, on the Apple-1 with 32K, the PET 4032, the Apple II and the BBC Micro, the win on
+`apple1-wozmon`, whose hex it checks against what the launch loaded, both on `apple2-dos` and `bbc-dfs`, each booted
+from its disk, both on `pet-basic`, from its tape, the win on `pet-disk`, from its 4040 disk, both on `apple2-prodos`,
+booted from its ProDOS disk (skipped without ProDOS 2.4.3), both on `apple3-sos`, booted from its SOS disk, and the test
+game's three on `apple2-test` alone, under the debug adapter, through project launches, and checks that what the 6502
+engine writes matches the transcript's `.out`, character for character. Give target names to play only those, such as
+`node tools/Test-AdventureDap.mjs apple1 pet`.
 
 ## The platform layer
 

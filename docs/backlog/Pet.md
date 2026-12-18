@@ -530,8 +530,8 @@ The 8032's 80-column video and its 6545 CRTC would be phase 7, if you want it.
   - `ramKilobytes` defaults to 32 on a 4032. `snow` is on by default only on the 2001, whose board has it.
   - `basicRevision` picks BASIC 4's `$B000` chip too.
   - Dumps come from the `pet4016` and `pet4032b` folders.
-  - A 4032 gets a 4040 as device 8 when the drive's ROMs are found, unless `diskUnits` is given (`[]` leaves it
-    out).
+  - A 4032 gets a 4040 as device 8, on MAME's dumps of the drive's ROMs where found and the SDK's build of them
+    otherwise (since 2026-12-06), unless `diskUnits` is given (`[]` leaves it out).
   - The Machine view, the thread (`PET 4032 6502`) and the ROM row name the model and BASIC 4's revision.
 - **The dialect:**
   - `PetBasicDialect.Basic4` (`BasicDialect.PetBasic4`) has BASIC 2's words and the fifteen disk commands,

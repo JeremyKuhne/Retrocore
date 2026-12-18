@@ -70,6 +70,27 @@ internal sealed class ExpressionPrograms
     internal void Truncate(int count) => Count = count;
 
     /// <summary>
+    ///  Tests whether an expression reads only literals and proven layout-independent equates.
+    /// </summary>
+    /// <param name="start">The program's first step.</param>
+    /// <param name="length">The program's step count.</param>
+    /// <param name="symbols">The constants known independently of layout.</param>
+    /// <returns>Whether the value can be used without waiting for layout to settle.</returns>
+    internal bool IsLayoutIndependent(int start, int length, AssemblySymbols symbols)
+    {
+        foreach (ExpressionOperation operation in _operations.AsSpan(start, length))
+        {
+            if (operation.Kind == ExpressionOperationKind.Address
+                || (operation.Kind == ExpressionOperationKind.Symbol && !symbols.IsLayoutConstant((int)operation.Value)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///  Returns the pooled buffer once the compilation no longer replays programs.
     /// </summary>
     internal void Release()
@@ -134,7 +155,7 @@ internal sealed class ExpressionPrograms
                     known &= found;
                     if (banked) { kinds[top] = symbols.AddressKind(id); }
                     if (banked) { resolved[top] = found; }
-                    if (nativeBanked) { contextual[top] = true; }
+                    if (nativeBanked) { contextual[top] = !symbols.IsLayoutConstant(id); }
                     stack[top++] = symbol;
                     break;
                 case ExpressionOperationKind.Negate:

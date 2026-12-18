@@ -780,13 +780,13 @@ public class Ca65FrontendTests
     /// <summary>
     ///  A declared zero-page import can size the operand before a generated linker symbol has a value.
     /// </summary>
-    /// <param name="nativeAlias">Whether the load uses an alias declared in native syntax.</param>
-    /// <param name="provisionalOffset">Whether the alias uses an offset that can change during relaxation.</param>
+    /// <param name="offsetKind">Whether an alias uses a literal, a constant equate, or a provisional equate.</param>
     [TestMethod]
-    [DataRow(false, false)]
-    [DataRow(true, false)]
-    [DataRow(true, true)]
-    public void Ca65SizesAnUnplacedZeroPageImport(bool nativeAlias, bool provisionalOffset)
+    [DataRow("direct")]
+    [DataRow("literal")]
+    [DataRow("constant")]
+    [DataRow("provisional")]
+    public void Ca65SizesAnUnplacedZeroPageImport(string offsetKind)
     {
         const string Config = """
             MEMORY { ZP: start=$10, size=$20, file=""; ROM: start=$8000, size=$100, file=%O; }
@@ -800,9 +800,9 @@ public class Ca65FrontendTests
             WidthPolicy = AssemblyWidthPolicy.Shrink
         };
 
-        string alias = (nativeAlias, provisionalOffset) switch
+        string alias = offsetKind switch
         {
-            (true, true) => """
+            "provisional" => """
                 Start: lda Later
                 Here: nop
                 Offset = $103 - (Here - Start)
@@ -810,12 +810,13 @@ public class Ca65FrontendTests
                 ReversedAlias = Offset + __ZEROPAGE_RUN__
                 Later = 0
                 """,
-            (true, false) => "SlotAlias = __ZEROPAGE_RUN__ + 1",
+            "literal" => "SlotAlias = __ZEROPAGE_RUN__ + 1",
+            "constant" => "BankOffset = 65536\nSlotAlias = __ZEROPAGE_RUN__ + BankOffset",
             _ => ""
         };
 
-        string operand = nativeAlias ? "SlotAlias" : "__ZEROPAGE_RUN__";
-        string secondLoad = provisionalOffset ? "\nlda ReversedAlias" : "";
+        string operand = offsetKind == "direct" ? "__ZEROPAGE_RUN__" : "SlotAlias";
+        string secondLoad = offsetKind == "provisional" ? "\nlda ReversedAlias" : "";
         AssemblyParseResult parsed = NativeAssembler.Parse(
             [
                 new AssemblySource(".p816\n.importzp __ZEROPAGE_RUN__", "import.s", AssemblyDialect.Ca65),
@@ -827,10 +828,11 @@ public class Ca65FrontendTests
         parsed.Diagnostics.Should().BeEmpty();
         AssemblyResult result = new NativeAssembler().Assemble(parsed.Project, options);
         result.Diagnostics.Should().BeEmpty();
-        byte[] expected = (nativeAlias, provisionalOffset) switch
+        byte[] expected = offsetKind switch
         {
-            (true, true) => [0xA5, 0, 0xEA, 0xAD, 0x11, 0x01, 0xAD, 0x11, 0x01],
-            (true, false) => [0xA5, 0x11],
+            "provisional" => [0xA5, 0, 0xEA, 0xAD, 0x11, 0x01, 0xAD, 0x11, 0x01],
+            "literal" => [0xA5, 0x11],
+            "constant" => [0xAF, 0x10, 0, 1],
             _ => [0xA5, 0x10]
         };
 

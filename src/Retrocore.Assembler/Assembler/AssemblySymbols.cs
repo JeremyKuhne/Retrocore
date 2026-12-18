@@ -49,6 +49,7 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     private bool[] _known;
     private Dictionary<int, ExpressionAddressKind>? _addresses;
     private HashSet<int>? _zeroPageImports;
+    private HashSet<int>? _layoutConstants;
 
     // Created only for sources that use .set: each variable's current version and each version's variable.
     private Dictionary<int, int>? _bindings;
@@ -79,6 +80,27 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     ///  Gets or sets whether the current operand uses ca65's independent address sizes.
     /// </summary>
     internal bool Ca65OperandSizes { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether to track layout-independent equates for mixed-dialect operand sizing.
+    /// </summary>
+    internal bool TrackLayoutConstants { get; set; }
+
+    /// <summary>
+    ///  Tests whether an equate is independent of every layout counter and placed label.
+    /// </summary>
+    /// <param name="id">The symbol's ID.</param>
+    /// <returns>Whether its value is fixed independently of layout.</returns>
+    internal bool IsLayoutConstant(int id) => _layoutConstants?.Contains(id) == true;
+
+    /// <summary>
+    ///  Records whether the current value of an equate is independent of layout.
+    /// </summary>
+    /// <param name="id">The symbol's ID.</param>
+    /// <param name="fixedValue">Whether the value is fixed.</param>
+    /// <returns>Whether the classification changed.</returns>
+    internal bool RecordLayoutConstant(int id, bool fixedValue) =>
+        fixedValue ? (_layoutConstants ??= []).Add(id) : _layoutConstants?.Remove(id) == true;
 
     /// <summary>
     ///  Gets or sets the provenance of the current statement's location counter.

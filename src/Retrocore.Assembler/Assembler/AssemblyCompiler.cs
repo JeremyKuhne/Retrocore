@@ -370,6 +370,8 @@ internal static partial class AssemblyCompiler
         }
 
         smartConstants?.BankPcWidth = symbols.BankPcWidth;
+        symbols.TrackLayoutConstants = symbols.BankPcWidth.HasValue
+            && project.Statements.Any(statement => statement.Dialect == AssemblyDialect.Ca65);
 
         int addressSpace = InstructionEncoding.AddressSpace(widest);
         int imageBankSize = AssemblyAddressRange.BankSize(widest);
@@ -915,13 +917,23 @@ internal static partial class AssemblyCompiler
             int constantId = symbols.Declare(
                 statement.Label ?? throw new AssemblyError(statement.Line, "Constant name is missing."));
 
-            if (TryLayoutValue(ref statement, statement.EncodingOperand, symbols, address, out long constant, out ExpressionAddressKind kind))
+            bool resolved = TryLayoutValue(ref statement, statement.EncodingOperand, symbols, address, out long constant, out ExpressionAddressKind kind);
+            if (resolved)
             {
                 changed = symbols.SetValue(constantId, constant, kind);
             }
             else if (kind.Ca65Size != 0)
             {
                 changed = symbols.RecordAddressKind(constantId, kind);
+            }
+
+            if (symbols.TrackLayoutConstants)
+            {
+                bool fixedValue = resolved
+                    && (statement.LiteralValue.HasValue
+                        || symbols.Programs.IsLayoutIndependent(statement.ProgramStart, statement.ProgramLength, symbols));
+
+                changed |= symbols.RecordLayoutConstant(constantId, fixedValue);
             }
 
             // A .set version becomes visible only after its own operand reads the previous version.

@@ -40,6 +40,7 @@ internal ref struct ExpressionEvaluator
     private int _tokenStart;
     private int _tokenLength;
     private int _contextReads;
+    private int _layoutReads;
     private bool _readsAddress;
     private readonly ExpressionPrograms? _recording;
 
@@ -71,6 +72,7 @@ internal ref struct ExpressionEvaluator
         _tokenStart = 0;
         _tokenLength = 0;
         _contextReads = 0;
+        _layoutReads = 0;
         _readsAddress = false;
         Advance();
         if (_tokenLength == 0) { throw new AssemblyError(line, $"Invalid expression '{text}'."); }
@@ -131,7 +133,7 @@ internal ref struct ExpressionEvaluator
     /// </remarks>
     private long Parse(int minimum, ref bool known, out ExpressionAddressKind addressKind, bool deferContextual = false)
     {
-        int contextStart = _contextReads;
+        int layoutStart = _layoutReads;
         long left = Primary(ref known, out addressKind, deferContextual);
         while (_tokenLength != 0 && Precedence(Current) >= minimum)
         {
@@ -140,18 +142,18 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
-            int rightContextStart = _contextReads;
+            int rightLayoutStart = _layoutReads;
             bool rightKnown = known || _symbols.Ca65OperandSizes || addressKind.Ca65Size != 0;
             long right = Parse(
                 Precedence(operation) + 1, ref rightKnown, out ExpressionAddressKind rightKind,
                 deferContextual || (!known && !_symbols.Ca65OperandSizes));
 
             _recording?.Add(new(kind));
-            if (!known || !rightKnown || (deferContextual && _contextReads != contextStart))
+            if (!known || !rightKnown || (deferContextual && _layoutReads != layoutStart))
             {
                 // A provisional native symbol value is not proof of a relocation's operand size.
-                bool fixedLeft = known && (_symbols.Ca65OperandSizes || rightContextStart == contextStart);
-                bool fixedRight = rightKnown && (_symbols.Ca65OperandSizes || _contextReads == rightContextStart);
+                bool fixedLeft = known && (_symbols.Ca65OperandSizes || rightLayoutStart == layoutStart);
+                bool fixedRight = rightKnown && (_symbols.Ca65OperandSizes || _layoutReads == rightLayoutStart);
                 addressKind = ExpressionPrograms.OffsetKind(
                     kind, addressKind, rightKind, fixedLeft ? left : null, fixedRight ? right : null);
 
@@ -237,6 +239,7 @@ internal ref struct ExpressionEvaluator
         if (token is "*")
         {
             _contextReads++;
+            _layoutReads++;
             _readsAddress = true;
             known &= _addressAvailable;
             addressKind = _symbols.LocationKind;
@@ -266,6 +269,7 @@ internal ref struct ExpressionEvaluator
 
         _contextReads++;
         int id = _symbols.GetId(memory);
+        if (!_symbols.IsLayoutConstant(id)) { _layoutReads++; }
         if (id == AssemblySymbols.UnassignedVariable)
         {
             throw new AssemblyError(_line, $"Variable '{memory}' is used before assignment.");

@@ -422,7 +422,7 @@ internal static partial class LanguageHost
         if (analysis?.Find(word.Word, path, position.Line, macro10) is { Count: > 0 } sites) { return sites; }
 
         // A local label: the nearest line in this file that defines it.
-        if (SourceText.LocalDefinition(lines, word.Word, position.Line) is { } local)
+        if (SourceText.LocalDefinition(lines, word.Word, position.Line, SourceText.SupportsWidthAssertions(path, lines, analysis)) is { } local)
         {
             return [local with { Path = path }];
         }

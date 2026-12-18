@@ -23,7 +23,7 @@ internal static class DirectiveDocs
         [".align"] = "Pads to a power-of-two boundary: `.align size[, fill]`.",
         [".equ"] = "Defines a constant: `name: .equ value` (or `name = value`).",
         [".set"] = "Assigns a variable that can be reassigned later: `name .set value` or `.set name, value`.",
-        [".cpu"] = "Selects the CPU for the following instructions: Mos6502, Wdc65C02, Rockwell65C02, 65SC02 or Z80.",
+        [".cpu"] = "Selects the CPU's instruction set (for example, Mos6502, Z80 or W65C816).",
         [".rom"] = "Source-generator metadata: `.rom Namespace.Type, origin, size`.",
         [".section"] = "Declares or re-enters a section: `.section Name[, origin, capacity[, fill[, trim]]]`.",
         [".dum"] = "Starts storage that lays out names without emitting bytes: `.dum address`.",
@@ -78,15 +78,35 @@ internal static class DirectiveDocs
         [".out"] = "Accepted and ignored."
     };
 
+    private static readonly Dictionary<string, string> s_widthAssertions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".a8"] = "Asserts 8-bit W65C816 accumulator immediates until `.a16` or `.cpu`; emits no bytes.",
+        [".a16"] = "Asserts 16-bit W65C816 accumulator immediates until `.a8` or `.cpu`; emits no bytes.",
+        [".i8"] = "Asserts 8-bit W65C816 index immediates until `.i16` or `.cpu`; emits no bytes.",
+        [".i16"] = "Asserts 16-bit W65C816 index immediates until `.i8` or `.cpu`; emits no bytes."
+    };
+
     /// <summary>
-    ///  Gets every native directive.
+    ///  Lists directive names for completion in the current dialect.
     /// </summary>
-    internal static IEnumerable<string> Native => s_native.Keys;
+    /// <param name="widthAssertions">Whether the dialect accepts native width assertions.</param>
+    /// <returns>The available names, including their dots.</returns>
+    internal static IEnumerable<string> Names(bool widthAssertions) =>
+        widthAssertions ? s_native.Keys.Concat(s_widthAssertions.Keys) : s_native.Keys;
+
+    /// <summary>
+    ///  Looks up a width directive without treating it as a directive in other dialects.
+    /// </summary>
+    /// <param name="directive">The directive, with its dot.</param>
+    /// <returns>The description, or null.</returns>
+    internal static string? DescribeWidthAssertion(string directive) => s_widthAssertions.GetValueOrDefault(directive);
 
     /// <summary>
     ///  Gets a directive's description.
     /// </summary>
     /// <param name="directive">The directive, with its dot.</param>
+    /// <param name="widthAssertions">Whether the source dialect accepts native width assertions.</param>
     /// <returns>The description, or null.</returns>
-    internal static string? Describe(string directive) => s_native.TryGetValue(directive, out string? text) ? text : null;
+    internal static string? Describe(string directive, bool widthAssertions = false) =>
+        s_native.GetValueOrDefault(directive) ?? (widthAssertions ? DescribeWidthAssertion(directive) : null);
 }

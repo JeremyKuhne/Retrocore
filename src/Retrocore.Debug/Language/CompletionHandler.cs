@@ -77,11 +77,12 @@ internal sealed class CompletionHandler
                 Detail = "instruction"
             }));
 
-            items.AddRange(DirectiveDocs.Native.Select(directive => new CompletionItem
+            bool widthAssertions = SourceText.SupportsWidthAssertions(path, lines, analysis);
+            items.AddRange(DirectiveDocs.Names(widthAssertions).Select(directive => new CompletionItem
             {
                 Label = directive,
                 Kind = CompletionItemKind.Keyword,
-                Detail = DirectiveDocs.Describe(directive)
+                Detail = DirectiveDocs.Describe(directive, widthAssertions)
             }));
 
             if (analysis is not null) { items.AddRange(Names(analysis, macros: true, Summaries(analysis))); }

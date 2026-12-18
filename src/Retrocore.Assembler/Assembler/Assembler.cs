@@ -439,11 +439,15 @@ public sealed partial class Assembler
             // Length dispatch limits directive comparisons; instruction classification never compares text.
             kind = operation.Length switch
             {
+                3 when operation.Equals(".A8", StringComparison.OrdinalIgnoreCase)
+                    || operation.Equals(".I8", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.ImmediateWidth,
                 4 when operation.Equals(".EQU", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Constant,
                 4 when operation.Equals(".RES", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Reserve,
                 4 when operation.Equals(".ORG", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Origin,
                 4 when operation.Equals(".CPU", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Cpu,
                 4 when operation.Equals(".SET", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.Variable,
+                4 when operation.Equals(".A16", StringComparison.OrdinalIgnoreCase)
+                    || operation.Equals(".I16", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.ImmediateWidth,
                 4 when operation.Equals(".DUM", StringComparison.OrdinalIgnoreCase) => AssemblyStatementKind.DummyStart,
                 5 when operation.Equals(".BYTE", StringComparison.OrdinalIgnoreCase)
                     || operation.Equals(".WORD", StringComparison.OrdinalIgnoreCase)

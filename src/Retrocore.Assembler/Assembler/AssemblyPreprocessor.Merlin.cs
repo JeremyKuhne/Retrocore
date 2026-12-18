@@ -214,6 +214,11 @@ internal sealed partial class AssemblyPreprocessor
             return $"{Label()}{safeMacro} {operand.Replace(';', MerlinArgumentSeparator)}";
         }
 
+        if (operation is ".A8" or ".A16" or ".I8" or ".I16")
+        {
+            throw new AssemblyError(0, $"Unsupported Merlin operation '{operation}'.");
+        }
+
         string prefix = Label();
         switch (operation)
         {

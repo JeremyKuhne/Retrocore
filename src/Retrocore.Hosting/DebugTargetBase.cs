@@ -460,36 +460,9 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
             state["sound"] = sound;
         }
 
-        state["displays"] = DisplaysState();
+        state["displays"] = DisplayEntries.Create(Displays);
         state["running"] = running;
         return state;
-
-        // Each display's id, name and kind, the main one first; the others carry their own state too, since the
-        // main one's is the frame's own.
-        JsonArray DisplaysState()
-        {
-            IReadOnlyList<IDisplay> displays = Displays;
-            JsonArray array = [];
-            for (int index = 0; index < displays.Count; index++)
-            {
-                IDisplay display = displays[index];
-                JsonObject entry = new()
-                {
-                    ["id"] = display.Id,
-                    ["name"] = display.Name,
-                    ["kind"] = display.Kind.ToString().ToLowerInvariant()
-                };
-
-                if (index > 0)
-                {
-                    MoveInto(entry, display.State());
-                }
-
-                array.Add((JsonNode)entry);
-            }
-
-            return array;
-        }
 
         static void MoveInto(JsonObject state, JsonObject part)
         {
@@ -551,7 +524,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     {
         JsonObject frame = DisplayState(running);
         if (frame["video"] is JsonObject video) { video["pixels"] = Convert.ToBase64String(RenderVideo()); }
-        this.AddOtherDisplaysPixels(frame);
+        DisplayEntries.AddPixels(frame, Displays);
         return frame;
     }
 

@@ -71,6 +71,10 @@ internal sealed partial class DebugSession
 
     // The pixels the last retro/frame carried, which a running frame with the same picture leaves out.
     private byte[] _sentPixels = [];
+
+    // The pixels the last retro/frame carried for each display after the main one, by index less one.
+    private readonly List<byte[]> _sentOtherPixels = [];
+
     private CancellationTokenSource? _run;
     private int _nextBreakpoint = 1;
     private bool _stopOnEntry;
@@ -1520,6 +1524,7 @@ internal sealed partial class DebugSession
         ThawAll();
         _memoryFrames = 0;
         _sentPixels = [];
+        _sentOtherPixels.Clear();
 
         int? limit = args.Int("logpointLimit");
         if (limit < 0) { throw new ArgumentException("logpointLimit must be 0 or more."); }
@@ -3235,7 +3240,14 @@ internal sealed partial class DebugSession
         JsonObject state = Target.DisplayState(running);
         state["speed"] = SpeedJson(running);
         state["mediaSpeed"] = MediaSpeedFrame();
-        Target.AddOtherDisplaysPixels(state);
+        if (Target.Displays.Count > 1)
+        {
+            DisplayEntries.AddPixels(
+                state,
+                Target.Displays,
+                (index, pixels) => OtherPixelsChanged(index, pixels, running));
+        }
+
         ReadOnlySpan<byte> pixels = Target.MainDisplay.Render();
         bool changed = !running || !pixels.SequenceEqual(_sentPixels);
         if (changed)
@@ -3246,6 +3258,18 @@ internal sealed partial class DebugSession
 
         DapTransport transport = _transport ?? throw new InvalidOperationException("The session is not registered with a transport.");
         transport.SendFrame(state, changed ? _sentPixels : ReadOnlyMemory<byte>.Empty);
+    }
+
+    // Whether a display after the main one shows a new picture, as the main one's pixels are compared: a running
+    // frame leaves out a picture it last sent, a stopped one always has it.
+    private bool OtherPixelsChanged(int index, ReadOnlySpan<byte> pixels, bool running)
+    {
+        while (_sentOtherPixels.Count < index) { _sentOtherPixels.Add([]); }
+        byte[] sent = _sentOtherPixels[index - 1];
+        if (running && pixels.SequenceEqual(sent)) { return false; }
+        if (sent.Length != pixels.Length) { _sentOtherPixels[index - 1] = sent = new byte[pixels.Length]; }
+        pixels.CopyTo(sent);
+        return true;
     }
 
     // Sends retro/audio for each sound output that made any, naming it as the body's source.

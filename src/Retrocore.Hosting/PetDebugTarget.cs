@@ -95,7 +95,7 @@ internal sealed partial class PetDebugTarget
     /// <inheritdoc/>
     public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override ICharacterSet? CharacterSet => _machine.Video;
 
     /// <inheritdoc/>
@@ -142,7 +142,7 @@ internal sealed partial class PetDebugTarget
     public override bool Accelerated => FastCassette
         && (_machine.Bus.Cassette1.Activity != DeviceActivity.Idle || _machine.Bus.Cassette2.Activity != DeviceActivity.Idle);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$0800</c> is RAM on every PET, the 4K one included, above where a small BASIC program ends.
@@ -150,10 +150,10 @@ internal sealed partial class PetDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x0800;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => PetMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Pet";
 
     /// <inheritdoc/>
@@ -259,7 +259,7 @@ internal sealed partial class PetDebugTarget
         _machine.Bus.Area((ushort)address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
             || InChrget((ushort)address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
@@ -270,7 +270,7 @@ internal sealed partial class PetDebugTarget
         _machine.Bus.Load((ushort)address, bytes);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   Each of BASIC, the screen editor and the kernal debugs against its SDK source when the machine's ROM is that

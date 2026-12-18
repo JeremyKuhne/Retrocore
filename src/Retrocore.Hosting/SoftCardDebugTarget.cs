@@ -286,7 +286,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   CP/M's transient program area.
@@ -294,10 +294,10 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// </remarks>
     public override int DefaultLoadAddress => 0x0100;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => SoftCardMemoryArea.Z80;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "SoftCard";
 
     /// <inheritdoc/>
@@ -387,10 +387,10 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc/>
     public override string KindAt(uint address) => _host.KindAt(Card.Translate((ushort)address));
 
-    /// <inheritdoc/>
-    public override Machines.ICharacterSet? CharacterSet => _host.CharacterSet;
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
+    public override Machines.ICharacterSet? CharacterSet => _host.Program.CharacterSet;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address < 0 || bytes.Length > 0x10000 - address)
@@ -404,7 +404,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
     }

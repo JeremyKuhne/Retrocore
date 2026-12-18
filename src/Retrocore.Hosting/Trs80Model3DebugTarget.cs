@@ -127,13 +127,13 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </summary>
     internal bool FastCassette { get; set; } = true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x7000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model3MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => _machine.Configuration.IsModel4 ? "Model4" : "Model3";
 
     /// <inheritdoc/>
@@ -186,10 +186,10 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
@@ -206,7 +206,7 @@ internal sealed partial class Trs80Model3DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The source is the build of <c>Model3.asm</c>, <c>Model4PBoot.asm</c> or, for Level I, <c>Level1.asm</c>

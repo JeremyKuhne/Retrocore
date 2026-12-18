@@ -133,7 +133,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override bool HasOwnMachineClock => true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   $E000 is RAM at every size, and below the ROM's variables at $F5F0; a program there owns the machine, as
@@ -142,10 +142,10 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0xE000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model100MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Model100";
 
     /// <inheritdoc/>
@@ -207,7 +207,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
@@ -224,7 +224,7 @@ internal sealed partial class Trs80Model100DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The SDK's <c>Model100.asm</c> is added for the main ROM when the source builds the ROM's bytes: for the

@@ -139,13 +139,13 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     internal bool FastDisk { get; set; } = true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x7000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Trs80Model2MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Model2";
 
     /// <inheritdoc/>
@@ -176,10 +176,10 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         for (int index = 0; index < bytes.Length; index++)
@@ -196,7 +196,7 @@ internal sealed partial class Trs80Model2DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The source is the build of <c>Model2Boot.asm</c> whose bytes are the running boot ROM's, so a dump the

@@ -176,7 +176,7 @@ internal sealed partial class Apple1DebugTarget
     /// <inheritdoc/>
     public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Terminal;
 
     /// <inheritdoc/>
@@ -221,13 +221,13 @@ internal sealed partial class Apple1DebugTarget
     public override bool Accelerated =>
         FastCassette && _machine.CassetteDrive?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x0300;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Apple1MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Apple1";
 
     /// <inheritdoc/>
@@ -279,7 +279,7 @@ internal sealed partial class Apple1DebugTarget
         _machine.Bus.Area((ushort)address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
             || (address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         if (address is < 0 or > ushort.MaxValue || address + bytes.Length > 0x10000)
@@ -290,7 +290,7 @@ internal sealed partial class Apple1DebugTarget
         _machine.Bus.Load((ushort)address, bytes);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string roms = SdkDirectory(directory);

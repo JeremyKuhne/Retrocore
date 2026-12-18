@@ -123,7 +123,7 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   The LisaTest disk's program starts there, in main memory.
@@ -131,10 +131,10 @@ internal sealed partial class LisaDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0x02_0000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => LisaMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Lisa";
 
     /// <inheritdoc/>
@@ -156,7 +156,7 @@ internal sealed partial class LisaDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   A program loads into main memory at its physical address, past the MMU, whatever the MMU maps there now; it
@@ -178,7 +178,7 @@ internal sealed partial class LisaDebugTarget
         bytes.CopyTo(ram[address..]);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   The SDK's source of the boot ROM, <c>BootRom.asm</c> in the <c>Lisa</c> folder (or in

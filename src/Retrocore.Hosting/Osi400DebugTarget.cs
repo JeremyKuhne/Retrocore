@@ -75,7 +75,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   Page 2: the 65A keeps its addresses in page 0 (<c>$FC-$FF</c>) and its stack and registers in page 1, and the
@@ -84,10 +84,10 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// </remarks>
     public override int DefaultLoadAddress => 0x0200;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Osi400MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Osi400";
 
     /// <inheritdoc/>
@@ -132,7 +132,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         for (int cycle = 0; cycle < 64 && !IsInstructionBoundary; cycle++) { StepCycle(); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   The 1 KB of RAM answers every 1 KB through <c>$EFFF</c>, so a program must fit within <c>$0000-$03FF</c>, or
@@ -165,7 +165,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = Osi400SdkModules.SdkDirectory(directory);

@@ -111,7 +111,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public override bool Accelerated => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   The upper 32K, which is RAM in SmartWriter's memory map.
@@ -119,10 +119,10 @@ internal sealed partial class AdamDebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => UpperStart;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => AdamMemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "Adam";
 
     /// <inheritdoc/>
@@ -166,7 +166,7 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   Bytes go into RAM, so only where the memory map has RAM now: <c>$8000</c>-<c>$FFFF</c> as SmartWriter maps
@@ -200,7 +200,7 @@ internal sealed partial class AdamDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);

@@ -122,13 +122,13 @@ internal sealed partial class Trs80DebugTarget
     /// </summary>
     internal bool FastCassette { get; set; } = true;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     public override int DefaultLoadAddress => 0x7000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => Trs80MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => _machine.Configuration.Rom == Trs80Rom.Level1 ? "Level1" : "Level2";
 
     /// <inheritdoc/>
@@ -216,10 +216,10 @@ internal sealed partial class Trs80DebugTarget
     /// <inheritdoc/>
     public override string? Trap(uint address) => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     public override void Load(int address, ReadOnlySpan<byte> bytes)
     {
         int end = 0x4000 + (_machine.Configuration.RamKilobytes * 1024);
@@ -231,7 +231,7 @@ internal sealed partial class Trs80DebugTarget
         for (int i = 0; i < bytes.Length; i++) { _machine.Bus.Write((ushort)(address + i), bytes[i]); }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string roms = SdkDirectory(directory);

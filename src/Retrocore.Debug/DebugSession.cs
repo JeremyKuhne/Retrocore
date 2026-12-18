@@ -1355,7 +1355,7 @@ internal sealed partial class DebugSession
                 sourceFile ?? "",
                 dialect,
                 Target.Cpu,
-                args.Int("loadAddress") ?? loader.DefaultLoadAddress,
+                args.Int("loadAddress") ?? loader.Program.DefaultLoadAddress,
                 args.String("linkerConfiguration"),
                 supportedCpus: [.. Target.Processors.Select(processor => processor.Cpu)]);
 
@@ -1375,12 +1375,12 @@ internal sealed partial class DebugSession
                 int? first = null;
                 foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
                 {
-                    loader.Load(address, bytes.Span);
+                    loader.Program.Load(address, bytes.Span);
                     first ??= address;
                 }
 
                 z80?.Card.TakeBus();
-                loader.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.DefaultLoadAddress);
+                loader.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.Program.DefaultLoadAddress);
                 z80?.Begin();
             }
 
@@ -1388,12 +1388,12 @@ internal sealed partial class DebugSession
             // booted image's program is mapped once the machine is at its entry (BootImage), in the memory it runs in.
             if (!booted)
             {
-                _debug.Add(new SourceMapModule(result, loader.ProgramArea, loader.CollapsesMacros(dialect)));
+                _debug.Add(new SourceMapModule(result, loader.Program.ProgramArea, loader.Program.CollapsesMacros(dialect)));
             }
         }
         else if (program is not null)
         {
-            int address = args.Int("loadAddress") ?? Target.DefaultLoadAddress;
+            int address = args.Int("loadAddress") ?? Target.Program.DefaultLoadAddress;
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
@@ -1421,7 +1421,7 @@ internal sealed partial class DebugSession
                 byte[] image = File.ReadAllBytes(program);
                 _ = CheckedAddress(address);
                 if (image.Length != 0) { _ = CheckedAddress(address + (long)image.Length - 1); }
-                Target.Load(address, image);
+                Target.Program.Load(address, image);
                 Target.ProgramCounter = CheckedAddress(args.Int("entryAddress") ?? address);
             }
         }
@@ -1430,7 +1430,7 @@ internal sealed partial class DebugSession
         {
             SymbolTable symbols = new();
             symbols.Load(debugFile);
-            _debug.Add(new DebugFileModule(symbols, program is null ? null : Target.ProgramArea));
+            _debug.Add(new DebugFileModule(symbols, program is null ? null : Target.Program.ProgramArea));
         }
 
         // The disks the last run kept go back in their drives, over what the launch and saved machine put there.
@@ -1472,7 +1472,7 @@ internal sealed partial class DebugSession
             // module for each area the program spans.
             foreach (Enum area in ProgramAreas(built))
             {
-                _debug.Add(new SourceMapModule(built.Result, area, Target.CollapsesMacros(dialect: null)));
+                _debug.Add(new SourceMapModule(built.Result, area, Target.Program.CollapsesMacros(dialect: null)));
             }
         }
 
@@ -1487,11 +1487,11 @@ internal sealed partial class DebugSession
         // The SDK's sources can come from the repository instead, so breakpoints set in the files being edited bind.
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
-        Target.AddSdkModules(_debug, sdkRoms);
+        Target.Program.AddSdkModules(_debug, sdkRoms);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
 
-        _contracts = contracts == "off" ? null : Contracts(Target.ContractModel, args.Bool("checkUses") ?? false);
+        _contracts = contracts == "off" ? null : Contracts(Target.Program.ContractModel, args.Bool("checkUses") ?? false);
 
         _hidden = 0;
         _exception = null;

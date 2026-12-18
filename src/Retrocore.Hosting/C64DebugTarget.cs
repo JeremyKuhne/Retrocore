@@ -116,7 +116,7 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     public override InstructionSet InstructionSet => M6502Isa.Get(ProcessorVariant.Mos6502);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.CharacterSet"/>
     public override ICharacterSet? CharacterSet => _characters;
 
     /// <inheritdoc/>
@@ -172,7 +172,7 @@ internal sealed partial class C64DebugTarget
     /// </remarks>
     public override bool Accelerated => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.DefaultLoadAddress"/>
     /// <remarks>
     ///  <para>
     ///   <c>$C000</c>, the 4K of RAM that BASIC leaves alone and no ROM covers, where machine code on the 64
@@ -181,10 +181,10 @@ internal sealed partial class C64DebugTarget
     /// </remarks>
     public override int DefaultLoadAddress => 0xC000;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ProgramArea"/>
     public override Enum ProgramArea => C64MemoryArea.Ram;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.ContractModel"/>
     public override string ContractModel => "C64";
 
     /// <inheritdoc/>
@@ -264,7 +264,7 @@ internal sealed partial class C64DebugTarget
     public override bool InRom(uint address) =>
         _machine.Bus.Area((ushort)address) is C64MemoryArea.Basic or C64MemoryArea.Kernal || InChrget((ushort)address);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.Load"/>
     /// <remarks>
     ///  <para>
     ///   Into RAM, under whatever the PLA maps over it, as the kernal's LOAD puts a program; not over the 6510's port
@@ -281,7 +281,7 @@ internal sealed partial class C64DebugTarget
         _machine.Bus.Load((ushort)address, bytes);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
     ///   BASIC debugs against <c>C64/Basic.asm</c> when its build for the machine's kernal revision is the machine's

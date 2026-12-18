@@ -43,10 +43,11 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   <c>$9B73</c> and <c>$9D76</c>).
 ///  </para>
 ///  <para>
-///   This is phase D3b: the drive works in both modes on one side of a GCR disk. PA2's second side has no surface
-///   until double-sided disks (D3c), so the 1571 mode's formatting, which writes both sides, waits for them; the
-///   WD1770's MFM disks are D3d, and until then it has no disk. In the 1571 mode both of a microsecond's processor
-///   cycles meet the serial bus at the microsecond's time, as the computer steps it a microsecond at a time.
+///   This is phase D3c: the drive works in both modes on both sides of a GCR disk, PA2 selecting the head; a disk from
+///   a single-sided image has a blank second side, which the 1571 mode's formatting writes (see <see
+///   cref="Retrocore.Media.Commodore.CommodoreDisk.Back"/>). The WD1770's MFM disks are D3d, and until then it has no
+///   disk. In the 1571 mode both of a microsecond's processor cycles meet the serial bus at the microsecond's time, as
+///   the computer steps it a microsecond at a time.
 ///  </para>
 /// </remarks>
 public sealed class Cbm1571 : ISerialDrive
@@ -108,10 +109,12 @@ public sealed class Cbm1571 : ISerialDrive
         Drive = new(
             $"disk{address}",
             $"Drive {address}",
-            $"Commodore 1571 disk drive, 5¼-inch, 35 tracks",
+            $"Commodore 1571 disk drive, 5¼-inch double-sided, 35 tracks a side",
             $"The 1571's 6502, VIAs and gate arrays, on the serial bus as device {address}",
-            ["g64", "d64"],
-            drive: 0);
+            ["g71", "d71", "g64", "d64"],
+            drive: 0,
+            ["d64", "d71", "g64", "g71"],
+            sides: 2);
 
         GateArray = new(Drive);
 

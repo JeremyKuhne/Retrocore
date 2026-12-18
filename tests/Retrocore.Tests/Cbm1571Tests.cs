@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
@@ -87,8 +88,7 @@ public class Cbm1571Tests
 
     /// <summary>
     ///  In C128 mode the 128's kernal sends its fast byte, the drive answers on the fast bus and turns to its 1571
-    ///  mode, and a program saves, loads and runs. The disk is formatted beforehand: the DOS's <c>N</c> command
-    ///  formats both sides in the 1571 mode (<em>1571 Internals</em>), which waits for double-sided disks (D3c).
+    ///  mode, and a program saves, loads and runs on a formatted single-sided image.
     /// </summary>
     [TestMethod]
     public void C128ModeSavesAndLoadsOverTheFastBus()
@@ -99,6 +99,40 @@ public class Cbm1571Tests
         Insert(drive, FormattedD64());
         C128DiskTests.SaveAndLoad(machine);
         Assert.IsTrue(drive.FastMode);
+    }
+
+    /// <summary>
+    ///  In the 1571 mode the DOS formats both sides of a blank disk: the BAM marks the disk double-sided (byte 3
+    ///  <c>$80</c>), counts the second side's free sectors from <c>$DD</c> and keeps its map on track 53 (the 1571
+    ///  User's Guide, appendix C), so the disk saves as a D71, which loads and runs in another 128.
+    /// </summary>
+    [TestMethod]
+    public void C128ModeFormatsBothSides()
+    {
+        C128Machine machine = C128MachineTests.Machine();
+        Cbm1571 drive = machine.AddDisk(Roms());
+        C128TapeTests.WaitForReady(machine);
+        C128DiskTests.FormatSaveAndLoad(machine, drive);
+        Assert.IsTrue(drive.FastMode);
+
+        CommodoreDisk disk = drive.Drive.Disk ?? throw new AssertFailedException("The drive has no disk.");
+        EncodedImage d71 = new CommodoreDiskCodec("D71").Encode(disk.Snapshot());
+        Assert.IsEmpty(d71.Losses, string.Join("; ", d71.Losses));
+        int bam = TrackOffset(18);
+        Assert.AreEqual(0x80, d71.Bytes[bam + 3], "The BAM marks the disk double-sided.");
+        int bam53 = D64Format.Size + TrackOffset(53 - 35);
+        Assert.AreEqual(21, d71.Bytes[bam + 0xDD], "Track 36's free sectors are in the first BAM.");
+        Assert.AreEqual(0xFF, d71.Bytes[bam53], "Track 53 sector 0 holds the second side's map, track 36's first.");
+
+        C128Machine other = C128MachineTests.Machine();
+        Cbm1571 another = other.AddDisk(Roms());
+        C128TapeTests.WaitForReady(other);
+        Insert(another, d71.Bytes);
+        C128TapeTests.Type(other, "LOAD\"PROG\",8\r");
+        C128TapeTests.WaitForReady(other);
+        C128TapeTests.Type(other, "RUN\r");
+        C128TapeTests.WaitForReady(other);
+        StringAssert.Contains(C128TapeTests.Screen(other), "DISK 42");
     }
 
     /// <summary>
@@ -131,7 +165,7 @@ public class Cbm1571Tests
         return cycles;
     }
 
-    // Puts a D64 image in the drive.
+    // Puts a disk image in the drive.
     private static void Insert(ISerialDrive drive, byte[] image)
     {
         (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);

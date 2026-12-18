@@ -13,6 +13,10 @@ namespace Retrocore.Media.Commodore;
 /// </summary>
 /// <remarks>
 ///  <para>
+///   A double-sided disk is a G71 image, the same format signed <c>GCR-1571</c>, its first 84 half-tracks the first
+///   side and the next 84 the second (the VICE manual, 17.3.2).
+///  </para>
+///  <para>
 ///   A G64 image holds every cell, so a disk written back is the disk read. A speed entry over 3 points to a table of
 ///   zones by byte; a track whose bytes all have one zone reads at that zone, and one that mixes zones is refused,
 ///   since a disk keeps one zone a track and the rest of its timing would be lost.
@@ -22,6 +26,7 @@ public static class G64Format
 {
     private const int HeaderSize = 12;
     private static ReadOnlySpan<byte> Signature => "GCR-1541"u8;
+    private static ReadOnlySpan<byte> DoubleSidedSignature => "GCR-1571"u8;
 
     /// <summary>
     ///  Gets whether bytes start as a G64 image does.
@@ -31,25 +36,34 @@ public static class G64Format
     public static bool IsG64(ReadOnlySpan<byte> image) => image.StartsWith(Signature);
 
     /// <summary>
+    ///  Gets whether bytes start as a G71 image, a double-sided G64, does.
+    /// </summary>
+    /// <param name="image">The bytes.</param>
+    /// <returns>Whether they have the signature.</returns>
+    public static bool IsG71(ReadOnlySpan<byte> image) => image.StartsWith(DoubleSidedSignature);
+
+    /// <summary>
     ///  Reads an image.
     /// </summary>
     /// <param name="image">The file's bytes.</param>
     /// <returns>The disk.</returns>
     /// <exception cref="InvalidDataException">
-    ///  The image is not a G64 image, is cut short, or has a track that mixes speed zones.
+    ///  The image is not a G64 or G71 image, is cut short, or has a track that mixes speed zones.
     /// </exception>
     public static CommodoreDisk Read(ReadOnlySpan<byte> image)
     {
-        if (image.Length < HeaderSize || !IsG64(image))
+        bool doubleSided = IsG71(image);
+        if (image.Length < HeaderSize || !(doubleSided || IsG64(image)))
         {
-            throw new InvalidDataException("The file is not a G64 image: it does not start GCR-1541.");
+            throw new InvalidDataException("The file is not a G64 or G71 image: it does not start GCR-1541 or GCR-1571.");
         }
 
         int count = image[9];
-        if (count > CommodoreDisk.Positions)
+        int most = doubleSided ? CommodoreDisk.Positions * 2 : CommodoreDisk.Positions;
+        if (count > most)
         {
             throw new InvalidDataException(
-                $"The G64 image has {count} half-tracks; a 35-track disk holds at most {CommodoreDisk.Positions}.");
+                $"The {(doubleSided ? "G71" : "G64")} image has {count} half-tracks; a {(doubleSided ? "double-sided " : "")}35-track disk holds at most {most}.");
         }
 
         if (image.Length < HeaderSize + (count * 8))
@@ -58,6 +72,7 @@ public static class G64Format
         }
 
         CommodoreDisk disk = new();
+        CommodoreDisk? back = doubleSided ? disk.AttachBack() : null;
         for (int position = 0; position < count; position++)
         {
             uint offset = BinaryPrimitives.ReadUInt32LittleEndian(image[(HeaderSize + (position * 4))..]);
@@ -76,7 +91,8 @@ public static class G64Format
             }
 
             int zone = speed <= 3 ? (int)speed : SpeedOf(image, speed, length, position);
-            disk.SetTrack(position, image.Slice((int)offset + 2, length), length * 8, zone);
+            CommodoreDisk side = position < CommodoreDisk.Positions || back is null ? disk : back;
+            side.SetTrack(position % CommodoreDisk.Positions, image.Slice((int)offset + 2, length), length * 8, zone);
         }
 
         // Setting the tracks is reading the image, not a change to the disk.
@@ -85,44 +101,66 @@ public static class G64Format
     }
 
     /// <summary>
-    ///  Writes a disk as a version 0 image of 84 half-tracks.
+    ///  Writes a disk as a version 0 image: a G64 of 84 half-tracks, or for a disk with something written on its
+    ///  second side a G71 of 168, so a second side only looked at leaves the image as it was.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>The image.</returns>
     public static byte[] Write(CommodoreDisk disk)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        int positions = CommodoreDisk.Positions;
+        return Write(disk, both: disk.Back is { HasWriting: true });
+    }
+
+    /// <summary>
+    ///  Writes a disk as a version 0 image of one side or both.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="both">
+    ///  Whether to write a G71 of both sides, a second side the disk does not have holding nothing, rather than a G64
+    ///  of the first.
+    /// </param>
+    /// <returns>The image.</returns>
+    internal static byte[] Write(CommodoreDisk disk, bool both)
+    {
+        CommodoreDisk? back = both ? disk.Back ?? new CommodoreDisk() : null;
+        int positions = back is null ? CommodoreDisk.Positions : CommodoreDisk.Positions * 2;
         int largest = 7928;
         for (int position = 0; position < positions; position++)
         {
-            largest = Math.Max(largest, (disk.BitCount(position) + 7) / 8);
+            (CommodoreDisk side, int at) = Place(disk, back, position);
+            largest = Math.Max(largest, (side.BitCount(at) + 7) / 8);
         }
 
         List<byte> tracks = [];
         byte[] header = new byte[HeaderSize + (positions * 8)];
-        Signature.CopyTo(header);
+        (back is null ? Signature : DoubleSidedSignature).CopyTo(header);
         header[8] = 0;
         header[9] = (byte)positions;
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(10), (ushort)largest);
         for (int position = 0; position < positions; position++)
         {
-            int bits = disk.BitCount(position);
+            (CommodoreDisk side, int at) = Place(disk, back, position);
+            int bits = side.BitCount(at);
             if (bits == 0) { continue; }
             int offset = header.Length + tracks.Count;
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(HeaderSize + (position * 4)), (uint)offset);
-            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(HeaderSize + (positions * 4) + (position * 4)), (uint)disk.Zone(position));
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(HeaderSize + (positions * 4) + (position * 4)), (uint)side.Zone(at));
 
             // A track's bytes, and its slot padded to the largest track's, as VICE writes them.
             int length = (bits + 7) / 8;
             tracks.Add((byte)length);
             tracks.Add((byte)(length >> 8));
-            tracks.AddRange(disk.Track(position)[..length]);
+            tracks.AddRange(side.Track(at)[..length]);
             for (int pad = length; pad < largest; pad++) { tracks.Add(0); }
         }
 
         return [.. header, .. tracks];
     }
+
+    // The side and position on it of an image's half-track: the first 84 the disk's, the rest its second side's.
+    private static (CommodoreDisk Side, int Position) Place(CommodoreDisk disk, CommodoreDisk? back, int position) =>
+        position < CommodoreDisk.Positions || back is null ? (disk, position) : (back, position - CommodoreDisk.Positions);
 
     // The zone of a track's bytes, from a speed table of a zone for each byte, four to a byte; all must share one.
     private static int SpeedOf(ReadOnlySpan<byte> image, uint offset, int length, int position)

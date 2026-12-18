@@ -958,7 +958,7 @@ test("an address resolves in the focused frame, else in the CPU's", async () => 
     assert.equal(await resolveIn(evaluate, "z80", "PC", 8193), 0x0100, "the Z80's PC in the Z80's view");
     assert.equal(await resolveIn(evaluate, null, "PC", 1), 0x6000);
     assert.equal(await resolveIn(evaluate, null, "$0400", 8193), 0x0400, "an address in the CPU's view is the CPU's");
-    assert.equal(await resolveIn(evaluate, null, "PC", 1), 0x6000, "the CPU's PC in its view");
+    assert.equal(await resolveIn(evaluate, null, "PC", 8193), 0x6000, "the CPU's PC in its view");
     assert.equal(await resolveIn(evaluate, null, "z80:$0100", 1), undefined, "another bank's address is not this view's");
     await assert.rejects(resolveIn(evaluate, null, "HL"), /not a 6502 register/);
     await assert.rejects(resolveIn(evaluate, null, "HL", 1), /not a 6502 register/);

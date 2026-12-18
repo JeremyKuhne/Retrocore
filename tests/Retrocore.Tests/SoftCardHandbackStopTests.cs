@@ -176,7 +176,7 @@ public class SoftCardHandbackStopTests
                 ["data"] = Convert.ToBase64String([0])
             });
 
-            // About three and a half seconds of the Z80's time, well past the half second a BASIC pause waits.
+            // About three and a third seconds of the Z80's time, well past the half second a BASIC pause waits.
             client.Request("writeMemory", new()
             {
                 ["memoryReference"] = "z80:0x0000",
@@ -208,6 +208,112 @@ public class SoftCardHandbackStopTests
             JsonObject stop = client.Event("stopped");
             stop.String("reason").Should().Be("pause", "{0}", stop.ToJsonString());
             stop.Int("threadId").Should().Be(2);
+            Pc(client, 1).Should().Be("0x0300", "the pause meets the Apple's first boundary after the deadline");
+            ReadByte(client, "0x0006").Should().Be(0, "the INC there has not run");
+            Pc(client, 1001).Should().Be("z80:0x0010", "the Z80 gave the bus back first");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  A pause of the Pascal thread whose deadline passes while the Z80 has the bus stops where the Apple resumes, on
+    ///  its first boundary after the deadline, before the instruction there runs.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The p-machine is found by the shape of its fetch in the language card's RAM (<c>PascalInterpreter.IsFetch</c>),
+    ///   so the program copies that shape there, rather than booting Apple Pascal from its disks: the pause's deadline
+    ///   is checked at any boundary, whether or not the interpreter runs.
+    ///  </para>
+    /// </remarks>
+    [TestMethod]
+    [Timeout(120000)]
+    public void PascalPauseStopsWhereTheAppleResumes()
+    {
+        byte[] apple =
+        [
+            0xAD, 0x83, 0xC0,       // $02EA: LDA $C083     two reads: the language card's RAM, bank 2, read and written
+            0xAD, 0x83, 0xC0,       // $02ED: LDA $C083
+            0xA2, 0x06,             // $02F0: LDX #6
+            0xBD, 0x10, 0x03,       // $02F2: LDA $0310,X
+            0x9D, 0x00, 0xD0,       // $02F5: STA $D000,X   the fetch's shape, at $D000
+            0xCA,                   // $02F8: DEX
+            0x10, 0xF7,             // $02F9: BPL $02F2
+            0xA9, 0x00,             // $02FB: LDA #0
+            0x8D, 0x00, 0xC4,       // $02FD: STA $C400     gives the Z80 the bus
+            0xE6, 0x06,             // $0300: INC $06       must not have run when the pause stops
+            0x4C, 0x02, 0x03,       // $0302: JMP $0302
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // $0305: padding to $0310
+            0xA0, 0x00,             // $0310: LDY #0       copied to $D000
+            0xB1, 0x58,             // $0312: LDA (IPC),Y  the interpreter's fetch of the next p-code, at $D002
+            0x10, 0x00,             // $0314: BPL
+            0x0A                    // $0316: ASL A
+        ];
+
+        // About six and a half seconds of the Z80's time, well past the two seconds a Pascal pause waits.
+        byte[] z80 =
+        [
+            0x16, 0x08,             // $0000: LD D,8
+            0x01, 0x00, 0x00,       // $0002: LD BC,0
+            0x0B,                   // $0005: DEC BC
+            0x78,                   // $0006: LD A,B
+            0xB1,                   // $0007: OR C
+            0x20, 0xFB,             // $0008: JR NZ,$0005
+            0x15,                   // $000A: DEC D
+            0x20, 0xF5,             // $000B: JR NZ,$0002
+            0x32, 0x00, 0xE4,       // $000D: LD ($E400),A  gives the bus back to the Apple
+            0x18, 0xFE              // $0010: JR $0010
+        ];
+
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, apple);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["textOnly"] = true,
+                ["program"] = program,
+                ["loadAddress"] = 0x02EA,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String(z80)
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x0006",
+                ["data"] = Convert.ToBase64String([0])
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+
+            // The running machine finds the interpreter within about a second, while the Z80 still has the bus.
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject thread = client.Event("thread");
+            thread.String("reason").Should().Be("started");
+            thread.Int("threadId").Should().Be(3);
+
+            client.Request("pause", new() { ["threadId"] = 3 });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("pause", "{0}", stop.ToJsonString());
+            stop.Int("threadId").Should().Be(3);
             Pc(client, 1).Should().Be("0x0300", "the pause meets the Apple's first boundary after the deadline");
             ReadByte(client, "0x0006").Should().Be(0, "the INC there has not run");
             Pc(client, 1001).Should().Be("z80:0x0010", "the Z80 gave the bus back first");

@@ -1081,7 +1081,7 @@ internal sealed partial class DebugSession
     // Steps one cycle and returns its launch time: one where the target has no separate machine clock.
     private long StepMachineTime() => StepProcessorTime(Target.Processor);
 
-    // Steps a processor's view a cycle of its own, and returns the machine time that took: the machine's ticks on a
+    // Steps a processor a cycle of its own, and returns the machine time that took: the machine's ticks on a
     // machine with a clock of its own, or for a second processor, whose step, such as the SoftCard Z80's T-state, is
     // part of a tick; else one.
     private long StepProcessorTime(IDebugProcessor processor)
@@ -1348,8 +1348,9 @@ internal sealed partial class DebugSession
 
             // The build preprocesses as the check did, starting on the machine's CPU; the first .cpu that remains, which
             // made the source the other processor's, selects its instructions.
+            // A coprocessor is picked only with a loader; the machine's CPU always has one, its target's Program.
             IDebugProcessor runner = taker ?? Target.Processor;
-            IProgramLoader loader = taker?.Loader ?? Target.Program;
+            IProgramLoader loader = runner.Loader ?? Target.Program;
             AssemblyResult result = built?.Result ?? SourceBuild.Assemble(
                 sourceFile ?? "",
                 dialect,
@@ -2365,7 +2366,7 @@ internal sealed partial class DebugSession
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }
 
         // The instruction is that of the CPU with the bus as it starts. One that hands the bus over finishes on the
-        // CPU's own view; the SoftCard's Z80 runs its last T-states beside the 6502.
+        // CPU itself; the SoftCard's Z80 runs its last T-states beside the 6502.
         IDebugProcessor cpu = Cpu;
         bool instruction = cpu.InInstruction;
 

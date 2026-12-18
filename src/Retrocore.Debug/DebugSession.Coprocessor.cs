@@ -134,11 +134,11 @@ internal sealed partial class DebugSession
     // are for and how many boundaries each had reached at the last check. A machine's list is fixed once built, as
     // the Adam's is; the SoftCard's Z80, which comes and goes, takes the bus instead.
     private IDebugTarget? _besideOf;
-    private (IDebugProcessor Cpu, IBesideProcessor Processor)[] _beside = [];
+    private (IDebugProcessor Processor, IBesideProcessor Beside)[] _beside = [];
     private ulong[] _besideMet = [];
 
     // The processors that run beside the machine's CPU, in thread order.
-    private (IDebugProcessor Cpu, IBesideProcessor Processor)[] Beside
+    private (IDebugProcessor Processor, IBesideProcessor Beside)[] Beside
     {
         get
         {
@@ -146,7 +146,7 @@ internal sealed partial class DebugSession
             {
                 _besideOf = _target;
                 _beside = [.. Coprocessors.OfType<IBesideProcessor>().Select(processor => ((IDebugProcessor)processor, processor))];
-                _besideMet = [.. _beside.Select(beside => beside.Processor.Boundaries)];
+                _besideMet = [.. _beside.Select(beside => beside.Beside.Boundaries)];
             }
 
             return _beside;
@@ -159,13 +159,13 @@ internal sealed partial class DebugSession
     // but not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
     private bool BesideStops(bool check)
     {
-        (IDebugProcessor Cpu, IBesideProcessor Processor)[] beside = Beside;
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
-            ulong boundaries = beside[index].Processor.Boundaries;
+            ulong boundaries = beside[index].Beside.Boundaries;
             if (boundaries == _besideMet[index]) { continue; }
             _besideMet[index] = boundaries;
-            IDebugProcessor cpu = beside[index].Cpu;
+            IDebugProcessor cpu = beside[index].Processor;
             if (!check || !cpu.IsInstructionBoundary) { continue; }
             LeftBoundary(cpu);
             if (Hit(cpu.ProgramCounter, cpu) is { } hit)
@@ -194,23 +194,23 @@ internal sealed partial class DebugSession
     // Passes the boundaries the processors beside the machine's CPU are at, as continuing does.
     private void PassBeside()
     {
-        (IDebugProcessor Cpu, IBesideProcessor Processor)[] beside = Beside;
-        for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Processor.Boundaries; }
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
+        for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Beside.Boundaries; }
     }
 
     // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so
     // the run does not meet it again; a new one, even at the address of the last.
     private void MetBeside(IDebugProcessor cpu)
     {
-        (IDebugProcessor Cpu, IBesideProcessor Processor)[] beside = Beside;
+        (IDebugProcessor Processor, IBesideProcessor Beside)[] beside = Beside;
         for (int index = 0; index < beside.Length; index++)
         {
-            if (!ReferenceEquals(beside[index].Cpu, cpu) || _besideMet[index] == beside[index].Processor.Boundaries)
+            if (!ReferenceEquals(beside[index].Processor, cpu) || _besideMet[index] == beside[index].Beside.Boundaries)
             {
                 continue;
             }
 
-            _besideMet[index] = beside[index].Processor.Boundaries;
+            _besideMet[index] = beside[index].Beside.Boundaries;
             LeftBoundary(cpu);
         }
     }

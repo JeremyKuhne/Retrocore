@@ -178,10 +178,16 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc cref="IDeviceService.Installed"/>
     public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Name"/>
+    public override string DisplayName => "LCD";
+
+    /// <inheritdoc cref="IDisplay.Kind"/>
+    public override DisplayKind DisplayKind => DisplayKind.Lcd;
+
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => s_screens;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => LcdScreen;
@@ -357,14 +363,14 @@ internal sealed partial class Trs80Model100DebugTarget
         ["running"] = running
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Lcd.Render(_pixels, scanned: true);
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (Trs80Model100Lcd.Width, Trs80Model100Lcd.Height);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>

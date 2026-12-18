@@ -4,13 +4,15 @@
 
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A machine's services read what its target says: <see cref="IDebugTarget.Input"/> types through the target's
 ///  keyboard, <see cref="IDebugTarget.Devices"/> lists its devices and hardware, <see cref="IDebugTarget.Program"/> loads
-///  into its memory, and the SoftCard's Z80 view shares its machine's input and devices but loads into its own.
+///  into its memory, <see cref="IDebugTarget.Displays"/> shows its video, and the SoftCard's Z80 view shares its
+///  machine's input, devices and displays but loads into its own memory.
 /// </summary>
 [TestClass]
 public sealed class DebugTargetServicesTests
@@ -117,6 +119,43 @@ public sealed class DebugTargetServicesTests
         program.DefaultLoadAddress.Should().Be(0x0100);
         program.ContractModel.Should().Be("SoftCard");
         program.CharacterSet.Should().BeSameAs(target.CharacterSet, "the Z80 shows the Apple's characters");
+    }
+
+    /// <summary>
+    ///  The Apple IIe has one display, which renders and picks monitors through the target.
+    /// </summary>
+    [TestMethod]
+    public void DisplayShowsTheTargetsVideo()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        IReadOnlyList<IDisplay> displays = ((IDebugTarget)target).Displays;
+        displays.Should().ContainSingle();
+        displays.Should().BeSameAs(((IDebugTarget)target).Displays, "the list is made once");
+        IDisplay display = displays[0];
+        display.Id.Should().Be("main");
+        display.Kind.Should().Be(DisplayKind.Raster);
+        display.Size.Should().Be(target.VideoSize);
+        display.Render().Length.Should().Be(display.Size.Width * display.Size.Height * 4);
+        display.Monitors.Should().Equal(target.Screens);
+
+        display.Monitor = DebugScreens.Green;
+        target.Screen.Should().Be(DebugScreens.Green);
+        JsonObject video = display.Video() ?? throw new AssertFailedException("No video state.");
+        video.Int("width").Should().Be(display.Size.Width);
+    }
+
+    /// <summary>
+    ///  The SoftCard's Z80 view shows its machine's displays.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardSharesTheMachinesDisplays()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        ((IDebugTarget)softCard).Displays.Should().BeSameAs(((IDebugTarget)target).Displays);
     }
 
     // An Apple IIe with blank ROMs.

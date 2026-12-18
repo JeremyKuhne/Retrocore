@@ -369,17 +369,17 @@ internal sealed partial class LisaDebugTarget
                 + "among it, between sessions, as the battery does; saved as the session ends.")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Bus.Video.Render(_pixels, scanned: true);
@@ -387,7 +387,7 @@ internal sealed partial class LisaDebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
 
     // lisa/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.

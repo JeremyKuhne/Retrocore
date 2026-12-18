@@ -300,7 +300,7 @@ internal sealed partial class BbcDebugTarget
         };
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface != "visibleText") { return null; }
@@ -314,17 +314,17 @@ internal sealed partial class BbcDebugTarget
             video.Teletext ? "bbcTeletextCodes" : fontHeight ? "bbcMosFontInference" : "unsupportedRasterHeight");
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
@@ -332,7 +332,7 @@ internal sealed partial class BbcDebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
@@ -384,7 +384,7 @@ internal sealed partial class BbcDebugTarget
         return string.Join(", ", names) + (SdkRoms ? ", from the SDK's sources" : "");
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Video"/>
     public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Video.Width,

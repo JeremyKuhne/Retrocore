@@ -371,7 +371,7 @@ internal sealed partial class PetDebugTarget
         ["running"] = running
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
@@ -381,17 +381,17 @@ internal sealed partial class PetDebugTarget
             _machine.Video.Lowercase ? "petLowercaseScreenCodes" : "petGraphicsScreenCodes");
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitors"/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Video.Render(_pixels, scanned: true);
@@ -399,7 +399,7 @@ internal sealed partial class PetDebugTarget
         return _pixels;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Size"/>
     public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc cref="IDeviceService.Hardware"/>
@@ -505,7 +505,7 @@ internal sealed partial class PetDebugTarget
         return rows;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDisplay.Video"/>
     public override JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Video.Width,

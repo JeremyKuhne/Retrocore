@@ -107,13 +107,13 @@ internal sealed partial class DebugSession
 
         if (surface == "screen")
         {
-            JsonObject? video = Target.VideoState();
+            JsonObject? video = Target.MainDisplay.Video();
             snapshot["supported"] = video is not null;
             if (video is not null)
             {
-                video["pixels"] = Convert.ToBase64String(Target.RenderVideo());
+                video["pixels"] = Convert.ToBase64String(Target.MainDisplay.Render());
                 snapshot["video"] = video;
-                snapshot["monitor"] = Target.Screen;
+                snapshot["monitor"] = Target.MainDisplay.Monitor;
                 bool terminal = Target is Apple1DebugTarget
                     or AltairDebugTarget
                     or Trs80Model100DebugTarget
@@ -125,7 +125,7 @@ internal sealed partial class DebugSession
             return snapshot;
         }
 
-        state ??= Target.ReadTextSurface(surface);
+        state ??= Target.MainDisplay.ReadTextSurface(surface);
         snapshot["supported"] = state is not null;
         if (state is null) { return snapshot; }
 
@@ -148,7 +148,7 @@ internal sealed partial class DebugSession
 
     private void NotifyTextChanges()
     {
-        if (_textPolicy != "changes" || Target.ReadTextSurface(_textSurface) is not { } next) { return; }
+        if (_textPolicy != "changes" || Target.MainDisplay.ReadTextSurface(_textSurface) is not { } next) { return; }
         if (_lastText is { } last
             && last with { Rows = next.Rows } == next
             && last.Rows.AsSpan().SequenceEqual(next.Rows))
@@ -198,7 +198,7 @@ internal sealed partial class DebugSession
 
                     transcript = new(contains);
                 }
-                else if (Target.ReadTextSurface(surface) is null)
+                else if (Target.MainDisplay.ReadTextSurface(surface) is null)
                 {
                     throw new ArgumentException($"Text surface '{surface}' is unavailable on this target.");
                 }
@@ -449,7 +449,7 @@ internal sealed partial class DebugSession
             || Target.MachineTicks - last >= (ulong)Math.Max(1, Target.MachineHertz / 30)))
         {
             run.LastSample = Target.MachineTicks;
-            captured = Target.ReadTextSurface(run.Surface);
+            captured = Target.MainDisplay.ReadTextSurface(run.Surface);
             bool matched = captured is not null && string.Join('\n', captured.Rows).Contains(text, StringComparison.Ordinal);
             if (matched && run.MatchArmed) { reason = "matched"; }
             if (!matched) { run.MatchArmed = true; }

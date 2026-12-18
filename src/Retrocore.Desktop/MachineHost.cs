@@ -398,7 +398,7 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     internal IReadOnlyList<string> Screens
     {
-        get { using (Gate()) { return _target.Screens; } }
+        get { using (Gate()) { return _target.MainDisplay.Monitors; } }
     }
 
     /// <summary>
@@ -406,10 +406,10 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     internal string Screen
     {
-        get { using (Gate()) { return _target.Screen; } }
+        get { using (Gate()) { return _target.MainDisplay.Monitor; } }
         set
         {
-            using (Gate()) { _target.Screen = value; }
+            using (Gate()) { _target.MainDisplay.Monitor = value; }
             _frameWanted = true;
         }
     }
@@ -1428,8 +1428,8 @@ internal sealed class MachineHost : DisposableBase
     // Renders the video into the frame the window takes.
     private void Publish()
     {
-        ReadOnlySpan<byte> pixels = _target.RenderVideo();
-        (int width, int height) = _target.VideoSize;
+        ReadOnlySpan<byte> pixels = _target.MainDisplay.Render();
+        (int width, int height) = _target.MainDisplay.Size;
         if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
 
         lock (_frameLock)

@@ -317,14 +317,22 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc/>
     public override IDebugTarget Machine => _host;
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<string> Screens => _host.Screens;
+    /// <inheritdoc cref="IDisplay.Monitors"/>
+    public override IReadOnlyList<string> Screens => _host.MainDisplay.Monitors;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The machine's displays, as its host gives them.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<IDisplay> Displays => _host.Displays;
+
+    /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
-        get => _host.Screen;
-        set => _host.Screen = value;
+        get => _host.MainDisplay.Monitor;
+        set => _host.MainDisplay.Monitor = value;
     }
 
     /// <inheritdoc/>
@@ -424,11 +432,17 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <inheritdoc/>
     public override JsonObject DisplayState(bool running) => _host.DisplayState(running);
 
-    /// <inheritdoc/>
-    public override ReadOnlySpan<byte> RenderVideo() => _host.RenderVideo();
+    /// <inheritdoc cref="IDisplay.ReadTextSurface"/>
+    public override DebugTextSurface? ReadTextSurface(string surface) => _host.MainDisplay.ReadTextSurface(surface);
 
-    /// <inheritdoc/>
-    public override (int Width, int Height) VideoSize => _host.VideoSize;
+    /// <inheritdoc cref="IDisplay.Video"/>
+    public override JsonObject? VideoState() => _host.MainDisplay.Video();
+
+    /// <inheritdoc cref="IDisplay.Render"/>
+    public override ReadOnlySpan<byte> RenderVideo() => _host.MainDisplay.Render();
+
+    /// <inheritdoc cref="IDisplay.Size"/>
+    public override (int Width, int Height) VideoSize => _host.MainDisplay.Size;
 
     /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
     public override JsonObject? TakeAudio() => _host.TakeAudio();

@@ -135,7 +135,7 @@ internal static class Benchmark
                 if (got != expected) { return $"NO, ${address:X4} holds ${got:X2} against ${expected:X2}"; }
             }
 
-            return run.RenderVideo().SequenceEqual(stepped.RenderVideo()) ? null : "NO, the picture differs";
+            return run.MainDisplay.Render().SequenceEqual(stepped.MainDisplay.Render()) ? null : "NO, the picture differs";
         }
         finally
         {

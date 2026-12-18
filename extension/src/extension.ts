@@ -10,8 +10,7 @@ import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
 import { registerSerialTerminals } from "./serialTerminal";
-import { listMachines, registerMachineFiles, samePath } from "./machineFiles";
-import { inMediaFolder, machineFileOf, mediaFolder } from "./machineMedia";
+import { registerMachineFiles } from "./machineFiles";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
 import { registerMachineMenu } from "./machineMenu";
@@ -24,6 +23,7 @@ import { registerActiveTarget } from "./activeTarget";
 import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
+import { deviceForActiveSession } from "./drives";
 import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, panelMatrixKey, webviewHtml } from "./display";
 import { movesToActive, showsFrame } from "./displayFollow";
@@ -32,6 +32,7 @@ import { PictureCache } from "./pictures";
 import { cycleCounts, groupCycleLines, isCycleLine, SessionCycles, type CycleLine } from "./cycles";
 import { extendMarkdownIt } from "./bibliographyPreview";
 import { isAdapterClosedError } from "./adapterError";
+import type { Device } from "./drives";
 
 export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: typeof extendMarkdownIt } {
     const targets = registerActiveTarget(context);
@@ -234,18 +235,19 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
         if (path !== undefined) await media({ device: "cassette", action: "insert", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
-        // A recording starts in the machine's Tapes folder, for a machine file that is not a recent quick start.
         const session = vscode.debug.activeDebugSession;
-        const machineFile = session === undefined ? undefined : machineFileOf(session.configuration, session.workspaceFolder?.uri.fsPath);
-        const folder = machineFile === undefined ? undefined
-            : await listMachines().then(list => list.recent.some(entry => samePath(entry.path, machineFile)), () => true)
-                ? undefined : mediaFolder(machineFile, "tape");
-        const path = (await inMediaFolder(folder, async () => await vscode.window.showSaveDialog({
-            title: "Record cassette to",
-            filters: { "Cassette images": ["cas", "wav"] },
-            defaultUri: folder === undefined ? undefined : vscode.Uri.file(folder)
-        }), answer => answer?.fsPath))?.fsPath;
-        if (path !== undefined) await media({ device: "cassette", action: "record", path });
+        if (session?.type !== "retrocore") { await showError("No active Retrocore debug session."); return; }
+        let body: { devices: Device[] };
+        try {
+            body = await session.customRequest("retro/devices") as { devices: Device[] };
+        } catch (error) {
+            if (vscode.debug.activeDebugSession?.id === session.id) await showError(error);
+            return;
+        }
+        const cassette = deviceForActiveSession(session.id, vscode.debug.activeDebugSession?.id, body.devices, "cassette");
+        if (vscode.debug.activeDebugSession?.id !== session.id) return;
+        if (cassette === undefined) { await showError("The active Retrocore machine has no cassette drive."); return; }
+        await vscode.commands.executeCommand("retrocore.device.record", { device: cassette, owner: session });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertDisk", async () => {

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Desktop;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Coco;
@@ -410,6 +411,29 @@ public sealed class TapeMediaTests
         Act(target, drive, "record", At(absent)).Should().BeNull();
         drive.Media?.Label.Should().Be(absent);
         File.Exists(absent).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Desktop's recording picker keeps the generation it displayed, so a tape mounted while the picker was open makes
+    ///  the initial recording request fail before it writes to the selected path.
+    /// </summary>
+    [TestMethod]
+    public void ADesktopRecordRequestRejectsATapeMountedDuringThePicker()
+    {
+        AltairDebugTarget target = Altair();
+        AltairCassette drive = target.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
+        Act(target, drive, "record", At(Path.Join(s_root, $"shown-{Guid.NewGuid():N}.tap")));
+        DeviceState shown = DeviceState.Of(drive);
+        string chosen = Path.Join(s_root, $"desktop-record-{Guid.NewGuid():N}.tap");
+        JsonObject request = MachinePane.RecordRequest(shown, chosen);
+
+        string other = Path.Join(s_root, $"other-{Guid.NewGuid():N}.tap");
+        Act(target, drive, "record", At(other));
+
+        Action record = () => Act(target, drive, "record", request);
+        record.Should().Throw<InvalidOperationException>().WithMessage("*Another tape went in*");
+        File.Exists(chosen).Should().BeFalse();
+        drive.Media?.Label.Should().Be(other);
     }
 
     /// <summary>

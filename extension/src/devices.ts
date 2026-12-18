@@ -30,8 +30,8 @@ import {
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, ejectedMediaLabel, ejectedSaveTitle, hasGuestWriteProtection, iconName, iconSvg, insertedMessage, isOutput, keptLabel, keptSummary, leaveQuestion,
-    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
-    tooltipLines, undoMessage, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
+    lockState, looksLikeText, lossless, lossyQuestion, mark, mediaLabel, mountGeneration, readOnlyQuestion, recordingConflictQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    tooltipLines, undoMessage, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, recordingRequest, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
 /** What retro/device and retro/hardware say back about media, beside the devices, to a client that speaks it. */
@@ -1257,6 +1257,15 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                     continue;
                 }
                 case "conflict": {
+                    if (current.action === "record") {
+                        const destination = body.path ? path.basename(body.path) : file;
+                        const question = recordingConflictQuestion(destination, name, body.current);
+                        const choice = await ask(question);
+                        if (choice !== question.buttons[0]) return false;
+                        current = { ...current, overwrite: { sha256: body.current?.sha256 ?? null }, generation };
+                        continue;
+                    }
+
                     // An image changed on disk since the disk was read can also be read again in its place.
                     const own = body.baseline && body.current && current.ejected === undefined && typeof current.path !== "string"
                         && current.action !== "saveVersion"
@@ -1574,15 +1583,21 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.recordKey", (node?: Node) => act(node, "record")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.record", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
+        const generation = node.device.mountGeneration ?? node.device.media?.generation;
+        const owner = "owner" in node ? node.owner : undefined;
+        const on = owner !== undefined && "customRequest" in owner
+            ? still(owner) ? onSession(owner) : undefined
+            : targetNow();
+        if (on === undefined) return;
         const output = isOutput(node.device);
         const title = output ? `Save ${node.device.name} Output` : `Record ${node.device.name} To`;
         const filters = output ? { [`${node.device.name} output`]: node.device.saveFormats ?? [] } : recordFilters(node.device);
         // A recording starts in the machine's Tapes folder.
-        const folder = output || mediumOf(node.device) !== "tape" ? undefined : await ownFolder(targetNow()?.machineFile, "tape");
+        const folder = output || mediumOf(node.device) !== "tape" ? undefined : await ownFolder(on.machineFile, "tape");
         const file = await inMediaFolder(folder,
             async () => await vscode.window.showSaveDialog({ title, filters, defaultUri: folder === undefined ? undefined : vscode.Uri.file(folder) }),
             answer => answer?.fsPath);
-        if (file) await act(node, "record", { path: file.fsPath });
+        if (file) await sendTo(on, "device", recordingRequest(node.device.id, file.fsPath, generation));
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.reset", async (node?: Node): Promise<boolean> => {

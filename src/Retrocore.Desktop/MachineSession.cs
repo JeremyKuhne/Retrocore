@@ -508,10 +508,70 @@ internal sealed class MachineSession : DisposableBase
     /// <returns>The notes, each to tell the person once.</returns>
     internal List<string> TakeOutputNotes()
     {
-        List<string> notes = [.. _outputNotes, .. Host.TakeJournalNotes()];
+        List<string> notes = [.. _outputNotes, .. Host.TakeOutputNotices(), .. Host.TakeJournalNotes()];
         _outputNotes.Clear();
         while (_mirrorNotes.TryDequeue(out string? note)) { notes.Add(note); }
         return notes;
+    }
+
+    /// <summary>
+    ///  Closes the journal before the window stops refreshing and takes its final failure notes for display.
+    /// </summary>
+    /// <param name="preflightAcknowledged">
+    ///  Whether the person acknowledged output or recording failures from preflight.
+    /// </param>
+    /// <returns>The final journal and history failure notes.</returns>
+    internal List<string> CloseJournalForExit(bool preflightAcknowledged = false)
+    {
+        List<string> notes = Host.PrepareClose();
+        if (notes.Count != 0 && !preflightAcknowledged) { return FinalCloseNotes(notes, historyFailure: null); }
+        if (preflightAcknowledged) { notes.Clear(); }
+        string? closeFailure = Host.CloseJournal();
+        if (closeFailure is not null) { notes.Add(closeFailure); }
+        notes.AddRange(Host.CommitCloseOutput());
+        notes.AddRange(TakeOutputNotes());
+        return FinalCloseNotes(notes, Host.FinalHistoryFailure);
+    }
+
+    /// <summary>
+    ///  Combines queued close notes with the immutable final history outcome, replacing stale live-status notes.
+    /// </summary>
+    /// <param name="notes">Queued close notes.</param>
+    /// <param name="historyFailure">The immutable final history failure, or null.</param>
+    /// <returns>The deduplicated notes to show.</returns>
+    internal static List<string> FinalCloseNotes(IEnumerable<string> notes, string? historyFailure)
+    {
+        List<string> final = notes.Distinct().ToList();
+        final.RemoveAll(IsHistoryStatus);
+        if (historyFailure is not null)
+        {
+            string warning = $"The media history could not be written as the machine stopped: {historyFailure}";
+            if (!final.Contains(warning)) { final.Add(warning); }
+        }
+
+        return final;
+    }
+
+    /// <summary>
+    ///  Combines a replaced host's output with its immutable final history outcome.
+    /// </summary>
+    /// <param name="notes">The replaced host's output notes.</param>
+    /// <param name="historyFailure">The immutable final history failure, or null.</param>
+    /// <returns>The deduplicated notes to show.</returns>
+    internal static List<string> ReplacementNotes(IEnumerable<string> notes, string? historyFailure)
+    {
+        List<string> final = notes.Distinct().ToList();
+        if (historyFailure is null) { return final; }
+        final.RemoveAll(IsHistoryStatus);
+        string warning = $"The media history could not be written as the machine stopped: {historyFailure}";
+        if (!final.Contains(warning)) { final.Add(warning); }
+        return final;
+    }
+
+    private static bool IsHistoryStatus(string note)
+    {
+        if (note == "The media history can be written again.") { return true; }
+        return note.StartsWith("The media history could not be written: ", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1138,7 +1198,7 @@ internal sealed class MachineSession : DisposableBase
 
         Host = after;
         before.Dispose();
-        _outputNotes.AddRange(before.OutputNotes);
+        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure));
         Keep();
         OnChanged();
     }
@@ -1151,7 +1211,7 @@ internal sealed class MachineSession : DisposableBase
         if (!disposing) { return; }
         try
         {
-            if (Host.Running) { Host.SaveRecordings(); }
+            if (Host.Running && !Host.RecordingsPreparedForClose) { Host.SaveRecordings(); }
             Keep(mirror: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

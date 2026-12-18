@@ -287,15 +287,19 @@ no blanks yet.
 
 A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
 then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
-meanwhile. Another `record` closes the first file; `eject` closes it, and later bytes are held for the next. A file
-that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so naming
-another file loses nothing; the Drives view marks it unwritable and gives the reason. A `record` or `eject` that finds
-the file cannot take what is held fails with the reason, leaving the warning and the bytes; asking again lets the
-file go, and a `record` then gives the new file every byte. When the session ends the file is closed, and the debug
-console says a file that could not be written and bytes held for no file, as they are not kept. Retrocore Desktop shows
-the warning on the device's row, and says the same things in a notification when it replaces the machine (stopping,
-restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a
-printer cannot be given a file, as there is nothing to send to it.
+meanwhile. Another `record` switches files, but if the new file cannot be opened, the first stays attached. A `record`
+to the currently writable file is refused so it is not truncated. `eject` closes the file, and later bytes are held for
+the next. A file that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so
+naming another file loses nothing; the Drives view marks it unwritable and gives the reason. A `record` or `eject` that
+finds the file cannot take what is held fails with the reason, leaving the warning and the bytes. A failed flush leaves
+the new destination untouched; asking again lets the file go, and a `record` then gives the new file every byte. When the
+session ends the file is closed, and the debug console reports files that could not be written and bytes held for no file,
+as they are not kept. A replacement is staged and published only while the selected path still has its entry revision;
+a change meanwhile leaves the destination, old binding and held bytes alone. Retrocore Desktop shows the warning on
+the device's row, and says the same things in a notification when it replaces the machine (stopping, restarting,
+switching or changing a setting). Closing the window tries these output files and the machine's own recording file
+first; a failure requires acknowledgement and leaves the binding or recording state available until the person closes.
+Off the machine a printer cannot be given a file, as there is nothing to send to it.
 
 A serial port's `send` queues characters for the machine to receive, after any already waiting, and answers `sent`, how
 many were queued, `skipped`, characters left out, and `pending`, how many now wait, beside the devices. `text` is typed
@@ -318,13 +322,17 @@ the tape is `changed` once the recorder hears anything, `save` writes it there (
 Color Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1, WAV, or the `.ba`, `.do` or `.co`
 file on it, which Save As writes, on the Model 100) with the answers a disk's save gives, a file written at the path
 since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed recording
-answers `changed` first. After that initial blank, nothing but a save writes the recording's contents, not an eject
-and not the session's end; the recovery journal keeps its unsaved changes (below). A Datasette's RECORD without a
-path writes onto the mounted tape in place; an empty Datasette can receive a blank tape, but with no backing image
-that tape is not journalled. A WAV save moves each change of level to its sample, which the machines read the same, and says so
-in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes start; a save or
-a snapshot while it records takes the bytes those bits make so far, without stopping it. A `record` with `new` set, as
-`createBlank` sends, writes the blank file only where none is, and fails, recording nothing, if one is there.
+answers `changed` first. Recording to an occupied destination asks whether to replace it with a new recording before
+detaching a changed tape. Cancel keeps both the file and the tape; to use a different file, start Record again. The
+write rechecks the accepted revision under the image lock and does not authorize a file that appears or changes
+afterward. After that initial blank, nothing but a save writes the recording's contents, not an eject and not the
+session's end; the recovery journal keeps its unsaved changes (below).
+A Datasette's RECORD without a path writes onto the mounted tape in place; an empty Datasette can receive a blank tape,
+but with no backing image that tape is not journalled. A WAV save moves each change of level to its sample, which the
+machines read the same, and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops,
+to find where bytes start; a save or a snapshot while it records takes the bytes those bits make so far, without
+stopping it. A `record` with `new` set, as `createBlank` sends, writes the blank file only where none is, and fails,
+recording nothing, if one is there.
 
 ### The default lock
 
@@ -494,11 +502,13 @@ back until the journal changes. A copy this PC wrote or took before it set the m
 kept, and said, until the set-aside journal is removed; so is an `Unsaved` folder that is not the machine's copy or
 whose `unsaved.json` cannot be read.
 
-A checkpoint waits for a drive that is writing (the Disk II in its write mode, a floppy controller in a write command,
-a recorder recording, a block device just after it wrote a block), letting the machine run, for up to five seconds;
-then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The
-disks that can be kept meanwhile are committed without waiting. A disk the machine ejects, as a program ejects a 3.5
-disk, is kept at once rather than at the next checkpoint. While a session keeps a journal, the `media` of each changed
+The periodic checkpoint starts capture at its timer tick (every 30 seconds by default) without waiting for a drive
+to stop writing. A snapshot of a writing drive is marked `midWrite` in the journal. This is a target for starting
+capture, not a deadline for the host to schedule it, acquire the machine lock, or finish writing the journal.
+Other requests still wait up to five seconds for a writing drive while the machine runs, unless a timer tick joins
+the request. The disks that can be kept meanwhile are committed without waiting. A disk the machine ejects is kept
+without waiting for another drive or the next tick. A stopped machine does not wait for drives to become idle.
+While a session keeps a journal, the `media` of each changed
 disk a checkpoint keeps has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
 has), whether that snapshot was caught mid-write, and `behind` when the journal does not hold its changes and its
 checkpoints are failing (with the `problem`, such as a full disk) or more than two intervals late. The Drives view

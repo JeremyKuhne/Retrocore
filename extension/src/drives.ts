@@ -123,6 +123,21 @@ export interface Device {
     ejected?: KeptDisk[];
 }
 
+/** Builds a recording request for the mount shown when the save picker opened. */
+export function recordingRequest(id: string, path: string, generation?: number): Record<string, unknown> {
+    return { id, action: "record", path, generation };
+}
+
+/** Finds a device only while the session that supplied its list is still the active usable session. */
+export function deviceForActiveSession(
+    originatingSession: string,
+    activeSession: string | undefined,
+    devices: Device[],
+    id: string): Device | undefined
+{
+    return originatingSession === activeSession ? devices.find(device => device.id === id) : undefined;
+}
+
 /** A disk the host keeps out of its drive, for Undo or because the machine ejected it with changes. */
 export interface KeptDisk {
     id: string;
@@ -509,6 +524,23 @@ export function conflictQuestion(file: string, drive: string, baseline: Revision
         detail: `The file changed at ${when(current.written, now)}; it was ${when(baseline.written, now)} when read. `
             + "Overwriting replaces the file's changes; they are kept as a backup.",
         buttons: ["Overwrite", "Save As..."]
+    };
+}
+
+/** Asks whether to start a recording over its selected destination, or there again if the file was deleted. */
+export function recordingConflictQuestion(file: string, drive: string, current: Revision | null | undefined): Question {
+    if (!current) {
+        return {
+            message: `${file} was deleted`,
+            detail: `Record a new tape in ${drive} there?`,
+            buttons: ["Record Here"]
+        };
+    }
+
+    return {
+        message: `${file} already exists`,
+        detail: `Starting a new recording in ${drive} writes a blank tape image there. Replace this file to continue?`,
+        buttons: ["Replace"]
     };
 }
 

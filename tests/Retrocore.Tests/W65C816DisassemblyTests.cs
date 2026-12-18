@@ -129,16 +129,51 @@ public sealed partial class W65C816DisassemblyTests
         target.Fill = 0xDB;
         target.Bytes[0x12FFFF] = 0x80;
         target.Bytes[0x120000] = 0xEA;
-        JsonObject result = client.Request("retro/memory/inspect", new JsonObject
+        JsonObject Inspect(int address) => client.Request("retro/memory/inspect", new JsonObject
         {
             ["memoryReference"] = "0x12FFFF",
-            ["address"] = 0xFFFF,
+            ["address"] = address,
             ["starts"] = new JsonArray(0xFFFF)
         });
 
-        JsonObject instruction = result.Object("instruction") ?? throw new AssertFailedException("Expected the explicit branch.");
+        JsonObject instruction = Inspect(0xFFFF).Object("instruction") ?? throw new AssertFailedException("Expected the explicit branch.");
         instruction.String("text").Should().Be("BRA $12FFEB");
         instruction.Int("size").Should().Be(2);
+        Inspect(0)["instruction"].Should().BeNull();
+        Inspect(0xFFEB).Int("referenceCount").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Matching wrapped source bytes do not make a ROM module apply to the bank's RAM.
+    /// </summary>
+    [TestMethod]
+    public void InspectorDoesNotPinSourceDataWhereItsModuleDoesNotApply()
+    {
+        using DapTestClient client = new();
+        BankedTarget target = Attach(client, 0x120000, status: 0x04, emulation: false);
+        target.Fill = 0xDB;
+        target.Bytes[0x12FFFF] = 0x01;
+        target.Bytes[0x120000] = 0x80;
+        target.Bytes[0x120001] = 0x0E;
+        string path = Path.Join(AppContext.BaseDirectory, "banked-rom-data.s");
+        AssemblyOptions options = new(W65C816Isa.Name, 0x12FFFF, 3, allowPcWrap: true);
+        AssemblyParseResult parsed = NativeAssembler.Parse(new AssemblySource("    .byte $01, $80, $0E\n", path), options);
+        parsed.Diagnostics.Should().BeEmpty();
+        AssemblyResult result = new NativeAssembler().AssembleWithLoadRanges(parsed.Project, options);
+        result.Diagnostics.Should().BeEmpty();
+        DebugInfo info = SessionField("_debug").GetValue(client.Session) as DebugInfo
+            ?? throw new AssertFailedException("No debug information.");
+
+        info.Add(new SourceMapModule(result, area: BankedArea.Rom));
+        JsonObject inspected = client.Request("retro/memory/inspect", new JsonObject
+        {
+            ["memoryReference"] = "0x120000",
+            ["address"] = 0
+        });
+
+        inspected["path"].Should().BeNull();
+        JsonObject instruction = inspected.Object("instruction") ?? throw new AssertFailedException("Expected code in RAM.");
+        instruction.String("text").Should().Be("BRA $120010");
     }
 
     /// <summary>

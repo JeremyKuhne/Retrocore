@@ -227,16 +227,21 @@ internal sealed partial class DebugSession
         bool wrap = length == ViewSize && set.PcWrapBits < set.AddressBits;
         foreach (AnalysisRegion region in regions)
         {
-            if (region.Address >= start && region.Address < end && (wrap || region.Address + region.Length <= end))
+            if (region.Address < start || region.Address >= end) { continue; }
+            if (region.Address + region.Length <= end)
             {
                 project.Regions.Add(region);
+            }
+            else if (wrap && region.Kind == AnalysisRegionKind.Code)
+            {
+                (project.PinnedInstructions ??= []).Add(region.Address);
             }
         }
 
         if (live is { } stop && stop.Address >= start && stop.Address < end)
         {
             if (stop.Mode != default) { project.DecodeModes[stop.Address] = stop.Mode; }
-            if (stop.Pin) { project.PinnedInstructions = [stop.Address]; }
+            if (stop.Pin) { (project.PinnedInstructions ??= []).Add(stop.Address); }
         }
 
         DisassemblyResult result = Disassembler.Analyze(project);
@@ -331,8 +336,8 @@ internal sealed partial class DebugSession
             if (statement is { Data: true, WrappedRanges: { } ranges } && statement.Start == start)
             {
                 wrapped = true;
-                AddWrappedRange(ranges.First);
-                AddWrappedRange(ranges.Second);
+                AddWrappedRange(ranges.First, start);
+                AddWrappedRange(ranges.Second, start);
                 continue;
             }
 
@@ -382,19 +387,27 @@ internal sealed partial class DebugSession
 
         return regions;
 
-        void AddWrappedRange(AssemblyAddressRange range)
+        void AddWrappedRange(AssemblyAddressRange range, int statementStart)
         {
-            int first = Math.Max(origin, range.Address);
             int end = Math.Min(last, range.End);
-            int length = end - first;
-            if (length <= 0
-                || startRegions.Any(region => OverlapsWindow(region, first, length, origin))
-                || regions.Any(region => Overlaps(region, first, length)))
-            {
-                return;
-            }
+            bool Applies(int at) => position(at) is { Data: true, Start: { } source }
+                && source == statementStart
+                && !startRegions.Any(region => OverlapsWindow(region, at, 1, origin))
+                && !Inside(regions, at);
 
-            regions.Add(new AnalysisRegion(first, length, AnalysisRegionKind.Data));
+            for (int first = Math.Max(origin, range.Address); first < end;)
+            {
+                if (!Applies(first))
+                {
+                    first++;
+                    continue;
+                }
+
+                int stop = first + 1;
+                while (stop < end && Applies(stop)) { stop++; }
+                regions.Add(new AnalysisRegion(first, stop - first, AnalysisRegionKind.Data));
+                first = stop;
+            }
         }
     }
 

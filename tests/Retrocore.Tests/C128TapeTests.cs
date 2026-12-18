@@ -13,8 +13,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The C64 mode tests run on the 64's ROMs, the dumps or the SDK's build (<see cref="C128MachineTests.SixtyFourRoms"/>);
-///   the C128 mode one needs the 128's dumps.
+///   The C64 mode tests run on the 64's ROMs, the dumps or the SDK's build
+///   (<see cref="C128MachineTests.SixtyFourRoms"/>); the C128 mode one needs the 128's dumps.
 ///  </para>
 /// </remarks>
 [TestClass]

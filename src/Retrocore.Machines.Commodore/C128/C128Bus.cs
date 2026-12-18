@@ -26,16 +26,17 @@ namespace Retrocore.Machines.Commodore.C128;
 ///   sees and bit 1 (HIRAM) the one the VIC-IIe sees; bit 2 (CHAREN), low, shows the VIC-IIe the character ROM; bits
 ///   3-5 are the cassette's write, key sense and motor lines; bit 6 reads the CAPS LOCK key, high while it is up; bit 7
 ///   has no line and reads 0. As inputs, bit 4 reads low while a Datasette key is down (<em>Mapping</em>'s
-///   <c>$01</c>), bit 6 while CAPS LOCK is down, and the others read high. A write to <c>$00</c> or <c>$01</c> also writes the RAM there, as on the 64.
+///   <c>$01</c>), bit 6 while CAPS LOCK is down, and the others read high. A write to <c>$00</c> or <c>$01</c> also
+///   writes the RAM there, as on the 64.
 ///  </para>
 ///  <para>
 ///   The Datasette (<see cref="Cassette"/>), in both modes, as on the 64 (the guide's chapter 16: "The cassette port
 ///   is implemented using the zero page ports available on the 8502"; <em>Mapping</em>'s <c>$01</c> and its CIA 1
 ///   entry, whose "FLAG input line [is] used in reading from and writing to tape"): bit 3 writes, the motor runs while
 ///   bit 5 drives low (<em>Mapping</em>: "Setting this bit to %0 turns on the 9-volt power supply to the motor"), and
-///   the tape's read line is CIA 1's FLAG. Bit 5 as an input reads high here and leaves the motor off; whether the 128's
-///   motor driver holds the pin low as the 64's does is open, and matters little, as both kernals make it an output at
-///   reset (the port's direction <c>$2F</c>).
+///   the tape's read line is CIA 1's FLAG. Bit 5 as an input reads high here and leaves the motor off; whether the
+///   128's motor driver holds the pin low as the 64's does is open, and matters little, as both kernals make it an
+///   output at reset (the port's direction <c>$2F</c>).
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000-$DFFF</c> (the CP/M BIOS's equates in the guide's appendix K and <em>Mapping</em>'s chapter

@@ -22,7 +22,7 @@ namespace Retrocore.Hosting;
 ///   boundaries, so an instruction the Z80 finishes after handing the bus back still counts.
 ///  </para>
 /// </remarks>
-internal sealed class SoftCardDebugTarget : DebugTargetBase
+internal sealed class SoftCardDebugTarget : DebugTargetBase, IBusTakingProcessor
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
@@ -89,29 +89,49 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// </summary>
     internal DebugMemoryBank Bank { get; }
 
-    /// <summary>
-    ///  Gets the T-states the Z80 has run, which its source lines' and calls' cycle counts are in. They stop while the
-    ///  6502 has the bus.
-    /// </summary>
-    internal ulong TStates => Card.Processor.CycleCount;
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Z80's T-states.
+    ///  </para>
+    /// </remarks>
+    public ulong OwnCycles => Card.Processor.CycleCount;
 
-    /// <summary>
-    ///  Gets the T-states the instruction at the boundary has already run, while WAIT held its opcode fetch: its
-    ///  fetch's first T-state and the wait states, which ran beside the 6502 after the Z80 gave it the bus.
-    /// </summary>
-    internal ulong HeldTStates => Card.HeldTStates;
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The T-states WAIT held the opcode fetch for: the fetch's first T-state and the wait states, which ran beside
+    ///   the 6502 after the Z80 gave it the bus.
+    ///  </para>
+    /// </remarks>
+    public ulong HeldCycles => Card.HeldTStates;
 
-    /// <summary>
-    ///  Gets how many instructions and interrupt responses the Z80 has finished, in either CPU's steps, so a data
-    ///  breakpoint its instruction hit is reported once that instruction ends, even beside the 6502.
-    /// </summary>
-    internal ulong Instructions { get; private set; }
+    /// <inheritdoc/>
+    public ulong? DrainedAt => Card.DrainedAt;
 
-    /// <summary>
-    ///  Gets whether the last <see cref="StepCycle"/> ran a Z80 T-state, rather than only the 6502 finishing its
-    ///  instruction while the Z80 waits for the bus.
-    /// </summary>
-    internal bool Stepped { get; private set; }
+    /// <inheritdoc/>
+    public int Restarts => Card.Restarts;
+
+    /// <inheritdoc/>
+    public bool RestartPending => Card.RestartPending;
+
+    /// <inheritdoc/>
+    public bool OwnsBus => Card.OwnsBus;
+
+    /// <inheritdoc/>
+    public bool Running => Card.Running;
+
+    /// <inheritdoc/>
+    public ProcessorCycle OwnLastCycle => Card.Processor.LastCycle;
+
+    /// <inheritdoc/>
+    public void TakeBus() => Card.TakeBus();
+
+    /// <inheritdoc/>
+    public ulong Instructions { get; private set; }
+
+    /// <inheritdoc/>
+    public bool Stepped { get; private set; }
 
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
@@ -155,11 +175,8 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
         _before = null;
     }
 
-    /// <summary>
-    ///  Starts tracking the Z80's calls afresh from where it is, as a launched program's entry, so a call its first
-    ///  instruction makes is on the stack.
-    /// </summary>
-    internal void Begin()
+    /// <inheritdoc/>
+    public void Begin()
     {
         Forget();
         _calls.Reset();
@@ -245,7 +262,7 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// <remarks>
     ///  <para>
     ///   The Apple's cycles, at <see cref="ClockHertz"/>, as the machine's run budgets and stops count them; the Z80's
-    ///   own are <see cref="TStates"/>.
+    ///   own are <see cref="OwnCycles"/>.
     ///  </para>
     /// </remarks>
     public override ulong CycleCount => _host.CycleCount;
@@ -362,22 +379,22 @@ internal sealed class SoftCardDebugTarget : DebugTargetBase
     /// </remarks>
     public override bool StepCycle()
     {
-        ulong before = TStates;
+        ulong before = OwnCycles;
         _host.StepTState();
-        Stepped = TStates != before;
+        Stepped = OwnCycles != before;
         return Stepped && Card.Processor.FetchedOpcode;
     }
 
-    /// <summary>
-    ///  Gets whether the next <see cref="StepCycle"/> starts an Apple cycle, in which the 6502 runs if the Z80 has given
-    ///  the bus back.
-    /// </summary>
-    internal bool StartsHostCycle => _host.StartsCycle;
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An Apple cycle, in which the 6502 runs if the Z80 has given the bus back.
+    ///  </para>
+    /// </remarks>
+    public bool StartsHostCycle => _host.StartsCycle;
 
-    /// <summary>
-    ///  Gets the 6502's cycle in the last step, when it ran one beside the Z80; null when it was held.
-    /// </summary>
-    internal ProcessorCycle? HostCycle => _host.Stepped ? _host.Processor.LastCycle : null;
+    /// <inheritdoc/>
+    public ProcessorCycle? HostCycle => _host.Stepped ? _host.Processor.LastCycle : null;
 
     /// <inheritdoc/>
     public override (uint Target, int Length)? CallAt(uint address)

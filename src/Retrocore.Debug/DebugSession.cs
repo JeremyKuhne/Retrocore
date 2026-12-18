@@ -135,15 +135,14 @@ internal sealed partial class DebugSession
     // every cycle.
     private ulong _pendingLineCycles;
 
-    // The SoftCard's Z80 while it finishes an instruction beside the 6502, that instruction's line, and the Z80's
-    // T-state count already counted on it.
-    private SoftCardDebugTarget? _z80Tail;
-    private (string Path, int Line)? _z80TailLine;
-    private ulong _z80TailMark;
+    // A processor that takes the bus, such as the SoftCard's Z80, while it finishes an instruction beside the machine's
+    // CPU, that instruction's line, and the processor's own cycle count already counted on it.
+    private IBusTakingProcessor? _busTail;
+    private (string Path, int Line)? _busTailLine;
+    private ulong _busTailMark;
 
-    // The SoftCard's Z80 when its counts were last cleared, and its T-state count then.
-    private SoftCardDebugTarget? _z80Cleared;
-    private ulong _z80ClearedAt;
+    // The processors that take the bus, each with its own cycle count when the counts were last cleared.
+    private readonly Dictionary<IBusTakingProcessor, ulong> _busClearedAt = [with(ReferenceEqualityComparer.Instance)];
 
     // The requests waiting for the lock running holds.
     private int _requestsWaiting;
@@ -458,11 +457,11 @@ internal sealed partial class DebugSession
                 _lineEntered = false;
 
                 // The Z80's unfinished instruction, or the one it waits at, counts what it runs from here on.
-                if (_z80Tail is { } tail) { _z80TailMark = tail.Card.DrainedAt ?? tail.TStates; }
-                if (SecondProcessor is SoftCardDebugTarget cleared)
+                if (_busTail is { } tail) { _busTailMark = tail.DrainedAt ?? tail.OwnCycles; }
+                _busClearedAt.Clear();
+                foreach (IBusTakingProcessor cleared in Coprocessors.OfType<IBusTakingProcessor>())
                 {
-                    _z80Cleared = cleared;
-                    _z80ClearedAt = cleared.TStates;
+                    _busClearedAt[cleared] = cleared.OwnCycles;
                 }
 
                 _callCycles.Clear();
@@ -1321,9 +1320,9 @@ internal sealed partial class DebugSession
         _cycleSource = null;
         _pendingLineCycles = 0;
         _lineEntered = false;
-        _z80Tail = null;
-        _z80TailLine = null;
-        _z80Cleared = null;
+        _busTail = null;
+        _busTailLine = null;
+        _busClearedAt.Clear();
         Target.Processor.CallStack.Reset();
         Invalidate();
 
@@ -1336,19 +1335,19 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
-            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
-            SoftCardDebugTarget? z80 = null;
-            if (sourceFile is not null
-                && SecondProcessor is SoftCardDebugTarget softCard
-                && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Processor.Cpu, softCard.Cpu))
-            {
-                z80 = softCard;
-            }
+            // A source whose .cpu is a processor's that takes the bus, as a .cpu Z80 or I8080 source on a machine with the
+            // SoftCard is the Z80's, is that processor's: it loads where its addresses reach, and it takes the bus at its
+            // entry. A bare project target is the machine's own CPU's.
+            IDebugTarget? taker = sourceFile is null
+                ? null
+                : Coprocessors.FirstOrDefault(view => view is IBusTakingProcessor
+                    && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Processor.Cpu, view.Processor.Cpu));
+
+            IBusTakingProcessor? takesBus = taker as IBusTakingProcessor;
 
             // The build preprocesses as the check did, starting on the machine's CPU; the first .cpu that remains, which
-            // made the source the Z80's, selects the Z80's instructions.
-            IDebugTarget loader = z80 ?? Target;
+            // made the source the other processor's, selects its instructions.
+            IDebugTarget loader = taker ?? Target;
             AssemblyResult result = built?.Result ?? SourceBuild.Assemble(
                 sourceFile ?? "",
                 dialect,
@@ -1357,7 +1356,7 @@ internal sealed partial class DebugSession
                 args.String("linkerConfiguration"),
                 supportedCpus: [.. Target.Processors.Select(processor => processor.Cpu)]);
 
-            if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
+            if (sourceFile is not null && taker is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
                 _builtFrom = sourceFile;
@@ -1377,9 +1376,9 @@ internal sealed partial class DebugSession
                     first ??= address;
                 }
 
-                z80?.Card.TakeBus();
+                takesBus?.TakeBus();
                 loader.Processor.ProgramCounter = CheckedAddress(built?.Entry ?? args.Int("entryAddress") ?? first ?? loader.Program.DefaultLoadAddress);
-                z80?.Begin();
+                takesBus?.Begin();
             }
 
             // MACRO-10 sources define instructions as macros, so a single-statement expansion debugs as its call. A
@@ -2178,7 +2177,7 @@ internal sealed partial class DebugSession
             // there before the other CPU runs, unless the card starts it from zero when it next has the bus, as after
             // the Apple's RESET: that step waits for the bus as for a hold. Only the Z80 stops here; any other
             // waiting CPU's step waits for the bus and then for its wait, as below.
-            if (!own && cpu.Processor.IsWaiting && cpu is SoftCardDebugTarget { Card.RestartPending: false })
+            if (!own && cpu.Processor.IsWaiting && cpu is IBusTakingProcessor { RestartPending: false })
             {
                 Stopped("step", threadId: ThreadOf(cpu));
                 return;
@@ -2375,20 +2374,20 @@ internal sealed partial class DebugSession
         bool met = atBoundary && _metBoundaries.Count != 0 && FindMet(cpu, cpu.Processor.ProgramCounter) >= 0;
         bool left = false;
         if (!atBoundary && !cpu.Processor.IsIdle) { LeftBoundary(cpu); }
-        IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
+        IDebugTarget? host = cpu is IBusTakingProcessor && !IsMachineCpu(cpu) ? Target : null;
 
         // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
         bool responding = !instruction && !atBoundary && cpu.Processor.IsTakingInterrupt;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
-        // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
+        // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_busTail).
         bool hostLine = false;
 
         // The stepped CPU, when the other has the bus, finishes an instruction beside it once it has left its boundary
         // and reached the next, though it began held there: the Z80 as its count of finished instructions shows, the
         // 6502 from its cycles beside the Z80, a one-cycle 65C02 NOP's fetch among them.
-        SoftCardDebugTarget? steppedZ80 = stepped as SoftCardDebugTarget;
-        ulong steppedFrom = steppedZ80?.Instructions ?? 0;
+        IBusTakingProcessor? steppedTaker = stepped as IBusTakingProcessor;
+        ulong steppedFrom = steppedTaker?.Instructions ?? 0;
         bool steppedLeft = stepped?.Processor is { IsInstructionBoundary: false, IsIdle: false };
 
         int budget = cpu.Processor.InstructionSteps;
@@ -2433,15 +2432,15 @@ internal sealed partial class DebugSession
 
             // The Z80 finishes its instruction after giving the bus back, and the 6502 runs beside it: a step that
             // starts an Apple cycle may fetch the 6502's next opcode, so a breakpoint there stops first.
-            bool startsHostCycle = cpu is SoftCardDebugTarget { StartsHostCycle: true };
+            bool startsHostCycle = cpu is IBusTakingProcessor { StartsHostCycle: true };
             if (startsHostCycle && !ReferenceEquals(Cpu, cpu) && Cpu.Processor.IsInstructionBoundary)
             {
                 // The rest of the Z80's instruction counts on its line, whether or not a stop comes first.
-                if (!hostLine && _z80Tail is null && _cycleSource is { } own && cpu is SoftCardDebugTarget z80)
+                if (!hostLine && _busTail is null && _cycleSource is { } own && cpu is IBusTakingProcessor taker)
                 {
-                    _z80Tail = z80;
-                    _z80TailLine = own;
-                    _z80TailMark = z80.TStates;
+                    _busTail = taker;
+                    _busTailLine = own;
+                    _busTailMark = taker.OwnCycles;
                 }
 
                 if (Hit(Cpu.Processor.ProgramCounter) is { } resumed)
@@ -2482,12 +2481,12 @@ internal sealed partial class DebugSession
             bool wasWaiting = cpu.Processor.IsWaiting;
             bool wasHeld = Held(cpu);
             instruction |= cpu.Processor.StepCycle();
-            CountZ80Tail();
+            CountBusTail();
 
             // With no breakpoints to check, the boundaries the processors beside it reach are noted as the cycle that
             // reaches them ends, so none is left over for a breakpoint set while stopped.
             if (_breakpoints.Count == 0 && Beside.Length != 0) { BesideStops(check: false); }
-            ProcessorCycle? hostCycle = host is null ? null : ((SoftCardDebugTarget)cpu).HostCycle;
+            ProcessorCycle? hostCycle = host is null ? null : ((IBusTakingProcessor)cpu).HostCycle;
             bool hostFetched = hostCycle is { IsOpcodeFetch: true, IsStalled: false };
             if (host is not null
                 && (hostFetched || host.Processor is { IsInstructionBoundary: false, IsIdle: false })
@@ -2512,10 +2511,10 @@ internal sealed partial class DebugSession
             // own steps, the 6502's in its own or beside the Z80.
             if (_watches.Count != 0)
             {
-                if (cpu is SoftCardDebugTarget z80)
+                if (cpu is IBusTakingProcessor taker)
                 {
-                    if (z80.Stepped) { WatchCoprocessor(z80); }
-                    if (z80.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
+                    if (taker.Stepped) { WatchCoprocessor(cpu, taker); }
+                    if (taker.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
                 }
                 else if (cpu is not IZ80CardHost { Stepped: false })
                 {
@@ -2523,7 +2522,7 @@ internal sealed partial class DebugSession
                 }
             }
 
-            bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
+            bool endsHostCycle = hostLine && cpu is IBusTakingProcessor { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
             // Either CPU's instruction may end in the other's steps; its watchpoints stop then, on its own thread.
@@ -2536,8 +2535,8 @@ internal sealed partial class DebugSession
             if (stepped is not null)
             {
                 steppedLeft |= hostFetched || stepped.Processor is { IsInstructionBoundary: false, IsIdle: false };
-                _steppedFinished = steppedZ80 is not null
-                    ? steppedZ80.Instructions != steppedFrom
+                _steppedFinished = steppedTaker is not null
+                    ? steppedTaker.Instructions != steppedFrom
                     : steppedLeft && stepped.Processor.IsInstructionBoundary;
             }
 
@@ -2563,7 +2562,7 @@ internal sealed partial class DebugSession
 
             // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there. Its
             // instruction has not finished, so the watchpoints it hit wait for its end.
-            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return true; }
+            if (cpu is IBusTakingProcessor { Running: false }) { return true; }
 
             // An idle CPU may stay so for any time, so its cycles go back to the run loop one at a time; the next
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
@@ -2581,21 +2580,20 @@ internal sealed partial class DebugSession
 
     // Counts the T-states the Z80 runs finishing its instruction beside the 6502 on that instruction's line, in
     // whichever CPU's steps they run, a stop between them included, up to the boundary the Z80 drains to.
-    private void CountZ80Tail()
+    private void CountBusTail()
     {
-        if (_z80Tail is not { } z80) { return; }
-        Machines.Apple2.Z80Card card = z80.Card;
-        ulong now = card.DrainedAt ?? z80.TStates;
-        if (now > _z80TailMark && _z80TailLine is { } line)
+        if (_busTail is not { } taker) { return; }
+        ulong now = taker.DrainedAt ?? taker.OwnCycles;
+        if (now > _busTailMark && _busTailLine is { } line)
         {
-            _lineCycles.Update(line, now - _z80TailMark, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);
+            _lineCycles.Update(line, now - _busTailMark, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);
         }
 
-        _z80TailMark = now;
-        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(SecondProcessor, z80))
+        _busTailMark = now;
+        if (taker.DrainedAt is not null || !taker.Running || taker.OwnsBus || !IsCoprocessor(taker))
         {
-            _z80Tail = null;
-            _z80TailLine = null;
+            _busTail = null;
+            _busTailLine = null;
         }
     }
 
@@ -2654,16 +2652,19 @@ internal sealed partial class DebugSession
         // Contracts follow the machine's CPU, whose routines the SDK documents.
         if (!machineCpu)
         {
-            if (cpu is SoftCardDebugTarget z80)
+            if (cpu is IBusTakingProcessor taker)
             {
                 // An instruction the Z80 goes on with once the 6502 gives the bus back started before: its fetch's
                 // first T-state and the wait states ran while the 6502 had the bus. Those before a clear are gone.
-                ulong held = z80.HeldTStates;
-                if (ReferenceEquals(z80, _z80Cleared)) { held = Math.Min(held, z80.TStates - _z80ClearedAt); }
+                ulong held = taker.HeldCycles;
+                if (_busClearedAt.TryGetValue(taker, out ulong cleared))
+                {
+                    held = Math.Min(held, taker.OwnCycles - cleared);
+                }
 
                 _pendingLineCycles += held;
                 _sourceCyclesDirty |= _coprocessorCallCycles.Observe(
-                    pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
+                    pc, cpu.Processor.CallAt(pc)?.Length, stack, taker.OwnCycles - held, _cycleSource);
             }
 
             return true;

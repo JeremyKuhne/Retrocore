@@ -39,7 +39,7 @@ internal sealed partial class DebugSession
     private void FreezeCycle(IDebugTarget cpu)
     {
         if (cpu.Processor.LastCycle.Operation is BusOperation.Write or BusOperation.IoWrite
-            || cpu is SoftCardDebugTarget { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite })
+            || cpu is IBusTakingProcessor { HostCycle.Operation: BusOperation.Write or BusOperation.IoWrite })
         {
             _freezeWritten = true;
         }

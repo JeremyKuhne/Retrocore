@@ -21,6 +21,11 @@ internal sealed partial class DebugSession
     ///  The memory bank it watches, matching an access only when the memory map sends it there; null for any access
     ///  to the addresses.
     /// </param>
+    /// <param name="Own">
+    ///  Whether <paramref name="Bank"/> is the own address space of a processor that takes the bus, such as the
+    ///  SoftCard Z80's, so that processor's cycles in its own addresses match it rather than the machine's. Decided when
+    ///  the watch is made, and kept after the processor's card is replaced or removed.
+    /// </param>
     private sealed record DataWatch(
         int Start,
         int Length,
@@ -28,7 +33,8 @@ internal sealed partial class DebugSession
         bool Reads,
         bool Writes,
         BreakpointState Breakpoint,
-        DebugMemoryBank? Bank = null)
+        DebugMemoryBank? Bank = null,
+        bool Own = false)
     {
         /// <summary>
         ///  Tests whether a bus operation accesses what the watch watches. Unqualified address or direction pins

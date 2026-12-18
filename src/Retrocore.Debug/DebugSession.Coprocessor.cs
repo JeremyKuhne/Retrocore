@@ -99,6 +99,17 @@ internal sealed partial class DebugSession
         return null;
     }
 
+    // Whether a processor's view is one of the machine's coprocessors now: false once its card has gone.
+    private bool IsCoprocessor(object view)
+    {
+        foreach (CoprocessorThread thread in CoprocessorThreads)
+        {
+            if (ReferenceEquals(thread.View, view)) { return true; }
+        }
+
+        return false;
+    }
+
     // The machine's second processor, such as the SoftCard's Z80, whose thread is FirstCoprocessorThread; null
     // without one.
     private IDebugTarget? SecondProcessor => CoprocessorOf(FirstCoprocessorThread);

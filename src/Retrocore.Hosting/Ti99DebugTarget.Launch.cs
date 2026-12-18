@@ -34,7 +34,7 @@ internal sealed partial class Ti99DebugTarget
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <returns>The target, at power-on and not yet run.</returns>
+    /// <returns>The target, at the reset vector's entry: the RESET sequence has run, setting WP and PC.</returns>
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static Ti99DebugTarget Launch(JsonObject args)
     {
@@ -49,6 +49,10 @@ internal sealed partial class Ti99DebugTarget
 
         Ti99DebugTarget target = new(new Ti99Machine(roms, Tms9918Model.Tms9918A));
         target.SetSound(args.String("sound") ?? "speaker");
+
+        // The RESET sequence, which loads WP and PC from the vector, so that a launch's program can be given its
+        // address and run with the ROM's workspace.
+        target.Stepper.Step();
         return target;
     }
 
@@ -60,14 +64,15 @@ internal sealed partial class Ti99DebugTarget
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
     /// <remarks>
     ///  <para>
-    ///   The ROM's halves are its words' high and low bytes: the high byte, the most significant, is the even one, as
-    ///   the TMS 9900 addresses a word's bytes (TMS 9900 data manual §2), so the halves interleave with the high byte
-    ///   first.
+    ///   The ROM's halves are its chips': U610 drives CD0-CD7, the even byte, the most significant as the TMS 9900
+    ///   orders a word's bytes (TMS 9900 data manual §2), and U611 CD8-CD15, the odd one (schematic sheet 2), so the
+    ///   halves interleave with U610's first.
     ///  </para>
     /// </remarks>
     internal static Ti99Roms LoadRoms(string directory)
     {
-        string folder = File.Exists(Path.Join(directory, HighBytes)) ? directory : Path.Join(directory, "ti99_4a");
+        string set = Path.Join(directory, "ti99_4a");
+        string folder = !File.Exists(Path.Join(directory, HighBytes)) && Directory.Exists(set) ? set : directory;
         byte[] high = File.ReadAllBytes(Path.Join(folder, HighBytes));
         byte[] low = File.ReadAllBytes(Path.Join(folder, LowBytes));
         if (high.Length != Ti99Bus.RomSize / 2 || low.Length != Ti99Bus.RomSize / 2)

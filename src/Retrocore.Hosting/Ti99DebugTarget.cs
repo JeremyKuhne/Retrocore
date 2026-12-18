@@ -5,7 +5,6 @@
 using Retrocore.Cpu.Tms9900;
 using Retrocore.Isa;
 using Retrocore.Machines;
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Ti99;
 using System.Text.Json.Nodes;
@@ -20,7 +19,8 @@ namespace Retrocore.Hosting;
 ///   A step is the processor's: an instruction, the RESET, LOAD or interrupt sequence, one pass of the idle state, or
 ///   a clock of the hold state (<see cref="ProcessorStepper"/>). The registers are the processor's own, PC, WP and ST;
 ///   the workspace registers R0-R15 are memory, at WP. A program loads into the scratchpad, the console's only RAM
-///   until the memory expansion and cartridges come.
+///   until the memory expansion and cartridges come. A launch runs the RESET sequence, so a program loaded then runs
+///   with the console ROM's workspace, <c>&gt;83E0</c> in TI's ROM.
 ///  </para>
 /// </remarks>
 internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarget.ProcessorStepper>
@@ -102,10 +102,21 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Setting it moves the processor to the address as running there: it leaves the idle state, and a RESET or
+    ///   LOAD not yet taken is dropped (<see cref="Tms9900Processor{TBus}.Registers"/>).
+    ///  </para>
+    /// </remarks>
     public override uint ProgramCounter
     {
         get => _machine.Console.Processor.Registers.ProgramCounter;
-        set => ((ICpuDebugView)_machine.Console.Processor).TrySetRegister("PC", value & 0xFFFF);
+        set
+        {
+            Tms9900Registers registers = _machine.Console.Processor.Registers;
+            registers.ProgramCounter = (ushort)value;
+            _machine.Console.Processor.Registers = registers;
+        }
     }
 
     /// <inheritdoc/>
@@ -206,7 +217,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     public override JsonObject MachineState() => new()
     {
         ["machine"] = DebugMachines.Ti99,
-        ["model"] = ModelName,
+        ["model"] = ContractModel,
         ["cycles"] = CycleCount
     };
 
@@ -224,14 +235,14 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// <inheritdoc/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
-        new("model", "Model", ModelName, "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
+        new("model", "Model", ContractModel, "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."),
         new(
             "rom",
             "ROM",
             "Console ROM (8K), GROMs 0-2 (18K)",
             "MAME's ti99_4a dumps from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder."),
         new("memory", "Memory", "256 bytes of RAM, 16 KB of video RAM", "The scratchpad repeats through >8000->83FF."),
-        new("video", "Video", VideoName, "Its interrupt reaches the processor through the TMS 9901."),
+        new("video", "Video", "TMS9918A", "Its interrupt reaches the processor through the TMS 9901."),
         new(
             "sound",
             "Sound",
@@ -268,12 +279,6 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     ///  </para>
     /// </remarks>
     protected override ResetKind ResetKind => ResetKind.PowerOn;
-
-    private bool IsPal => _machine.Console.Bus.Video.Model == Tms9918Model.Tms9929A;
-
-    private string ModelName => IsPal ? "TI-99/4A (PAL)" : "TI-99/4A";
-
-    private string VideoName => IsPal ? "TMS9929A" : "TMS9918A";
 
     private JsonObject VideoObject() => new()
     {

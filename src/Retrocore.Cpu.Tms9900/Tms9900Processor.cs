@@ -171,6 +171,11 @@ public sealed partial class Tms9900Processor<TBus>
     public bool IsLoadPending => _loadPending;
 
     /// <summary>
+    ///  Gets whether RESET has been asserted and its sequence not yet run, as at power-up.
+    /// </summary>
+    public bool IsResetPending => _resetPending;
+
+    /// <summary>
     ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in the idle state. The hold state
     ///  does not change it, as a line that holds the processor changes no core's status; <see cref="IsHeld"/> shows
     ///  it.

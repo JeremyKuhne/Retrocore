@@ -22,8 +22,8 @@ public class Ti99DebugTargetTests
     private const ushort Idle = 0x0340;
 
     /// <summary>
-    ///  A launch interleaves the ROM's halves, high bytes even, and loads the GROMs; the first step runs RESET's
-    ///  sequence to the vector's entry, and the next runs the instruction there.
+    ///  A launch interleaves the ROM's halves, high bytes even, loads the GROMs and runs RESET's sequence to the
+    ///  vector's entry; a step runs the instruction there. A reset stops at the entry only once its sequence has run.
     /// </summary>
     [TestMethod]
     public void LaunchesFromMameDumps()
@@ -42,8 +42,7 @@ public class Ti99DebugTargetTests
             rows.Should().Equal("model", "rom", "memory", "video", "sound", "keyboard");
             target.Hardware()[4].Value.Should().Be("off");
 
-            target.StepCycle().Should().BeFalse("RESET's sequence fetches no opcode");
-            target.ProgramCounter.Should().Be(ResetEntry);
+            target.ProgramCounter.Should().Be(ResetEntry, "the launch ran RESET's sequence");
             DebugFrame frame = target.Frame;
             target.Registers.Value(frame, "WP").Should().Be(ResetWorkspace);
             target.Registers.Value(frame, "PC").Should().Be(ResetEntry);
@@ -58,7 +57,8 @@ public class Ti99DebugTargetTests
             target.CallStack.Frames(target.Frame).Should().HaveCount(1);
 
             target.Reset();
-            target.StepCycle();
+            target.TakeResetStop().Should().BeFalse("PC is at the entry, but RESET's sequence has not run");
+            target.StepCycle().Should().BeFalse("RESET's sequence fetches no opcode");
             target.TakeResetStop().Should().BeTrue("the reset stops at the vector's entry");
         }
         finally
@@ -68,8 +68,9 @@ public class Ti99DebugTargetTests
     }
 
     /// <summary>
-    ///  A program loads into the scratchpad and runs there; <c>IDLE</c> fetches its opcode and leaves the processor
-    ///  waiting. Bytes outside the scratchpad are refused.
+    ///  A program loads into the scratchpad and runs there from a launch, with the ROM's workspace; <c>IDLE</c>
+    ///  fetches its opcode and leaves the processor waiting, until the program counter is set. Bytes outside the
+    ///  scratchpad are refused.
     /// </summary>
     [TestMethod]
     public void RunsAProgramInTheScratchpad()
@@ -78,7 +79,6 @@ public class Ti99DebugTargetTests
         try
         {
             using Ti99DebugTarget target = Launch(folder);
-            target.StepCycle();
             target.DefaultLoadAddress.Should().Be(0x8300);
             target.Load(0x8300, [(byte)(Idle >> 8), Idle & 0xFF]);
             target.Peek(0x8301).Should().Be(Idle & 0xFF);
@@ -89,6 +89,9 @@ public class Ti99DebugTargetTests
             target.IsWaiting.Should().BeTrue();
             target.IsIdle.Should().BeTrue();
             target.StepCycle().Should().BeFalse("a pass of the idle state fetches nothing");
+            target.ProgramCounter = 0x8300;
+            target.IsWaiting.Should().BeFalse("setting PC leaves the idle state");
+            target.Registers.Value(target.Frame, "WP").Should().Be(ResetWorkspace);
 
             Action outside = () => target.Load(0x82FF, [0, 0]);
             outside.Should().Throw<ArgumentException>().WithMessage("*scratchpad*");

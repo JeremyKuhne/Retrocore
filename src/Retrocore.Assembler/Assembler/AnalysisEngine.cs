@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.W65C816;
 using Retrocore.Isa;
 using System.Buffers;
 using System.Collections;
@@ -29,7 +30,7 @@ namespace Retrocore.Assembler;
 ///   accepted instructions are materialized into independent output storage before the rental is returned.
 ///  </para>
 /// </remarks>
-internal sealed class AnalysisEngine
+internal sealed partial class AnalysisEngine
 {
     private const int UnownedOffset = -1;
 
@@ -95,6 +96,12 @@ internal sealed class AnalysisEngine
         {
             if (Validate())
             {
+                if (_project.InferDecodeModes)
+                {
+                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
+                    _inferredModes = InferModes(_references.AsSpan(0, _referenceCount));
+                }
+
                 foreach (AnalysisRegion region in _project.Regions)
                 {
                     // A caller's code range remains code even after an otherwise terminal instruction.
@@ -119,7 +126,11 @@ internal sealed class AnalysisEngine
                 }
                 else
                 {
-                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
+                    if (!_project.InferDecodeModes && _project.FollowVectors && _project.CpuVectors)
+                    {
+                        FollowCpuVectors();
+                    }
+
                     foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
                     while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
                 }
@@ -227,6 +238,11 @@ internal sealed class AnalysisEngine
         if (!Enum.IsDefined(_project.Mode))
         {
             Error("RCDIS001", _project.Origin, "The analysis mode is invalid.");
+        }
+
+        if (_project.InferDecodeModes && (_project.Mode != DisassemblyMode.Flow || _set != W65C816Isa.Set))
+        {
+            Error("RCDIS014", _project.Origin, "Mode inference requires W65C816 flow analysis.");
         }
 
         HashSet<string> names = [with(StringComparer.Ordinal)];
@@ -389,7 +405,7 @@ internal sealed class AnalysisEngine
             }
 
             int maximum = !linear && !pinned && circular ? _length : end - cursor;
-            IsaDecodeState state = _project.DecodeModeHints?.GetValueOrDefault(_map.AddressAtOffset(offset)) ?? default;
+            IsaDecodeState state = DecodeModeAt(offset);
             if (!_map.TryDecode(_project.Image.Span, offset, maximum, circular, _set, state, out DisassembledInstruction instruction, out bool needsMode))
             {
                 uint address = _map.AddressAtOffset(offset);

@@ -437,6 +437,265 @@ public sealed class W65C816AnalysisTests
     }
 
     /// <summary>
+    ///  Reset and IRQ vectors that enter in emulation establish eight-bit immediate widths at the handler.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowStartsEmulationVectorsInEmulation()
+    {
+        AnalysisProject project = new(
+            [0x00, 0x00, 0x00, 0x00, 0xA9, 0x42, 0xDB], 0xFFFC, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.EntryPoints.Clear();
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction(0, out DisassembledInstruction load).Should().BeTrue();
+        load.Size.Should().Be(2);
+        result.TryGetInstruction(2, out DisassembledInstruction stop).Should().BeTrue();
+        stop.Mnemonic.Should().Be("STP");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  The callee inherits the entry mode, but a call without a summary supplies no mode on its return path.
+    /// </summary>
+    /// <param name="pinCall">Whether the call instruction has a code reservation.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void ModeFlowDoesNotAssumeCallsPreserveTheMode(bool pinCall)
+    {
+        // Either possible width of the caller's LDA stops before the callee.
+        AnalysisProject project = new([0x20, 0x07, 0x80, 0xA9, 0x12, 0xDB, 0xDB, 0xA2, 0x42, 0x60], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: true, M: null, X: null);
+        if (pinCall)
+        {
+            project.Regions.Add(new(0x128000, 3, AnalysisRegionKind.Code));
+            project.EntryPoints.Add(0x128003);
+        }
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128007u, 0x128009u);
+        DisassemblyDiagnostic warning = result.Diagnostics.Should().ContainSingle().Which;
+        warning.Address.Should().Be(0x128003);
+        warning.Code.Should().Be("RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A computed return can enter an otherwise direct mode join with a different width.
+    /// </summary>
+    [TestMethod]
+    public void StackDirectedReturnLeavesTheJoinUnknown()
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x04, 0xE2, 0x20, 0x80, 0x06, 0xC2, 0x20, 0xF4, 0x0B, 0x80, 0x60, 0xA9, 0x42, 0xDB, 0xDB],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x12800C, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x12800C && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A pinned indexed jump is an opaque path even when another root cannot reach its source.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowAccountsForOpaqueTransfersInPinnedCode()
+    {
+        AnalysisProject project = new(
+            [0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB, 0xC2, 0x20, 0x7C, 0x0B, 0x80, 0x02, 0x80],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128006, 5, AnalysisRegionKind.Code));
+        project.Regions.Add(new(0x12800B, 2, AnalysisRegionKind.Data));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128008, out _).Should().BeTrue();
+        result.TryGetInstruction(0x128002, out _).Should().BeFalse();
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Later pinned code can contribute a conflicting mode even if it follows a terminator in address order.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowJoinsEdgesFromLaterPinnedFragments()
+    {
+        AnalysisProject project = new(
+            [0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB, 0xDB, 0xC2, 0x20, 0x4C, 0x02, 0x80],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128006, 6, AnalysisRegionKind.Code));
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128009, out _).Should().BeTrue();
+        result.TryGetInstruction(0x128002, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x128002 && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A whole code reservation can use the converged widths at its instruction starts.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDecodesAWholePinnedRange()
+    {
+        AnalysisProject project = new([0xE2, 0x20, 0xA9, 0x42, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.Regions.Add(new(0x128000, 5, AnalysisRegionKind.Code));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128002u, 0x128004u);
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A pinned fragment reached by a modeled transfer retains that edge's mode or return frame.
+    /// </summary>
+    /// <param name="hex">The code reservation, including the fragment after a terminator.</param>
+    /// <param name="immediate">The address of the immediate whose width is known.</param>
+    [TestMethod]
+    [DataRow("E2208000A942DB", 0x128004u)]
+    [DataRow("200880E220A942DB60", 0x128005u)]
+    public void ModeFlowKeepsModeledEdgesIntoLaterPinnedFragments(string hex, uint immediate)
+    {
+        byte[] image = Convert.FromHexString(hex);
+        AnalysisProject project = new(image, 0x128000, W65C816Isa.Set) { InferDecodeModes = true };
+        project.Regions.Add(new(0x128000, image.Length, AnalysisRegionKind.Code));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.TryGetInstruction(immediate, out DisassembledInstruction instruction).Should().BeTrue();
+        instruction.Size.Should().Be(2);
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Fallthrough from bounded code must not discover the unpinned bytes past the reservation.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowStopsAtTheEndOfAnUnreachedCodeReservation()
+    {
+        AnalysisProject project = new(
+            [0xEA, 0xE2, 0x20, 0x80, 0x01, 0xDB, 0xA9, 0x42, 0xDB, 0xDB], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.EntryPoints.Clear();
+        project.Regions.Add(new(0x128000, 1, AnalysisRegionKind.Code));
+        project.Regions.Add(new(0x128005, 5, AnalysisRegionKind.Code));
+
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128005u);
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x128006 && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A reachable store can change a pointer the ordinary disassembler reads from the image.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowDoesNotTreatPinnedPointerBytesAsImmutable()
+    {
+        AnalysisProject project = new(
+            [0xD0, 0x02, 0x80, 0x0C, 0xA9, 0x10, 0x8F, 0x14, 0x80, 0, 0xC2, 0x20, 0x6C, 0x14, 0x80, 0xDB, 0xA9, 0x42, 0xDB, 0xDB, 0x0F, 0x80],
+            0x8000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x8000] = new(E: false, M: true, X: null);
+        project.Regions.Add(new(0x8014, 2, AnalysisRegionKind.Data));
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x8010, out _).Should().BeFalse();
+        result.Diagnostics.Should().Contain(diagnostic => diagnostic.Address == 0x8010 && diagnostic.Code == "RCDIS012");
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A loop can contribute more than one incoming mode without changing a width set on every iteration.
+    /// </summary>
+    [TestMethod]
+    public void ModeFlowRevisitsLoopsUntilTheirWidthsAgree()
+    {
+        // REP #$20; LDA #$1234; BRA back to REP.
+        AnalysisProject project = new([0xC2, 0x20, 0xA9, 0x34, 0x12, 0x80, 0xF9], 0x128000, W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128002u, 0x128005u);
+        result.Instructions[1].Size.Should().Be(3);
+        Reassemble(result);
+    }
+
+    /// <summary>
+    ///  A carry branch can contribute only the widths reachable from its incoming carry.
+    /// </summary>
+    /// <param name="before">A carry-clearing instruction or an instruction leaving carry unknown.</param>
+    /// <param name="branch">The carry branch opcode.</param>
+    /// <param name="size">The expected immediate instruction size, or zero when both widths are possible.</param>
+    [TestMethod]
+    [DataRow(0x18, 0xB0, 3)]
+    [DataRow(0x18, 0x90, 2)]
+    [DataRow(0xEA, 0xB0, 0)]
+    public void ModeFlowUsesKnownCarryAtConditionalEdges(int before, int branch, int size)
+    {
+        AnalysisProject project = new(
+            [(byte)before, (byte)branch, 0x04, 0xC2, 0x20, 0x80, 0x02, 0xE2, 0x20, 0xA9, 0x42, 0xDB, 0xDB],
+            0x128000,
+            W65C816Isa.Set)
+        {
+            InferDecodeModes = true
+        };
+
+        project.DecodeModes[0x128000] = new(E: false, M: null, X: null);
+        DisassemblyResult result = Disassembler.Analyze(project);
+
+        result.TryGetInstruction(0x128009, out DisassembledInstruction instruction).Should().Be(size != 0);
+        if (size != 0) { instruction.Size.Should().Be(size); }
+        Reassemble(result);
+    }
+
+    /// <summary>
     ///  An incomplete code pin does not resolve the next instruction, but a separate pin can start a new trace.
     /// </summary>
     /// <param name="pinSize">The number of immediate-instruction bytes in the first pin.</param>

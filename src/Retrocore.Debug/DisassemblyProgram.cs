@@ -33,7 +33,12 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
     internal AnalysisProject Project(IReadOnlyDictionary<uint, string> machine)
     {
         CheckWidth();
-        AnalysisProject project = new(Image, Origin, Set) { CpuVectors = Hints.CpuVectors };
+        AnalysisProject project = new(Image, Origin, Set)
+        {
+            CpuVectors = Hints.CpuVectors,
+            InferDecodeModes = Hints.InferModes
+        };
+
         AnalysisImageMap map = project.ImageMap;
         foreach ((uint address, IsaDecodeState state) in Hints.Modes) { project.DecodeModes.Add(address, state); }
 
@@ -77,9 +82,9 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
             if (end - map.Length > firstPin) { continue; }
             firstPin = Math.Min(firstPin, offset);
             claimed = end;
-            if (end > map.Length || map.AddressAtOffset(end - 1) != entry + instruction.Size - 1)
+            if (project.InferDecodeModes || end > map.Length || map.AddressAtOffset(end - 1) != entry + instruction.Size - 1)
             {
-                // A region is a linear address range. An exact instruction pin can claim both sides of the seam.
+                // Exact pins can wrap and retain their real flow instead of seeding an unrelated continuation entry.
                 (project.PinnedInstructions ??= []).Add(entry);
                 continue;
             }

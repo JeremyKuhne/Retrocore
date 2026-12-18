@@ -35,7 +35,7 @@ namespace Retrocore.Debug;
 ///   <c>inline</c> ones are followed by that many bytes, or by a zero-terminated string, before execution goes on.
 ///   <c>vectors</c> false leaves out the CPU's vectors and restarts as entry points.
 ///   <c>modes</c> maps 65C816 instruction addresses to one or more boolean bits <c>e</c>, <c>m</c>, and <c>x</c>.
-///   A mode hint applies only at its own address.
+///   A mode hint applies at its own address. <c>inferModes</c> enables W65C816 mode propagation along known paths.
 ///  </para>
 ///  <para>
 ///   An address with a bank's name before it, such as <c>"aux:$0400"</c>, which Retrocore Memory writes for marks
@@ -73,6 +73,11 @@ internal sealed class DisassemblyHints
     ///  Gets explicit mode bits for individual instruction addresses.
     /// </summary>
     internal Dictionary<uint, IsaDecodeState> Modes { get; } = [];
+
+    /// <summary>
+    ///  Gets whether to infer modes at other instruction boundaries.
+    /// </summary>
+    internal bool InferModes { get; private set; }
 
     /// <summary>
     ///  Gets whether the CPU's own vectors are entry points, such as the 6502's reset vector or the Z80's restarts;
@@ -128,6 +133,16 @@ internal sealed class DisassemblyHints
         }
 
         if (root["vectors"] is JsonValue vectors) { hints.CpuVectors = vectors.GetValue<bool>(); }
+
+        if (root.TryGetPropertyValue("inferModes", out JsonNode? inference))
+        {
+            if (inference is not JsonValue flag || !flag.TryGetValue(out bool infer))
+            {
+                throw new InvalidDataException("The inferModes hint must be boolean.");
+            }
+
+            hints.InferModes = infer;
+        }
 
         if (root.TryGetPropertyValue("modes", out JsonNode? modeHints))
         {

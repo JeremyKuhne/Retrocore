@@ -151,6 +151,55 @@ public sealed class W65C816ToolingTests
     }
 
     /// <summary>
+    ///  Opt-in flow follows the widths established by CLC, XCE, REP and SEP without changing export bytes.
+    /// </summary>
+    /// <param name="pinStart">Whether the first instruction also has an exact code mark.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public async Task ModeFlowTracksBothImmediateWidths(bool pinStart)
+    {
+        // CLC; XCE; REP #$20; LDA #$1234; SEP #$10; LDX #$56; STP.
+        File.WriteAllBytes(Path.Join(_folder, "flow.bin"), [0x18, 0xFB, 0xC2, 0x20, 0xA9, 0x34, 0x12, 0xE2, 0x10, 0xA2, 0x56, 0xDB]);
+        File.WriteAllText(Path.Join(_folder, "hints.json"), pinStart
+            ? """{"inferModes":true,"entries":["$128000"]}"""
+            : """{"inferModes":true}""");
+
+        var export = await Run("--disassemble", "flow.bin", "flow.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        File.ReadAllText(Path.Join(_folder, "flow.asm")).Should().Contain(".byte $A9, $34, $12")
+            .And.Contain(".byte $A2, $56").And.Contain("    STP");
+    }
+
+    /// <summary>
+    ///  A control-flow join can decode an immediate only if its incoming paths agree on the width.
+    /// </summary>
+    /// <param name="agree">Whether both paths set M rather than one path clearing it.</param>
+    /// <returns>The test task.</returns>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public async Task ModeFlowJoinsBeforeChoosingAnImmediateWidth(bool agree)
+    {
+        // BNE Right; SEP #$20; BRA Join; Right: SEP/REP #$20; Join: LDA #$42; STP.
+        File.WriteAllBytes(Path.Join(_folder, "join.bin"),
+        [
+            0xD0, 0x04, 0xE2, 0x20, 0x80, 0x02, agree ? (byte)0xE2 : (byte)0xC2, 0x20,
+            0xA9, 0x42, 0xDB
+        ]);
+
+        File.WriteAllText(Path.Join(_folder, "hints.json"), """{"inferModes":true,"modes":{"$128000":{"e":false}}}""");
+        var export = await Run("--disassemble", "join.bin", "join.asm", "--cpu", "W65C816", "--origin", "$128000", "--hints", "hints.json");
+        export.Code.Should().Be(0, export.Error);
+        export.Output.Should().Contain("It assembles to the same bytes.");
+        string source = File.ReadAllText(Path.Join(_folder, "join.asm"));
+        if (agree) { source.Should().Contain("    STP"); }
+        else { source.Should().NotContain("    STP").And.Contain(".byte $A9, $42, $DB"); }
+    }
+
+    /// <summary>
     ///  An explicit linear origin gap keeps its load addresses even at a bank boundary.
     /// </summary>
     /// <param name="origin">The start address passed to the command.</param>

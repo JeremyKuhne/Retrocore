@@ -89,6 +89,15 @@ public sealed class AnalysisProject
     public IDictionary<uint, IsaDecodeState> DecodeModes => _decodeModes ??= [];
 
     /// <summary>
+    ///  Gets or sets whether W65C816 flow analysis infers mode changes along statically known paths.
+    /// </summary>
+    /// <remarks>
+    ///  By default only exact <see cref="DecodeModes"/> hints are used. Inferred widths must agree on every
+    ///  modeled incoming path, and unresolved transfers leave the hints-only behavior in place.
+    /// </remarks>
+    public bool InferDecodeModes { get; set; }
+
+    /// <summary>
     ///  Gets the configured hints without allocating a collection for a project that has none.
     /// </summary>
     internal IReadOnlyDictionary<uint, IsaDecodeState>? DecodeModeHints => _decodeModes;

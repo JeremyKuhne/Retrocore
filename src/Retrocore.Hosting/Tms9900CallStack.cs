@@ -15,7 +15,8 @@ namespace Retrocore.Hosting;
 ///   <c>BL</c> keeps its return address in R11 of the workspace it runs in, and the routine returns with
 ///   <c>B *R11</c> (<c>RT</c>). <c>BLWP</c>, <c>XOP</c>, an interrupt and LOAD switch to a new workspace and keep the
 ///   caller's WP, PC and ST in its R13, R14 and R15, and the routine returns with <c>RTWP</c>, which loads them back
-///   (TMS 9900 data manual §3.5.7, §3.5.3 and §3.5.10, and §2.10, for the interrupt's and LOAD's sequences).
+///   (TMS 9900 data manual §3.5.4, §3.5.3 and §3.5.12, and §2.1-2.2 and §2.7 for the interrupt's and LOAD's
+///   sequences).
 ///  </para>
 ///  <para>
 ///   With no stack pointer to watch, a frame ends by the instruction that returns from it, in the workspace it was

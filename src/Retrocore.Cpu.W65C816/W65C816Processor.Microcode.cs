@@ -9,10 +9,10 @@ internal sealed partial class W65C816Processor<TBus>
     // WDC W65C816S data sheet, Table 5-7. Steps describe clock order; register-only transfers happen on completion.
     private void StartInstruction(byte opcode)
     {
+        _state.Sequence = W65C816Sequence.Instruction;
         _state.Opcode = opcode;
         _state.NextStep = _state.StepCount = 0;
-        // WDC §7.1 lists the multibyte exceptions; the pinned AB trace also shows a full-width PLB pull.
-        _state.LinearStack = opcode is 0x0B or 0x22 or 0x2B or 0x62 or 0x6B or 0xAB or 0xD4 or 0xF4 or 0xFC;
+        _state.LinearStack = W65C816Stack.UsesLinearAddressing(opcode);
         switch (opcode)
         {
             case 0xEA: // NOP
@@ -272,6 +272,8 @@ internal sealed partial class W65C816Processor<TBus>
     {
         if (step == MicroStep.Opcode)
         {
+            // Only a block move can queue another opcode before its boundary. A changed opcode ends that move.
+            _state.StartedInstruction = _state.NextStep == _state.StepCount || _state.BusValue != _state.Opcode;
             AdvanceProgram();
             StartInstruction(_state.BusValue);
             _state.FetchedOpcode = true;

@@ -174,6 +174,12 @@ internal sealed partial class W65C816Processor<TBus>
         /// <inheritdoc cref="W65C816Processor{TBus}.FetchedOpcode"/>
         internal bool FetchedOpcode;
 
+        /// <inheritdoc cref="W65C816Processor{TBus}.StartedInstruction"/>
+        internal bool StartedInstruction;
+
+        /// <inheritdoc cref="W65C816Processor{TBus}.Sequence"/>
+        internal W65C816Sequence Sequence;
+
         /// <inheritdoc cref="W65C816Processor{TBus}.Status"/>
         internal ProcessorExecutionStatus Status;
 

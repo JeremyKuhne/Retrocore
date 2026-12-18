@@ -54,6 +54,7 @@ internal sealed partial class W65C816Processor<TBus>
         {
             if (_state.ResetClocks == 0)
             {
+                _state.Sequence = W65C816Sequence.Reset;
                 _state.NextStep = _state.StepCount = 0;
                 _state.PendingBus = false;
                 _state.WaitClocks = 0;
@@ -103,6 +104,7 @@ internal sealed partial class W65C816Processor<TBus>
 
             _state.WakeClocks = 0;
             _state.Status = ProcessorExecutionStatus.Running;
+            _state.Sequence = W65C816Sequence.Wake;
             _state.NextStep = _state.StepCount = 0;
             AddSteps(MicroStep.Idle);
         }
@@ -118,6 +120,7 @@ internal sealed partial class W65C816Processor<TBus>
 
     private void StartHardwareInterrupt()
     {
+        _state.Sequence = W65C816Sequence.Interrupt;
         _state.Vector = (_state.NmiPending, _state.Emulation) switch
         {
             (true, true) => 0xFFFA,

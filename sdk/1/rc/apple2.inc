@@ -50,7 +50,8 @@ CASE_BIT = $20
     rts
 .endproc
 
-;; Reads a line through the Monitor's line editor, with no prompt, then copies it to the line buffer.
+;; Reads a line through the Monitor's line editor, with no prompt, then copies it to the line buffer. The editor shows
+;; <PromptCharacter> when it starts the line again: after Control-X, a backspace at its start, or a 256th character.
 ;; Out: A = the line's characters, without the 0
 ;; Keeps: X, Y
 .proc GetLine

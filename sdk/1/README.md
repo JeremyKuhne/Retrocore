@@ -70,7 +70,7 @@ a test checks that each is at its label's address.
 
 `<rc.inc>` gives a console and an ending that the same source can use on every target it is built for. It includes
 the target's `<machine.inc>` and `<environment.inc>`, and assembles the routines its macros call once a build, however
-many of the project's sources include it, into the program's CODE and BSS sections. Each target's routines use its
+many of the project's sources include it, into the program's CODE, RODATA and BSS sections. Each target's routines use its
 ROM's or its system's own console, so a line is edited as the machine edits one. Characters are ASCII, and
 `RC_NEWLINE` ends a line.
 
@@ -79,7 +79,7 @@ ROM's or its system's own console, so a line is edited as the machine edits one.
 | `rc_putchar` | writes the character in A |
 | `rc_getkey` | waits for a key and gives its character in A, without showing it |
 | `rc_getline buffer, size` | reads a line into `buffer`, at most `size` - 1 characters (`size` from 1 to 256) and a 0 after them, gives their count in A, and moves to the next line |
-| `rc_cls` | clears the screen and puts the cursor at its top left |
+| `rc_cls` | clears the screen and puts the cursor at its top left (on the Apple-1, below) |
 | `rc_exit` | ends the program as its environment ends one |
 
 Each keeps X and Y. They are built for the 6502 machines: the Apple-1, the Apple II family, the PET, the 64, the VIC-20
@@ -90,9 +90,9 @@ transcript on each.
 | Machine | What differs |
 | --- | --- |
 | Apple-1 | Capitals alone, both ways. A line is edited as the Woz Monitor edits one: `_` rubs out, Escape starts it again. The display cannot be cleared from a program, so `rc_cls` scrolls the old text off and leaves the cursor at the bottom left. `rc_exit` goes to the Woz Monitor under `wozmon`. |
-| Apple II | Through the Monitor's hooks, so DOS 3.3 and ProDOS see the output. The Apple II and II Plus show lowercase as capitals; the IIe shows it. A line is read with the Monitor's GETLN1, which shows no prompt. `rc_exit` goes to DOS's warm start under `dos33`, and ProDOS's QUIT under `prodos`. |
+| Apple II | Through the Monitor's hooks, so DOS 3.3 and ProDOS see the output. The Apple II and II Plus show lowercase as capitals; the IIe shows it. A line is read with the Monitor's GETLN1, which shows no prompt, but starts the line again with the Monitor's prompt character (`]` under Applesoft, `*` in the Monitor) after Control-X, a backspace at its start, or a 256th character. `rc_exit` goes to DOS's warm start under `dos33`, and ProDOS's QUIT under `prodos`. |
 | PET, 64, VIC-20 | Through the kernal's screen editor; a line is read from where the cursor is, as `INPUT` reads one. In the character set of capitals and graphics, which they start in, lowercase shows as capitals and keys give capitals; the business PET starts in the set with lowercase, and the routines swap each letter's case to PETSCII's and back. |
-| BBC Micro | Through OSASCI and OSRDCH; a line is read with OSWORD 0, whose Escape gives an empty line, as does Escape in `rc_getkey`'s key (`$1B`). |
+| BBC Micro | Through OSASCI and OSRDCH. A line is read with OSWORD 0; Escape ends it empty. `rc_getkey` gives Escape as `$1B`. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic` and `dfs`, whose `SYS` and `*RUN`
 call the program as a subroutine, it returns from that call, so it must be used where the stack is as the program's

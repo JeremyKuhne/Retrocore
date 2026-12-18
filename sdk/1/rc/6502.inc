@@ -35,7 +35,8 @@
     jsr Rc::GetLine
 .endmacro
 
-;; Clears the screen, with the cursor at its top left.
+;; Clears the screen, with the cursor at its top left; on the Apple-1, which cannot clear its display, at its bottom
+;; left, the old text scrolled off.
 ;; Keeps: X, Y
 .macro rc_cls
     jsr Rc::Clear

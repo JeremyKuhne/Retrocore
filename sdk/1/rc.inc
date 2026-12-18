@@ -3,9 +3,9 @@
 ;;
 ;; A project includes it as <rc.inc>, in as many of its sources as call the macros. It includes the target's
 ;; <machine.inc> and <environment.inc>, and, the first time a build includes it, assembles the routines the macros call
-;; into the program's CODE and BSS sections, a few hundred bytes at most. Each target's routines use its ROM's or its
-;; system's own console, so what a program writes shows where the machine's own output shows, and what it reads is
-;; edited as the machine edits a line.
+;; into the program's CODE, RODATA and BSS sections, a few hundred bytes at most. Each target's routines use its ROM's
+;; or its system's own console, so what a program writes shows where the machine's own output shows, and what it reads
+;; is edited as the machine edits a line.
 ;;
 ;; Characters are ASCII. <RC_NEWLINE> ends a line, as the machine ends one. A machine that shows no lowercase letters
 ;; shows them as capitals, and a machine whose keyboard gives capitals alone gives capitals.
@@ -15,8 +15,8 @@
 ;; | `rc_putchar` | Writes the character in A. |
 ;; | `rc_getkey` | Waits for a key and gives its character in A, without showing it. |
 ;; | `rc_getline buffer, size` | Reads an edited line into `buffer`: up to `size` - 1 characters, then 0. A = length. |
-;; | `rc_cls` | Clears the screen and puts the cursor at its top left. |
-;; | `rc_exit` | Ends the program as its environment ends one. It never returns. |
+;; | `rc_cls` | Clears the screen and puts the cursor at its top left (the Apple-1's at its bottom left). |
+;; | `rc_exit` | Ends the program as its environment ends one. It never comes back to the program. |
 ;;
 ;; Each keeps every register but A (and on the 6809 B, as D) and the flags.
 

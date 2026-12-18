@@ -3,7 +3,7 @@
 ;;
 ;; `rc/6502.inc` includes it inside <Rc> on a BBC Micro target. MODE 7, the screen the machine starts in, shows
 ;; lowercase letters. A line is read through <OSWORD> 0, the MOS's line editor, which BASIC's `INPUT` uses: Delete rubs
-;; out, Escape gives an empty line.
+;; out, and Escape gives an empty line.
 
 ;; <OSWORD>'s call that reads a line.
 READ_LINE = 0
@@ -88,8 +88,9 @@ LineBlock:
     jsr OSWORD
     bcc Read
 
-    ; Escape leaves an empty line.
+    ; Escape leaves an empty line. The MOS's editor starts no new line for it, so this one does.
     jsr AcknowledgeEscape
+    jsr OSNEWL
     ldy #0
 
     Read:
@@ -113,12 +114,16 @@ LineBlock:
 ;; Acknowledges Escape, so the MOS takes keys again.
 ;; Keeps: X, Y
 .proc AcknowledgeEscape
-    stx SavedX
-    sty SavedY
+    txa
+    pha
+    tya
+    pha
     lda #ACKNOWLEDGE_ESCAPE
     jsr OSBYTE
-    ldx SavedX
-    ldy SavedY
+    pla
+    tay
+    pla
+    tax
     rts
 .endproc
 

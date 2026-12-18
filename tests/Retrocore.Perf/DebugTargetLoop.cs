@@ -34,7 +34,7 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
     {
         get
         {
-            foreach (IDevice device in _target.Devices)
+            foreach (IDevice device in _target.Devices.Installed)
             {
                 if (device is IDiskDrive or IBlockStorage && device.Activity != DeviceActivity.Idle) { return true; }
             }

@@ -329,11 +329,11 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public Z80Card? InstalledZ80Card => _machine.Bus.SoftCard;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<Machines.Devices.IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     public override byte Peek(uint address) => ((IMachine)_machine).Peek(address);
@@ -678,7 +678,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         _machine.Bus.Audio.Sink = _sound;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(Machines.Devices.IDevice device, string action, JsonObject args)
     {
         switch (device, action)
@@ -770,7 +770,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         Apple3Bus bus = _machine.Bus;
@@ -848,7 +848,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
             ["removeCard"]);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args)
     {
         int slot = id is ['s', 'l', 'o', 't', >= '1' and <= '4' and var digit] ? digit - '0' : 0;
@@ -871,7 +871,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Cards"/>
     public override JsonObject? Cards()
     {
         JsonObject cards = [];
@@ -902,7 +902,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
 
     private byte[]? _softCard3Prom;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
     public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];

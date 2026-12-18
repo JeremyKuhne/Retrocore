@@ -32,7 +32,7 @@ public sealed class AdamDiskHostTests
                 ["controllers"] = false
             });
 
-            FloppyDrive drive = (FloppyDrive)target.Devices.Single(device => device.Id == "disk0");
+            FloppyDrive drive = (FloppyDrive)target.Devices.Installed.Single(device => device.Id == "disk0");
             drive.Kind.Should().Be(DeviceKind.FloppyDrive);
             drive.Info.SaveFormats.Should().Equal("dsk", "imd", "dmk");
             drive.Media.Should().BeNull();
@@ -98,9 +98,9 @@ public sealed class AdamDiskHostTests
                 ["disks"] = new JsonArray(path, other)
             }))
             {
-                target.Devices.Single(device => device.Id == "disk0").Media?.Label.Should().Be(path);
-                target.Devices.Single(device => device.Id == "disk1").Media?.Label.Should().Be(other);
-                target.Devices.Single(device => device.Id == "disk1").Info.Name.Should().Be("Disk drive 2");
+                target.Devices.Installed.Single(device => device.Id == "disk0").Media?.Label.Should().Be(path);
+                target.Devices.Installed.Single(device => device.Id == "disk1").Media?.Label.Should().Be(other);
+                target.Devices.Installed.Single(device => device.Id == "disk1").Info.Name.Should().Be("Disk drive 2");
             }
 
             Action three = () => AdamDebugTarget.Launch(new()

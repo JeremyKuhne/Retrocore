@@ -81,7 +81,7 @@ public sealed class LisaDebugTargetTests
             string[] deviceRows = ["disk", "profile", "serial", "parameterMemory"];
             string[] rows = ["model", "rom", "memory", "chips", "sound", .. deviceRows];
             target.Hardware().Select(row => row.Id).Should().Equal(rows);
-            target.Devices.Select(device => device.Id).Should().Equal("floppy", "profile", "serialA", "serialB");
+            target.Devices.Installed.Select(device => device.Id).Should().Equal("floppy", "profile", "serialA", "serialB");
             ((string?)target.DisplayState(running: false)["sound"]).Should().Be("speaker");
             JsonObject sound = target.Requests["retro/sound"](new JsonObject { ["mode"] = "off" });
             ((string?)sound["mode"]).Should().Be("off");

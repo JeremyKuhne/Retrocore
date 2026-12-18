@@ -218,11 +218,11 @@ internal sealed partial class AtariDebugTarget
         new("OS ROM", 0xE400, 0x1C00, "rom")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -409,7 +409,7 @@ internal sealed partial class AtariDebugTarget
     /// <inheritdoc/>
     public override (int Width, int Height) VideoSize => (_machine.Width, _machine.Height);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         bool pal = _machine.Bus.Standard == AtariVideoStandard.Pal;

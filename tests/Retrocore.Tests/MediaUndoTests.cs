@@ -248,7 +248,7 @@ public sealed class MediaUndoTests
             Action failing = () => target.Requests["retro/media"](invalid);
             failing.Should().Throw<InvalidDataException>();
             drive.Medium.Should().BeSameAs(changed);
-            IDevice actual = target.Devices.Single(candidate => candidate.Id == (device == "disk" ? "floppy" : "profile"));
+            IDevice actual = target.Devices.Installed.Single(candidate => candidate.Id == (device == "disk" ? "floppy" : "profile"));
             MediaActions.Undoable(actual).Should().BeNull();
 
             string undo = target.Requests["retro/media"](Legacy(device, "revert")).String("undo")

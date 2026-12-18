@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  A machine's services read what its target says: <see cref="IDebugTarget.Input"/> types through the target's
-///  keyboard, and the SoftCard's Z80 view shares its machine's.
+///  keyboard, <see cref="IDebugTarget.Devices"/> lists its devices and hardware, and the SoftCard's Z80 view shares
+///  its machine's.
 /// </summary>
 [TestClass]
 public sealed class DebugTargetServicesTests
@@ -46,6 +47,39 @@ public sealed class DebugTargetServicesTests
         ((IDebugTarget)softCard).Input.Should().BeSameAs(((IDebugTarget)target).Input);
         ((IDebugTarget)softCard).Input.Key('Z').Should().BeTrue();
         machine.Bus.Peek(0xC000).Should().Be(0xDA, "the key reaches the Apple's keyboard");
+    }
+
+    /// <summary>
+    ///  The Apple IIe's device service lists what the target lists and carries out its requests.
+    /// </summary>
+    [TestMethod]
+    public void DevicesListWhatTheTargetLists()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        IDeviceService devices = ((IDebugTarget)target).Devices;
+        devices.Should().BeSameAs(((IDebugTarget)target).Devices, "the service is made once");
+        devices.Installed.Should().BeSameAs(target.InstalledDevices);
+        devices.Hardware().Select(row => row.Id).Should().Equal(target.Hardware().Select(row => row.Id));
+        devices.Cards().Should().NotBeNull("the IIe has slots");
+        devices.Cards()?.ToJsonString().Should().Be(target.Cards()?.ToJsonString());
+        devices.Requests.Should().BeSameAs(target.Requests);
+        devices.Requests.Should().ContainKey("apple2/sound");
+    }
+
+    /// <summary>
+    ///  The SoftCard's Z80 view lists its machine's devices and hardware.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardSharesTheMachinesDevices()
+    {
+        Apple2Machine machine = Apple2();
+        using Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        machine.Bus.InstallSoftCard(slot: 4);
+        SoftCardDebugTarget softCard = target.SoftCard ?? throw new AssertFailedException("No SoftCard view.");
+        ((IDebugTarget)softCard).Devices.Should().BeSameAs(((IDebugTarget)target).Devices);
+        softCard.InstalledDevices.Should().BeSameAs(target.InstalledDevices);
+        softCard.Hardware().Select(row => row.Id).Should().Equal(target.Hardware().Select(row => row.Id));
     }
 
     // An Apple IIe with blank ROMs.

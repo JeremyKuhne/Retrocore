@@ -208,7 +208,7 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args)
     {
         int address = id.StartsWith("ieee", StringComparison.Ordinal) && int.TryParse(id.AsSpan(4), out int number)
@@ -229,7 +229,7 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Cards"/>
     public override JsonObject? Cards()
     {
         JsonObject cards = [];
@@ -241,7 +241,7 @@ internal sealed partial class PetDebugTarget
         return cards;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
     public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];

@@ -144,7 +144,7 @@ internal sealed partial class AdamDebugTarget
         new("RAM", UpperStart, UpperStart, "ram")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -211,16 +211,16 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Installed"/>
     /// <remarks>
     ///  <para>
     ///   The Data Pack drives, the disk drives and the printer, where the Adam has them; the cartridge goes in at
     ///   launch.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         switch (device, action)
@@ -310,7 +310,7 @@ internal sealed partial class AdamDebugTarget
         return string.Join(", ", devices);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's Adam (1983)."),

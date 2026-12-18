@@ -57,7 +57,7 @@ public sealed class LisaMediaTests
         {
             JsonObject arguments = new() { ["romDirectory"] = roms, ["disks"] = new JsonArray(path) };
             LisaDebugTarget target = LisaDebugTarget.Launch(arguments);
-            LisaSonyDrive drive = target.Devices.OfType<LisaSonyDrive>().Single();
+            LisaSonyDrive drive = target.Devices.Installed.OfType<LisaSonyDrive>().Single();
             drive.Info.Operations.HasFlag(MediaOperations.Save).Should().BeTrue();
             drive.Media?.Format.Should().Be("IMAGE");
             DiskCopyImage disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
@@ -888,7 +888,7 @@ public sealed class LisaMediaTests
     // Launches a Lisa with a ProFile image on its parallel port, and gets the drive.
     private static ProFileDrive Launch(string roms, string profile) =>
         LisaDebugTarget.Launch(new JsonObject { ["romDirectory"] = roms, ["profile"] = profile })
-            .Devices.OfType<ProFileDrive>().Single();
+            .Devices.Installed.OfType<ProFileDrive>().Single();
 
     private static void WriteBlock(ProFileDrive drive, uint block, byte value)
     {

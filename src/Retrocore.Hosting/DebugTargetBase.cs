@@ -63,6 +63,17 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
 
     private TargetInput? _input;
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Forwards to this class's device members (<see cref="InstalledDevices"/>, <see cref="Hardware"/> and the
+    ///   rest), which targets override.
+    ///  </para>
+    /// </remarks>
+    public virtual IDeviceService Devices => _devices ??= new TargetDevices(this);
+
+    private TargetDevices? _devices;
+
     /// <summary>
     ///  Gets whether the machine can host a BASIC the debugger knows, whether or not one is in memory now, so that
     ///  <see cref="Runtimes"/> lists it; a target that can overrides its BASIC members.
@@ -395,7 +406,7 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public virtual bool CollapsesMacros(AssemblyDialect? dialect) => dialect == AssemblyDialect.Macro10;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public abstract IReadOnlyList<HardwareRow> Hardware();
 
     /// <inheritdoc/>
@@ -464,26 +475,26 @@ internal abstract class DebugTargetBase : DisposableBase, IDebugTarget
     /// <inheritdoc/>
     public virtual bool TakeResetStop() => false;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public abstract IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
     public abstract IEnumerable<(string Event, JsonObject Body)> StatusEvents();
 
-    /// <inheritdoc/>
-    public abstract IReadOnlyList<IDevice> Devices { get; }
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public abstract IReadOnlyList<IDevice> InstalledDevices { get; }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public abstract void DeviceAction(IDevice device, string action, JsonObject args);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public virtual void HardwareAction(string id, string action, JsonObject args) =>
         throw new ArgumentException($"The {id} hardware cannot be changed while the machine runs.");
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Cards"/>
     public virtual JsonObject? Cards() => null;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
     public virtual IEnumerable<string> RestoreCards(JsonObject cards) => [];
 
     /// <inheritdoc/>

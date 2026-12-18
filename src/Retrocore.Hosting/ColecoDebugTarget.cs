@@ -138,7 +138,7 @@ internal sealed partial class ColecoDebugTarget
         new("Cartridge", CartridgeStart, ColecoCartridge.MaximumSize, "rom")
     ];
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
@@ -205,10 +205,10 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         if (device is not ICartridgeSlot<ColecoCartridge> slot)
@@ -261,7 +261,7 @@ internal sealed partial class ColecoDebugTarget
         ["running"] = running
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's ColecoVision (1982)."),

@@ -159,7 +159,7 @@ public sealed class MachineFileLaunchTests
         ((string?)start.Arguments["tpdd"]).Should().Be(image);
         start.Arguments.ContainsKey("disks").Should().BeFalse();
         IDebugTarget target = OffMachine.Build(start.Arguments);
-        Trs80Model100DiskDrive drive = target.Devices.OfType<Trs80Model100DiskDrive>().Single();
+        Trs80Model100DiskDrive drive = target.Devices.Installed.OfType<Trs80Model100DiskDrive>().Single();
         drive.Connected.Should().BeTrue();
         drive.Disk?.Model.Should().Be(model);
         drive.Media?.Label.Should().Be(image);
@@ -184,7 +184,7 @@ public sealed class MachineFileLaunchTests
         disks.Should().ContainSingle();
         ((string?)disks[0]).Should().Be(image);
         IDebugTarget target = OffMachine.Build(start.Arguments);
-        CommodoreFloppyDrive drive = target.Devices.OfType<CommodoreFloppyDrive>().Single(device => device.Id == "disk8-0");
+        CommodoreFloppyDrive drive = target.Devices.Installed.OfType<CommodoreFloppyDrive>().Single(device => device.Id == "disk8-0");
         drive.Media?.Label.Should().Be(image);
         drive.Media?.Format.Should().Be("D67");
         drive.Info.SaveFormats.Should().Equal("g64", "d64");

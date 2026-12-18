@@ -190,10 +190,10 @@ internal sealed partial class LisaDebugTarget
         ToBoundary();
     }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => ((Machines.IMachine)_machine).Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => ((Machines.IMachine)_machine).Devices;
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args)
     {
         string? path = args.String("path");

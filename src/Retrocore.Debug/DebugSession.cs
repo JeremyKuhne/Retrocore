@@ -477,22 +477,22 @@ internal sealed partial class DebugSession
         {
             string id = args.String("id") ?? throw new ArgumentException("id is required.");
             string action = args.String("action") ?? throw new ArgumentException("action is required.");
-            IDevice device = Target.Devices.FirstOrDefault(device => device.Id == id)
+            IDevice device = Target.Devices.Installed.FirstOrDefault(device => device.Id == id)
                 ?? throw new ArgumentException($"There is no device '{id}'.");
 
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
-            JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.DeviceAction(device, what, with));
-            if (answer is null) { Target.DeviceAction(device, action, args); }
+            JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.Devices.DeviceAction(device, what, with));
+            if (answer is null) { Target.Devices.DeviceAction(device, action, args); }
 
             // A disk or tape that went in is kept in the history as it went in.
-            _checkpoints?.History.Look(Target.Devices);
+            _checkpoints?.History.Look(Target.Devices.Installed);
             NotifyDevices();
             return MediaActions.WithAnswer(DevicesBody(), answer);
         }));
 
         // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; and clearAll, which empties every
         // medium's history. Each request reads the history's settings from settings.json again.
-        transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices, args)));
+        transport.On("retro/mediaHistory", args => Reply(() => MediaActions.HistoryRequest(Target.Devices.Installed, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -512,18 +512,18 @@ internal sealed partial class DebugSession
             bool hadSecond = SecondProcessor is not null;
 
             // A card with a changed disk in a drive stays in until the disk is saved or let go.
-            string[]? ids = Target.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
-            if (MediaActions.Hardware(ids, Target.Devices, action, args) is { } held)
+            string[]? ids = Target.Devices.Hardware().FirstOrDefault(row => row.Id == id)?.Devices;
+            if (MediaActions.Hardware(ids, Target.Devices.Installed, action, args) is { } held)
             {
                 return MediaActions.WithAnswer(DevicesBody(), held);
             }
 
-            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
-            Target.HardwareAction(id, action, args);
+            Action? removed = MediaActions.Removed(ids, Target.Devices.Installed, action);
+            Target.Devices.HardwareAction(id, action, args);
             removed?.Invoke();
             Invalidate();
-            MediaActions.MachineOf(Target.Devices, _recoveryId);
-            _checkpoints?.History.Look(Target.Devices);
+            MediaActions.MachineOf(Target.Devices.Installed, _recoveryId);
+            _checkpoints?.History.Look(Target.Devices.Installed);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasSecond = SecondProcessor is not null;
@@ -606,7 +606,7 @@ internal sealed partial class DebugSession
                 }
 
                 // Reply holds the gate through this check and the reset, as it does for retro/device.
-                if (!MediaActions.CartridgeAtGeneration(Target.Devices, id, named, out slot))
+                if (!MediaActions.CartridgeAtGeneration(Target.Devices.Installed, id, named, out slot))
                 {
                     return new JsonObject
                     {
@@ -664,7 +664,7 @@ internal sealed partial class DebugSession
 
     private JsonObject MachineRequest(string name, JsonObject args)
     {
-        if (!Target.Requests.TryGetValue(name, out Func<JsonObject, JsonObject>? handler))
+        if (!Target.Devices.Requests.TryGetValue(name, out Func<JsonObject, JsonObject>? handler))
         {
             throw new InvalidOperationException($"{name} is not supported on this machine.");
         }
@@ -746,7 +746,7 @@ internal sealed partial class DebugSession
 
         // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
         _recoveryId = id;
-        MediaActions.MachineOf(Target.Devices, id);
+        MediaActions.MachineOf(Target.Devices.Installed, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];
@@ -764,14 +764,14 @@ internal sealed partial class DebugSession
             }
             else
             {
-                problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
+                problems.AddRange(MediaActions.Recover(Target.Devices.Installed, _journal));
                 RecoveryJournal journal = _journal;
                 _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
                 _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
                 foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
 
                 // The disks and tapes as the launch put them in, the first versions of their history this session.
-                _checkpoints.History.Look(Target.Devices);
+                _checkpoints.History.Look(Target.Devices.Installed);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -796,7 +796,7 @@ internal sealed partial class DebugSession
             if (ReferenceEquals(journal, _journal) && _target is not null && !_ended)
             {
                 bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
-                disks = take(_target.Devices, running);
+                disks = take(_target.Devices.Installed, running);
 
                 // A checkpoint looks again while a drive is writing; the RAM is written with the look that ends it.
                 if (!disks.Exists(disk => disk.Waiting)) { CheckpointRecordings(); }
@@ -900,7 +900,7 @@ internal sealed partial class DebugSession
         });
 
     // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
-    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
+    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices.Installed);
 
     // Keeps the machine's changed disks one last time and closes its journal as cleanly ended, as the machine stops or
     // another launch replaces it.
@@ -915,12 +915,12 @@ internal sealed partial class DebugSession
         {
             if (checkpoints is not null)
             {
-                checkpoints.Close(_target?.Devices);
+                checkpoints.Close(_target?.Devices.Installed);
             }
             else
             {
                 // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
-                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices.Installed, journal, whole: true), close: true);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -946,7 +946,7 @@ internal sealed partial class DebugSession
     {
         if (_target is { } target)
         {
-            foreach (string said in MediaActions.CloseOutput(target.Devices)) { Say(said); }
+            foreach (string said in MediaActions.CloseOutput(target.Devices.Installed)) { Say(said); }
         }
 
         (_target as IRecordingTarget)?.SaveRecordings();
@@ -1106,12 +1106,12 @@ internal sealed partial class DebugSession
     // options, which a saved machine leaves to the launch, so they cannot be cards.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
-        if (Target.Cards() is null)
+        if (Target.Devices.Cards() is null)
         {
             throw new ProjectException($"{target.Project.File}: target {target.Name}: {target.Machine.Id} has no slots for its cards.");
         }
 
-        JsonObject? current = Target.Cards();
+        JsonObject? current = Target.Devices.Cards();
         foreach ((string slot, JsonNode? card) in cards)
         {
             if (card?.GetValueKind() == JsonValueKind.String
@@ -1131,7 +1131,7 @@ internal sealed partial class DebugSession
             }
         }
 
-        List<string> problems = [.. Target.RestoreCards(cards)];
+        List<string> problems = [.. Target.Devices.RestoreCards(cards)];
         if (problems.Count != 0)
         {
             throw new ProjectException($"{target.Project.File}: target {target.Name}'s cards: {string.Join(" ", problems)}");
@@ -1442,13 +1442,13 @@ internal sealed partial class DebugSession
             try
             {
                 _builtFrom = built.Media.Image;
-                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices)];
+                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices.Installed)];
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
 
                 // The disk it booted is kept in the history as built, after the last run's disk if that one changed; a
                 // tape it booted is not a disk the notice speaks of.
-                foreach (IMedium medium in MediaIn(Target.Devices))
+                foreach (IMedium medium in MediaIn(Target.Devices.Installed))
                 {
                     if (!before.Contains(medium) && MediaActions.Source(medium) is null && !MediaActions.IsTape(medium.GetType().Name))
                     {
@@ -1456,7 +1456,7 @@ internal sealed partial class DebugSession
                     }
                 }
 
-                _checkpoints?.History.Look(Target.Devices);
+                _checkpoints?.History.Look(Target.Devices.Installed);
             }
             catch (OperationCanceledException)
             {
@@ -3075,10 +3075,10 @@ internal sealed partial class DebugSession
     private void NotifyStatus()
     {
         foreach ((string name, JsonObject body) in Target.StatusEvents()) { Notify(name, body); }
-        MediaActions.FlushOutput(Target.Devices);
+        MediaActions.FlushOutput(Target.Devices.Installed);
 
         // retro/serial: what each serial port a terminal watches sent since the last, as base64.
-        foreach ((string id, byte[] bytes) in MediaActions.TakeWatched(Target.Devices))
+        foreach ((string id, byte[] bytes) in MediaActions.TakeWatched(Target.Devices.Installed))
         {
             Notify("retro/serial", new JsonObject { ["id"] = id, ["data"] = Convert.ToBase64String(bytes) });
         }
@@ -3093,8 +3093,8 @@ internal sealed partial class DebugSession
     // editor saves for the next launch.
     private JsonObject DevicesBody()
     {
-        JsonObject body = DeviceJson.Write(Target.Devices);
-        body["hardware"] = HardwareRow.Json(Target.Hardware());
+        JsonObject body = DeviceJson.Write(Target.Devices.Installed);
+        body["hardware"] = HardwareRow.Json(Target.Devices.Hardware());
         body["configuration"] = MachineConfiguration.Capture(Target);
 
         // Whether its changed disks are kept past the session, which the client's stop notice says, and how each
@@ -3102,7 +3102,7 @@ internal sealed partial class DebugSession
         body["recovery"] = _journal is not null;
         if (_journal is { } journal)
         {
-            MediaActions.Recovery(body, Target.Devices, journal, JournalCheckpoints.Interval);
+            MediaActions.Recovery(body, Target.Devices.Installed, journal, JournalCheckpoints.Interval);
         }
 
         return body;
@@ -3159,7 +3159,7 @@ internal sealed partial class DebugSession
     // Says in the console why the machine cannot read media just put in, once for each insertion.
     private void SayMediaWarnings()
     {
-        foreach (IDevice device in Target.Devices)
+        foreach (IDevice device in Target.Devices.Installed)
         {
             if (device.Media is not { Warning: { } warning } media)
             {

@@ -96,11 +96,11 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     public override (string Name, ushort Start, int Length) MemoryScope => ("RAM", 0x0000, Osi400Bus.RamSize);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Requests"/>
     public override IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
-    /// <inheritdoc/>
-    public override IReadOnlyList<IDevice> Devices => _machine.Devices;
+    /// <inheritdoc cref="IDeviceService.Installed"/>
+    public override IReadOnlyList<IDevice> InstalledDevices => _machine.Devices;
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Screens => DebugScreens.Monochrome;
@@ -259,7 +259,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         ["cycles"] = CycleCount
     };
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
         Osi400Configuration configuration = _machine.Configuration;
@@ -294,7 +294,7 @@ internal abstract class Osi400DebugTarget<TStepper>
         ];
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.DeviceAction"/>
     public override void DeviceAction(IDevice device, string action, JsonObject args) =>
         throw new ArgumentException($"{device.Info.Name} does not support {action}.");
 

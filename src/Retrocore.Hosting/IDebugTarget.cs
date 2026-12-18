@@ -4,7 +4,6 @@
 
 using Retrocore.Assembler;
 using Retrocore.Machines;
-using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -44,6 +43,11 @@ internal interface IDebugTarget : IDebugProcessor
     ///  Gets the machine's keyboard and console, as the debugger and hosts type into them and watch them.
     /// </summary>
     IInputService Input { get; }
+
+    /// <summary>
+    ///  Gets the machine's devices and installed hardware, the actions on them, its cards, and its own requests.
+    /// </summary>
+    IDeviceService Devices { get; }
 
     /// <summary>
     ///  Gets the machine's own CPU's view, which <c>cpu:</c> names in expressions: this one, except for another
@@ -248,13 +252,6 @@ internal interface IDebugTarget : IDebugProcessor
     bool CollapsesMacros(AssemblyDialect? dialect);
 
     /// <summary>
-    ///  Gets the machine's installed hardware, in the order the Retro Devices view lists it: built-in parts, then
-    ///  each slot or option, empty ones included, with the devices on each.
-    /// </summary>
-    /// <returns>The rows.</returns>
-    IReadOnlyList<HardwareRow> Hardware();
-
-    /// <summary>
     ///  Gets the display frame the panel draws, without the video's pixels: text rows, the video's size and the
     ///  machine's status. Its <c>video</c> object takes the pixels from <see cref="RenderVideo"/>.
     /// </summary>
@@ -334,54 +331,9 @@ internal interface IDebugTarget : IDebugProcessor
     bool TakeResetStop();
 
     /// <summary>
-    ///  Gets the machine's own requests, by DAP command.
-    /// </summary>
-    IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
-
-    /// <summary>
     ///  Gets the machine's own events, sent on each stop and with each running frame.
     /// </summary>
     /// <returns>Each event's name and body.</returns>
     IEnumerable<(string Event, JsonObject Body)> StatusEvents();
 
-    /// <summary>
-    ///  Gets the machine's installed devices, such as its floppy and tape drives.
-    /// </summary>
-    IReadOnlyList<IDevice> Devices { get; }
-
-    /// <summary>
-    ///  Carries out a <c>retro/device</c> action on one of <see cref="Devices"/>.
-    /// </summary>
-    /// <param name="device">The device.</param>
-    /// <param name="action"><c>insert</c>, <c>eject</c>, <c>record</c>, <c>writeProtect</c> or <c>save</c>.</param>
-    /// <param name="args">
-    ///  The request: <c>path</c> for insert and record, and for save when not the media's own image;
-    ///  <c>writeProtected</c> for writeProtect.
-    /// </param>
-    /// <exception cref="ArgumentException">
-    ///  The device does not support the action, or an argument is missing.
-    /// </exception>
-    void DeviceAction(IDevice device, string action, JsonObject args);
-
-    /// <summary>
-    ///  Changes a row of the installed hardware, such as putting a card in a free slot or taking one out.
-    /// </summary>
-    /// <param name="id">The row, such as <c>slot5</c>.</param>
-    /// <param name="action">What to do: an action the row lists.</param>
-    /// <param name="args">The request's arguments, such as the card to add.</param>
-    /// <exception cref="ArgumentException">The row does not take the action, or an argument is wrong.</exception>
-    void HardwareAction(string id, string action, JsonObject args);
-
-    /// <summary>
-    ///  Gets the cards in the machine's slots, for a later launch to restore, such as <c>{ "4": "mockingboard" }</c>.
-    /// </summary>
-    /// <returns>Each slot's card, <c>empty</c> for none, or null for a machine without slots.</returns>
-    JsonObject? Cards();
-
-    /// <summary>
-    ///  Puts the cards a saved <see cref="Cards"/> lists into their slots, replacing what the launch put there.
-    /// </summary>
-    /// <param name="cards">The saved cards.</param>
-    /// <returns>What could not be restored, one message each.</returns>
-    IEnumerable<string> RestoreCards(JsonObject cards);
 }

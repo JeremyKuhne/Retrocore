@@ -297,11 +297,11 @@ public class CocoWaveTapeTests
         (drive.Media?.Changed).Should().BeTrue();
 
         RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
 
         CocoDebugTarget next = new(Boot(CocoModel.Coco2));
         RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         CocoCassetteDrive back = next.BootDeck;
         (back.Recording ?? throw new AssertFailedException("No recording.")).Snapshot().Image.ToArray().Should().Equal(wave);
         (back.Media?.Changed).Should().BeTrue();
@@ -309,7 +309,7 @@ public class CocoWaveTapeTests
         (back.Media?.Format).Should().Be("CAS");
         (Act(next, back, "save", accepted)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(Program().Bytes);
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
         (back.Media?.Changed).Should().BeTrue();
         (JsonNode.Parse(File.ReadAllText(Path.Join(RecoveryJournal.Root, id, "journal.json")))?["disks"]?.AsArray()).Should().ContainSingle();
         Directory.Delete(Path.Join(RecoveryJournal.Root, id), recursive: true);

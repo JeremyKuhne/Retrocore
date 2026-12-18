@@ -411,7 +411,7 @@ public class CocoSerialTests
         HardwareRow serial = target.Hardware().Single(row => row.Id == "serial");
         serial.Value.Should().Be("Serial I/O to a line at 1200 baud, RS-232 Pak with its ROM");
         serial.Devices.Should().Equal("serial", "rs232");
-        target.Devices.Select(device => device.Id).Should().Contain(["serial", "rs232"]);
+        target.Devices.Installed.Select(device => device.Id).Should().Contain(["serial", "rs232"]);
 
         CocoDebugTarget plain = CocoDebugTarget.Launch([]);
         plain.Machine.Bus.SerialPort.Cable.Should().Be(CocoSerialCable.Printer);

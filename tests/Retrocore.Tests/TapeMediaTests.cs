@@ -81,9 +81,9 @@ public sealed class TapeMediaTests
 
         // The checkpoint waits for the recorder, then takes the tape as it is, caught mid-write.
         RecoveryJournal journal = Open(id);
-        List<JournalDisk> waiting = MediaActions.Journal(target.Devices, journal, idle: true);
+        List<JournalDisk> waiting = MediaActions.Journal(target.Devices.Installed, journal, idle: true);
         waiting.Single().Waiting.Should().BeTrue();
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
         Guid medium = MediaActions.Source(tape)?.Id ?? throw new InvalidOperationException("The tape has no source.");
         (journal.KeptOf(medium)?.MidWrite).Should().BeTrue();
 
@@ -95,7 +95,7 @@ public sealed class TapeMediaTests
         // The next launch puts the tape back, as far as it got, changed against the blank file.
         Trs80DebugTarget next = Trs80();
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         Trs80CassetteDrive back = next.Machine.Cassette;
         (back.Media?.Changed).Should().BeTrue();
         (back.Media?.Label).Should().Be(cas);
@@ -106,7 +106,7 @@ public sealed class TapeMediaTests
         (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(caught);
         (back.Media?.Changed).Should().BeFalse();
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
         Disks(id).Should().BeEmpty("a saved tape leaves the journal");
     }
 
@@ -162,14 +162,14 @@ public sealed class TapeMediaTests
         drive.Activity.Should().Be(DeviceActivity.Idle, "a recorder whose motor stopped is between recordings");
 
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal, idle: true));
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, idle: true));
         Crash(journal);
         JsonObject offered = Offered(id) ?? throw new InvalidOperationException("A session that did not stop cleanly is offered.");
         (offered["tapes"]?.GetValue<int>()).Should().Be(1, "its notices call the recording a tape");
 
         Trs80DebugTarget next = Trs80();
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         (next.Machine.Cassette.Media?.Changed).Should().BeTrue();
         Type(next.Machine, "CLOAD \"B\"\r");
         RunUntil(next.Machine, () => next.Machine.Bus.Cassette.MotorOn, seconds: 5);
@@ -179,7 +179,7 @@ public sealed class TapeMediaTests
         Type(next.Machine, "RUN\r");
         Run(next.Machine, seconds: 1);
         Screen(next.Machine).Should().Contain("BACK 42");
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
 
     /// <summary>
@@ -224,7 +224,7 @@ public sealed class TapeMediaTests
         tape.ToArray().Should().Equal(recorded);
 
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal));
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal));
         Disks(id).Should().ContainSingle("the journal keeps the recording");
         (Act(target, drive, "eject", Speaking())?.String("outcome")).Should().Be("changed");
         drive.Media.Should().NotBeNull("an eject asks first");
@@ -232,7 +232,7 @@ public sealed class TapeMediaTests
         Directory.CreateDirectory(folder);
         (Act(target, drive, "save", again)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(recorded);
-        journal.Commit(MediaActions.Journal(target.Devices, journal), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal), close: true);
         Disks(id).Should().BeEmpty();
     }
 
@@ -290,11 +290,11 @@ public sealed class TapeMediaTests
 
         // Stopped: the last checkpoint keeps it, and the next launch puts it back to play.
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
         AltairDebugTarget next = Altair();
         AltairCassette back = next.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         (back.Media?.Changed).Should().BeTrue();
         back.Transport.Mode.Should().Be(TapeMode.Playing);
         In(back.Tape).ToArray().Should().Equal("HI"u8.ToArray());
@@ -309,16 +309,16 @@ public sealed class TapeMediaTests
         (back.Media?.Changed).Should().BeTrue();
 
         // Crashed: a checkpoint keeps it, and the launch after puts it back once more.
-        again.Commit(MediaActions.Journal(next.Devices, again));
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again));
         Crash(again);
         AltairDebugTarget last = Altair();
         RecoveryJournal third = Open(id);
-        MediaActions.Recover(last.Devices, third).Should().BeEmpty();
+        MediaActions.Recover(last.Devices.Installed, third).Should().BeEmpty();
         AltairCassette kept = last.Machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
         In(kept.Tape).ToArray().Should().Equal("HI"u8.ToArray());
         MediaSaved(last, kept).Should().Be("saved");
         File.ReadAllBytes(tap).Should().Equal("HI"u8.ToArray());
-        third.Commit(MediaActions.Journal(last.Devices, third), close: true);
+        third.Commit(MediaActions.Journal(last.Devices.Installed, third), close: true);
         Disks(id).Should().BeEmpty();
     }
 
@@ -340,11 +340,11 @@ public sealed class TapeMediaTests
         (drive.Media?.Changed).Should().BeTrue();
 
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
         Apple1DebugTarget next = Apple1DebugTarget.Launch([]);
         Apple1CassetteDrive back = next.Machine.CassetteDrive ?? throw new InvalidOperationException("No cassette interface.");
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         In(back.Tape).HalfCycles.Should().Equal(tape.HalfCycles, "the journal keeps the half cycles themselves");
 
         JsonObject saved = Act(next, back, "save", Speaking()) ?? throw new InvalidOperationException("No answer.");
@@ -353,7 +353,7 @@ public sealed class TapeMediaTests
         saved["losses"].Should().BeNull();
         (back.Media?.Changed).Should().BeFalse("a WAV file is read back the same");
         Apple1Tape.FromWave(File.ReadAllBytes(wav)).HalfCycles.Count.Should().BeInRange(tape.HalfCycles.Count - 2, tape.HalfCycles.Count + 1);
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
 
     /// <summary>
@@ -387,16 +387,16 @@ public sealed class TapeMediaTests
 
         Trs80Model100Tape tape = target.Machine.Bus.CassetteDrive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
         Trs80Model100DebugTarget next = Model100(Path.Join(folder, "m100.ram"));
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         Trs80Model100Tape back = next.Machine.Bus.CassetteDrive.Tape ?? throw new InvalidOperationException("The recorder is empty.");
         back.StartsHigh.Should().Be(tape.StartsHigh);
         back.HalfCycles.Should().Equal(tape.HalfCycles);
         (Act(next, next.Machine.Bus.CassetteDrive, "save", Speaking())?.String("outcome")).Should().Be("saved");
         Trs80Model100Tape.FromWave(File.ReadAllBytes(wav)).HalfCycles.Should().NotBeEmpty();
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
 
     /// <summary>
@@ -488,15 +488,15 @@ public sealed class TapeMediaTests
         (Act(target, drive, "save", accept)?.String("outcome")).Should().Be("saved");
 
         RecoveryJournal journal = Open(id);
-        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+        journal.Commit(MediaActions.Journal(target.Devices.Installed, journal, whole: true), close: true);
         Trs80Model100DebugTarget next = Model100(Path.Join(folder, "m100.ram"));
         RecoveryJournal again = Open(id);
-        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        MediaActions.Recover(next.Devices.Installed, again).Should().BeEmpty();
         Trs80Model100CassetteDrive back = next.Machine.Bus.CassetteDrive;
         (back.Media?.Format).Should().Be("BA");
         (back.Media?.Changed).Should().BeTrue("a lossy save leaves the recording changed");
         (Act(next, back, "save", Speaking())?.String("outcome")).Should().Be("losses", "the .BA file's codec came back");
-        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        again.Commit(MediaActions.Journal(next.Devices.Installed, again), close: true);
     }
 
     /// <summary>
@@ -602,7 +602,7 @@ public sealed class TapeMediaTests
         foreach (string extension in new[] { "cas", "wav" })
         {
             CocoDebugTarget target = CocoDebugTarget.Launch([]);
-            CocoCassetteDrive drive = target.Devices.OfType<CocoCassetteDrive>().Single();
+            CocoCassetteDrive drive = target.Devices.Installed.OfType<CocoCassetteDrive>().Single();
             string path = Path.Join(s_root, $"blank-{Guid.NewGuid():N}.{extension}");
             JsonObject created = MediaActions.Device(
                 drive,
@@ -662,8 +662,8 @@ public sealed class TapeMediaTests
     // Acts on a device as the debug session does: the host first, then the machine when the host leaves it to it.
     private static JsonObject? Act(IDebugTarget target, IDevice device, string action, JsonObject args)
     {
-        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => target.DeviceAction(device, what, with));
-        if (answer is null) { target.DeviceAction(device, action, args); }
+        JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => target.Devices.DeviceAction(device, what, with));
+        if (answer is null) { target.Devices.DeviceAction(device, action, args); }
         return answer;
     }
 

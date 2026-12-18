@@ -106,7 +106,7 @@ internal sealed partial class C64DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.HardwareAction"/>
     public override void HardwareAction(string id, string action, JsonObject args)
     {
         int address = id.StartsWith("serial", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), out int number)
@@ -130,7 +130,7 @@ internal sealed partial class C64DebugTarget
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.Cards"/>
     public override JsonObject? Cards()
     {
         JsonObject cards = [];
@@ -142,7 +142,7 @@ internal sealed partial class C64DebugTarget
         return cards;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeviceService.RestoreCards"/>
     public override IEnumerable<string> RestoreCards(JsonObject cards)
     {
         List<string> problems = [];

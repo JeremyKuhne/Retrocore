@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Devices;
 ///  <para>
 ///   The machine calls <see cref="Send"/>, on the thread that runs it. With a file, bytes wait until
 ///   <see cref="FlushThreshold"/> of them have come or the host calls <see cref="Flush"/>, so what is held stays
-///   small; with none, they are held until one is named, as <see cref="Attach"/> writes them first. A machine's reset
+///   small; with none, they are held until one is named, as <see cref="Attach(Stream, string, string)"/> writes them first. A machine's reset
 ///   leaves them, as it leaves what a real printer printed.
 ///  </para>
 ///  <para>
@@ -41,6 +41,7 @@ public sealed class OutputDevice : IOutputDevice
     private string? _label;
     private string _format = "";
     private string? _warning;
+    private string? _notice;
     private List<byte>? _watched;
 
     /// <summary>
@@ -174,13 +175,25 @@ public sealed class OutputDevice : IOutputDevice
     /// <exception cref="IOException">
     ///  What is held could not be written. The device is as it was, and the caller still owns the file.
     /// </exception>
-    public void Attach(Stream file, string label, string format)
+    public void Attach(Stream file, string label, string format) =>
+        Attach(file, label, format, heldAlreadyWritten: false);
+
+    /// <summary>
+    ///  Attaches a staged file that already contains everything the device held.
+    /// </summary>
+    /// <param name="file">The staged file, which the device owns from now on.</param>
+    /// <param name="label">What the host calls it, such as its path.</param>
+    /// <param name="format">What it holds, such as <c>TXT</c>.</param>
+    internal void AttachStaged(Stream file, string label, string format) =>
+        Attach(file, label, format, heldAlreadyWritten: true);
+
+    private void Attach(Stream file, string label, string format, bool heldAlreadyWritten)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentException.ThrowIfNullOrEmpty(label);
         ArgumentNullException.ThrowIfNull(format);
         if (_label is not null) { throw new InvalidOperationException($"{Info.Name} already sends to {_label}."); }
-        if (_held.Count != 0)
+        if (!heldAlreadyWritten && _held.Count != 0)
         {
             file.Write(Held);
             file.Flush();
@@ -220,6 +233,27 @@ public sealed class OutputDevice : IOutputDevice
 
         Written += _held.Count;
         Release();
+    }
+
+    /// <summary>
+    ///  Records a post-commit problem that remains visible on the attached output.
+    /// </summary>
+    /// <param name="warning">The problem to surface.</param>
+    internal void Notice(string warning)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(warning);
+        _notice = warning;
+    }
+
+    /// <summary>
+    ///  Takes a successful-output cleanup notice, or returns null when there is none.
+    /// </summary>
+    /// <returns>The cleanup notice, or null.</returns>
+    internal string? TakeNotice()
+    {
+        string? notice = _notice;
+        _notice = null;
+        return notice;
     }
 
     /// <summary>

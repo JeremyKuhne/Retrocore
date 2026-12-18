@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Media;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -72,6 +73,11 @@ internal sealed partial class MediaHistory
     private const int LockLookMilliseconds = 15;
 
     private readonly Func<DateTime> _clock;
+    private static StringComparer PathComparer =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    // A timed-out keeper can finish a write after a new host in this process opens the same history store.
+    private static readonly ConcurrentDictionary<string, MediaHistoryAssociationState> s_associationStores = new(PathComparer);
+    private readonly MediaHistoryAssociationState _associations;
 
     /// <summary>
     ///  Gets or sets whether media keep a history, as <c>media.history.enabled</c> says; a disk's own choice wins.
@@ -133,6 +139,8 @@ internal sealed partial class MediaHistory
     {
         Root = root ?? DefaultRoot;
         _clock = clock ?? (() => DateTime.UtcNow);
+        string key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root));
+        _associations = s_associationStores.GetOrAdd(key, static _ => new MediaHistoryAssociationState(PathComparer));
     }
 
     /// <summary>
@@ -140,6 +148,51 @@ internal sealed partial class MediaHistory
     ///  name; for the tests, to put another host's work between the two.
     /// </summary>
     internal Action<string>? ChunkStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called with an atomic file's temporary path before it is published; for tests.
+    /// </summary>
+    internal Action<string>? AtomicStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called after an inserted manifest is published and before successor repair locks.
+    /// </summary>
+    internal Action<HistoryVersion>? VersionPublished { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called before reading a history's versions; for tests.
+    /// </summary>
+    internal Action<Guid>? VersionsRead { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called before reading a history's latest capture, for tests.
+    /// </summary>
+    internal Action<Guid>? CaptureRead { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called immediately after an association order is reserved, for tests.
+    /// </summary>
+    internal Action? AssociationReservedStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called immediately before Clear deletes a manifest, for tests.
+    /// </summary>
+    internal Action<string>? ClearDeleteStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called before orphaned chunks are collected, for tests.
+    /// </summary>
+    internal Action? CollectionStaged { get; init; }
+
+    /// <summary>
+    ///  Observes a completed in-memory association reservation.
+    /// </summary>
+    internal void AssociationReserved() => AssociationReservedStaged?.Invoke();
+
+    /// <summary>
+    ///  Gets or initializes what is called immediately before a manifest read, for tests.
+    /// </summary>
+    internal Action<string>? ManifestRead { get; init; }
 
     /// <summary>
     ///  Gets the history's folder in local data.
@@ -178,6 +231,7 @@ internal sealed partial class MediaHistory
 
             if (!SamePath(named, path)) { continue; }
             DateTime used = File.GetLastWriteTimeUtc(Path.Join(medium, MediumFile));
+            if (described["associated"] is JsonValue value && value.TryGetValue(out DateTime at)) { used = at; }
             if (used > newest)
             {
                 newest = used;
@@ -223,13 +277,55 @@ internal sealed partial class MediaHistory
     /// <param name="snapshot">The medium's snapshot.</param>
     /// <param name="why">What took it, such as <c>checkpoint</c>.</param>
     /// <param name="facts">The machine, drive, disk's label and image it matches.</param>
+    /// <param name="captured">When an accepted keeper write was captured, or null to use the store's clock.</param>
+    /// <param name="allowPredecessorDedup">Whether to deduplicate a captured write with its predecessor.</param>
+    /// <param name="retrying">Whether this is a delayed retry of an accepted write.</param>
+    /// <param name="claimAssociation">Whether a retry still needs to claim its accepted image association.</param>
+    /// <param name="associationClaimed">Called after an accepted image association has been claimed.</param>
+    /// <param name="associationOrder">A previously reserved image association order.</param>
     /// <returns>
     ///  The version; or null when the medium's newest version is the same snapshot already, as it then needs no other.
     /// </returns>
     /// <exception cref="IOException">The store could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal HistoryVersion? Add(Guid medium, string type, MediumSnapshot snapshot, string why, HistoryVersion? facts = null)
+    internal HistoryVersion? Add(
+        Guid medium,
+        string type,
+        MediumSnapshot snapshot,
+        string why,
+        HistoryVersion? facts = null,
+        DateTime? captured = null,
+        bool allowPredecessorDedup = true,
+        bool retrying = false,
+        bool claimAssociation = false,
+        Action? associationClaimed = null,
+        long associationOrder = 0)
     {
+        long association = associationOrder;
+        if (association == 0 && facts?.Image is not null)
+        {
+            lock (_associations.OrderGate)
+            {
+                (Guid History, string Path, DateTime Captured) key = (medium, facts.Image.Value.Path, captured ?? Now);
+                if (!_associations.Orders.TryGetValue(key, out association))
+                {
+                    association = ++_associations.NextOrder;
+                    _associations.Orders[key] = association;
+                }
+
+                if (!_associations.Owners.TryGetValue(facts.Image.Value.Path, out (Guid History, long Order) accepted)
+                    || accepted.Order <= association)
+                {
+                    _associations.Owners[facts.Image.Value.Path] = (medium, association);
+                }
+
+                if (!_associations.Latest.TryGetValue(medium, out long latest) || latest < association)
+                {
+                    _associations.Latest[medium] = association;
+                }
+            }
+        }
+
         ReadOnlySpan<byte> image = snapshot.Image.Span;
         List<string> chunks = [with((image.Length + ChunkSize - 1) / ChunkSize)];
         for (int offset = 0; offset < image.Length; offset += ChunkSize)
@@ -237,12 +333,43 @@ internal sealed partial class MediaHistory
             chunks.Add(Convert.ToHexStringLower(SHA256.HashData(image.Slice(offset, Math.Min(ChunkSize, image.Length - offset)))));
         }
 
-        HistoryVersion? newest = Versions(medium).FirstOrDefault();
-        bool same = newest is not null
+        List<HistoryVersion> versions = Versions(medium, strict: true);
+        HistoryVersion? newest = versions.FirstOrDefault();
+        DateTime now = captured ?? Now;
+        HistoryVersion? matching = null;
+        if (newest is not null
             && newest.Type == type
             && newest.Kind == snapshot.Kind
             && newest.WriteProtected == snapshot.WriteProtected
-            && newest.Chunks.SequenceEqual(chunks);
+            && newest.Chunks.SequenceEqual(chunks)
+            && (facts?.Image is null || newest.Image == facts.Image))
+        {
+            matching = newest;
+        }
+
+        if (captured is not null)
+        {
+            matching = versions.FirstOrDefault(version => version.When == captured);
+            if (matching is not null && !Matches(matching)) { matching = null; }
+            if (matching is null)
+            {
+                HistoryVersion? predecessor = versions.FirstOrDefault(version => version.When < captured);
+                if (allowPredecessorDedup && predecessor is not null && Matches(predecessor))
+                {
+                    matching = predecessor;
+                }
+            }
+
+            bool Matches(HistoryVersion version)
+            {
+                if (version.Type != type || version.Kind != snapshot.Kind) { return false; }
+                if (version.WriteProtected != snapshot.WriteProtected) { return false; }
+                if (!version.Chunks.SequenceEqual(chunks)) { return false; }
+                return facts?.Image is null || version.Image == facts.Image;
+            }
+        }
+
+        bool same = matching is not null;
 
         // The chunks, outside the lock: one already there is read back and touched, so thinning's grace keeps it for
         // this version; one that is not the chunk is written again, but a link or folder in its place is left for the
@@ -251,7 +378,7 @@ internal sealed partial class MediaHistory
 
         // The same snapshot again needs no version, unless it now matches an image the newest did not; a chunk of it found
         // damaged was put right above, or is under the lock now.
-        if (same && (facts?.Image is null || facts.Image == newest?.Image))
+        if (same && (facts?.Image is null || facts.Image == matching?.Image))
         {
             if (unsure.Count != 0)
             {
@@ -259,16 +386,23 @@ internal sealed partial class MediaHistory
                 WriteAgain(chunks, image, unsure);
             }
 
+            if (facts?.Image is { } imageFacts
+                && TryClaimImage(medium, imageFacts.Path, now, association))
+            {
+                associationClaimed?.Invoke();
+            }
+
+            if (matching is not null) { RepairSuccessors(versions, matching); }
             return null;
         }
 
-        DateTime now = Now;
         JsonObject? differences = null;
-        if (newest is not null && !same)
+        HistoryVersion? previous = captured is null ? newest : versions.FirstOrDefault(version => version.When < now);
+        if (previous is not null && !previous.Chunks.SequenceEqual(chunks))
         {
             try
             {
-                byte[] older = Assemble(newest, chunks, image);
+                byte[] older = Assemble(previous, chunks, image);
                 differences = HistoryDifferences.Summary(HistoryDifferences.Compare(snapshot.Kind, older, image));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -282,7 +416,10 @@ internal sealed partial class MediaHistory
         // Latest, which only a hostile file or a clock wildly ahead leaves, cannot be followed: the version is taken at
         // its own time and sorts before it, so that one stays the newest the next version is compared with.
         string id = HistoryVersion.NewId(now);
-        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0 && HistoryVersion.CanFollow(newest))
+        if (captured is null
+            && newest is not null
+            && string.CompareOrdinal(id, newest.Id) <= 0
+            && HistoryVersion.CanFollow(newest))
         {
             now = newest.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -297,20 +434,27 @@ internal sealed partial class MediaHistory
             Differences = differences,
         };
 
-        using FileStream held = TakeLock();
-        WriteAgain(chunks, image, unsure);
-
-        string folder = MediumFolder(medium);
-        Directory.CreateDirectory(folder);
-        WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
-        // The image a history follows is the one it last matched, and its medium.json's time when it last did.
-        JsonObject? described = ReadJson(MediumPath(medium));
-        if (described is null || facts?.Image is not null)
+        using (FileStream held = TakeLock())
         {
-            described ??= [];
-            if (facts?.Image is { } matched) { described["path"] = matched.Path; }
-            WriteAtomically(MediumPath(medium), Utf8(described));
+            WriteAgain(chunks, image, unsure);
+
+            string folder = MediumFolder(medium);
+            Directory.CreateDirectory(folder);
+            WriteAtomically(Path.Join(folder, version.Id + Manifest), Utf8(version.ToManifest()));
+            if (facts?.Image is { } matched
+                && TryClaimImageHeld(medium, matched.Path, now, association))
+            {
+                associationClaimed?.Invoke();
+            }
+            else if (ReadJson(MediumPath(medium)) is null)
+            {
+                Directory.CreateDirectory(MediumFolder(medium));
+                WriteAtomically(MediumPath(medium), Utf8([]));
+            }
         }
+
+        VersionPublished?.Invoke(version);
+        RepairSuccessors(versions, version);
 
         return version;
     }
@@ -321,16 +465,19 @@ internal sealed partial class MediaHistory
     /// </summary>
     /// <param name="version">The version to take again.</param>
     /// <param name="why">What takes it now, such as <c>rebuilt</c>.</param>
+    /// <param name="captured">When an accepted keeper write was captured, or null to use the store's clock.</param>
     /// <returns>The new version; or null when a chunk of it is gone, as it then cannot be read back.</returns>
     /// <exception cref="IOException">The store could not be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal HistoryVersion? AddAgain(HistoryVersion version, string why)
+    internal HistoryVersion? AddAgain(HistoryVersion version, string why, DateTime? captured = null)
     {
         // After the version it takes again, the newest a keeper found, even if the clock went back since; unless it is
         // in the last millisecond before Latest, when it is taken at its own time.
-        DateTime now = Now;
+        DateTime now = captured ?? Now;
         string id = HistoryVersion.NewId(now);
-        if (string.CompareOrdinal(id, version.Id) <= 0 && HistoryVersion.CanFollow(version))
+        if (captured is null
+            && string.CompareOrdinal(id, version.Id) <= 0
+            && HistoryVersion.CanFollow(version))
         {
             now = version.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -363,18 +510,29 @@ internal sealed partial class MediaHistory
     /// <param name="medium">The history's id.</param>
     /// <param name="unreadable">Where to list the manifests that could not be read, as id: why, or null.</param>
     /// <param name="damaged">Where to list them by id and why, newest first, so each can be deleted; or null.</param>
+    /// <param name="strict">Whether transient I/O failures must be propagated for write decisions.</param>
     /// <returns>The versions.</returns>
-    internal List<HistoryVersion> Versions(Guid medium, List<string>? unreadable = null, List<(string Id, string Reason)>? damaged = null)
+    internal List<HistoryVersion> Versions(
+        Guid medium,
+        List<string>? unreadable = null,
+        List<(string Id, string Reason)>? damaged = null,
+        bool strict = false)
     {
+        VersionsRead?.Invoke(medium);
         string folder = MediumFolder(medium);
         List<HistoryVersion> versions = [];
         if (!Directory.Exists(folder)) { return versions; }
-        foreach (string file in SafeEnumerate(() => Directory.EnumerateFiles(folder, "*" + Manifest)))
+        IEnumerable<string> files = strict
+            ? Directory.EnumerateFiles(folder, "*" + Manifest)
+            : SafeEnumerate(() => Directory.EnumerateFiles(folder, "*" + Manifest));
+
+        foreach (string file in files)
         {
             string name = Path.GetFileNameWithoutExtension(file);
             if (!HistoryVersion.IsId(name)) { continue; }
             try
             {
+                ManifestRead?.Invoke(file);
                 HistoryVersion version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
                 if (version.Id != name || version.Medium != medium)
                 {
@@ -385,6 +543,7 @@ internal sealed partial class MediaHistory
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
+                if (strict && exception is IOException or UnauthorizedAccessException) { throw; }
                 // One deleted since it was listed, as another host's thinning or clearing does, or being deleted as it is
                 // read, which Windows can refuse rather than not find, is gone, not unreadable.
                 if (!File.Exists(file)) { continue; }
@@ -396,6 +555,17 @@ internal sealed partial class MediaHistory
         damaged?.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
         versions.Sort((first, second) => string.CompareOrdinal(second.Id, first.Id));
         return versions;
+    }
+
+    /// <summary>
+    ///  Gets the latest capture from a valid persisted version.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <returns>The latest capture, or null when the history has no versions.</returns>
+    internal DateTime? NewestCaptured(Guid medium)
+    {
+        CaptureRead?.Invoke(medium);
+        return Versions(medium, strict: true).FirstOrDefault()?.When;
     }
 
     /// <summary>
@@ -530,8 +700,9 @@ internal sealed partial class MediaHistory
     ///  Clears one medium's history, or every one, keeping each disk's own choice of whether its history is on.
     /// </summary>
     /// <param name="medium">The history's id, or null for all of them.</param>
+    /// <param name="manifestDeleted">Optional callback after one history manifest was deleted.</param>
     /// <returns>How many versions went.</returns>
-    internal int Clear(Guid? medium)
+    internal int Clear(Guid? medium, Action<Guid>? manifestDeleted = null)
     {
         int cleared = 0;
         using (FileStream held = TakeLock())
@@ -546,7 +717,14 @@ internal sealed partial class MediaHistory
                 foreach (string file in SafeEnumerate(() => Directory.EnumerateFiles(folder, "*" + Manifest)))
                 {
                     if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
-                    if (TryDelete(file)) { cleared++; }
+                    ClearDeleteStaged?.Invoke(file);
+                    File.Delete(file);
+                    if (Guid.TryParseExact(Path.GetFileName(folder), "N", out Guid deleted))
+                    {
+                        manifestDeleted?.Invoke(deleted);
+                    }
+
+                    cleared++;
                 }
             }
 
@@ -691,6 +869,35 @@ internal sealed partial class MediaHistory
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return true;
+        }
+    }
+
+    /// <summary>
+    ///  Reserves accepted association order before later fallible history I/O.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="path">The accepted image path.</param>
+    /// <returns>The reserved monotonic order.</returns>
+    internal long ReserveAssociation(Guid medium, string path) =>
+        ReserveAssociation(medium, path, static _ => true);
+
+    /// <summary>
+    ///  Reserves accepted association order and publishes it only when the work is accepted.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="path">The accepted image path.</param>
+    /// <param name="accept">Adds the work with its reserved order, or returns false if it was not accepted.</param>
+    /// <returns>The reserved order, or zero when the work was not accepted.</returns>
+    internal long ReserveAssociation(Guid medium, string path, Func<long, bool> accept)
+    {
+        lock (_associations.OrderGate)
+        {
+            long order = ++_associations.NextOrder;
+            if (!accept(order)) { return 0; }
+
+            _associations.Owners[path] = (medium, order);
+            _associations.Latest[medium] = order;
+            return order;
         }
     }
 
@@ -948,7 +1155,7 @@ internal sealed partial class MediaHistory
     }
 
     // Writes a file in one step: a temporary file, flushed, then moved over it.
-    private static void WriteAtomically(string path, ReadOnlySpan<byte> bytes)
+    private void WriteAtomically(string path, ReadOnlySpan<byte> bytes)
     {
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -957,7 +1164,179 @@ internal sealed partial class MediaHistory
             stream.Flush(flushToDisk: true);
         }
 
+        AtomicStaged?.Invoke(temporary);
         File.Move(temporary, path, overwrite: true);
+    }
+
+    private bool WriteAssociationAtomically(string target, ReadOnlySpan<byte> bytes, Guid medium, string imagePath, long association)
+    {
+        string temporary = $"{target}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            AtomicStaged?.Invoke(temporary);
+            lock (_associations.OrderGate)
+            {
+                if (!CanClaimAssociation(medium, imagePath, association)) { return false; }
+                File.Move(temporary, target, overwrite: true);
+                _associations.Owners[imagePath] = (medium, association);
+                return true;
+            }
+        }
+        finally
+        {
+            if (File.Exists(temporary)) { TryDelete(temporary); }
+        }
+    }
+
+    private bool AssociateImage(Guid medium, string path, DateTime captured, bool retrying, long association)
+    {
+        Directory.CreateDirectory(MediumFolder(medium));
+        JsonObject? described = ReadJson(MediumPath(medium));
+        described ??= [];
+        described["path"] = path;
+        described["associated"] = captured;
+        if (association != 0) { described["association"] = association; }
+        bool associated = WriteAssociationAtomically(
+            MediumPath(medium),
+            Utf8(described),
+            medium,
+            path,
+            association);
+
+        if (!associated) { return false; }
+
+        if (!retrying)
+        {
+            string media = Path.Join(Root, MediaFolder);
+            foreach (string folder in Directory.Exists(media) ? Directory.EnumerateDirectories(media) : [])
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out Guid other) || other == medium) { continue; }
+                string otherFile = Path.Join(folder, MediumFile);
+                JsonObject? otherDescription = TryReadJson(otherFile);
+                if (otherDescription is null
+                    || Text(otherDescription, "path") is not { } owner
+                    || !SamePath(owner, path))
+                {
+                    continue;
+                }
+
+                otherDescription.Remove("path");
+                otherDescription.Remove("associated");
+                otherDescription.Remove("association");
+                WriteAtomically(otherFile, Utf8(otherDescription));
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Records an accepted image association before its version is published.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="path">The image path.</param>
+    /// <param name="captured">The accepted capture time.</param>
+    /// <param name="association">The accepted association order.</param>
+    /// <returns>True, after the association was claimed.</returns>
+    internal bool ClaimImage(Guid medium, string path, DateTime captured, long association) =>
+        TryClaimImage(medium, path, captured, association);
+
+    /// <summary>
+    ///  Claims an accepted retry's image only when the path is still unclaimed, or is already this history's.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="path">The image path.</param>
+    /// <param name="captured">The accepted capture time.</param>
+    /// <param name="association">The accepted association order.</param>
+    /// <returns>Whether the retry owns the association.</returns>
+    internal bool TryClaimImage(Guid medium, string path, DateTime captured, long association)
+    {
+        using FileStream held = TakeLock();
+        return TryClaimImageHeld(medium, path, captured, association);
+    }
+
+    private bool TryClaimImageHeld(Guid medium, string path, DateTime captured, long association)
+    {
+        lock (_associations.OrderGate)
+        {
+            if (!CanClaimAssociation(medium, path, association)) { return false; }
+        }
+
+        return AssociateImage(medium, path, captured, retrying: false, association);
+    }
+
+    private bool CanClaimAssociation(Guid medium, string path, long association)
+    {
+        return (!_associations.Latest.TryGetValue(medium, out long latest) || latest <= association)
+            && (!_associations.Owners.TryGetValue(path, out (Guid History, long Order) owner)
+                || owner.Order <= association);
+    }
+
+    private void RepairSuccessors(List<HistoryVersion> earlier, HistoryVersion inserted)
+    {
+        using FileStream held = TakeLock();
+        string insertedManifest = Path.Join(MediumFolder(inserted.Medium), inserted.Id + Manifest);
+        if (!File.Exists(insertedManifest)) { return; }
+        List<HistoryVersion> currentVersions = Versions(inserted.Medium, strict: true);
+        HistoryVersion? successor = currentVersions.Where(Later).MinBy(version => version.When);
+
+        bool Later(HistoryVersion version) => version.When > inserted.When;
+        if (successor is null) { return; }
+        string manifest = Path.Join(MediumFolder(inserted.Medium), successor.Id + Manifest);
+        if (!File.Exists(manifest)) { return; }
+        HistoryVersion current = HistoryVersion.FromManifest(ReadJson(manifest) ?? []);
+        byte[] older;
+        byte[] newer;
+        try
+        {
+            older = Read(inserted).Image.ToArray();
+            newer = Read(current).Image.ToArray();
+        }
+        catch (InvalidDataException)
+        {
+            // A damaged or temporarily missing predecessor/successor leaves its old differences alone; it must not
+            // turn a successfully published version into a failed write.
+            return;
+        }
+
+        HistoryVersion repaired = current with
+        {
+            Differences = HistoryDifferences.Summary(HistoryDifferences.Compare(successor.Kind, older, newer)),
+        };
+
+        WriteAtomically(manifest, Utf8(repaired.ToManifest()));
+    }
+
+    private bool NewerPathOwner(string path, Guid medium, DateTime captured)
+    {
+        JsonObject? own = TryReadJson(MediumPath(medium));
+        if (own is not null && Text(own, "path") is { } claimed && SamePath(claimed, path)) { return false; }
+
+        string media = Path.Join(Root, MediaFolder);
+        if (!Directory.Exists(media)) { return false; }
+        foreach (string folder in SafeEnumerate(() => Directory.EnumerateDirectories(media)))
+        {
+            if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out Guid other) || other == medium) { continue; }
+            HistoryVersion? candidate = Versions(other, strict: true).FirstOrDefault(PathMatches);
+
+            bool PathMatches(HistoryVersion version) =>
+                version.Image is { } image && SamePath(image.Path, path);
+
+            JsonObject? described = TryReadJson(Path.Join(folder, MediumFile));
+            if (candidate is not null
+                || (Text(described ?? [], "path") is { } owner && SamePath(owner, path)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryDelete(string file)

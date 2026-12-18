@@ -27,13 +27,30 @@ internal sealed class HistoryKeeper : DisposableBase
 {
     // How often the history is thinned while a machine runs.
     private static readonly TimeSpan s_thinEvery = TimeSpan.FromMinutes(10);
+    private static readonly long s_retryTargetBytes = Math.Min(MediaHistory.TargetBytes, 256 * 1024 * 1024L);
+    private const int RetryTargetCount = 64;
 
     private readonly BlockingCollection<Action> _work = [];
     private readonly Thread _thread;
 
-    // The version each medium was last kept as in the history, so a medium unchanged since is not kept again; only
+    // The version each medium was last kept as in each history, so a medium unchanged since is not kept again; only
     // versions the history took are here, and a clear forgets them all.
-    private ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
+    private ConditionalWeakTable<IMedium, ConcurrentDictionary<(Guid History, long Version, long Cleared), byte>> _kept = [];
+    private readonly ConcurrentDictionary<Guid, long> _clearedKept = [];
+
+    // Versions taken for the history but not yet finished on the keeper's thread. A checkpoint can look again while a
+    // large snapshot is being written; it must not enqueue the same full snapshot again.
+    private readonly ConditionalWeakTable<IMedium, ConcurrentDictionary<(Guid History, long Version), int>> _inFlight = [];
+    private readonly ConditionalWeakTable<IMedium, ConcurrentDictionary<(Guid History, long Version, string Why), int>> _inFlightWhy = [];
+
+    // Failed writes retain their own facts independently of whether the medium is still mounted, or still has this
+    // history. In particular, a later Save As cannot make an earlier saved baseline unreachable.
+    private readonly ConcurrentDictionary<long, FailedWrite> _retry = [];
+    private readonly ConcurrentDictionary<Guid, LastRunWrite> _lastRuns = [];
+    private readonly ConcurrentDictionary<
+        Guid,
+        (long Token, WeakReference<IMedium>? Medium, long? Version, (string Path, string Sha256)? Image)> _unretainedFailures = [];
+    private long _retryBytes;
 
     // Each medium the keeper has seen, which a clear does not forget, so a disk is kept as it went in only once.
     private readonly ConditionalWeakTable<IMedium, object> _seen = [];
@@ -47,16 +64,36 @@ internal sealed class HistoryKeeper : DisposableBase
     private long _thinnedAt = Environment.TickCount64;
     private int _pending;
     private volatile bool _disposed;
+    private readonly object _failureLock = new();
+    private readonly object _decisionLock = new();
+    private string? _maintenanceFailure;
+    private readonly Dictionary<long, string> _writeFailures = [];
+    private string? _lookupFailure;
+    private string? _writeFailure;
+    private long _nextFailure;
+    private long _finishFailure;
+    private volatile bool _finishTimedOut;
+    private readonly Dictionary<Guid, DateTime> _lastCaptured = [];
+    private readonly Dictionary<Guid, DateTime> _captureBase = [];
+    private readonly Dictionary<Guid, TimeSpan> _captureOffset = [];
+    private int _maintenanceQueued;
+
+    /// <summary>
+    ///  Gets the immutable outcome captured when <see cref="Finish"/> completed.
+    /// </summary>
+    internal HistoryFinishOutcome? FinishOutcome { get; private set; }
 
     /// <summary>
     ///  Starts keeping a machine's history.
     /// </summary>
     /// <param name="recoveryId">The machine's recovery id, which names the history of a disk its launch builds.</param>
     /// <param name="machine">The machine's name, which each version records.</param>
-    internal HistoryKeeper(string? recoveryId, string? machine)
+    /// <param name="store">The history store; or null to use the local store.</param>
+    internal HistoryKeeper(string? recoveryId, string? machine, MediaHistory? store = null)
     {
         RecoveryId = recoveryId;
         Machine = machine;
+        Store = store ?? new();
         _thread = new(Write) { IsBackground = true, Name = "Media history" };
         _thread.Start();
     }
@@ -74,13 +111,63 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <summary>
     ///  Gets the store the versions go to.
     /// </summary>
-    internal MediaHistory Store { get; } = new();
+    internal MediaHistory Store { get; }
 
     /// <summary>
     ///  Gets or sets what is told, on the keeper's thread, when a launch rebuilt a built disk the last run changed: its
     ///  drive, the label of the fresh build, and the last run's disk as the history now keeps it, as <c>rebuilt</c>.
     /// </summary>
     internal Action<IDevice, string, HistoryVersion>? Rebuilt { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what is told when a history write fails or succeeds again.
+    /// </summary>
+    internal Action<string?>? StatusChanged { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what is told after a failed write is selected for retry and before it is queued.
+    /// </summary>
+    internal Action? RetryStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or sets what is told after a history write is captured and before it is queued.
+    /// </summary>
+    internal Action? WriteStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called after a retry is stored and before it is marked kept, for tests.
+    /// </summary>
+    internal Action? RetryCompleting { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called immediately before retry handoff takes the decision lock, for tests.
+    /// </summary>
+    internal Action? RetryHandoffStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called before history maintenance, for tests.
+    /// </summary>
+    internal Action? ThinStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes what is called while a checkpoint decision is synchronized, for tests.
+    /// </summary>
+    internal Action? DecisionStaged { get; init; }
+
+    /// <summary>
+    ///  Gets or initializes the maximum retained retry bytes, for tests.
+    /// </summary>
+    internal long RetryByteLimit { get; init; } = s_retryTargetBytes;
+
+    /// <summary>
+    ///  Gets or initializes the maximum retained retry count, for tests.
+    /// </summary>
+    internal int RetryCountLimit { get; init; } = RetryTargetCount;
+
+    /// <summary>
+    ///  Gets or initializes the history size used for maintenance, for tests.
+    /// </summary>
+    internal long ThinTarget { get; init; } = MediaHistory.TargetBytes;
 
     /// <summary>
     ///  Records a disk the launch built afresh, before the keeper first looks at it, so that as it is kept as
@@ -92,7 +179,13 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <summary>
     ///  Gets why the last version could not be written, or null when it was.
     /// </summary>
-    internal string? Failure { get; private set; }
+    internal string? Failure
+    {
+        get
+        {
+            lock (_failureLock) { return _writeFailure ?? _maintenanceFailure ?? _lookupFailure; }
+        }
+    }
 
     /// <summary>
     ///  Gets whether a history is kept: the disk's own choice, or the setting.
@@ -137,13 +230,18 @@ internal sealed class HistoryKeeper : DisposableBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             // The history is never why the journal or the machine fails: the next look tries again.
-            Failure = exception.Message;
+            SetLookupFailure(exception.Message);
+            return;
         }
+
+        SetLookupFailure(failure: null);
     }
 
     // Look's work, which may fail on the history's store.
     private void LookNow(IReadOnlyList<IDevice> devices, IReadOnlyList<JournalDisk>? journaled, string why)
     {
+        RetryFailed();
+        if (_maintenanceFailure is not null) { QueueMaintenance(); }
         Dictionary<IMedium, JournalDisk> taken = [with(ReferenceEqualityComparer.Instance)];
         foreach (JournalDisk disk in journaled ?? [])
         {
@@ -167,40 +265,68 @@ internal sealed class HistoryKeeper : DisposableBase
         void Consider(IDevice device, IMedium medium, string label, bool ejected)
         {
             // A disk whose history is off is not kept: turned on, it is kept at the next checkpoint as it is then.
-            bool first = !_seen.TryGetValue(medium, out _);
-            _seen.AddOrUpdate(medium, medium);
             if (!IsOn(MediaActions.HistoryId(medium, device, RecoveryId))) { return; }
 
-            _kept.TryGetValue(medium, out StrongBox<long>? last);
-            if (last is not null && last.Value == medium.Version) { return; }
-            if (!first && why == "look") { return; }
-
-            taken.TryGetValue(medium, out JournalDisk? disk);
-            if (disk is { Waiting: true }) { return; }
-            string reason = !first ? (ejected ? "ejected" : why)
-                : medium.IsDirty ? (MediaActions.IsKept(medium) ? "recovered" : ejected ? "ejected" : why == "look" ? "checkpoint" : why)
-                    : MediaActions.Source(medium) is null ? "built" : "inserted";
-
-            MediumSnapshot snapshot = disk?.Snapshot is { } journal && journal.Version == medium.Version ? journal : medium.Snapshot();
-
-            // A disk the launch built afresh is kept after its drive's last run's, if that run changed it.
-            if (reason == "built" && _launchBuilt.TryGetValue(medium, out _))
+            Guid history = MediaActions.HistoryId(medium, device, RecoveryId);
+            lock (_decisionLock)
             {
-                LastRun(device, label, MediaActions.HistoryId(medium, device, RecoveryId));
-            }
+                bool first = !_seen.TryGetValue(medium, out _);
+                if (IsKept(medium, history, medium.Version)) { return; }
+                DecisionStaged?.Invoke();
+                if (HasRetry(medium, history, medium.Version)) { return; }
+                if (why == "checkpoint" && IsInFlight(medium, history, medium.Version)) { return; }
+                if (why == "stopped"
+                    && _launchBuilt.TryGetValue(medium, out _)
+                    && IsInFlight(medium, history, medium.Version, "built"))
+                {
+                    return;
+                }
 
-            Take(device, medium, label, snapshot, reason);
+                if (!first && why == "look") { return; }
+
+                taken.TryGetValue(medium, out JournalDisk? disk);
+                if (disk is { Waiting: true }) { return; }
+                string reason = !first ? (ejected ? "ejected" : why)
+                    : medium.IsDirty ? (MediaActions.IsKept(medium) ? "recovered" : ejected ? "ejected" : why == "look" ? "checkpoint" : why)
+                        : MediaActions.Source(medium) is null ? "built" : "inserted";
+
+                MediumSnapshot snapshot = disk?.Snapshot is { } journal && journal.Version == medium.Version ? journal : medium.Snapshot();
+                if (first) { _seen.AddOrUpdate(medium, medium); }
+
+                // A disk the launch built afresh is kept after its drive's last run's, if that run changed it.
+                if (reason == "built" && _launchBuilt.TryGetValue(medium, out _))
+                {
+                    LastRun(device, label, history);
+                }
+
+                Take(device, medium, label, snapshot, reason, history: history, deduplicate: why == "checkpoint");
+            }
         }
     }
 
     // Keeps the last run's disk of a drive whose launch just built its disk afresh, on the keeper's thread before the
     // build is kept: when the drive's history's newest version is one the last run changed (a checkpoint, or as it
     // stopped), it is taken again as rebuilt, so the history lists it beside the fresh build, and Rebuilt is told.
-    private void LastRun(IDevice device, string label, Guid history) => Enqueue(() =>
+    private void LastRun(IDevice device, string label, Guid history)
     {
-        if (Store.Versions(history).FirstOrDefault() is not { Why: "checkpoint" or "stopped" } changed) { return; }
-        if (Store.AddAgain(changed, "rebuilt") is { } rebuilt) { Rebuilt?.Invoke(device, label, rebuilt); }
-    });
+        if (_lastRuns.ContainsKey(history)) { return; }
+        long token = Interlocked.Increment(ref _nextFailure);
+        LastRunWrite lastRun = new(token, history, device, label, NextCaptured(history));
+        Enqueue(RunLastRun, token);
+
+        void RunLastRun()
+        {
+            try
+            {
+                PerformLastRun(lastRun);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                RetainLastRun(lastRun, exception.Message);
+                throw;
+            }
+        }
+    }
 
     /// <summary>
     ///  Keeps a disk about to be dropped by a revert, a restore or a discard, under the machine's lock, so Undo and the
@@ -213,7 +339,8 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Dropping(IDevice device, IMedium medium, string label, string why)
     {
         if (_disposed) { return; }
-        if (_kept.TryGetValue(medium, out StrongBox<long>? last) && last.Value == medium.Version) { return; }
+        Guid history = MediaActions.HistoryId(medium, device, RecoveryId);
+        if (IsKept(medium, history, medium.Version)) { return; }
         Take(device, medium, label, medium.Snapshot(), why);
     }
 
@@ -237,10 +364,11 @@ internal sealed class HistoryKeeper : DisposableBase
     ///  Records a medium as kept as it is, as a disk a restore made a version the history has.
     /// </summary>
     /// <param name="medium">The medium.</param>
-    internal void Seen(IMedium medium)
+    /// <param name="history">The history the restored version came from.</param>
+    internal void Seen(IMedium medium, Guid history)
     {
         _seen.AddOrUpdate(medium, medium);
-        _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
+        Kept(medium, (history, medium.Version, KeptClear(history)));
     }
 
     /// <summary>
@@ -261,7 +389,126 @@ internal sealed class HistoryKeeper : DisposableBase
     ///  Forgets which versions each medium was kept as, as a history is cleared or turned on, so the next checkpoint
     ///  or drop keeps each again, as a checkpoint or a drop rather than as it went in.
     /// </summary>
-    internal void Forget() => _kept = [];
+    /// <param name="history">The history to invalidate, or null to invalidate all histories.</param>
+    /// <param name="clearFailed">Whether failed work for the invalidated histories is explicitly cleared.</param>
+    internal void Forget(Guid? history = null, bool clearFailed = false)
+    {
+        if (history is { } id)
+        {
+            _clearedKept.AddOrUpdate(id, 1, (_, cleared) => cleared + 1);
+            if (!clearFailed) { return; }
+
+            foreach (FailedWrite retry in _retry.Values.Where(retry => retry.History == id))
+            {
+                if (RemoveRetry(retry.Token)) { ClearWriteFailure(retry.Token); }
+            }
+
+            if (_lastRuns.TryRemove(id, out LastRunWrite? lastRun))
+            {
+                ClearWriteFailure(lastRun.Token);
+            }
+
+            if (_unretainedFailures.TryRemove(
+                id,
+                out (long Token, WeakReference<IMedium>? Medium, long? Version, (string Path, string Sha256)? Image) lost))
+            {
+                ClearWriteFailure(lost.Token);
+            }
+
+            return;
+        }
+
+        _kept = [];
+        _clearedKept.Clear();
+        if (clearFailed)
+        {
+            _retry.Clear();
+            _retryBytes = 0;
+            _lastRuns.Clear();
+            _unretainedFailures.Clear();
+            ClearWriteFailures();
+        }
+    }
+
+    /// <summary>
+    ///  Invalidates deduplication bookkeeping without cancelling accepted history writes.
+    /// </summary>
+    /// <param name="history">The history whose kept-version state is invalidated.</param>
+    internal void ForgetKept(Guid history) => Forget(history);
+
+    /// <summary>
+    ///  Deletes a version after work already accepted by the keeper, then cancels only a failed write of that version.
+    /// </summary>
+    /// <param name="history">The history the version belongs to.</param>
+    /// <param name="id">The version id.</param>
+    internal void Delete(Guid history, string? id)
+    {
+        TaskCompletionSource<bool> deleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!Enqueue(() =>
+        {
+            try
+            {
+                Store.Delete(history, id);
+                CancelRetry(history, id);
+                deleted.SetResult(result: true);
+            }
+            catch (Exception exception)
+            {
+                deleted.SetException(exception);
+            }
+        }))
+        {
+            Store.Delete(history, id);
+            CancelRetry(history, id);
+            return;
+        }
+
+        deleted.Task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    ///  Clears this keeper's store after every write queued before the clear, then forgets their bookkeeping. A write
+    ///  queued by a later look runs after the clear and can keep a new checkpoint.
+    /// </summary>
+    /// <param name="history">The history to clear, or null for all histories.</param>
+    /// <returns>How many versions the clear removed.</returns>
+    internal int Clear(Guid? history)
+    {
+        TaskCompletionSource<int> cleared = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        HashSet<Guid> changed = [];
+        if (!Enqueue(() =>
+        {
+            try
+            {
+                int count = Store.Clear(history, id => changed.Add(id));
+                Forget(history, clearFailed: true);
+                cleared.SetResult(count);
+            }
+            catch (Exception exception)
+            {
+                foreach (Guid id in changed) { ForgetKept(id); }
+                cleared.SetException(exception);
+            }
+        }))
+        {
+            HashSet<Guid> directChanged = [];
+            int count;
+            try
+            {
+                count = Store.Clear(history, id => directChanged.Add(id));
+            }
+            catch
+            {
+                foreach (Guid id in directChanged) { ForgetKept(id); }
+                throw;
+            }
+
+            Forget(history, clearFailed: true);
+            return count;
+        }
+
+        return cleared.Task.GetAwaiter().GetResult();
+    }
 
     /// <summary>
     ///  Waits for the versions taken so far to be written, and thins the history, as the session ends.
@@ -275,6 +522,26 @@ internal sealed class HistoryKeeper : DisposableBase
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (Volatile.Read(ref _pending) > 0 && Environment.TickCount64 < deadline) { Thread.Sleep(10); }
         bool done = Volatile.Read(ref _pending) == 0;
+        string? finishFailure = null;
+        if (!done)
+        {
+            string failure = $"history writes did not finish within {timeout.TotalSeconds:0.###} seconds as the machine stopped";
+            finishFailure = failure;
+            lock (_failureLock)
+            {
+                _finishTimedOut = true;
+                _finishFailure = Interlocked.Increment(ref _nextFailure);
+            }
+
+            SetWriteFailure(_finishFailure, failure);
+        }
+
+        FinishOutcome = new(done, done ? Failure : finishFailure);
+        if (!done && Volatile.Read(ref _pending) == 0)
+        {
+            ClearWriteFailure(_finishFailure);
+        }
+
         Dispose();
         return done;
     }
@@ -297,8 +564,7 @@ internal sealed class HistoryKeeper : DisposableBase
         if (disposing) { _work.CompleteAdding(); }
     }
 
-    // Records the medium as kept at its snapshot's version, and writes the version on the keeper's thread when its
-    // history is on.
+    // Writes the version on the keeper's thread when its history is on, and only then records it as kept.
     private void Take(
         IDevice device,
         IMedium medium,
@@ -306,19 +572,18 @@ internal sealed class HistoryKeeper : DisposableBase
         MediumSnapshot snapshot,
         string why,
         (string, string)? image = null,
-        bool isMedium = true)
+        bool isMedium = true,
+        bool deduplicate = false,
+        Guid? history = null)
     {
-        Guid history = MediaActions.HistoryId(medium, device, RecoveryId);
-        if (!IsOn(history)) { return; }
-
-        // A version written over the image, not taken of the disk, says nothing of what the disk is.
-        if (isMedium) { _kept.AddOrUpdate(medium, new StrongBox<long>(snapshot.Version)); }
+        Guid id = history ?? MediaActions.HistoryId(medium, device, RecoveryId);
+        if (!IsOn(id)) { return; }
 
         DiskSource? source = MediaActions.Source(medium);
 
         // A disk as it went in is the image as read, which thinning keeps while it is the image's baseline.
         image ??= why == "inserted" && source is not null ? (source.Path, source.Baseline.Sha256) : null;
-        HistoryVersion facts = new("", history, When: default, why, "", "", WriteProtected: false, 0, [])
+        HistoryVersion facts = new("", id, When: default, why, "", "", WriteProtected: false, 0, [])
         {
             Machine = Machine,
             Drive = device.Id,
@@ -327,30 +592,419 @@ internal sealed class HistoryKeeper : DisposableBase
         };
 
         string type = medium.GetType().Name;
-        Enqueue(() =>
+        (Guid History, long Version, long Cleared) key = (id, snapshot.Version, KeptClear(id));
+        (Guid History, long Version) retryKey = (id, snapshot.Version);
+        DateTime captured = NextCaptured(id);
+        ConcurrentDictionary<(Guid History, long Version), int> inFlight = _inFlight.GetValue(medium, _ => []);
+        (Guid History, long Version, string Why) inFlightWhyKey = (id, snapshot.Version, why);
+        ConcurrentDictionary<(Guid History, long Version, string Why), int> inFlightWhy = _inFlightWhy.GetValue(medium, _ => []);
+        if (deduplicate)
         {
-            Store.Add(history, type, snapshot, why, facts);
-            if (Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds) { Thin(); }
-        });
+            if (!inFlight.TryAdd(retryKey, 1)) { return; }
+            AddInFlight(inFlightWhy, inFlightWhyKey);
+        }
+        else
+        {
+            AddInFlight(inFlight, retryKey);
+            AddInFlight(inFlightWhy, inFlightWhyKey);
+        }
+
+        long token = Interlocked.Increment(ref _nextFailure);
+        FailedWrite write = new(token, id, type, medium, snapshot, why, facts, retryKey, isMedium, captured);
+        WriteStaged?.Invoke();
+        bool queued;
+        if (facts.Image is { } imageFacts)
+        {
+            queued = Store.ReserveAssociation(
+                id,
+                imageFacts.Path,
+                order =>
+                {
+                    write.AssociationOrder = order;
+                    return Enqueue(Write, token);
+                }) != 0;
+        }
+        else
+        {
+            queued = Enqueue(Write, token);
+        }
+
+        if (!queued)
+        {
+            Volatile.Write(ref write.Pending, 0);
+            RemoveInFlight(inFlight, retryKey);
+            RemoveInFlight(inFlightWhy, inFlightWhyKey);
+        }
+
+        void Write()
+        {
+            try
+            {
+                if (write.AssociationOrder != 0) { Store.AssociationReserved(); }
+
+                ResolveCaptured(write);
+                bool allowPredecessorDedup = !HasPendingEarlier(id, write.Captured);
+                Store.Add(
+                    id,
+                    type,
+                    snapshot,
+                    why,
+                    facts,
+                    write.Captured,
+                    allowPredecessorDedup,
+                    associationClaimed: () => write.AssociationClaimed = true,
+                    associationOrder: write.AssociationOrder
+                );
+
+                // A version written over the image, not taken of the disk, says nothing of what the disk is.
+                lock (_decisionLock)
+                {
+                    if (isMedium) { Kept(medium, key); }
+                    RemoveRetry(token);
+                    ClearUnretainedVersion(id, medium, snapshot.Version, facts.Image);
+                    RemoveInFlight(inFlight, retryKey);
+                    RemoveInFlight(inFlightWhy, inFlightWhyKey);
+                }
+
+                ClearWriteFailure(token);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                lock (_decisionLock)
+                {
+                    RetainRetry(write, exception.Message);
+                    RemoveInFlight(inFlight, retryKey);
+                    RemoveInFlight(inFlightWhy, inFlightWhyKey);
+                }
+
+                throw;
+            }
+            finally
+            {
+                Volatile.Write(ref write.Pending, 0);
+            }
+
+            try
+            {
+                if (ThinStaged is not null)
+                {
+                    ThinStaged();
+                    Thin();
+                }
+                else if (_maintenanceFailure is not null
+                    || Environment.TickCount64 - _thinnedAt > s_thinEvery.TotalMilliseconds)
+                {
+                    Thin();
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                SetMaintenanceFailure(exception.Message);
+            }
+        }
     }
 
     private void Thin()
     {
-        _thinnedAt = Environment.TickCount64;
-        Store.Thin(MediaHistory.TargetBytes);
+        try
+        {
+            _thinnedAt = Environment.TickCount64;
+            HashSet<(Guid Medium, string Id)> protectedVersions = [];
+            foreach (LastRunWrite lastRun in _lastRuns.Values)
+            {
+                List<HistoryVersion> versions = Store.Versions(lastRun.History, strict: true);
+                if (lastRun.SourceId is { } sourceId)
+                {
+                    HistoryVersion? source = versions.FirstOrDefault(version => version.Id == sourceId);
+                    if (source is not null) { protectedVersions.Add((source.Medium, source.Id)); }
+                }
+                else if (!lastRun.CaptureResolved)
+                {
+                    foreach (HistoryVersion version in versions)
+                    {
+                        protectedVersions.Add((version.Medium, version.Id));
+                    }
+                }
+                else if (versions.FirstOrDefault(version => version.When <= lastRun.Captured) is { } eligible)
+                {
+                    protectedVersions.Add((eligible.Medium, eligible.Id));
+                }
+            }
+
+            Store.Thin(ThinTarget, protectedVersions);
+            SetMaintenanceFailure(failure: null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            SetMaintenanceFailure(exception.Message);
+        }
     }
 
-    private void Enqueue(Action work)
+    private void QueueMaintenance()
+    {
+        if (Interlocked.CompareExchange(ref _maintenanceQueued, 1, 0) != 0) { return; }
+        if (Enqueue(ThinQueued)) { return; }
+        Volatile.Write(ref _maintenanceQueued, 0);
+
+        void ThinQueued()
+        {
+            try
+            {
+                Thin();
+            }
+            finally
+            {
+                Volatile.Write(ref _maintenanceQueued, 0);
+            }
+        }
+    }
+
+    private bool HasPendingEarlier(Guid history, DateTime captured) =>
+        _retry.Values.Any(retry => retry.History == history && retry.Captured < captured);
+
+    private bool IsKept(IMedium medium, Guid history, long version)
+    {
+        if (!_kept.TryGetValue(medium, out ConcurrentDictionary<(Guid History, long Version, long Cleared), byte>? kept))
+        {
+            return false;
+        }
+
+        return kept.ContainsKey((history, version, KeptClear(history)));
+    }
+
+    private long KeptClear(Guid history) => _clearedKept.TryGetValue(history, out long cleared) ? cleared : 0;
+
+    private void Kept(IMedium medium, (Guid History, long Version, long Cleared) key) =>
+        _kept.GetValue(medium, _ => []).TryAdd(key, 0);
+
+    private bool HasRetry(IMedium medium, Guid history, long version) =>
+        _retry.Values.Any(retry =>
+        {
+            return retry.IsMedium
+                && retry.History == history
+                && retry.Snapshot.Version == version
+                && retry.Medium.TryGetTarget(out IMedium? retained)
+                && ReferenceEquals(retained, medium);
+        });
+
+    private void RetryFailed()
+    {
+        List<(DateTime Captured, FailedWrite? Write, LastRunWrite? LastRun)> operations = [];
+        foreach (FailedWrite retry in _retry.Values)
+        {
+            if (Interlocked.CompareExchange(ref retry.Pending, 1, 0) != 0) { continue; }
+            operations.Add((retry.Captured, retry, null));
+        }
+
+        foreach (LastRunWrite lastRun in _lastRuns.Values)
+        {
+            if (Interlocked.CompareExchange(ref lastRun.Pending, 1, 0) != 0) { continue; }
+            operations.Add((lastRun.Captured, null, lastRun));
+        }
+
+        foreach ((DateTime _, FailedWrite? write, LastRunWrite? lastRun) in operations.OrderBy(operation => operation.Captured))
+        {
+            RetryStaged?.Invoke();
+            if (write is not null)
+            {
+                if (!Enqueue(() => Retry(write), write.Token))
+                {
+                    Volatile.Write(ref write.Pending, 0);
+                }
+            }
+            else if (lastRun is not null && !Enqueue(() => RetryLastRun(lastRun), lastRun.Token))
+            {
+                Volatile.Write(ref lastRun.Pending, 0);
+            }
+        }
+    }
+
+    private bool IsInFlight(IMedium medium, Guid history, long version)
+    {
+        if (!_inFlight.TryGetValue(medium, out ConcurrentDictionary<(Guid History, long Version), int>? pending))
+        {
+            return false;
+        }
+
+        return pending.ContainsKey((history, version));
+    }
+
+    private bool IsInFlight(IMedium medium, Guid history, long version, string why)
+    {
+        return _inFlightWhy.TryGetValue(
+            medium,
+            out ConcurrentDictionary<(Guid History, long Version, string Why), int>? pending)
+            && pending.ContainsKey((history, version, why));
+    }
+
+    private void Retry(FailedWrite retry)
+    {
+        Interlocked.Exchange(ref retry.Pending, 1);
+        try
+        {
+            if (!_retry.TryGetValue(retry.Token, out FailedWrite? current)
+                || !ReferenceEquals(current, retry))
+            {
+                return;
+            }
+
+            DateTime captured = retry.Captured;
+            ResolveCaptured(retry);
+            captured = retry.Captured;
+            bool allowPredecessorDedup = !HasPendingEarlier(retry.History, captured);
+            Store.Add(
+                retry.History,
+                retry.Type,
+                retry.Snapshot,
+                retry.Why,
+                retry.Facts,
+                captured,
+                allowPredecessorDedup,
+                retrying: true,
+                claimAssociation: !retry.AssociationClaimed,
+                associationClaimed: () => retry.AssociationClaimed = true,
+                associationOrder: retry.AssociationOrder
+            );
+
+            RetryCompleting?.Invoke();
+            RetryHandoffStaged?.Invoke();
+            lock (_decisionLock)
+            {
+                if (retry.IsMedium
+                    && retry.Medium.TryGetTarget(out IMedium? medium))
+                {
+                    Kept(medium, (retry.Key.History, retry.Key.Version, KeptClear(retry.History)));
+                }
+
+                RemoveRetry(retry.Token);
+            }
+
+            ClearWriteFailure(retry.Token);
+        }
+        finally
+        {
+            Volatile.Write(ref retry.Pending, 0);
+        }
+    }
+
+    private void RetryLastRun(LastRunWrite lastRun)
+    {
+        try
+        {
+            if (!_lastRuns.TryGetValue(lastRun.History, out LastRunWrite? current)
+                || !ReferenceEquals(current, lastRun))
+            {
+                return;
+            }
+
+            PerformLastRun(lastRun);
+            ClearLastRun(lastRun);
+        }
+        finally
+        {
+            Volatile.Write(ref lastRun.Pending, 0);
+        }
+    }
+
+    private void PerformLastRun(LastRunWrite lastRun)
+    {
+        ResolveCaptured(lastRun);
+        List<HistoryVersion> versions = Store.Versions(lastRun.History, strict: true);
+        HistoryVersion? newest;
+        if (lastRun.SourceId is { } source)
+        {
+            newest = versions.FirstOrDefault(version => version.Id == source);
+        }
+        else
+        {
+            newest = versions.FirstOrDefault(version => version.When <= lastRun.Captured);
+        }
+
+        HistoryVersion? changed = newest;
+        if (changed?.Why is not ("checkpoint" or "stopped")) { changed = null; }
+
+        DateTime? at = lastRun.Captured;
+        if (changed is null)
+        {
+            return;
+        }
+
+        lastRun.SourceId = changed.Id;
+        HistoryVersion? rebuilt = Store.AddAgain(changed, "rebuilt", at);
+        if (rebuilt is null)
+        {
+            throw new InvalidDataException(
+                "The last run's history snapshot is missing a part, so it could not be rebuilt.");
+        }
+
+        if (lastRun.Device.TryGetTarget(out IDevice? device))
+        {
+            Rebuilt?.Invoke(device, lastRun.Label, rebuilt);
+        }
+    }
+
+    private void ClearLastRun(LastRunWrite lastRun)
+    {
+        if (_lastRuns.TryGetValue(lastRun.History, out LastRunWrite? current)
+            && ReferenceEquals(current, lastRun)
+            && _lastRuns.TryRemove(lastRun.History, out _))
+        {
+            ClearWriteFailure(lastRun.Token);
+        }
+    }
+
+    private static void AddInFlight<TKey>(
+        ConcurrentDictionary<TKey, int> pending,
+        TKey key) where TKey : notnull
+    {
+        pending.AddOrUpdate(key, 1, (_, count) => count + 1);
+    }
+
+    private static void RemoveInFlight<TKey>(
+        ConcurrentDictionary<TKey, int> pending,
+        TKey key) where TKey : notnull
+    {
+        while (pending.TryGetValue(key, out int count))
+        {
+            if (count == 1 && pending.TryRemove(key, out _)) { return; }
+            if (pending.TryUpdate(key, count - 1, count)) { return; }
+        }
+    }
+
+    private bool Enqueue(Action work, long failureToken = 0)
     {
         Interlocked.Increment(ref _pending);
         try
         {
-            _work.Add(work);
+            _work.Add(Queued);
+            return true;
+
+            void Queued()
+            {
+                if (failureToken == 0)
+                {
+                    work();
+                    return;
+                }
+
+                try
+                {
+                    work();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    if (!IsUnretained(failureToken) && !HasWriteFailure(failureToken))
+                    {
+                        SetWriteFailure(failureToken, exception.Message);
+                    }
+                }
+            }
         }
         catch (InvalidOperationException)
         {
             // The keeper has finished: the session's end has written what it will.
             Interlocked.Decrement(ref _pending);
+            return false;
         }
     }
 
@@ -362,16 +1016,314 @@ internal sealed class HistoryKeeper : DisposableBase
             try
             {
                 work();
-                Failure = null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                Failure = exception.Message;
+                SetFailure(exception.Message);
             }
             finally
             {
-                Interlocked.Decrement(ref _pending);
+                if (Interlocked.Decrement(ref _pending) == 0 && _finishTimedOut)
+                {
+                    ClearWriteFailure(_finishFailure);
+                }
             }
         }
     }
+
+    private void SetFailure(string failure) => SetWriteFailure(Interlocked.Increment(ref _nextFailure), failure);
+
+    private void SetWriteFailure(long token, string failure)
+    {
+        NotifyFailure(() =>
+        {
+            _writeFailures[token] = failure;
+            _writeFailure = string.Join("; ", _writeFailures.Values);
+        });
+    }
+
+    private void ClearWriteFailure(long token)
+    {
+        NotifyFailure(() =>
+        {
+            _writeFailures.Remove(token);
+            _writeFailure = _writeFailures.Count == 0 ? null : string.Join("; ", _writeFailures.Values);
+        });
+    }
+
+    private void ClearWriteFailures()
+    {
+        NotifyFailure(() =>
+        {
+            _writeFailures.Clear();
+            _writeFailure = null;
+        });
+    }
+
+    private void SetLookupFailure(string? failure) => NotifyFailure(() => _lookupFailure = failure);
+
+    private void SetMaintenanceFailure(string? failure) =>
+        NotifyFailure(() => _maintenanceFailure = failure);
+
+    private DateTime NextCaptured(Guid history)
+    {
+        lock (_failureLock)
+        {
+            DateTime now = Store.Now;
+            DateTime last = _lastCaptured.GetValueOrDefault(history);
+            long milliseconds = now.Ticks - (now.Ticks % TimeSpan.TicksPerMillisecond);
+            DateTime captured = new(milliseconds, now.Kind);
+            if (last >= captured) { captured = last.AddMilliseconds(1); }
+            _captureBase.TryAdd(history, captured);
+            _lastCaptured[history] = captured;
+            return captured;
+        }
+    }
+
+    private void ResolveCaptured(FailedWrite write)
+    {
+        if (write.CaptureResolved) { return; }
+        TimeSpan offset = CaptureOffset(write.History);
+        write.Captured = OffsetCaptured(write.Captured, offset);
+        write.CaptureResolved = true;
+    }
+
+    private void ResolveCaptured(LastRunWrite write)
+    {
+        if (write.CaptureResolved) { return; }
+        TimeSpan offset = CaptureOffset(write.History);
+        write.Captured = OffsetCaptured(write.Captured, offset);
+        write.CaptureResolved = true;
+    }
+
+    private TimeSpan CaptureOffset(Guid history)
+    {
+        lock (_failureLock)
+        {
+            if (_captureOffset.TryGetValue(history, out TimeSpan existing)) { return existing; }
+        }
+
+        DateTime baseCapture;
+        lock (_failureLock) { baseCapture = _captureBase[history]; }
+        DateTime? persisted = Store.NewestCaptured(history);
+        TimeSpan offset = persisted is { } captured
+            && captured >= baseCapture
+            && captured < HistoryVersion.Latest.AddMilliseconds(-1)
+                ? captured.AddMilliseconds(1) - baseCapture
+                : TimeSpan.Zero;
+
+        lock (_failureLock)
+        {
+            if (_captureOffset.TryGetValue(history, out TimeSpan existing)) { return existing; }
+            _captureOffset[history] = offset;
+            return offset;
+        }
+    }
+
+    private static DateTime OffsetCaptured(DateTime captured, TimeSpan offset) =>
+        offset > DateTime.MaxValue - captured ? captured : captured.Add(offset);
+
+    private void RetainRetry(FailedWrite retry, string failure)
+    {
+        List<long> supersededFailures = [];
+        if (retry.Why is "checkpoint")
+        {
+            foreach (FailedWrite superseded in _retry.Values.Where(candidate => Superseded(candidate, retry)))
+            {
+                if (RemoveRetry(superseded.Token)) { supersededFailures.Add(superseded.Token); }
+            }
+        }
+
+        NotifyFailure(() =>
+        {
+            foreach (long superseded in supersededFailures) { _writeFailures.Remove(superseded); }
+            _retry[retry.Token] = retry;
+            Interlocked.Add(ref _retryBytes, retry.Snapshot.Image.Length);
+            _writeFailures[retry.Token] = failure;
+            _writeFailure = string.Join("; ", _writeFailures.Values);
+        });
+
+        while (!WithinRetryLimit)
+        {
+            FailedWrite? checkpoint = OldestCheckpoint();
+            if (checkpoint is not null)
+            {
+                RemoveRetry(checkpoint.Token);
+                LoseRetry(checkpoint);
+                continue;
+            }
+
+            LastRunWrite? lastRun = _lastRuns.Values.OrderBy(candidate => candidate.Captured).FirstOrDefault();
+            if (lastRun is not null)
+            {
+                _lastRuns.TryRemove(lastRun.History, out _);
+                LoseRetry(lastRun.Token, lastRun.History, "rebuilt", medium: null, version: null);
+                continue;
+            }
+
+            FailedWrite? explicitWrite = _retry.Values.OrderBy(candidate => candidate.Captured).FirstOrDefault();
+            if (explicitWrite is null) { break; }
+            RemoveRetry(explicitWrite.Token);
+            LoseRetry(explicitWrite);
+        }
+    }
+
+    private void RetainLastRun(LastRunWrite lastRun, string failure)
+    {
+        _lastRuns[lastRun.History] = lastRun;
+        SetWriteFailure(lastRun.Token, failure);
+        FailedWrite? checkpoint = OldestCheckpoint();
+        while (!WithinRetryLimit && checkpoint is not null)
+        {
+            RemoveRetry(checkpoint.Token);
+            LoseRetry(checkpoint);
+            checkpoint = OldestCheckpoint();
+        }
+
+        while (!WithinRetryLimit)
+        {
+            LastRunWrite? old = _lastRuns.Values.OrderBy(candidate => candidate.Captured).FirstOrDefault();
+            if (old is null) { break; }
+            _lastRuns.TryRemove(old.History, out _);
+            LoseRetry(old.Token, old.History, "rebuilt", medium: null, version: null);
+        }
+    }
+
+    private FailedWrite? OldestCheckpoint()
+    {
+        FailedWrite? oldest = null;
+        foreach (FailedWrite candidate in _retry.Values)
+        {
+            if (candidate.Why is "checkpoint"
+                && (oldest is null || candidate.Captured < oldest.Captured))
+            {
+                oldest = candidate;
+            }
+        }
+
+        return oldest;
+    }
+
+    private bool WithinRetryLimit
+    {
+        get
+        {
+            return Volatile.Read(ref _retryBytes) <= RetryByteLimit
+                && _retry.Count + _lastRuns.Count <= RetryCountLimit;
+        }
+    }
+
+    private void LoseRetry(FailedWrite retry) =>
+        LoseRetry(
+            retry.Token,
+            retry.History,
+            retry.Why,
+            retry.Medium.TryGetTarget(out IMedium? medium) ? new WeakReference<IMedium>(medium) : null,
+            retry.Snapshot.Version,
+            retry.Facts.Image);
+
+    private void LoseRetry(
+        long token,
+        Guid history,
+        string why,
+        WeakReference<IMedium>? medium,
+        long? version,
+        (string Path, string Sha256)? image = null)
+    {
+        if (_unretainedFailures.TryGetValue(
+            history,
+            out (long Token, WeakReference<IMedium>? Medium, long? Version, (string Path, string Sha256)? Image) previous))
+        {
+            ClearWriteFailure(previous.Token);
+        }
+
+        _unretainedFailures[history] = (token, medium, version, image);
+        SetWriteFailure(token,
+            $"a failed {why} history snapshot exceeded the retry retention limit and will not be retried");
+    }
+
+    private void ClearUnretainedVersion(
+        Guid history,
+        IMedium medium,
+        long version,
+        (string Path, string Sha256)? image)
+    {
+        if (_unretainedFailures.TryGetValue(
+                history,
+                out (long Token, WeakReference<IMedium>? Medium, long? Version, (string Path, string Sha256)? Image) failure)
+            && failure.Version == version
+            && failure.Image == image
+            && failure.Medium?.TryGetTarget(out IMedium? failed) == true
+            && ReferenceEquals(failed, medium)
+            && _unretainedFailures.TryRemove(
+                history,
+                out (long Token, WeakReference<IMedium>? Medium, long? Version, (string Path, string Sha256)? Image) _))
+        {
+            ClearWriteFailure(failure.Token);
+        }
+    }
+
+    private bool IsUnretained(long token) => _unretainedFailures.Values.Any(failure => failure.Token == token);
+
+    private bool HasWriteFailure(long token)
+    {
+        lock (_failureLock) { return _writeFailures.ContainsKey(token); }
+    }
+
+    private static bool Superseded(FailedWrite candidate, FailedWrite retry)
+    {
+        if (candidate.Why is not "checkpoint"
+            || candidate.History != retry.History
+            || !candidate.IsMedium
+            || !candidate.Medium.TryGetTarget(out IMedium? medium)
+            || !retry.Medium.TryGetTarget(out IMedium? same))
+        {
+            return false;
+        }
+
+        return ReferenceEquals(medium, same);
+    }
+
+    private bool RemoveRetry(long token)
+    {
+        if (!_retry.TryRemove(token, out FailedWrite? retry)) { return false; }
+        Interlocked.Add(ref _retryBytes, -retry.Snapshot.Image.Length);
+        return true;
+    }
+
+    private void CancelRetry(Guid history, string? id)
+    {
+        DateTime? captured = HistoryVersion.TimeOf(id);
+        if (captured is null) { return; }
+
+        List<long> cancelled = [];
+        lock (_decisionLock)
+        {
+            foreach (FailedWrite retry in _retry.Values.Where(retry =>
+                retry.History == history && retry.CaptureResolved && retry.Captured == captured))
+            {
+                if (!RemoveRetry(retry.Token)) { continue; }
+                if (retry.IsMedium && retry.Medium.TryGetTarget(out IMedium? medium))
+                {
+                    Kept(medium, (retry.Key.History, retry.Key.Version, KeptClear(retry.History)));
+                }
+
+                cancelled.Add(retry.Token);
+            }
+        }
+
+        foreach (long token in cancelled) { ClearWriteFailure(token); }
+    }
+
+    private void NotifyFailure(Action change)
+    {
+        lock (_failureLock)
+        {
+            string? before = _writeFailure ?? _maintenanceFailure ?? _lookupFailure;
+            change();
+            string? after = _writeFailure ?? _maintenanceFailure ?? _lookupFailure;
+            if (after != before) { StatusChanged?.Invoke(after); }
+        }
+    }
+
 }

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Debug;
 using Retrocore.Hosting;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Kaypro;
@@ -289,7 +290,9 @@ public sealed class OutputDeviceTests
 
             // Recording to another file closes the first.
             string next = Path.Join(folder, "next");
+            printer.Send((byte)'A');
             MediaActions.Device(printer, "record", new JsonObject { ["path"] = next });
+            File.ReadAllText(path).Should().Be("HI!A", "pending bytes still go to the old file");
             printer.Send((byte)'2');
             MediaActions.Device(printer, "eject", []);
             File.ReadAllText(next).Should().Be("2");
@@ -315,7 +318,7 @@ public sealed class OutputDeviceTests
     [TestMethod]
     public void RecordAfterAFailedFileGivesTheNextFileEveryByte()
     {
-        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         OutputDevice printer = Printer();
         try
@@ -324,13 +327,16 @@ public sealed class OutputDeviceTests
             printer.Send((byte)'O');
             printer.Send((byte)'K');
             string next = Path.Join(folder, "next.txt");
+            File.WriteAllText(next, "existing output");
             JsonObject args = new() { ["path"] = next };
 
             FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
                 .Should().Throw<IOException>().WithMessage("*disk full*");
 
             printer.Media?.Label.Should().Be("full.txt", "the failed file shows its warning until it is let go");
+            printer.Media?.Warning.Should().Contain("disk full");
             printer.Held.ToArray().Should().Equal((byte)'O', (byte)'K');
+            File.ReadAllText(next).Should().Be("existing output");
 
             MediaActions.Device(printer, "record", args);
             printer.Media?.Label.Should().Be(next);
@@ -364,12 +370,708 @@ public sealed class OutputDeviceTests
         printer.Media.Should().BeNull();
     }
 
+    /// <summary>
+    ///  If the new file cannot be opened, the old file still receives the device's output.
+    /// </summary>
+    /// <param name="serial">Use a serial port rather than a printer.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void FailedReplacementKeepsTheOldOutputFile(bool serial)
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice device = serial
+            ? OutputDevice.SerialPort("serial", "Serial port", "RS-232 serial port", "Test port")
+            : Printer();
+
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            MediaActions.Device(device, "record", new JsonObject { ["path"] = path });
+            device.Send((byte)'A');
+
+            string missing = Path.Join(folder, "missing", "next.txt");
+            FluentActions.Invoking(() => MediaActions.Device(device, "record", new JsonObject { ["path"] = missing }))
+                .Should().Throw<DirectoryNotFoundException>();
+
+            device.Media?.Label.Should().Be(path);
+            device.Send((byte)'B');
+            device.Detach();
+            File.ReadAllText(path).Should().Be("AB");
+        }
+        finally
+        {
+            device.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Naming the current output file again does not restart the recording or erase any bytes.
+    /// </summary>
+    [TestMethod]
+    public void RecordToTheAttachedOutputPathDoesNotTruncateIt()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+            printer.Send((byte)'A');
+            printer.Flush();
+            printer.Send((byte)'B');
+
+            string samePath = Path.Join(folder, ".", "output.txt");
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", new JsonObject { ["path"] = samePath }))
+                .Should().Throw<InvalidOperationException>().WithMessage("*already sends to*");
+
+            printer.Media?.Label.Should().Be(path);
+            printer.Send((byte)'C');
+            printer.Detach();
+            File.ReadAllText(path).Should().Be("ABC");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A failed attached output still owns its path, so recording to it again is refused before that path is truncated.
+    /// </summary>
+    /// <param name="serial">Use a serial port rather than a printer.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void RecordToTheFailedAttachedOutputPathDoesNotTruncateIt(bool serial)
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice device = Output(serial);
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            File.WriteAllText(path, "older");
+            device.Attach(new FailingStream(), path, "TXT");
+            device.Send((byte)'A');
+            device.Flush();
+            device.Media?.Warning.Should().NotBeNull();
+
+            FluentActions.Invoking(() => MediaActions.Device(device, "record", new JsonObject { ["path"] = path }))
+                .Should().Throw<InvalidOperationException>().WithMessage("*already sends to*");
+
+            File.ReadAllText(path).Should().Be("older");
+            device.Held.ToArray().Should().Equal((byte)'A');
+        }
+        finally
+        {
+            device.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A replacement that fails while staged leaves the selected file and the failed current binding untouched.
+    /// </summary>
+    /// <param name="serial">Use a serial port rather than a printer.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void FailedOutputReplacementKeepsTheDestinationAndCurrentBinding(bool serial)
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice device = Output(serial);
+        string current = Path.Join(folder, "current.txt");
+        string destination = Path.Join(folder, "destination.txt");
+        try
+        {
+            File.WriteAllText(current, "current");
+            File.WriteAllText(destination, "destination");
+            device.Attach(new FailingStream(), current, "TXT");
+            device.Send((byte)'A');
+            device.Flush();
+            device.Media?.Warning.Should().NotBeNull();
+            MediaActions.OutputReplacementStaged = temporary =>
+            {
+                ReadWhileOpenBytes(temporary).Should().Equal((byte)'A');
+                throw new IOException("staged replacement failed");
+            };
+
+            FluentActions.Invoking(() => MediaActions.Device(
+                device,
+                "record",
+                new JsonObject { ["path"] = destination }))
+                .Should().Throw<IOException>().WithMessage("staged replacement failed");
+
+            File.ReadAllText(destination).Should().Be("destination");
+            device.Media?.Label.Should().Be(current);
+            device.Media?.Warning.Should().Contain("disk full");
+            device.Held.ToArray().Should().Equal((byte)'A');
+            Directory.EnumerateFiles(folder, "*.output").Should().BeEmpty();
+        }
+        finally
+        {
+            MediaActions.OutputReplacementStaged = null;
+            device.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A destination changed while output is staged is not replaced; a fresh request against that revision succeeds.
+    /// </summary>
+    [TestMethod]
+    public void AChangedOutputDestinationIsNotPublished()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string current = Path.Join(folder, "current.txt");
+        string destination = Path.Join(folder, "destination.txt");
+        try
+        {
+            File.WriteAllText(current, "current");
+            File.WriteAllText(destination, "original");
+            printer.Attach(new FailingStream(), current, "TXT");
+            printer.Send((byte)'A');
+            printer.Flush();
+            MediaActions.OutputReplacementStaged = _ => File.WriteAllText(destination, "external");
+
+            FluentActions.Invoking(() => MediaActions.Device(
+                printer,
+                "record",
+                new JsonObject { ["path"] = destination }))
+                .Should().Throw<IOException>().WithMessage("*changed after recording*");
+
+            File.ReadAllText(destination).Should().Be("external");
+            printer.Media?.Label.Should().Be(current);
+            printer.Media?.Warning.Should().Contain("disk full");
+            printer.Held.ToArray().Should().Equal((byte)'A');
+
+            MediaActions.OutputReplacementStaged = null;
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = destination });
+            ReadWhileOpen(destination).Should().Be("A");
+            printer.Media?.Label.Should().Be(destination);
+            printer.Media?.Warning.Should().BeNull();
+            printer.Held.ToArray().Should().BeEmpty();
+        }
+        finally
+        {
+            MediaActions.OutputReplacementStaged = null;
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  On Windows, replacing output through the staged path keeps the selected file's attributes.
+    /// </summary>
+    [TestMethod]
+    public void OutputReplacementKeepsWindowsFileAttributes()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Windows file-replacement metadata is platform-specific.");
+        }
+
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            File.WriteAllText(path, "old");
+            File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden);
+            printer.Send((byte)'A');
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+            File.GetAttributes(path).HasFlag(FileAttributes.Hidden).Should().BeTrue();
+            ReadWhileOpen(path).Should().Be("A");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A newly-created output is opened with the normal live-file sharing policy, not the staging stream's.
+    /// </summary>
+    [TestMethod]
+    public void ANewOutputCannotBeDeletedWhileRecordingOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("File sharing is platform-specific.");
+        }
+
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        try
+        {
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+
+            FluentActions.Invoking(() => File.Delete(path)).Should().Throw<IOException>();
+            printer.Media?.Label.Should().Be(path);
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  If reopening a published replacement fails, the original destination and output state are restored.
+    /// </summary>
+    [TestMethod]
+    public void OutputReopenFailureRestoresTheDestinationAndBinding()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        try
+        {
+            File.WriteAllText(path, "old");
+            printer.Send((byte)'A');
+            MediaActions.OutputReplacementPublished = _ => throw new IOException("reopen unavailable");
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", new JsonObject { ["path"] = path }))
+                .Should().Throw<IOException>().WithMessage("reopen unavailable");
+
+            File.ReadAllText(path).Should().Be("old");
+            printer.Media.Should().BeNull("the prior no-file state is still held");
+            printer.Held.ToArray().Should().Equal((byte)'A');
+        }
+        finally
+        {
+            MediaActions.OutputReplacementPublished = null;
+            printer.Detach();
+            if (File.Exists(path)) { File.SetAttributes(path, FileAttributes.Normal); }
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  On Unix, an existing destination stays at its selected path until atomic publication can replace it.
+    /// </summary>
+    [TestMethod]
+    public void UnixOutputReplacementKeepsTheDestinationUntilPublication()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Unix output publication uses a different primitive.");
+        }
+
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        try
+        {
+            File.WriteAllText(path, "old");
+            printer.Send((byte)'A');
+            bool publishing = false;
+            void Publishing(string destination, string backup)
+            {
+                destination.Should().Be(path);
+                File.ReadAllText(destination).Should().Be("old");
+                File.ReadAllText(backup).Should().Be("old");
+                publishing = true;
+            }
+
+            MediaActions.OutputReplacementPublishing = Publishing;
+            MediaActions.OutputReplacementPublished = _ => throw new IOException("publication failed");
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", new JsonObject { ["path"] = path }))
+                .Should().Throw<IOException>().WithMessage("publication failed");
+
+            publishing.Should().BeTrue();
+            File.ReadAllText(path).Should().Be("old");
+            Directory.EnumerateFiles(folder, "*.output-backup").Should().BeEmpty();
+            printer.Media.Should().BeNull();
+            printer.Held.ToArray().Should().Equal((byte)'A');
+        }
+        finally
+        {
+            MediaActions.OutputReplacementPublishing = null;
+            MediaActions.OutputReplacementPublished = null;
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Replacing an output on Unix keeps the destination's permissions.
+    /// </summary>
+    [TestMethod]
+    public void UnixOutputReplacementPreservesDestinationMode()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Unix file modes are platform-specific.");
+        }
+
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        try
+        {
+            File.WriteAllText(path, "old");
+            File.SetUnixFileMode(path, mode);
+            printer.Send((byte)'A');
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+
+            File.ReadAllText(path).Should().Be("A");
+            File.GetUnixFileMode(path).Should().Be(mode);
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  If both reopening and restoring an existing output fail, its backup is retained and named in the error.
+    /// </summary>
+    [TestMethod]
+    public void FailedOutputRollbackRetainsAndReportsTheOriginalBackup()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Rollback sharing is tested with Windows file locks.");
+        }
+
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        FileStream? blocker = null;
+        try
+        {
+            File.WriteAllText(path, "old");
+            printer.Send((byte)'A');
+            MediaActions.OutputReplacementPublished = published =>
+            {
+                blocker = new(published, FileMode.Open, FileAccess.Read, FileShare.Read);
+                throw new IOException("reopen unavailable");
+            };
+
+            IOException failure = FluentActions.Invoking(() =>
+                MediaActions.Device(printer, "record", new JsonObject { ["path"] = path }))
+                .Should().Throw<IOException>().Which;
+
+            string backup = Directory.EnumerateFiles(folder, "*.output-backup").Should().ContainSingle().Which;
+            failure.Message.Should().Contain("reopen unavailable").And.Contain(backup);
+            File.ReadAllText(backup).Should().Be("old");
+            File.ReadAllText(path).Should().Be("A");
+            printer.Media.Should().BeNull();
+            printer.Held.ToArray().Should().Equal((byte)'A');
+        }
+        finally
+        {
+            MediaActions.OutputReplacementPublishing = null;
+            MediaActions.OutputReplacementPublished = null;
+            blocker?.Dispose();
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A post-commit backup cleanup failure leaves the new binding attached and reports a media warning.
+    /// </summary>
+    [TestMethod]
+    public void CommittedOutputCleanupFailureDoesNotFailRecord()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        string path = Path.Join(folder, "output.txt");
+        try
+        {
+            File.WriteAllText(path, "old");
+            printer.Send((byte)'A');
+            MediaActions.OutputBackupDeleting = _ => throw new IOException("backup cleanup denied");
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+
+            printer.Media?.Label.Should().Be(path);
+            printer.Media?.Warning.Should().BeNull("cleanup is not a write failure");
+            string backup = Directory.EnumerateFiles(folder, "*.output-backup").Should().ContainSingle().Which;
+            File.ReadAllText(backup).Should().Be("old");
+            printer.Send((byte)'B');
+            string next = Path.Join(folder, "next.txt");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = next });
+
+            File.ReadAllText(path).Should().Be("AB", "the healthy binding was flushed before switching");
+            MediaActions.PrepareCloseOutput([printer]).Should().BeEmpty("cleanup is not a close failure");
+            List<string> reported = [];
+            DebugSession.ReportOutputNotices([printer], reported.Add);
+            string notice = reported.Should().ContainSingle().Which;
+            notice.Should().Contain("backup could not be removed").And.Contain(backup);
+            printer.Held.ToArray().Should().BeEmpty();
+        }
+        finally
+        {
+            MediaActions.OutputBackupDeleting = null;
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Only one output device on a machine owns a destination while it is attached.
+    /// </summary>
+    [TestMethod]
+    public void AnotherOutputDeviceCannotTakeTheAttachedPath()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice first = Printer();
+        OutputDevice second = Output(serial: true);
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            IDevice[] devices = [first, second];
+            MediaActions.Device(first, "record", new JsonObject { ["path"] = path }, devices: devices);
+            first.Send((byte)'A');
+
+            FluentActions.Invoking(() => MediaActions.Device(
+                second,
+                "record",
+                new JsonObject { ["path"] = path },
+                devices: devices))
+                .Should().Throw<InvalidOperationException>().WithMessage("*already sends to*");
+
+            second.Media.Should().BeNull();
+            first.Media?.Label.Should().Be(path);
+            first.Send((byte)'B');
+            first.Detach();
+            File.ReadAllText(path).Should().Be("AB");
+        }
+        finally
+        {
+            first.Detach();
+            second.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A symlink to another output device's file is owned by that device too.
+    /// </summary>
+    [TestMethod]
+    public void AnotherOutputDeviceCannotTakeAnAttachedPathAlias()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice first = Printer();
+        OutputDevice second = Output(serial: true);
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            string alias = Path.Join(folder, "alias.txt");
+            IDevice[] devices = [first, second];
+            MediaActions.Device(first, "record", new JsonObject { ["path"] = path }, devices: devices);
+            first.Send((byte)'A');
+            try
+            {
+                File.CreateSymbolicLink(alias, path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Assert.Inconclusive($"Symbolic links cannot be made here: {exception.Message}");
+            }
+
+            FluentActions.Invoking(() => MediaActions.Device(
+                second,
+                "record",
+                new JsonObject { ["path"] = alias },
+                devices: devices))
+                .Should().Throw<InvalidOperationException>().WithMessage("*already sends to*");
+
+            second.Media.Should().BeNull();
+            first.Send((byte)'B');
+            first.Detach();
+            File.ReadAllText(path).Should().Be("AB");
+        }
+        finally
+        {
+            first.Detach();
+            second.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Replacing a hard-link alias of a failed output replaces that directory entry, not the file still named by
+    ///  the failed binding.
+    /// </summary>
+    [TestMethod]
+    public void FailedOutputReplacementDoesNotTruncateAHardLinkAlias()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string current = Path.Join(folder, "current.txt");
+            string alias = Path.Join(folder, "alias.txt");
+            File.WriteAllText(current, "old");
+            CreateHardLink(alias, current);
+            printer.Attach(new FailingStream(), current, "TXT");
+            printer.Send((byte)'A');
+            printer.Flush();
+            printer.Media?.Warning.Should().NotBeNull();
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = alias });
+
+            File.ReadAllText(current).Should().Be("old", "the old hard link still names the old underlying file");
+            ReadWhileOpen(alias).Should().Be("A");
+            printer.Media?.Label.Should().Be(alias);
+            printer.Media?.Warning.Should().BeNull();
+            printer.Held.ToArray().Should().BeEmpty();
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A link naming the attached output is the attached output, even though its text path differs.
+    /// </summary>
+    [TestMethod]
+    public void RecordToAnAttachedOutputLinkDoesNotTruncateIt()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string path = Path.Join(folder, "output.txt");
+            string link = Path.Join(folder, "alias.txt");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path });
+            printer.Send((byte)'A');
+            try
+            {
+                File.CreateSymbolicLink(link, path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Assert.Inconclusive($"Symbolic links cannot be made here: {exception.Message}");
+            }
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", new JsonObject { ["path"] = link }))
+                .Should().Throw<InvalidOperationException>().WithMessage("*already sends to*");
+
+            printer.Send((byte)'B');
+            printer.Detach();
+            File.ReadAllText(path).Should().Be("AB");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Replacing output selected through a symlink replaces the link's target without replacing the link itself.
+    /// </summary>
+    [TestMethod]
+    public void OutputReplacementThroughALinkKeepsTheLink()
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string target = Path.Join(folder, "target.txt");
+            string link = Path.Join(folder, "selected.txt");
+            File.WriteAllText(target, "old");
+            try
+            {
+                File.CreateSymbolicLink(link, target);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Assert.Inconclusive($"Symbolic links cannot be made here: {exception.Message}");
+            }
+
+            printer.Send((byte)'A');
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = link });
+            printer.Media?.Label.Should().Be(link);
+            printer.Detach();
+            File.ReadAllText(target).Should().Be("A");
+            new FileInfo(link).LinkTarget.Should().NotBeNull();
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static string ReadWhileOpen(string path)
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using StreamReader reader = new(stream);
         return reader.ReadToEnd();
     }
+
+    private static byte[] ReadWhileOpenBytes(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        byte[] bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    private static void CreateHardLink(string link, string target)
+    {
+        System.Diagnostics.ProcessStartInfo start;
+        if (OperatingSystem.IsWindows())
+        {
+            start = new("cmd.exe", ["/d", "/c", "mklink", "/H", link, target]);
+        }
+        else
+        {
+            start = new("ln", [target, link]);
+        }
+
+        start.CreateNoWindow = true;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        using System.Diagnostics.Process? process = System.Diagnostics.Process.Start(start);
+        if (process is null) { throw new AssertFailedException("Could not create a hard link."); }
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            string output = process.StandardOutput.ReadToEnd();
+            string error = process.StandardError.ReadToEnd();
+            Assert.Inconclusive($"Hard links cannot be made here: {output} {error}");
+        }
+    }
+
+    private static OutputDevice Output(bool serial) => serial
+        ? OutputDevice.SerialPort("serial", "Serial port", "RS-232 serial port", "Test port")
+        : Printer();
 
     private static OutputDevice Printer() => OutputDevice.Printer("Centronics parallel printer", "Test port");
 }

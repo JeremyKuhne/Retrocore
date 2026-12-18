@@ -56,7 +56,8 @@ internal static class ImageWriter
         // since either was seen is a conflict.
         FileRevision? current = FileRevision.Read(target);
         bool expectedNow = expected is null ? current is null : expected.SameAs(current);
-        if (!expectedNow && (authorized is null || authorized.Sha256 != current?.Sha256))
+        bool revokedByAbsence = expected is null && authorized?.Sha256 is not null && current is null;
+        if (revokedByAbsence || (!expectedNow && (authorized is null || authorized.Sha256 != current?.Sha256)))
         {
             return new("conflict", current);
         }

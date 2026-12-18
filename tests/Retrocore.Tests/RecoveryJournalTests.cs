@@ -763,6 +763,167 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  A tick takes a busy drive on its first look, including when it joins a pending request; a manual request
+    ///  without a tick still waits for the drive to finish writing.
+    /// </summary>
+    /// <param name="tickFirst">Whether the timer starts the checkpoint.</param>
+    /// <param name="tickWhileWaiting">Whether a tick and another request arrive during a manual checkpoint.</param>
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void APeriodicCheckpointDoesNotWaitForAWritingDrive(bool tickFirst, bool tickWhileWaiting)
+    {
+        string id = Id();
+        string dsk = Path.Join(s_root, $"tick-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(dsk, new byte[35 * 4096]);
+        DiskIIController controller = new();
+        Apple2FloppyDrive floppy = Floppy(dsk, controller);
+        WozDisk disk = floppy.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        Guid medium = MediaActions.Source(disk)?.Id ?? throw new InvalidOperationException("The disk has no source.");
+        controller.Read(0x9, 0);
+        controller.Read(0xF, 0);
+        floppy.Activity.Should().Be(DeviceActivity.Writing);
+        Change(disk);
+
+        RecoveryJournal journal = Open(id);
+        int looks = 0;
+        Action? queueWhileWaiting = null;
+        using JournalCheckpoints checkpoints = new(journal, take =>
+        {
+            JournalDisk taken = take([floppy], arg2: true).Single();
+            bool waits = ++looks == 1 && !tickFirst;
+            taken.Waiting.Should().Be(waits);
+            if (waits)
+            {
+                taken.Snapshot.Should().BeNull();
+                if (queueWhileWaiting is { } queue) { queue(); }
+                else { controller.Read(0xE, 0); }
+            }
+
+            return [taken];
+        }, kept: _ => { }, startTimer: false);
+
+        if (tickWhileWaiting)
+        {
+            queueWhileWaiting = () =>
+            {
+                Thread queued = new(QueueRequests);
+                queued.Start();
+                queued.Join();
+            };
+        }
+
+        if (tickFirst) { checkpoints.PeriodicCheckpoint(); }
+        else { checkpoints.CheckpointAndWait(); }
+
+        looks.Should().Be(tickFirst ? 1 : 2);
+        JournalKept kept = journal.KeptOf(medium) ?? throw new InvalidOperationException("Not kept.");
+        kept.Version.Should().Be(disk.Version);
+        bool midWrite = tickFirst || tickWhileWaiting;
+        kept.MidWrite.Should().Be(midWrite);
+        JsonNode? mark = Disks(id).Single()?["midWrite"];
+        if (midWrite) { (mark?.GetValue<bool>()).Should().BeTrue(); }
+        else { mark.Should().BeNull(); }
+
+        checkpoints.Close([floppy]);
+
+        void QueueRequests()
+        {
+            checkpoints.PeriodicCheckpoint();
+            checkpoints.Checkpoint();
+        }
+    }
+
+    /// <summary>
+    ///  A failed commit leaves a separately queued request to run, but does not retry the original request.
+    /// </summary>
+    /// <param name="queueTick">Whether a timer tick joins the in-flight checkpoint before capture.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void AFailedCheckpointPreservesOnlyNewDemand(bool queueTick)
+    {
+        string id = Id();
+        (Apple2Disk35Drive drive, _) = Drive("failed-attempt.po");
+        Write(drive, block: 1, 0x61);
+        RecoveryJournal journal = Open(id);
+        string index = Path.Join(RecoveryJournal.Root, id, "journal.json.tmp");
+        using FileStream blocked = new(index, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        List<bool> failures = [];
+        Action? queue = null;
+        using JournalCheckpoints checkpoints = new(journal, take =>
+        {
+            if (failures.Count == 0) { queue?.Invoke(); }
+            return take([drive], arg2: true);
+        }, kept: attempt =>
+        {
+            failures.Add(attempt.Failure is not null);
+            blocked.Dispose();
+        }, startTimer: false);
+
+        if (queueTick)
+        {
+            queue = () =>
+            {
+                Thread queued = new(checkpoints.PeriodicCheckpoint);
+                queued.Start();
+                queued.Join();
+            };
+        }
+
+        checkpoints.Checkpoint();
+
+        if (queueTick)
+        {
+            failures.Should().Equal(true, false);
+            Disks(id).Should().ContainSingle();
+        }
+        else
+        {
+            failures.Should().Equal(true);
+        }
+
+        checkpoints.Close([drive]);
+    }
+
+    /// <summary>
+    ///  A checkpoint that cannot capture a medium reports it as a failed journal checkpoint and reports recovery when
+    ///  a later capture commits.
+    /// </summary>
+    [TestMethod]
+    public void AFailedSnapshotIsReportedAndCanRecover()
+    {
+        string id = Id();
+        (Apple2Disk35Drive drive, _) = Drive("failed-snapshot.po");
+        Write(drive, block: 1, 0x61);
+        RecoveryJournal journal = Open(id);
+        bool fail = true;
+        List<string?> failures = [];
+        using JournalCheckpoints checkpoints = new(
+            journal,
+            take =>
+            {
+                if (Volatile.Read(ref fail)) { throw new IOException("snapshot unavailable"); }
+                return take([drive], arg2: true);
+            },
+            kept => failures.Add(kept.Failure),
+            startTimer: false);
+
+        checkpoints.CheckpointAndWait();
+        journal.Failure.Should().Be("snapshot unavailable");
+        failures.Should().Equal("snapshot unavailable");
+        journal.Named.Should().BeEmpty();
+
+        Volatile.Write(ref fail, value: false);
+        checkpoints.CheckpointAndWait();
+        journal.Failure.Should().BeNull();
+        failures.Should().Equal("snapshot unavailable", null);
+        Disks(id).Should().ContainSingle();
+        checkpoints.Close([drive]);
+    }
+
+    /// <summary>
     ///  A commit that cannot be written leaves the previous one standing, says why, and the drive's row says recovery
     ///  is behind, until a commit goes through again.
     /// </summary>

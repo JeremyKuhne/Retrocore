@@ -18,19 +18,23 @@ internal sealed partial class MediaHistory
     ///  an image as it was loaded or saved.
     /// </summary>
     /// <param name="target">The size the history aims to stay within, in bytes.</param>
+    /// <param name="protectedVersions">Versions that accepted recovery work still needs.</param>
     /// <returns>How large the history is now, its target, and how far over it what must be kept is.</returns>
-    internal HistorySize Thin(long target)
+    internal HistorySize Thin(
+        long target,
+        IReadOnlyCollection<(Guid Medium, string Id)>? protectedVersions = null)
     {
         using FileStream held = TakeLock();
         DateTime now = Now;
         List<HistoryVersion> all = [];
-        foreach (Guid medium in Media())
+        foreach (Guid medium in Media(strict: true))
         {
-            all.AddRange(Versions(medium));
+            all.AddRange(Versions(medium, strict: true));
         }
 
         HashSet<HistoryVersion> kept = [];
         HashSet<HistoryVersion> protectedOnes = [];
+        HashSet<(Guid Medium, string Id)> required = protectedVersions is null ? [] : [.. protectedVersions];
         foreach (IGrouping<Guid, HistoryVersion> medium in all.GroupBy(version => version.Medium))
         {
             // Newest first, so the first of each period is its newest.
@@ -45,6 +49,7 @@ internal sealed partial class MediaHistory
             foreach (HistoryVersion version in versions)
             {
                 if (version.Pinned) { protectedOnes.Add(version); }
+                if (required.Contains((version.Medium, version.Id))) { protectedOnes.Add(version); }
                 TimeSpan age = now - version.When;
                 string? period = age <= TimeSpan.FromHours(1) ? null
                     : age <= TimeSpan.FromDays(1) ? $"h{version.When:yyyyMMddHH}"
@@ -70,7 +75,7 @@ internal sealed partial class MediaHistory
 
         foreach (HistoryVersion version in all.Where(version => !kept.Contains(version)))
         {
-            TryDelete(Path.Join(MediumFolder(version.Medium), version.Id + Manifest));
+            File.Delete(Path.Join(MediumFolder(version.Medium), version.Id + Manifest));
         }
 
         Collect(held);
@@ -141,12 +146,16 @@ internal sealed partial class MediaHistory
     }
 
     // The histories in the store, by their ids.
-    private List<Guid> Media()
+    private List<Guid> Media(bool strict = false)
     {
         string folder = Path.Join(Root, MediaFolder);
         if (!Directory.Exists(folder)) { return []; }
         List<Guid> media = [];
-        foreach (string medium in SafeEnumerate(() => Directory.EnumerateDirectories(folder)))
+        IEnumerable<string> folders = strict
+            ? Directory.EnumerateDirectories(folder)
+            : SafeEnumerate(() => Directory.EnumerateDirectories(folder));
+
+        foreach (string medium in folders)
         {
             if (Guid.TryParseExact(Path.GetFileName(medium), "N", out Guid id)) { media.Add(id); }
         }
@@ -163,21 +172,15 @@ internal sealed partial class MediaHistory
     private void Collect(FileStream held)
     {
         _ = held;
+        CollectionStaged?.Invoke();
         HashSet<string> named = [];
-        foreach (Guid medium in Media())
+        foreach (Guid medium in Media(strict: true))
         {
-            foreach (string file in SafeEnumerate(() => Directory.EnumerateFiles(MediumFolder(medium), "*" + Manifest)))
+            foreach (string file in Directory.EnumerateFiles(MediumFolder(medium), "*" + Manifest))
             {
                 if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
-                try
-                {
-                    foreach (string hash in Named(file)) { named.Add(hash); }
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // A manifest that cannot be read now may be read later: nothing is removed this time.
-                    return;
-                }
+                ManifestRead?.Invoke(file);
+                foreach (string hash in Named(file)) { named.Add(hash); }
             }
         }
 
@@ -186,12 +189,12 @@ internal sealed partial class MediaHistory
         if (!Directory.Exists(chunksFolder)) { return; }
         // The chunks are in two-letter folders; a link where one should be, or anything in a folder where a chunk should
         // be, is not walked into, so nothing outside the store is removed.
-        List<string> files = SafeEnumerate(() => Directory.EnumerateFiles(chunksFolder));
-        foreach (string folder in SafeEnumerate(() => Directory.EnumerateDirectories(chunksFolder)))
+        List<string> files = [.. Directory.EnumerateFiles(chunksFolder)];
+        foreach (string folder in Directory.EnumerateDirectories(chunksFolder))
         {
             if (new DirectoryInfo(folder).LinkTarget is null)
             {
-                files.AddRange(SafeEnumerate(() => Directory.EnumerateFiles(folder)));
+                files.AddRange(Directory.EnumerateFiles(folder));
             }
         }
 
@@ -201,28 +204,16 @@ internal sealed partial class MediaHistory
             bool chunk = HistoryVersion.IsHash(name);
             bool leftOver = name.EndsWith(".tmp", StringComparison.Ordinal);
             if (!(chunk && !named.Contains(name)) && !leftOver) { continue; }
-            try
-            {
-                if (File.GetLastWriteTimeUtc(file) < before) { File.Delete(file); }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The next thinning removes it.
-            }
+            if (File.GetLastWriteTimeUtc(file) < before) { File.Delete(file); }
         }
 
-        foreach (string medium in SafeEnumerate(() => Directory.EnumerateDirectories(Path.Join(Root, MediaFolder))))
+        string media = Path.Join(Root, MediaFolder);
+        if (!Directory.Exists(media)) { return; }
+        foreach (string medium in Directory.EnumerateDirectories(media))
         {
-            foreach (string file in SafeEnumerate(() => Directory.EnumerateFiles(medium, "*.tmp")))
+            foreach (string file in Directory.EnumerateFiles(medium, "*.tmp"))
             {
-                try
-                {
-                    if (File.GetLastWriteTimeUtc(file) < before) { File.Delete(file); }
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // The next thinning removes it.
-                }
+                if (File.GetLastWriteTimeUtc(file) < before) { File.Delete(file); }
             }
         }
     }

@@ -492,7 +492,7 @@ internal sealed partial class AltairDebugTarget
             case (AltairCassette cassette, "record"):
                 // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
                 AltairTape blank = new();
-                string full = TapeMedia.Record(path, blank, new AltairTapeCodec(), args.Bool("new") == true);
+                string full = TapeMedia.Record(path, blank, new AltairTapeCodec(), args.Bool("new") == true, MediaActions.Authorized(args));
                 cassette.Eject();
                 cassette.Record(blank, full);
                 break;

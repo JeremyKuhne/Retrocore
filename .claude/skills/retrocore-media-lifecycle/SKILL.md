@@ -1,6 +1,6 @@
 ---
 name: retrocore-media-lifecycle
-description: Design or review media save, eject, replace, Undo, journal, recovery, and off-machine actions without losing data or applying stale confirmation to a different target.
+description: Design or review media save, eject, replace, Undo, journal, recovery, and off-machine actions under Retrocore's local persistence contract.
 license: MIT
 compatibility: Requires repository context; run the focused .NET and DAP tests for the affected machine and media action.
 metadata:
@@ -15,6 +15,18 @@ metadata:
 # Retrocore media lifecycle
 
 Use when changing save, save-as, eject, insert, replace, record, revert, discard, Undo, crash recovery, kept media, confirmation, or actions on a stopped/off-machine session. Begin with the `MediaActions.Device` dispatcher in `src/Retrocore.Hosting/MediaActions.cs`, which branches save, revert, eject, insert, record and Undo; the retained-media helpers it uses in `src/Retrocore.Hosting/MediaActions.Kept.cs`; and its caller in `src/Retrocore.Debug/DebugSession.cs`. Preserve that ownership convention unless the design is deliberately changed.
+
+## Local persistence contract
+
+Retrocore is a single-user desktop app. With working local storage and checkpoints completing on schedule, a host
+crash loses at most one checkpoint interval (30 seconds by default). Report failed or delayed checkpoints.
+Saves use atomic replacement so a failed save does not corrupt the image. Notice outside edits and compare the
+destination's length and SHA-256 before replacing it.
+
+Keep the recovery journal and the per-image lock used by Retrocore writers. One process at a time owns a given
+machine's journal, including the language server when it handles off-machine actions. Do not design for shared
+journals across PCs, arbitrary writer interleavings on the same local data, hostile local storage, or mismatched
+extension and host versions. This does not make disk and tape images trusted input; keep codec validation.
 
 ## Identify the action and its owner
 
@@ -34,34 +46,32 @@ Do not infer semantics from an action name. PET RECORD writes to the mounted tap
 Keep the ordering explicit:
 
 1. Validate the request and target.
-2. Obtain any required user confirmation for the exact media/revision to be changed.
+2. Obtain any required confirmation for the mount or file revision the action will change.
 3. Perform the action through its owner.
 4. Only after success, update retained-media/Undo or journal state.
 5. Return the truthful outcome and notify the user of failures.
 
 Never report success-shaped fallback data after a failed save, replacement, or recovery. On failure, leave the original medium and usable recovery state intact, and surface the error using the repository's established reporting path.
 
-## Treat confirmation as a versioned authorization
+## Check at the point of action
 
-A confirmation authorizes one operation on one target at one revision. Capture the identity needed to distinguish a replacement session or newer snapshot. Revalidate it:
-
-- After each `await` that permits session, launch configuration, selection, or media state to change.
-- Inside a serialized queue, after rereading the configuration and before sending a mutation request.
-- Immediately before the storage mutation, not only after it.
-
-The revision must remain stable across harmless request rebuilds, yet change when a different medium or newer session state replaces the confirmed one. A drive ID or image path alone is insufficient if the contents/revision can change at that path. If the target is stale, reject before mutation and explain why.
+Send a confirmed action to its originating session and device. Check one mount generation at the operation that
+acts on the mount: if the guest swaps disks while an eject prompt is open, the answer must not eject the new disk.
+For a save, check the destination revision under the image lock before replace. Do not add independent identity
+tokens or repeat the same confirmation check after each `await` or in each queue.
 
 ## Test failure and variant boundaries
 
 Add focused tests for the affected path, preferably with deterministic barriers and injected I/O errors rather than sleeps:
 
 - Dirty-media eject/replace, successful save, failed save, failed machine action, and Undo after success.
-- A confirmation answered after media, revision, launch identity, or selected session changes; assert no target was mutated.
-- An operation paused across an awaited read or queued request while another action changes its target.
+- A confirmation answered after a mount changes; assert the new mount is untouched. An outside edit made before a save; assert the save reports a conflict.
 - Journal recovery when the original source image is missing or unreadable, when that case is within scope.
 - Each shared action on one replacement-style and one in-place machine.
 - User-visible result, journal/Undo state, and persisted bytes, not just the helper's return value.
 
-For crash or concurrent-process claims, use a fresh process and controlled ordering where practical. An atomic file replacement prevents torn writes but does not, by itself, prevent a stale writer from overwriting a concurrent edit. State any unsupported concurrency case explicitly.
+For journal changes, check recovery of the last committed checkpoint after a host crash. For save changes, check
+that a failed write leaves the previous image intact. No exhaustive crash-point matrix or arbitrary multi-writer
+stress tests are required. The per-image lock coordinates Retrocore saves, not an external edit that races the replace.
 
 Use the existing media/DAP test helpers and fixture policy. A test skipped because its disk image is unavailable is not evidence for that scenario. For a larger code change, use `pre-pr-self-review` to record the contract, variants, and validation gaps.

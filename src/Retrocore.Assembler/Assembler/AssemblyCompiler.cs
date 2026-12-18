@@ -422,9 +422,8 @@ internal static partial class AssemblyCompiler
         }
 
         Dictionary<int, int>? labelSizes = DeclareLayoutSymbols(project.LabelSizes, symbols, declared, errors);
-        Dictionary<int, int>? smartSizes = smartConstants is not null && project.LabelSizes is { } knownSizes
-            ? knownSizes.ToDictionary(pair => pair.Value, pair => smartConstants.Declare(pair.Key)) : null;
-
+        Dictionary<int, int>? smartSizes = DeclareSmartLayoutSymbols(project.LabelSizes, smartConstants);
+        Dictionary<int, int>? smartOffsets = DeclareSmartLayoutSymbols(project.ScopeOffsets, smartConstants);
         Dictionary<int, int>? scopeOffsets = DeclareLayoutSymbols(project.ScopeOffsets, symbols, declared, errors);
 
         foreach (LayoutSection section in sections) { noOutputRegions |= section.NoOutput; }
@@ -484,6 +483,7 @@ internal static partial class AssemblyCompiler
                     if (pass == 0 && smartConstants is not null && smartLayout is not null)
                     {
                         smartConstants.LocationKind = symbols.LocationKind;
+                        smartConstants.Ca65OperandSizes = symbols.Ca65OperandSizes;
                         if (statement.Ca65Syntax)
                         {
                             IsaDecodeState asserted = statement.ImmediateWidths;
@@ -545,6 +545,13 @@ internal static partial class AssemblyCompiler
                         && smartWarnings is not null
                         && smartLayout is not null)
                     {
+                        if (smartLayout[current].OutputKnown
+                            && context.DummyLine < 0
+                            && smartOffsets?.TryGetValue(statement.Line, out int offsetId) == true)
+                        {
+                            smartConstants.SetValue(offsetId, statement.Offset);
+                        }
+
                         // Ordinary layout must diagnose an invalid equate before the smart pass can see it.
                         TrackCa65Widths(
                             project.Statements[statement.Line],

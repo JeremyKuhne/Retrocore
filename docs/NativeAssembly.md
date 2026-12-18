@@ -1284,6 +1284,7 @@ In ca65 source, `.p816` or `.setcpu "65816"` selects W65C816 from that line (`.i
 accumulator and index immediates start at eight bits and keep their declared widths across CPU switches.
 In 65816 mode, relocatable labels in absolute segments use word operands even if placed below `$100`.
 An absolute `.org` instead gives its labels numeric values, so low addresses can use a byte operand.
+For relative branches, those values are full targets: a branch cannot reach another program bank.
 Zero-page declarations, including `.importzp` and `.import name: zeropage`, allow byte relocations
 in 65816 mode. `.exportzp` describes the export to the linker; it does not change how a source-local
 reference is encoded. Operand sizing on flat 6502 and 65C02 code is unchanged.

@@ -114,6 +114,16 @@ public class Ca65FrontendTests
         """)]
     [DataRow("""
         .p816
+        .smart on
+        .proc MaskBlock
+            .res $20
+        .endproc
+        rep #.sizeof(MaskBlock)
+        lda #$12
+        nop
+        """)]
+    [DataRow("""
+        .p816
         Value: .byte $42
         lda Value
         lda [$10 | $10 + $10],y
@@ -619,6 +629,7 @@ public class Ca65FrontendTests
     [DataRow(".p816\njsr f:$018123", null, "long address form")]
     [DataRow(".p816\nBase: nop\njsr Base + $10000", null, "near address range")]
     [DataRow(".p816\njmp a:[$1234]", null, "absolute address form")]
+    [DataRow(".p816\n.org $20\nTarget: nop\n.org $010020\nbra Target", null, "outside the current PBR bank")]
     [DataRow(".assert 0,error,\"message from source\"", null, "message from source")]
     [DataRow(".assert 0,warning,\"warning text\"", null, "warning text")]
     [DataRow(".proc Entry\nnop\n.org $4000\nnop\n.endproc\n.byte .sizeof(Entry)", null, "contiguous")]

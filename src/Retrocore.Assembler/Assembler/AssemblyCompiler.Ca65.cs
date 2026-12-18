@@ -11,6 +11,9 @@ internal static partial class AssemblyCompiler
 {
     private static readonly IsaDecodeState s_ca65DefaultWidths = new(E: false, M: true, X: true);
 
+    private static Dictionary<int, int>? DeclareSmartLayoutSymbols(Dictionary<string, int>? lines, AssemblySymbols? constants) =>
+        lines is null || constants is null ? null : lines.ToDictionary(pair => pair.Value, pair => constants.Declare(pair.Key));
+
     private static (bool PcKnown, bool OutputKnown, bool SizeKnown) Ca65LayoutStability(
         bool outputKnown,
         bool segmentRelative,
@@ -199,6 +202,7 @@ internal static partial class AssemblyCompiler
         List<AssemblyError> errors)
     {
         ExpressionAddressKind currentLocation = constants.LocationKind;
+        bool ca65Sizes = constants.Ca65OperandSizes;
         for (int pass = 0; pass < MaximumLayoutPasses && pending.Count != 0; pass++)
         {
             int count = pending.Count;
@@ -208,6 +212,7 @@ internal static partial class AssemblyCompiler
                 try
                 {
                     constants.LocationKind = location;
+                    constants.Ca65OperandSizes = false;
                     if (!constants.Programs.TryEvaluate(program, length, constants, address, line, out long value, out ExpressionAddressKind kind))
                     {
                         continue;
@@ -226,6 +231,7 @@ internal static partial class AssemblyCompiler
                 finally
                 {
                     constants.LocationKind = currentLocation;
+                    constants.Ca65OperandSizes = ca65Sizes;
                 }
 
                 pending.RemoveAt(index);

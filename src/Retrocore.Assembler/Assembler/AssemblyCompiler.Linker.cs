@@ -56,6 +56,7 @@ internal static partial class AssemblyCompiler
         bool firstPass)
     {
         bool changed = false;
+        symbols.Ca65OperandSizes = false;
         symbols.LocationKind = symbols.BankPcWidth.HasValue ? ExpressionAddressKind.Qualified : default;
         if (project.LinkerSymbols is { } linked)
         {

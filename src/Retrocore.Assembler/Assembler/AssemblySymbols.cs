@@ -76,6 +76,11 @@ internal sealed class AssemblySymbols : IEqualityComparer<ReadOnlyMemory<char>>
     internal int? BankPcWidth { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the current operand uses ca65's independent address sizes.
+    /// </summary>
+    internal bool Ca65OperandSizes { get; set; }
+
+    /// <summary>
     ///  Gets or sets the provenance of the current statement's location counter.
     /// </summary>
     internal ExpressionAddressKind LocationKind { get; set; }

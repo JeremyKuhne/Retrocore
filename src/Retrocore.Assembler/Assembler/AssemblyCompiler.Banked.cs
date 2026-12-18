@@ -16,6 +16,7 @@ internal static partial class AssemblyCompiler
 
     private static void SetLocationKind(AssemblySymbols symbols, InstructionSet set, byte ca65Size)
     {
+        symbols.Ca65OperandSizes = ca65Size != 0 && symbols.BankPcWidth.HasValue;
         if (!symbols.BankPcWidth.HasValue) { return; }
         symbols.LocationKind = ca65Size == AbsoluteCa65Location
             ? ExpressionAddressKind.Scalar
@@ -261,7 +262,8 @@ internal static partial class AssemblyCompiler
                     return "Program-bank target is outside the CPU address range.";
                 }
 
-                if ((qualified || value > pcMask) && (value & bankMask) != (address & bankMask))
+                bool fullTarget = qualified || value > pcMask || (ca65 && field is OperandFieldKind.Relative8 or OperandFieldKind.Relative16);
+                if (fullTarget && (value & bankMask) != (address & bankMask))
                 {
                     return "Program-bank target is outside the current PBR bank.";
                 }

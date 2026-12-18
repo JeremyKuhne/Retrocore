@@ -103,10 +103,11 @@ internal sealed class ExpressionPrograms
         // A program never holds more values than it has steps.
         Span<long> stack = length <= StackBufferSize ? stackalloc long[StackBufferSize] : new long[length];
         bool banked = symbols.BankPcWidth.HasValue;
+        bool trackOffsets = symbols.Ca65OperandSizes;
         Span<ExpressionAddressKind> kinds = !banked ? []
             : length <= StackBufferSize ? stackalloc ExpressionAddressKind[StackBufferSize] : new ExpressionAddressKind[length];
 
-        Span<bool> resolved = !banked ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
+        Span<bool> resolved = !trackOffsets ? [] : length <= StackBufferSize ? stackalloc bool[StackBufferSize] : new bool[length];
         int top = 0;
         bool known = true;
         foreach (ExpressionOperation operation in _operations.AsSpan(start, length))
@@ -114,21 +115,13 @@ internal sealed class ExpressionPrograms
             switch (operation.Kind)
             {
                 case ExpressionOperationKind.Constant:
-                    if (banked)
-                    {
-                        kinds[top] = operation.AddressKind;
-                        resolved[top] = true;
-                    }
-
+                    if (banked) { kinds[top] = operation.AddressKind; }
+                    if (trackOffsets) { resolved[top] = true; }
                     stack[top++] = operation.Value;
                     break;
                 case ExpressionOperationKind.Address:
-                    if (banked)
-                    {
-                        kinds[top] = symbols.LocationKind;
-                        resolved[top] = true;
-                    }
-
+                    if (banked) { kinds[top] = symbols.LocationKind; }
+                    if (trackOffsets) { resolved[top] = true; }
                     stack[top++] = address;
                     break;
                 case ExpressionOperationKind.Symbol:
@@ -136,12 +129,8 @@ internal sealed class ExpressionPrograms
                     int id = (int)operation.Value;
                     bool found = symbols.TryGetValue(id, out long symbol);
                     known &= found;
-                    if (banked)
-                    {
-                        kinds[top] = symbols.AddressKind(id);
-                        resolved[top] = found;
-                    }
-
+                    if (banked) { kinds[top] = symbols.AddressKind(id); }
+                    if (trackOffsets) { resolved[top] = found; }
                     stack[top++] = symbol;
                     break;
                 case ExpressionOperationKind.Negate:
@@ -155,7 +144,7 @@ internal sealed class ExpressionPrograms
                     break;
                 default:
                     long right = stack[--top];
-                    if (banked && (!resolved[top - 1] || !resolved[top]))
+                    if (trackOffsets && (!resolved[top - 1] || !resolved[top]))
                     {
                         kinds[top - 1] = OffsetKind(
                             operation.Kind, kinds[top - 1], kinds[top], resolved[top - 1] ? stack[top - 1] : null, resolved[top] ? right : null);
@@ -165,9 +154,10 @@ internal sealed class ExpressionPrograms
                         break;
                     }
 
-                    if (!banked && !known)
+                    if (!trackOffsets && !known)
                     {
                         stack[top - 1] = 0;
+                        if (banked) { kinds[top - 1] = default; }
                         break;
                     }
 

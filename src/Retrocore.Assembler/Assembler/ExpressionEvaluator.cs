@@ -138,7 +138,7 @@ internal ref struct ExpressionEvaluator
             Advance();
 
             // The stricter right-hand threshold groups a - b - c as (a - b) - c.
-            bool rightKnown = true;
+            bool rightKnown = known || _symbols.Ca65OperandSizes;
             long right = Parse(Precedence(operation) + 1, ref rightKnown, out ExpressionAddressKind rightKind);
             _recording?.Add(new(kind));
             if (!known || !rightKnown)

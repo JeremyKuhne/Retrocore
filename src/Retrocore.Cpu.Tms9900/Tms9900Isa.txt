@@ -1,0 +1,142 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Texas Instruments TMS 9900's instruction-set description: its opcode words, how they decode and how long they
+# are. Reference: TMS 9900 Microprocessor Data Manual (May 1976), §3.2-3.5; the sections are cited by group below.
+#
+# Opcodes are 16-bit words given as bit patterns (see IsaParser), written with the most significant bit first; TI
+# numbers that bit 0. A general operand is an ext field, ts for its mode and register, read by Tms9900ExtensionCodec:
+# Rn, *Rn, *Rn+, @address and @address(Rn), the address in the word after the instruction (the source's before the
+# destination's). The codec's other classes are immediate, the word after the instruction, and jump, a signed word
+# displacement from the next instruction.
+#
+# Native syntax keeps TI's operand forms with the registers named: MOV @$8300(R2),*R3+, LI R1,$1234, SBO -1,
+# LDCR *R1+,8. A count of 16 for LDCR and STCR is encoded as 0, as is a shift count taken from R0 written as 0.
+# Several encodings have don't-care bits (LI to CI bit 11, STWP and STST bit 11, LWPI, LIMI, RTWP and the external
+# instructions bits 11-15); the TMS 9900 runs them with those bits set, but they are listed only with them clear,
+# as TI's assembler writes them.
+
+[isa]
+endian big
+address-bits 16
+registers PC:16 WP:16 ST:16
+flags ST L=15 A=14 E=13 C=12 O=11 P=10 X=9
+flag L logical-greater "ST0: set when a result is not zero, or a comparison's first operand is greater unsigned."
+flag A arithmetic-greater "ST1: set when a result is positive, or a comparison's first operand is greater signed."
+flag E equal "ST2: set when a result is zero, a comparison finds equality, COC or CZC match, or TB reads a one."
+flag C carry "ST3: set when an addition carries out, a subtraction needs no borrow, or a shift's last bit out is one."
+flag O overflow "ST4: set when signed arithmetic overflows, SLA changes the sign, or DIV's quotient would not fit."
+flag P odd-parity "ST5: set when a byte result, or a byte moved or compared, has an odd number of ones."
+flag X extended-operation "ST6: set by XOP."
+# The words that hold code addresses, which analysis follows: the PC of RESET's vector, the interrupt levels', the
+# XOPs' and LOAD's (§2.1, Figure 2).
+vectors 0002 0006 000A 000E 0012 0016 001A 001E 0022 0026 002A 002E 0032 0036 003A 003E
+vectors 0042 0046 004A 004E 0052 0056 005A 005E 0062 0066 006A 006E 0072 0076 007A 007E FFFE
+
+# Control flow, for disassembly and analysis. B goes to its operand's address; BL saves the return address in R11
+# and BLWP and XOP switch to a new workspace whose R13-R15 hold the way back, which RTWP takes.
+flow branch JLT JLE JEQ JHE JGT JNE JNC JOC JNO JL JH JOP
+flow jump JMP B
+flow call BL BLWP
+flow return RTWP
+flow wait IDLE
+flow break XOP
+
+[forms]
+Implied              ""
+General              "{}"              fields=ext
+GeneralToGeneral     "{},{}"           fields=ext,ext
+GeneralToRegister    "{},R{}"          fields=ext,bits
+GeneralNumber        "{},{}"           fields=ext,bits
+GeneralCount         "{},{}"           fields=ext,quick
+Shift                "R{},{}"          fields=bits,bits
+Address              "{}"              fields=ext
+CruBit               "{}"              fields=sbits
+RegisterImmediate    "R{},{}"          fields=bits,ext
+Register             "R{}"             fields=bits
+Immediate            "{}"              fields=ext
+
+[TMS9900]
+# Dual operand instructions (§3.5.1): the source's mode and register in bits 10-15, the destination's in bits 4-9.
+0100_TTDD_DDtt_ssss  SZC   GeneralToGeneral  $1=ts:general $2=TD:general
+0101_TTDD_DDtt_ssss  SZCB  GeneralToGeneral  $1=ts:general $2=TD:general
+0110_TTDD_DDtt_ssss  S     GeneralToGeneral  $1=ts:general $2=TD:general
+0111_TTDD_DDtt_ssss  SB    GeneralToGeneral  $1=ts:general $2=TD:general
+1000_TTDD_DDtt_ssss  C     GeneralToGeneral  $1=ts:general $2=TD:general
+1001_TTDD_DDtt_ssss  CB    GeneralToGeneral  $1=ts:general $2=TD:general
+1010_TTDD_DDtt_ssss  A     GeneralToGeneral  $1=ts:general $2=TD:general
+1011_TTDD_DDtt_ssss  AB    GeneralToGeneral  $1=ts:general $2=TD:general
+1100_TTDD_DDtt_ssss  MOV   GeneralToGeneral  $1=ts:general $2=TD:general
+1101_TTDD_DDtt_ssss  MOVB  GeneralToGeneral  $1=ts:general $2=TD:general
+1110_TTDD_DDtt_ssss  SOC   GeneralToGeneral  $1=ts:general $2=TD:general
+1111_TTDD_DDtt_ssss  SOCB  GeneralToGeneral  $1=ts:general $2=TD:general
+
+# A general source and a workspace register (§3.5.2), XOP (§3.5.3), and LDCR and STCR (§3.5.5), whose count of
+# 0 moves 16 bits.
+0010_00DD_DDtt_ssss  COC   GeneralToRegister $1=ts:general $2=D
+0010_01DD_DDtt_ssss  CZC   GeneralToRegister $1=ts:general $2=D
+0010_10DD_DDtt_ssss  XOR   GeneralToRegister $1=ts:general $2=D
+0010_11DD_DDtt_ssss  XOP   GeneralNumber     $1=ts:general $2=D
+0011_00DD_DDtt_ssss  LDCR  GeneralCount      $1=ts:general $2=D
+0011_01DD_DDtt_ssss  STCR  GeneralCount      $1=ts:general $2=D
+0011_10DD_DDtt_ssss  MPY   GeneralToRegister $1=ts:general $2=D
+0011_11DD_DDtt_ssss  DIV   GeneralToRegister $1=ts:general $2=D
+
+# Single operand instructions (§3.5.4).
+0000_0100_00tt_ssss  BLWP  General           $1=ts:general
+0000_0100_01tt_ssss  B     General           $1=ts:general
+0000_0100_10tt_ssss  X     General           $1=ts:general
+0000_0100_11tt_ssss  CLR   General           $1=ts:general
+0000_0101_00tt_ssss  NEG   General           $1=ts:general
+0000_0101_01tt_ssss  INV   General           $1=ts:general
+0000_0101_10tt_ssss  INC   General           $1=ts:general
+0000_0101_11tt_ssss  INCT  General           $1=ts:general
+0000_0110_00tt_ssss  DEC   General           $1=ts:general
+0000_0110_01tt_ssss  DECT  General           $1=ts:general
+0000_0110_10tt_ssss  BL    General           $1=ts:general
+0000_0110_11tt_ssss  SWPB  General           $1=ts:general
+0000_0111_00tt_ssss  SETO  General           $1=ts:general
+0000_0111_01tt_ssss  ABS   General           $1=ts:general
+
+# Shifts (§3.5.8): a count of 0 takes R0's bits 12-15, and 16 when those are 0.
+0000_1000_CCCC_WWWW  SRA   Shift             $1=W $2=C
+0000_1001_CCCC_WWWW  SRL   Shift             $1=W $2=C
+0000_1010_CCCC_WWWW  SLA   Shift             $1=W $2=C
+0000_1011_CCCC_WWWW  SRC   Shift             $1=W $2=C
+
+# Jumps (§3.5.7) and the single-bit CRU instructions (§3.5.6).
+0001_0000_dddd_dddd  JMP   Address           $1=d:jump
+0001_0001_dddd_dddd  JLT   Address           $1=d:jump
+0001_0010_dddd_dddd  JLE   Address           $1=d:jump
+0001_0011_dddd_dddd  JEQ   Address           $1=d:jump
+0001_0100_dddd_dddd  JHE   Address           $1=d:jump
+0001_0101_dddd_dddd  JGT   Address           $1=d:jump
+0001_0110_dddd_dddd  JNE   Address           $1=d:jump
+0001_0111_dddd_dddd  JNC   Address           $1=d:jump
+0001_1000_dddd_dddd  JOC   Address           $1=d:jump
+0001_1001_dddd_dddd  JNO   Address           $1=d:jump
+0001_1010_dddd_dddd  JL    Address           $1=d:jump
+0001_1011_dddd_dddd  JH    Address           $1=d:jump
+0001_1100_dddd_dddd  JOP   Address           $1=d:jump
+0001_1101_dddd_dddd  SBO   CruBit            $1=d
+0001_1110_dddd_dddd  SBZ   CruBit            $1=d
+0001_1111_dddd_dddd  TB    CruBit            $1=d
+
+# Immediate register instructions (§3.5.9), the internal register instructions (§3.5.10-3.5.11), RTWP
+# (§3.5.12) and the external instructions (§3.5.13), with their don't-care bits clear.
+0000_0010_0000_WWWW  LI    RegisterImmediate $1=W $2=:immediate
+0000_0010_0010_WWWW  AI    RegisterImmediate $1=W $2=:immediate
+0000_0010_0100_WWWW  ANDI  RegisterImmediate $1=W $2=:immediate
+0000_0010_0110_WWWW  ORI   RegisterImmediate $1=W $2=:immediate
+0000_0010_1000_WWWW  CI    RegisterImmediate $1=W $2=:immediate
+0000_0010_1010_WWWW  STWP  Register          $1=W
+0000_0010_1100_WWWW  STST  Register          $1=W
+0000_0010_1110_0000  LWPI  Immediate         $1=:immediate
+0000_0011_0000_0000  LIMI  Immediate         $1=:immediate
+0000_0011_0100_0000  IDLE  Implied
+0000_0011_0110_0000  RSET  Implied
+0000_0011_1000_0000  RTWP  Implied
+0000_0011_1010_0000  CKON  Implied
+0000_0011_1100_0000  CKOF  Implied
+0000_0011_1110_0000  LREX  Implied

@@ -217,7 +217,7 @@ internal static class SmartBasicListing
         }
 
         SmartBasicSymbol symbol = symbols[index];
-        if ((symbol.Flags & SmartBasicSymbol.Function) != 0) { text.Append("FN "); }
+        if ((symbol.Flags & SmartBasicSymbol.UserFunction) != 0) { text.Append("FN "); }
         text.Append(symbol.Name);
         int extra = tokens[at++];
         Need(at, extra, end);

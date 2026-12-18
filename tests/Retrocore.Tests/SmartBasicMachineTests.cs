@@ -81,6 +81,12 @@ public sealed class SmartBasicMachineTests
         "432 GOTO 30",
         "433 FOR J=1 TO 2 3",
         "434 GOTO",
+        "435 A$=()",
+        "436 A=()",
+        "437 PRINT 1+\"X\"+2",
+        "438 A$=\"X\"+1*2",
+        "439 X=3E38",
+        "440 X=1.7014118E38",
     ];
 
     /// <summary>
@@ -119,7 +125,15 @@ public sealed class SmartBasicMachineTests
 
             Type(machine, line + "\r");
             WaitForPrompt(machine, 30);
-            if (refusal is not null)
+            if (refusal is not null && refusal.StartsWith('?'))
+            {
+                // A run-time error, such as an overflow reading a number: its message alone.
+                string[] rows = Window(machine.Bus.Video);
+                int typed = Array.FindLastIndex(rows, row => row.StartsWith("]" + line, StringComparison.Ordinal));
+                rows[(typed + 1)..^1].Select(row => row.TrimEnd())
+                    .Should().Contain(refusal, $"'{line}' stops with SmartBASIC's error:\n{string.Join('\n', rows)}");
+            }
+            else if (refusal is not null)
             {
                 string[] rows = Window(machine.Bus.Video);
                 int caret = Array.FindLastIndex(rows, row => row.TrimEnd().EndsWith('^') && row.Trim() == "^");
@@ -166,6 +180,7 @@ public sealed class SmartBasicMachineTests
         WaitForPrompt(machine, 240);
         BasicProgram loaded = BasicProgram.Read(SmartBasicDialect.Instance, memory);
         BasicProgram read = SmartBasicDialect.FromImage(file);
+        loaded.Lines.Should().NotBeEmpty();
         loaded.Lines.Select(Hex).Should().Equal(read.Lines.Select(Hex));
         ((SmartBasicDialect)loaded.Dialect).Symbols.Should().Equal(((SmartBasicDialect)read.Dialect).Symbols);
     }

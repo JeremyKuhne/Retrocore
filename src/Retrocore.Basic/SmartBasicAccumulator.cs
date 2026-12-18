@@ -54,7 +54,7 @@ internal sealed class SmartBasicAccumulator
 
     /// <summary>
     ///  FADD: FAC + ARG, the smaller shifted to the larger's exponent with a guard byte, then rounded on the guard's
-    ///  top bit; ARG is left changed.
+    ///  top bit. ARG is only read.
     /// </summary>
     public void Add()
     {

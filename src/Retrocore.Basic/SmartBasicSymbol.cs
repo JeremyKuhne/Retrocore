@@ -10,25 +10,27 @@ namespace Retrocore.Basic;
 /// <remarks>
 ///  <para>
 ///   A variable keeps only the first two characters of its name, in lower case, in its entry; the rest are in each
-///   line that names it. A built-in function keeps its whole name, in upper case, outside the table.
+///   line that names it, and a user function's entry is flagged <see cref="Callable"/> and <see cref="UserFunction"/>
+///   with its short name. A built-in function is <see cref="Callable"/> without a short name: it keeps its whole name,
+///   in upper case, outside the table.
 ///  </para>
 /// </remarks>
 /// <param name="Flags">
-///  The entry's first byte: <see cref="Builtin"/>, <see cref="Function"/>, <see cref="String"/>,
+///  The entry's first byte: <see cref="Callable"/>, <see cref="UserFunction"/>, <see cref="String"/>,
 ///  <see cref="Integer"/>, <see cref="Array"/> and, for a short name, its length in the low two bits.
 /// </param>
 /// <param name="Name">The name the entry keeps.</param>
 internal readonly record struct SmartBasicSymbol(byte Flags, string Name)
 {
     /// <summary>
-    ///  A built-in function, whose name is stored outside the table.
+    ///  A function: a built-in one, or with <see cref="UserFunction"/> a user's.
     /// </summary>
-    internal const byte Builtin = 0x80;
+    internal const byte Callable = 0x80;
 
     /// <summary>
     ///  A user function, <c>FN</c> and its name.
     /// </summary>
-    internal const byte Function = 0x40;
+    internal const byte UserFunction = 0x40;
 
     /// <summary>
     ///  A string, its name ending in <c>$</c>.
@@ -48,7 +50,7 @@ internal readonly record struct SmartBasicSymbol(byte Flags, string Name)
     /// <summary>
     ///  The bits FIND_SYMBOL matches a name's kind by.
     /// </summary>
-    internal const byte Kind = Function | String | Integer | Array;
+    internal const byte Kind = UserFunction | String | Integer | Array;
 
     /// <summary>
     ///  The bits that hold a short name's length.

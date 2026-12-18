@@ -111,6 +111,49 @@ public sealed class SmartBasicNumbersTests
         }
     }
 
+    /// <summary>
+    ///  The source form of each number the samples read as reads back to the same five bytes.
+    /// </summary>
+    [TestMethod]
+    public void ExactFormReadsBack()
+    {
+        int checkedCount = 0;
+        foreach (string text in Samples())
+        {
+            byte[] bytes = [.. text.Select(c => (byte)c), 0];
+            int index = 0;
+            byte[] value = new byte[SmartBasicNumbers.Size];
+            try
+            {
+                if (!SmartBasicNumbers.Parse(bytes, ref index, value)) { continue; }
+            }
+            catch (OverflowException)
+            {
+                continue;
+            }
+
+            string exact = SmartBasicNumbers.FormatExact(value);
+            byte[] again = [.. exact.Select(c => (byte)c), 0];
+            int at = 0;
+            byte[] read = new byte[SmartBasicNumbers.Size];
+            SmartBasicNumbers.Parse(again, ref at, read).Should().BeTrue(exact);
+            at.Should().Be(exact.Length, exact);
+            if (value[4] == 0)
+            {
+                // Zero is its exponent alone; STRING_TO_FLOAT leaves the mantissa as it was.
+                read[4].Should().Be(0, $"{text} as {exact}");
+            }
+            else
+            {
+                read.Should().Equal(value, $"{text} as {exact}");
+            }
+
+            checkedCount++;
+        }
+
+        checkedCount.Should().BeGreaterThan(1000);
+    }
+
     // Typed numbers, and random ones across the range.
     private static IEnumerable<string> Samples()
     {

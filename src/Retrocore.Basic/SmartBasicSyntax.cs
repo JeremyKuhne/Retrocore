@@ -118,10 +118,10 @@ internal sealed class SmartBasicSyntax
     private const int WordKind = 0;
     private const int NumberKind = 1;
 
-    // The most variables a line may name before they are added: 42 is Statement Too Complex.
+    // The most variables new to the program a line may name: a 43rd is Statement Too Complex.
     private const int MaximumReferences = 42;
 
-    // The most symbols: SYMBOL_COUNT's top six bits must stay clear.
+    // One more than the most symbols: SYMBOL_COUNT's top six bits must stay clear, so $3FF is the most.
     private const int MaximumSymbols = 0x400;
 
     // OPERATOR_TYPES, by token from $A0: the low four bits the precedence (lower binds tighter), bit 7 numbers only,
@@ -132,7 +132,7 @@ internal sealed class SmartBasicSyntax
     private readonly List<SmartBasicSymbol> _symbols;
     private readonly List<byte> _tokens = [];
     private readonly List<int> _sources = [];
-    private readonly List<(byte Flags, string Name, int Token)> _references = [];
+    private readonly List<(byte Flags, string Name, int Token, int Start)> _references = [];
     private int _at;
 
     private SmartBasicSyntax(byte[] text, List<SmartBasicSymbol> symbols)
@@ -657,7 +657,8 @@ internal sealed class SmartBasicSyntax
         }
         catch (OverflowException)
         {
-            throw new BasicSyntaxException("Overflow", start);
+            // OVERFLOW_ERROR stops the line as a run-time error, without the line and its caret.
+            throw new BasicSyntaxException("?Overflow Error", start);
         }
 
         if (!parsed) { throw new BasicSyntaxException("Number Too Big", _at); }
@@ -743,7 +744,9 @@ internal sealed class SmartBasicSyntax
     // precedence being parsed, H the right side's. Returns H; the last operator's precedence is in the out value.
     private int OperatorChain(int b, int c, int h, out int l)
     {
+        // TYPE_MISMATCH_MESSAGE puts the caret where this level's operator was looked for.
         SkipSpaces();
+        int mark = _at;
         if (BinaryOperator(out byte token))
         {
             int type = s_operatorTypes[token - FirstOperator];
@@ -761,8 +764,8 @@ internal sealed class SmartBasicSyntax
         }
 
         if ((c & 0x08) != 0) { return h; }
-        if ((b & 0x80) != 0 && (h & 1) != 0) { throw Message("Type Mismatch"); }
-        if (((b ^ h) & 1) != 0) { throw Message("Type Mismatch"); }
+        if ((b & 0x80) != 0 && (h & 1) != 0) { throw new BasicSyntaxException("Type Mismatch", mark); }
+        if (((b ^ h) & 1) != 0) { throw new BasicSyntaxException("Type Mismatch", mark); }
         return (b & 0x40) != 0 ? h : h & ~1;
     }
 
@@ -813,8 +816,9 @@ internal sealed class SmartBasicSyntax
         if (!ExpectOperator(Open, out _)) { return false; }
         if (!Expression(out bool isString))
         {
-            // The expression in parentheses takes its first operand, which is not there.
-            isString = false;
+            // TOKENIZE_PARENTHESES takes the type from H, which the failed operand left at OPERATOR_TABLE's page
+            // ($03), so empty parentheses are a string.
+            isString = true;
         }
 
         if (!ExpectOperator(Close, out _)) { throw Expected("')'"); }
@@ -858,7 +862,7 @@ internal sealed class SmartBasicSyntax
         {
             _at += 2;
             if (!Classify(out int kind, out length) || kind != WordKind) { throw Expected("Variable"); }
-            flags = SmartBasicSymbol.Builtin | SmartBasicSymbol.Function;
+            flags = SmartBasicSymbol.Callable | SmartBasicSymbol.UserFunction;
         }
 
         if (FindStatement(length) >= 0 || FindOperator(length) >= 0) { throw Message("Illegal Variable Name"); }
@@ -877,7 +881,7 @@ internal sealed class SmartBasicSyntax
                 throw Message("Statement Too Complex");
             }
 
-            _references.Add(((byte)flags, Name(start, length), _tokens.Count));
+            _references.Add(((byte)flags, Name(start, length), _tokens.Count, start));
             index = 0;
         }
         else
@@ -951,7 +955,7 @@ internal sealed class SmartBasicSyntax
     // RESOLVE_REFERENCES: each new variable added, unless an earlier one of the line added it, and its token filled in.
     private void ResolveReferences()
     {
-        foreach ((byte flags, string name, int token) in _references)
+        foreach ((byte flags, string name, int token, int start) in _references)
         {
             int index = -1;
             for (int at = 0; at < _symbols.Count; at++)
@@ -964,7 +968,12 @@ internal sealed class SmartBasicSyntax
 
             if (index < 0)
             {
-                if (_symbols.Count + 1 >= MaximumSymbols) { throw Message("Too Many Variables Declared"); }
+                // RESOLVE_REFERENCE reports it at the name, where the reference started.
+                if (_symbols.Count + 1 >= MaximumSymbols)
+                {
+                    throw new BasicSyntaxException("Too Many Variables Declared", start);
+                }
+
                 string kept = name.Length > 2 ? name[..2] : name;
                 _symbols.Add(new((byte)(flags | kept.Length), kept.ToLowerInvariant()));
                 index = _symbols.Count - 1;

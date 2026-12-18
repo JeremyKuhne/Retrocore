@@ -125,7 +125,7 @@ internal enum SmartBasicStep
     OptionalNumber,
 
     /// <summary>
-    ///  SYNTAX_HPLOT: points separated by <c>TO</c>, the first optional.
+    ///  SYNTAX_HPLOT: an optional <c>TO</c>, then points separated by <c>TO</c>.
     /// </summary>
     Hplot,
 

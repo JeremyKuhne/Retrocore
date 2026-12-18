@@ -53,13 +53,16 @@ public sealed partial class BasicProgram
     /// <remarks>
     ///  <para>
     ///   Links are not trusted: lines are read up to each zero byte, and the program ends at a zero link. A Level II
-    ///   Disk BASIC file's leading $FF is skipped when the links show it is not part of the first line.
+    ///   Disk BASIC file's leading $FF is skipped when the links show it is not part of the first line. A SmartBASIC
+    ///   file is text, lines each ended by a carriage return, which are tokenized as LOAD types them.
     ///  </para>
     /// </remarks>
     /// <param name="dialect">The dialect.</param>
     /// <param name="bytes">The bytes.</param>
     /// <returns>The program.</returns>
-    /// <exception cref="InvalidDataException">The bytes end inside a line, or before the zero link.</exception>
+    /// <exception cref="InvalidDataException">
+    ///  The bytes end inside a line, or before the zero link; or a SmartBASIC line has no number or is refused.
+    /// </exception>
     public static BasicProgram FromImage(BasicDialect dialect, ReadOnlySpan<byte> bytes)
     {
         ArgumentNullException.ThrowIfNull(dialect);
@@ -135,7 +138,7 @@ public sealed partial class BasicProgram
     }
 
     /// <summary>
-    ///  Gets the program as a tokenized file holds it, linked for an address.
+    ///  Gets the program as a tokenized file holds it, linked for an address; a SmartBASIC program as SAVE's text.
     /// </summary>
     /// <param name="address">Where the first line is to be; by default, the dialect's usual place.</param>
     /// <returns>The bytes, ending with the zero link.</returns>

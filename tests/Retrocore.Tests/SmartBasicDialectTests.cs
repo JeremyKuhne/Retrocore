@@ -244,6 +244,9 @@ public sealed class SmartBasicDialectTests
     [DataRow("403 PRINTA:FORI=1TO10:NEXTI", "Illegal Command", 10)]
     [DataRow("421 X=1E39", "Number Too Big", 10)]
     [DataRow("424 FN=1", "Variable Expected", 6)]
+    [DataRow("436 A=()", "Numeric Equation Expected", 8)]
+    [DataRow("437 PRINT 1+\"X\"+2", "Type Mismatch", 15)]
+    [DataRow("438 A$=\"X\"+1*2", "Type Mismatch", 12)]
     public void RefusedLinesAreRefused(string line, string message, int column)
     {
         SmartBasicDialect dialect = SmartBasicDialect.Fresh();
@@ -251,6 +254,33 @@ public sealed class SmartBasicDialectTests
         BasicSyntaxException exception = Assert.ThrowsExactly<BasicSyntaxException>(() => dialect.Tokenize(text));
         exception.Message.Should().Be(message);
         (line.Length - text.Length + exception.Column).Should().Be(column);
+    }
+
+    /// <summary>
+    ///  Empty parentheses are a string, as TOKENIZE_PARENTHESES leaves them, and a number too big to scale stops the
+    ///  line with SmartBASIC's Overflow error, as the Adam showed.
+    /// </summary>
+    [TestMethod]
+    public void EdgesAreTheAdams()
+    {
+        SmartBasicDialect dialect = SmartBasicDialect.Fresh();
+        dialect.Tokenize("A$=()").Should().NotBeEmpty();
+        Assert.ThrowsExactly<BasicSyntaxException>(() => dialect.Tokenize("X=3E38")).Message.Should().Be("?Overflow Error");
+        dialect.Tokenize("X=1.7014118E38").Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    ///  The Microsoft form separates the statements with colons, at the colon typed before each.
+    /// </summary>
+    [TestMethod]
+    public void CrunchSeparatesStatements()
+    {
+        CrunchOutput output = SmartBasicDialect.Fresh().Crunch(BasicText.Parse("X=1 : E=2"));
+        byte[] bytes = output.ToArray();
+        int colon = Array.IndexOf(bytes, (byte)':');
+        colon.Should().BeGreaterThan(0);
+        output.Positions[colon].Should().Be(4);
+        Encoding.ASCII.GetString(bytes[(colon + 1)..]).Should().Contain("E");
     }
 
     /// <summary>
@@ -355,7 +385,7 @@ public sealed class SmartBasicDialectTests
         byte[] tokens = dialect.Tokenize("A=1.234567891");
         SmartBasicListing.List(tokens, dialect.Symbols).Should().Be(" a = 1.23456789");
         string source = dialect.Detokenize(tokens);
-        source.Should().NotBe("a = 1.23456789");
+        source.Should().Be("a = 1.234567891");
         dialect.Tokenize(source).Should().Equal(tokens);
     }
 

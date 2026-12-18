@@ -110,7 +110,8 @@ internal sealed class SmartBasicDialect : BasicDialect
     internal const int ContinueLine = 0x3EFC;
 
     /// <summary>
-    ///  HIMEM: the program's top, which the lines grow down from.
+    ///  HIMEM in the manual's memory map (53632): the top the lines grow down from. The HIMEM: statement does not move
+    ///  it; it sets VARIABLES_BOTTOM.
     /// </summary>
     internal const int ProgramTop = 0xD180;
 
@@ -259,6 +260,22 @@ internal sealed class SmartBasicDialect : BasicDialect
     public override int InputLimit => LineBufferLength;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A line in memory is its tokens alone: its number and where it is are in the line index.
+    ///  </para>
+    /// </remarks>
+    internal override int LineHeader => 0;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 0 that ends the line's tokens.
+    ///  </para>
+    /// </remarks>
+    internal override int LineOverhead => 1;
+
+    /// <inheritdoc/>
     internal override byte RemToken => (byte)(FirstToken + s_keywordIndex["REM"]);
 
     /// <inheritdoc/>
@@ -309,7 +326,20 @@ internal sealed class SmartBasicDialect : BasicDialect
     ///   <see cref="SmartBasicListing.Source"/>.
     ///  </para>
     /// </remarks>
-    public override string Detokenize(ReadOnlySpan<byte> line) => SmartBasicListing.Source(line, _symbols);
+    public override string Detokenize(ReadOnlySpan<byte> line)
+    {
+        try
+        {
+            return SmartBasicListing.Source(line, _symbols);
+        }
+        catch (InvalidDataException)
+        {
+            // Bytes SmartBASIC could not have stored, or a variable this program has no symbol for: the bytes.
+            StringBuilder raw = new();
+            foreach (byte value in line) { BasicText.AppendEscape(raw, value); }
+            return raw.ToString();
+        }
+    }
 
     /// <summary>
     ///  Reads the program from its line index, with the symbol table's symbols.
@@ -488,6 +518,16 @@ internal sealed class SmartBasicDialect : BasicDialect
     }
 
     /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
+    internal override byte[] MemoryImage(BasicProgram program, int start) =>
+        throw new NotSupportedException($"Laying out {DisplayName}'s program in memory is not supported yet.");
+
+    /// <inheritdoc/>
+    /// <exception cref="NotSupportedException">Always: writing a program is left for BASIC-level debugging.</exception>
+    internal override int WriteLimit(IBasicMemory memory) =>
+        throw new NotSupportedException($"Writing {DisplayName}'s program into memory is not supported yet.");
+
+    /// <inheritdoc/>
     /// <exception cref="NotSupportedException">Always: clearing is left for BASIC-level debugging.</exception>
     internal override void Clear(IBasicMemory memory) =>
         throw new NotSupportedException($"Clearing {DisplayName}'s variables is not supported yet.");
@@ -512,6 +552,14 @@ internal sealed class SmartBasicDialect : BasicDialect
         int at = 0;
         while (at < tokens.Length)
         {
+            // The Microsoft form separates statements with colons, as the scanner splits them.
+            if (at > 0)
+            {
+                int colon = Math.Min(Source(sources, at), text.Length) - 1;
+                while (colon > 0 && text[colon] != ':') { colon--; }
+                output.Add(':', Math.Max(0, colon));
+            }
+
             int end = Math.Min(tokens.Length, at + 1 + tokens[at]);
             CrunchStatement(tokens, sources, at + 1, end, symbols, output);
             at = end;
@@ -679,7 +727,7 @@ internal sealed class SmartBasicDialect : BasicDialect
                     continue;
                 }
 
-                if ((symbol.Flags & SmartBasicSymbol.Function) != 0)
+                if ((symbol.Flags & SmartBasicSymbol.UserFunction) != 0)
                 {
                     output.Add(FirstToken + s_keywordIndex["FN"], source);
                 }
@@ -774,8 +822,8 @@ internal sealed class SmartBasicDialect : BasicDialect
         return true;
     }
 
-    private static SmartBasicSymbol Number(string name) => new(SmartBasicSymbol.Builtin | SmartBasicSymbol.Array, name);
+    private static SmartBasicSymbol Number(string name) => new(SmartBasicSymbol.Callable | SmartBasicSymbol.Array, name);
 
     private static SmartBasicSymbol Text(string name) =>
-        new(SmartBasicSymbol.Builtin | SmartBasicSymbol.String | SmartBasicSymbol.Array, name);
+        new(SmartBasicSymbol.Callable | SmartBasicSymbol.String | SmartBasicSymbol.Array, name);
 }

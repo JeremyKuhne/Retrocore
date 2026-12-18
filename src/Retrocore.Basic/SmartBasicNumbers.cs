@@ -29,7 +29,7 @@ internal static class SmartBasicNumbers
     internal const int Size = 5;
 
     /// <summary>
-    ///  The exponent of 1 to 2, and the bias of the exponent byte.
+    ///  The bias of the exponent byte: the exponent of numbers from 0.5 to 1.
     /// </summary>
     internal const int Bias = 0x80;
 
@@ -95,6 +95,9 @@ internal static class SmartBasicNumbers
     /// <returns>
     ///  <see langword="false"/> when the number is too big, which SmartBASIC reports as Number Too Big.
     /// </returns>
+    /// <exception cref="OverflowException">
+    ///  Scaling the number overflows, which SmartBASIC reports as an Overflow error (OVERFLOW_ERROR).
+    /// </exception>
     internal static bool Parse(ReadOnlySpan<byte> text, ref int index, Span<byte> value)
     {
         SmartBasicAccumulator fac = new();
@@ -210,10 +213,11 @@ internal static class SmartBasicNumbers
 
     /// <summary>
     ///  Writes a number in text that <see cref="Parse"/> reads back to the same bytes: as <see cref="Format"/> writes
-    ///  it when that reads back, or else in the fewest digits that do.
+    ///  it when that reads back, or else in the fewest digits that do: the value's own digits, or digits a few units
+    ///  of the last away, with up to four zeros after them.
     /// </summary>
     /// <param name="value">The number's five bytes.</param>
-    /// <returns>The text; <see cref="Format"/>'s when no form of up to 17 digits reads back.</returns>
+    /// <returns>The text; <see cref="Format"/>'s when none of those forms, up to 17 digits, reads back.</returns>
     internal static string FormatExact(ReadOnlySpan<byte> value)
     {
         string listed = Format(value);
@@ -223,9 +227,43 @@ internal static class SmartBasicNumbers
         {
             string text = number.ToString("G" + digits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
             if (ReadsAs(text, value)) { return text; }
+
+            // STRING_TO_FLOAT rounds as it reads each digit, so the text that gives the bytes can be a few units of its
+            // last digit from the value's own, or need zeros after it.
+            string scientific = number.ToString("E" + (digits - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            int mark = scientific.IndexOf('E', StringComparison.Ordinal);
+            long digitsValue = long.Parse(scientific.AsSpan(0, mark).ToString().Replace(".", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
+            int exponent = int.Parse(scientific.AsSpan(mark + 1), CultureInfo.InvariantCulture) - (digits - 1);
+            for (int zeros = 0; zeros <= 4; zeros++)
+            {
+                long power = (long)Math.Pow(10, zeros);
+                for (int step = 0; step <= 9; step++)
+                {
+                    foreach (long candidate in (ReadOnlySpan<long>)[digitsValue - step, digitsValue + step])
+                    {
+                        string near = Scaled(candidate * power, exponent - zeros);
+                        if (ReadsAs(near, value)) { return near; }
+                    }
+                }
+            }
         }
 
         return listed;
+    }
+
+    // Digits times a power of ten, as plain digits with a point where the power is negative, every digit kept; or
+    // with an exponent.
+    private static string Scaled(long digits, int exponent)
+    {
+        string text = digits.ToString(CultureInfo.InvariantCulture);
+        if (exponent > 0 || exponent < -20 || digits < 0)
+        {
+            return text + "E" + exponent.ToString(CultureInfo.InvariantCulture);
+        }
+
+        int point = text.Length + exponent;
+        if (exponent == 0) { return text; }
+        return point > 0 ? text[..point] + "." + text[point..] : "." + new string('0', -point) + text;
     }
 
     // Whether text reads, whole, as the number's bytes.
@@ -234,7 +272,14 @@ internal static class SmartBasicNumbers
         byte[] bytes = Encoding.ASCII.GetBytes(text);
         Span<byte> read = stackalloc byte[Size];
         int index = 0;
-        return Parse(bytes, ref index, read) && index == bytes.Length && read.SequenceEqual(value[..Size]);
+        try
+        {
+            return Parse(bytes, ref index, read) && index == bytes.Length && read.SequenceEqual(value[..Size]);
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
     }
 
     // STRING_TO_FLOAT: the digits as a 40-bit integer and a power of ten, normalized and scaled; false for Number Too

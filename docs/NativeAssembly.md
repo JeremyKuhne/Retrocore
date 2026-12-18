@@ -533,6 +533,10 @@ mode hints in effect. Indirect jumps remain opaque for mode inference, even when
 A return is opaque unless its saved address still belongs to a modeled call. This is not
 default behavior and it does not model register values or call/return summaries.
 
+For library callers, `Disassembler.AnalyzeBanks` can follow code references across disjoint program-bank images
+without allocating the unmapped addresses between them. Supply one flow project per bank, with explicit mode hints
+where needed. Each result still exports its own exact image; this does not produce a raw multi-bank load.
+
 For a raw binary above `$FFFF`, give **both** `--cpu W65C816` and the load origin. On assembly, `--cpu` chooses
 the starting image's bounds; a `.cpu` in the source chooses instructions, not those command-line bounds.
 For example, after building the host:

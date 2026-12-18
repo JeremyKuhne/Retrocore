@@ -16,7 +16,7 @@ namespace Retrocore.Tests;
 ///  addressing modes in section 3 and opcodes in section 6).
 /// </summary>
 [TestClass]
-public sealed class W65C816AnalysisTests
+public sealed partial class W65C816AnalysisTests
 {
     private static readonly NativeAssembler s_assembler = new(
         new Dictionary<string, InstructionSet> { [W65C816Isa.Name] = W65C816Isa.Set });
@@ -411,6 +411,62 @@ public sealed class W65C816AnalysisTests
         }
 
         Reassemble(result);
+    }
+
+    /// <summary>
+    ///  Sparse analysis follows late jumps in both directions, but a cross-bank data read is not a code entry.
+    /// </summary>
+    [TestMethod]
+    public void SparseBanksFollowCrossBankJumpsWithoutChangingEntryPoints()
+    {
+        AnalysisProject caller = new([0xAF, 0x00, 0x80, 0x56, 0x5C, 0x01, 0x80, 0x56, 0xDB], 0x128000, W65C816Isa.Set);
+        AnalysisProject other = new([0xEA, 0xA9, 0x42, 0x5C, 0x08, 0x80, 0x12], 0x568000, W65C816Isa.Set);
+        other.EntryPoints.Clear();
+        other.DecodeModes[0x568001] = new(E: true, M: null, X: null);
+        Disassembler.Analyze(other).Instructions.Should().BeEmpty();
+
+        IReadOnlyList<DisassemblyResult> results = Disassembler.AnalyzeBanks([caller, other]);
+
+        results.Should().HaveCount(2);
+        results[0].Instructions.Select(instruction => instruction.Address).Should().Equal(0x128000u, 0x128004u, 0x128008u);
+        results[1].Instructions.Select(instruction => instruction.Address).Should().Equal(0x568001u, 0x568003u);
+        results[0].GetReferencesTo(0x568000).ToArray().Should().ContainSingle().Which.Kind.Should().Be(DisassemblyReferenceKind.Read);
+        results[1].GetReferencesTo(0x128008).ToArray().Should().ContainSingle().Which.Kind.Should().Be(DisassemblyReferenceKind.Jump);
+        caller.EntryPoints.Should().Equal(0x128000u);
+        other.EntryPoints.Should().BeEmpty();
+        foreach (DisassemblyResult result in results)
+        {
+            result.Diagnostics.Should().BeEmpty();
+            Reassemble(result);
+        }
+    }
+
+    /// <summary>
+    ///  Two projects cannot independently own the same program bank.
+    /// </summary>
+    [TestMethod]
+    public void SparseProjectsRejectDuplicateBanks()
+    {
+        AnalysisProject first = new([0xDB], 0x128000, W65C816Isa.Set);
+        AnalysisProject second = new([0xDB], 0x12FFFF, W65C816Isa.Set);
+        Action analyze = () => Disassembler.AnalyzeBanks([first, second]);
+        analyze.Should().Throw<ArgumentException>().WithMessage("*program bank*");
+    }
+
+    /// <summary>
+    ///  Cancellation during discovery of a bank with no entries must not return completed snapshots.
+    /// </summary>
+    [TestMethod]
+    public void SparseProjectsDoNotMaterializeCancelledResults()
+    {
+        using CancellationTokenSource cancellation = new();
+        AnalysisProject first = new([0xEA], 0x128000, W65C816Isa.Set);
+        AnalysisProject last = new([0xEA], 0x568000, W65C816Isa.Set);
+        last.EntryPoints.Clear();
+        CancellingBanks banks = new(cancellation, [first, last]);
+        Action analyze = () => Disassembler.AnalyzeBanks(banks, cancellation.Token);
+
+        analyze.Should().Throw<OperationCanceledException>();
     }
 
     /// <summary>

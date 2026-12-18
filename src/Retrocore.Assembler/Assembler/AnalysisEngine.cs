@@ -25,9 +25,9 @@ namespace Retrocore.Assembler;
 ///   repeated references without using the CLR call stack.
 ///  </para>
 ///  <para>
-///   This single-use engine rents the ownership map and returns it in <see cref="Run"/>'s finally block,
-///   including cancellation and error paths. Only the image-length prefix of a rental is initialized or read;
-///   accepted instructions are materialized into independent output storage before the rental is returned.
+///   This single-use engine rents the ownership map. A single bank uses <see cref="Run"/>; sparse analysis retains
+///   each engine until no new banks have entry points to follow. Only the image-length prefix of a rental is
+///   initialized or read, and the final snapshot is independent of the returned storage.
 ///  </para>
 /// </remarks>
 internal sealed partial class AnalysisEngine
@@ -60,6 +60,7 @@ internal sealed partial class AnalysisEngine
     private readonly DisassembledInstruction[] _decoded;
     private DisassemblyReference[] _references;
     private int _referenceCount;
+    private bool _canTrace;
     private readonly List<DisassemblyDiagnostic> _diagnostics = [];
     private List<(int Start, int Size)>? _instructionPins;
     private BitArray? _undecodedCodePins;
@@ -94,59 +95,106 @@ internal sealed partial class AnalysisEngine
     {
         try
         {
-            if (Validate())
-            {
-                if (_project.InferDecodeModes)
-                {
-                    if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
-                    _inferredModes = InferModes(_references.AsSpan(0, _referenceCount));
-                }
-
-                foreach (AnalysisRegion region in _project.Regions)
-                {
-                    // A caller's code range remains code even after an otherwise terminal instruction.
-                    if (region.Kind == AnalysisRegionKind.Code)
-                    {
-                        _map.TryOffset(region.Address, out int start);
-                        Trace(start, start + region.Length, linear: true, pinned: true);
-                    }
-                }
-
-                if (_instructionPins is { } pins)
-                {
-                    foreach ((int start, int size) in pins)
-                    {
-                        Trace(start, start + size, linear: _project.Mode == DisassemblyMode.Linear, pinned: true, oneInstruction: true);
-                    }
-                }
-
-                if (_project.Mode == DisassemblyMode.Linear)
-                {
-                    Trace(start: 0, _length, linear: true);
-                }
-                else
-                {
-                    if (!_project.InferDecodeModes && _project.FollowVectors && _project.CpuVectors)
-                    {
-                        FollowCpuVectors();
-                    }
-
-                    foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
-                    while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
-                }
-            }
-
-            // References need target-first ordering; instruction order is recovered directly from byte ownership.
-            SortReferences();
-            DisassemblyReference[] references = _references[.._referenceCount];
-            return new(_project, Instructions(), Regions(), references, Symbols(references), _diagnostics.ToArray());
+            Discover();
+            return Snapshot();
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(_owners);
-            ArrayPool<DisassembledInstruction>.Shared.Return(_decoded);
-            ArrayPool<DisassemblyReference>.Shared.Return(_references);
+            ReturnScratch();
         }
+    }
+
+    /// <summary>
+    ///  Validates and traces the project's own roots before any entries supplied by another bank.
+    /// </summary>
+    internal void Discover()
+    {
+        _canTrace = Validate();
+        if (!_canTrace) { return; }
+        if (_project.InferDecodeModes)
+        {
+            if (_project.FollowVectors && _project.CpuVectors) { FollowCpuVectors(); }
+            _inferredModes = InferModes(_references.AsSpan(0, _referenceCount));
+        }
+
+        foreach (AnalysisRegion region in _project.Regions)
+        {
+            // A caller's code range remains code even after an otherwise terminal instruction.
+            if (region.Kind == AnalysisRegionKind.Code)
+            {
+                _map.TryOffset(region.Address, out int start);
+                Trace(start, start + region.Length, linear: true, pinned: true);
+            }
+        }
+
+        if (_instructionPins is { } pins)
+        {
+            foreach ((int start, int size) in pins)
+            {
+                Trace(start, start + size, linear: _project.Mode == DisassemblyMode.Linear, pinned: true, oneInstruction: true);
+            }
+        }
+
+        if (_project.Mode == DisassemblyMode.Linear)
+        {
+            Trace(start: 0, _length, linear: true);
+        }
+        else
+        {
+            if (!_project.InferDecodeModes && _project.FollowVectors && _project.CpuVectors)
+            {
+                FollowCpuVectors();
+            }
+
+            foreach (uint entry in _project.EntryPoints) { Enqueue(entry, entryPoint: true); }
+            TracePending();
+        }
+    }
+
+    /// <summary>
+    ///  Gets references in discovery order, without copying. A subsequent trace may replace the underlying buffer.
+    /// </summary>
+    internal ReadOnlySpan<DisassemblyReference> DiscoveredReferences => _references.AsSpan(0, _referenceCount);
+
+    /// <summary>
+    ///  Follows a resolved entry from another bank without replacing existing code, data pins, or mode hints.
+    /// </summary>
+    /// <param name="address">The absolute target address.</param>
+    /// <returns>Whether tracing discovered more references to follow.</returns>
+    internal bool FollowExternalEntry(uint address)
+    {
+        if (!_canTrace) { return false; }
+        int before = _referenceCount;
+        Enqueue(address, entryPoint: false);
+        TracePending();
+        return before != _referenceCount;
+    }
+
+    /// <summary>
+    ///  Creates the final independent output, after all entries have been followed.
+    /// </summary>
+    /// <returns>The analysis snapshot.</returns>
+    internal DisassemblyResult Snapshot()
+    {
+        // References need target-first ordering; instruction order is recovered directly from byte ownership.
+        SortReferences();
+        DisassemblyReference[] references = _references[.._referenceCount];
+        return new(_project, Instructions(), Regions(), references, Symbols(references), _diagnostics.ToArray());
+    }
+
+    /// <summary>
+    ///  Returns the rented buffers once the caller has finished or abandoned discovery.
+    /// </summary>
+    internal void ReturnScratch()
+    {
+        ArrayPool<int>.Shared.Return(_owners);
+        ArrayPool<DisassembledInstruction>.Shared.Return(_decoded);
+        ArrayPool<DisassemblyReference>.Shared.Return(_references);
+    }
+
+    private void TracePending()
+    {
+        while (_work.TryPop(out int start)) { Trace(start, _length, linear: false); }
     }
 
     /// <summary>

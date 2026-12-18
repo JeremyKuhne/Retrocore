@@ -40,6 +40,11 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     private bool _interrupt;
     private byte _opcode;
 
+    // The boundaries interrupts were taken at, PC and S, innermost last: the RTI that returns to one comes back to a
+    // boundary already reached. At most InterruptsKept are kept; deeper nesting is forgotten from the outside.
+    private readonly List<(ushort ProgramCounter, ushort StackPointer)> _interrupted = [];
+    private const int InterruptsKept = 16;
+
     /// <summary>
     ///  Creates the view and starts following the 6801's instructions.
     /// </summary>
@@ -90,6 +95,23 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
     {
         _calls.Reset();
         _instruction = false;
+        _interrupted.Clear();
+    }
+
+    // Whether the boundary the 6801 is at is one an interrupt was taken at, which its return has come back to; the
+    // interrupts a stack moved above has left are forgotten.
+    private bool Returned()
+    {
+        ushort pc = _chip.Registers.PC;
+        ushort s = _chip.Registers.S;
+        while (_interrupted.Count != 0 && _interrupted[^1].StackPointer < s)
+        {
+            _interrupted.RemoveAt(_interrupted.Count - 1);
+        }
+
+        if (_interrupted.Count == 0 || _interrupted[^1] != (pc, s)) { return false; }
+        _interrupted.RemoveAt(_interrupted.Count - 1);
+        return true;
     }
 
     // After each E cycle: what the instruction running fetched and whether it is an interrupt's sequence, and at its
@@ -123,11 +145,18 @@ internal sealed class Adam6801DebugTarget : DebugTargetBase, IAreaScopedMemory, 
                     _interrupt,
                     _fetched ? _opcode : null);
             }
+
+            // An interrupt taken at a boundary, not out of WAI's wait, comes back to that boundary when it returns.
+            if (_interrupt && !_fromWait)
+            {
+                if (_interrupted.Count == InterruptsKept) { _interrupted.RemoveAt(0); }
+                _interrupted.Add((_before.PC, _before.S));
+            }
         }
 
         if (boundary)
         {
-            if (!_chip.IsWaiting) { Boundaries++; }
+            if (!_chip.IsWaiting && !Returned()) { Boundaries++; }
             _before = _chip.Registers;
             _instruction = true;
             _fromWait = _chip.IsWaiting;

@@ -80,8 +80,8 @@ internal sealed partial class DebugSession
 
     // Stops at a breakpoint a processor beside the machine's CPU has reached since the last check, between the CPU's
     // cycles, mid-instruction if need be, as a beam break does; with no breakpoints to check, only notes the
-    // boundaries reached. Each boundary is met once, and a new one at the address of the last, as a loop's, is met
-    // again. Returns false when it stops.
+    // boundaries reached. Each boundary is met once: a new one at the address of the last, as a loop's, is met again,
+    // but not one an interrupt returns to, which the processor does not count again. Returns false when it stops.
     private bool BesideStops(bool check)
     {
         (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
@@ -101,6 +101,13 @@ internal sealed partial class DebugSession
         }
 
         return true;
+    }
+
+    // Passes the boundaries the processors beside the machine's CPU are at, as continuing does.
+    private void PassBeside()
+    {
+        (IDebugTarget View, IBesideProcessor Processor)[] beside = Beside;
+        for (int index = 0; index < beside.Length; index++) { _besideMet[index] = beside[index].Processor.Boundaries; }
     }
 
     // Counts the boundary a processor beside the machine's CPU is at as met by a step's own check, which follows, so

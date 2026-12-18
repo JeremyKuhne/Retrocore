@@ -2148,6 +2148,9 @@ internal sealed partial class DebugSession
         // A step passes the boundary it starts at, as continuing does.
         if (!check && boundary && running) { PassBoundary(cpu, start); }
 
+        // A processor beside the one with the bus passes the boundary its step starts at too.
+        if (boundary && !running) { MetBeside(cpu); }
+
         DebugPosition? position = _debug.Position(cpu.Processor, start);
         int hiddenNow = ThreadOf(cpu) == _stoppedThread ? _hidden : 0;
         int hidden = position is null ? 0 : Math.Min(hiddenNow, position.Chain.Count - 1);
@@ -2706,6 +2709,9 @@ internal sealed partial class DebugSession
     private void Continue()
     {
         bool check = Resume(Cpu.Processor.IsInstructionBoundary && !Cpu.Processor.IsWaiting);
+
+        // Continuing passes the boundaries the processors beside the CPU are at, as it passes the CPU's.
+        PassBeside();
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();

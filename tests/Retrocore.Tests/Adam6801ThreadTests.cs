@@ -121,13 +121,13 @@ public sealed class Adam6801ThreadTests
         {
             client.Request("continue", new() { ["threadId"] = 1 });
             JsonObject stopped = client.Event("stopped");
-            stopped["body"]?["threadId"]?.GetValue<int>().Should().Be(Keyboard, $"round {round}");
-            stopped["body"]?["reason"]?.GetValue<string>().Should().Be("breakpoint");
+            (stopped.Int("threadId") ?? 0).Should().Be(Keyboard, $"round {round}");
+            (stopped.String("reason") ?? "").Should().Be("breakpoint");
             TopFrame(client, Keyboard).Int("line").Should().Be(loop, $"round {round}");
 
             client.Request("next", new() { ["threadId"] = Keyboard });
             stopped = client.Event("stopped");
-            stopped["body"]?["threadId"]?.GetValue<int>().Should().Be(Keyboard, $"round {round}");
+            (stopped.Int("threadId") ?? 0).Should().Be(Keyboard, $"round {round}");
             TopFrame(client, Keyboard).Int("line").Should().Be(loop + 1, $"round {round}");
         }
 
@@ -141,10 +141,10 @@ public sealed class Adam6801ThreadTests
         });
 
         client.Request("continue", new() { ["threadId"] = 1 });
-        client.Event("stopped");
+        (client.Event("stopped").Int("threadId") ?? 0).Should().Be(Keyboard);
         TopFrame(client, Keyboard).Int("line").Should().Be(call);
         client.Request("next", new() { ["threadId"] = Keyboard });
-        client.Event("stopped")["body"]?["threadId"]?.GetValue<int>().Should().Be(Keyboard);
+        (client.Event("stopped").Int("threadId") ?? 0).Should().Be(Keyboard);
         TopFrame(client, Keyboard).Int("line").Should().Be(call + 1);
 
         // The Z80's thread still shows its own frames.

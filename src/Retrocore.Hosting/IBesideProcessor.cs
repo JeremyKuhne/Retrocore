@@ -13,7 +13,7 @@ internal interface IBesideProcessor
     /// <summary>
     ///  Gets the instruction boundaries it has reached: each time it ends an instruction, an interrupt's response or a
     ///  reset, at the instruction at its PC; not where an instruction leaves it waiting for an interrupt, nor while it
-    ///  waits.
+    ///  waits, nor where an interrupt returns to the boundary it was taken at, which was reached before.
     /// </summary>
     ulong Boundaries { get; }
 }

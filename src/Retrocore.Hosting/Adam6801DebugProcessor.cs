@@ -265,8 +265,9 @@ internal sealed class Adam6801DebugProcessor : DebugProcessorBase, IAreaScopedMe
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The registers at <c>$00-$1F</c> are I/O and the internal RAM is RAM; the view doesn't tell the firmware ROM
-    ///   from what the external bus answers, so the rest is <c>none</c>.
+    ///   The register block at <c>$00-$1F</c> is I/O (in some modes a few of its addresses reach the external bus
+    ///   instead) and the internal RAM is RAM; the view doesn't tell the firmware ROM from what the external bus
+    ///   answers, so the rest is <c>none</c>.
     ///  </para>
     /// </remarks>
     public override string KindAt(uint address) =>

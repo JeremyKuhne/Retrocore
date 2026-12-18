@@ -998,14 +998,106 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  The Z80 sample's <c>cpm</c> targets boot CP/M, on the Kaypro II and the Model 4, and the program shows its
-    ///  greeting through the BDOS and warm boots back to <c>A&gt;</c>. Without the machine's CP/M disk the test is
-    ///  inconclusive.
+    ///  A <c>cpm</c> target's launch on the Apple II fits the SoftCard in slot 4 and the Disk II in slot 6, puts its disk,
+    ///  the SoftCard's CP/M disk with the program added, in drive 1, types the program's name at <c>A&gt;</c>, and stops
+    ///  at <c>$0100</c> on the card's Z80, whose thread the stop is on; a breakpoint in the program binds and stops
+    ///  there, and the program writes its line through the BDOS. Its target cannot give the card or the disks, nor put
+    ///  another card in slot 4, and on the II Plus must keep its language card. Without the SoftCard's CP/M disk the
+    ///  test is inconclusive.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    [TestMethod]
+    [DataRow("apple2-iiplus")]
+    [DataRow("apple2-iie")]
+    [DataRow("apple2-iie-enhanced")]
+    public void CpmLaunchBootsItsDiskOnTheSoftCard(string machine)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "hello", "cpu": "z80", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "cpm": { "machine": "{{machine}}", "environment": "cpm" },
+                           "own": { "machine": "{{machine}}", "environment": "cpm", "options": { "softCard": 5 } } } }
+            """);
+
+        string main = Write("src/main.s", """
+            START:
+                LD DE,MESSAGE
+                LD C,9
+                CALL 5
+            LOOP:
+                JR LOOP
+            MESSAGE:
+                .byte "LOADED FROM CP/M", 13, 10, "$"
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", Launch("own")).Should().EndWith(
+            "a cpm target boots its own disk in drive A and types its program's name, so its options and its launch cannot give 'softCard'.");
+
+        JsonObject mockingboard = Launch("cpm");
+        mockingboard["sound"] = "mockingboard";
+        client.Fails("launch", mockingboard).Should().EndWith("so its options and its launch cannot put the Mockingboard, a mouse, a 3.5-inch controller or a ProFile there.");
+        const string slotFour = "cannot put the Mockingboard, a mouse, a 3.5-inch controller or a ProFile there.";
+        JsonObject proFile = Launch("cpm");
+        proFile["proFiles"] = new JsonArray(new JsonObject { ["slot"] = 4 });
+        client.Fails("launch", proFile).Should().EndWith(slotFour);
+        JsonObject disk35 = Launch("cpm");
+        disk35["disk35"] = 4;
+        client.Fails("launch", disk35).Should().EndWith(slotFour);
+        JsonObject mouse = Launch("cpm");
+        mouse["mouse"] = 4;
+        client.Fails("launch", mouse).Should().EndWith(slotFour);
+        JsonObject disks = Launch("cpm");
+        disks["disks"] = new JsonArray("other.dsk");
+        client.Fails("launch", disks).Should().Contain("cannot give 'disks'");
+        if (machine == "apple2-iiplus")
+        {
+            JsonObject empty = Launch("cpm");
+            empty["slot0"] = "empty";
+            client.Fails("launch", empty).Should().EndWith(
+                "the II Plus boots the SoftCard's CP/M with its language card in slot 0, so a cpm target's options and its launch cannot give 'slot0' empty.");
+        }
+
+        JsonObject cpm = Launch("cpm");
+        cpm["diskSpeed"] = "skip";
+        JsonObject? launched = client.TryRequest("launch", cpm, out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The SoftCard's CP/M disk was not found: {failure}");
+        }
+
+        (launched["project"]?["entry"]?.GetValue<int>()).Should().Be(0x0100);
+        launched["mediaSpeedResult"]?.String("kind").Should().Be("disk", "CP/M's boot and load report their speed");
+        JsonObject set = client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 6 })
+        });
+
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+        client.Request("configurationDone", []);
+        JsonObject entry = client.Event("stopped");
+        entry.String("reason").Should().Be("entry");
+        int thread = entry["threadId"]?.GetValue<int>() ?? 0;
+        thread.Should().NotBe(1, "the program runs on the SoftCard's Z80, its own thread");
+        client.Request("continue", new JsonObject { ["threadId"] = thread });
+        client.Event("stopped").String("reason").Should().Be("breakpoint", "the program runs to its loop once it has written its line");
+        string screen = string.Join("\n", (client.Request("retro/display", [])["rows"] as JsonArray ?? []).Select(row => row?.GetValue<string>()));
+        screen.Should().Contain("A>HELLO").And.Contain("LOADED FROM CP/M");
+    }
+
+    /// <summary>
+    ///  The Z80 sample's <c>cpm</c> targets boot CP/M, on the Kaypro II, the Model 4 and the enhanced IIe's SoftCard,
+    ///  and the program shows its greeting through the BDOS below the prompt it was typed at, and warm boots back to
+    ///  <c>A&gt;</c>.
+    ///  Without the machine's CP/M disk the test is inconclusive.
     /// </summary>
     /// <param name="target">The sample's target.</param>
     [TestMethod]
     [DataRow("kaypro-cpm")]
     [DataRow("trs80-model4-cpm")]
+    [DataRow("apple2-cpm")]
     public void Z80SampleRunsUnderCpm(string target)
     {
         string sample = Path.Join(RepositoryRoot(), "sample", "z80");
@@ -1025,20 +1117,37 @@ public sealed class ProjectLaunchTests
             Assert.Inconclusive($"The machine's CP/M disk was not found: {failure}");
         }
 
-        client.Request("configurationDone", []);
-
-        // The display's rows, those that show something: the greeting, then CP/M's prompt below it.
-        List<string> Shown() => [.. (client.Request("retro/display", [])["rows"] as JsonArray ?? [])
-            .Select(row => row?.GetValue<string>()?.TrimEnd() ?? "")
-            .Where(row => row.Length != 0)];
-
-        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Done(Shown()); Thread.Sleep(200))
+        // The program's last line, its warm boot, is where it has shown its greeting, before CP/M's warm boot, which
+        // may clear the screen.
+        JsonObject set = client.Request("setBreakpoints", new JsonObject
         {
-            DateTime.UtcNow.Should().BeBefore(end, $"the sample shows its greeting and CP/M's prompt:\n{string.Join("\n", Shown())}");
-        }
+            ["source"] = new JsonObject { ["path"] = Path.Join(sample, "src", "platform", "cpm", "exit.s") },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 12 })
+        });
 
-        static bool Done(List<string> rows) =>
-            rows.IndexOf("HELLO, WORLD!") is int greeting and >= 0 && rows.Count > greeting + 1 && rows[^1].StartsWith("A>", StringComparison.Ordinal);
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+        client.Request("configurationDone", []);
+        JsonObject stopped = client.Event("stopped");
+        stopped.String("reason").Should().Be("breakpoint", "the program reaches its warm boot");
+        JsonArray shown = client.Request("retro/display", [])["rows"] as JsonArray ?? [];
+        List<string> rows = shown.Select(row => row?.GetValue<string>()?.TrimEnd() ?? "").Where(row => row.Length != 0).ToList();
+        int greeting = rows.IndexOf("HELLO, WORLD!");
+        greeting.Should().BeGreaterThan(0, $"the sample shows its greeting below CP/M's prompt:\n{string.Join("\n", rows)}");
+        rows[greeting - 1].Should().StartWith("A>", "the greeting follows the program's name, typed at the prompt");
+
+        // The warm boot goes back to CP/M's prompt.
+        // The stop's thread is the CPU running the program: the SoftCard's Z80 on the Apple II.
+        int thread = stopped["threadId"]?.GetValue<int>() ?? 0;
+        thread.Should().NotBe(0, "the stop names its thread");
+        client.Request("continue", new JsonObject { ["threadId"] = thread });
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); ; Thread.Sleep(200))
+        {
+            JsonArray after = client.Request("retro/display", [])["rows"] as JsonArray ?? [];
+            string? last = after.Select(row => row?.GetValue<string>()?.TrimEnd() ?? "").LastOrDefault(row => row.Length != 0);
+            // The Kaypro and the Model 4 show their cursor after the prompt.
+            if (last is not null && last.StartsWith("A>", StringComparison.Ordinal) && last.Length <= 3) { break; }
+            DateTime.UtcNow.Should().BeBefore(end, $"CP/M shows its prompt again after the warm boot, not {last}");
+        }
     }
 
     /// <summary>

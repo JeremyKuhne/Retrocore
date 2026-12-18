@@ -20,7 +20,7 @@ internal sealed class ProjectTarget
 
     // The machines each environment runs on, by catalog id, as the SDK plan's targets table gives them; bare runs on
     // every machine, and the Model 4P is listed beside the Model 4. What a machine also needs is not checked yet:
-    // ProDOS on a II Plus needs 64K, and CP/M on an Apple II needs a SoftCard.
+    // ProDOS on a II Plus needs 64K, and CP/M on an Apple II needs a SoftCard, which the cpm launch fits.
     private static readonly Dictionary<string, string[]> s_machines = new()
     {
         ["wozmon"] = ["apple1"],

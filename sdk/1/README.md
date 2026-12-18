@@ -197,8 +197,11 @@ from `$EC00` and the BIOS from `$FA00` reserved, as the warm boot's and the BDOS
 them on that disk. A program loads at `$0100`. The `trs80-model4` map is the Model 4's under Montezuma Micro's CP/M
 2.2: free RAM from `$0100` to `$D3FF`, the CCP from `$D400`, the BDOS from `$DC00` and the BIOS from `$EA00`. The
 `altair-64k` map is the Altair's with 64K under CP/M 2.2b (56K): free RAM from `$0100` to `$B0FF`, the CCP from
-`$B100`, the BDOS from `$B900`, and the BIOS from `$C700` up to DBL's PROM at `$FF00`. Each was read from the BDOS's
-jump at `$0005` and the warm boot's at `$0000` once the machine had booted its disk.
+`$B100`, the BDOS from `$B900`, and the BIOS from `$C700` up to DBL's PROM at `$FF00`. The `apple2` map is the SoftCard's
+under Microsoft's CP/M 2.20B (44K), in the Z80's addresses: free RAM from `$0100` to `$93FF`, the CCP from `$9400`, the
+BDOS from `$9C00`, and the BIOS from `$AA00`, with the card's map of the Apple's language card, I/O page and low memory
+above it, the same on the II Plus and both IIe models. Each was read from the BDOS's jump at `$0005` and the warm boot's
+at `$0000` once the machine had booted its disk.
 
 The `trsdos` maps are `trs80-model3-48k`, the Model III's under LDOS 5.1.3, and `trs80-model4`, the Model 4's under
 TRSDOS 6 and LS-DOS 6.3. Neither has a zero page. On the Model III a program loads at `$5200`, above LDOS's resident
@@ -239,7 +242,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | `colorbasic` | the binary | `<name>.cas`, a 1500 baud cassette of one machine-language file: a name block (the project's name in capitals, its letters and digits from a letter, cut to 8, type 2, the address EXEC starts and the load address), then the bytes from `load` in blocks of 255 | puts the tape in the cassette recorder and boots with no disk controller; at BASIC's `OK` it types `CLOADM"<NAME>"`, and once the program is in and `OK` is back, `EXEC`, which starts it at its entry |
 | `diskbasic` | the binary | `<name>.dsk`, a JVC image of a 35-track RS-DOS disk with the program as `<NAME>.BIN`, its name cut to 8, in Disk BASIC's binary format (its bytes from `load` as one block, then the entry as EXEC's address), and the target's `files` | fits the disk controller with Disk BASIC, from the SDK's sources or the launch's ROM folder's dumps, and puts the disk in drive 0; at `OK` it types `LOADM"<NAME>"`, and once the program is in, `EXEC`, which starts it at its entry |
 | `trsdos` | `<name>.cmd`, the program as a `/CMD` load module: its bytes at their addresses from the map's load address, and its entry, where the DOS starts it | `<name>.dmk`, the machine's DOS disk, found by its hash (below), with the program added as `<NAME>/CMD`, its name cut to 8 and not a DOS library command's (`DIR`, `COPY`, `LIST` and the rest), and the target's `files`; without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.cmd` alone. The Model III and 4 build; the Model I and 4P are refused until the SDK lists a DOS disk for each | fits the disk controller, puts the disk in drive 0, gives the DOS the date and time, and at its prompt types the program's name |
-| `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's as `<name>.dsk`. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Apple II with a SoftCard and the Model 4P do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
+| `cpm` | `<name>.com`, the program's bytes from `$0100`, where the CCP loads and starts a command at its first byte, which is its entry or a `JP` to it | the machine's CP/M system disk, found by its hash (below), with the program added as `<NAME>.COM`, its name cut to 8 and not a CCP command's (`DIR`, `ERA`, `REN`, `SAVE`, `TYPE`, `USER`), and the target's `files`: the Kaypro II's as `<name>.img`, in its 4K free; the Model 4's as `<name>.dmk`, in its 10K free; the Altair's as `<name>.dsk`; the SoftCard's, on the Apple II Plus and IIe, as `<name>.dsk` in DOS order. Without the disk the build fails saying what it needs, or with `--allow-missing-media` writes the `.COM` alone. The Model 4P and the Apple II without its Plus do not build yet | puts the disk in drive A, and once CP/M shows `A>`, types the program's name |
 | `dfs` | `<name>.uef`, a UEF tape of the same files, for `*TAPE` and `*RUN` | `<name>.ssd`, a DFS disk (80 tracks, one side) titled for the project, with the program as `$.<NAME>` (the project's name in capitals, cut to 7), the target's `files`, and `$.!BOOT`, `*RUN <NAME>`, with the boot option set to `*EXEC` it | boots the disk from drive 0, holding SHIFT from power-on as SHIFT-BREAK does, and `!BOOT` runs the program |
 
 A launch that boots an image builds it as `retrocore build` does, puts it in its drive after a saved machine's media
@@ -260,7 +263,10 @@ with no disk controller, so the ROM starts in BASIC rather than waiting for a di
 Disk BASIC loads the program from the disk; nor, on a CoCo 1 or 2, `extendedBasic` none. A `cpm` target cannot give
 `disks` or `command`, as its launch puts its own disk in drive A and types the program's name, nor on the Model 4 and
 the Altair `diskController`, which the launch fits, nor on the Altair `proms`, as it boots through
-DBL, or `console`, as CP/M 2.2b's console is the 2SIO. A `trsdos` target
+DBL, or `console`, as CP/M 2.2b's console is the 2SIO, nor on the Apple II `softCard` or the Disk II's options, as the
+launch fits the card in slot 4 and the Disk II in slot 6, nor the Mockingboard, or a mouse, 3.5-inch controller or
+ProFile in slot 4, nor on the II Plus a `slot0` other than `languageCard`. On
+the Apple II the launch stops at the entry on the SoftCard's Z80 thread. A `trsdos` target
 cannot give `disks`, `diskController` or `command`, as its launch fits the controller, puts its own disk in drive 0 and
 types the program's name. No launch that boots an
 image takes `bootSeconds`: the machine boots the image from power-on.
@@ -291,7 +297,7 @@ A target's fields for its media, which an environment that has no use for one re
   some: a `basic` target's 4040 ROMs, a `prodos` target's ProDOS 2.4.3 disk, a `cpm` target's CP/M system disk, and a `trsdos` target's DOS disk.
 
 **Boot media.** [`boot-media.json`](boot-media.json) lists the dumps and disks the SDK cannot build, each file with
-its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are ten sets.
+its SHA-1: the one its usual source publishes where it publishes one, as MAME's sets do. There are eleven sets.
 
 The 4040's ROMs, MAME's `c4040` set (DOS 2.0 revision 2, the controller's 901466-04 and the GCR PROM 901467), are what
 only booting a `basic` target's disk needs; its tape plays from the SDK's sources alone. A `basic` launch finds them by
@@ -314,8 +320,9 @@ the target's `bootImage`, `RETROCORE_KAYPRO` and `RETROCORE_CACHE`, and adds the
 build and the launch fail naming the disk, its hash and where they looked; `--allow-missing-media` writes the `.COM`
 alone. The Model 4's CP/M 2.2 disk, Montezuma Micro's, is `cpm22.dsk` from the Internet Archive's item `cpm22_202207`,
 which the Model 4's CP/M tests read from `model4-cpm` in the cache; the Altair's is CP/M 2.2b's `cpm22b23-56k.dsk` from
-deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. Each is the user's own and is
-found the same way.
+deramp.com, which the Altair's disk tests read as `cpm22b-56k.dsk` from `altair-disk`. The SoftCard's is Microsoft's
+CP/M 2.20B, `CPM2.2(56k).dsk` from the Asimov archive's `images/cpm/os`, which the SoftCard's tests read from
+`softcard-disks`. Each is the user's own and is found the same way.
 
 A `trsdos` target's DOS disk is the user's own too, from the Internet Archive items
 [the TRS-80's DOS images](../../docs/Trs80Model3And2.md#doses) name, which the Model III's and 4's tests read from

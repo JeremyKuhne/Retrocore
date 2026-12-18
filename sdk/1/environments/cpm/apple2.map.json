@@ -1,0 +1,13 @@
+{
+  "description": "The Apple II with the Z-80 SoftCard, cpm: a .COM file that the SoftCard's CP/M 2.20B (44K) loads at $0100 and runs on the card's Z80, which calls the BDOS at $0005. Its addresses are the Z80's, which the card maps onto the Apple's memory.",
+  "load": "$0100",
+  "free": [
+    { "start": "$0100", "end": "$93FF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$00FF", "why": "CP/M's page zero: the warm boot's jump at $0000, the BDOS's at $0005, the default file control block at $005C and the default record buffer at $0080, which holds the command's tail" },
+    { "start": "$9400", "end": "$9BFF", "why": "the CCP, which a program may write over only when it ends with a warm boot, JP 0, rather than returning to the CCP" },
+    { "start": "$9C00", "end": "$A9FF", "why": "the BDOS" },
+    { "start": "$AA00", "end": "$FFFF", "why": "the SoftCard's BIOS from $AA00, to the Apple's $BFFF; from $B000 the language card's RAM, the Apple's $D000-$FFFF; at $E000 the Apple's I/O page, $C000; and at $F000 the Apple's zero page, stack and text screen, $0000-$0FFF, as the card maps the Z80's addresses" }
+  ]
+}

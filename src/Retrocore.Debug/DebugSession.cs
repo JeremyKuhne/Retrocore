@@ -1092,16 +1092,21 @@ internal sealed partial class DebugSession
     private bool HasOwnMachineClock => Target.HasOwnMachineClock;
 
     // Steps one cycle and returns its launch time: one where the target has no separate machine clock.
-    private long StepMachineTime()
+    private long StepMachineTime() => StepProcessorTime(Target.Processor);
+
+    // Steps a processor's view a cycle of its own, and returns the machine time that took: the machine's ticks on a
+    // machine with a clock of its own, or for a second processor, whose step, such as the SoftCard Z80's T-state, is
+    // part of a tick; else one.
+    private long StepProcessorTime(IDebugProcessor processor)
     {
-        if (!HasOwnMachineClock)
+        if (!HasOwnMachineClock && ReferenceEquals(processor, Target.Processor))
         {
-            Target.Processor.StepCycle();
+            processor.StepCycle();
             return 1;
         }
 
         ulong before = Target.MachineTicks;
-        Target.Processor.StepCycle();
+        processor.StepCycle();
         return (long)(Target.MachineTicks - before);
     }
 

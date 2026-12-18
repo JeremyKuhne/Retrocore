@@ -332,7 +332,7 @@ ENABL = $0A0F
 M51CTR = $0A10
 ;; RS-232's command register: bits 5-7 the parity, 4 half duplex, 0 x-line handshake.
 M51CDR = $0A11
-;; RS-232's half bit time (from the user's rate or the table).
+;; RS-232's half bit time less 100 cycles (from the user's rate or the table).
 M51AJB = $0A12
 ;; RS-232's status (READSS).
 RSSTAT = $0A14
@@ -357,7 +357,7 @@ TIMER = $0A1D
 LINTMP = $0A30
 ;; FNADRY's saved X.
 FNADRX = $0A35
-;; UDTIM's PAL count: an extra tick every sixth.
+;; UDTIM's PAL count: an extra tick every fifth call.
 PALCNT = $0A36
 ;; The speed saved by GET_SP (bit 7 set while saved).
 SPEED = $0A37
@@ -1773,7 +1773,8 @@ NMIRTI:
     LDA ENABL
     STA D2ICR
     RTS
-;; The RS-232 bit times for NTSC (CIA 2 timer counts) at 50, 75, 110, 134.5, 150, 300, 600, 1200, 1800 and 2400 baud.
+;; The RS-232 half bit times less 100 cycles for NTSC (CIA 2 timer counts; OPN232 makes the bit time twice this plus
+;; 200) at 50, 75, 110, 134.5, 150, 300, 600, 1200, 1800 and 2400 baud.
 BAUDO:
     .word $27C1
     .word $1A3E
@@ -1785,7 +1786,7 @@ BAUDO:
     .word $0146
     .word $00B8
     .word $0071
-;; The RS-232 bit times for PAL, as BAUDO.
+;; The RS-232 half bit times less 100 cycles for PAL, as BAUDO.
 BAUDOP:
     .word $2619
     .word $1944
@@ -2238,7 +2239,6 @@ READ_CHECK_BITS:
     ADC CMP0
     CMP TEMP
     BCC SRER
-;; The jump table's entry for RAD2.
 JRAD2:
     JMP RAD2
 SRER:
@@ -3120,7 +3120,7 @@ CLN232:
     STY ENABL
     RTS
 ;; Opens a serial file: sends LISTEN, the secondary address OR $F0 and the name, then UNLISTEN (CUNLSN).
-;; Out: carry = clear (a missing device returns to OPEN's caller with error 5)
+;; Out: carry = clear (a missing device drops its caller's return, ending OPEN, LOAD or SAVE with error 5)
 OPENI:
     LDA SA
     BMI OPENI_DONE
@@ -3378,7 +3378,9 @@ NCLRCH_RESET:
     LDA #$00
     STA DFLTN
     RTS
-;; Closes every file on device A, restoring the default channels when they were on it.
+;; Closes every file on device A, restoring the default output when it was on it, and the default input when it was on
+;; it and the output wasn't (when the output was, the BIT skip over the input's test reads $99C5, so the input is
+;; reset only by chance).
 ;; In: A = the device
 CLOSE_ALL:
     STA FA
@@ -3966,8 +3968,8 @@ SVTAPE_DONE:
 ;; Returns.
 SVRTS:
     RTS
-;; Advances the jiffy clock TIME (wrapping at 24 hours) and counts TIMER down; on PAL, every sixth call counts twice,
-;; to keep 60 a second. Then UD60.
+;; Advances the jiffy clock TIME (wrapping at 24 hours) and counts TIMER down; on PAL, every fifth call counts twice
+;; (6 ticks for 5 calls), to keep 60 a second. Then UD60.
 UDTIM:
     INC TIME+2
     BNE UDTIM_CHECK_DAY

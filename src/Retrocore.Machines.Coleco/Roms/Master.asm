@@ -149,8 +149,7 @@ DCB_WR = 3
 ;; Read from the device into the buffer.
 DCB_RD = 4
 ;; Set in a PCB's or DCB's command when it is done: the PCB's is its answer, a DCB's DONE alone means all right, and
-;; DONE also is NET_RESULT's all right (the EOS listing names the bit CMND_COMPLETE_BIT and the all-right status
-;; CMND_FIN_STATUS).
+;; DONE also is NET_RESULT's all right (the EOS listing's CMND_FIN_STATUS names the all-right status).
 DONE = $80
 
 ; A DCB's other statuses, the firmware's own.

@@ -1342,6 +1342,7 @@ internal sealed partial class DebugSession
                 ? null
                 : Coprocessors.FirstOrDefault(view => view is IBusTakingProcessor
                     && SourceBuild.DeclaresCpu(sourceFile, dialect, Target.Processor.Cpu, view.Processor.Cpu));
+
             IBusTakingProcessor? takesBus = taker as IBusTakingProcessor;
 
             // The build preprocesses as the check did, starting on the machine's CPU; the first .cpu that remains, which

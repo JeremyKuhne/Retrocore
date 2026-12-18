@@ -1,0 +1,33 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Ti99;
+
+/// <summary>
+///  The memory a cartridge has at <c>&gt;6000</c>-<c>&gt;7FFF</c>, which the cartridge (GROM) port selects with ROMG;
+///  a cartridge's GROMs are on the port's GROM lines and are the bus's <see cref="Ti99Bus.Groms"/>.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The space is on the 8-bit side, so a word is two byte cycles, the odd byte's first. A write reaches the cartridge
+///   too, which is how Extended BASIC pages its upper 4 KB (TI-99/4A Console and Peripheral Expansion System Technical
+///   Data, B.1.6.1).
+///  </para>
+/// </remarks>
+public interface ITi99CartridgeRom
+{
+    /// <summary>
+    ///  Reads one byte cycle.
+    /// </summary>
+    /// <param name="address">The byte's address, <c>&gt;6000</c>-<c>&gt;7FFF</c>.</param>
+    /// <returns>The byte driven onto D0-D7, or <see langword="null"/> when nothing drives it.</returns>
+    byte? Read(ushort address);
+
+    /// <summary>
+    ///  Writes one byte cycle.
+    /// </summary>
+    /// <param name="address">The byte's address, <c>&gt;6000</c>-<c>&gt;7FFF</c>.</param>
+    /// <param name="value">The byte on D0-D7.</param>
+    void Write(ushort address, byte value);
+}

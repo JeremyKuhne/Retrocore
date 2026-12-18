@@ -107,6 +107,14 @@ public sealed class Cia6526
     private int _shiftBits;
     private bool _sdrWritten;
     private bool _shifting;
+
+    // Whether the shifter holds a new byte, taken from the data register as the last one finished, whose top bit the
+    // next fall sends.
+    private bool _reload;
+
+    // The SP pin's level as an output: high until a byte goes out, then each bit's from CNT's fall, and the last bit's
+    // once the byte has gone.
+    private bool _serialOut = true;
     private bool _cntOutput = true;
     private uint _outputVersion;
 
@@ -319,14 +327,15 @@ public sealed class Cia6526
     public bool SerialDataInput { get; set; } = true;
 
     /// <summary>
-    ///  Gets the SP pin as an output: the shift register's top bit while it shifts out, else high.
+    ///  Gets the SP pin as an output: high until a byte goes out, then each bit from the fall of CNT that sends it, and
+    ///  the last bit once the byte has gone (the data sheet's serial port).
     /// </summary>
     public bool SerialDataOutput
     {
         get
         {
             SyncEvents();
-            return !_shifting || (_shifter & 128) != 0;
+            return _serialOut;
         }
     }
 
@@ -543,9 +552,11 @@ public sealed class Cia6526
                 if (((_cra ^ value) & 64) != 0)
                 {
                     bool before = CntLevel;
-                    _shifting = _sdrWritten = false;
+                    _shifting = _sdrWritten = _reload = false;
+                    _serialOut = true;
                     _shiftBits = 0;
                     _cntOutput = true;
+                    _outputVersion++;
                     CntChanged(before);
                 }
 
@@ -658,7 +669,8 @@ public sealed class Cia6526
         _todDivider = 0;
         _sdr = _shifter = 0;
         _shiftBits = 0;
-        _sdrWritten = _shifting = false;
+        _sdrWritten = _shifting = _reload = false;
+        _serialOut = true;
         _cntOutput = true;
         _outputVersion++;
         Changed();
@@ -1055,6 +1067,7 @@ public sealed class Cia6526
             _shifting = true;
             _shiftBits = 0;
             _cntOutput = false;
+            _serialOut = (_shifter & 128) != 0;
             return;
         }
 
@@ -1064,11 +1077,22 @@ public sealed class Cia6526
         CntChanged(before);
         if (!_cntOutput)
         {
+            // CNT fell, and the next bit goes out, valid until the next fall (the data sheet's serial port): the next
+            // byte's top bit once a byte has gone and the data register's byte was taken for it.
+            if (_reload)
+            {
+                _reload = false;
+            }
+            else
+            {
+                _shifter <<= 1;
+            }
+
+            _serialOut = (_shifter & 128) != 0;
             return;
         }
 
-        // CNT rose, so the receiver has taken the top bit; the next bit goes out as CNT falls.
-        _shifter <<= 1;
+        // CNT rose, so the receiver has taken the top bit.
         if (++_shiftBits < 8)
         {
             return;
@@ -1078,8 +1102,11 @@ public sealed class Cia6526
         _shiftBits = 0;
         if (_sdrWritten)
         {
+            // The written byte is taken now, so one written in the interrupt this flag raises follows it; its top bit
+            // goes out at the next fall.
             _shifter = _sdr;
             _sdrWritten = false;
+            _reload = true;
         }
         else
         {

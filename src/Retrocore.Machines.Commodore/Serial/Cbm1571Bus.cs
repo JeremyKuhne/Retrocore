@@ -80,6 +80,10 @@ public sealed class Cbm1571Bus : IBus<ushort, byte>
         }
 
         Via6522 via = (address & 0x0400) == 0 ? _drive.Via1 : _drive.Via2;
+
+        // An access to VIA 2 lets BYTE go in the 1571 mode (the 40-pin gate array's TED; inferred from DOS 3.0, whose
+        // 2 MHz byte loops reach $1C00 after each byte they wait for).
+        if (!peek && via == _drive.Via2) { _drive.ReleaseByte(); }
         byte viaRegister = (byte)(address & 0x0F);
         // Bringing the inputs up to date can set VIA 1's ATN flag and pull the bus, so a peek leaves them.
         if (!peek) { _drive.UpdateInputs(); }

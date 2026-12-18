@@ -4,11 +4,13 @@
 
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 1571 (<see cref="Cbm1571"/>) on the 128's serial bus, in its 1541 mode (phase D3a).
+///  The 1571 (<see cref="Cbm1571"/>) on the 128's serial bus: its 1541 mode (phase D3a) and the fast bus with its
+///  1571 mode (D3b).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -84,19 +86,125 @@ public class Cbm1571Tests
     }
 
     /// <summary>
-    ///  In C128 mode the 128's kernal, finding no fast serial reply while the fast bus is unwired, does the same over
-    ///  the slow serial bus. The drive stays in the 1541 mode for now: <em>1571 Internals</em> (5.2.5) has the 128
-    ///  send <c>U0&gt;M1</c> at reset, which the kernal here does not reach for a drive that never answered its fast
-    ///  byte (inferred), so D3b, which wires the fast bus, changes this.
+    ///  In C128 mode the 128's kernal sends its fast byte, the drive answers on the fast bus and turns to its 1571
+    ///  mode, and a program saves, loads and runs. The disk is formatted beforehand: the DOS's <c>N</c> command
+    ///  formats both sides in the 1571 mode (<em>1571 Internals</em>), which waits for double-sided disks (D3c).
     /// </summary>
     [TestMethod]
-    public void C128ModeFormatsSavesAndLoads()
+    public void C128ModeSavesAndLoadsOverTheFastBus()
     {
         C128Machine machine = C128MachineTests.Machine();
         Cbm1571 drive = machine.AddDisk(Roms());
         C128TapeTests.WaitForReady(machine);
-        C128DiskTests.FormatSaveAndLoad(machine, drive);
-        Assert.IsFalse(drive.FastMode);
+        Insert(drive, FormattedD64());
+        C128DiskTests.SaveAndLoad(machine);
+        Assert.IsTrue(drive.FastMode);
+    }
+
+    /// <summary>
+    ///  The 128's kernal loads a 19-block file with the burst command over the fast bus (the guide's chapter 16)
+    ///  in under half the 1541's time over the slow bus, the same bytes either way.
+    /// </summary>
+    [TestMethod]
+    public void ABurstLoadIsFasterThanTheSlowBus()
+    {
+        byte[] image = FormattedD64();
+        byte[] data = AddProgram(image, "BIG", 0x3000, blocks: 19);
+        ulong fast = Load(machine => machine.AddDisk(Roms()), image, data);
+        ulong slow = Load(machine => machine.AddDisk(C64DiskTests.DriveRoms()), image, data);
+        Assert.IsLessThan(slow / 2, fast, $"Fast {fast} cycles, slow {slow}.");
+    }
+
+    // Loads BIG to $3000 in C128 mode from a drive the delegate adds, and returns the 128's cycles from the LOAD to
+    // READY.
+    private static ulong Load(Func<C128Machine, ISerialDrive> add, byte[] image, byte[] data)
+    {
+        C128Machine machine = C128MachineTests.Machine();
+        ISerialDrive drive = add(machine);
+        C128TapeTests.WaitForReady(machine);
+        Insert(drive, image);
+        ulong before = machine.Cycles;
+        C128TapeTests.Type(machine, "LOAD\"BIG\",8,1\r");
+        C128TapeTests.WaitForReady(machine);
+        ulong cycles = machine.Cycles - before;
+        CollectionAssert.AreEqual(data, machine.Bus.Ram.Slice(0x3000, data.Length).ToArray());
+        return cycles;
+    }
+
+    // Puts a D64 image in the drive.
+    private static void Insert(ISerialDrive drive, byte[] image)
+    {
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(image);
+        drive.Drive.Insert(disk, "disk", codec.Format, changed: true);
+    }
+
+    // Puts a program file on the disk: its blocks on track 19 from sector 0 and its entry first in the directory.
+    private static byte[] AddProgram(byte[] image, string name, int address, int blocks)
+    {
+        byte[] data = new byte[(blocks * 254) - 2];
+        for (int index = 0; index < data.Length; index++) { data[index] = (byte)((index * 7) + (index >> 8)); }
+        byte[] file = [(byte)address, (byte)(address >> 8), .. data];
+        int track19 = TrackOffset(19);
+        for (int block = 0; block < blocks; block++)
+        {
+            int at = track19 + (block * 256);
+            bool last = block == blocks - 1;
+            image[at] = (byte)(last ? 0 : 19);
+            image[at + 1] = (byte)(last ? 255 : block + 1);
+            file.AsSpan(block * 254, 254).CopyTo(image.AsSpan(at + 2));
+        }
+
+        int bam = TrackOffset(18);
+        image[bam + (19 * 4)] = (byte)(19 - blocks);
+        int free = ((1 << 19) - 1) & ~((1 << blocks) - 1);
+        image[bam + (19 * 4) + 1] = (byte)free;
+        image[bam + (19 * 4) + 2] = (byte)(free >> 8);
+        image[bam + (19 * 4) + 3] = (byte)(free >> 16);
+        int entry = bam + 256 + 2;
+        image[entry] = 0x82;
+        image[entry + 1] = 19;
+        image[entry + 2] = 0;
+        image.AsSpan(entry + 3, 16).Fill(0xA0);
+        System.Text.Encoding.ASCII.GetBytes(name).CopyTo(image.AsSpan(entry + 3));
+        image[entry + 28] = (byte)blocks;
+        return data;
+    }
+
+    // The offset of a track's first sector in a D64.
+    private static int TrackOffset(int track)
+    {
+        int sectors = 0;
+        for (int at = 1; at < track; at++) { sectors += at <= 17 ? 21 : at <= 24 ? 19 : at <= 30 ? 18 : 17; }
+        return sectors * 256;
+    }
+
+    // A formatted, empty single-sided disk: the BAM at track 18 sector 0 with every sector free but the BAM's and the
+    // directory's, and an empty directory at sector 1.
+    private static byte[] FormattedD64()
+    {
+        byte[] image = new byte[174848];
+        int bam = TrackOffset(18);
+        image[bam] = 18;
+        image[bam + 1] = 1;
+        image[bam + 2] = (byte)'A';
+        for (int track = 1; track <= 35; track++)
+        {
+            int sectors = track <= 17 ? 21 : track <= 24 ? 19 : track <= 30 ? 18 : 17;
+            int bits = (1 << sectors) - 1;
+            if (track == 18) { bits &= ~3; }
+            int at = bam + (track * 4);
+            image[at] = (byte)(track == 18 ? sectors - 2 : sectors);
+            image[at + 1] = (byte)bits;
+            image[at + 2] = (byte)(bits >> 8);
+            image[at + 3] = (byte)(bits >> 16);
+        }
+
+        image.AsSpan(bam + 0x90, 27).Fill(0xA0);
+        "RETROCORE"u8.CopyTo(image.AsSpan(bam + 0x90));
+        "RC"u8.CopyTo(image.AsSpan(bam + 0xA2));
+        "2A"u8.CopyTo(image.AsSpan(bam + 0xA5));
+        image[bam + 256 + 1] = 0xFF;
+        return image;
     }
 
     // Reads the error channel without a command: the drive's last message.

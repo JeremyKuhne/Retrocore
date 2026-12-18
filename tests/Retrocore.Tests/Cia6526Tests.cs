@@ -461,6 +461,83 @@ public class Cia6526Tests
     }
 
     /// <summary>
+    ///  A byte written as the flag rises, before CNT next falls, still follows the byte queued before it (the data
+    ///  sheet: a byte written before the interrupt is loaded and sent, and the interrupt's own write comes next).
+    /// </summary>
+    [TestMethod]
+    public void ShiftRegisterTakesAWriteFromTheInterrupt()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 1);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x41);
+        cia.Write(SerialData, 0x81);
+        int received = 0;
+        int bits = 0;
+        int flags = 0;
+        bool cnt = cia.CntOutput;
+        for (int cycle = 0; cycle < 120 && bits < 24; cycle++)
+        {
+            if (cycle == 6)
+            {
+                // The first byte has gone into the shifter, so this one waits in the data register.
+                cia.Write(SerialData, 0x7E);
+            }
+
+            cia.Tick();
+            if (!cnt && cia.CntOutput)
+            {
+                received = (received << 1) | (cia.SerialDataOutput ? 1 : 0);
+                bits++;
+            }
+
+            cnt = cia.CntOutput;
+            if ((cia.Read(InterruptControl) & 8) != 0 && ++flags == 1)
+            {
+                cia.Write(SerialData, 0x3C);
+            }
+        }
+
+        bits.Should().Be(24);
+        received.Should().Be(0x817E3C);
+    }
+
+    /// <summary>
+    ///  Each bit is valid on SP from the fall of CNT until the next fall, so a receiver shifting on the rise reads
+    ///  the byte; after the eighth bit SP keeps that bit's level (the data sheet's serial port).
+    /// </summary>
+    [TestMethod]
+    public void ShiftRegisterBitsHoldThroughTheRise()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 1);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x41);
+        cia.SerialDataOutput.Should().BeTrue("no byte has gone yet");
+        cia.Write(SerialData, 0x5A);
+        int received = 0;
+        int bits = 0;
+        bool cnt = cia.CntOutput;
+        for (int cycle = 0; cycle < 40 && bits < 8; cycle++)
+        {
+            cia.Tick();
+            if (!cnt && cia.CntOutput)
+            {
+                received = (received << 1) | (cia.SerialDataOutput ? 1 : 0);
+                bits++;
+            }
+
+            cnt = cia.CntOutput;
+        }
+
+        bits.Should().Be(8);
+        received.Should().Be(0x5A);
+        Advance(cia, 8);
+        cia.CntOutput.Should().BeTrue();
+        cia.SerialDataOutput.Should().BeFalse("SP keeps the last bit, a 0");
+    }
+
+    /// <summary>
     ///  In input mode, each rising CNT shifts SP in, and the eighth fills the data register and sets the flag.
     /// </summary>
     [TestMethod]
